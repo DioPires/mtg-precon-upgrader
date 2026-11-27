@@ -1103,6 +1103,253 @@
     {
       "band": "strong",
       "cards": [
+        "Blood Artist",
+        "Gray Merchant of Asphodel",
+        "Haywire Mite",
+        "Kokusho, the Evening Star"
+      ],
+      "economies": [
+        "dies",
+        "drain",
+        "etb",
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Haywire Mite",
+        "Kokusho, the Evening Star",
+        "Skullclamp",
+        "Warren Soultrader"
+      ],
+      "economies": [
+        "dies",
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Buried Alive",
+        "Eternal Witness",
+        "Fiend Artisan",
+        "Takenuma, Abandoned Mire"
+      ],
+      "economies": [
+        "mill",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Eternal Witness",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
+        },
+        {
+          "from": "Fiend Artisan",
+          "fromFeature": "graveyard_payoff",
+          "label": "Graveyard-as-resource payoff ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Eternal Witness",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Eternal Witness",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Eternal Witness",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Fiend Artisan",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Fiend Artisan",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Fiend Artisan",
+          "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Bastion of Remembrance",
         "High Market",
         "Liliana, Dreadhorde General",
@@ -1377,90 +1624,167 @@
     {
       "band": "strong",
       "cards": [
-        "Blood Artist",
-        "Gray Merchant of Asphodel",
-        "Haywire Mite",
-        "Kokusho, the Evening Star"
+        "Buried Alive",
+        "Fiend Artisan",
+        "Takenuma, Abandoned Mire",
+        "Victimize"
       ],
       "economies": [
-        "dies",
-        "drain",
-        "etb",
-        "sacrifice"
+        "mill",
+        "recursion"
       ],
       "edges": [
         {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "drain",
-          "label": "Life drain to opponents ↔ Death payoff",
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Fiend Artisan",
+          "fromFeature": "graveyard_payoff",
+          "label": "Graveyard-as-resource payoff ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Fiend Artisan",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "dies_trigger"
+          "to": "Fiend Artisan",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "drain"
+          "to": "Fiend Artisan",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "drain",
-          "label": "Life drain to opponents ↔ Death payoff",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         }
       ]
     },
     {
       "band": "strong",
       "cards": [
+        "Buried Alive",
+        "Eternal Witness",
+        "Takenuma, Abandoned Mire",
+        "Victimize"
+      ],
+      "economies": [
+        "mill",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Eternal Witness",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Eternal Witness",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Eternal Witness",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Eternal Witness",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Grave Pact",
         "Haywire Mite",
         "Kokusho, the Evening Star",
-        "Skullclamp",
         "Warren Soultrader"
       ],
       "economies": [
@@ -1468,6 +1792,30 @@
         "sacrifice"
       ],
       "edges": [
+        {
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
+        },
         {
           "from": "Haywire Mite",
           "fromFeature": "dies_trigger",
@@ -1515,109 +1863,6 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "token_create"
-        },
-        {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Buried Alive",
-        "Eternal Witness",
-        "Fiend Artisan",
-        "Takenuma, Abandoned Mire"
-      ],
-      "economies": [
-        "mill",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Eternal Witness",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Self-mill",
-          "magnitude": 3,
-          "to": "Buried Alive",
-          "toFeature": "self_mill"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "graveyard_payoff",
-          "label": "Graveyard-as-resource payoff ↔ Self-mill",
-          "magnitude": 3,
-          "to": "Buried Alive",
-          "toFeature": "self_mill"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 3,
-          "to": "Eternal Witness",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Eternal Witness",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Eternal Witness",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Fiend Artisan",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Fiend Artisan",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Fiend Artisan",
-          "toFeature": "graveyard_payoff"
         }
       ]
     },
@@ -1890,251 +2135,6 @@
           "magnitude": 1,
           "to": "Liliana, Dreadhorde General",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Buried Alive",
-        "Fiend Artisan",
-        "Takenuma, Abandoned Mire",
-        "Victimize"
-      ],
-      "economies": [
-        "mill",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Buried Alive",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "graveyard_payoff",
-          "label": "Graveyard-as-resource payoff ↔ Self-mill",
-          "magnitude": 3,
-          "to": "Buried Alive",
-          "toFeature": "self_mill"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Fiend Artisan",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Fiend Artisan",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Fiend Artisan",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Grave Pact",
-        "Haywire Mite",
-        "Kokusho, the Evening Star",
-        "Warren Soultrader"
-      ],
-      "economies": [
-        "dies",
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Grave Pact",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Grave Pact",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Grave Pact",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Buried Alive",
-        "Eternal Witness",
-        "Takenuma, Abandoned Mire",
-        "Victimize"
-      ],
-      "economies": [
-        "mill",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Buried Alive",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Eternal Witness",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Self-mill",
-          "magnitude": 3,
-          "to": "Buried Alive",
-          "toFeature": "self_mill"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 3,
-          "to": "Eternal Witness",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Eternal Witness",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Eternal Witness",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Victimize",
-          "toFeature": "graveyard_payoff"
         }
       ]
     },
@@ -2451,111 +2451,79 @@
     {
       "band": "strong",
       "cards": [
-        "Ashnod's Altar",
-        "Bastion of Remembrance",
-        "Birthing Pod",
-        "Liliana, Dreadhorde General"
+        "Blood Artist",
+        "Gray Merchant of Asphodel",
+        "Kokusho, the Evening Star",
+        "Warren Soultrader"
       ],
       "economies": [
         "dies",
-        "sacrifice",
-        "token"
+        "drain",
+        "etb"
       ],
       "edges": [
         {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
+          "from": "Blood Artist",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
+          "to": "Warren Soultrader",
           "toFeature": "sac_fodder"
         },
         {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
+          "from": "Blood Artist",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ Death payoff",
           "magnitude": 1,
-          "to": "Bastion of Remembrance",
+          "to": "Blood Artist",
           "toFeature": "dies_trigger"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
           "magnitude": 1,
-          "to": "Bastion of Remembrance",
+          "to": "Blood Artist",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Kokusho, the Evening Star",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
           "toFeature": "sac_fodder"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
+          "from": "Kokusho, the Evening Star",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
+          "to": "Warren Soultrader",
           "toFeature": "sac_outlet"
         }
       ]
@@ -2563,224 +2531,142 @@
     {
       "band": "strong",
       "cards": [
-        "Bastion of Remembrance",
-        "Birthing Pod",
-        "High Market",
-        "Liliana, Dreadhorde General"
+        "Buried Alive",
+        "Living Death",
+        "Takenuma, Abandoned Mire",
+        "Victimize"
       ],
       "economies": [
-        "dies",
-        "sacrifice",
-        "token"
+        "mill",
+        "recursion"
       ],
       "edges": [
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "dies_trigger"
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "sac_fodder"
+          "from": "Living Death",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Living Death",
+          "toFeature": "recursion"
         },
         {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
           "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "dies_trigger"
+          "to": "Living Death",
+          "toFeature": "recursion"
         },
         {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "sac_fodder"
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Liliana, Dreadhorde General",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Liliana, Dreadhorde General",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Liliana, Dreadhorde General",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         }
       ]
     },
     {
       "band": "strong",
       "cards": [
-        "Bastion of Remembrance",
-        "Birthing Pod",
-        "Liliana, Dreadhorde General",
-        "Phyrexian Altar"
+        "Buried Alive",
+        "Reanimate",
+        "Takenuma, Abandoned Mire",
+        "Victimize"
       ],
       "economies": [
-        "dies",
-        "sacrifice",
-        "token"
+        "mill",
+        "recursion"
       ],
       "edges": [
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "dies_trigger"
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Reanimate",
+          "toFeature": "recursion"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "sac_fodder"
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Birthing Pod",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Reanimate",
+          "toFeature": "recursion"
         },
         {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
           "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
+          "to": "Reanimate",
+          "toFeature": "recursion"
         },
         {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         },
         {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
           "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Phyrexian Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Phyrexian Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Phyrexian Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
+          "to": "Victimize",
+          "toFeature": "graveyard_payoff"
         }
       ]
     }
@@ -2790,7 +2676,7 @@
     "crowdPriorApplied": true,
     "deckId": "eternal-harvest",
     "deepFocused": true,
-    "generatedAt": "2026-10-08T17:23:49.689279+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3029,20 +2915,20 @@
     {
       "band": "strong",
       "cards": [
-        "Ashnod's Altar",
+        "High Market",
         "Skullclamp"
       ],
       "economies": [
-        "dies"
+        "sacrifice"
       ],
       "edges": [
         {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
           "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
+          "to": "Skullclamp",
+          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -3078,40 +2964,20 @@
     {
       "band": "strong",
       "cards": [
-        "High Market",
+        "Ashnod's Altar",
         "Skullclamp"
       ],
       "economies": [
-        "sacrifice"
+        "dies"
       ],
       "edges": [
         {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Skullclamp",
-          "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Grave Pact",
-        "Phyrexian Tower"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Phyrexian Tower",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Grave Pact",
-          "toFeature": "dies_trigger"
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -3132,6 +2998,26 @@
           "magnitude": 1,
           "to": "Victimize",
           "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Grave Pact",
+        "Phyrexian Tower"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Phyrexian Tower",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Grave Pact",
+          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -3172,26 +3058,6 @@
           "magnitude": 1,
           "to": "Blood Artist",
           "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ashnod's Altar",
-        "Haywire Mite"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -3247,6 +3113,46 @@
     {
       "band": "strong",
       "cards": [
+        "Ashnod's Altar",
+        "Haywire Mite"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Bojuka Bog",
+        "Living Death"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Living Death",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Kokusho, the Evening Star",
         "Massacre Wurm"
       ],
@@ -3270,26 +3176,6 @@
           "magnitude": 5,
           "to": "Kokusho, the Evening Star",
           "toFeature": "drain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Bojuka Bog",
-        "Living Death"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Living Death",
-          "toFeature": "recursion"
         }
       ]
     },
@@ -3610,26 +3496,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Ashnod's Altar",
-        "Blood Artist"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Fiend Artisan",
         "Takenuma, Abandoned Mire"
       ],
@@ -3752,6 +3618,26 @@
       "band": "speculative",
       "cards": [
         "Ashnod's Altar",
+        "Blood Artist"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Ashnod's Altar",
         "Grave Pact"
       ],
       "economies": [
@@ -3765,26 +3651,6 @@
           "magnitude": 1,
           "to": "Ashnod's Altar",
           "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Buried Alive",
-        "Crypt of Agadeem"
-      ],
-      "economies": [
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Buried Alive",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Crypt of Agadeem",
-          "toFeature": "graveyard_payoff"
         }
       ]
     },
@@ -3877,6 +3743,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Buried Alive",
+        "Crypt of Agadeem"
+      ],
+      "economies": [
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Crypt of Agadeem",
+          "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Animate Dead",
         "High Market"
       ],
@@ -3948,26 +3834,6 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Gray Merchant of Asphodel",
-        "Plaguecrafter"
-      ],
-      "economies": [
-        "drain"
-      ],
-      "edges": [
-        {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "drain",
-          "label": "Life drain to opponents ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Plaguecrafter",
-          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4099,6 +3965,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Gray Merchant of Asphodel",
+        "Plaguecrafter"
+      ],
+      "economies": [
+        "drain"
+      ],
+      "edges": [
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Plaguecrafter",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Birthing Pod",
         "Warren Soultrader"
       ],
@@ -4167,6 +4053,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Buried Alive",
+        "Living Death"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Living Death",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Liliana, Dreadhorde General",
         "Phyrexian Tower"
       ],
@@ -4197,26 +4103,6 @@
           "magnitude": 1,
           "to": "Liliana, Dreadhorde General",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Buried Alive",
-        "Living Death"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Living Death",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Self-mill",
-          "magnitude": 3,
-          "to": "Buried Alive",
-          "toFeature": "self_mill"
         }
       ]
     },
@@ -4281,28 +4167,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Phyrexian Altar",
-        "Warren Soultrader"
+        "Gray Merchant of Asphodel",
+        "Haywire Mite"
       ],
       "economies": [
-        "sacrifice"
+        "dies"
       ],
       "edges": [
         {
-          "from": "Phyrexian Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
           "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Phyrexian Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "token_create"
+          "to": "Gray Merchant of Asphodel",
+          "toFeature": "drain"
         }
       ]
     },
@@ -4329,20 +4207,28 @@
     {
       "band": "speculative",
       "cards": [
-        "Gray Merchant of Asphodel",
-        "Haywire Mite"
+        "Phyrexian Altar",
+        "Warren Soultrader"
       ],
       "economies": [
-        "dies"
+        "sacrifice"
       ],
       "edges": [
         {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
+          "from": "Phyrexian Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Gray Merchant of Asphodel",
-          "toFeature": "drain"
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Phyrexian Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4406,8 +4292,28 @@
     {
       "band": "speculative",
       "cards": [
-        "Birthing Pod",
-        "Grave Pact"
+        "Blood Artist",
+        "Skullclamp"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Grave Pact",
+        "Kokusho, the Evening Star"
       ],
       "economies": [
         "dies"
@@ -4416,10 +4322,10 @@
         {
           "from": "Grave Pact",
           "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Birthing Pod",
-          "toFeature": "sac_outlet"
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
         }
       ]
     },
@@ -4500,28 +4406,8 @@
     {
       "band": "speculative",
       "cards": [
-        "Blood Artist",
-        "Skullclamp"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "drain"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Grave Pact",
-        "Kokusho, the Evening Star"
+        "Birthing Pod",
+        "Grave Pact"
       ],
       "economies": [
         "dies"
@@ -4530,10 +4416,10 @@
         {
           "from": "Grave Pact",
           "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Birthing Pod",
+          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -4570,6 +4456,26 @@
           "magnitude": 1,
           "to": "Liliana, Dreadhorde General",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Haywire Mite",
+        "Zulaport Cutthroat"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Zulaport Cutthroat",
+          "toFeature": "drain"
         }
       ]
     },
@@ -4616,46 +4522,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Grave Pact",
-        "Phyrexian Altar"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Grave Pact",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Haywire Mite",
-        "Zulaport Cutthroat"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "Zulaport Cutthroat",
-          "toFeature": "drain"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Haywire Mite",
         "Skullclamp"
       ],
@@ -4690,6 +4556,26 @@
           "magnitude": 1,
           "to": "Zulaport Cutthroat",
           "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Grave Pact",
+        "Phyrexian Altar"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
         }
       ]
     }
@@ -6300,60 +6186,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Buried Alive",
-        "Crypt of Agadeem",
-        "Takenuma, Abandoned Mire"
-      ],
-      "economies": [
-        "mill",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Buried Alive",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Crypt of Agadeem",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Self-mill",
-          "magnitude": 3,
-          "to": "Buried Alive",
-          "toFeature": "self_mill"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Crypt of Agadeem",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Crypt of Agadeem",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Takenuma, Abandoned Mire",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Crypt of Agadeem",
-          "toFeature": "graveyard_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Bastion of Remembrance",
         "Kokusho, the Evening Star",
         "Warren Soultrader"
@@ -6445,93 +6277,6 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Bastion of Remembrance",
-        "Fiend Artisan",
-        "Liliana, Dreadhorde General"
-      ],
-      "economies": [
-        "dies",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Liliana, Dreadhorde General",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Liliana, Dreadhorde General",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Fiend Artisan",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Liliana, Dreadhorde General",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Bastion of Remembrance",
-          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -6666,9 +6411,63 @@
     {
       "band": "speculative",
       "cards": [
-        "Kokusho, the Evening Star",
-        "Liliana, Dreadhorde General",
-        "Warren Soultrader"
+        "Buried Alive",
+        "Crypt of Agadeem",
+        "Takenuma, Abandoned Mire"
+      ],
+      "economies": [
+        "mill",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Crypt of Agadeem",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Self-mill",
+          "magnitude": 3,
+          "to": "Buried Alive",
+          "toFeature": "self_mill"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Crypt of Agadeem",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Crypt of Agadeem",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Takenuma, Abandoned Mire",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Crypt of Agadeem",
+          "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Bastion of Remembrance",
+        "Fiend Artisan",
+        "Liliana, Dreadhorde General"
       ],
       "economies": [
         "dies",
@@ -6677,68 +6476,76 @@
       ],
       "edges": [
         {
-          "from": "Kokusho, the Evening Star",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "from": "Fiend Artisan",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
           "magnitude": 1,
-          "to": "Warren Soultrader",
+          "to": "Bastion of Remembrance",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Fiend Artisan",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Bastion of Remembrance",
           "toFeature": "sac_fodder"
         },
         {
-          "from": "Kokusho, the Evening Star",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
+          "from": "Fiend Artisan",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
+          "to": "Bastion of Remembrance",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Fiend Artisan",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Liliana, Dreadhorde General",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Fiend Artisan",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Liliana, Dreadhorde General",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Fiend Artisan",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Liliana, Dreadhorde General",
+          "toFeature": "token_create"
         },
         {
           "from": "Liliana, Dreadhorde General",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
           "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
+          "to": "Bastion of Remembrance",
+          "toFeature": "drain"
         },
         {
           "from": "Liliana, Dreadhorde General",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Warren Soultrader",
+          "to": "Bastion of Remembrance",
           "toFeature": "sac_fodder"
         },
         {
           "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
           "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
+          "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_outlet"
+          "to": "Bastion of Remembrance",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -6840,7 +6647,7 @@
     {
       "band": "speculative",
       "cards": [
-        "Haywire Mite",
+        "Kokusho, the Evening Star",
         "Liliana, Dreadhorde General",
         "Warren Soultrader"
       ],
@@ -6851,7 +6658,7 @@
       ],
       "edges": [
         {
-          "from": "Haywire Mite",
+          "from": "Kokusho, the Evening Star",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Recurring sacrifice fodder",
           "magnitude": 1,
@@ -6859,60 +6666,28 @@
           "toFeature": "sac_fodder"
         },
         {
-          "from": "Haywire Mite",
+          "from": "Kokusho, the Evening Star",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Sacrifice outlet",
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Warren Soultrader",
-          "toFeature": "token_create"
         },
         {
           "from": "Liliana, Dreadhorde General",
           "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "sac_outlet"
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
         },
         {
           "from": "Liliana, Dreadhorde General",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Death payoff",
           "magnitude": 1,
-          "to": "Haywire Mite",
+          "to": "Kokusho, the Evening Star",
           "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "sac_outlet"
         },
         {
           "from": "Liliana, Dreadhorde General",
@@ -7057,6 +6832,117 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Haywire Mite",
+        "Liliana, Dreadhorde General",
+        "Warren Soultrader"
+      ],
+      "economies": [
+        "dies",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Haywire Mite",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Haywire Mite",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Haywire Mite",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Haywire Mite",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Warren Soultrader",
+          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -7253,71 +7139,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Gray Merchant of Asphodel",
-        "Kokusho, the Evening Star",
-        "Liliana, Dreadhorde General"
-      ],
-      "economies": [
-        "dies",
-        "drain",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "drain",
-          "label": "Life drain to opponents ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Gray Merchant of Asphodel",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "Gray Merchant of Asphodel",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Gray Merchant of Asphodel",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Bastion of Remembrance",
         "Kokusho, the Evening Star",
         "Massacre Wurm"
@@ -7502,6 +7323,71 @@
     {
       "band": "speculative",
       "cards": [
+        "Gray Merchant of Asphodel",
+        "Kokusho, the Evening Star",
+        "Liliana, Dreadhorde General"
+      ],
+      "economies": [
+        "dies",
+        "drain",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Gray Merchant of Asphodel",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Gray Merchant of Asphodel",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Gray Merchant of Asphodel",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Liliana, Dreadhorde General",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Buried Alive",
         "Crypt of Agadeem",
         "Overlord of the Balemurk"
@@ -7643,79 +7529,62 @@
     {
       "band": "speculative",
       "cards": [
-        "Haywire Mite",
+        "Bastion of Remembrance",
         "Kokusho, the Evening Star",
-        "Liliana, Dreadhorde General"
+        "Skullclamp"
       ],
       "economies": [
         "dies",
-        "sacrifice",
-        "token"
+        "drain"
       ],
       "edges": [
         {
-          "from": "Haywire Mite",
+          "from": "Kokusho, the Evening Star",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Bastion of Remembrance",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Kokusho, the Evening Star",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Bastion of Remembrance",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Kokusho, the Evening Star",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ ETB payoff",
+          "magnitude": 5,
+          "to": "Bastion of Remembrance",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Bastion of Remembrance",
+          "toFeature": "drain"
+        },
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Bastion of Remembrance",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Skullclamp",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Life drain to opponents",
           "magnitude": 5,
           "to": "Kokusho, the Evening Star",
           "toFeature": "drain"
-        },
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Haywire Mite",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
-        },
-        {
-          "from": "Liliana, Dreadhorde General",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "dies_trigger"
         }
       ]
     }

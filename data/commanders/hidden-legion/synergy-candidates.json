@@ -1789,7 +1789,7 @@
     "crowdPriorApplied": true,
     "deckId": "hidden-legion",
     "deepFocused": false,
-    "generatedAt": "2026-09-05T15:40:35.973504+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -1993,6 +1993,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Springleaf Parade",
+        "Thrumming Hivepool"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Thrumming Hivepool",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Springleaf Parade",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Lathliss, Dragon Queen",
         "Springleaf Parade"
       ],
@@ -2045,26 +2065,6 @@
           "magnitude": 1,
           "to": "Springleaf Parade",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Springleaf Parade",
-        "Thrumming Hivepool"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Thrumming Hivepool",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Springleaf Parade",
-          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -2923,26 +2923,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Maskwood Nexus",
-        "Vanquisher's Banner"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Vanquisher's Banner",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Elvish Archdruid",
         "Mutable Explorer"
       ],
@@ -3123,6 +3103,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Maskwood Nexus",
+        "Vanquisher's Banner"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Vanquisher's Banner",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Cloudshredder Sliver",
         "Smothering Tithe"
       ],
@@ -3235,26 +3235,6 @@
           "magnitude": 1,
           "to": "Graveshifter",
           "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Smothering Tithe",
-        "Vanquisher's Banner"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Smothering Tithe",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Vanquisher's Banner",
-          "toFeature": "anthem"
         }
       ]
     },
@@ -3429,26 +3409,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Lathliss, Dragon Queen",
-        "Vanquisher's Banner"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Vanquisher's Banner",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lathliss, Dragon Queen",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Graveshifter",
         "Thrumming Hivepool"
       ],
@@ -3601,6 +3561,46 @@
           "magnitude": 2,
           "to": "Thrumming Hivepool",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Dragon Tempest",
+        "Graveshifter"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Dragon Tempest",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Graveshifter",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Dragon Tempest",
+        "Hatchery Sliver"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Hatchery Sliver",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Dragon Tempest",
+          "toFeature": "etb_trigger"
         }
       ]
     }
@@ -4899,52 +4899,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Lathliss, Dragon Queen",
-        "Maskwood Nexus",
-        "Morophon, the Boundless"
-      ],
-      "economies": [
-        "etb",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Lathliss, Dragon Queen",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Lathliss, Dragon Queen",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Lathliss, Dragon Queen",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Morophon, the Boundless",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Morophon, the Boundless",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Graveshifter",
         "Maskwood Nexus",
         "Springleaf Parade"
@@ -5002,6 +4956,52 @@
           "magnitude": 1,
           "to": "Springleaf Parade",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Lathliss, Dragon Queen",
+        "Maskwood Nexus",
+        "Morophon, the Boundless"
+      ],
+      "economies": [
+        "etb",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Lathliss, Dragon Queen",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Lathliss, Dragon Queen",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Lathliss, Dragon Queen",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Morophon, the Boundless",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Morophon, the Boundless",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "token_create"
         }
       ]
     },

@@ -528,62 +528,6 @@
     {
       "band": "strong",
       "cards": [
-        "Orcish Bowmasters",
-        "Reanimate",
-        "Sauron, Lord of the Rings",
-        "The One Ring"
-      ],
-      "economies": [
-        "counters",
-        "etb",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Orcish Bowmasters",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Orcish Bowmasters",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Sauron, Lord of the Rings",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Sauron, Lord of the Rings",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "counter_payoff"
-        },
-        {
-          "from": "Sauron, Lord of the Rings",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "The One Ring",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Gothmog, Morgul Lieutenant",
         "Reanimate",
         "The Mouth of Sauron",
@@ -752,6 +696,62 @@
     {
       "band": "strong",
       "cards": [
+        "Orcish Bowmasters",
+        "Reanimate",
+        "Sauron, Lord of the Rings",
+        "The One Ring"
+      ],
+      "economies": [
+        "counters",
+        "etb",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Orcish Bowmasters",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Orcish Bowmasters",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Sauron, Lord of the Rings",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Sauron, Lord of the Rings",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "counter_payoff"
+        },
+        {
+          "from": "Sauron, Lord of the Rings",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "The One Ring",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "March from the Black Gate",
         "Nazgûl",
         "Reanimate",
@@ -954,6 +954,62 @@
           "magnitude": 1,
           "to": "Nazgûl",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Orcish Bowmasters",
+        "Reanimate",
+        "The Mouth of Sauron",
+        "The One Ring"
+      ],
+      "economies": [
+        "counters",
+        "etb",
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Orcish Bowmasters",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Orcish Bowmasters",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "counter_payoff"
+        },
+        {
+          "from": "The Mouth of Sauron",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "The Mouth of Sauron",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "The Mouth of Sauron",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "counter_payoff"
         }
       ]
     },
@@ -1011,62 +1067,6 @@
           "magnitude": 1,
           "to": "Reanimate",
           "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Orcish Bowmasters",
-        "Reanimate",
-        "The Mouth of Sauron",
-        "The One Ring"
-      ],
-      "economies": [
-        "counters",
-        "etb",
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Orcish Bowmasters",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Orcish Bowmasters",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "counter_payoff"
-        },
-        {
-          "from": "The Mouth of Sauron",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "The Mouth of Sauron",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 3,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "The Mouth of Sauron",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "counter_payoff"
         }
       ]
     },
@@ -1587,7 +1587,7 @@
     "crowdPriorApplied": true,
     "deckId": "gathering-shadow",
     "deepFocused": false,
-    "generatedAt": "2026-11-17T17:42:45.505682+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -2505,26 +2505,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Saruman, the White Hand",
-        "Sauron, Lord of the Rings"
-      ],
-      "economies": [
-        "cast"
-      ],
-      "edges": [
-        {
-          "from": "Saruman, the White Hand",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Repeatable / recastable spell source",
-          "magnitude": 1,
-          "to": "Sauron, Lord of the Rings",
-          "toFeature": "spell_source"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "The Great Goblin",
         "The One Ring"
       ],
@@ -2539,6 +2519,26 @@
           "magnitude": 1,
           "to": "The One Ring",
           "toFeature": "counter_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Saruman, the White Hand",
+        "Sauron, Lord of the Rings"
+      ],
+      "economies": [
+        "cast"
+      ],
+      "edges": [
+        {
+          "from": "Saruman, the White Hand",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Repeatable / recastable spell source",
+          "magnitude": 1,
+          "to": "Sauron, Lord of the Rings",
+          "toFeature": "spell_source"
         }
       ]
     },
@@ -2633,6 +2633,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Bojuka Bog",
+        "One Ring to Rule Them All"
+      ],
+      "economies": [
+        "drain"
+      ],
+      "edges": [
+        {
+          "from": "One Ring to Rule Them All",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Bojuka Bog",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "One Ring to Rule Them All",
         "Sauron, Lord of the Rings"
       ],
@@ -2656,26 +2676,6 @@
           "magnitude": 1,
           "to": "One Ring to Rule Them All",
           "toFeature": "mill"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Bojuka Bog",
-        "One Ring to Rule Them All"
-      ],
-      "economies": [
-        "drain"
-      ],
-      "edges": [
-        {
-          "from": "One Ring to Rule Them All",
-          "fromFeature": "drain",
-          "label": "Life drain to opponents ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Bojuka Bog",
-          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -2900,26 +2900,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Saruman, the White Hand",
-        "Summons of Saruman"
-      ],
-      "economies": [
-        "cast"
-      ],
-      "edges": [
-        {
-          "from": "Saruman, the White Hand",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Repeatable / recastable spell source",
-          "magnitude": 1,
-          "to": "Summons of Saruman",
-          "toFeature": "spell_source"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "One Ring to Rule Them All",
         "The Grey Havens"
       ],
@@ -2943,6 +2923,26 @@
           "magnitude": 1,
           "to": "One Ring to Rule Them All",
           "toFeature": "mill"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Saruman, the White Hand",
+        "Summons of Saruman"
+      ],
+      "economies": [
+        "cast"
+      ],
+      "edges": [
+        {
+          "from": "Saruman, the White Hand",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Repeatable / recastable spell source",
+          "magnitude": 1,
+          "to": "Summons of Saruman",
+          "toFeature": "spell_source"
         }
       ]
     },
@@ -3177,6 +3177,26 @@
     {
       "band": "speculative",
       "cards": [
+        "One Ring to Rule Them All",
+        "The Mouth of Sauron"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "The Mouth of Sauron",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "One Ring to Rule Them All",
+          "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Gathering of Darkness",
         "The One Ring"
       ],
@@ -3200,26 +3220,6 @@
           "magnitude": 1,
           "to": "Gathering of Darkness",
           "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "One Ring to Rule Them All",
-        "The Mouth of Sauron"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "The Mouth of Sauron",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "One Ring to Rule Them All",
-          "toFeature": "drain"
         }
       ]
     },
@@ -5037,45 +5037,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Reanimate",
-        "Summons of Saruman",
-        "The One Ring"
-      ],
-      "economies": [
-        "counters",
-        "etb",
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Summons of Saruman",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "The One Ring",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "The One Ring",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Summons of Saruman",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Palantír of Orthanc",
         "Reanimate",
         "Sauron, Lord of the Rings"
@@ -5116,6 +5077,45 @@
           "magnitude": 1,
           "to": "Reanimate",
           "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Reanimate",
+        "Summons of Saruman",
+        "The One Ring"
+      ],
+      "economies": [
+        "counters",
+        "etb",
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Summons of Saruman",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "The One Ring",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Reanimate",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "The One Ring",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Summons of Saruman",
+          "toFeature": "counter_add"
         }
       ]
     },

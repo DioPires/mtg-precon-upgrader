@@ -1031,6 +1031,164 @@
     {
       "band": "strong",
       "cards": [
+        "Ashnod's Altar",
+        "Beast Within",
+        "Ghalta and Mavren",
+        "High Market"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Ghalta and Mavren",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Ghalta and Mavren",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Beast Within",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Ghalta and Mavren",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Ghalta and Mavren",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Ashnod's Altar",
+        "Beast Within",
+        "High Market",
+        "Maskwood Nexus"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Beast Within",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Ghalta and Mavren",
         "Goblin Bombardment",
         "High Market",
@@ -1212,164 +1370,6 @@
         },
         {
           "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ashnod's Altar",
-        "Beast Within",
-        "Ghalta and Mavren",
-        "High Market"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Ghalta and Mavren",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Ghalta and Mavren",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Beast Within",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Ghalta and Mavren",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Ghalta and Mavren",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ashnod's Altar",
-        "Beast Within",
-        "High Market",
-        "Maskwood Nexus"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Beast Within",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Maskwood Nexus",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Sacrifice outlet",
           "magnitude": 1,
@@ -2607,7 +2607,7 @@
     "crowdPriorApplied": true,
     "deckId": "broodfire-hatchery",
     "deepFocused": true,
-    "generatedAt": "2026-11-17T17:42:14.514070+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3643,7 +3643,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "High Market",
         "Skullclamp"
@@ -3973,6 +3973,35 @@
       "band": "speculative",
       "cards": [
         "Annie Joins Up",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Annie Joins Up",
         "Nesting Dragon"
       ],
       "economies": [
@@ -4002,35 +4031,6 @@
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Annie Joins Up",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
           "to": "Annie Joins Up",
           "toFeature": "etb_trigger"
         }
@@ -4701,26 +4701,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Ghalta and Mavren",
-        "Skullclamp"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Ghalta and Mavren",
-          "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Goblin Bombardment",
         "Skullclamp"
       ],
@@ -4735,6 +4715,26 @@
           "magnitude": 1,
           "to": "Goblin Bombardment",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Ghalta and Mavren",
+        "Skullclamp"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Ghalta and Mavren",
+          "toFeature": "sac_fodder"
         }
       ]
     },

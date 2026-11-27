@@ -1694,52 +1694,6 @@
     {
       "band": "strong",
       "cards": [
-        "Deeproot Pilgrimage",
-        "Lord of Atlantis",
-        "Lullmage Mentor",
-        "Master of the Pearl Trident"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Deeproot Pilgrimage",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Lord of Atlantis",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Deeproot Pilgrimage",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Master of the Pearl Trident",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Lord of Atlantis",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lullmage Mentor",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Master of the Pearl Trident",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lullmage Mentor",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "An Offer You Can't Refuse",
         "Deeproot Pilgrimage",
         "Mystic Sanctuary",
@@ -1981,18 +1935,71 @@
       "band": "strong",
       "cards": [
         "Deeproot Pilgrimage",
-        "Mystic Sanctuary",
-        "Rapid Hybridization",
+        "Lord of Atlantis",
+        "Lullmage Mentor",
+        "Master of the Pearl Trident"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Lord of Atlantis",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Master of the Pearl Trident",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Lord of Atlantis",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Master of the Pearl Trident",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Deeproot Pilgrimage",
+        "Lullmage Mentor",
+        "Patchwork Banner",
         "Vodalian Hexcatcher"
       ],
       "economies": [
-        "etb",
         "sacrifice",
         "token"
       ],
       "edges": [
         {
           "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Patchwork Banner",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Deeproot Pilgrimage",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
@@ -2016,44 +2023,36 @@
           "toFeature": "sac_outlet"
         },
         {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Deeproot Pilgrimage",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Rapid Hybridization",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Rapid Hybridization",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Vodalian Hexcatcher",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Rapid Hybridization",
+          "from": "Lullmage Mentor",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Anthem / static buff (ambient)",
           "magnitude": 1,
-          "to": "Vodalian Hexcatcher",
+          "to": "Patchwork Banner",
           "toFeature": "anthem"
         },
         {
-          "from": "Rapid Hybridization",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
+          "from": "Vodalian Hexcatcher",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Vodalian Hexcatcher",
-          "toFeature": "sac_outlet"
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Vodalian Hexcatcher",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Vodalian Hexcatcher",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
         }
       ]
     }
@@ -2063,7 +2062,7 @@
     "crowdPriorApplied": true,
     "deckId": "tidal-legion",
     "deepFocused": false,
-    "generatedAt": "2026-09-29T15:57:08.915782+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -2654,26 +2653,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Deeproot Pilgrimage",
-        "Mystic Sanctuary"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Deeproot Pilgrimage",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Lullmage Mentor",
         "Mystic Sanctuary"
       ],
@@ -2687,6 +2666,26 @@
           "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 1,
           "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Deeproot Pilgrimage",
+        "Mystic Sanctuary"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Deeproot Pilgrimage",
           "toFeature": "token_create"
         }
       ]
@@ -3064,26 +3063,6 @@
     {
       "band": "speculative",
       "cards": [
-        "An Offer You Can't Refuse",
-        "Tishana's Tidebinder"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "An Offer You Can't Refuse",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Tishana's Tidebinder",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Resculpt",
         "Vodalian Hexcatcher"
       ],
@@ -3115,6 +3094,26 @@
           "magnitude": 1,
           "to": "Vodalian Hexcatcher",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "An Offer You Can't Refuse",
+        "Tishana's Tidebinder"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "An Offer You Can't Refuse",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Tishana's Tidebinder",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -3193,26 +3192,6 @@
           "magnitude": 1,
           "to": "Mist Dancer",
           "toFeature": "anthem"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Mist Dancer",
-        "Mystic Sanctuary"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
         }
       ]
     },
@@ -3310,6 +3289,26 @@
           "from": "Cephalid Coliseum",
           "fromFeature": "graveyard_payoff",
           "label": "Graveyard-as-resource payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Mist Dancer",
+        "Mystic Sanctuary"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
           "magnitude": 1,
           "to": "Mist Dancer",
           "toFeature": "recursion"
@@ -3436,6 +3435,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Namor the Sub-Mariner",
+        "Patchwork Banner"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Patchwork Banner",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Namor the Sub-Mariner",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Mystic Sanctuary",
         "Roaming Throne"
       ],
@@ -3470,26 +3489,6 @@
           "magnitude": 1,
           "to": "Roaming Throne",
           "toFeature": "trigger_doubler"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Namor the Sub-Mariner",
-        "Patchwork Banner"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Patchwork Banner",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Namor the Sub-Mariner",
-          "toFeature": "token_create"
         }
       ]
     },
@@ -4135,147 +4134,6 @@
       "band": "speculative",
       "cards": [
         "Deeproot Pilgrimage",
-        "Mist Dancer",
-        "Mystic Sanctuary"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Deeproot Pilgrimage",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Deeproot Pilgrimage",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Deeproot Pilgrimage",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Lullmage Mentor",
-        "Mist Dancer",
-        "Mystic Sanctuary"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Lullmage Mentor",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Lullmage Mentor",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lullmage Mentor",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Mist Dancer",
-        "Mystic Sanctuary",
-        "Rapid Hybridization"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Mystic Sanctuary",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Rapid Hybridization",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Rapid Hybridization",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Rapid Hybridization",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "anthem"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Deeproot Pilgrimage",
         "Fountainport",
         "Vodalian Hexcatcher"
       ],
@@ -4835,6 +4693,147 @@
     {
       "band": "speculative",
       "cards": [
+        "Deeproot Pilgrimage",
+        "Mist Dancer",
+        "Mystic Sanctuary"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Deeproot Pilgrimage",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Lullmage Mentor",
+        "Mist Dancer",
+        "Mystic Sanctuary"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Lullmage Mentor",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Lullmage Mentor",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Mist Dancer",
+        "Mystic Sanctuary",
+        "Rapid Hybridization"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Rapid Hybridization",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Rapid Hybridization",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Rapid Hybridization",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "anthem"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "An Offer You Can't Refuse",
         "Fountainport",
         "Lord of Atlantis"
@@ -4967,53 +4966,6 @@
           "magnitude": 1,
           "to": "Patchwork Banner",
           "toFeature": "anthem"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "An Offer You Can't Refuse",
-        "Mist Dancer",
-        "Tishana's Tidebinder"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "An Offer You Can't Refuse",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "An Offer You Can't Refuse",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 2,
-          "to": "Mist Dancer",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "An Offer You Can't Refuse",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Tishana's Tidebinder",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Tishana's Tidebinder",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Mist Dancer",
-          "toFeature": "recursion"
         }
       ]
     },
@@ -5154,6 +5106,53 @@
           "magnitude": 1,
           "to": "Namor the Sub-Mariner",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "An Offer You Can't Refuse",
+        "Mist Dancer",
+        "Tishana's Tidebinder"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "An Offer You Can't Refuse",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "An Offer You Can't Refuse",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 2,
+          "to": "Mist Dancer",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "An Offer You Can't Refuse",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Tishana's Tidebinder",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Tishana's Tidebinder",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Mist Dancer",
+          "toFeature": "recursion"
         }
       ]
     },

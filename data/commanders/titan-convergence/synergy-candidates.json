@@ -2211,84 +2211,6 @@
     {
       "band": "strong",
       "cards": [
-        "Scorched Ruins",
-        "Strip Mine",
-        "Unwinding Clock",
-        "Voltaic Key"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 4,
-          "to": "Scorched Ruins",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Scorched Ruins",
-          "toFeature": "tap_ability"
-        },
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "tap_ability"
-        },
-        {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 4,
-          "to": "Scorched Ruins",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Scorched Ruins",
-          "toFeature": "tap_ability"
-        },
-        {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Basalt Monolith",
         "Blast Zone",
         "Unwinding Clock",
@@ -2443,6 +2365,85 @@
           "toFeature": "tap_ability"
         }
       ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Basalt Monolith",
+        "Eldrazi Temple",
+        "Unwinding Clock",
+        "Voltaic Key"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Basalt Monolith",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 3,
+          "to": "Unwinding Clock",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Basalt Monolith",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Unwinding Clock",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Basalt Monolith",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 3,
+          "to": "Voltaic Key",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Basalt Monolith",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Voltaic Key",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Eldrazi Temple",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Unwinding Clock",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Eldrazi Temple",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Unwinding Clock",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Eldrazi Temple",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Voltaic Key",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Eldrazi Temple",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Voltaic Key",
+          "toFeature": "untap_permanent"
+        }
+      ]
     }
   ],
   "meta": {
@@ -2450,7 +2451,7 @@
     "crowdPriorApplied": true,
     "deckId": "titan-convergence",
     "deepFocused": true,
-    "generatedAt": "2026-10-08T17:23:03.057902+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -2614,6 +2615,34 @@
     {
       "band": "strong",
       "cards": [
+        "Scorched Ruins",
+        "Voltaic Key"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Voltaic Key",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 4,
+          "to": "Scorched Ruins",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Voltaic Key",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Scorched Ruins",
+          "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Scavenger Grounds",
         "Ugin, the Ineffable"
       ],
@@ -2653,34 +2682,6 @@
       "band": "strong",
       "cards": [
         "Scorched Ruins",
-        "Voltaic Key"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 4,
-          "to": "Scorched Ruins",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Scorched Ruins",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Scorched Ruins",
         "Unwinding Clock"
       ],
       "economies": [
@@ -2702,35 +2703,6 @@
           "magnitude": 1,
           "to": "Scorched Ruins",
           "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Scavenger Grounds",
-        "Warping Wail"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Warping Wail",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Warping Wail",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -2795,6 +2767,35 @@
     {
       "band": "strong",
       "cards": [
+        "Scavenger Grounds",
+        "Warping Wail"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Warping Wail",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Scavenger Grounds",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Warping Wail",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Scavenger Grounds",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Basalt Monolith",
         "Voltaic Key"
       ],
@@ -2853,6 +2854,52 @@
     {
       "band": "strong",
       "cards": [
+        "Glaring Fleshraker",
+        "Ugin, the Ineffable"
+      ],
+      "economies": [
+        "ltb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "ltb_trigger",
+          "label": "Leaves-the-battlefield payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Hedron Archive",
         "Warping Wail"
       ],
@@ -2904,52 +2951,6 @@
           "label": "Creates tokens ↔ Sacrifice outlet",
           "magnitude": 1,
           "to": "Mind Stone",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Glaring Fleshraker",
-        "Ugin, the Ineffable"
-      ],
-      "economies": [
-        "ltb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "ltb_trigger",
-          "label": "Leaves-the-battlefield payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
           "toFeature": "sac_outlet"
         }
       ]
@@ -3205,34 +3206,6 @@
     {
       "band": "strong",
       "cards": [
-        "Planar Nexus",
-        "Unwinding Clock"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Planar Nexus",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Planar Nexus",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Echoes of Eternity",
         "Glaring Fleshraker"
       ],
@@ -3255,6 +3228,34 @@
           "magnitude": 1,
           "to": "Glaring Fleshraker",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Planar Nexus",
+        "Unwinding Clock"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Unwinding Clock",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 1,
+          "to": "Planar Nexus",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Unwinding Clock",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Planar Nexus",
+          "toFeature": "tap_ability"
         }
       ]
     },
@@ -3549,26 +3550,6 @@
     {
       "band": "strong",
       "cards": [
-        "Emrakul, the World Anew",
-        "Scavenger Grounds"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Scavenger Grounds",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Leaves-the-battlefield payoff",
-          "magnitude": 1,
-          "to": "Emrakul, the World Anew",
-          "toFeature": "ltb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Ancient Tomb",
         "Ugin, the Spirit Dragon"
       ],
@@ -3657,6 +3638,26 @@
           "magnitude": 1,
           "to": "Glaring Fleshraker",
           "toFeature": "cast_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Emrakul, the World Anew",
+        "Scavenger Grounds"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Scavenger Grounds",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Leaves-the-battlefield payoff",
+          "magnitude": 1,
+          "to": "Emrakul, the World Anew",
+          "toFeature": "ltb_trigger"
         }
       ]
     },
@@ -3811,63 +3812,6 @@
           "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 1,
           "to": "Glaring Fleshraker",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Mirrorpool",
-        "Scavenger Grounds"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Mirrorpool",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Mirrorpool",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Mirrorpool",
-        "Warping Wail"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Warping Wail",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Mirrorpool",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Warping Wail",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Mirrorpool",
           "toFeature": "token_create"
         }
       ]
@@ -4305,28 +4249,57 @@
     {
       "band": "strong",
       "cards": [
-        "Strip Mine",
-        "Voltaic Key"
+        "Mirrorpool",
+        "Scavenger Grounds"
       ],
       "economies": [
-        "untap"
+        "sacrifice",
+        "token"
       ],
       "edges": [
         {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
+          "from": "Mirrorpool",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "mana_add"
+          "to": "Scavenger Grounds",
+          "toFeature": "sac_outlet"
         },
         {
-          "from": "Voltaic Key",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "from": "Mirrorpool",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "tap_ability"
+          "to": "Scavenger Grounds",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Mirrorpool",
+        "Warping Wail"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Warping Wail",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Mirrorpool",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Warping Wail",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Mirrorpool",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4356,6 +4329,34 @@
           "magnitude": 1,
           "to": "Unwinding Clock",
           "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Strip Mine",
+        "Voltaic Key"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Voltaic Key",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 1,
+          "to": "Strip Mine",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Voltaic Key",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Strip Mine",
+          "toFeature": "tap_ability"
         }
       ]
     },
@@ -4423,34 +4424,6 @@
           "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
           "magnitude": 1,
           "to": "Liquimetal Torque",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Strip Mine",
-        "Unwinding Clock"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Strip Mine",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Unwinding Clock",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Strip Mine",
           "toFeature": "tap_ability"
         }
       ]
@@ -4539,6 +4512,34 @@
           "magnitude": 1,
           "to": "Unwinding Clock",
           "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Strip Mine",
+        "Unwinding Clock"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Unwinding Clock",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 1,
+          "to": "Strip Mine",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Unwinding Clock",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Strip Mine",
+          "toFeature": "tap_ability"
         }
       ]
     },
@@ -4658,20 +4659,57 @@
     {
       "band": "strong",
       "cards": [
-        "Artisan of Kozilek",
-        "Forsaken Monument"
+        "Echoes of Eternity",
+        "Ugin, Eye of the Storms"
       ],
       "economies": [
-        "cast"
+        "trigger_doubling"
       ],
       "edges": [
         {
-          "from": "Artisan of Kozilek",
-          "fromFeature": "spell_source",
-          "label": "Repeatable / recastable spell source ↔ Cast payoff (magecraft-style)",
+          "from": "Echoes of Eternity",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
           "magnitude": 1,
-          "to": "Forsaken Monument",
+          "to": "Ugin, Eye of the Storms",
           "toFeature": "cast_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Glaring Fleshraker",
+        "Warping Wail"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Warping Wail",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Warping Wail",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Warping Wail",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4695,34 +4733,6 @@
         },
         {
           "from": "Hedron Archive",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Mirrorpool",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Mind Stone",
-        "Mirrorpool"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Mind Stone",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Mirrorpool",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Mind Stone",
           "fromFeature": "sac_outlet",
           "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 1,
@@ -5218,93 +5228,6 @@
       "band": "strong",
       "cards": [
         "Glaring Fleshraker",
-        "Scavenger Grounds",
-        "Ugin, the Ineffable"
-      ],
-      "economies": [
-        "ltb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Scavenger Grounds",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Scavenger Grounds",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "ltb_trigger",
-          "label": "Leaves-the-battlefield payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Glaring Fleshraker",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "ltb_trigger",
-          "label": "Leaves-the-battlefield payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Ugin, the Ineffable",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Scavenger Grounds",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Glaring Fleshraker",
         "Hedron Archive",
         "Warping Wail"
       ],
@@ -5437,6 +5360,93 @@
           "label": "Creates tokens ↔ Sacrifice outlet",
           "magnitude": 1,
           "to": "Mind Stone",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Glaring Fleshraker",
+        "Scavenger Grounds",
+        "Ugin, the Ineffable"
+      ],
+      "economies": [
+        "ltb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Scavenger Grounds",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Scavenger Grounds",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "ltb_trigger",
+          "label": "Leaves-the-battlefield payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Glaring Fleshraker",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "ltb_trigger",
+          "label": "Leaves-the-battlefield payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Scavenger Grounds",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Scavenger Grounds",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Ugin, the Ineffable",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Scavenger Grounds",
           "toFeature": "sac_outlet"
         }
       ]

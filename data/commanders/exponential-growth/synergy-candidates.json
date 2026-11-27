@@ -16,6 +16,52 @@
       "band": "strong",
       "cards": [
         "Benevolent Hydra",
+        "Hardened Scales",
+        "Ozolith, the Shattered Spire",
+        "Steelbane Hydra"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Hardened Scales",
+          "toFeature": "counter_payoff"
+        },
+        {
+          "from": "Hardened Scales",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Ozolith, the Shattered Spire",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Benevolent Hydra",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Ozolith, the Shattered Spire",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Benevolent Hydra",
         "Forgotten Ancient",
         "Hardened Scales",
         "Ozolith, the Shattered Spire"
@@ -138,52 +184,6 @@
           "label": "Counter payoff ↔ Adds counters",
           "magnitude": 1,
           "to": "Forgotten Ancient",
-          "toFeature": "counter_add"
-        },
-        {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Ozolith, the Shattered Spire",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Benevolent Hydra",
-        "Hardened Scales",
-        "Ozolith, the Shattered Spire",
-        "Steelbane Hydra"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "Hardened Scales",
-          "toFeature": "counter_payoff"
-        },
-        {
-          "from": "Hardened Scales",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Ozolith, the Shattered Spire",
-          "toFeature": "counter_add"
-        },
-        {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Benevolent Hydra",
           "toFeature": "counter_add"
         },
         {
@@ -906,62 +906,6 @@
           "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 1,
           "to": "Lattice Library",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Curse of the Swine",
-        "Goldvein Hydra",
-        "Kinetic Ooze",
-        "Lattice Library"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Curse of the Swine",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Kinetic Ooze",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Kinetic Ooze",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Curse of the Swine",
           "toFeature": "token_create"
         }
       ]
@@ -1018,6 +962,62 @@
       "band": "strong",
       "cards": [
         "Curse of the Swine",
+        "Goldvein Hydra",
+        "Kinetic Ooze",
+        "Lattice Library"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Curse of the Swine",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Kinetic Ooze",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Kinetic Ooze",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Curse of the Swine",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Curse of the Swine",
         "Kinetic Ooze",
         "Lifeblood Hydra",
         "The Goose Mother"
@@ -1107,6 +1107,53 @@
           "magnitude": 1,
           "to": "Kinetic Ooze",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Curse of the Swine",
+        "Kinetic Ooze",
+        "Lattice Library",
+        "The Goose Mother"
+      ],
+      "economies": [
+        "etb",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Curse of the Swine",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Kinetic Ooze",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Curse of the Swine",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "The Goose Mother",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Kinetic Ooze",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "The Goose Mother",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -1203,53 +1250,6 @@
           "magnitude": 1,
           "to": "Lattice Library",
           "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Curse of the Swine",
-        "Kinetic Ooze",
-        "Lattice Library",
-        "The Goose Mother"
-      ],
-      "economies": [
-        "etb",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Curse of the Swine",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Kinetic Ooze",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Curse of the Swine",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "The Goose Mother",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Kinetic Ooze",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "The Goose Mother",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "token_create"
         }
       ]
     },
@@ -1493,7 +1493,7 @@
     "crowdPriorApplied": true,
     "deckId": "exponential-growth",
     "deepFocused": false,
-    "generatedAt": "2026-09-05T15:40:30.828566+00:00",
+    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -1584,26 +1584,6 @@
       "band": "strong",
       "cards": [
         "Benevolent Hydra",
-        "Forgotten Ancient"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Forgotten Ancient",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Benevolent Hydra",
         "Steelbane Hydra"
       ],
       "economies": [
@@ -1636,6 +1616,26 @@
           "label": "Counter payoff ↔ Adds counters",
           "magnitude": 1,
           "to": "Ozolith, the Shattered Spire",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Benevolent Hydra",
+        "Forgotten Ancient"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Forgotten Ancient",
           "toFeature": "counter_add"
         }
       ]
@@ -1781,26 +1781,6 @@
     {
       "band": "strong",
       "cards": [
-        "Benevolent Hydra",
-        "Lattice Library"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Goldvein Hydra",
         "Kinetic Ooze"
       ],
@@ -1815,6 +1795,26 @@
           "magnitude": 1,
           "to": "Kinetic Ooze",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Benevolent Hydra",
+        "Lattice Library"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "counter_add"
         }
       ]
     },
@@ -1939,7 +1939,7 @@
       ]
     },
     {
-      "band": "strong",
+      "band": "speculative",
       "cards": [
         "Forgotten Ancient",
         "Hardened Scales"
@@ -1955,26 +1955,6 @@
           "magnitude": 1,
           "to": "Forgotten Ancient",
           "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Lattice Library",
-        "Lifeblood Hydra"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Lifeblood Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "sac_fodder"
         }
       ]
     },
@@ -2015,6 +1995,26 @@
           "magnitude": 1,
           "to": "Kinetic Ooze",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Lattice Library",
+        "Lifeblood Hydra"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Lifeblood Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "sac_fodder"
         }
       ]
     },
@@ -2201,26 +2201,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Beast Within",
-        "Lattice Library"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Doubling Season",
         "Lattice Library"
       ],
@@ -2266,20 +2246,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Benevolent Hydra",
-        "Wan Shi Tong, Librarian"
+        "Beast Within",
+        "Lattice Library"
       ],
       "economies": [
-        "counters"
+        "token"
       ],
       "edges": [
         {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 1,
-          "to": "Wan Shi Tong, Librarian",
-          "toFeature": "counter_add"
+          "to": "Lattice Library",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -2299,6 +2279,26 @@
           "label": "Counter payoff ↔ Adds counters",
           "magnitude": 1,
           "to": "Simic Ascendancy",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Benevolent Hydra",
+        "Wan Shi Tong, Librarian"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Wan Shi Tong, Librarian",
           "toFeature": "counter_add"
         }
       ]
@@ -2421,6 +2421,66 @@
       "band": "speculative",
       "cards": [
         "Hardened Scales",
+        "Simic Ascendancy"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Simic Ascendancy",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Hardened Scales",
+          "toFeature": "counter_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Simic Ascendancy",
+        "Steelbane Hydra"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Simic Ascendancy",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Benevolent Hydra",
+        "Oversimplify"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Oversimplify",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Hardened Scales",
         "Wan Shi Tong, Librarian"
       ],
       "economies": [
@@ -2461,26 +2521,6 @@
       "band": "speculative",
       "cards": [
         "Benevolent Hydra",
-        "Oversimplify"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Oversimplify",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Benevolent Hydra",
         "Innkeeper's Talent"
       ],
       "economies": [
@@ -2493,46 +2533,6 @@
           "label": "Counter payoff ↔ Adds counters",
           "magnitude": 1,
           "to": "Innkeeper's Talent",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Hardened Scales",
-        "Simic Ascendancy"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Simic Ascendancy",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "Hardened Scales",
-          "toFeature": "counter_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Simic Ascendancy",
-        "Steelbane Hydra"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Simic Ascendancy",
           "toFeature": "counter_add"
         }
       ]
@@ -2604,26 +2604,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Oversimplify",
-        "Steelbane Hydra"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Oversimplify",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Benevolent Hydra",
         "Inspiring Call"
       ],
@@ -2658,6 +2638,26 @@
           "magnitude": 1,
           "to": "Inspiring Call",
           "toFeature": "counter_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Oversimplify",
+        "Steelbane Hydra"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Oversimplify",
+          "toFeature": "counter_add"
         }
       ]
     },
@@ -2931,6 +2931,54 @@
     {
       "band": "speculative",
       "cards": [
+        "Doubling Season",
+        "Simic Growth Chamber"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Simic Growth Chamber",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Doubling Season",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Simic Growth Chamber",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Doubling Season",
+          "toFeature": "trigger_doubler"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Inspiring Call",
+        "Simic Ascendancy"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Simic Ascendancy",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Inspiring Call",
+          "toFeature": "counter_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Goldvein Hydra",
         "Oversimplify"
       ],
@@ -2940,26 +2988,6 @@
       "edges": [
         {
           "from": "Goldvein Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Oversimplify",
-          "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Lifeblood Hydra",
-        "Oversimplify"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Lifeblood Hydra",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Recurring sacrifice fodder",
           "magnitude": 1,
@@ -2991,48 +3019,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Inspiring Call",
-        "Simic Ascendancy"
+        "Lifeblood Hydra",
+        "Oversimplify"
       ],
       "economies": [
-        "counters"
+        "dies"
       ],
       "edges": [
         {
-          "from": "Simic Ascendancy",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
+          "from": "Lifeblood Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Inspiring Call",
-          "toFeature": "counter_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Doubling Season",
-        "Simic Growth Chamber"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Simic Growth Chamber",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Doubling Season",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Simic Growth Chamber",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Doubling Season",
-          "toFeature": "trigger_doubler"
+          "to": "Oversimplify",
+          "toFeature": "sac_fodder"
         }
       ]
     },
@@ -3300,20 +3300,28 @@
     {
       "band": "speculative",
       "cards": [
-        "Herald of Secret Streams",
-        "Wan Shi Tong, Librarian"
+        "Fountainport",
+        "Oversimplify"
       ],
       "economies": [
-        "counters"
+        "sacrifice"
       ],
       "edges": [
         {
-          "from": "Herald of Secret Streams",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
+          "from": "Fountainport",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Wan Shi Tong, Librarian",
-          "toFeature": "counter_add"
+          "to": "Oversimplify",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Fountainport",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Oversimplify",
+          "toFeature": "token_create"
         }
       ]
     }
@@ -3348,6 +3356,43 @@
         },
         {
           "from": "Hardened Scales",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Ozolith, the Shattered Spire",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Benevolent Hydra",
+        "Ozolith, the Shattered Spire",
+        "Steelbane Hydra"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Ozolith, the Shattered Spire",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Benevolent Hydra",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Steelbane Hydra",
           "fromFeature": "counter_payoff",
           "label": "Counter payoff ↔ Adds counters",
           "magnitude": 1,
@@ -3433,37 +3478,39 @@
     {
       "band": "strong",
       "cards": [
-        "Benevolent Hydra",
-        "Ozolith, the Shattered Spire",
-        "Steelbane Hydra"
+        "Curse of the Swine",
+        "Goldvein Hydra",
+        "Kinetic Ooze"
       ],
       "economies": [
-        "counters"
+        "dies",
+        "etb",
+        "token"
       ],
       "edges": [
         {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
+          "from": "Goldvein Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Ozolith, the Shattered Spire",
-          "toFeature": "counter_add"
+          "to": "Curse of the Swine",
+          "toFeature": "sac_fodder"
         },
         {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
+          "from": "Goldvein Hydra",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 1,
-          "to": "Benevolent Hydra",
-          "toFeature": "counter_add"
+          "to": "Kinetic Ooze",
+          "toFeature": "etb_trigger"
         },
         {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
+          "from": "Kinetic Ooze",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Ozolith, the Shattered Spire",
-          "toFeature": "counter_add"
+          "to": "Curse of the Swine",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -3538,45 +3585,6 @@
           "magnitude": 1,
           "to": "Lattice Library",
           "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Curse of the Swine",
-        "Goldvein Hydra",
-        "Kinetic Ooze"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Curse of the Swine",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Kinetic Ooze",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Kinetic Ooze",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Curse of the Swine",
-          "toFeature": "token_create"
         }
       ]
     },
@@ -3723,53 +3731,6 @@
     {
       "band": "strong",
       "cards": [
-        "Goldvein Hydra",
-        "Lattice Library",
-        "Lifeblood Hydra"
-      ],
-      "economies": [
-        "dies",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Lifeblood Hydra",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Lifeblood Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Curse of the Swine",
         "Goldvein Hydra",
         "The Goose Mother"
@@ -3817,32 +3778,17 @@
     {
       "band": "strong",
       "cards": [
-        "Curse of the Swine",
         "Goldvein Hydra",
-        "Lattice Library"
+        "Lattice Library",
+        "Lifeblood Hydra"
       ],
       "economies": [
         "dies",
+        "sacrifice",
         "token"
       ],
       "edges": [
         {
-          "from": "Curse of the Swine",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Goldvein Hydra",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Curse of the Swine",
-          "toFeature": "sac_fodder"
-        },
-        {
           "from": "Goldvein Hydra",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Recurring sacrifice fodder",
@@ -3857,6 +3803,22 @@
           "magnitude": 1,
           "to": "Lattice Library",
           "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Lifeblood Hydra",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Lifeblood Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "sac_fodder"
         }
       ]
     },
@@ -3902,6 +3864,52 @@
           "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 1,
           "to": "Kinetic Ooze",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Curse of the Swine",
+        "Goldvein Hydra",
+        "Lattice Library"
+      ],
+      "economies": [
+        "dies",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Curse of the Swine",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Curse of the Swine",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Goldvein Hydra",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lattice Library",
           "toFeature": "etb_trigger"
         }
       ]
@@ -4650,80 +4658,6 @@
           "magnitude": 1,
           "to": "Lattice Library",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Benevolent Hydra",
-        "Hardened Scales",
-        "Wan Shi Tong, Librarian"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "Hardened Scales",
-          "toFeature": "counter_payoff"
-        },
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Wan Shi Tong, Librarian",
-          "toFeature": "counter_add"
-        },
-        {
-          "from": "Hardened Scales",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Wan Shi Tong, Librarian",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Benevolent Hydra",
-        "Steelbane Hydra",
-        "Wan Shi Tong, Librarian"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Benevolent Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Wan Shi Tong, Librarian",
-          "toFeature": "counter_add"
-        },
-        {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Benevolent Hydra",
-          "toFeature": "counter_add"
-        },
-        {
-          "from": "Steelbane Hydra",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Wan Shi Tong, Librarian",
-          "toFeature": "counter_add"
         }
       ]
     },
@@ -4805,6 +4739,80 @@
       "band": "strong",
       "cards": [
         "Benevolent Hydra",
+        "Hardened Scales",
+        "Wan Shi Tong, Librarian"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Hardened Scales",
+          "toFeature": "counter_payoff"
+        },
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Wan Shi Tong, Librarian",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Hardened Scales",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Wan Shi Tong, Librarian",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Benevolent Hydra",
+        "Steelbane Hydra",
+        "Wan Shi Tong, Librarian"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Benevolent Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Wan Shi Tong, Librarian",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Benevolent Hydra",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Steelbane Hydra",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Wan Shi Tong, Librarian",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Benevolent Hydra",
         "Forgotten Ancient",
         "Herald of Secret Streams"
       ],
@@ -4839,7 +4847,7 @@
       ]
     },
     {
-      "band": "strong",
+      "band": "speculative",
       "cards": [
         "Benevolent Hydra",
         "Herald of Secret Streams",
@@ -4876,7 +4884,7 @@
       ]
     },
     {
-      "band": "strong",
+      "band": "speculative",
       "cards": [
         "Benevolent Hydra",
         "Herald of Secret Streams",
