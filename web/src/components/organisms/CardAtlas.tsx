@@ -157,9 +157,11 @@ export function CardAtlas({ decks }: CardAtlasProps) {
           The <em>Atlas</em>
         </h1>
         <p className="gv1-atlas-sub">
-          Type any card. The Atlas charts which of your {builtCount} built tomes already use it,
+          Type any card. The Atlas charts which of your {builtCount} built
+          {builtCount === 1 ? ' tome already uses' : ' tomes already use'} it,
           what role it plays, and whether you own a copy
-          {brewingCount > 0 && ` — with your ${brewingCount} brews listed separately`}.
+          {brewingCount > 0 &&
+            ` — with your ${brewingCount} brew${brewingCount === 1 ? '' : 's'} listed separately`}.
         </p>
       </div>
 
@@ -263,7 +265,8 @@ export function CardAtlas({ decks }: CardAtlasProps) {
               <p className="gv1-mono-xs gv1-dim">
                 {brewingUsages.length > 0 ? (
                   <>
-                    <Glyph>◇ </Glyph>No built tome lists this card — it only appears in the brewing decks below.
+                    <Glyph>◇ </Glyph>No built tome lists this card — it only appears in the brewing
+                    {brewingUsages.length === 1 ? ' deck' : ' decks'} below.
                   </>
                 ) : (
                   <>
