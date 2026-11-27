@@ -1296,9 +1296,6 @@ def run_calibration(paths: list[Path], mirror: dict[str, dict], mirror_updated_a
     """
     rows = []
     for p in paths:
-        if not p.exists():
-            print(f"missing: {p}", file=sys.stderr)
-            continue
         deck_id = p.parent.name
         deck = json.loads(p.read_text())
         # Compute once under option A; the component sub-scores are
@@ -1349,11 +1346,14 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not args.deck and not args.all:
+    if args.deck is None and not args.all:
         args.all = True
 
-    if args.deck:
+    if args.deck is not None:
         paths = [DECKS_DIR / args.deck / "deck.json"]
+        if not paths[0].exists():
+            print(f"Unknown deck: {args.deck} ({paths[0]})", file=sys.stderr)
+            return 1
     else:
         paths = sorted(DECKS_DIR.glob("*/deck.json"))
 
@@ -1364,9 +1364,6 @@ def main(argv: list[str]) -> int:
 
     written = 0
     for p in paths:
-        if not p.exists():
-            print(f"missing: {p}", file=sys.stderr)
-            continue
         deck_id = p.parent.name
         deck = json.loads(p.read_text())
         payload = compute(deck, deck_id, mirror, mirror_updated_at, weight_option=args.weights)

@@ -742,11 +742,14 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not args.deck and not args.all:
+    if args.deck is None and not args.all:
         args.all = True
 
-    if args.deck:
+    if args.deck is not None:
         paths = [DECKS_DIR / args.deck / "deck.json"]
+        if not paths[0].exists():
+            print(f"Unknown deck: {args.deck} ({paths[0]})", file=sys.stderr)
+            return 1
     else:
         paths = sorted(DECKS_DIR.glob("*/deck.json"))
 
@@ -754,9 +757,6 @@ def main(argv: list[str]) -> int:
 
     total_changed = 0
     for p in paths:
-        if not p.exists():
-            print(f"missing: {p}", file=sys.stderr)
-            continue
         result = process_deck(p, mirror, args.force, args.retag_tutors)
         print_report(result, args.dry_run)
         if not args.dry_run and result["cards_changed"] > 0:

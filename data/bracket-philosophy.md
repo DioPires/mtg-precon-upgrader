@@ -267,7 +267,7 @@ DEC-205 Gathering Shadow retune (commits [`4094952`](https://github.com/DioPires
 
 Added 2026-05-29 from DEC-309. A B4 deck has to match its **shell** (manabase + interaction) to its **payoff** (what the proxy says it can actually win with). ScryCheck downgrades brackets when these don't match: Sol Ring + Demonic Tutor + 7-mana coin-flip wincon is not actually B4, no matter what the `bracket` field says.
 
-The check lives in `scripts/validate_strategy_ceiling.py` and runs as part of `scripts/smoke_test.sh`. It is **non-blocking** — warnings to stdout, exit 0 either way.
+The check lives in `scripts/validate_strategy_ceiling.py` and runs as part of `scripts/smoke_test.sh`. It is **non-blocking** — warnings to stdout, exit 0 either way. A `--deck` id with no `deck.json` is a usage error: exit 1, before any report.
 
 **Inputs:**
 

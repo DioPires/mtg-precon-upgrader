@@ -1,13 +1,19 @@
 """DEC-1143 — tests for the role detectors in scripts/auto_tag_roles.py.
 
 Every card here is invented; only the oracle-text forms come from real cards.
+MainDeckIdTests covers main()'s check of an explicitly named deck id.
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
@@ -1308,6 +1314,60 @@ class ExileUpToKillTests(unittest.TestCase):
             with self.subTest(oracle_text=oracle_text):
                 card = _card("Gravegnaw Badger", "Creature — Badger", oracle_text)
                 self.assertNotEqual(atr.classify(card)[0], "removal-spot")
+
+
+class MainDeckIdTests(unittest.TestCase):
+    """main() as the command line runs it, on a temporary deck folder and mirror: a --deck id
+    with no deck.json exits 1 before the mirror is read, and nothing is written."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.decks = self.root / "commanders"
+        self.deck_file = self.decks / "known" / "deck.json"
+        self.deck_file.parent.mkdir(parents=True)
+        self.deck_file.write_text(json.dumps({"decklist": [{"name": "Forest"}]}))
+        mirror = self.root / "mirror.json"
+        mirror.write_text(json.dumps([_card("Forest", "Basic Land — Forest", "({T}: Add {G}.)")]))
+        for name, value in (("DECKS_DIR", self.decks), ("MIRROR_FILE", mirror)):
+            patcher = mock.patch.object(atr, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def snapshot(self) -> dict[str, bytes]:
+        return {p.relative_to(self.root).as_posix(): p.read_bytes()
+                for p in sorted(self.root.rglob("*")) if p.is_file()}
+
+    def run_main(self, *argv: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = atr.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_known_deck_is_tagged(self):
+        code, _, err = self.run_main("--deck", "known")
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        deck = json.loads(self.deck_file.read_text())
+        self.assertEqual(deck["decklist"][0]["primary_role"], "land")
+
+    def test_unknown_deck_exits_1_names_it_and_writes_nothing(self):
+        before = self.snapshot()
+        code, out, err = self.run_main("--deck", "slivers")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertEqual(err, f"Unknown deck: slivers ({self.decks / 'slivers' / 'deck.json'})\n")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_empty_deck_id_exits_1_and_tags_no_deck(self):
+        """--deck "" (an unset shell variable) is an unknown id, not the whole fleet."""
+        before = self.snapshot()
+        code, out, err = self.run_main("--deck", "")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertEqual(err, f"Unknown deck:  ({self.decks / 'deck.json'})\n")
+        self.assertEqual(self.snapshot(), before)
 
 
 if __name__ == "__main__":

@@ -1303,6 +1303,32 @@ class GapSeatWriteTests(unittest.TestCase):
         self.assertIn(source, text)
         self.assertEqual(text, json.dumps(pool, indent=2, ensure_ascii=False) + "\n")
 
+    def test_unknown_deck_exits_1_before_the_mirror_is_read(self):
+        """A --deck id with no deck.json is named and stops the run before the mirror loads;
+        no file is written. The known id's runs above exit 0 and write its pool."""
+        before = {p: p.read_bytes() for p in sorted(self.tmp.rglob("*")) if p.is_file()}
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = candidate_pool.main(["--deck", "slivers", "--limit", "3"])
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            stderr.getvalue(),
+            f"Unknown deck: slivers ({self.tmp / 'commanders' / 'slivers' / 'deck.json'})\n",
+        )
+        after = {p: p.read_bytes() for p in sorted(self.tmp.rglob("*")) if p.is_file()}
+        self.assertEqual(after, before)
+
+    def test_empty_deck_id_exits_1_before_the_mirror_is_read(self):
+        """--deck "" (an unset shell variable) is an unknown id like any other."""
+        before = {p: p.read_bytes() for p in sorted(self.tmp.rglob("*")) if p.is_file()}
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = candidate_pool.main(["--deck", "", "--limit", "3"])
+        self.assertEqual(code, 1)
+        self.assertEqual(stderr.getvalue(), f"Unknown deck:  ({self.tmp / 'commanders' / 'deck.json'})\n")
+        after = {p: p.read_bytes() for p in sorted(self.tmp.rglob("*")) if p.is_file()}
+        self.assertEqual(after, before)
+
 
 if __name__ == "__main__":
     unittest.main()

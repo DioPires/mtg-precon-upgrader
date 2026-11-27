@@ -13,7 +13,8 @@ Two warnings:
   50%`) but a weak shell (`shell < 60`). The combo exists but won't survive a
   contested table.
 
-Non-blocking: warnings go to stdout, exit code is 0 even if warnings fire.
+Non-blocking: warnings go to stdout, exit code is 0 even if warnings fire. A
+`--deck` id with no deck.json is a usage error: exit 1, before any report.
 
 Turn reads (DEC-939): payoff is `comboLethal@T7` / `lethalProxy@T8`, fast
 payoff is `comboLethal@T6`. These moved one turn later from the original
@@ -142,6 +143,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Emit a JSON report instead of human-readable output.",
     )
     args = parser.parse_args(argv)
+
+    unknown = [d for d in args.deck or [] if not (COMMANDERS_DIR / d / "deck.json").exists()]
+    if unknown:
+        for d in unknown:
+            print(f"Unknown deck: {d} ({COMMANDERS_DIR / d / 'deck.json'})", file=sys.stderr)
+        return 1
 
     deck_dirs = discover_deck_ids(args.deck)
     report: list[dict[str, object]] = []

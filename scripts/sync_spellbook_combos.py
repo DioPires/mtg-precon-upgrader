@@ -45,8 +45,9 @@ Pipeline (all generation local, no Vercel build step depends on it):
          that stops part-way the next run rebuilds every deck if it has no
          --deck.
        - A --deck run rebuilds the matcher index and its own decks only (a
-         --deck value must be a deck folder's name exactly; any other is warned
-         about and skipped), writes the meta file, and ends by naming every
+         --deck value must be a deck folder's name exactly; any other stops the
+         run with exit 1 before the download, naming every such value, and no
+         file changes), writes the meta file, and ends by naming every
          other deck whose file does not record its corpus, with the commands
          that rebuild them (printed only when a deck is named; otherwise one line
          says every deck is on the corpus). One exception is a --deck run that
@@ -752,6 +753,17 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--deck", action="append", default=[], help="Limit per-deck files to these ids (repeatable)")
     args = parser.parse_args(argv)
 
+    # A deck id is a folder name of the fleet, exactly. An unknown one stops the run before
+    # the download and before any file changes.
+    folders = deck_folders() if args.deck else []
+    unknown = [deck_id for deck_id in dict.fromkeys(args.deck) if deck_id not in folders]
+    if unknown:
+        for deck_id in unknown:
+            print(f"Unknown deck: {deck_id} (not the name of a deck folder under data/commanders/ "
+                  "that holds a deck.json)", file=sys.stderr)
+        print("No file written.", file=sys.stderr)
+        return 1
+
     # PROJECT_ROOT is resolved, so META_FILE resolves elsewhere only through a link on the
     # file or on a folder above it inside the project.
     meta_location = META_FILE.resolve()
@@ -908,14 +920,8 @@ def main(argv: list[str]) -> int:
         file=sys.stderr,
     )
 
-    # 2. Per-deck spellbook-combos.json. A deck id is a folder name of the fleet, exactly.
-    deck_ids = []
-    for deck_id in dict.fromkeys(args.deck) if args.deck else fleet:
-        if deck_id in fleet:
-            deck_ids.append(deck_id)
-        else:
-            print(f"  WARN: {deck_id} is not the name of a deck folder (one holding a deck.json) "
-                  "under data/commanders/; skipping.", file=sys.stderr)
+    # 2. Per-deck spellbook-combos.json (every --deck id was checked against the fleet above).
+    deck_ids = list(dict.fromkeys(args.deck)) if args.deck else fleet
     deck_report = []
     for deck_id in deck_ids:
         deck = json.loads((COMMANDERS_DIR / deck_id / "deck.json").read_text())

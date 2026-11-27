@@ -953,6 +953,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"Top-N candidates per deck (default {DEFAULT_LIMIT})")
     args = parser.parse_args(argv)
 
+    if args.deck is not None:
+        deck_path = COMMANDERS_DIR / args.deck / "deck.json"
+        if not deck_path.exists():
+            print(f"Unknown deck: {args.deck} ({deck_path})", file=sys.stderr)
+            return 1
+
     if not MIRROR_FILE.exists():
         print(f"Mirror missing: {MIRROR_FILE}. Run scripts/refresh_scryfall_mirror.py first.", file=sys.stderr)
         return 1
@@ -972,7 +978,7 @@ def main(argv: list[str]) -> int:
 
     print(f"Mirror: {len(cards):,} cards | Owned: {len(owned):,} | GC: {len(game_changers):,}", file=sys.stderr)
 
-    if args.deck:
+    if args.deck is not None:
         deck_ids = [args.deck]
     elif args.all:
         deck_ids = sorted(p.parent.name for p in COMMANDERS_DIR.glob("*/deck.json"))
@@ -981,11 +987,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     for deck_id in deck_ids:
-        deck_path = COMMANDERS_DIR / deck_id / "deck.json"
-        if not deck_path.exists():
-            print(f"  [{deck_id}] not found", file=sys.stderr)
-            continue
-        deck = json.loads(deck_path.read_text())
+        deck = json.loads((COMMANDERS_DIR / deck_id / "deck.json").read_text())
         out = generate_for_deck(
             deck_id, deck, cards, mirror_index, playbook,
             owned, game_changers, mirror_updated_at, args.limit,

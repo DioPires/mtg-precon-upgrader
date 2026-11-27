@@ -1,10 +1,14 @@
 """DEC-1078 item (c) — tests for write_metrics in scripts/compute_deck_metrics.py:
 the comparison leaves out the two fields that read the clock (`generated_at`
-and `confidence_inputs.penalties.candidates_age_days`), and only those."""
+and `confidence_inputs.penalties.candidates_age_days`), and only those.
+
+MainDeckIdTests covers main()'s check of an explicitly named deck id."""
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import sys
 import tempfile
@@ -123,6 +127,69 @@ class WriteMetricsClockFieldTests(unittest.TestCase):
         self.assertTrue(m.write_metrics(DECK_ID, _payload()))
         stored = json.loads(self.path.read_text())
         self.assertIsInstance(stored["confidence_inputs"], dict)
+
+
+class MainDeckIdTests(unittest.TestCase):
+    """main() as the command line runs it, on a temporary deck folder and an empty mirror: a
+    --deck id with no deck.json exits 1 before anything is computed, and nothing is written."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.decks = self.root / "commanders"
+        (self.decks / "known").mkdir(parents=True)
+        (self.decks / "known" / "deck.json").write_text(json.dumps({
+            "commander": "Test Commander",
+            "bracket": "4",
+            "wincon_style": "discrete-threats",
+            "archetypes": [],
+            "decklist": [{"name": "Forest", "type": "Land", "primary_role": "land", "quantity": 30}],
+        }))
+        (self.root / "mirror.json").write_text("[]")
+        for name, rel in (("DECKS_DIR", "commanders"), ("MIRROR_FILE", "mirror.json"),
+                          ("MIRROR_META", "no-meta.json")):
+            patcher = mock.patch.object(m, name, self.root / rel)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def snapshot(self) -> dict[str, bytes]:
+        return {p.relative_to(self.root).as_posix(): p.read_bytes()
+                for p in sorted(self.root.rglob("*")) if p.is_file()}
+
+    def run_main(self, *argv: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = m.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_known_deck_writes_its_metrics(self):
+        code, _, err = self.run_main("--deck", "known")
+        self.assertEqual(code, 0)
+        self.assertIn("Wrote 1 metrics file(s)", err)
+        stored = json.loads((self.decks / "known" / "metrics.json").read_text())
+        self.assertEqual(stored["deck_id"], "known")
+
+    def test_unknown_deck_exits_1_names_it_and_writes_nothing(self):
+        for argv in (("--deck", "slivers"), ("--deck", "slivers", "--calibrate")):
+            with self.subTest(argv=argv):
+                before = self.snapshot()
+                code, out, err = self.run_main(*argv)
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertEqual(err, f"Unknown deck: slivers ({self.decks / 'slivers' / 'deck.json'})\n")
+                self.assertEqual(self.snapshot(), before)
+
+    def test_empty_deck_id_exits_1_and_computes_no_deck(self):
+        """--deck "" (an unset shell variable) is an unknown id, not the whole fleet."""
+        for argv in (("--deck", ""), ("--deck", "", "--calibrate")):
+            with self.subTest(argv=argv):
+                before = self.snapshot()
+                code, out, err = self.run_main(*argv)
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertEqual(err, f"Unknown deck:  ({self.decks / 'deck.json'})\n")
+                self.assertEqual(self.snapshot(), before)
 
 
 if __name__ == "__main__":

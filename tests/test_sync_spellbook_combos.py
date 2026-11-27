@@ -444,31 +444,37 @@ class SyncSpellbookCombosTests(unittest.TestCase):
             rows = json.loads((details / f"{shard}.json").read_text())["variants"]
             self.assertIn(variant_id, [row["id"] for row in rows])
 
+    def unknown_deck(self, deck_id: str) -> str:
+        return (f"Unknown deck: {deck_id} (not the name of a deck folder under "
+                "data/commanders/ that holds a deck.json)\n")
+
     def test_deck_that_does_not_exist(self):
-        """An unknown --deck is warned about; no other deck's file is rebuilt."""
+        """An unknown --deck stops the run before the download, beside a known one too: every
+        unknown id is named, the exit is 1, and no file changes."""
         self.write_cache()
+        before = self.snapshot()
 
-        code, out = self.run_script(good(NEW_TIMESTAMP), "--deck", "deck-z")
+        code, out = self.run_script(good(NEW_TIMESTAMP),
+                                    "--deck", "deck-a", "--deck", "deck-z", "--deck", "deck-y")
 
-        self.assertEqual(code, 0)
-        self.assertIn("  WARN: deck-z is not the name of a deck folder (one holding a deck.json) "
-                      "under data/commanders/; skipping.\n", out)
-        self.assertFalse((self.root / "data" / "commanders" / "deck-z").exists())
-        for deck_file in self.deck_combos.values():
-            self.assertEqual(deck_file.read_bytes(), OLD_DECK_COMBOS)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, self.unknown_deck("deck-z") + self.unknown_deck("deck-y")
+                         + "No file written.\n")
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.snapshot(), before)
 
     def test_deck_given_as_a_path(self):
-        """--deck ./deck-b names a path, not a deck folder's name: it is warned about and
-        skipped, and no deck's file changes."""
+        """--deck ./deck-b names a path, not a deck folder's name: the run stops the same way,
+        and no file changes."""
         self.write_cache()
+        before = self.snapshot()
 
         code, out = self.run_script(self.raw.read_bytes(), "--deck", "./deck-b")
 
-        self.assertEqual(code, 0)
-        self.assertIn("  WARN: ./deck-b is not the name of a deck folder (one holding a deck.json) "
-                      "under data/commanders/; skipping.\n", out)
-        for deck_file in self.deck_combos.values():
-            self.assertEqual(deck_file.read_bytes(), OLD_DECK_COMBOS)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, self.unknown_deck("./deck-b") + "No file written.\n")
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.snapshot(), before)
 
     def test_meta_file_that_records_no_corpus(self):
         """A meta file holding JSON null, or one whose bytes are not UTF-8 (its timestamp

@@ -14,6 +14,7 @@ import argparse
 import csv
 import json
 import os
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -45,12 +46,8 @@ def parse_owned_csv(filename: str) -> dict[str, int]:
     return result
 
 
-def load_deck(deck_id: str) -> dict | None:
-    path = DECK_DATA_DIR / deck_id / 'deck.json'
-    if not path.exists():
-        print(f"Warning: deck '{deck_id}' not found at {path}")
-        return None
-    with open(path, 'r') as f:
+def load_deck(deck_id: str) -> dict:
+    with open(DECK_DATA_DIR / deck_id / 'deck.json', 'r') as f:
         return json.load(f)
 
 
@@ -75,22 +72,23 @@ def main():
     parser.add_argument('--built', nargs='*', default=[], help='Deck IDs already built')
     args = parser.parse_args()
 
+    unknown = [deck_id for deck_id in args.shop + args.built
+               if not (DECK_DATA_DIR / deck_id / 'deck.json').exists()]
+    if unknown:
+        for deck_id in unknown:
+            print(f"Unknown deck: {deck_id} ({DECK_DATA_DIR / deck_id / 'deck.json'})", file=sys.stderr)
+        sys.exit(1)
+
     owned = parse_owned_csv(args.owned)
 
     built_claims: dict[str, int] = defaultdict(int)
     for deck_id in args.built:
-        deck = load_deck(deck_id)
-        if not deck:
-            continue
-        for name in get_deck_card_names(deck):
+        for name in get_deck_card_names(load_deck(deck_id)):
             built_claims[name] += 1
 
     shopping_needs: dict[str, int] = defaultdict(int)
     for deck_id in args.shop:
-        deck = load_deck(deck_id)
-        if not deck:
-            continue
-        for name in get_deck_card_names(deck):
+        for name in get_deck_card_names(load_deck(deck_id)):
             shopping_needs[name] += 1
 
     buy_list = []
