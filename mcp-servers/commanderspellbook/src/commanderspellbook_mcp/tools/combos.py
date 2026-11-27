@@ -1,6 +1,7 @@
 """Combo lookup tool — async wrapper around sync client."""
 
 import asyncio
+from typing import Any
 
 from ..config import COMBO_TTL
 from ..models import (
@@ -19,6 +20,19 @@ _cache = Cache()
 COMBO_URL_BASE = "https://commanderspellbook.com/combo"
 
 
+def _nullable_text(obj: dict, key: str) -> Any:
+    """obj[key], or "" when it is null or absent. Any other value is returned as it is,
+    so the model still refuses one that is not a string.
+
+    Used only for the fields the API sends as null: in the 2026-11-27 bulk export, a
+    template's scryfallQuery, and on status-E variants the five text fields and each
+    use's battlefieldCardState (whether find-my-combos returns status-E variants is not
+    verified). Every other field read below is never null there.
+    """
+    value = obj.get(key)
+    return "" if value is None else value
+
+
 def _parse_combo(raw: dict) -> ComboResult:
     """Parse a raw combo object into a ComboResult."""
     cards = []
@@ -29,7 +43,7 @@ def _parse_combo(raw: dict) -> ComboResult:
                 name=card_data.get("name", ""),
                 quantity=use.get("quantity", 1),
                 zone_locations=use.get("zoneLocations", []),
-                battlefield_card_state=use.get("battlefieldCardState", ""),
+                battlefield_card_state=_nullable_text(use, "battlefieldCardState"),
                 must_be_commander=use.get("mustBeCommander", False),
             )
         )
@@ -40,7 +54,7 @@ def _parse_combo(raw: dict) -> ComboResult:
         requires.append(
             TemplateRequirement(
                 name=tmpl.get("name", ""),
-                scryfall_query=tmpl.get("scryfallQuery", ""),
+                scryfall_query=_nullable_text(tmpl, "scryfallQuery"),
                 zone_locations=req.get("zoneLocations", []),
             )
         )
@@ -57,11 +71,11 @@ def _parse_combo(raw: dict) -> ComboResult:
         cards=cards,
         requires=requires,
         produces=produces,
-        description=raw.get("description", ""),
-        mana_needed=raw.get("manaNeeded", ""),
-        easy_prerequisites=raw.get("easyPrerequisites", ""),
-        notable_prerequisites=raw.get("notablePrerequisites", ""),
-        notes=raw.get("notes", ""),
+        description=_nullable_text(raw, "description"),
+        mana_needed=_nullable_text(raw, "manaNeeded"),
+        easy_prerequisites=_nullable_text(raw, "easyPrerequisites"),
+        notable_prerequisites=_nullable_text(raw, "notablePrerequisites"),
+        notes=_nullable_text(raw, "notes"),
     )
 
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastmcp.exceptions import ToolError
 
 from commanderspellbook_mcp.models import (
     AlmostIncludedResult,
@@ -115,6 +116,129 @@ SAMPLE_API_RESPONSE = {
         "almostIncludedByAddingColorsAndChangingCommanders": [],
     },
 }
+
+# A template with no Scryfall query, as the API sends it (template 204 of variant
+# 1957-4050-7918--204 in the 2026-11-27 bulk export; 1,403 templates there have a
+# null scryfallQuery).
+NULL_QUERY_REQUIRE = {
+    "template": {
+        "id": 204,
+        "name": "One-drop creature with a second body",
+        "scryfallQuery": None,
+        "scryfallApi": None,
+    },
+    "quantity": 1,
+    "zoneLocations": ["B"],
+}
+
+SAMPLE_NULL_QUERY_RESPONSE = {
+    **SAMPLE_API_RESPONSE,
+    "results": {
+        **SAMPLE_API_RESPONSE["results"],
+        "included": [
+            {**SAMPLE_COMBO_RAW, "requires": [*SAMPLE_COMBO_RAW["requires"], NULL_QUERY_REQUIRE]}
+        ],
+        "almostIncluded": [{**SAMPLE_ALMOST_RAW, "requires": [NULL_QUERY_REQUIRE]}],
+    },
+}
+
+# Variant 698-4399-4770--228 of the 2026-11-27 bulk export, the fields the tool reads.
+# Its status is "E"; the 343 variants with that status have null text fields and
+# null battlefieldCardState on their uses.
+SAMPLE_STATUS_E_RAW = {
+    "id": "698-4399-4770--228",
+    "status": "E",
+    "identity": "WU",
+    "bracketTag": "E",
+    "description": None,
+    "manaNeeded": None,
+    "easyPrerequisites": None,
+    "notablePrerequisites": None,
+    "notes": None,
+    "uses": [
+        {
+            "card": {"id": 4399, "name": "Defiler of Faith"},
+            "quantity": 1,
+            "zoneLocations": ["B"],
+            "battlefieldCardState": None,
+            "mustBeCommander": False,
+        },
+        {
+            "card": {"id": 698, "name": "Will, Scion of Peace"},
+            "quantity": 1,
+            "zoneLocations": ["B"],
+            "battlefieldCardState": None,
+            "mustBeCommander": False,
+        },
+        {
+            "card": {"id": 4770, "name": "Whitemane Lion"},
+            "quantity": 1,
+            "zoneLocations": ["H"],
+            "battlefieldCardState": None,
+            "mustBeCommander": False,
+        },
+    ],
+    "requires": [
+        {
+            "template": {
+                "id": 228,
+                "name": "Soul Sister (Gain life when a creature enters)",
+                "scryfallQuery": "otag:soul-sister",
+                "scryfallApi": "https://api.scryfall.com/cards/search?q=%28otag%3Asoul-sister%29+legal%3Acommander",
+            },
+            "zoneLocations": ["B"],
+            "battlefieldCardState": None,
+            "exileCardState": None,
+            "libraryCardState": None,
+            "graveyardCardState": None,
+            "mustBeCommander": False,
+            "quantity": 1,
+        }
+    ],
+    "produces": [
+        {"feature": {"id": 4, "name": "Infinite creature ETB"}, "quantity": 1},
+        {"feature": {"id": 3, "name": "Infinite creature LTB"}, "quantity": 1},
+        {"feature": {"id": 21, "name": "Infinite creature tokens"}, "quantity": 1},
+        {"feature": {"id": 317, "name": "Infinite energy counters"}, "quantity": 1},
+        {"feature": {"id": 15, "name": "Infinite lifegain"}, "quantity": 1},
+        {"feature": {"id": 14, "name": "Infinite lifegain triggers"}, "quantity": 1},
+        {"feature": {"id": 26, "name": "Infinite lifeloss"}, "quantity": 1},
+        {"feature": {"id": 17, "name": "Infinite storm count"}, "quantity": 1},
+    ],
+}
+
+
+# SAMPLE_COMBO_RAW with a distinct non-empty string in each field the tool reads that
+# the API can send as null, to show those fields pass through unchanged when set.
+SAMPLE_CONTROL_RAW = {
+    **SAMPLE_COMBO_RAW,
+    "manaNeeded": "{B}",
+    "easyPrerequisites": "All permanents are untapped.",
+    "notablePrerequisites": "The persist creature has no -1/-1 counter.",
+    "notes": "Mikaeus must be on the battlefield first.",
+    "uses": [
+        {**SAMPLE_COMBO_RAW["uses"][0], "battlefieldCardState": "untapped"},
+        SAMPLE_COMBO_RAW["uses"][1],
+    ],
+}
+
+
+def _response_including(*combos):
+    """SAMPLE_API_RESPONSE with these raw combos as its included ones and no near-misses."""
+    return {
+        **SAMPLE_API_RESPONSE,
+        "results": {**SAMPLE_API_RESPONSE["results"], "included": list(combos), "almostIncluded": []},
+    }
+
+
+def _combo_with_query(value):
+    """SAMPLE_COMBO_RAW with its template's scryfallQuery set to ``value``."""
+    require = SAMPLE_COMBO_RAW["requires"][0]
+    return {
+        **SAMPLE_COMBO_RAW,
+        "requires": [{**require, "template": {**require["template"], "scryfallQuery": value}}],
+    }
+
 
 SAMPLE_DECKLIST = [
     "Meren of Clan Nel Toth",
@@ -364,3 +488,146 @@ class TestMCPSmoke:
         tools = await mcp.list_tools()
         tool_names = {t.name for t in tools}
         assert "commanderspellbook_find_combos" in tool_names
+
+
+# -- MCP Tool Response Fields --
+
+
+async def _call_find_combos(tmp_path, api_response):
+    """Call the MCP tool through an in-memory client, with only the network faked:
+    the HTTP response is ``api_response`` and the cache is a real, empty one."""
+    from fastmcp import Client
+
+    from commanderspellbook_mcp.server import mcp
+    from commanderspellbook_mcp.tools import combos
+
+    cache = Cache(db_path=tmp_path / "combos.db")
+    try:
+        with patch.object(combos, "_cache", cache), \
+             patch("urllib.request.urlopen", return_value=_mock_urlopen(api_response)):
+            async with Client(mcp) as client:
+                return await client.call_tool(
+                    "commanderspellbook_find_combos", {"decklist": SAMPLE_DECKLIST}
+                )
+    finally:
+        cache.close()
+
+
+@pytest.mark.asyncio
+class TestMCPResponseFields:
+    async def test_find_combos_template_with_null_scryfall_query(self, tmp_path):
+        """A template the API sends with "scryfallQuery": null comes back with an
+        empty query; the template beside it keeps its own."""
+        result = await _call_find_combos(tmp_path, SAMPLE_NULL_QUERY_RESPONSE)
+
+        null_query_template = {
+            "name": "One-drop creature with a second body",
+            "scryfall_query": "",
+            "zone_locations": ["B"],
+        }
+        assert result.structured_content["included"][0]["requires"] == [
+            {
+                "name": "Persist Creature",
+                "scryfall_query": "keyword:persist t:creature",
+                "zone_locations": ["B"],
+            },
+            null_query_template,
+        ]
+        almost = result.structured_content["almost_included"][0]
+        assert almost["combo"]["requires"] == [null_query_template]
+        assert almost["missing_templates"] == ["One-drop creature with a second body"]
+
+    async def test_find_combos_status_e_variant_with_null_text_fields(self, tmp_path):
+        """A status-E variant's null text fields and null battlefieldCardState come
+        back as empty strings; the combo beside it is unchanged."""
+        result = await _call_find_combos(
+            tmp_path, _response_including(SAMPLE_CONTROL_RAW, SAMPLE_STATUS_E_RAW)
+        )
+
+        included = result.structured_content["included"]
+        assert [combo["id"] for combo in included] == ["628-2292--5", "698-4399-4770--228"]
+        control = included[0]
+        assert {
+            "description": control["description"],
+            "mana_needed": control["mana_needed"],
+            "easy_prerequisites": control["easy_prerequisites"],
+            "notable_prerequisites": control["notable_prerequisites"],
+            "notes": control["notes"],
+            "battlefield_card_state": control["cards"][0]["battlefield_card_state"],
+            "scryfall_query": control["requires"][0]["scryfall_query"],
+        } == {
+            "description": (
+                "Sacrifice a persist creature to Viscera Seer. Undying and persist return it."
+            ),
+            "mana_needed": "{B}",
+            "easy_prerequisites": "All permanents are untapped.",
+            "notable_prerequisites": "The persist creature has no -1/-1 counter.",
+            "notes": "Mikaeus must be on the battlefield first.",
+            "battlefield_card_state": "untapped",
+            "scryfall_query": "keyword:persist t:creature",
+        }
+
+        def card(name, zone):
+            return {
+                "name": name,
+                "quantity": 1,
+                "zone_locations": [zone],
+                "battlefield_card_state": "",
+                "must_be_commander": False,
+            }
+
+        assert included[1] == {
+            "id": "698-4399-4770--228",
+            "url": "https://commanderspellbook.com/combo/698-4399-4770--228/",
+            "status": "E",
+            "identity": "WU",
+            "bracket_tag": "E",
+            "cards": [
+                card("Defiler of Faith", "B"),
+                card("Will, Scion of Peace", "B"),
+                card("Whitemane Lion", "H"),
+            ],
+            "requires": [
+                {
+                    "name": "Soul Sister (Gain life when a creature enters)",
+                    "scryfall_query": "otag:soul-sister",
+                    "zone_locations": ["B"],
+                }
+            ],
+            "produces": [
+                "Infinite creature ETB",
+                "Infinite creature LTB",
+                "Infinite creature tokens",
+                "Infinite energy counters",
+                "Infinite lifegain",
+                "Infinite lifegain triggers",
+                "Infinite lifeloss",
+                "Infinite storm count",
+            ],
+            "description": "",
+            "mana_needed": "",
+            "easy_prerequisites": "",
+            "notable_prerequisites": "",
+            "notes": "",
+        }
+
+    @pytest.mark.parametrize(
+        ("raw_combo", "field"),
+        [
+            pytest.param(_combo_with_query(0), "scryfall_query", id="scryfallQuery-0"),
+            pytest.param(_combo_with_query(False), "scryfall_query", id="scryfallQuery-False"),
+            pytest.param(_combo_with_query([]), "scryfall_query", id="scryfallQuery-list"),
+            pytest.param(_combo_with_query({}), "scryfall_query", id="scryfallQuery-dict"),
+            pytest.param({**SAMPLE_COMBO_RAW, "description": 0}, "description", id="description-0"),
+            pytest.param(
+                {**SAMPLE_COMBO_RAW,
+                 "uses": [{**SAMPLE_COMBO_RAW["uses"][0], "battlefieldCardState": False}]},
+                "battlefield_card_state",
+                id="battlefieldCardState-False",
+            ),
+        ],
+    )
+    async def test_find_combos_rejects_non_string_text_field(self, tmp_path, raw_combo, field):
+        """Only null becomes an empty string: any other non-string value is refused."""
+        with pytest.raises(ToolError, match=rf"{field}\n\s+Input should be a valid string"):
+            await _call_find_combos(tmp_path, _response_including(raw_combo))
