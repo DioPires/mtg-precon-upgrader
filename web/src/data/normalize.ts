@@ -17,6 +17,7 @@ import type {
   DeckFull,
   DeckListGroup,
   DeckPin,
+  DeckSourceRow,
   DeckStub,
   DeckToken,
   DeckWincon,
@@ -33,6 +34,7 @@ import type {
   SplitTitle,
 } from './types';
 import { frontFace } from './cardName';
+import { isGameChanger } from './gameChangers';
 import { ROLE_LABEL } from './roleLabels';
 
 const COLOR_TO_GLYPH: Record<string, string> = {
@@ -309,10 +311,12 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
     arr.push(c);
     byRole.set(role, arr);
   });
+  // A commander is marked when the commander card itself is on the Game
+  // Changers list; the deck's `gameChangers` count says nothing about it.
   const commanderMeta = metaForName(deck.commander, ctx);
   const commanderTile: DeckCardTile = {
     n: deck.commander,
-    gc: (deck.gameChangers || 0) > 0,
+    gc: isGameChanger(deck.commander),
     mv: commanderMeta?.mana_cost || '—',
     price: '—',
     type: commanderMeta?.type_line || 'Commander',
@@ -323,7 +327,7 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
     const partnerMeta = metaForName(deck.partner, ctx);
     const partnerTile: DeckCardTile = {
       n: deck.partner,
-      gc: false,
+      gc: isGameChanger(deck.partner),
       mv: partnerMeta?.mana_cost || '—',
       price: '—',
       type: partnerMeta?.type_line || 'Commander',
@@ -363,15 +367,40 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
   return groups;
 }
 
+/**
+ * A source's url as parsed (`URL.href`), when it is an absolute http or https
+ * address; the link uses that parsed address, so the address checked is the
+ * address opened. Any other value (another scheme, a relative or malformed
+ * address, a value that is not a string) is no url, so its row offers no link.
+ * So is an address with a user name or password in it: the page would show them.
+ */
+function httpUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    // Not an absolute address: no url.
+    return undefined;
+  }
+  if (parsed.username || parsed.password) return undefined;
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : undefined;
+}
+
 /** Normalize one raw deck bundle into the UI-facing DeckFull shape. */
 export function normalizeDeck(bundle: RawDeckBundle, idx: number): DeckFull {
   const { id, index: idxEntry, deck, sim } = bundle;
   const ctx = buildCtx(deck, bundle.cardMetadata);
   const { curve, func } = transformCurveAndFunc(deck);
 
-  const sources: Array<readonly [string, string]> = (deck.sources || []).map((s) =>
-    [SRC_LABEL[s.type] || s.type || 'Source', s.name || s.detail || ''] as const,
-  );
+  const sources: DeckSourceRow[] = (deck.sources || []).map((s) => {
+    const url = httpUrl(s.url);
+    return {
+      label: SRC_LABEL[s.type] || s.type || 'Source',
+      name: s.name || s.detail || '',
+      ...(url ? { url } : {}),
+    };
+  });
 
   const winRate = sim?.deckHealthScore?.score
     ? Math.round(sim.deckHealthScore.score)

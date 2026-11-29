@@ -10,6 +10,7 @@ import {
   shuffleArr,
 } from '../../lib/scrying';
 import type { CardEntry } from '../../data/cardCache';
+import { isGameChanger } from '../../data/gameChangers';
 import type { RawDecklistCard } from '../../data/types';
 
 describe('London mulligan helpers', () => {
@@ -233,6 +234,36 @@ describe('computeSwapDelta', () => {
     });
     expect(d.gcKind).toBe('swap');
     expect(d.gcDetail).toBe('GC for GC — count unchanged');
+  });
+
+  // The analyzer gets the app's own predicate (Scrying.tsx passes isGameChanger).
+  // A two-faced card is stored as "Front // Back"; its front face is on the list.
+  it('counts a two-faced Game Changer named "Front // Back" with the app predicate', () => {
+    const tergrid = "Tergrid, God of Fright // Tergrid's Lantern";
+    const adding = computeSwapDelta({
+      cutCard: { name: 'Lightning Bolt', type: 'Instant' },
+      addCard: { name: tergrid, type: 'Legendary Creature' },
+      cutMeta: cache['Lightning Bolt'],
+      addMeta: null,
+      decklist,
+      metaFor,
+      synergies: [],
+      isGameChanger,
+      gameChangers: 0,
+    });
+    expect([adding.gcKind, adding.gcDetail]).toEqual(['adding', '+1 GC · 0 → 1']);
+    const removing = computeSwapDelta({
+      cutCard: { name: tergrid, type: 'Legendary Creature' },
+      addCard: { name: 'Lightning Bolt', type: 'Instant' },
+      cutMeta: null,
+      addMeta: cache['Lightning Bolt'],
+      decklist,
+      metaFor,
+      synergies: [],
+      isGameChanger,
+      gameChangers: 1,
+    });
+    expect([removing.gcKind, removing.gcDetail]).toEqual(['removing', '−1 GC · 1 → 0']);
   });
 
   it('updates land count when adding a land and cutting a non-land', () => {

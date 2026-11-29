@@ -439,6 +439,100 @@ describe('normalizeDeck', () => {
     const landCurve = out.curve.find((c) => c.cmc === 'Lands');
     expect(landCurve?.n).toBe(14);
   });
+
+  // The Manifest stars a commander and reads "(Game Changer)" after its name
+  // when the commander card itself is on the Game Changers list
+  // (data/gameChangers.ts), not when the deck holds Game Changers.
+  it('does not mark a commander that is not on the Game Changers list, in a deck with 3 Game Changers', () => {
+    const bundle = makeBundle();
+    bundle.deck.commander = 'Kwia Vigorbloom';
+    bundle.deck.gameChangers = 3;
+    const out = normalizeDeck(bundle, 1);
+    expect(out.list[0].cards.map((c) => [c.n, c.gc])).toEqual([['Kwia Vigorbloom', false]]);
+  });
+
+  it('marks a commander that is on the Game Changers list, in a deck whose 99 hold none', () => {
+    const bundle = makeBundle();
+    bundle.deck.commander = 'Tergrid, God of Fright';
+    // check_game_changers.py counts the decklist only, so the commander is not in this count.
+    bundle.deck.gameChangers = 0;
+    const out = normalizeDeck(bundle, 1);
+    expect(out.list[0].cards.map((c) => [c.n, c.gc])).toEqual([['Tergrid, God of Fright', true]]);
+  });
+
+  it('marks a two-faced commander stored as "Front // Back" whose front face is on the list', () => {
+    const bundle = makeBundle();
+    bundle.deck.commander = "Tergrid, God of Fright // Tergrid's Lantern";
+    bundle.deck.gameChangers = 0;
+    const out = normalizeDeck(bundle, 1);
+    expect(out.list[0].cards.map((c) => [c.n, c.gc])).toEqual([["Tergrid, God of Fright // Tergrid's Lantern", true]]);
+  });
+
+  it('marks each of two commanders by the Game Changers list alone', () => {
+    const bundle = makeBundle();
+    bundle.deck.commander = 'Kwia Vigorbloom';
+    bundle.deck.partner = 'Braids, Cabal Minion';
+    bundle.deck.gameChangers = 3;
+    const out = normalizeDeck(bundle, 1);
+    expect(out.list[0].cards.map((c) => [c.n, c.gc])).toEqual([
+      ['Kwia Vigorbloom', false],
+      ['Braids, Cabal Minion', true],
+    ]);
+  });
+
+  // A source row offers a link only for an absolute http or https address
+  // with no user name or password in it (the page would show them), and the
+  // link takes the address as parsed, so the address checked is the address
+  // used. Any other value of `url` is read as no url.
+  it('keeps a source url only when it is an absolute http or https address, as parsed', () => {
+    const bundle = makeBundle();
+    bundle.deck.sources = [
+      { type: 'edhrec', name: 'EDHREC — Kwia Vigorbloom', url: 'https://edhrec.com/commanders/kwia-vigorbloom' },
+      { type: 'article', name: 'Plain http', url: 'http://example.com/deck' },
+      { type: 'scryfall', name: '', detail: 'Oracle sweep', url: 'HTTPS://scryfall.com/search?q=kwia' },
+      { type: 'other', name: 'No slashes', url: 'https:edhrec.com/x' },
+      { type: 'other', name: 'One slash', url: 'https:/a.example' },
+      { type: 'other', name: 'Backslashes', url: 'https:\\\\a.example' },
+      { type: 'other', name: 'Port', url: 'https://cards.example:8443/guide' },
+      { type: 'other', name: 'Punycode host', url: 'https://xn--bcher-kva.example/guide' },
+      { type: 'ai-inferred', name: 'Deck analysis' },
+      { type: 'other', name: 'Credentials', url: 'https://reader:password@cards.example/guide' },
+      { type: 'other', name: 'User name only', url: 'https://reader@cards.example/guide' },
+      { type: 'other', name: 'Password only', url: 'https://:password@cards.example/guide' },
+      { type: 'other', name: 'Script', url: 'javascript:alert(1)' },
+      { type: 'other', name: 'Script, padded', url: ' \tJavaScript:alert(1)' },
+      { type: 'other', name: 'Data', url: 'data:text/html,<p>x</p>' },
+      { type: 'other', name: 'FTP', url: 'ftp://example.com/list.txt' },
+      { type: 'other', name: 'Relative', url: '/deck/perpetual-bloom' },
+      { type: 'other', name: 'Scheme-relative', url: '//example.com/x' },
+      { type: 'other', name: 'No host', url: 'http://' },
+      { type: 'other', name: 'Empty', url: '' },
+      { type: 'other', name: 'Not a string', url: JSON.parse('42') },
+    ];
+    expect(normalizeDeck(bundle, 1).sources).toEqual([
+      { label: 'EDHREC', name: 'EDHREC — Kwia Vigorbloom', url: 'https://edhrec.com/commanders/kwia-vigorbloom' },
+      { label: 'Article', name: 'Plain http', url: 'http://example.com/deck' },
+      { label: 'Scryfall', name: 'Oracle sweep', url: 'https://scryfall.com/search?q=kwia' },
+      { label: 'Source', name: 'No slashes', url: 'https://edhrec.com/x' },
+      { label: 'Source', name: 'One slash', url: 'https://a.example/' },
+      { label: 'Source', name: 'Backslashes', url: 'https://a.example/' },
+      { label: 'Source', name: 'Port', url: 'https://cards.example:8443/guide' },
+      { label: 'Source', name: 'Punycode host', url: 'https://xn--bcher-kva.example/guide' },
+      { label: 'Analysis', name: 'Deck analysis' },
+      { label: 'Source', name: 'Credentials' },
+      { label: 'Source', name: 'User name only' },
+      { label: 'Source', name: 'Password only' },
+      { label: 'Source', name: 'Script' },
+      { label: 'Source', name: 'Script, padded' },
+      { label: 'Source', name: 'Data' },
+      { label: 'Source', name: 'FTP' },
+      { label: 'Source', name: 'Relative' },
+      { label: 'Source', name: 'Scheme-relative' },
+      { label: 'Source', name: 'No host' },
+      { label: 'Source', name: 'Empty' },
+      { label: 'Source', name: 'Not a string' },
+    ]);
+  });
 });
 
 describe('Decklist count helper', () => {

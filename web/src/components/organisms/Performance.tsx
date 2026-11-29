@@ -3,6 +3,7 @@
 import type {
   DeckCurveEntry,
   DeckFuncEntry,
+  DeckSourceRow,
   RawAssessment,
   RawDeckComposition,
   RawDeckHealthScore,
@@ -13,7 +14,7 @@ import { Glyph } from '../atoms/Glyph';
 interface PerformanceProps {
   curve: DeckCurveEntry[];
   func: DeckFuncEntry[];
-  sources: Array<readonly [string, string]>;
+  sources: DeckSourceRow[];
   health: RawDeckHealthScore | null;
   composition: RawDeckComposition | null;
   assessment: RawAssessment | null;
@@ -51,6 +52,19 @@ function isManaShare(s: unknown): s is RawManaAdequacyShare {
   );
 }
 
+/**
+ * A link's destination to read: the address as parsed, without its scheme
+ * (host with any "www." and port, path, query, fragment). Nothing is decoded,
+ * so no character the address escapes reaches the page. A bare "/" path with
+ * nothing after it shows as the host alone. `url` is an absolute http or https
+ * address (normalize.ts).
+ */
+function destination(url: string): string {
+  const u = new URL(url);
+  const rest = `${u.pathname}${u.search}${u.hash}`;
+  return rest === '/' ? u.host : `${u.host}${rest}`;
+}
+
 // The approved text, in its own number format whatever the browser's locale.
 const games = (n: number) => n.toLocaleString('en-US');
 
@@ -60,6 +74,11 @@ export function Performance({ curve, func, sources, health, composition, assessm
   const share = isManaShare(rawShare) ? rawShare : null;
   const goldfish = isGameCount(goldfishGames) ? goldfishGames : null;
   const manaSim = isGameCount(manaSimGames) ? manaSimGames : null;
+  // Linked rows whose name another linked row shares (the-white-forge has seven
+  // "Scryfall card verification" links, each to another card) also name their
+  // destination, so neither the links nor the rows read the same.
+  const linkTitles = sources.filter((s) => s.url).map((s) => s.name || s.label);
+  const sharedNames = new Set(linkTitles.filter((t, i) => linkTitles.indexOf(t) !== i));
   return (
     <section className="gv1-section gv1-perf">
       <div className="gv1-section-head">
@@ -163,16 +182,37 @@ export function Performance({ curve, func, sources, health, composition, assessm
             <span className="gv1-mono-xs gv1-dim">source attributions</span>
           </div>
           <div className="gv1-src-list">
-            {sources.map((s, i) => (
-              <div key={i} className="gv1-src-row">
-                <span className="gv1-mono-xs gv1-dim">{String(i + 1).padStart(2, '0')}</span>
-                <span className="gv1-mono-xs gv1-rune">{s[0]}</span>
-                <span className="gv1-serif-sm">{s[1]}</span>
-                <span className="gv1-mono-xs gv1-dim gv1-src-link">
-                  open<Glyph> →</Glyph>
-                </span>
-              </div>
-            ))}
+            {sources.map((s, i) => {
+              const title = s.name || s.label;
+              const dest = s.url && sharedNames.has(title) ? destination(s.url) : null;
+              return (
+                <div key={i} className="gv1-src-row">
+                  <span className="gv1-mono-xs gv1-dim">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="gv1-mono-xs gv1-rune">{s.label}</span>
+                  <span className="gv1-serif-sm">
+                    {s.name}
+                    {/* A line may break after each "/" of the address. */}
+                    {dest && (
+                      <span className="gv1-mono-xs gv1-dim gv1-src-dest">
+                        {dest.split('/').flatMap((part, k) => (k === 0 ? [part] : ['/', <wbr key={k} />, part]))}
+                      </span>
+                    )}
+                  </span>
+                  {/* Only a source with an http or https url (normalize.ts) offers "open". */}
+                  {s.url && (
+                    <a
+                      className="gv1-mono-xs gv1-dim gv1-src-link"
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Open ${title}${dest ? `, ${dest}` : ''} (opens in a new tab)`}
+                    >
+                      open<Glyph> →</Glyph>
+                    </a>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

@@ -1287,7 +1287,12 @@ em { font-style: italic; color: var(--gv1-gold); }
 .gv1-src-row { display: grid; grid-template-columns: 24px 80px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px dashed var(--gv1-line); }
 .gv1-src-row:last-child { border-bottom: none; }
 .gv1-src-row .gv1-serif-sm { overflow-wrap: break-word; }
-.gv1-src-link { cursor: pointer; }
+.gv1-src-link { text-decoration: none; }
+.gv1-src-link:hover { color: var(--gv1-rune); }
+/* A link's destination under its source's name, shown when another linked row
+   has the same name. An address keeps its case; it breaks after a "/" (<wbr>)
+   or a hyphen, and inside a part only when the part is wider than the line. */
+.gv1-src-dest { display: block; text-transform: none; overflow-wrap: anywhere; }
 
 /* DEC-1008: two blocks side by side cannot hold the KPI tiles and the
    eight-column chart below ~1084px, so the grid stacks from here down.
@@ -1299,6 +1304,19 @@ em { font-style: italic; color: var(--gv1-gold); }
    461.5px, two characters more than the widest decks need on Linux. */
 @media (max-width: 1190px) {
   .gv1-perf-grid { grid-template-columns: minmax(0, 1fr); }
+  /* A source's "open" link is a 44px tap target (as the DEC-188 chips) at
+     every width the DEC-184 audit reads (360px to 1024px). One 44px line,
+     not a flex box: a flex box drops the space before the arrow. Its negative
+     margins lay it out as 24px and spread it over the row's 10px top and
+     bottom padding, so a linked row is 44px tall or more and the link stays
+     inside its own row. */
+  .gv1-src-link {
+    display: inline-block;
+    min-width: 44px;
+    line-height: 44px;
+    text-align: center;
+    margin-block: -10px;
+  }
 }
 @media (max-width: 560px) {
   /* Three card tiles across leave ~74px for a card name, and one long name

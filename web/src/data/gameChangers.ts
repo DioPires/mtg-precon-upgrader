@@ -1,6 +1,9 @@
 // Official MTG Commander Game Changers list (53 cards, Feb 9 2026 update).
-// Used by the Scrying Pool's Swap Analyzer to flag GC additions/removals.
+// Used by the Scrying Pool's Swap Analyzer to flag GC additions/removals, and by
+// normalize.ts and Decklist.tsx to mark a commander that is itself a Game Changer.
 // Source of truth: data/game-changers.json (port of legacy gv1-game-changers.js).
+
+import { frontFace } from './cardName';
 
 export const GAME_CHANGERS: readonly string[] = [
   'Ad Nauseam',
@@ -62,7 +65,8 @@ export const GAME_CHANGERS_SET: ReadonlySet<string> = new Set(
   GAME_CHANGERS.map((n) => n.toLowerCase()),
 );
 
+/** Whether a card is on the list. A two-faced card stored as `Front // Back` is read by its front face (cardName.ts). */
 export function isGameChanger(name: string | undefined | null): boolean {
   if (!name) return false;
-  return GAME_CHANGERS_SET.has(name.toLowerCase());
+  return GAME_CHANGERS_SET.has(frontFace(name).toLowerCase());
 }

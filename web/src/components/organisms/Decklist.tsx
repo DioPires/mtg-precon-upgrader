@@ -8,6 +8,7 @@ import { ManaCost } from '../atoms/ManaCost';
 import { Glyph } from '../atoms/Glyph';
 import { TYPE_ORDER, typeBucket, type TypeBucket } from '../../lib/cardType';
 import { cardCache } from '../../data/cardCache';
+import { isGameChanger } from '../../data/gameChangers';
 import type { DeckCardTile, DeckListGroup } from '../../data/types';
 
 interface DecklistProps {
@@ -60,11 +61,13 @@ export function groupByType(
     });
   });
   const out: DeckListGroup[] = [];
+  // With no Commander group, the commander tiles are built here and marked by
+  // the Game Changers list, as normalize.ts marks them.
   const commanderCards: DeckCardTile[] = commanderGroup
     ? commanderGroup.cards
-    : [{ n: commander, mv: '—', type: 'Commander', price: '—', gc: false }];
+    : [{ n: commander, mv: '—', type: 'Commander', price: '—', gc: isGameChanger(commander) }];
   if (!commanderGroup && partner) {
-    commanderCards.push({ n: partner, mv: '—', type: 'Commander', price: '—', gc: false });
+    commanderCards.push({ n: partner, mv: '—', type: 'Commander', price: '—', gc: isGameChanger(partner) });
   }
   out.push({
     name: partner ? 'Commanders' : 'Commander',

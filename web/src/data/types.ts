@@ -473,6 +473,16 @@ export interface DeckListGroup {
   cards: DeckCardTile[];
 }
 
+/** One row of the deck's source list (Performance, "Scried from"). */
+export interface DeckSourceRow {
+  /** Display label of the source type ("EDHREC", "Analysis"). */
+  label: string;
+  /** The source's name, else its detail, else ''. */
+  name: string;
+  /** The source's url as parsed (`URL.href`) when it is an absolute http or https address; absent otherwise. */
+  url?: string;
+}
+
 export interface DeckFull {
   /** 1-based display index. */
   idx: number;
@@ -503,7 +513,7 @@ export interface DeckFull {
   apothecary: DeckApothecary | null;
   curve: DeckCurveEntry[];
   func: DeckFuncEntry[];
-  sources: Array<readonly [string, string]>;
+  sources: DeckSourceRow[];
   list: DeckListGroup[];
 
   health: RawDeckHealthScore | null;

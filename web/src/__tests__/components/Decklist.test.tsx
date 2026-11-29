@@ -8,7 +8,8 @@ import {
   serializeFullList,
 } from '../../components/organisms/Decklist';
 import { cardCache } from '../../data/cardCache';
-import type { DeckCardTile, DeckListGroup } from '../../data/types';
+import { normalizeDeck } from '../../data/normalize';
+import type { DeckCardTile, DeckListGroup, RawDeckBundle } from '../../data/types';
 
 // Decklist subscribes to cardCache for cmc lookup. Reset between tests so
 // background Scryfall fetches don't bleed across them; mocked fetch keeps
@@ -179,6 +180,118 @@ describe('serializeFullList', () => {
     // Each commander appears exactly once across the whole serialization.
     expect(text.match(/Leo/g)).toHaveLength(1);
     expect(text.match(/Don/g)).toHaveLength(1);
+  });
+});
+
+describe('Decklist Game Changer marks, from deck data', () => {
+  // The path a deck page takes: deck.json -> normalizeDeck -> the Manifest.
+  // With `withVault`, the 99 hold Mana Vault, a highlighted Game Changer, and
+  // `gameChangers` is 1; without it the 99 hold none and the count is 0
+  // (check_game_changers.py counts the decklist only, never the commander).
+  function bundle(commander: string, withVault: boolean): RawDeckBundle {
+    return {
+      id: 'gc-check',
+      index: { id: 'gc-check', name: 'GC Check', commander, colors: ['B'], theme: 'Test', bracket: '4' },
+      deck: {
+        id: 'gc-check',
+        type: 'commander',
+        name: 'GC Check',
+        commander,
+        bracket: '4',
+        gameChangers: withVault ? 1 : 0,
+        decklist: [
+          ...(withVault ? [{ name: 'Mana Vault', type: 'Artifact', primary_role: 'ramp' }] : []),
+          { name: 'Sol Ring', type: 'Artifact', primary_role: 'ramp' },
+        ],
+        highlights: withVault ? [{ name: 'Mana Vault', isGameChanger: true }] : [],
+      },
+      sim: null,
+      metrics: null,
+      candidates: null,
+    };
+  }
+
+  function marks(commander: string, withVault: boolean) {
+    const deck = normalizeDeck(bundle(commander, withVault), 1);
+    const { container } = render(
+      <MemoryRouter initialEntries={['/deck/gc-check']}>
+        <Decklist list={deck.list} commander={deck.commander} />
+      </MemoryRouter>,
+    );
+    return [...container.querySelectorAll('.gv1-dl-row')].map((row) => [
+      row.getAttribute('data-card-name'),
+      row.classList.contains('gv1-dl-gc'),
+      row.querySelector('.gv1-dl-star')?.textContent ?? null,
+      row.querySelector('.gv1-dl-name .gv1-sr-only')?.textContent ?? null,
+    ]);
+  }
+
+  it('gives a commander that is not on the list no star and no "(Game Changer)" in a deck with a Game Changer', () => {
+    expect(marks('Kwia Vigorbloom', true)).toEqual([
+      ['Kwia Vigorbloom', false, null, null],
+      ['Mana Vault', true, '★', ' (Game Changer)'],
+      ['Sol Ring', false, null, null],
+    ]);
+  });
+
+  it('gives a commander that is on the list the star and "(Game Changer)", with or without one in the 99', () => {
+    expect(marks('Tergrid, God of Fright', false)).toEqual([
+      ['Tergrid, God of Fright', true, '★', ' (Game Changer)'],
+      ['Sol Ring', false, null, null],
+    ]);
+    expect(marks('Tergrid, God of Fright', true)).toEqual([
+      ['Tergrid, God of Fright', true, '★', ' (Game Changer)'],
+      ['Mana Vault', true, '★', ' (Game Changer)'],
+      ['Sol Ring', false, null, null],
+    ]);
+  });
+
+  it('gives a two-faced commander stored as "Front // Back" the star when its front face is on the list', () => {
+    expect(marks("Tergrid, God of Fright // Tergrid's Lantern", false)).toEqual([
+      ["Tergrid, God of Fright // Tergrid's Lantern", true, '★', ' (Game Changer)'],
+      ['Sol Ring', false, null, null],
+    ]);
+  });
+});
+
+describe('Decklist type grouping of a list with no Commander group', () => {
+  // groupByType builds the commander tiles itself when the list has no
+  // Commander group; they follow the Game Changers list, as normalizeDeck does.
+  const NO_COMMANDER_GROUP: DeckListGroup[] = [group('Ramp (1)', [tile('Sol Ring', 'Artifact')])];
+
+  function commanderRows(commander: string, partner?: string) {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/deck/x?manifest=type']}>
+        <Decklist list={NO_COMMANDER_GROUP} commander={commander} partner={partner} />
+      </MemoryRouter>,
+    );
+    const group = container.querySelector('.gv1-dl-group')!;
+    return [...group.querySelectorAll('.gv1-dl-row')].map((row) => [
+      row.getAttribute('data-card-name'),
+      row.querySelector('.gv1-dl-star')?.textContent ?? null,
+      row.querySelector('.gv1-dl-name .gv1-sr-only')?.textContent ?? null,
+    ]);
+  }
+
+  it('stars a commander and a partner that are on the list', () => {
+    expect(commanderRows("Tergrid, God of Fright // Tergrid's Lantern", 'Braids, Cabal Minion')).toEqual([
+      ["Tergrid, God of Fright // Tergrid's Lantern", '★', ' (Game Changer)'],
+      ['Braids, Cabal Minion', '★', ' (Game Changer)'],
+    ]);
+  });
+
+  it('does not star a commander or a partner that is not on the list', () => {
+    expect(commanderRows('Kwia Vigorbloom', 'Captain')).toEqual([
+      ['Kwia Vigorbloom', null, null],
+      ['Captain', null, null],
+    ]);
+  });
+
+  it('marks each of a mixed pair by its own card: the commander on the list, the partner not', () => {
+    expect(commanderRows("Tergrid, God of Fright // Tergrid's Lantern", 'Captain')).toEqual([
+      ["Tergrid, God of Fright // Tergrid's Lantern", '★', ' (Game Changer)'],
+      ['Captain', null, null],
+    ]);
   });
 });
 

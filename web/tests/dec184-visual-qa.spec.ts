@@ -36,6 +36,7 @@ const TAP_TARGETS: TapAuditTarget[] = [
   { surface: 'deck', selector: '.gv1-engine-tabs button[role="tab"]', label: 'Engine tab' },
   { surface: 'deck', selector: '.gv1-apoth-card-row button, .gv1-apoth-row .gv1-btn-icon, .gv1-apoth-card button', label: 'Apothecary details button' },
   { surface: 'deck', selector: '.gv1-decklist-toolbar button, .gv1-decklist-toolbar input, .gv1-decklist-toolbar select', label: 'Decklist toolbar control' },
+  { surface: 'deck', selector: '.gv1-src-link', label: 'Source link' },
   { surface: 'topbar', selector: '.gv1-topbar-mobile-btn', label: 'Topbar hamburger' },
   { surface: 'shopping', selector: '.gv1-shop-rail button, .gv1-shop-chip, .gv1-shop-rail a', label: 'Shopping chip/button' },
 ];

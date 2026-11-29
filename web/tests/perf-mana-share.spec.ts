@@ -37,6 +37,29 @@ test.describe('Performance: the MANA tile and the game counts', () => {
 
 });
 
+// A source's "open" link is a tap target of 44×44px or more on a phone: its
+// own box, not the row's padding around it (styles.css, the Performance
+// block's max-width 1190px rule). The DEC-184 audit lists the link too, but
+// only writes a finding; this case fails.
+test.describe('Performance: source links on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("each of titan-convergence's source links is 44×44px or more at 390px", async ({ page }) => {
+    await page.goto('/deck/titan-convergence');
+    const links = page.locator('.gv1-perf-sources .gv1-src-link');
+    await expect(links.first()).toBeVisible();
+    const all = await links.all();
+    expect(all.length).toBeGreaterThan(0);
+    for (const link of all) {
+      await expect(link).toBeVisible();
+      const box = await link.boundingBox();
+      if (!box) throw new Error(`${await link.getAttribute('href')}: no box`);
+      expect(box.width, `${await link.getAttribute('href')}: width`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `${await link.getAttribute('href')}: height`).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
+
 // One count a line. At these widths the note has room for parts of both
 // counts on one line ("games · 100,000"): at 860px in the web fonts, at
 // 1,000px in the fallback faces. Only a line break between the counts keeps
