@@ -428,7 +428,7 @@ class GameState:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
     def _try_cast_rocks(self, pool: ManaPool):
-        priority = ["Sol Ring", "Chromatic Lantern"]
+        priority = ["Sol Ring", "Arcane Signet"]
         for name in priority:
             if name not in self.hand:
                 continue
