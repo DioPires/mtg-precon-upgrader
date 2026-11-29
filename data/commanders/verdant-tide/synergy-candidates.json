@@ -4,12 +4,12 @@
   ],
   "counts": {
     "cycles": 30,
-    "cyclesTotal": 2376,
+    "cyclesTotal": 2364,
     "pairs": 80,
-    "pairsTotal": 569,
+    "pairsTotal": 606,
     "triples": 40,
     "triplesTotal": 125,
-    "uncovered": 1
+    "uncovered": 0
   },
   "cycles": [
     {
@@ -2388,7 +2388,7 @@
     "crowdPriorApplied": true,
     "deckId": "verdant-tide",
     "deepFocused": true,
-    "generatedAt": "2026-11-27T20:49:22.197201+00:00",
+    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3607,6 +3607,26 @@
     {
       "band": "strong",
       "cards": [
+        "Beast Within",
+        "Elvish Archdruid"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Elvish Archdruid",
+          "toFeature": "anthem"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Formidable Speaker",
         "Marwyn, the Nurturer"
       ],
@@ -3636,20 +3656,20 @@
     {
       "band": "strong",
       "cards": [
-        "Beast Within",
-        "Elvish Archdruid"
+        "Elvish Archdruid",
+        "Worldspine Wurm"
       ],
       "economies": [
         "token"
       ],
       "edges": [
         {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Elvish Archdruid",
-          "toFeature": "anthem"
+          "from": "Elvish Archdruid",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -3714,20 +3734,29 @@
     {
       "band": "strong",
       "cards": [
-        "Elvish Archdruid",
+        "Imperious Perfect",
         "Worldspine Wurm"
       ],
       "economies": [
+        "sacrifice",
         "token"
       ],
       "edges": [
         {
-          "from": "Elvish Archdruid",
+          "from": "Imperious Perfect",
           "fromFeature": "anthem",
           "label": "Anthem / static buff (ambient) ↔ Creates tokens",
           "magnitude": 3,
           "to": "Worldspine Wurm",
           "toFeature": "token_create"
+        },
+        {
+          "from": "Imperious Perfect",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -3786,35 +3815,6 @@
           "magnitude": 1,
           "to": "Dionus, Elvish Archdruid",
           "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Imperious Perfect",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Imperious Perfect",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Imperious Perfect",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -3937,6 +3937,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Marwyn, the Nurturer",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Marwyn, the Nurturer",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Delighted Halfling",
         "Dionus, Elvish Archdruid"
       ],
@@ -3960,26 +3980,6 @@
           "magnitude": 1,
           "to": "Dionus, Elvish Archdruid",
           "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Marwyn, the Nurturer",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Marwyn, the Nurturer",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
         }
       ]
     },
@@ -4255,6 +4255,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Beast Within",
+        "Craterhoof Behemoth"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Craterhoof Behemoth",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Elven Chorus",
         "Formidable Speaker"
       ],
@@ -4278,6 +4298,26 @@
           "magnitude": 1,
           "to": "Formidable Speaker",
           "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Beast Within",
+        "Reclamation Sage"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Reclamation Sage",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4382,46 +4422,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Beast Within",
-        "Craterhoof Behemoth"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Craterhoof Behemoth",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "The Great Henge",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "The Great Henge",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Craterhoof Behemoth",
         "Worldspine Wurm"
       ],
@@ -4442,78 +4442,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Beast Within",
-        "Reclamation Sage"
+        "The Great Henge",
+        "Worldspine Wurm"
       ],
       "economies": [
-        "token"
+        "etb"
       ],
       "edges": [
         {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Reclamation Sage",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Dionus, Elvish Archdruid",
-        "Three Tree City"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Three Tree City",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Dionus, Elvish Archdruid",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Three Tree City",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Dionus, Elvish Archdruid",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Formidable Speaker",
-        "Oran-Rief, the Vastwood"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Oran-Rief, the Vastwood",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Formidable Speaker",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Oran-Rief, the Vastwood",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Formidable Speaker",
-          "toFeature": "untap_permanent"
+          "from": "The Great Henge",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4574,6 +4516,64 @@
           "magnitude": 1,
           "to": "Elvish Warmaster",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Dionus, Elvish Archdruid",
+        "Three Tree City"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Three Tree City",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Dionus, Elvish Archdruid",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Three Tree City",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Dionus, Elvish Archdruid",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Formidable Speaker",
+        "Oran-Rief, the Vastwood"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Oran-Rief, the Vastwood",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Formidable Speaker",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Oran-Rief, the Vastwood",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Formidable Speaker",
+          "toFeature": "untap_permanent"
         }
       ]
     }
@@ -5538,70 +5538,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Marwyn, the Nurturer",
-        "Parallel Lives",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Marwyn, the Nurturer",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Marwyn, the Nurturer",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Marwyn, the Nurturer",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "token_doubler",
-          "label": "Token doubler (ambient) ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Imperious Perfect",
         "Timeless Witness",
         "Worldspine Wurm"
@@ -5660,6 +5596,70 @@
           "magnitude": 1,
           "to": "Worldspine Wurm",
           "toFeature": "sac_fodder"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Marwyn, the Nurturer",
+        "Parallel Lives",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Marwyn, the Nurturer",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Marwyn, the Nurturer",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Marwyn, the Nurturer",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "token_doubler",
+          "label": "Token doubler (ambient) ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -6448,70 +6448,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Parallel Lives",
-        "The Shire",
-        "Timeless Witness"
-      ],
-      "economies": [
-        "etb",
-        "recursion",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "The Shire",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Token doubler (ambient)",
-          "magnitude": 1,
-          "to": "Parallel Lives",
-          "toFeature": "token_doubler"
-        },
-        {
-          "from": "The Shire",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Timeless Witness",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "The Shire",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Timeless Witness",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Timeless Witness",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Parallel Lives",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Timeless Witness",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Parallel Lives",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Timeless Witness",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Parallel Lives",
-          "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Dwynen's Elite",
         "Imperious Perfect",
         "Parallel Lives"
@@ -6652,6 +6588,70 @@
     {
       "band": "speculative",
       "cards": [
+        "Parallel Lives",
+        "The Shire",
+        "Timeless Witness"
+      ],
+      "economies": [
+        "etb",
+        "recursion",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "The Shire",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Token doubler (ambient)",
+          "magnitude": 1,
+          "to": "Parallel Lives",
+          "toFeature": "token_doubler"
+        },
+        {
+          "from": "The Shire",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Timeless Witness",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "The Shire",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Timeless Witness",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Timeless Witness",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Parallel Lives",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Timeless Witness",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Parallel Lives",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Timeless Witness",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Parallel Lives",
+          "toFeature": "sac_fodder"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Formidable Speaker",
         "Necklace of Girion",
         "Worldspine Wurm"
@@ -6693,70 +6693,6 @@
           "magnitude": 3,
           "to": "Worldspine Wurm",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Formidable Speaker",
-        "Parallel Lives",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Formidable Speaker",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Formidable Speaker",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Formidable Speaker",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "token_doubler",
-          "label": "Token doubler (ambient) ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Parallel Lives",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -6883,6 +6819,70 @@
           "magnitude": 3,
           "to": "Tendershoot Dryad",
           "toFeature": "anthem"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Formidable Speaker",
+        "Parallel Lives",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Formidable Speaker",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Formidable Speaker",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Formidable Speaker",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "token_doubler",
+          "label": "Token doubler (ambient) ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Parallel Lives",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -7087,7 +7087,5 @@
       ]
     }
   ],
-  "uncovered": [
-    "Verdant Kraken"
-  ]
+  "uncovered": []
 }
