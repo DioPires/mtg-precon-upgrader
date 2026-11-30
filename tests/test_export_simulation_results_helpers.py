@@ -4059,6 +4059,1142 @@ class TokenMakerTableGuardTests(unittest.TestCase):
             ([], [], [], [], [], [], []))
 
 
+# Made-up cards for the life-gain engine tests, all with no text: creatures
+# of {2}{W}, {G}{W}, {G} and {8}; artifacts of {G} and {W}; instants of {9}
+# and {12} a combo line names. Where a kept seven needs a spell in place of a
+# sixth land, the tests use Utopia Sprawl ("Enchant Forest"), never cast
+# with no Forest out: a card no source here can pay instead (a {U} one) is
+# checked against the pool before each cast, and a pool of many Lotuses
+# (one colour per activation) makes that check slow.
+LIFE_GAIN_PROBES = {
+    "Probe 2W": {"type_line": "Creature — Test", "mana_cost": "{2}{W}", "cmc": 3.0, "oracle_text": "",
+                 "colors": ["W"]},
+    "Probe GW": {"type_line": "Creature — Test", "mana_cost": "{G}{W}", "cmc": 2.0, "oracle_text": "",
+                 "colors": ["G", "W"]},
+    "Probe G Bear": {"type_line": "Creature — Test", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                     "colors": ["G"]},
+    "Probe Eight": {"type_line": "Creature — Test", "mana_cost": "{8}", "cmc": 8.0, "oracle_text": "",
+                    "colors": []},
+    "Probe G Relic": {"type_line": "Artifact", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                      "colors": ["G"]},
+    "Probe W Relic": {"type_line": "Artifact", "mana_cost": "{W}", "cmc": 1.0, "oracle_text": "",
+                      "colors": ["W"]},
+    "Probe Big Combo": {"type_line": "Instant", "mana_cost": "{9}", "cmc": 9.0, "oracle_text": "", "colors": []},
+    "Probe Twelve Combo": {"type_line": "Instant", "mana_cost": "{12}", "cmc": 12.0, "oracle_text": "",
+                           "colors": []},
+}
+
+
+def life_gain_context(names, commander="Kwia Vigorbloom", deck_id="perpetual-bloom", deck_data=None):
+    """A goldfish context for ``names`` under ``deck_id`` (perpetual-bloom's
+    shipped LIFE_GAIN_ENGINE entry by default), commander colours G and W,
+    ``deck_data`` (by default none: no combo lines, so no holds). Card data:
+    LIFE_GAIN_PROBES, then CARDS, then the fleet's card data."""
+    metadata = {name: LIFE_GAIN_PROBES.get(name) or CARDS.get(name) or FLEET_METADATA[name]
+                for name in set(names) | {commander}}
+    return exporter.build_goldfish_context(list(names), deck_data or {"decklist": []}, metadata, commander,
+                                           ["G", "W"], deck_id)
+
+
+class LifeGainEventHelperTests(unittest.TestCase):
+    """The life-gain engine's gain events (LIFE_GAIN_ENGINE, owner-approved
+    2026-11-30, layer 1), read from perpetual-bloom's shipped config. A gain
+    event is one instance of "you gain life". Expected counts from the cards'
+    text: Soul Warden, Essence Warden ("Whenever another creature enters, you
+    gain 1 life."), Soul's Attendant and Auriok Champion ("... you may gain 1
+    life"), Prosperous Innkeeper ("Whenever another creature you control
+    enters, you gain 1 life."), Guide of Souls (the same, and an energy
+    counter), Haliya, Guided by Light ("Whenever Haliya or another creature
+    or artifact you control enters, you gain 1 life."), Authority of the
+    Consuls ("Whenever a creature an opponent controls enters, you gain 1
+    life."), Aetherflux Reservoir ("Whenever you cast a spell, you gain 1 life
+    for each spell you've cast this turn."), The Great Henge ("{T}: Add {G}{G}.
+    You gain 2 life.") and Forbidden Orchard ("Whenever you tap this land for
+    mana, target opponent creates a 1/1 colorless Spirit creature token.").
+    Heliod, Sun-Crowned: "As long as your devotion to white is less than five,
+    Heliod isn't a creature." Records are the minimal board records the
+    helpers read.
+    """
+
+    WARDENS = ["Soul Warden", "Soul's Attendant", "Essence Warden", "Auriok Champion"]
+    OWN = ["Prosperous Innkeeper", "Guide of Souls", "Haliya, Guided by Light"]
+
+    def _board(self, names, entering=None):
+        context = life_gain_context(names + ([entering] if entering else []))
+        profiles = context["profiles"]
+        board = [{"name": name, "kind": "spell", "combat": profiles[name]["combat"], "combatReadyTurn": 1}
+                 for name in names + ([entering] if entering else [])]
+        return context, board
+
+    def test_entry_events_count_each_card_that_sees_the_permanent_enter(self):
+        cases = {
+            # Four Wardens, Innkeeper, Guide and Haliya each see a creature.
+            "a creature beside all seven": (self.WARDENS + self.OWN, "Probe 2W", 7),
+            # Only Haliya sees an artifact.
+            "an artifact": (self.WARDENS + self.OWN, "Zero Trinket", 1),
+            "an enchantment": (self.WARDENS + self.OWN, "Authority of the Consuls", 0),
+            # A Warden does not see itself enter ("another creature").
+            "a Warden beside a Warden": (["Soul Warden"], "Essence Warden", 1),
+            # Haliya sees herself.
+            "Haliya alone": ([], "Haliya, Guided by Light", 1),
+            # Devotion to white 3 (Heliod 1, Soul Warden 1, Haliya 1): Heliod
+            # is no creature, and nothing sees him.
+            "Heliod below his devotion": (["Soul Warden", "Haliya, Guided by Light"], "Heliod, Sun-Crowned", 0),
+            # Archangel of Thune adds 2: devotion 5, a creature.
+            "Heliod at his devotion": (["Soul Warden", "Haliya, Guided by Light", "Archangel of Thune"],
+                                       "Heliod, Sun-Crowned", 2),
+        }
+        for label, (names, entering, expected) in cases.items():
+            with self.subTest(label):
+                context, board = self._board(names, entering)
+                self.assertEqual(exporter.life_gain_entry_events(board[-1], board, context["profiles"],
+                                                                 context["lifeGainEngine"]), expected)
+
+    def test_a_lotus_is_an_artifact_haliya_sees(self):
+        context, board = self._board(["Haliya, Guided by Light", "Soul Warden"])
+        lotus = {"name": exporter.LOTUS_TOKEN, "kind": "spell", "combat": 0, "combatReadyTurn": 99}
+        self.assertEqual(exporter.life_gain_entry_events(lotus, board + [lotus], context["profiles"],
+                                                         context["lifeGainEngine"]), 1)
+
+    def test_cast_events_count_reservoir_and_the_mana_sources_a_payment_used(self):
+        everyone = ["Forbidden Orchard", "The Great Henge"] + self.WARDENS[:1] + ["Authority of the Consuls"] + self.OWN
+        cases = {
+            "Reservoir out": (["Aetherflux Reservoir"], [], 1),
+            # The Reservoir being cast is not on the battlefield.
+            "nothing out": ([], [], 0),
+            "Henge tapped": (["The Great Henge"], ["The Great Henge"], 1),
+            # The Spirit is an opponent's creature: Soul Warden and Authority
+            # see it, Innkeeper, Guide and Haliya do not.
+            "Orchard tapped": (everyone, ["Forbidden Orchard"], 2),
+            # Henge and Orchard out but not used by this payment.
+            "neither tapped": (everyone, [], 0),
+            "all three": (everyone + ["Aetherflux Reservoir"], ["Forbidden Orchard", "The Great Henge"], 4),
+        }
+        for label, (names, used, expected) in cases.items():
+            with self.subTest(label):
+                context, board = self._board(names)
+                self.assertEqual(exporter.life_gain_cast_events(used, board, context["lifeGainEngine"]), expected)
+
+
+class LifeGainCounterHelperTests(unittest.TestCase):
+    """One gain event's +1/+1 counters (LIFE_GAIN_ENGINE layer 2,
+    life_gain_counters), each adding one to the creature's combat value, on
+    turn 5. From the cards' text: Ajani's Pridemate, Essence Channeler,
+    Exemplar of Light ("Whenever you gain life, put a +1/+1 counter on this
+    creature."), Tigra, Feline Fury and Dr. Beverly Crusher (the same, on
+    themselves); Archangel of Thune ("Whenever you gain life, put a +1/+1
+    counter on each creature you control."); Heliod, Sun-Crowned ("Whenever
+    you gain life, put a +1/+1 counter on target creature or enchantment you
+    control.", a creature only at devotion to white 5) on the creature with
+    the highest combat value among those the goldfish could declare as
+    attackers now (on the battlefield since an earlier turn, and untapped),
+    the first on the battlefield among equals, or on himself when none can;
+    Dr. Beverly Crusher ("If you gaining life causes a triggered ability of a
+    permanent you control to trigger, that ability triggers an additional
+    time."). Ready: on the battlefield since an earlier turn.
+    """
+
+    TURN = 5
+
+    def counters(self, board):
+        """{name: counters placed} for one gain event on ``board``, a list of
+        (name, ready) or (name, ready, tapped), in battlefield order."""
+        names = [name for name, *_ in board]
+        context = life_gain_context(names)
+        profiles = context["profiles"]
+        records = [{"name": name, "kind": "spell", "combat": profiles[name]["combat"],
+                    "combatReadyTurn": self.TURN if ready else self.TURN + 1, "tapped": bool(rest and rest[0])}
+                   for name, ready, *rest in board]
+        exporter.life_gain_counters(records, profiles, context["lifeGainEngine"], self.TURN)
+        return {record["name"]: record["combat"] - profiles[record["name"]]["combat"] for record in records}
+
+    def test_counters_of_one_gain_event(self):
+        cases = {
+            "each grower once": ([("Ajani's Pridemate", True), ("Essence Channeler", True),
+                                  ("Tigra, Feline Fury", False), ("Exemplar of Light", True)],
+                                 {"Ajani's Pridemate": 1, "Essence Channeler": 1, "Tigra, Feline Fury": 1,
+                                  "Exemplar of Light": 1}),
+            # Crusher doubles every one, her own included.
+            "Crusher doubles": ([("Ajani's Pridemate", True), ("Dr. Beverly Crusher", True)],
+                                {"Ajani's Pridemate": 2, "Dr. Beverly Crusher": 2}),
+            # Devotion to white 4 (Heliod 1, Archangel 2, Probe 2W 1): Heliod is
+            # no creature and gets no Archangel counter; his own goes on the one
+            # creature that can attack.
+            "Archangel and Heliod": ([("Archangel of Thune", True), ("Probe 2W", False),
+                                      ("Heliod, Sun-Crowned", True)],
+                                     {"Archangel of Thune": 2, "Probe 2W": 1, "Heliod, Sun-Crowned": 0}),
+            # The highest combat value among those that can attack: Probe Five
+            # (5), not Probe Nine (8, cast this turn).
+            "Heliod's target": ([("Heliod, Sun-Crowned", True), ("Probe Two", True), ("Probe Five", True),
+                                 ("Probe Nine", False)],
+                                {"Heliod, Sun-Crowned": 0, "Probe Two": 0, "Probe Five": 1, "Probe Nine": 0}),
+            "Heliod alone": ([("Heliod, Sun-Crowned", True), ("Probe Five", False)],
+                             {"Heliod, Sun-Crowned": 1, "Probe Five": 0}),
+            # Probe Five is tapped (for mana): it cannot attack this turn.
+            "Heliod skips a tapped creature": ([("Heliod, Sun-Crowned", True), ("Probe Two", True),
+                                                ("Probe Five", True, True)],
+                                               {"Heliod, Sun-Crowned": 0, "Probe Two": 1, "Probe Five": 0}),
+            # Probe Three and Probe 2W both score 3: the first on the
+            # battlefield. Devotion 2 (Heliod 1, Probe 2W 1).
+            "Heliod's tie": ([("Heliod, Sun-Crowned", True), ("Probe Three", True), ("Probe 2W", True)],
+                             {"Heliod, Sun-Crowned": 0, "Probe Three": 1, "Probe 2W": 0}),
+            # Devotion 6 (Heliod 1, Probe WW 2, Probe WWW 3): Heliod is a
+            # creature that can attack, and the highest (3 to 2).
+            "Heliod a creature": ([("Heliod, Sun-Crowned", True), ("Probe WW", True), ("Probe WWW", False)],
+                                  {"Heliod, Sun-Crowned": 1, "Probe WW": 0, "Probe WWW": 0}),
+            # Two Heliod triggers under Crusher, both on Probe Nine.
+            "Heliod and Crusher": ([("Heliod, Sun-Crowned", True), ("Dr. Beverly Crusher", True),
+                                    ("Probe Nine", True)],
+                                   {"Heliod, Sun-Crowned": 0, "Dr. Beverly Crusher": 2, "Probe Nine": 2}),
+        }
+        for label, (board, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.counters(board), expected)
+
+
+class LifeGainEngineGoldfishTests(unittest.TestCase):
+    """LIFE_GAIN_ENGINE (owner-approved 2026-11-30) through the goldfish loop.
+
+    perpetual-bloom's shipped config. Each case is one simulate_goldfish_game
+    run dealt by the goldfish's own mulligan (commander_mulligan_goldfish)
+    from a pinned shuffle (ComboCheckSubstituteTests.pinned_deal): only the
+    randomness is mocked, and each kept seven is one the keep rule keeps
+    (asserted). The library's last card is the first draw, one a turn from
+    turn 1; one land is played a turn. Card data as life_gain_context reads
+    it. Kwia Vigorbloom: {3}{G}{W}{W}, combat 6 + 1 for Flying = 7; "Flying,
+    vigilance, lifelink"; "Whenever you gain life, create a colorless
+    artifact token named Lotus with "{T}, Sacrifice this token: Add three
+    mana of any one color." This ability triggers only once each turn." The
+    Ur-Dragon ({4}{W}{U}{B}{R}{G}), the commander where a case says so, is
+    never cast: no source here makes blue, black or red. Command Towers make
+    green or white. Combat: a creature card scores max(1, min(8, mana value))
+    plus one for a listed keyword (Flying, Trample ...), from the turn after
+    it is cast. availableMana counts a Lotus's three mana in the turn it is
+    made and in every later turn it is still on the battlefield. Every
+    expected curve is worked by hand from the cards and the plan's rules in
+    the case's comment.
+    """
+
+    DECK_ID = "perpetual-bloom"
+    TOWER = "Command Tower"
+
+    def _deal(self, opening, library, commander="Kwia Vigorbloom", deck_data=None, deck_id=DECK_ID,
+              assembly=False):
+        """by_turn of one game (with ``assembly``, also the turn each
+        KEY_COMBOS line of the deck was assembled, None if never):
+        ``opening`` is the seven the mulligan keeps (asserted kept by the keep
+        rule), ``library``'s last card the first draw."""
+        decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
+        context = life_gain_context(decklist, commander=commander, deck_id=deck_id, deck_data=deck_data)
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        with patch.object(exporter.random, "shuffle", shuffle):
+            by_turn, assembly_turn = exporter.simulate_goldfish_game(decklist, context, 6)
+        if assembly:
+            return by_turn, {line["name"]: turn for line, turn in zip(context["assemblyLines"], assembly_turn)}
+        return by_turn
+
+    def _curves(self, by_turn, *keys):
+        curves = tuple([by_turn[turn][key] for turn in range(1, 11)] for key in keys)
+        return curves[0] if len(curves) == 1 else curves
+
+    @staticmethod
+    def _draws(*cards, filler="Command Tower"):
+        """A 92-card library whose draws on turns 1, 2, ... are ``cards``,
+        then ``filler``."""
+        return [filler] * (92 - len(cards)) + list(reversed(cards))
+
+    @staticmethod
+    def _combo_deck(names, pieces):
+        """Deck data with one combo win condition of ``pieces``."""
+        return {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(names)],
+                "winConditions": [{"kind": "combo", "pieces": list(pieces)}]}
+
+    def _warden_and_kwia(self, probe, deck_id=DECK_ID):
+        """Kept seven: Soul Warden, five towers and Utopia Sprawl (never
+        cast: no Forest); draws: towers, ``probe`` on turn 6."""
+        return self._deal(["Soul Warden"] + [self.TOWER] * 5 + ["Utopia Sprawl"],
+                          self._draws(*[self.TOWER] * 5, probe), deck_id=deck_id)
+
+    def test_kwias_lotus_comes_once_a_turn(self):
+        # Turn 1: a tower, Soul Warden ({W}, combat 1). Turns 2-5: the Warden
+        # attacks: damage 1, 2, 3, 4; mana 2, 3, 4, 5. Turn 6: the sixth land
+        # (a tower drawn on turn 1); Kwia takes the six towers; she enters, the
+        # Warden gains, and the gain makes a Lotus (6 + 3 = 9). Probe 2W
+        # ({2}{W}), drawn that turn, is paid with the Lotus (three white); it
+        # enters, the Warden gains again, and Kwia makes no second Lotus (12 if
+        # she did). The Warden attacks: 5. Turn 7: seven towers; the Warden 1,
+        # Kwia 7 and Probe 2W 3 attack: 16; Kwia's lifelink makes a Lotus, never
+        # spent: 7 + 3 = 10. Turn 8: 8 towers, the Lotus kept and a new one:
+        # 8 + 3 + 3 = 14, damage 27. Turn 9: 9 + 6 + 3 = 18, 38. Turn 10:
+        # 10 + 9 + 3 = 22, 49.
+        self.assertEqual(self._curves(self._warden_and_kwia("Probe 2W"), "availableMana", "cumulativeDamage"),
+                         ([1, 2, 3, 4, 5, 9, 10, 14, 18, 22], [0, 1, 2, 3, 4, 5, 16, 27, 38, 49]))
+
+    def test_a_lotus_makes_three_mana_of_one_colour(self):
+        # As the case above, with the creature drawn on turn 6 paid only with
+        # the Lotus. Probe 2W ({2}{W}): one colour pays it; it attacks from
+        # turn 7: 5 + 1 + 7 + 3 = 16, then 11 a turn. Probe GW ({G}{W}): one
+        # colour cannot pay both; it waits for turn 7's towers (its entry
+        # then makes turn 7's Lotus) and attacks from turn 8: 5 + 1 + 7 = 13,
+        # then 1 + 7 + 2 = 10 a turn.
+        for probe, damage in (("Probe 2W", [0, 1, 2, 3, 4, 5, 16, 27, 38, 49]),
+                              ("Probe GW", [0, 1, 2, 3, 4, 5, 13, 23, 33, 43])):
+            with self.subTest(probe):
+                self.assertEqual(self._curves(self._warden_and_kwia(probe), "cumulativeDamage"), damage)
+
+    def test_a_deck_without_an_entry_plays_the_same_hand_without_the_engine(self):
+        # The first case's game under a deck id with no LIFE_GAIN_ENGINE
+        # entry: no Lotus. Turn 6: Kwia takes the six towers and Probe 2W
+        # waits for turn 7 (combat 3 from turn 8). Mana is the towers alone,
+        # 1 to 10. Damage: the Warden 1 a turn from turn 2 (1 to 5 by turn 6);
+        # turn 7 the Warden and Kwia, 1 + 7: 13; then 1 + 7 + 3 = 11 a turn.
+        self.assertEqual(
+            self._curves(self._warden_and_kwia("Probe 2W", deck_id="synthetic-no-engine"),
+                         "availableMana", "cumulativeDamage"),
+            ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [0, 1, 2, 3, 4, 5, 13, 24, 35, 46]))
+
+    def test_a_gain_as_a_spell_is_cast_comes_before_it_resolves(self):
+        # Kept seven: Aetherflux Reservoir ({4}), Ajani's Pridemate ({1}{W},
+        # combat 2) and five towers; towers after. The Pridemate on turn 2,
+        # the Reservoir on turn 4 (neither is out as it is cast). Turn 6: Kwia
+        # is cast from the command zone, a spell the Reservoir sees; its gain
+        # comes before she resolves, so the Pridemate gets a counter (3) and
+        # she makes no Lotus (9 mana if she saw it). From turn 7 her lifelink
+        # makes a Lotus a turn, never spent, and a counter after combat.
+        # Mana: the towers, 1 to 6; then 7 + 3, 8 + 3 + 3, 9 + 6 + 3,
+        # 10 + 9 + 3. Damage: the Pridemate's 2 on turns 3-5 (2, 4, 6), 3 on
+        # turn 6 (9), then 3 + 7 (19), 4 + 7 (30), 5 + 7 (42), 6 + 7 (55).
+        by_turn = self._deal(["Aetherflux Reservoir", "Ajani's Pridemate"] + [self.TOWER] * 5, self._draws())
+        self.assertEqual(self._curves(by_turn, "availableMana", "cumulativeDamage"),
+                         ([1, 2, 3, 4, 5, 6, 10, 14, 18, 22], [0, 0, 2, 4, 6, 9, 19, 30, 42, 55]))
+
+    def test_forbidden_orchard_gains_once_for_the_cast_its_mana_pays(self):
+        # The Ur-Dragon. Kept seven: Forbidden Orchard, two Plains, Soul
+        # Warden, Ajani's Pridemate and two Probe Nines ({9}, never cast with
+        # three lands); draws: a Probe Nine, Probe W Relic ({W}), Probe G Relic
+        # ({G}), Probe Nines. Lands: the Orchard on turn 1 (two new colours),
+        # the Plains after. Turn 1: the Orchard pays for the Warden, which is
+        # not out for its Spirit. Turn 2: the Pridemate (cast before the Relic,
+        # a cheaper card of the same rank) takes both lands; the Orchard's
+        # Spirit comes before it is out, and its own entry, seen by the Warden,
+        # gives it a counter (3). Turn 3: Probe G Relic first (by name), which
+        # only the Orchard can pay: the Spirit, the Warden's gain, a counter
+        # (4); then Probe W Relic, paid by a Plains: the Orchard is not tapped
+        # again, so no gain. Damage: the Warden 1 on turn 2; then the Warden 1
+        # and the Pridemate 4 a turn: 1, 6, 11 ... 41.
+        library = self._draws("Probe Nine", "Probe W Relic", "Probe G Relic", filler="Probe Nine")
+        by_turn = self._deal(["Forbidden Orchard", "Plains", "Plains", "Soul Warden", "Ajani's Pridemate",
+                              "Probe Nine", "Probe Nine"], library, commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 6, 11, 16, 21, 26, 31, 36, 41])
+
+    def test_the_great_henge_gains_once_per_tap(self):
+        # The Ur-Dragon. Kept seven: Tigra, Feline Fury ({1}{G}, combat 2 + 1
+        # for Trample; "Whenever you gain life, put a +1/+1 counter on
+        # Tigra."), The Great Henge ({7}{G}{G}, its cost reduction not
+        # modelled; "{T}: Add {G}{G}. You gain 2 life.") and five Forests;
+        # draws: Forests on turns 1-4, Probe Eight ({8}) on turn 5, Forests on
+        # turns 6 and 7, a Probe G Bear ({G}, combat 1) on turns 8 and 9,
+        # Forests after. Tigra on turn 2, attacking for 3 from turn 3. Turn 8:
+        # Probe Eight takes the eight Forests, so the Bear drawn that turn
+        # waits. Turn 9: the Henge, a mana source cast first, takes the nine
+        # Forests; the first Bear is paid with one of its two mana: one gain,
+        # one counter on Tigra (4); the second Bear is paid with the other
+        # mana, already made: no second gain. Damage: Tigra 3 a turn on turns
+        # 3-8 (3 ... 18); turn 9 Tigra 4 and Probe Eight 8 (30); turn 10 also
+        # both Bears, 4 + 8 + 1 + 1 (44): so both Bears resolved.
+        library = self._draws("Forest", "Forest", "Forest", "Forest", "Probe Eight", "Forest", "Forest",
+                              "Probe G Bear", "Probe G Bear", filler="Forest")
+        by_turn = self._deal(["Tigra, Feline Fury", "The Great Henge"] + ["Forest"] * 5, library,
+                             commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 15, 18, 30, 44])
+
+    def test_the_combo_checks_reading_of_the_great_henge_gains_nothing(self):
+        # A combo line of one piece, Probe Twelve Combo ({12}, an instant kept
+        # in the hand). The Ur-Dragon. Kept seven: Sol Ring, Tigra, Feline
+        # Fury, The Great Henge, the piece and three Forests; Forests after.
+        # Turn 1: Sol Ring ({1}; "{T}: Add {C}{C}."). Turn 2: Tigra (combat 3
+        # from turn 3). Turn 7: seven Forests and Sol Ring's two pay the
+        # Henge's nine. Turn 8: eight Forests, Sol Ring and the Henge make 12,
+        # nothing is cast, and the check after combat pays {12} on trial with
+        # the Henge's two (ten without them): combo by turn 8, the Henge never
+        # tapped for a cast, no gain. Damage: Tigra 3 a turn from turn 3.
+        opening = ["Sol Ring", "Tigra, Feline Fury", "The Great Henge", "Probe Twelve Combo"] + ["Forest"] * 3
+        library = self._draws(filler="Forest")
+        by_turn = self._deal(opening, library, commander="The Ur-Dragon",
+                             deck_data=self._combo_deck(opening + library, ["Probe Twelve Combo"]))
+        self.assertEqual(self._curves(by_turn, "comboLethal", "cumulativeDamage"),
+                         ([0, 0, 0, 0, 0, 0, 0, 1, 1, 1], [0, 0, 3, 6, 9, 12, 15, 18, 21, 24]))
+
+    def test_the_combo_checks_reading_of_the_orchard_gains_nothing(self):
+        # A combo line of one piece, Probe Combo A ({1}{G}, an instant kept in
+        # the hand), drawn on turn 4. The Ur-Dragon. Kept seven as in the
+        # Orchard case: the Warden on turn 1 and the Pridemate (3) on turn 2.
+        # Turn 3: nothing to cast. Turn 4: nothing is cast; the check after
+        # combat pays {1}{G} on trial with the Orchard (the only green) and a
+        # Plains: combo by turn 4, no Spirit, no gain, the Pridemate stays at
+        # 3. Damage: the Warden 1 on turn 2, then 1 + 3 a turn: 1, 5, 9 ... 33.
+        opening = ["Forbidden Orchard", "Plains", "Plains", "Soul Warden", "Ajani's Pridemate",
+                   "Probe Nine", "Probe Nine"]
+        library = self._draws("Probe Nine", "Probe Nine", "Probe Nine", "Probe Combo A", filler="Probe Nine")
+        by_turn = self._deal(opening, library, commander="The Ur-Dragon",
+                             deck_data=self._combo_deck(opening + library, ["Probe Combo A"]))
+        self.assertEqual(self._curves(by_turn, "comboLethal", "cumulativeDamage"),
+                         ([0, 0, 0, 1, 1, 1, 1, 1, 1, 1], [0, 1, 5, 9, 13, 17, 21, 25, 29, 33]))
+
+    def test_haliya_gains_as_kwias_lotus_enters(self):
+        # Kept seven: five towers, Ajani's Pridemate and Haliya, Guided by
+        # Light ({2}{W}, combat 3); towers after. The Pridemate on turn 2;
+        # Haliya on turn 3, whose own entry gains (3). Turn 6: Kwia enters,
+        # Haliya gains, the gain makes a Lotus, and Haliya gains again as the
+        # Lotus enters: two counters (5). From turn 7 Kwia's lifelink does the
+        # same after combat: two counters a turn. Damage: the Pridemate 3 on
+        # turn 3 (3); with Haliya's 3, 6 on turns 4 and 5 (9, 15); 5 + 3 on
+        # turn 6 (23); then 5 + 3 + 7 (38), 7 + 3 + 7 (55), 9 + 3 + 7 (74),
+        # 11 + 3 + 7 (95).
+        by_turn = self._deal([self.TOWER] * 5 + ["Ajani's Pridemate", "Haliya, Guided by Light"], self._draws())
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 9, 15, 23, 38, 55, 74, 95])
+
+    def test_a_lotus_made_in_combat_pays_the_combo_check_after_combat(self):
+        # A combo line of one piece, Probe Big Combo ({9}, an instant kept in
+        # the hand). Kept seven: five towers, the piece and Utopia Sprawl
+        # (never cast: no Forest); towers after. Kwia on turn 6, with nothing that gains: mana 1 to 6.
+        # Turn 7: seven towers, two short of {9}; Kwia's lifelink in combat
+        # makes a Lotus (7 + 3 = 10), and the check after combat pays {9} with
+        # it on trial: combo by turn 7 (by turn 8 if the check could not read
+        # it). The check spends nothing: turn 8 reads 8 towers, that Lotus and
+        # the turn's new one, 8 + 3 + 3 = 14 (11 if the check had spent it);
+        # then 9 + 6 + 3 = 18 and 10 + 9 + 3 = 22.
+        opening = [self.TOWER] * 5 + ["Probe Big Combo", "Utopia Sprawl"]
+        library = self._draws()
+        by_turn = self._deal(opening, library, deck_data=self._combo_deck(opening + library, ["Probe Big Combo"]))
+        self.assertEqual(self._curves(by_turn, "comboLethal", "availableMana"),
+                         ([0, 0, 0, 0, 0, 0, 1, 1, 1, 1], [1, 2, 3, 4, 5, 6, 10, 14, 18, 22]))
+
+    def test_a_lotus_made_in_combat_pays_the_assembly_check_after_combat(self):
+        # perpetual-bloom's KEY_COMBOS line "Heliod Ballista" (Heliod,
+        # Sun-Crowned and Walking Ballista; the deck's other two lines need
+        # Emiel the Blessed or Archangel of Thune and are not built here).
+        # Kept seven: Serra Ascendant ({W}, combat 1, lifelink), Heliod ({2}{W})
+        # and five towers; draws: towers on turns 1-5, Ranger-Captain of Eos
+        # on turn 6 ({1}{W}{W}; "When this creature enters, you may search
+        # your library for a creature card with mana value 1 or less ... put
+        # it into your hand"; the deck's tags: tutor, a creature of mana value
+        # 1 or less), towers after; Walking Ballista (mana value 0) at the
+        # bottom. The goldfish keeps the tutor in the hand; the check pays its
+        # cast. Serra on turn 1, Heliod on turn 3. Until turn 6 no card in the
+        # hand can fetch the Ballista: no assembly. Turn 6: Kwia takes the six
+        # towers; Serra's lifelink in combat makes a Lotus (Kwia is out), and
+        # the assembly check after combat pays Ranger-Captain's {1}{W}{W} with
+        # its three white: assembled on turn 6 (turn 7 if the check could not
+        # read it: seven towers). The check spends nothing: turn 6 reads
+        # 6 + 3 = 9, and turn 7 reads seven towers, that Lotus and turn 7's
+        # own (Kwia and Serra attack): 7 + 3 + 3 = 13 (10 if it had spent it).
+        opening = ["Serra Ascendant", "Heliod, Sun-Crowned"] + [self.TOWER] * 5
+        library = self._draws(*[self.TOWER] * 5, "Ranger-Captain of Eos")
+        library[0] = "Walking Ballista"
+        deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(opening + library)
+                                  if name != "Ranger-Captain of Eos"]
+                     + [{"name": "Ranger-Captain of Eos", "primary_role": "tutor", "tutor_targets": ["creature"],
+                         "tutor_mv_cap": 1}]}
+        by_turn, assembled = self._deal(opening, library, deck_data=deck_data, assembly=True)
+        self.assertEqual((assembled, self._curves(by_turn, "availableMana")[5:7]),
+                         ({"Heliod Ballista": 6}, [9, 13]))
+
+    def test_without_a_combat_gain_the_assembly_waits(self):
+        # The case above with Probe G Bear ({G}, combat 1, no lifelink) in
+        # Serra Ascendant's place. Turn 6: Kwia ({3}{G}{W}{W}) takes all six
+        # towers and the Bear's hit gains nothing (Kwia cast this turn does
+        # not attack; Heliod, devotion to white 3, is no creature): no Lotus,
+        # no mana for Ranger-Captain, no assembly; turn 6 reads 6. Turn 7:
+        # seven towers pay it: assembled on turn 7; Kwia's lifelink in combat
+        # makes that turn's Lotus: 7 + 3 = 10.
+        opening = ["Probe G Bear", "Heliod, Sun-Crowned"] + [self.TOWER] * 5
+        library = self._draws(*[self.TOWER] * 5, "Ranger-Captain of Eos")
+        library[0] = "Walking Ballista"
+        deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(opening + library)
+                                  if name != "Ranger-Captain of Eos"]
+                     + [{"name": "Ranger-Captain of Eos", "primary_role": "tutor", "tutor_targets": ["creature"],
+                         "tutor_mv_cap": 1}]}
+        by_turn, assembled = self._deal(opening, library, deck_data=deck_data, assembly=True)
+        self.assertEqual((assembled, self._curves(by_turn, "availableMana")[5:7]),
+                         ({"Heliod Ballista": 7}, [6, 10]))
+
+    def test_heliods_counter_goes_to_a_creature_that_can_still_attack(self):
+        # Heliod below his devotion (Heliod 1, Soul Warden 1, the Pridemate 1).
+        # The Ur-Dragon. Kept seven: Soul Warden, Transdimensional Bovine
+        # ({2}{G}, combat 3 + 1 for Flying; "{T}: Add two mana of any one
+        # color."), Heliod and four towers; draws: towers, Ajani's Pridemate
+        # on turn 4. Turn 1 the Warden; turn 3 the Bovine (a mana source,
+        # cast before Heliod). Turn 4: Heliod takes three towers; the
+        # Pridemate takes the fourth and the Bovine, which is tapped. The
+        # Warden's gain: the Pridemate's own counter (3), and Heliod's goes on
+        # the Warden (2), the one creature that can still attack (not the
+        # tapped Bovine, 4). Damage: the Warden 1 on turns 2 and 3 (1, 2), 2 on
+        # turn 4 (4); from turn 5 the Warden 2, the Bovine 4, Heliod 3 (the
+        # attack rule ignores devotion) and the Pridemate 3: 12 a turn.
+        library = self._draws(self.TOWER, self.TOWER, self.TOWER, "Ajani's Pridemate")
+        by_turn = self._deal(["Soul Warden", "Transdimensional Bovine", "Heliod, Sun-Crowned"] + [self.TOWER] * 4,
+                             library, commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 2, 4, 16, 28, 40, 52, 64, 76])
+
+    def test_a_counter_placed_before_combat_adds_to_that_combat(self):
+        # Layer 2. The Ur-Dragon. Kept seven: Soul Warden, Ajani's Pridemate
+        # ({1}{W}, combat 2) and five towers; draws: towers, Probe 2W on turn
+        # 4. Turn 1 the Warden; turn 2 the Pridemate: the Warden sees it
+        # enter, and the gain gives it a counter (3). Turn 4: Probe 2W enters
+        # before combat; the gain gives the Pridemate a second counter, and it
+        # attacks for 4 that turn. Damage: 1 on turn 2; 1 + 3 on turn 3 (5);
+        # 1 + 4 on turn 4 (10); then 1 + 4 + 3 = 8 a turn (18 ... 58).
+        by_turn = self._deal(["Soul Warden", "Ajani's Pridemate"] + [self.TOWER] * 5,
+                             self._draws(self.TOWER, self.TOWER, self.TOWER, "Probe 2W"), commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 5, 10, 18, 26, 34, 42, 50, 58])
+
+    def test_each_lifelink_attacker_is_one_gain_after_its_damage(self):
+        # Layer 2, no Warden. The Ur-Dragon. Kept seven: Serra Ascendant ({W},
+        # combat 1, lifelink), Ajani's Pridemate (combat 2), Enduring
+        # Innocence ({1}{W}{W}, combat 3, lifelink) and four towers. Serra on
+        # turn 1, the Pridemate on turn 2, Innocence on turn 3. Each lifelink
+        # attacker's damage is one gain, one counter on the Pridemate, after
+        # the damage: turn 2 Serra (1), Pridemate to 3; turn 3 Serra and the
+        # Pridemate (1 + 3: 5), Pridemate to 4; from turn 4 two lifelink
+        # attackers, two counters a turn after the damage: 1 + 4 + 3 = 8 (13),
+        # Pridemate to 6; 10 (23), to 8; 12 (35), 14 (49), 16 (65), 18 (83),
+        # 20 (103).
+        by_turn = self._deal(["Serra Ascendant", "Ajani's Pridemate", "Enduring Innocence"] + [self.TOWER] * 4,
+                             self._draws(), commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 5, 13, 23, 35, 49, 65, 83, 103])
+
+    def test_crusher_doubles_counters_and_makes_no_second_lotus(self):
+        # Layer 2. Kept seven: Soul Warden, Dr. Beverly Crusher ({2}{W},
+        # combat 3) and five towers; draws: towers, Probe 2W on turn 6. The
+        # Warden on turn 1; Crusher on turn 3: the Warden's gain triggers her
+        # counter twice (5). Turn 6: Kwia enters, the Warden gains: one Lotus
+        # (her trigger is doubled, but she makes a Lotus once each turn) and
+        # two counters (7); Probe 2W, paid with the Lotus, enters: two more
+        # (9). Mana as in the first case: 9 on turn 6 (12 with a second
+        # Lotus), then 10, 14, 18, 22. Damage: the Warden 1 on turns 2 and 3
+        # (1, 2); with Crusher 5 on turns 4 and 5 (8, 14); 1 + 9 on turn 6
+        # (24); from turn 7 also Kwia 7 and Probe 2W 3, Kwia's lifelink adding
+        # two counters a turn after combat: 1 + 9 + 7 + 3 = 20 (44), then 22
+        # (66), 24 (90), 26 (116).
+        by_turn = self._deal(["Soul Warden", "Dr. Beverly Crusher"] + [self.TOWER] * 5,
+                             self._draws(*[self.TOWER] * 5, "Probe 2W"))
+        self.assertEqual(self._curves(by_turn, "availableMana", "cumulativeDamage"),
+                         ([1, 2, 3, 4, 5, 9, 10, 14, 18, 22], [0, 1, 2, 8, 14, 24, 44, 66, 90, 116]))
+
+    def test_each_opponent_casts_one_spell_per_turn_cycle(self):
+        # The opponents' rule: at the start of each of our turns, three
+        # opponent spells, each on a different opponent's turn. Kept seven:
+        # Sunscorch Regent ({3}{W}{W}, combat 5 + 1 for Flying = 6; "Whenever
+        # an opponent casts a spell, put a +1/+1 counter on this creature and
+        # you gain 1 life."), five towers and Utopia Sprawl (never cast: no
+        # Forest); towers after. The
+        # Regent on turn 5; Kwia on turn 6 (the sixth land drawn). From turn 6
+        # the Regent, out before the turn, gets three counters a turn: it
+        # attacks for 9 on turn 6, then 12, 15, 18, 21, beside Kwia's 7 from
+        # turn 7: damage 9, 28, 50, 75, 103. From turn 7 each of the three
+        # gains comes on its own opponent's turn with Kwia out: three Lotuses
+        # before the turn, and her lifelink makes a fourth in combat. None is
+        # spent: turn 7 reads 7 + 9 + 3 = 19; turn 8, 8 + 12 kept + 9 + 3 =
+        # 32; then 9 + 24 + 12 = 45 and 10 + 36 + 12 = 58.
+        by_turn = self._deal(["Sunscorch Regent"] + [self.TOWER] * 5 + ["Utopia Sprawl"], self._draws())
+        self.assertEqual(self._curves(by_turn, "availableMana", "cumulativeDamage"),
+                         ([1, 2, 3, 4, 5, 6, 19, 32, 45, 58], [0, 0, 0, 0, 0, 9, 28, 50, 75, 103]))
+
+    def test_the_lotus_profile_has_the_decks_token_type_line(self):
+        # The deck's tokens[] record of Kwia's Lotus (compute_tokens.py, from
+        # Scryfall) against the profile the engine builds for it.
+        root = Path(__file__).resolve().parent.parent
+        tokens = json.loads((root / "data" / "commanders" / self.DECK_ID / "deck.json").read_text())["tokens"]
+        record = next(token for token in tokens if token["name"] == exporter.LOTUS_TOKEN)
+        profile = life_gain_context(["Command Tower"])["profiles"][exporter.LOTUS_TOKEN]
+        self.assertEqual((profile["typeLine"], profile["manaOnce"] and len(profile["manaOnce"])),
+                         (record["type_line"], 3))
+
+
+class LifeGainEngineTableGuardTests(unittest.TestCase):
+    """LIFE_GAIN_ENGINE["perpetual-bloom"] against the deck as it stands.
+
+    The guard (problems) reads each deck card's text as
+    data/card-metadata.json holds it: the front face, and a back face only
+    where the metadata keeps one (a modal card with a land back); reminder
+    text included (a Food or extort reminder counts). It fails, naming the
+    card, when a deck card has a second face or half the metadata does not
+    hold (a transform or modal card, or a name with " // ", with no
+    back_face; a "//" in its mana cost), until that face is read by hand
+    onto REVIEWED, whose lines the guard then reads as the card's (a face
+    line identical to one of the metadata's lines is that line); the deck
+    has none today. An ability is one line of that text. It gains life or
+    reacts to it when it says "lifelink"; "gain", "gains", "gained" or
+    "gaining" and "life" within one sentence, in either order ("life you
+    gained"); "life total" or "life totals"; "life than" ("more life than
+    an opponent"); "N or more life" or "N or less life"; "exactly N life";
+    or starts "Pay N life:". Each such ability is covered, on its own, by a
+    credited line or a listed line:
+      * a credited line: the one line of the metadata's text of a credited
+        card that its key's wording (COVERS, read off the cards' text;
+        matched without reminder text) occurs in; a key's wording in no
+        line or in two lines of a card fails. The goldfish plays the front
+        face, so no key credits a reviewed face's line;
+      * a listed line: the one line of a card that a notCredited fragment of
+        that card occurs in, under a reason that is not blank; a fragment in
+        no line, in two lines, or in a credited line fails.
+    INDIRECT, kept by hand, names each ability the engine reads or its
+    counters feed whose line has no life wording, as (card, the fragment
+    that line must hold, the key that credits it or None): each, for a card
+    in the deck today, is bound to that line, credited there by that key or
+    listed there. A card cut from the deck drops out of every check but
+    one: a credited or listed card no longer in the deck fails, so the
+    table follows the swap. Through the deck's goldfish context, the listed
+    cards whose reason starts "never cast" are never cast, and every
+    credited card that is not a land can be cast. A deck card whose cost
+    holds a {C} pip fails (COLOURLESS) until its export is measured and the
+    note put on REVIEWED: a Lotus (three mana of one of the commander's
+    colours) cannot pay it, and the payment search's rejection of a pip no
+    source makes slows sharply as one-colour Lotuses pile up. A table key
+    the guard does not know fails too. A REVIEWED entry fails, and lifts
+    nothing, unless its card is in the deck, it holds faceLines or
+    colourless and no other key, its faceLines is a non-empty tuple or list
+    of non-blank strings on a card the face check refuses, and its
+    colourless is a non-blank note on a card whose cost holds {C}.
+
+    The live deck (data/commanders/perpetual-bloom/deck.json,
+    data/card-metadata.json) is the positive check; the negative cases run
+    on FIXTURE_CARDS and FIXTURE_TABLE, so a swap cannot change them.
+    """
+
+    DECK_ID = "perpetual-bloom"
+    LIFE_TEXT = re.compile(
+        r"\blifelink\b|\bgain(?:s|ed|ing)?\b[^.\n]*\blife\b|\blife\b[^.\n]*\bgain(?:s|ed|ing)?\b"
+        r"|\blife totals?\b|\blife than\b|\b\d+ or (?:more|less) life\b|\bexactly \d+ life\b|^Pay \d+ life:",
+        re.IGNORECASE)
+    # Cards a check below refuses, accepted once read by hand (none today),
+    # as {card: {key: value}}: "faceLines", a non-empty tuple or list of the
+    # ability lines, as printed, of a face or half data/card-metadata.json
+    # does not hold, on a card the face check refuses; "colourless", the note
+    # of the export measured with that {C}-cost card in the deck. The
+    # goldfish plays the front face, so no key credits a face line: a life
+    # line among faceLines is covered only by a notCredited fragment.
+    REVIEWED: dict = {}
+    COVERS = {
+        "lotusMaker": r"^Whenever you gain life, create a colorless artifact token named Lotus",
+        "anyCreatureEnters": r"^Whenever another creature enters, you (?:may )?gain 1 life",
+        "ownCreatureEnters": r"^Whenever another creature you control enters, you gain 1 life",
+        "creatureOrArtifactEnters": r"^Whenever \S.* or another creature or artifact you control enters, you gain",
+        "opponentCreatureEnters": r"^Whenever a creature an opponent controls enters, you gain 1 life",
+        "castGain": r"^Whenever you cast a spell, you gain",
+        "manaGain": r"^\{T\}: Add [^.]*\. You gain \d+ life",
+        "manaOpponentCreature": r"^Whenever you tap this land for mana, target opponent creates",
+        "lifelinkNames": r"^(?:[^,:]+, )*lifelink(?:, [^,:]+)*$",
+        "selfCounters": r"^Whenever you gain life, put a \+1/\+1 counter on (?!each |target )",
+        "teamCounters": r"^Whenever you gain life, put a \+1/\+1 counter on each creature you control",
+        "targetCounters": r"^Whenever you gain life, put a \+1/\+1 counter on target creature",
+        "triggerDoubler": r"^If you gaining life causes a triggered ability of a permanent you control to trigger",
+        "opponentCastCounters": (r"^Whenever an opponent casts a spell, put a \+1/\+1 counter on this creature and "
+                                 r"you gain 1 life"),
+    }
+    COLOURLESS = ("a {C} pip in its cost: a Lotus cannot pay it, and the payment search slows sharply with many "
+                  "Lotuses; measure the export before adding such a card")
+    # perpetual-bloom's abilities with no life wording that the engine reads
+    # or its counters feed: Forbidden Orchard's Spirit (the Wardens and
+    # Authority of the Consuls see it); the draws from the counters the
+    # engine puts; and the plan's not-credited abilities with no life
+    # wording (Innkeeper's Treasure, Guide of Souls' energy, Castle
+    # Ardenvale's token).
+    INDIRECT = (
+        ("Forbidden Orchard", "target opponent creates a 1/1 colorless Spirit", "manaOpponentCreature"),
+        ("Mikey & Leo, Chaos & Order", "Whenever you put a counter on a creature you control, draw a card", None),
+        ("Kutzil, Malamet Exemplar", "deals combat damage to a player, draw a card", None),
+        ("Exemplar of Light", "counters on this creature, draw a card", None),
+        ("Prosperous Innkeeper", "create a Treasure token", None),
+        ("Guide of Souls", "you may pay {E}{E}{E}", None),
+        ("Castle Ardenvale", "Create a 1/1 white Human creature token", None),
+    )
+
+    # The negative cases' cards, made up for this guard (texts after real
+    # cards: a Warden, Heliod, Exemplar of Light, Forbidden Orchard, Dawn of
+    # Hope, Kwia).
+    FIXTURE_CARDS = {
+        "Fixture Commander": {"type_line": "Legendary Creature — Test", "mana_cost": "{2}{G}{W}", "cmc": 4.0,
+                              "colors": ["G", "W"], "oracle_text": (
+            "Flying, vigilance, lifelink\nWhenever you gain life, create a colorless artifact token named Lotus "
+            "with \"{T}, Sacrifice this token: Add three mana of any one color.\" This ability triggers only "
+            "once each turn.")},
+        "Fixture Warden": {"type_line": "Creature — Test", "mana_cost": "{W}", "cmc": 1.0, "colors": ["W"],
+                           "oracle_text": "Whenever another creature enters, you gain 1 life."},
+        "Fixture God": {"type_line": "Legendary Enchantment Creature — God", "mana_cost": "{2}{W}", "cmc": 3.0,
+                        "colors": ["W"], "oracle_text": (
+            "Indestructible\nWhenever you gain life, put a +1/+1 counter on target creature or enchantment you "
+            "control.\n{1}{W}: Another target creature gains lifelink until end of turn.")},
+        "Fixture Exemplar": {"type_line": "Creature — Angel", "mana_cost": "{2}{W}{W}", "cmc": 4.0,
+                             "colors": ["W"], "oracle_text": (
+            "Flying\nWhenever you gain life, put a +1/+1 counter on this creature.\nWhenever you put one or more "
+            "+1/+1 counters on this creature, draw a card. This ability triggers only once each turn.")},
+        "Fixture Orchard": {"type_line": "Land", "mana_cost": "", "cmc": 0.0, "colors": [], "oracle_text": (
+            "{T}: Add one mana of any color.\nWhenever you tap this land for mana, target opponent creates a 1/1 "
+            "colorless Spirit creature token.")},
+        "Fixture Dawn": {"type_line": "Enchantment", "mana_cost": "{1}{W}", "cmc": 2.0, "colors": ["W"],
+                         "oracle_text": (
+            "Whenever you gain life, you may pay {2}. If you do, draw a card.\n{3}{W}: Create a 1/1 white Soldier "
+            "creature token with lifelink.")},
+        "Plains": CARDS["Plains"],
+    }
+    FIXTURE_TABLE = {
+        "lotusMaker": "Fixture Commander",
+        "anyCreatureEnters": {"Fixture Warden"},
+        "manaOpponentCreature": {"Fixture Orchard"},
+        "lifelinkNames": {"Fixture Commander"},
+        "selfCounters": {"Fixture Exemplar"},
+        "targetCounters": {"Fixture God"},
+        "notCredited": (
+            ("the goldfish activates none", (
+                ("Fixture God", "Fixture God's lifelink ability", ("Another target creature gains lifelink",)),
+                ("Fixture Dawn", "Fixture Dawn's Soldier", ("Create a 1/1 white Soldier creature token",)),
+            )),
+            ("cards drawn are a later layer", (
+                ("Fixture Dawn", "Fixture Dawn's draw", ("Whenever you gain life, you may pay {2}",)),
+                ("Fixture Exemplar", "Fixture Exemplar's draw", ("counters on this creature, draw a card",)),
+            )),
+        ),
+    }
+    FIXTURE_INDIRECT = (
+        ("Fixture Orchard", "target opponent creates a 1/1 colorless Spirit", "manaOpponentCreature"),
+        ("Fixture Exemplar", "counters on this creature, draw a card", None),
+    )
+
+    @classmethod
+    def problems(cls, deck, metadata, config, indirect, reviewed=None) -> dict:
+        """What the guard finds, by kind; every list empty when the table
+        covers the deck. ``reviewed``: REVIEWED by default."""
+        reviewed = cls.REVIEWED if reviewed is None else reviewed
+        in_deck = {deck["commander"]} | {card["name"] for card in deck["decklist"]}
+        credited = {key: (({config[key]} if isinstance(config[key], str) else set(config[key])) - {""}
+                          if key in config else set()) for key in cls.COVERS}
+        entries = [(reason, name, fragment) for reason, group in config["notCredited"]
+                   for name, _, fragments in group for fragment in fragments]
+
+        def metadata_lines(name):
+            meta = metadata[name]
+            text = (meta.get("oracle_text") or "") + "\n" + ((meta.get("back_face") or {}).get("oracle_text") or "")
+            return [line.strip() for line in text.split("\n") if line.strip()]
+
+        def face_refused(name):
+            meta = metadata[name]
+            return ("//" in (meta.get("mana_cost") or "")
+                    or ((meta.get("layout") in ("transform", "modal_dfc") or " // " in name)
+                        and not meta.get("back_face")))
+
+        refused_entries, accepted = [], {}
+        for name, entry in sorted(reviewed.items()):
+            if name not in in_deck:
+                refused_entries.append(f"{name}: not in the deck")
+                continue
+            found = []
+            unknown = sorted(set(entry) - {"faceLines", "colourless"})
+            if unknown:
+                found.append(f"{name}: unknown keys {unknown}")
+            if not {"faceLines", "colourless"} & set(entry):
+                found.append(f"{name}: neither faceLines nor colourless")
+            if "faceLines" in entry:
+                face = entry["faceLines"]
+                if not (isinstance(face, (tuple, list)) and face
+                        and all(isinstance(line, str) and line.strip() for line in face)):
+                    found.append(f"{name}: faceLines is not a non-empty tuple or list of non-blank strings")
+                elif not face_refused(name):
+                    found.append(f"{name}: faceLines on a card the face check does not refuse")
+            if "colourless" in entry:
+                note = entry["colourless"]
+                if not (isinstance(note, str) and note.strip()):
+                    found.append(f"{name}: colourless is not a non-blank note")
+                elif "{C}" not in (metadata[name].get("mana_cost") or ""):
+                    found.append(f"{name}: colourless on a card whose cost holds no {{C}}")
+            refused_entries += found
+            if not found:
+                accepted[name] = entry
+
+        def lines(name):
+            # A face line identical to a metadata line is that line.
+            own = metadata_lines(name)
+            return own + [line.strip() for line in accepted.get(name, {}).get("faceLines", ())
+                          if line.strip() not in own]
+
+        def key_lines(key, name):
+            # The metadata's lines only: no key credits a face line.
+            return [line for line in metadata_lines(name)
+                    if re.search(cls.COVERS[key], exporter.strip_reminder_text(line).strip(), re.IGNORECASE)]
+
+        def fragment_lines(name, fragment):
+            return [line for line in lines(name) if fragment in line]
+
+        credited_lines: dict = defaultdict(set)
+        credits = []
+        for key in cls.COVERS:
+            for name in sorted(credited[key] & in_deck):
+                found = key_lines(key, name)
+                if len(found) == 1:
+                    credited_lines[name].add(found[0])
+                else:
+                    credits.append(f"{key}: {name} ({len(found)} lines)")
+        listed_lines: dict = defaultdict(set)
+        fragments = []
+        for _, name, fragment in entries:
+            if name not in in_deck:
+                continue
+            found = fragment_lines(name, fragment)
+            if len(found) == 1 and found[0] not in credited_lines[name]:
+                listed_lines[name].add(found[0])
+            else:
+                fragments.append(f"{name}: {fragment} ({len(found)} lines"
+                                 + (", credited" if set(found) & credited_lines[name] else "") + ")")
+        uncovered = sorted(f"{name}: {line}" for name in in_deck for line in lines(name)
+                           if cls.LIFE_TEXT.search(line)
+                           and line not in credited_lines[name] and line not in listed_lines[name])
+        unbound = []
+        for name, fragment, key in indirect:
+            if name not in in_deck:
+                continue
+            found = fragment_lines(name, fragment)
+            bound = (len(found) == 1 and (key_lines(key, name) == found and name in credited[key] if key
+                                          else found[0] in listed_lines[name]))
+            if not bound:
+                unbound.append(f"{name}: {fragment}")
+        faces = sorted(name for name in in_deck if face_refused(name) and "faceLines" not in accepted.get(name, {}))
+        listed = {name for _, name, _ in entries}
+        never_cast = {name for reason, name, _ in entries if reason.startswith("never cast")}
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        context = exporter.build_goldfish_context(
+            decklist, deck, metadata, deck["commander"], metadata[deck["commander"]]["colors"], cls.DECK_ID)
+        profiles = context["profiles"]
+        all_credited = set().union(*credited.values())
+        return {
+            "uncovered": uncovered,
+            "not in the deck": sorted((all_credited | listed) - in_deck),
+            "credits": credits,
+            "fragments": fragments,
+            "blank reasons": sorted({name for reason, name, _ in entries if not reason.strip()}),
+            "indirect": unbound,
+            "faces": faces,
+            "never cast, but cast": sorted(name for name in never_cast & in_deck
+                                           if not exporter.goldfish_never_casts(name, profiles[name], context)),
+            "credited, never cast": sorted(name for name in all_credited & in_deck
+                                           if not profiles[name]["isLand"]
+                                           and exporter.goldfish_never_casts(name, profiles[name], context)),
+            "unknown keys": sorted(set(config) - set(cls.COVERS) - {"notCredited", "opponentCastsPerTurn"}),
+            cls.COLOURLESS: sorted(name for name in in_deck if "{C}" in (metadata[name].get("mana_cost") or "")
+                                   and "colourless" not in accepted.get(name, {})),
+            "reviewed": refused_entries,
+        }
+
+    @staticmethod
+    def found(problems: dict) -> dict:
+        return {kind: found for kind, found in problems.items() if found}
+
+    def test_every_life_ability_in_the_deck_is_credited_or_listed(self):
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / self.DECK_ID / "deck.json").read_text())
+        metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
+        self.assertEqual(self.found(self.problems(deck, metadata, exporter.LIFE_GAIN_ENGINE[self.DECK_ID],
+                                                  self.INDIRECT)), {})
+
+    def fixture(self, cards=None, table=None, decklist=None, reviewed=None):
+        """The guard's findings on the fixture deck (FIXTURE_CARDS but
+        Plains, its commander Fixture Commander), with ``cards`` (name: card
+        data) added or replacing, ``table`` in place of FIXTURE_TABLE and
+        ``decklist`` (names) in place of the fixture's."""
+        metadata = dict(self.FIXTURE_CARDS, **(cards or {}))
+        names = decklist if decklist is not None else [name for name in metadata if name != "Fixture Commander"]
+        deck = {"commander": "Fixture Commander",
+                "decklist": [{"name": name, **({} if "Land" in metadata[name]["type_line"] else FIXTURE_ROLE)}
+                             for name in names]}
+        return self.found(self.problems(deck, metadata, table or self.FIXTURE_TABLE, self.FIXTURE_INDIRECT,
+                                        reviewed or {}))
+
+    def table_without(self, test, **keys):
+        """FIXTURE_TABLE with the notCredited entries ``test`` accepts
+        removed and ``keys`` replaced."""
+        return dict(self.FIXTURE_TABLE, **keys, notCredited=tuple(
+            (reason, tuple(entry for entry in group if not test(entry)))
+            for reason, group in self.FIXTURE_TABLE["notCredited"]))
+
+    def test_the_fixture_table_covers_the_fixture_deck(self):
+        self.assertEqual(self.fixture(), {})
+
+    def test_an_ability_dropped_from_a_card_that_keeps_another(self):
+        # Fixture Dawn's draw entry deleted; its Soldier entry stays.
+        self.assertEqual(self.fixture(table=self.table_without(lambda e: e[1] == "Fixture Dawn's draw")),
+                         {"uncovered": ["Fixture Dawn: Whenever you gain life, you may pay {2}. If you do, draw a "
+                                        "card."]})
+
+    def test_a_whole_card_dropped(self):
+        self.assertEqual(self.fixture(table=self.table_without(lambda e: e[0] == "Fixture Dawn")),
+                         {"uncovered": ["Fixture Dawn: Whenever you gain life, you may pay {2}. If you do, draw a "
+                                        "card.",
+                                        "Fixture Dawn: {3}{W}: Create a 1/1 white Soldier creature token with "
+                                        "lifelink."]})
+
+    def test_a_credit_dropped(self):
+        # Fixture God out of targetCounters: its counter line is covered by
+        # nothing (its lifelink entry's fragment is on the other line).
+        self.assertEqual(self.fixture(table=self.table_without(lambda e: False, targetCounters=set())),
+                         {"uncovered": ["Fixture God: Whenever you gain life, put a +1/+1 counter on target "
+                                        "creature or enchantment you control."]})
+
+    def test_a_fragment_on_two_lines_or_a_credited_line(self):
+        # "target creature" is on both of Fixture God's ability lines; "put a
+        # +1/+1 counter on target" only on its credited one.
+        for fragment, found in (("target creature", "Fixture God: target creature (2 lines, credited)"),
+                                ("put a +1/+1 counter on target", "Fixture God: put a +1/+1 counter on target "
+                                                                  "(1 lines, credited)")):
+            with self.subTest(fragment):
+                table = self.table_without(lambda e: e[0] == "Fixture God")
+                table["notCredited"] += (("the goldfish activates none", (
+                    ("Fixture God", "Fixture God's lifelink ability", (fragment,)),)),)
+                self.assertEqual(self.fixture(table=table).get("fragments", []), [found])
+
+    def test_a_credited_wording_on_two_lines(self):
+        god = dict(self.FIXTURE_CARDS["Fixture God"], oracle_text=self.FIXTURE_CARDS["Fixture God"]["oracle_text"]
+                   + "\nWhenever you gain life, put a +1/+1 counter on target creature you control.")
+        self.assertEqual(self.fixture(cards={"Fixture God": god}).get("credits", []),
+                         ["targetCounters: Fixture God (2 lines)"])
+
+    def test_an_indirect_ability_is_bound_to_its_line(self):
+        # Fixture Exemplar's entry quotes its Flying line instead of its draw;
+        # then the entry deleted.
+        quoting_flying = self.table_without(lambda e: e[1] == "Fixture Exemplar's draw")
+        quoting_flying["notCredited"] += (("cards drawn are a later layer", (
+            ("Fixture Exemplar", "Fixture Exemplar's draw", ("Flying",)),)),)
+        for label, table in (("another line quoted", quoting_flying),
+                             ("entry deleted", self.table_without(lambda e: e[1] == "Fixture Exemplar's draw"))):
+            with self.subTest(label):
+                self.assertEqual(self.fixture(table=table),
+                                 {"indirect": ["Fixture Exemplar: counters on this creature, draw a card"]})
+
+    def test_a_card_cut_with_its_credit_leaves_the_guard_green(self):
+        # Fixture Orchard cut from the deck and from its key: no finding.
+        decklist = [name for name in self.FIXTURE_CARDS if name not in ("Fixture Commander", "Fixture Orchard")]
+        self.assertEqual(self.fixture(table=self.table_without(lambda e: False, manaOpponentCreature=set()),
+                                      decklist=decklist), {})
+
+    def test_a_reminder_text_gain(self):
+        warden = dict(self.FIXTURE_CARDS["Fixture Warden"], oracle_text=(
+            "Whenever another creature enters, you gain 1 life.\nWhen this creature enters, create a Food token. "
+            "(It's an artifact with \"{2}, {T}, Sacrifice this artifact: You gain 3 life.\")"))
+        self.assertEqual(self.fixture(cards={"Fixture Warden": warden}),
+                         {"uncovered": ["Fixture Warden: When this creature enters, create a Food token. (It's an "
+                                        "artifact with \"{2}, {T}, Sacrifice this artifact: You gain 3 life.\")"]})
+
+    def test_life_wording_the_detector_reads(self):
+        # Made-up cards no key credits or list names, one line each: "life
+        # you gained" (after Celestine, the Living Saint), "more life than"
+        # (after Glorious Enforcer, without its lifelink), "life totals"
+        # (exchanging them), "N or less life" and "exactly N life".
+        names = [name for name in self.FIXTURE_CARDS if name != "Fixture Commander"]
+        for name, text in (
+                ("Fixture Celestine", "At the beginning of your end step, return target creature card with mana "
+                                      "value X or less from your graveyard to the battlefield, where X is the "
+                                      "amount of life you gained this turn."),
+                ("Fixture Enforcer", "As long as you have more life than an opponent, this creature gets +2/+2."),
+                ("Fixture Exchange", "{2}{W}: Exchange life totals with target player."),
+                ("Fixture Low", "As long as you have 5 or less life, this creature gets +2/+2."),
+                ("Fixture Exact", "When this creature enters, if you have exactly 20 life, draw a card.")):
+            with self.subTest(name):
+                card = {"type_line": "Creature — Test", "mana_cost": "{3}{W}", "cmc": 4.0, "colors": ["W"],
+                        "oracle_text": text}
+                self.assertEqual(self.fixture(cards={name: card}, decklist=names + [name]),
+                                 {"uncovered": [f"{name}: {text}"]})
+
+    # A transform card whose back the metadata does not hold; its front reads
+    # "Vigilance".
+    FARMHAND = "Fixture Farmhand // Fixture Cathar"
+    FARMHAND_CARD = {"type_line": "Creature — Test // Creature — Test", "mana_cost": "{2}{W}", "cmc": 3.0,
+                     "colors": ["W"], "layout": "transform", "oracle_text": "Vigilance"}
+
+    def test_a_face_read_by_hand(self):
+        # The Farmhand's back ("Lifelink") read by hand onto REVIEWED: the
+        # guard reads that line as the card's. The goldfish plays the front
+        # face, so no key credits a reviewed face's line: credited, the key's
+        # wording is in none of the metadata's lines and the line stays
+        # uncovered; listed, it passes. The Twin has the same life line on
+        # both faces: the face line is dropped as the front's, which its key
+        # credits or its fragment lists, on one line, not two.
+        name, twin = self.FARMHAND, "Fixture Twin // Fixture Twin Back"
+        twin_card = dict(self.FARMHAND_CARD, oracle_text="Lifelink")
+        listed, twin_listed = self.table_without(lambda e: False), self.table_without(lambda e: False)
+        listed["notCredited"] += (("the goldfish activates none", ((name, f"{name}'s lifelink", ("Lifelink",)),)),)
+        twin_listed["notCredited"] += (("the goldfish activates none",
+                                        ((twin, f"{twin}'s lifelink", ("Lifelink",)),)),)
+        names = [other for other in self.FIXTURE_CARDS if other != "Fixture Commander"]
+        lifelink = self.FIXTURE_TABLE["lifelinkNames"]
+        for label, card_name, card, table, found in (
+                ("neither", name, self.FARMHAND_CARD, self.FIXTURE_TABLE, {"uncovered": [f"{name}: Lifelink"]}),
+                ("credited", name, self.FARMHAND_CARD,
+                 self.table_without(lambda e: False, lifelinkNames=lifelink | {name}),
+                 {"credits": [f"lifelinkNames: {name} (0 lines)"], "uncovered": [f"{name}: Lifelink"]}),
+                ("listed", name, self.FARMHAND_CARD, listed, {}),
+                ("the same line on both faces", twin, twin_card,
+                 self.table_without(lambda e: False, lifelinkNames=lifelink | {twin}), {}),
+                ("the same listed line on both faces", twin, twin_card, twin_listed, {})):
+            with self.subTest(label):
+                self.assertEqual(self.fixture(cards={card_name: card}, table=table, decklist=names + [card_name],
+                                              reviewed={card_name: {"faceLines": ("Lifelink",)}}), found)
+
+    def test_a_colourless_card_measured(self):
+        relic = {"type_line": "Artifact", "mana_cost": "{2}{C}", "cmc": 3.0, "colors": [], "oracle_text": ""}
+        names = [name for name in self.FIXTURE_CARDS if name != "Fixture Commander"]
+        self.assertEqual(self.fixture(cards={"Fixture Relic": relic}, decklist=names + ["Fixture Relic"],
+                                      reviewed={"Fixture Relic": {"colourless": "export measured: a made-up note"}}),
+                         {})
+
+    def test_a_reviewed_entry_is_checked(self):
+        # Each REVIEWED entry: its card in the deck; faceLines a non-empty
+        # tuple or list of non-blank strings, on a card the face check
+        # refuses; colourless a non-blank note, on a card whose cost holds
+        # {C}; no other key. A refused entry lifts nothing: in every case
+        # the Farmhand's face and the Relic's {C} stay refused.
+        name, relic = self.FARMHAND, "Fixture Relic"
+        relic_card = {"type_line": "Artifact", "mana_cost": "{2}{C}", "cmc": 3.0, "colors": [], "oracle_text": ""}
+        names = [other for other in self.FIXTURE_CARDS if other != "Fixture Commander"] + [name, relic]
+        bad_face = f"{name}: faceLines is not a non-empty tuple or list of non-blank strings"
+        for label, reviewed, found in (
+                ("a card not in the deck", {"Fixture Absent": {"colourless": "a note"}},
+                 {"reviewed": ["Fixture Absent: not in the deck"]}),
+                ("a bare string", {name: {"faceLines": ("Lifelink")}}, {"reviewed": [bad_face]}),
+                ("no line", {name: {"faceLines": ()}}, {"reviewed": [bad_face]}),
+                ("a blank line", {name: {"faceLines": ("Lifelink", " ")}}, {"reviewed": [bad_face]}),
+                ("face lines on a card the face check passes", {"Fixture Warden": {"faceLines": ("Lifelink",)}},
+                 {"reviewed": ["Fixture Warden: faceLines on a card the face check does not refuse"]}),
+                ("a note on a card with no {C}", {"Fixture Warden": {"colourless": "a note"}},
+                 {"reviewed": ["Fixture Warden: colourless on a card whose cost holds no {C}"]}),
+                ("a blank note", {relic: {"colourless": " "}},
+                 {"reviewed": [f"{relic}: colourless is not a non-blank note"]}),
+                ("an unknown key", {relic: {"colourless": "a note", "measured": True}},
+                 {"reviewed": [f"{relic}: unknown keys ['measured']"]}),
+                ("an empty entry", {relic: {}},
+                 {"reviewed": [f"{relic}: neither faceLines nor colourless"]})):
+            with self.subTest(label):
+                self.assertEqual(self.fixture(cards={name: self.FARMHAND_CARD, relic: relic_card}, decklist=names,
+                                              reviewed=reviewed),
+                                 {**found, "faces": [name], self.COLOURLESS: [relic]})
+
+    def test_a_colourless_pip_in_a_cost(self):
+        # A Lotus makes three mana of one of the commander's colours, never
+        # {C}; rejecting a {C} pip against many one-colour Lotuses is slow.
+        relic = {"type_line": "Artifact", "mana_cost": "{2}{C}", "cmc": 3.0, "colors": [], "oracle_text": ""}
+        names = [name for name in self.FIXTURE_CARDS if name != "Fixture Commander"]
+        self.assertEqual(self.fixture(cards={"Fixture Relic": relic}, decklist=names + ["Fixture Relic"]),
+                         {self.COLOURLESS: ["Fixture Relic"]})
+
+    def test_a_face_the_metadata_does_not_hold(self):
+        # A transform card with no back_face, and an adventure card ("//" in
+        # its cost), each with a front the table needs nothing for.
+        transform = {"type_line": "Creature — Test // Creature — Test", "mana_cost": "{2}{W}", "cmc": 3.0,
+                     "colors": ["W"], "layout": "transform", "oracle_text": "Vigilance"}
+        adventure = {"type_line": "Creature — Test // Sorcery — Adventure", "mana_cost": "{1}{W} // {W}",
+                     "cmc": 2.0, "colors": ["W"], "oracle_text": "Vigilance"}
+        names = [name for name in self.FIXTURE_CARDS if name != "Fixture Commander"]
+        for name, card in (("Fixture Farmhand // Fixture Cathar", transform),
+                           ("Fixture Squire // Fixture Errand", adventure)):
+            with self.subTest(name):
+                self.assertEqual(self.fixture(cards={name: card}, decklist=names + [name]), {"faces": [name]})
+
+
+class LifeGainMethodologyTests(unittest.TestCase):
+    """The goldfish methodology of a deck with a LIFE_GAIN_ENGINE entry: the
+    engine's paragraph, the three fleet-wide sentences it makes untrue for
+    that deck (how a creature is scored in combat, counter growth, mana
+    tokens), and Kwia Vigorbloom, whose Lotus the engine credits, out of the
+    mana model's list of abilities not credited."""
+
+    # perpetual-bloom's engine paragraph, whole (the test's deck holds Faeburrow
+    # Elder, a vigilant mana creature, as perpetual-bloom does).
+    PARAGRAPH = (
+        " Life-gain engine modeled (owner-approved 2026-11-30): the goldfish tracks no life total; it counts "
+        "gain events, each one instance of \"you gain life\", and credits what they trigger. Gain events: a "
+        "creature of ours entering, one for each other card on the battlefield among Auriok Champion, Essence "
+        "Warden, Guide of Souls, Prosperous Innkeeper, Soul Warden, Soul's Attendant; a creature or an "
+        "artifact of ours entering, a Lotus included, one for each of Haliya, Guided by Light on the "
+        "battlefield, itself included; a creature entering under an opponent's control (only Forbidden "
+        "Orchard's Spirit), one for each of Auriok Champion, Authority of the Consuls, Essence Warden, Soul "
+        "Warden, Soul's Attendant on the battlefield; each spell cast while Aetherflux Reservoir is on the "
+        "battlefield, the commander cast from the command zone included; each tap of The Great Henge for a "
+        "cast's mana; each attacking lifelink creature, one per creature (Archangel of Thune, Enduring "
+        "Innocence, Kwia Vigorbloom, Serra Ascendant). Forbidden Orchard and The Great Henge count only when "
+        "their mana is spent on a cast: the goldfish never taps them just to gain life (reads low: a pilot "
+        "would tap The Great Henge every turn), and the combo check's trial payment fires neither. A gain made "
+        "by casting a spell or paying for it comes before that spell resolves, so the permanent being cast is "
+        "not on the battlefield for it; a gain from entering comes after it resolves, and a lifelink gain "
+        "after its combat damage. Kwia Vigorbloom makes a Lotus (three mana of one colour, once; it is "
+        "sacrificed as it pays) on the first gain event in each turn while it is on the battlefield: made "
+        "before combat, the turn's remaining casts can use it; made in combat, it can pay the combo check and "
+        "the combo-assembly check after combat (both read the same mana, and neither spends it) and otherwise "
+        "stays for a later turn (there is no second round of casts after combat); mana left over from a Lotus "
+        "sacrificed before combat can also pay those checks after combat, as other mana the turn kept does "
+        "(this can read high; how often is not measured). Counters: each gain event puts a +1/+1 counter on "
+        "each of Ajani's Pridemate, Dr. Beverly Crusher, Essence Channeler, Exemplar of Light, Tigra, Feline "
+        "Fury; one on each creature for Archangel of Thune; and for Heliod, Sun-Crowned one on the creature "
+        "with the highest combat value among the untapped creatures on the battlefield since before this "
+        "turn, the first on the battlefield among equals, or on itself when there is none. Before combat "
+        "those are the creatures the goldfish could still declare as attackers (the test its attacker "
+        "selection uses); one it picks that is tapped for mana later that turn, or kept home for a combo "
+        "line's mana, does not attack (reads low). After combat damage the same test is kept by convention: "
+        "the counter goes to an untapped creature (a vigilant attacker, one that stayed home), else on "
+        "itself. Each counter adds one to the creature's combat value, with no cap: one placed before combat "
+        "adds to that combat, and those a lifelink hit makes do not add to that same hit. A creature with "
+        "vigilance that taps for mana (Faeburrow Elder) still attacks on a turn its mana paid for a spell (M9), "
+        "so counters from that spell, and casts paid by a Lotus its gains make, can reach an attack it could "
+        "not have joined; this reads high: two scratch measurements made on 2026-11-30, with Faeburrow Elder "
+        "in the list, put the excess at about 0.2 and 1.6 points of lethal by turn 6, with the same win turn "
+        "in both. A card that is a creature only while its devotion is met (Heliod, Sun-Crowned) "
+        "sets off no creature-entering gain "
+        "below it and gets no counter from Archangel of Thune, though the goldfish's attack rule, which "
+        "ignores devotion, still has it attack. Dr. Beverly Crusher makes each of those counter triggers "
+        "trigger twice, and no second Lotus (the Lotus ability triggers only once each turn; no ruling settles "
+        "it). Opponents' turns, by the fleet's convention (as the amass engine's): each of 3 opponents casts "
+        "one spell per turn cycle, credited at the start of each of your turns, one on each opponent's turn "
+        "since your last; for each, Sunscorch Regent, on the battlefield since before your turn, gets a +1/+1 "
+        "counter and makes one gain event on that opponent's turn, so with Kwia Vigorbloom out each of those "
+        "turns can make one Lotus. Not credited: Ajani Resolute's loyalty abilities, Ajani, Strength of the "
+        "Pride's loyalty abilities, Castle Ardenvale's token, Heliod, Sun-Crowned's lifelink ability, "
+        "Bloombrute's lifelink ability, Dawn of Hope's lifelink Soldier, Aetherflux Reservoir's 50 damage for "
+        "50 life (the goldfish activates none); Ajani Resolute's loyalty counter on a gain (the goldfish does "
+        "not model loyalty); Prosperous Innkeeper's Treasure and Haliya's gain from it (the goldfish does not "
+        "make the Treasure); Guide of Souls' energy (the goldfish tracks no energy); Leyline of Hope's extra "
+        "life and its +2/+2, Serra Ascendant's +5/+5 and flying, so she keeps her combat value (the goldfish "
+        "tracks no life total); Bloombrute's draw, Dawn of Hope's draw, Exemplar of Light's draw, Haliya's "
+        "draw, Kutzil, Malamet Exemplar's draw, Mikey & Leo, Chaos & Order's draw, The Gaffer's draw, Well of "
+        "Lost Dreams' draw (cards drawn from life gain or from its counters are a later layer); Akroma's Will, "
+        "Case of the Uneaten Feast, Restoration Magic, Swords to Plowshares, Teferi's Protection, Vigorbloom "
+        "Charm (never cast: the goldfish holds them in the hand).")
+    # The three fleet-wide sentences, (with the engine, without it).
+    SENTENCES = (
+        ("(max(1, min(8, MV)) plus one for a listed combat keyword, plus one per +1/+1 counter the life-gain "
+         "engine puts (below))", "(min(8, MV) plus one for a listed combat keyword)"),
+        ("+1/+1 counter growth is not modeled beyond the life-gain engine's counters (below), so a counter "
+         "doubler", "+1/+1 counter growth is not modeled, so a counter doubler"),
+        ("Named floors (not credited): Treasure and other mana tokens (the life-gain engine's Lotus is "
+         "credited, below); rituals", "Named floors (not credited): Treasure and other mana tokens; rituals"),
+    )
+
+    def _methodology(self, deck_id):
+        decklist = ["Heliod, Sun-Crowned", "Soul Warden", "Faeburrow Elder"] + ["Command Tower"] * 96
+        metadata = {name: CARDS.get(name) or FLEET_METADATA[name] for name in set(decklist) | {"Kwia Vigorbloom"}}
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data={"decklist": []}, metadata=metadata,
+                commander_name="Kwia Vigorbloom", commander_colors=["G", "W"], deck_id=deck_id)
+        return goldfish["methodology"]
+
+    def test_the_engine_paragraph_and_sentences_only_for_its_deck(self):
+        engine = self._methodology("perpetual-bloom")
+        other = self._methodology("synthetic-no-engine")
+        self.assertEqual(
+            (self.PARAGRAPH in engine, "Life-gain engine" in other,
+             [(with_engine in engine, without in engine, with_engine in other, without in other)
+              for with_engine, without in self.SENTENCES],
+             "Kwia Vigorbloom (grant floor)" in engine, "Kwia Vigorbloom (grant floor)" in other),
+            (True, False, [(True, False, False, True)] * 3, False, True))
+
+
 def mana_letters(atoms) -> list[str]:
     """Mana atoms as sorted WUBRGC letter strings, for comparisons."""
     return sorted("".join(c for c in "WUBRGC" if c in atom) for atom in atoms)
@@ -5289,13 +6425,22 @@ class ManaLegalityReplayTests(unittest.TestCase):
                  + ["Lightning Greaves", "Whispersilk Cloak", "Skullclamp", "Mithril Coat", "Isochron Scepter"]
                  + ["Ashnod's Altar", "Krark-Clan Ironworks", "Cloud Key", "Sapphire Medallion"]
                  + ["Thought Monitor", "Steel Hellkite", "Kappa Cannoneer", "Armory Automaton"])
+    # Tokens with mana of their own that the goldfish puts onto the
+    # battlefield, in the table's words, read off the text of the card that
+    # makes them (the card table holds cards only). Kwia Vigorbloom's Lotus
+    # (perpetual-bloom's LIFE_GAIN_ENGINE): "a colorless artifact token named
+    # Lotus with "{T}, Sacrifice this token: Add three mana of any one
+    # color.""
+    TOKEN_TABLE = {"Lotus": {"once": ["cmd", "cmd", "cmd"], "leaves": True, "oneColour": True, "from": "now",
+                             "taps": True}}
     ROOT = Path(__file__).resolve().parent.parent
     BASIC_TYPES = {"Plains", "Island", "Swamp", "Mountain", "Forest"}
     LAND_COLOURS = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
 
     @classmethod
     def setUpClass(cls):
-        cls.table = json.loads((cls.ROOT / "tests" / "fixtures" / "goldfish_mana.json").read_text())
+        cls.table = dict(json.loads((cls.ROOT / "tests" / "fixtures" / "goldfish_mana.json").read_text()),
+                         **cls.TOKEN_TABLE)
         cls.meta = json.loads((cls.ROOT / "data" / "card-metadata.json").read_text())
 
     # ---- what a card is, read from the metadata and the table
@@ -12619,8 +13764,9 @@ class EngineTableCastGuardTests(unittest.TestCase):
     line's castFromHand piece (kept in the hand all game: owner decision 27,
     decision 2), is one the goldfish casts from the hand. A table entry the
     goldfish never casts is credited nowhere. Not read here: lands (played),
-    the deploy engine's Equipment (held for its free deploy) and
-    TOKEN_MAKER_ENGINE (its own guard, TokenMakerTableGuardTests).
+    the deploy engine's Equipment (held for its free deploy),
+    TOKEN_MAKER_ENGINE (its own guard, TokenMakerTableGuardTests) and
+    LIFE_GAIN_ENGINE (its own guard, LifeGainEngineTableGuardTests).
 
     Expected exception, with its reason: Foray of Orcs in gathering-shadow's
     amassOnResolve is a removal-spot sorcery in that deck, held back as

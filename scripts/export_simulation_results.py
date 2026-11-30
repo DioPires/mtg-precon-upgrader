@@ -1146,6 +1146,204 @@ TOKEN_MAKER_ENGINE = {
     },
 }
 
+# Life-gain engine (owner-approved 2026-11-30, the simulator plan's Part 2,
+# first release). The goldfish tracks no life total, so a deck whose plan is
+# gaining life read as if its gains did nothing. Model: a gain event is one
+# instance of "you gain life"; the engine counts them and credits what they
+# trigger. Gain events:
+#   * a permanent of ours entering: each card on the battlefield that sees it
+#     (life_gain_entry_events);
+#   * a spell the goldfish casts (the commander from the command zone
+#     included), as it is cast and paid for: a castGain permanent on the
+#     battlefield, a manaGain source or a source that gives an opponent a
+#     creature whose mana the payment spends first (life_gain_cast_events).
+#     Their mana counts only when the goldfish spends it on a cast: it never
+#     taps them just to gain life (reads low: a pilot would tap The Great
+#     Henge every turn), and the combo check's trial payment fires neither;
+#   * each attacking lifelink creature, one event per creature (Archangel of
+#     Thune ruling, 2020-08-07), after its combat damage.
+# Timing: a gain made by casting a spell or while paying for it happens before
+# that spell resolves, so the permanent being cast is not on the battlefield
+# for it; a gain from entering happens after. The Lotus maker makes a Lotus on
+# the first gain event each turn while it is on the battlefield: made before
+# combat, the turn's remaining casts can use it; made in combat, it can pay
+# the combo check and the combo-assembly check after combat (both read the
+# turn's pool, and neither spends it) and otherwise stays for later turns
+# (there is no second round of casts after combat). Mana left over from a
+# Lotus sacrificed before combat follows the exporter's existing rule and can
+# still pay those checks after combat (this can read high; how often is not
+# measured). The Lotus is an artifact of ours entering.
+# Config keys (oracle text from data/card-metadata.json, 2026-11-30):
+#   lotusMaker — "Whenever you gain life, create a colorless artifact token
+#       named Lotus with "{T}, Sacrifice this token: Add three mana of any one
+#       color." This ability triggers only once each turn." (LOTUS_TOKEN_META)
+#   anyCreatureEnters — "Whenever another creature enters, you (may) gain 1
+#       life.": ours and, with the Spirit a manaOpponentCreature source gives,
+#       an opponent's
+#   ownCreatureEnters — "Whenever another creature you control enters, you
+#       gain 1 life."
+#   creatureOrArtifactEnters — "Whenever <it> or another creature or artifact
+#       you control enters, you gain 1 life.": itself included
+#   opponentCreatureEnters — "Whenever a creature an opponent controls enters,
+#       you gain 1 life."
+#   castGain — "Whenever you cast a spell, you gain 1 life for each spell
+#       you've cast this turn."
+#   manaGain — a mana ability that gains life: "{T}: Add {G}{G}. You gain 2
+#       life."
+#   manaOpponentCreature — "Whenever you tap this land for mana, target
+#       opponent creates a 1/1 colorless Spirit creature token."
+#   lifelinkNames — creatures with lifelink
+# +1/+1 counters (life_gain_counters): each gain event puts them, and each
+# adds one to the creature's combat value, with no cap (as in the Army
+# engine); a counter placed before combat adds to that combat, and the
+# counters a lifelink hit makes do not add to that same hit. A known limit: a
+# creature with vigilance that taps for mana (Faeburrow Elder) still attacks on
+# a turn its mana paid for a spell (M9), so counters from that spell, and
+# casts paid by a Lotus its gains make, can reach an attack it could not have
+# joined. This reads high: two scratch measurements made on 2026-11-30, with
+# Faeburrow Elder in the list, put the excess at about 0.2 and 1.6 points of
+# lethal by turn 6, with the same win turn in both (owner decision 2026-11-30:
+# a stated limit, not modelled).
+#   selfCounters — "Whenever you gain life, put a +1/+1 counter on this
+#       creature." (or on <it>)
+#   teamCounters — "Whenever you gain life, put a +1/+1 counter on each
+#       creature you control."
+#   targetCounters — "Whenever you gain life, put a +1/+1 counter on target
+#       creature or enchantment you control.": on the creature with the
+#       highest combat value among the untapped creatures on the battlefield
+#       since before this turn (attack_candidates), the first on the
+#       battlefield among equals, or on itself when there is none. Before
+#       combat those are the creatures the goldfish could still declare as
+#       attackers (the test the attacker selection uses); one it picks that
+#       is tapped for mana later that turn, or kept home for a combo line's
+#       mana, does not attack (reads low). After combat damage the same test
+#       is kept by convention: an untapped creature (a vigilant attacker, one
+#       that stayed home), else itself. Heliod, Sun-Crowned is a creature
+#       only at devotion to white five (creature_now): below it he sets off
+#       no creature-entering trigger and gets no teamCounters counter. The
+#       goldfish's attack rule ignores devotion, so he still attacks (a known
+#       limit).
+#   triggerDoubler — "If you gaining life causes a triggered ability of a
+#       permanent you control to trigger, that ability triggers an
+#       additional time.": each counter trigger above twice. It makes no
+#       second Lotus (the Lotus maker's ability triggers only once each turn),
+#       as the deck's notes assume; no ruling settles it.
+# Opponents' turns, by the fleet's convention (AMASS_ARMY_ENGINE's
+# opponentCastsPerTurn, DEC-477's four-player model): each opponent casts one
+# spell per turn cycle. They are credited at the start of each of your turns,
+# before your upkeep, one spell on each opponent's turn since your last turn.
+#   opponentCastsPerTurn — opponent spells per turn cycle (3)
+#   opponentCastCounters — "Whenever an opponent casts a spell, put a +1/+1
+#       counter on this creature and you gain 1 life.": for each spell, when
+#       on the battlefield since before your turn, one counter on itself and
+#       one gain event on that opponent's turn, so with the Lotus maker out
+#       each of those turns can make one Lotus
+#   notCredited — (reason, ((card, ability, fragments), ...)): every other
+#       ability of the deck that gains life or reacts to it, and the
+#       engine-adjacent ones the plan names, each quoting a fragment of each
+#       line of the card's text it covers; the methodology states the
+#       abilities with their reasons. LifeGainEngineTableGuardTests fails when
+#       an ability of a deck card that gains life or reacts to it is neither
+#       credited by a key above nor quoted here.
+LIFE_GAIN_ENGINE = {
+    "perpetual-bloom": {
+        "lotusMaker": "Kwia Vigorbloom",
+        # Soul's Attendant and Auriok Champion: "you may gain 1 life".
+        "anyCreatureEnters": {"Soul Warden", "Soul's Attendant", "Essence Warden", "Auriok Champion"},
+        # Guide of Souls also gets an energy counter (not credited).
+        "ownCreatureEnters": {"Prosperous Innkeeper", "Guide of Souls"},
+        "creatureOrArtifactEnters": {"Haliya, Guided by Light"},
+        "opponentCreatureEnters": {"Authority of the Consuls"},
+        "castGain": {"Aetherflux Reservoir"},
+        "manaGain": {"The Great Henge"},
+        "manaOpponentCreature": {"Forbidden Orchard"},
+        # "Flying, vigilance, lifelink, ward {2}"; "Flying / Lifelink";
+        # "Lifelink" (Serra Ascendant, Enduring Innocence).
+        "lifelinkNames": {"Kwia Vigorbloom", "Archangel of Thune", "Serra Ascendant", "Enduring Innocence"},
+        "selfCounters": {"Ajani's Pridemate", "Essence Channeler", "Tigra, Feline Fury", "Exemplar of Light",
+                         "Dr. Beverly Crusher"},
+        "teamCounters": {"Archangel of Thune"},
+        "targetCounters": {"Heliod, Sun-Crowned"},
+        "triggerDoubler": "Dr. Beverly Crusher",
+        "opponentCastsPerTurn": 3,
+        "opponentCastCounters": {"Sunscorch Regent"},
+        "notCredited": (
+            ("the goldfish activates none", (
+                ("Ajani Resolute", "Ajani Resolute's loyalty abilities",
+                 ("0: You gain 1 life.", "named Ajani's Pridemate with")),
+                ("Ajani, Strength of the Pride", "Ajani, Strength of the Pride's loyalty abilities",
+                 ("You gain life equal to the number of creatures", "named Ajani's Pridemate with",
+                  "If you have at least 15 life more")),
+                ("Castle Ardenvale", "Castle Ardenvale's token", ("Create a 1/1 white Human creature token",)),
+                ("Heliod, Sun-Crowned", "Heliod, Sun-Crowned's lifelink ability",
+                 ("Another target creature gains lifelink",)),
+                ("Bloombrute", "Bloombrute's lifelink ability", ("Target creature gains trample and lifelink",)),
+                ("Dawn of Hope", "Dawn of Hope's lifelink Soldier",
+                 ("Create a 1/1 white Soldier creature token with lifelink",)),
+                ("Aetherflux Reservoir", "Aetherflux Reservoir's 50 damage for 50 life", ("Pay 50 life:",)),
+            )),
+            ("the goldfish does not model loyalty", (
+                ("Ajani Resolute", "Ajani Resolute's loyalty counter on a gain",
+                 ("put a loyalty counter on Ajani",)),
+            )),
+            ("the goldfish does not make the Treasure", (
+                ("Prosperous Innkeeper", "Prosperous Innkeeper's Treasure and Haliya's gain from it",
+                 ("create a Treasure token",)),
+            )),
+            ("the goldfish tracks no energy", (
+                # Its gain on a creature entering is credited; the energy it
+                # gets there is spent by "Whenever you attack, you may pay
+                # {E}{E}{E}. ..."
+                ("Guide of Souls", "Guide of Souls' energy", ("you may pay {E}{E}{E}",)),
+            )),
+            ("the goldfish tracks no life total", (
+                ("Leyline of Hope", "Leyline of Hope's extra life and its +2/+2",
+                 ("you gain that much life plus 1", "at least 7 life more than your starting life total")),
+                ("Serra Ascendant", "Serra Ascendant's +5/+5 and flying, so she keeps her combat value",
+                 ("30 or more life",)),
+            )),
+            ("cards drawn from life gain or from its counters are a later layer", (
+                ("Bloombrute", "Bloombrute's draw", ("Whenever you gain life, draw a card.",)),
+                ("Dawn of Hope", "Dawn of Hope's draw", ("Whenever you gain life, you may pay {2}",)),
+                ("Exemplar of Light", "Exemplar of Light's draw", ("counters on this creature, draw a card",)),
+                ("Haliya, Guided by Light", "Haliya's draw", ("draw a card if you've gained 3 or more life",)),
+                ("Kutzil, Malamet Exemplar", "Kutzil, Malamet Exemplar's draw",
+                 ("deals combat damage to a player, draw a card",)),
+                ("Mikey & Leo, Chaos & Order", "Mikey & Leo, Chaos & Order's draw",
+                 ("Whenever you put a counter on a creature you control, draw a card",)),
+                ("The Gaffer", "The Gaffer's draw", ("if you gained 3 or more life this turn, draw a card",)),
+                ("Well of Lost Dreams", "Well of Lost Dreams' draw", ("Whenever you gain life, you may pay {X}",)),
+            )),
+            # Held back as interaction (goldfish_holds_back) or reserved as a
+            # recursion card or a line's cast piece (reservedPieces).
+            ("never cast: the goldfish holds them in the hand", (
+                ("Akroma's Will", "Akroma's Will", ("gain lifelink, indestructible",)),
+                ("Case of the Uneaten Feast", "Case of the Uneaten Feast",
+                 ("Whenever a creature you control enters, you gain 1 life", "You've gained 5 or more life")),
+                ("Restoration Magic", "Restoration Magic", ("You gain 3 life.", "You gain 6 life.")),
+                ("Swords to Plowshares", "Swords to Plowshares", ("gains life equal to its power",)),
+                ("Teferi's Protection", "Teferi's Protection", ("your life total can't change",)),
+                ("Vigorbloom Charm", "Vigorbloom Charm", ("You draw a card and gain 3 life.",)),
+            )),
+        ),
+    },
+}
+
+# The Lotus token LIFE_GAIN_ENGINE's lotusMaker creates, as Kwia Vigorbloom's
+# text defines it: "a colorless artifact token named Lotus with "{T},
+# Sacrifice this token: Add three mana of any one color."" (its type line as
+# the deck's tokens[] record has it). A token has no mana cost: "{0}" gives it
+# its mana value of 0 and lets build_goldfish_profile read it (the goldfish
+# never casts it).
+LOTUS_TOKEN = "Lotus"
+LOTUS_TOKEN_META = {
+    "type_line": "Token Artifact",
+    "mana_cost": "{0}",
+    "cmc": 0.0,
+    "colors": [],
+    "oracle_text": "{T}, Sacrifice this token: Add three mana of any one color.",
+}
+
 # DEC-938 — team-haste rule. The goldfish profile scores combat from mana value
 # plus a keyword list and ignores printed Haste fleet-wide, so a deck whose
 # whole point is "the fatty that just entered attacks now" is measured a full
@@ -1278,6 +1476,15 @@ def ready_attackers(permanents: list[dict], turn: int) -> list[dict]:
     ]
 
 
+def attack_candidates(permanents: list[dict], turn: int) -> list[dict]:
+    """Permanent records the goldfish can declare as attackers now: the ready
+    attackers that are untapped (one tapped for mana or by an ability of its
+    own, or one that attacked without vigilance, cannot attack). The
+    attacker selection starts from these and keeps home the ones its turn
+    needs elsewhere; LIFE_GAIN_ENGINE's targetCounters choose among them."""
+    return [permanent for permanent in ready_attackers(permanents, turn) if not permanent.get("tapped")]
+
+
 def combat_phase_damage(attackers: list[dict], modifiers: dict | None,
                         board: set[str], phase_index: int) -> float:
     """Damage one combat phase deals, with the DEC-940 multipliers applied.
@@ -1316,6 +1523,70 @@ def combat_phase_damage(attackers: list[dict], modifiers: dict | None,
     if modifiers["doubleStrikeGrantNames"] & board:
         total *= 2
     return total
+
+
+def life_gain_entry_events(record: dict, permanents: list[dict], profiles: dict, engine: dict) -> int:
+    """Gain events (LIFE_GAIN_ENGINE) as ``record``, a permanent of ours on
+    ``permanents``, enters: when it is a creature (creature_now: Heliod below
+    his devotion is not one), one for each other anyCreatureEnters and
+    ownCreatureEnters card on the battlefield; when it is a creature or an
+    artifact (a Lotus included), one for each creatureOrArtifactEnters card,
+    itself included."""
+    profile = profiles[record["name"]]
+    creature = creature_now(profile, permanents, profiles)
+    artifact = "Artifact" in profile["typeWords"]
+    sees_creature = engine["anyCreatureEnters"] | engine["ownCreatureEnters"]
+    events = 0
+    for other in permanents:
+        if creature and other is not record and other["name"] in sees_creature:
+            events += 1
+        if (creature or artifact) and other["name"] in engine["creatureOrArtifactEnters"]:
+            events += 1
+    return events
+
+
+def life_gain_cast_events(used: list[str], permanents: list[dict], engine: dict) -> int:
+    """Gain events (LIFE_GAIN_ENGINE) as a spell is cast and paid for, before
+    it resolves: one for each castGain permanent on the battlefield
+    (Aetherflux Reservoir; the one being cast is not there yet), one for each
+    manaGain source the payment tapped (``used``: the names of the permanents
+    whose mana it spent first this turn), and for each manaOpponentCreature
+    source it tapped, the creature an opponent gets: one event for each
+    anyCreatureEnters and opponentCreatureEnters card on the battlefield."""
+    events = sum(1 for permanent in permanents if permanent["name"] in engine["castGain"])
+    sees_opponents = engine["anyCreatureEnters"] | engine["opponentCreatureEnters"]
+    for name in used:
+        if name in engine["manaGain"]:
+            events += 1
+        if name in engine["manaOpponentCreature"]:
+            events += sum(1 for permanent in permanents if permanent["name"] in sees_opponents)
+    return events
+
+
+def life_gain_counters(permanents: list[dict], profiles: dict, engine: dict, turn: int) -> None:
+    """The +1/+1 counters one gain event puts (LIFE_GAIN_ENGINE), each one
+    added to a creature's combat value: one on each selfCounters creature,
+    one on each creature (creature_now) for each teamCounters card, and for
+    each targetCounters card one on the creature with the highest combat
+    value among those the goldfish could declare as attackers now
+    (attack_candidates, the test the attacker selection uses; the first on
+    the battlefield among equals), or on that card itself when none can; all
+    of them twice while the triggerDoubler is on the battlefield."""
+    times = 2 if any(permanent["name"] == engine["triggerDoubler"] for permanent in permanents) else 1
+    creatures = [permanent for permanent in permanents
+                 if creature_now(profiles[permanent["name"]], permanents, profiles)]
+    for _ in range(times):
+        for record in creatures:
+            if record["name"] in engine["selfCounters"]:
+                record["combat"] += 1
+        for _grower in (permanent for permanent in permanents if permanent["name"] in engine["teamCounters"]):
+            for record in creatures:
+                record["combat"] += 1
+        for grower in (permanent for permanent in permanents if permanent["name"] in engine["targetCounters"]):
+            can_attack = [record for record in attack_candidates(permanents, turn)
+                          if creature_now(profiles[record["name"]], permanents, profiles)]
+            target = max(can_attack, key=lambda record: record["combat"]) if can_attack else grower
+            target["combat"] += 1
 
 
 def combo_slot_lists(combo: dict) -> list[list[str]]:
@@ -4124,6 +4395,13 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     for name in line_members & set(profiles):
         if profiles[name]["tapAbility"]:
             profiles[name] = dict(profiles[name], urzaKeep=True)
+    # The life-gain engine's Lotus token (LIFE_GAIN_ENGINE), for a deck that
+    # has an entry: its record on the battlefield is read like a card's.
+    life_gain = LIFE_GAIN_ENGINE.get(deck_id)
+    if life_gain is not None:
+        profiles[LOTUS_TOKEN] = build_goldfish_profile(
+            name=LOTUS_TOKEN, meta=LOTUS_TOKEN_META, category_names=set(), primary_role=None,
+            commander_colors=commander_colors, commander_name=commander_name)
     return {
         "profiles": profiles,
         "imprintKeep": imprint_keep,
@@ -4144,6 +4422,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "amassEngine": AMASS_ARMY_ENGINE.get(deck_id),
         "hatchEngine": COMMANDER_HATCH_ENGINE.get(deck_id),
         "tokenMakers": TOKEN_MAKER_ENGINE.get(deck_id),
+        "lifeGainEngine": life_gain,
         "hasteSources": COMMANDER_HASTE_SOURCES.get(deck_id),
         "combatModifiers": COMBAT_MODIFIERS.get(deck_id),
     }
@@ -6198,6 +6477,33 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 return x, paid
         return None
 
+    # LIFE_GAIN_ENGINE bookkeeping: the turns in which the Lotus maker has
+    # made its Lotus (this turn, or an opponent's turn before it).
+    life_gain = context.get("lifeGainEngine")
+    lotus_turns: set = set()
+
+    def gain_life(events: int, opponent: int | None = None) -> None:
+        """``events`` gain events (LIFE_GAIN_ENGINE) in this turn, or with
+        ``opponent`` on that opponent's turn before it. With the Lotus maker
+        on the battlefield the first one in each turn makes a Lotus, which
+        enters as an artifact of ours (life_gain_entry_events): on this turn
+        it joins the turn's pool; on an opponent's turn, this turn's pool is
+        not built yet, and the pool built after the land drop reads it. Then
+        each event puts its +1/+1 counters (life_gain_counters)."""
+        if life_gain is None:
+            return
+        key = turn if opponent is None else (turn, opponent)
+        while events > 0:
+            events -= 1
+            if key not in lotus_turns and any(permanent["name"] == life_gain["lotusMaker"]
+                                              for permanent in permanents):
+                lotus_turns.add(key)
+                resolve_cast_effects(LOTUS_TOKEN, profiles[LOTUS_TOKEN], turn,
+                                     pool if opponent is None else GoldfishManaPool(turn=turn),
+                                     library, hand, permanents, battlefield_lands, profiles, commander_colors)
+                events += life_gain_entry_events(permanents[-1], permanents, profiles, life_gain)
+            life_gain_counters(permanents, profiles, life_gain, turn)
+
     by_turn = {}
 
     for turn in range(1, NUM_TURNS + 1):
@@ -6240,6 +6546,16 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             for _ in range(commander_draw_tokens // token_makers["commanderDrawTokens"]):
                 if library:
                     hand.append(library.pop())
+        # LIFE_GAIN_ENGINE opponents' turns: one spell on each opponent's turn
+        # since your last turn. Everything on the battlefield now was there
+        # before this turn.
+        if life_gain is not None:
+            for opponent in range(life_gain["opponentCastsPerTurn"]):
+                casters = [permanent for permanent in permanents
+                           if permanent["name"] in life_gain["opponentCastCounters"]]
+                for record in casters:
+                    record["combat"] += 1
+                gain_life(len(casters), opponent)
 
         # DEC-533 — opponent-cast amass floor (3 opponent spells per turn
         # cycle) plus the Call of the Ring upkeep tempt. A tempt converts to
@@ -6439,6 +6755,11 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 chosen_profile = x_cast_profile(
                     chosen_profile, chosen_x,
                     0 if commander_play_turn is None else 1)
+            # LIFE_GAIN_ENGINE: the permanents whose mana this payment spends
+            # first this turn (The Great Henge's tap, Forbidden Orchard's).
+            used_sources = ([permanent["name"] for permanent in permanents
+                             if id(permanent) in paid.tapped - pool.tapped]
+                            if life_gain is not None else [])
             spend(chosen_profile["manaCost"], paid=paid)
             if chosen in hand:
                 hand.remove(chosen)
@@ -6446,6 +6767,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             # already out adds its mana as the spell is cast (M2).
             for permanent in permanents:
                 pool.add(tag_atoms(permanent.get("manaOnCast", ()), None, 0))  # a trigger taps nothing
+            # LIFE_GAIN_ENGINE: the gains made as the spell is cast and paid
+            # for come before it resolves.
+            if life_gain is not None:
+                gain_life(life_gain_cast_events(used_sources, permanents, life_gain))
 
             # Zhulodok-style cascade fires on cast, so eligibility is checked
             # before resolution; commander CZ casts are not "from hand".
@@ -6477,6 +6802,12 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                                  commander_colors)
             imprint_on_entry(chosen, chosen_profile, turn, pool, hand, permanents, profiles, context,
                              commander_in_play)
+            # LIFE_GAIN_ENGINE: the gains of a permanent entering come after
+            # it resolves.
+            if life_gain is not None and chosen_profile["isPermanent"]:
+                gain_life(life_gain_entry_events(
+                    next(permanent for permanent in reversed(permanents) if permanent["name"] == chosen),
+                    permanents, profiles, life_gain))
             if copy_engine is not None:
                 token_creatures += chosen_profile["tokenCreatures"]
 
@@ -6834,9 +7165,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         # needs (Llanowar Elves) stays home too.
         fetch_keep = [profiles[p["name"]]["landFetch"]["cost"]
                       for p in ready_attackers(permanents, turn) if id(p) in fetch_home]
-        candidates_to_attack = [permanent for permanent in ready_attackers(permanents, turn)
-                                if permanent["name"] not in excluded_attackers
-                                and not permanent.get("tapped") and id(permanent) not in fetch_home]
+        candidates_to_attack = [permanent for permanent in attack_candidates(permanents, turn)
+                                if permanent["name"] not in excluded_attackers and id(permanent) not in fetch_home]
         first_attackers = candidates_to_attack
         hold_baseline = held_reach(pool)
         if any(hold_baseline) and loses_hold(hold_baseline, candidates_to_attack):
@@ -6878,6 +7208,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             refresh()
             combat_total += combat_phase_damage(
                 attackers, combat_modifiers, board_now, phase_index)
+            # LIFE_GAIN_ENGINE: each lifelink attacker's combat damage is one
+            # gain event, after the damage.
+            if life_gain is not None:
+                gain_life(sum(1 for permanent in attackers if permanent["name"] in life_gain["lifelinkNames"]))
             if combat_modifiers is None:
                 break
             if phase_index == 0:
@@ -7248,7 +7582,12 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
     "other colours), a grant to every land of anything but \"{T}: Add\" one mana, and triggered mana "
     "other than the named floors below. Convention: Exotic Orchard and Fellwar Stone make the "
     "commander's colours (opponents' lands are not modelled). Named floors (not credited): Treasure "
-    "and other mana tokens; rituals and other instants and sorceries that add mana; cost reducers and"
+    "and other mana tokens"
+)
+# The end of the mana paragraph; goldfish_mana_methodology names a life-gain
+# engine's Lotus (LIFE_GAIN_ENGINE) before it only for a deck that has one.
+GOLDFISH_MANA_METHODOLOGY_END = (
+    "; rituals and other instants and sorceries that add mana; cost reducers and"
     " commander cost reductions; mana from tapping or sacrificing other creatures (Heritage Druid, "
     "Elven Chorus, Cryptolith Rite, Sliver grants to other Slivers, Ashnod's Altar, Phyrexian Tower's"
     " second ability); Crime Novelist's mana when an artifact is sacrificed; untappers (Dramatic "
@@ -7318,17 +7657,23 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
             and p["manaTapsSelf"] and "Creature" in p["typeWords"] and not p["isLand"]
             and p["vigilance"])),
     ]
+    # A life-gain engine's Lotus maker (LIFE_GAIN_ENGINE): its Lotus, the
+    # token its text grants (a grant floor here), is credited there.
+    life_gain = context.get("lifeGainEngine")
     floors = []
     for name in names:
         verdicts = sorted({verdict for _, verdict in profiles[name]["manaVerdicts"]
-                           if verdict in MANA_FLOOR_VERDICTS})
+                           if verdict in MANA_FLOOR_VERDICTS}
+                          - ({"grant floor"} if life_gain and name == life_gain["lotusMaker"] else set()))
         if verdicts:
             floors.append(f"{name} ({', '.join(verdicts)})")
     parts = [f"{label}: {cards}" for label, cards in classes if cards]
     if floors:
         parts.append("abilities not credited: " + ", ".join(floors))
     return (GOLDFISH_MANA_METHODOLOGY + ("deploy-engine Equipment, " if context.get("deployEngine") else "")
-            + GOLDFISH_MANA_METHODOLOGY_REST + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
+            + GOLDFISH_MANA_METHODOLOGY_REST
+            + (" (the life-gain engine's Lotus is credited, below)" if life_gain else "")
+            + GOLDFISH_MANA_METHODOLOGY_END + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
 
 
 def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dict,
@@ -7400,6 +7745,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
     # The deploy engine (COMMANDER_DEPLOY_ENGINE, DEC-405) is named in the
     # methodology only for a deck that has one; its own note follows below.
     deploy = bool(context.get("deployEngine"))
+    # So is the life-gain engine (LIFE_GAIN_ENGINE), whose +1/+1 counters add
+    # to combat values.
+    life_gain = context.get("lifeGainEngine")
+    counter_score = ", plus one per +1/+1 counter the life-gain engine puts (below)" if life_gain else ""
     section = {
         "numGames": GOLDFISH_GAMES,
         "byTurn": by_turn,
@@ -7456,8 +7805,11 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "no configured engine have no holds and sequence exactly as before. "
             f"Meaningful board = pressure score >= {meaningful_threshold} or 2+ threats. "
             f"Lethal proxy = cumulative combat-pressure proxy >= {GOLDFISH_LETHAL_DAMAGE_PROXY}; "
-            "combat pressure uses mana-value-based creature scoring (min(8, MV) plus one for a "
-            "listed combat keyword" + x_creature_score + ") so the curve stays comparable "
+            "combat pressure uses mana-value-based creature scoring ("
+            # The life-gain engine's own sentence states the floor of 1
+            # (mana_value_combat); the fleet-wide one is left as it stands.
+            + ("max(1, min(8, MV))" if life_gain else "min(8, MV)") + " plus one for a "
+            "listed combat keyword" + x_creature_score + counter_score + ") so the curve stays comparable "
             "across the fleet — printed "
             "power/toughness is in the card metadata since DEC-940 but is deliberately not used "
             "for the damage sum, only for the combat modifiers' power gates. "
@@ -7550,8 +7902,9 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "Skullclamp's {1} equip on a 0/1 Egg (the commander's or Palani's Hatcher's) draws two, "
             "while Nesting Dragon's 0/2 Dragon Egg survives the -1 and draws nothing"
             + ("; the commander's free deploy attaches the Equipment it puts out (below)" if deploy else "")
-            + "; +1/+1 counter growth is not modeled, "
-            "so a counter doubler adds no damage of its own; a protection spell with a proactive "
+            + "; +1/+1 counter growth is not modeled"
+            + (" beyond the life-gain engine's counters (below)" if life_gain else "")
+            + ", so a counter doubler adds no damage of its own; a protection spell with a proactive "
             "use (a pump, a draw) is held; gathering-shadow's Foray of Orcs is in the amass table "
             "but held as a removal sorcery, so its amass never counts. "
             "In a deck with a combo win condition or a KEY_COMBOS line, the tutor and recursion "
@@ -7931,6 +8284,79 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
         if token_makers["notModeled"]:
             text += f" Not modeled: {', '.join(token_makers['notModeled'])}."
         section["methodology"] += text
+    if life_gain:
+        def names(*keys) -> str:
+            return ", ".join(sorted(set().union(*(life_gain[key] for key in keys))))
+
+        lotus_maker = life_gain["lotusMaker"]
+        profiles = context["profiles"]
+        engine_cards = set().union(*(value for value in life_gain.values() if isinstance(value, set)))
+        # Heliod, Sun-Crowned: a creature only at his devotion (creature_now).
+        conditional = ", ".join(sorted(name for name in engine_cards
+                                       if name in profiles and profiles[name]["conditionalCreature"]))
+        # The deck's vigilant mana creatures (M9), as the mana paragraph lists
+        # them: they attack on a turn their mana paid for a spell.
+        vigilant = ", ".join(sorted(
+            name for name in set(decklist) | {commander_name}
+            if (profiles[name]["manaAtoms"] or any(t[0] != "extra" for t in profiles[name]["manaBoard"]))
+            and profiles[name]["manaTapsSelf"] and "Creature" in profiles[name]["typeWords"]
+            and not profiles[name]["isLand"] and profiles[name]["vigilance"]))
+        section["methodology"] += (
+            " Life-gain engine modeled (owner-approved 2026-11-30): the goldfish tracks no life total; it "
+            "counts gain events, each one instance of \"you gain life\", and credits what they trigger. Gain "
+            "events: a creature of ours entering, one for each other card on the battlefield among "
+            + names("anyCreatureEnters", "ownCreatureEnters") + "; a creature or an artifact of ours "
+            "entering, a Lotus included, one for each of " + names("creatureOrArtifactEnters")
+            + " on the battlefield, itself included; a creature entering under an opponent's control (only "
+            + names("manaOpponentCreature") + "'s Spirit), one for each of "
+            + names("anyCreatureEnters", "opponentCreatureEnters") + " on the battlefield; each spell cast "
+            "while " + names("castGain") + " is on the battlefield, the commander cast from the command zone "
+            "included; each tap of " + names("manaGain") + " for a cast's mana; each attacking lifelink "
+            "creature, one per creature (" + names("lifelinkNames") + "). "
+            + " and ".join(sorted(life_gain["manaGain"] | life_gain["manaOpponentCreature"]))
+            + " count only when their mana is spent on a cast: the goldfish never taps them just to gain "
+            "life (reads low: a pilot would tap " + names("manaGain") + " every turn), and the combo "
+            "check's trial payment fires neither. A gain made by casting a spell or paying for it comes "
+            "before that spell resolves, so the permanent being cast is not on the battlefield for it; a "
+            "gain from entering comes after it resolves, and a lifelink gain after its combat damage. "
+            + lotus_maker + " makes a Lotus (three mana of one colour, once; it is sacrificed as it pays) "
+            "on the first gain event in each turn while it is on the battlefield: made before combat, the "
+            "turn's remaining casts can use it; made in combat, it can pay the combo check and the "
+            "combo-assembly check after combat (both read the same mana, and neither spends it) and "
+            "otherwise stays for a later turn (there is no second round of casts after combat); mana left "
+            "over from a Lotus sacrificed before combat can also pay those checks after combat, as other "
+            "mana the turn kept does (this can read high; how often is not measured). "
+            "Counters: each gain event puts a +1/+1 counter on each of " + names("selfCounters")
+            + "; one on each creature for " + names("teamCounters") + "; and for "
+            + names("targetCounters") + " one on the creature with the highest combat value among the "
+            "untapped creatures on the battlefield since before this turn, the first on the battlefield "
+            "among equals, or on itself when there is none. Before combat those are the creatures the "
+            "goldfish could still declare as attackers (the test its attacker selection uses); one it picks "
+            "that is tapped for mana later that turn, or kept home for a combo line's mana, does not attack "
+            "(reads low). After combat damage the same test is kept by convention: the counter goes to an "
+            "untapped creature (a vigilant attacker, one that stayed home), else on itself. Each "
+            "counter adds one to the creature's combat value, with no cap: one placed before combat adds to "
+            "that combat, and those a lifelink hit makes do not add to that same hit."
+            + (" A creature with vigilance that taps for mana (" + vigilant + ") still attacks on a turn its "
+               "mana paid for a spell (M9), so counters from that spell, and casts paid by a Lotus its gains "
+               "make, can reach an attack it could not have joined; this reads high: two scratch measurements "
+               "made on 2026-11-30, with Faeburrow Elder in the list, put the excess at about 0.2 and 1.6 points "
+               "of lethal by turn 6, with the same win turn in both." if vigilant else "")
+            + (" A card that is a creature only while its devotion is met (" + conditional + ") sets off "
+               "no creature-entering gain below it and gets no counter from " + names("teamCounters")
+               + ", though the goldfish's attack rule, which ignores devotion, still has it attack."
+               if conditional else "")
+            + " " + life_gain["triggerDoubler"] + " makes each of those counter triggers trigger twice, "
+            "and no second Lotus (the Lotus ability triggers only once each turn; no ruling settles it). "
+            "Opponents' turns, by the fleet's convention (as the amass engine's): each of "
+            f"{life_gain['opponentCastsPerTurn']} opponents casts one spell per turn cycle, credited at the "
+            "start of each of your turns, one on each opponent's turn since your last; for each, "
+            + names("opponentCastCounters") + ", on the battlefield since before your turn, gets a +1/+1 "
+            "counter and makes one gain event on that opponent's turn, so with " + lotus_maker
+            + " out each of those turns can make one Lotus. Not credited: "
+            + "; ".join(f"{', '.join(ability for _, ability, _ in entries)} ({reason})"
+                        for reason, entries in life_gain["notCredited"]) + "."
+        )
     haste_sources = context.get("hasteSources")
     if haste_sources:
         section["methodology"] += (
