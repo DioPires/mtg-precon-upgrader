@@ -11,11 +11,14 @@ Three checks, any failure exits 1:
 2. **Mirror sync** — the `web/src/data/gameChangers.ts` copy must contain the
    exact same card set as the JSON source of truth.
 3. **Fleet recount** — every deck's `gameChangers` field must equal the count
-   of its `decklist` names on the GC list (front face for MDFCs), and the
-   count must respect the bracket cap: brackets 1-3 and 3+ cap at 3 GCs,
-   4-/4/4+/5 are uncapped. No deck has its own cap (the user, DEC-687,
-   superseding DEC-369's verdant-tide <= 1): a count over the bracket cap
-   means the label moves.
+   of its `commander`, `partner` and `decklist` names on the GC list (front
+   face for MDFCs), and the count must respect the bracket cap: brackets 1-3
+   and 3+ cap at 3 GCs, 4-/4/4+/5 are uncapped. No deck has its own cap (the
+   user, DEC-687, superseding DEC-369's verdant-tide <= 1): a count over the
+   bracket cap means the label moves. A commander that is not a non-empty
+   string (absent included), or a partner that is neither absent, null nor a
+   non-empty string, is reported; whether a name is a real card is
+   `validate_deck_json.py`'s check.
 
 Policy context: AGENTS.md "Fleet Re-Audit Policy". On list drift, update the
 JSON + TS copies together, then re-run for the corrected fleet recount.
@@ -86,11 +89,20 @@ def check_fleet(gc_names: set[str]) -> list[str]:
             problems.append(f"{deck_id}: missing deck.json")
             continue
         deck = json.loads(deck_path.read_text(encoding="utf-8"))
-        actual = sorted(
-            card["name"]
-            for card in deck.get("decklist", [])
-            if front_face(card["name"]) in gc_names
-        )
+        # The commander and a partner are part of the 100-card deck; one the
+        # decklist also lists is counted once. Each must be a non-empty string,
+        # except that a partner may be absent or null; validate_deck_json.py
+        # checks that a name is a real card.
+        roots = {"commander": deck.get("commander"), "partner": deck.get("partner")}
+        bad = [key for key, value in roots.items()
+               if not (isinstance(value, str) and value) and not (key == "partner" and value is None)]
+        if bad:
+            problems.extend(f"{deck_id}: {key} {roots[key]!r} is not a card name" for key in bad)
+            continue
+        names = [card["name"] for card in deck.get("decklist", [])]
+        faces = {front_face(name) for name in names}
+        names += [name for name in roots.values() if name and front_face(name) not in faces]
+        actual = sorted(name for name in names if front_face(name) in gc_names)
         field = deck.get("gameChangers")
         if field != len(actual):
             problems.append(
