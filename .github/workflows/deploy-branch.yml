@@ -1,21 +1,31 @@
 name: deploy-branch
 
 # Vercel builds the `deploy` branch as production (DEC-1066). This workflow
-# fast-forwards `deploy` to a commit on `main` only after web-ci (lint,
-# typecheck, unit and e2e) passed on that commit's push run (owner-approved
-# 2026-11-30). A commit whose run fails or is cancelled does not deploy; the
-# next passing run deploys everything up to its own commit. A commit that
-# changes only notes under agents/ starts no web-ci run, so it costs no
-# production deployment. A commit that changes only web-ci.yml does start a
-# run, so it costs one (accepted: rare).
+# fast-forwards `deploy` to a commit on `main`: automatically, only after
+# web-ci (lint, typecheck, unit and e2e) passed on that commit's push run; by
+# hand, only to a commit with the same build inputs as the newest such commit
+# (both owner-approved 2026-11-30). A commit whose run fails or is cancelled
+# does not deploy automatically; the next passing run deploys everything up to
+# its own commit. A commit that changes only notes under agents/ starts no
+# web-ci run, so it costs no production deployment. A commit that changes only
+# web-ci.yml does start a run, so it costs one (accepted: rare).
 #
 # Build inputs: vercel.json's installCommand and buildCommand read web/ and
 # copy data/. web-ci.yml's push paths must cover them and vercel.json, since
-# only a web-ci run can start this workflow on its own.
+# only a web-ci run can start this workflow on its own. This assumes web/,
+# data/ and vercel.json are the only build inputs at the repository root
+# (there is no api/, root package.json, .vercelignore or vercel.ts today); if
+# one is added, web-ci.yml's paths and the hand-run check below both need it.
 #
-# workflow_dispatch is the owner's manual override, and it bypasses the gate:
-# it moves `deploy` to `main`'s head without waiting for web-ci or reading
-# its result.
+# A run started by hand (workflow_dispatch, from `main`) checks web-ci itself:
+# it moves `deploy` to `main`'s head at dispatch only when that commit's build
+# inputs (web/, data/, vercel.json) are the same git objects as those of the
+# newest commit whose web-ci push run on `main` succeeded, and refuses
+# otherwise. A notes commit on top of that commit passes, which keeps the
+# rate-limit recovery (a notes commit, then a run by hand). The input
+# skip_web_ci_check, off by default, skips that check, and the run says so in
+# its log and summary. Leaving it to the owner is a rule of use, not something
+# GitHub enforces: anyone who can start this workflow can set it.
 #
 # Never delete the `deploy` branch: production follows it.
 
@@ -27,6 +37,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      skip_web_ci_check:
+        description: "Owner's override: move deploy to main's head without checking web-ci"
+        type: boolean
+        default: false
 
 # No token permissions by default; the job that writes `deploy` asks for its own.
 permissions: {}
@@ -47,8 +62,8 @@ jobs:
     # succeeded. A pull request run has event pull_request, from a fork or not,
     # even when its branch is called main; a failed, cancelled, timed-out or
     # skipped run has another conclusion. From workflow_dispatch, only a run
-    # started on `main` (the override), so a manual run from another branch
-    # cannot publish that branch.
+    # started on `main`, so a manual run from another branch cannot publish
+    # that branch; the step below then checks web-ci for it.
     if: >-
       (github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main') ||
@@ -60,28 +75,95 @@ jobs:
       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # A job's permissions replace the workflow's: write `deploy`, read the
+    # web-ci runs that a run by hand checks.
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Fast-forward deploy to the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          # workflow_dispatch: `main`'s head. workflow_run: the commit web-ci
-          # tested, never github.sha, which is `main`'s head when this run
-          # starts and may be a commit that run did not test.
+          EVENT: ${{ github.event_name }}
+          # workflow_dispatch: `main`'s head when the run was dispatched
+          # (github.sha is fixed then; with `queue: max` the job can start
+          # later). That is the commit the check below reads and the one
+          # `deploy` moves to.
+          # workflow_run: the commit web-ci tested, never github.sha, which is
+          # `main`'s head when this run starts and may be a commit that run
+          # did not test.
           SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+          # "true" only on a run by hand with the owner's override on.
+          SKIP_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_web_ci_check }}
         run: |
           set -euo pipefail
+          refuse() {
+            echo "::error::$1 deploy did not move."
+            printf '### deploy did not move\n\n%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          # The override is recorded before any API call, so a run that stops
+          # early still shows that it was chosen.
+          if [ "$SKIP_CHECK" = true ]; then
+            msg="skip_web_ci_check is on, the owner override: the web-ci check is skipped, and deploy can move to $SHA untested."
+            echo "::warning::$msg"
+            printf '### web-ci check skipped\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           # Refuse a commit that `main` no longer holds: a rewrite of `main`
           # after the push can drop the commit that run tested.
           on_main=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status)
           case "$on_main" in
             identical|ahead) ;;
-            *)
-              echo "::error::main does not contain $SHA ($on_main). deploy did not move."
-              exit 1 ;;
+            *) refuse "main does not contain $SHA ($on_main)." ;;
           esac
+
+          # The build inputs of commit $1: the root tree's entries web and data
+          # (trees) and vercel.json (blob), as one line of path, mode and git
+          # object id. Git ids name contents, so equal lines mean equal files,
+          # however many there are; nothing is listed file by file. Fails on a
+          # listing that GitHub does not mark complete (truncated is not
+          # exactly false), on one where web, data and vercel.json are not all
+          # at the root, and on an entry whose object id is not a string of 40
+          # hex characters or whose mode is not a non-empty string.
+          build_inputs() {
+            local tree
+            tree=$(gh api "repos/$REPO/git/commits/$1" --jq .tree.sha) || return 1
+            gh api "repos/$REPO/git/trees/$tree" | jq -er '
+              if .truncated != false then error("the root tree listing is truncated or not marked complete") else . end
+              | [.tree[] | select(.path == "web" or .path == "data" or .path == "vercel.json")]
+              | if (map(.path + " " + .type) | sort) != ["data tree", "vercel.json blob", "web tree"]
+                then error("web, data and vercel.json are not all at the root")
+                elif all(.[]; (.sha | type == "string" and length == 40 and test("\\A[0-9a-f]{40}\\z"))
+                              and (.mode | type == "string" and length > 0)) | not
+                then error("an entry has no object id or no mode")
+                else map("\(.path) \(.mode) \(.sha)") | sort | join(" ") end'
+          }
+
+          if [ "$EVENT" = workflow_dispatch ] && [ "$SKIP_CHECK" != true ]; then
+            # The newest successful web-ci push run on `main`, chosen as the
+            # automatic path chooses: this file path, event push, branch main,
+            # this repository, conclusion success. Only this lookup accepts an
+            # @ref suffix on the path (GitHub may add one); the automatic
+            # path's `if:` compares the path exactly.
+            tested_run=$(gh api "repos/$REPO/actions/workflows/web-ci.yml/runs?event=push&branch=main&status=success&exclude_pull_requests=true&per_page=50" \
+              | jq -r --arg repo "$REPO" '
+                [.workflow_runs[] | select((.path // "" | split("@")[0]) == ".github/workflows/web-ci.yml"
+                  and .event == "push" and .head_branch == "main"
+                  and .head_repository.full_name == $repo and .conclusion == "success")]
+                | first // empty | "\(.head_sha) \(.html_url)"') \
+              || refuse "Could not list the web-ci runs."
+            [ -n "$tested_run" ] || refuse "No successful web-ci push run on main was found."
+            read -r tested tested_url <<< "$tested_run"
+            want=$(build_inputs "$tested") || refuse "Could not read the build inputs of $tested."
+            have=$(build_inputs "$SHA") || refuse "Could not read the build inputs of $SHA."
+            if [ "$have" != "$want" ]; then
+              refuse "The build inputs (web/, data/, vercel.json) of $SHA differ from those of $tested, the newest commit whose web-ci push run on main succeeded ($tested_url). Wait for web-ci on main, or the owner decides."
+            fi
+            echo "The build inputs of $SHA are those of $tested, which web-ci passed ($tested_url)."
+          fi
+
           current=$(gh api "repos/$REPO/git/matching-refs/heads/deploy" \
             --jq '.[] | select(.ref == "refs/heads/deploy") | .object.sha')
           if [ -z "$current" ]; then
@@ -101,7 +183,5 @@ jobs:
               gh api -X PATCH "repos/$REPO/git/refs/heads/deploy" \
                 -f sha="$SHA" -F force=false --silent
               echo "Moved deploy from $current to $SHA." ;;
-            *)
-              echo "::error::deploy ($current) and $SHA have diverged ($status). deploy did not move."
-              exit 1 ;;
+            *) refuse "deploy ($current) and $SHA have diverged ($status)." ;;
           esac
