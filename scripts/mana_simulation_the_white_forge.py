@@ -65,8 +65,8 @@ def parse_mana_cost(mana_cost: str) -> dict:
 ROCK_DEFS = {
     "Sol Ring":           {"cmc": 1, "C": 2, "burst": False},
     "Arcane Signet":      {"cmc": 2, "W": 1, "burst": False},
-    "The Mind Stone":     {"cmc": 2, "W": 1, "burst": False},
-    "White Auracite":     {"cmc": 4, "W": 1, "burst": False},  # DEC-367 add: {T}: add {W}
+    "The Mind Stone":     {"cmc": 2, "W": 1, "burst": False, "W_pips": 1},  # {1}{W}
+    "White Auracite":     {"cmc": 4, "W": 1, "burst": False, "W_pips": 2},  # DEC-367 add: {2}{W}{W}; {T}: add {W}
 }
 
 
@@ -402,26 +402,25 @@ class GameState:
         rock_priority = [
             "Sol Ring",         # CMC 1, +2C
             "Arcane Signet",    # CMC 2, +1W
-            "Mind Stone",       # CMC 2, +1C
             "The Mind Stone",   # CMC 2, +1W
-            "Pearl Medallion",  # CMC 2, cost reducer
-            "Basalt Monolith",  # CMC 3, +3C
+            "White Auracite",   # CMC 4, +1W
         ]
 
         for rock_name in rock_priority:
             if rock_name not in self.hand:
                 continue
             rdef = ROCK_DEFS[rock_name]
-            rock_pips = {"generic": rdef["cmc"], "W": 0}
+            w_pips = rdef.get("W_pips", 0)
+            rock_pips = {"generic": rdef["cmc"] - w_pips, "W": w_pips}
             if pool.can_cast(rock_pips):
                 self.hand.remove(rock_name)
                 self.battlefield_rocks.append(rock_name)
                 pool = pool.after_spending(rock_pips)
                 if rdef["burst"]:
                     self.burst_rocks_active[rock_name] = True
-                    pool = self.compute_mana_pool()
-                else:
-                    pool = self.compute_mana_pool()
+                # The rock's own mana joins what is left; what was spent stays spent.
+                pool.W += rdef.get("W", 0)
+                pool.C += rdef.get("C", 0)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,

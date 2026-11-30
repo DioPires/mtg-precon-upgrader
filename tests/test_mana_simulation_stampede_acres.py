@@ -35,9 +35,11 @@ def state(hand, lands=(), rocks=(), library=(FILLER,) * 5):
 class RockCastTests(unittest.TestCase):
     def test_every_rock_the_deck_runs_is_cast(self):
         # Forest and Plains, no land drop. Each rock of the rock table that the
-        # deck lists, alone in the hand, is paid and put onto the battlefield,
-        # and the turn's mana is the two lands plus what the rock adds:
-        # Sol Ring ({1}, adds {C}{C}) 4, Arcane Signet ({2}, adds one) 3.
+        # deck lists, alone in the hand, is paid and put onto the battlefield.
+        # The module records the turn's mana as everything the board makes,
+        # the lands that paid for the rock included (its convention, not the
+        # card text): the two lands plus the rock's mana, Sol Ring ({1}, adds
+        # {C}{C}) 4, Arcane Signet ({2}, adds one) 3.
         deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
         self.assertEqual(deck_rocks, ["Arcane Signet", "Sol Ring"])
         for rock, mana in (("Arcane Signet", 3), ("Sol Ring", 4)):

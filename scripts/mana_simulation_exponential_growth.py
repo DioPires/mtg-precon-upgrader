@@ -50,10 +50,7 @@ def parse_mana_cost(mana_cost: str) -> dict:
 
 
 # --- Rock definitions ---
-# Sol Ring (colorless), Simic Signet (UG flexible). Elementalist's Palette and
-# Brass Infiniscope are 4-mana payoff artifacts: model as colorless ramp once
-# in play (Palette: {C} + scaling X access; Infiniscope: {C}{C} tap). Treat both
-# as flexible-C rocks for mana-pool purposes; their X-payoff text isn't simulated.
+# Sol Ring (colorless), Arcane Signet and Simic Signet (UG flexible).
 
 ROCK_DEFS = {
     "Sol Ring":       {"cmc": 1, "U": 0, "G": 0, "C": 2, "burst": False},
@@ -62,10 +59,7 @@ ROCK_DEFS = {
 }
 
 # --- Mana dork definitions ---
-# 1-mana dorks: Birds (any color → flexible UG), Fyndhorn Elves ({G}).
-# Troyan, Gutsy Explorer is {2}{G}{U}: legendary creature that taps for {X}{X} of
-# any color in CI but only when an X-spell is being cast — too situational to
-# model as standing mana. Skip from DORK_DEFS (treated as filler spell).
+# 1-mana dorks: Birds (any color → flexible UG), Llanowar Elves ({G}).
 
 DORK_DEFS = {
     "Birds of Paradise": {"cmc": 1, "U": 1, "G": 1, "C": 0, "flexible": True},
@@ -74,13 +68,16 @@ DORK_DEFS = {
 }
 
 # --- Creature ramp definitions ---
-# Three Visits / Nature's Lore: {1}{G} sorceries that put a Forest onto the
-# battlefield untapped. Modeled as instant-land-fetch with a {1}{G} cost gate.
+# Three Visits / Nature's Lore: {1}{G} sorceries that search for a Forest card
+# and put it onto the battlefield (it enters as its own text says). The module
+# finds only a basic Forest, which enters untapped, behind a {1}{G} cost gate.
+# Kodama's Reach: one basic onto the battlefield tapped, the other to the hand.
 
 CREATURE_RAMP = {
     "Three Visits":  {"cmc": 2, "pips": {"generic": 1, "U": 0, "G": 1}, "fetch": "forest", "tapped": False},
     "Nature's Lore": {"cmc": 2, "pips": {"generic": 1, "U": 0, "G": 1}, "fetch": "forest", "tapped": False},
-    "Kodama's Reach":{"cmc": 3, "pips": {"generic": 2, "U": 0, "G": 1}, "fetch": "forest", "tapped": True},
+    "Kodama's Reach":{"cmc": 3, "pips": {"generic": 2, "U": 0, "G": 1}, "fetch": "basic", "tapped": True,
+                      "to_hand": True},
 }
 
 
@@ -348,6 +345,8 @@ class GameState:
         self.battlefield_rocks: list[str] = []
         self.battlefield_dorks: list[str] = []
         self.dorks_active: list[str] = []
+        # Index of this turn's land drop in battlefield_lands (None: no land played).
+        self.land_drop_idx: int | None = None
         self.metadata = metadata
         self.land_set = land_set
         self.mana_per_turn: list[ManaPool] = []
@@ -473,6 +472,7 @@ class GameState:
 
         self.tapped_lands.clear()
         self.dorks_active = list(self.battlefield_dorks)
+        self.land_drop_idx = None
 
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
         hand_lands.sort(reverse=True)
@@ -488,6 +488,10 @@ class GameState:
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            # Either path uses the land drop: the land played, or the basic the
+            # fetch found. A fetch that finds none leaves the index of the last
+            # land already out (-1 if none), which did not enter this turn.
+            self.land_drop_idx = len(self.battlefield_lands) - 1
 
         pool = self.compute_mana_pool()
         self._try_cast_ramp(pool)
@@ -498,12 +502,12 @@ class GameState:
         priority_order = [
             ("rock", "Sol Ring"),
             ("dork", "Birds of Paradise"),
-            ("dork", "Fyndhorn Elves"),
+            ("dork", "Llanowar Elves"),
+            ("rock", "Arcane Signet"),
             ("rock", "Simic Signet"),
             ("creature_ramp", "Three Visits"),
             ("creature_ramp", "Nature's Lore"),
-            ("rock", "Brass Infiniscope"),
-            ("rock", "Elementalist's Palette"),
+            ("creature_ramp", "Kodama's Reach"),
         ]
 
         for ramp_type, name in priority_order:
@@ -512,7 +516,12 @@ class GameState:
 
             if ramp_type == "rock":
                 rdef = ROCK_DEFS[name]
-                pips = parse_mana_cost(self.metadata.get(name, {}).get("mana_cost", ""))
+                # A rock whose card data gives no cost stops the run rather
+                # than being read as free.
+                mana_cost = (self.metadata.get(name, {}).get("mana_cost") or "").strip()
+                if not mana_cost:
+                    raise ValueError(f"{name}: no mana cost in the card data")
+                pips = parse_mana_cost(mana_cost)
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
@@ -538,7 +547,30 @@ class GameState:
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
+                    found = len(self.battlefield_lands)
                     self._fetch_basic_land(cramp["fetch"], cramp["tapped"])
+                    if not cramp["tapped"] and len(self.battlefield_lands) > found:
+                        # Nature's Lore / Three Visits: the untapped land found
+                        # adds its mana for the next card this turn.
+                        u, g, c, f = compute_land_mana(self.battlefield_lands[found])
+                        pool.U += u
+                        pool.G += g
+                        pool.C += c
+                        pool.flexible += f
+                    if cramp.get("to_hand") and self.land_drop_idx is None:
+                        # Kodama's Reach, no land played this turn: the basic it puts
+                        # into the hand is the land drop (untapped, colour rule above).
+                        before = len(self.battlefield_lands)
+                        self._fetch_basic_land("basic", False)
+                        if len(self.battlefield_lands) > before:
+                            self.land_drop_idx = before
+                    elif cramp.get("to_hand"):
+                        # Kodama's Reach after the land drop: the second basic goes
+                        # to the hand (the first one in library order).
+                        extra = next((c for c in self.library if c in BASIC_FORESTS | BASIC_ISLANDS), None)
+                        if extra is not None:
+                            self.library.remove(extra)
+                            self.hand.append(extra)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -704,9 +736,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn(t)
-            lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]
             total = pool.total
@@ -734,10 +764,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The turn's land drop entered tapped (a land a search put onto
+            # the battlefield is not the land drop).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)

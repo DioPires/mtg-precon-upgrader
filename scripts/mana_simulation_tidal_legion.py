@@ -410,7 +410,7 @@ class GameState:
     def _try_cast_ramp(self, pool: ManaPool):
         """Cast mana rocks from hand in priority order (cheap first)."""
         rock_priority = ["Sol Ring", "Arcane Signet", "Thought Vessel",
-                         "Everflowing Chalice", "Worn Powerstone", "Basalt Monolith"]
+                         "Commander's Sphere", "Patchwork Banner"]
         for rock_name in rock_priority:
             if rock_name not in self.hand:
                 continue
@@ -420,7 +420,9 @@ class GameState:
                 self.hand.remove(rock_name)
                 self.battlefield_rocks.append(rock_name)
                 pool = pool.after_spending(rock_pips)
-                pool = self.compute_mana_pool()
+                # The rock's own mana joins what is left; what was spent stays spent.
+                pool.U += rdef.get("U", 0)
+                pool.C += rdef.get("C", 0)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,
