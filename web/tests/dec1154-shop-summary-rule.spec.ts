@@ -6,8 +6,10 @@
 
 import { expect, test, type Page } from './support/test';
 
-// The index has had no brewing deck since 2026-11-27, so the case marks its
-// last deck brewing, as dec1021-selector-pill.spec.ts does: the app reads a
+// The case cannot rely on the index holding a brewing deck (it held none for
+// part of 2026-11-27), so it marks its last deck brewing, as
+// dec1021-selector-pill.spec.ts does (a no-op when that deck is already
+// brewing, as perpetual-bloom is since 2026-11-27): the app reads a
 // deck's status from its deck.json. "Include brewing" then shows, and the
 // case clicks it (includeBrewing). Returns the marked deck's name.
 async function markLastDeckBrewing(page: Page): Promise<string> {

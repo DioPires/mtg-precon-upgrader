@@ -40,6 +40,7 @@ import mana_simulation_stampede_acres as sim_stampede_acres
 import mana_simulation_tidal_legion as sim_tidal_legion
 import mana_simulation_broodfire_hatchery as sim_broodfire_hatchery
 import mana_simulation_anvil_chorus as sim_anvil_chorus
+import mana_simulation_perpetual_bloom as sim_perpetual_bloom
 import gate_tags_lib
 
 PROJECT_ROOT = SCRIPTS_DIR.parent
@@ -477,6 +478,66 @@ KEY_COMBOS = {
                            "2034-2557-3209); a drain payoff, or Exsanguinate or Torment of "
                            "Hailfire with {B}{B} from outside the loop, kills.",
         }
+    ],
+    # perpetual-bloom: the three included-combo families of the 2026-11-27 build
+    # (deck sources, Commander Spellbook find-my-combos). Kwia Vigorbloom is the
+    # commander: she fills her slot from the command zone, and the Emiel loop
+    # needs her on the battlefield, so that line is requiresCommander.
+    "perpetual-bloom": [
+        {
+            "name": "Heliod Ballista",
+            "pieces": ["Heliod, Sun-Crowned", "Walking Ballista"],
+            "requiresCommander": False,
+            "description": "Heliod's {1}{W} gives Walking Ballista lifelink; each counter it "
+                           "removes deals 1 damage and gains 1 life, and Heliod's trigger puts a "
+                           "counter back: unbounded damage (Spellbook 1274-3693). Ballista needs "
+                           "two counters to start.",
+        },
+        {
+            "name": "Emiel Kwia Blink",
+            "slots": [
+                ["Kwia Vigorbloom"],
+                ["Emiel the Blessed"],
+                # Each gains life as Kwia enters under our control, so it
+                # completes the loop alone (Spellbook 360-4499-8160 and the
+                # seven sibling records). Added without cast priority (owner
+                # decision 27, 6b), as the deck's own Emiel line names them
+                # only in a choice list.
+                {
+                    "members": [
+                        "Soul Warden", "Soul's Attendant", "Essence Warden", "Auriok Champion",
+                        "Prosperous Innkeeper", "Haliya, Guided by Light", "Guide of Souls",
+                        "Case of the Uneaten Feast",
+                    ],
+                    "noPriority": True,
+                },
+                # The one outlet that ends the game alone; Walking Ballista
+                # needs Heliod or Archangel of Thune beside it, so it is no
+                # member here.
+                ["Aetherflux Reservoir"],
+            ],
+            "requiresCommander": True,
+            "description": "Emiel's {3} blinks Kwia; she returns as a new object, a card that "
+                           "gains life as she enters makes a Lotus, and the Lotus pays the next "
+                           "blink: unbounded life and enter triggers (Spellbook 360-4499-8160 and "
+                           "siblings). Aetherflux Reservoir turns the life into 50 damage at a "
+                           "time. Needs {3} to start.",
+        },
+        {
+            "name": "Archangel Ballista Lifelink",
+            "slots": [
+                ["Archangel of Thune"],
+                ["Walking Ballista"],
+                # Each gives Ballista lifelink alone: Heliod's {1}{W},
+                # Bloombrute's {4}{G}{W}, Akroma's Will's second mode.
+                ["Heliod, Sun-Crowned", "Bloombrute", "Akroma's Will"],
+            ],
+            "requiresCommander": False,
+            "description": "With lifelink on Walking Ballista, each counter it removes deals 1 "
+                           "damage and gains 1 life, and Archangel of Thune puts a counter on each "
+                           "creature we control: unbounded damage (Spellbook 2919-3693). Heliod, "
+                           "Bloombrute or Akroma's Will gives the lifelink.",
+        },
     ],
     # DEC-370 note: exponential-growth was audited and deliberately has NO entry —
     # Commander Spellbook finds zero included combos (Simic Ascendancy is a
@@ -1654,6 +1715,7 @@ OTHER_GRANT_SUBJECTS = (
     r"other [\w ]+ you control have",
     r"creature tokens you control have", r"treasures you control have",
     r"lands you control have", r".*\btarget land gains", r".*\btokens? with",
+    r".*\btoken named [\w' ]+ with",  # Kwia Vigorbloom's Lotus
     r".*\. it has", r".*\bbecomes a treasure artifact with",
     r"enchanted permanent is a colorless land with",
 )
@@ -1726,6 +1788,10 @@ def mana_condition(text: str):
         return ("anyType", frozenset(t.capitalize() for t in types.groups() if t))
     if lower == "you control an artifact":
         return ("atLeast", "Artifact", 1)
+    if re.fullmatch(r"(?:this land entered this turn or if )?you control a basic land", lower):
+        # Gathering Place: the goldfish does not track when a land entered,
+        # so only the basic-land branch is read (a floor on the turn it enters).
+        return ("atLeast", "Basic", 1)
     count = re.fullmatch(r"you control (\w+) or more (artifacts|lands)", lower)
     if count and count.group(1) in COUNT_WORDS:
         return ("atLeast", count.group(2)[:-1].capitalize(), COUNT_WORDS[count.group(1)])
@@ -1945,8 +2011,10 @@ LAND_TYPE_CHANGE = (r"\b(?:each land|lands you control|all lands|nonbasic lands|
 
 
 def mana_trigger(line: str):
-    """A triggered "add" ability the goldfish evaluates (M2): an on-cast term
-    or a board term; None for a named floor (TRIGGER_FLOORS); "unread" for any
+    """A triggered "add" ability the goldfish evaluates (M2): an on-cast term,
+    a board term, lasting mana ("lasting": a first-main-phase trigger, at its
+    floor) or an Aura's extra mana ("enchantedLand": the land type it
+    enchants); None for a named floor (TRIGGER_FLOORS); "unread" for any
     other trigger (a landfall "add" included)."""
     lower = line.lower()
     cast = re.match(r"whenever you cast a spell, add \{([wubrgc])\}\.", lower)
@@ -1958,6 +2026,18 @@ def mana_trigger(line: str):
         source = {"swamp": "swampsTapped", "creature": "creatureSources",
                   "permanent": "colorlessSources"}[tapped.group(1)]
         return ("extra", source, frozenset({tapped.group(3).upper()}), 0)
+    counters = re.fullmatch(r"at the beginning of your first main phase, put a \+1/\+1 counter on [^,]+, "
+                            r"then add an amount of \{([wubrgc])\} equal to the number of counters on "
+                            r"(?:her|him|it)\.", lower)
+    if counters:
+        # Jadzia Dax, Living Legacy: what the card alone guarantees (M5), one
+        # mana a turn; the counters that make it more are not tracked.
+        return ("lasting", frozenset({counters.group(1).upper()}))
+    enchanted = re.fullmatch(r"whenever enchanted (plains|island|swamp|mountain|forest) is tapped for mana, "
+                             r"its controller adds an additional one mana of the chosen color\.", lower)
+    if enchanted:
+        # Utopia Sprawl: card_mana_model gates it on that land type.
+        return ("enchantedLand", enchanted.group(1).capitalize())
     if any(re.fullmatch(pattern, lower) for pattern in TRIGGER_FLOORS):
         return None
     return "unread"
@@ -2155,7 +2235,7 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
              "manaTurns": None, "imprint": None, "landEntry": None, "landEntryCost": None,
              "landFaces": None, "landFetch": None, "landCrack": None, "landTypes": frozenset(),
              "eachLandIs": None, "landGrant": None, "landOutputs": [], "entersTapped": False,
-             "verdicts": []}
+             "enchantsLandType": None, "verdicts": []}
     if not is_land and not ({"Artifact", "Creature", "Enchantment", "Planeswalker"} & words):
         return model  # an instant or sorcery: not a permanent's mana (floor)
     try:
@@ -2187,6 +2267,9 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
                 model["verdicts"].append((quoted, "grant floor"))
     lines = own_ability_lines(text, words)
     lasting, once = [], []
+    # Mana from a first-main-phase trigger (mana_trigger "lasting"): beside
+    # the one ability M4 picks, not one of its alternatives.
+    trigger_lasting = []
     costed = False
     level = False
     for line in lines:
@@ -2212,6 +2295,19 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             elif term[0] == "onCast":
                 model["manaOnCast"].append(term[1])
                 model["verdicts"].append((line, "on cast"))
+            elif term[0] == "lasting":
+                trigger_lasting.append(term[1])
+                model["verdicts"].append((line, "counter floor"))
+            elif term[0] == "enchantedLand":
+                # One mana of a commander colour (chosen as it enters) while a
+                # land of the enchanted type is out: the goldfish does not
+                # track what an Aura enchants, nor whether that land is tapped.
+                # A mana source (is_mana_source), not cast with no such land
+                # out (simulate_goldfish_game).
+                model["manaBoard"].append(("gate", ("anyType", frozenset({term[1]})),
+                                           (frozenset(commander_colors),)))
+                model["enchantsLandType"] = term[1]
+                model["verdicts"].append((line, "gated"))
             else:
                 if "earthbend" in stripped.lower():
                     term = term[:3] + (1,)  # its earthbent land is a creature tapped for mana
@@ -2439,6 +2535,9 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
         rearm = re.search(r"^(\{\d+\}): Untap this \w+\.$", stripped, re.M)
         if rearm:
             model["onceRearm"] = parse_generic_mana_cost(rearm.group(1))
+    # A first-main-phase trigger's mana comes beside the ability M4 picked
+    # (it is no tap ability, and it untaps nothing).
+    model["manaAtoms"] = list(model["manaAtoms"]) + trigger_lasting
     if once:
         model["manaOnce"] = max(once, key=len)
     if (not is_land and gives_up_land(stripped)
@@ -2472,7 +2571,10 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
         costs = [line.partition(":")[0] for line in lines
                  if ":" in line and re.search(MANA_WORDS, line, re.I)]
         sick = "Creature" in words and (any("{T}" in cost for cost in costs) or not costs)
-        model["manaSourceDelay"] = 1 if (sick or costed or model["entersTapped"]) else 0
+        # Mana only from a first-main-phase trigger: the turn it is cast that
+        # phase has begun, so its mana comes from the next turn, whatever it is.
+        trigger_only = bool(trigger_lasting) and not lasting and not once
+        model["manaSourceDelay"] = 1 if (sick or costed or model["entersTapped"] or trigger_only) else 0
     return model
 
 
@@ -2481,10 +2583,13 @@ def is_mana_source(profile: dict) -> bool:
     puts a land onto the battlefield, or a permanent with a land-fetching
     ability the goldfish activates (M7, M8): the cast order's ramp tier, the
     mulligan's cheap ramp, the ramp count and the DEC-944 hold exemption.
-    A permanent whose mana an imprint sets (Chrome Mox) is one too. One-shot
-    sources and cards with no credited mana are not."""
+    A permanent whose mana an imprint sets (Chrome Mox) is one too, and so is
+    a mana Aura on a land type (Utopia Sprawl, ``enchantsLandType``: mana
+    every turn once it is cast, which needs that land out). One-shot sources
+    and cards with no credited mana are not."""
     return (bool(profile["manaAtoms"]) or bool(profile["landRamp"] and profile["landRamp"]["count"])
-            or bool(profile["landFetch"]) or bool(profile["imprint"]))
+            or bool(profile["landFetch"]) or bool(profile["imprint"])
+            or bool(profile.get("enchantsLandType")))
 
 
 def parse_land_ramp_profile(meta: dict, name: str = "") -> dict | str | None:
@@ -2970,7 +3075,7 @@ def build_goldfish_profile(name: str, meta: dict, category_names: set[str], prim
             "manaAtoms", "manaOnce", "onceLeaves", "onceRearm", "manaBoard", "manaOnCast",
             "manaSourceDelay", "manaTapsSelf", "manaOneColour", "manaTurns", "imprint",
             "landEntry", "landEntryCost", "landFaces", "landFetch", "landCrack", "landTypes",
-            "eachLandIs", "landGrant", "landOutputs", "entersTapped")},
+            "eachLandIs", "landGrant", "landOutputs", "entersTapped", "enchantsLandType")},
         # An activated ability of its own with {T} in its cost (Isochron
         # Scepter): a line that names it needs it untapped (urzaKeep).
         "tapAbility": any("{T}" in line.partition(":")[0]
@@ -3788,10 +3893,14 @@ def combo_deliveries(line: dict, profiles: dict, tutor_meta: dict, recursion_met
     return deliveries
 
 
-def assembly_fetches(line: dict, profiles: dict, tutor_meta: dict) -> list[list[dict]]:
+def assembly_fetches(line: dict, profiles: dict, tutor_meta: dict,
+                     min_x_pieces: frozenset = frozenset()) -> list[list[dict]]:
     """For each slot of an assembly line, every (tutor, member) fetch: a
     tutor that supplies a piece this turn and whose tags allow the member
-    (onto the battlefield: a permanent member), as dicts: ``card``, ``use``,
+    (onto the battlefield: a permanent member that is not in ``min_x_pieces``,
+    the pieces every combo line of the deck naming them prices at a minimum
+    X: it would enter with X = 0, where combo_deliveries refuses a minX
+    piece line by line), as dicts: ``card``, ``use``,
     ``member``, ``cost`` (the tutor's use and the X paid; assembly never pays
     for the piece; Beseech the Mirror by its route to the hand), ``kinds``.
     A commander slot fills itself and fetches nothing."""
@@ -3803,13 +3912,27 @@ def assembly_fetches(line: dict, profiles: dict, tutor_meta: dict) -> list[list[
             for card, use in tutor_meta.items():
                 if not use["credits"] or not substitute_allows(use, profile):
                     continue
-                if use["mode"] == "to_battlefield" and not is_front_permanent(profile):
+                if use["mode"] == "to_battlefield" and (not is_front_permanent(profile)
+                                                        or member in min_x_pieces):
                     continue
                 options.append({"card": card, "use": use, "member": member,
                                 "cost": combine_mana_costs([use["useCost"], x_paid(use, profile)]),
                                 "kinds": (use["extra"],) if use["extra"] else ()})
         fetches.append(options)
     return fetches
+
+
+def x_members_refused(line: dict, profiles: dict, tutor_meta: dict,
+                      min_x_pieces: frozenset = frozenset()) -> list[str]:
+    """The members every combo line of the deck naming them prices at a
+    minimum X (``min_x_pieces``) that a tutor putting cards onto the battlefield would
+    fill a slot of ``line`` with if assembly_fetches did not refuse them
+    (they would enter with X = 0): named in the deck's assembly methodology
+    (combo_assembly_from_goldfish)."""
+    return sorted({member for slot in line["slots"] if not slot["isCommander"] for member in slot["members"]
+                   if member in min_x_pieces and is_front_permanent(profiles[member])
+                   and any(use["credits"] and use["mode"] == "to_battlefield"
+                           and substitute_allows(use, profiles[member]) for use in tutor_meta.values())})
 
 
 def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
@@ -3850,8 +3973,19 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         tutor_meta, recursion_meta = {}, {}
     for line in combo_lines:
         line["deliveries"] = combo_deliveries(line, profiles, tutor_meta, recursion_meta, commander_name)
+    # Assembly's minX pieces: those that every combo line of the deck naming
+    # them prices at a minimum X. A tutor that puts cards onto the battlefield
+    # fills no slot with one (assembly_fetches); a piece some line naming it
+    # works with at X = 0 (no minX there) is filled as any other. The combo
+    # gate applies its minX rule per line instead (combo_deliveries).
+    min_x_by_piece = {}
+    for line in combo_lines:
+        for piece in line["pieces"]:
+            min_x_by_piece.setdefault(piece, []).append(piece in line["minX"])
+    min_x_pieces = frozenset(piece for piece, priced in min_x_by_piece.items() if all(priced))
     for line in assembly_lines:
-        line["fetches"] = assembly_fetches(line, profiles, tutor_meta)
+        line["fetches"] = assembly_fetches(line, profiles, tutor_meta, min_x_pieces)
+        line["xRefused"] = x_members_refused(line, profiles, tutor_meta, min_x_pieces)
     # DEC-944 — every card the deck's two gates name: combo-gate pieces
     # (winConditions[] kind:'combo') plus KEY_COMBOS assembly slot members.
     # These are cast ahead of filler and are never held back by either hold
@@ -5250,6 +5384,18 @@ def spell_qualifies_for_cascade(profile: dict, cascade: dict) -> bool:
     return True
 
 
+def aura_land_out(profile: dict, permanents: list[dict], profiles: dict) -> bool:
+    """Whether a mana Aura on a land type (Utopia Sprawl, ``enchantsLandType``)
+    has a land of that type to enchant on the battlefield (a type every land
+    is given counts); True for any other card. Neither the cast loop nor a
+    cascade puts one out without such a land."""
+    land_type = profile.get("enchantsLandType")
+    if not land_type:
+        return True
+    granted = {profiles[p["name"]]["eachLandIs"] for p in permanents if p["kind"] == "land"} - {None}
+    return board_condition(("anyType", frozenset({land_type})), permanents, profiles, granted)
+
+
 def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
                              pool: "GoldfishManaPool", library: list[str], hand: list[str],
                              permanents: list[dict], battlefield_lands: list[dict],
@@ -5269,7 +5415,8 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
     in its cost, decision C: a free cast pays X = 0), for a reserved tutor or
     recursion card whose front face is not a permanent, for a card the
     goldfish plays as its land face (it does not cast the spell face) and for
-    a Chrome Mox with no card in hand to imprint (can_imprint_from_hand) —
+    a Chrome Mox with no card in hand to imprint (can_imprint_from_hand), and
+    for a mana Aura with no land of its type out (aura_land_out) —
     those are bottomed instead; a cascaded Mox imprints as a paid one does
     (imprint_on_entry).
     With ``fromHandOnly`` (Zhulodok-style grants) free-casts never re-trigger;
@@ -5294,7 +5441,8 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
         if (hit_profile["isInteraction"] or hit in hand_only or hit_profile["isLand"]
                 or (hit in reserved_pieces and not is_front_permanent(hit_profile))
                 or (imprints and not can_imprint_from_hand(hit, hit_profile, hand, profiles, context,
-                                                           commander_in_play))):
+                                                           commander_in_play))
+                or not aura_land_out(hit_profile, permanents, profiles)):
             library.insert(0, hit)
             continue
         resolve_cast_effects(hit, hit_profile, turn, pool, library, hand, permanents,
@@ -6170,6 +6318,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     continue
                 # Chrome Mox is not cast while nothing can be exiled for it.
                 if not can_imprint_from_hand(name, profile, hand, profiles, context, commander_in_play):
+                    continue
+                # A mana Aura on a land type (Utopia Sprawl) is not cast while
+                # no land of that type is out: it would enchant nothing.
+                if not aura_land_out(profile, permanents, profiles):
                     continue
                 # DEC-393 — hold per_other_creature engine fuel (spells that
                 # target only the commander) until the commander is online;
@@ -7076,7 +7228,8 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
 # ("printed power": a variable amount counted at the card's printed power,
 # its growth not credited).
 MANA_FLOOR_VERDICTS = MANA_FLOORS + ("trigger floor", "needs another resource", "minus loyalty",
-                                     "grant floor", "printed power", "land types set, not applied")
+                                     "grant floor", "printed power", "land types set, not applied",
+                                     "counter floor")
 
 
 def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
@@ -7102,6 +7255,20 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
         ("all of one activation's mana one colour", having(lambda p: p["manaOneColour"])),
         ("colours granted to every land", having(lambda p: p["landGrant"])),
         ("mana as spells are cast", having(lambda p: p["manaOnCast"])),
+        # Jadzia Dax's first-main-phase trigger (mana_trigger "lasting").
+        ("mana from a first-main-phase counter trigger, one mana a turn from the turn after it enters "
+         "(its growth with the counters is not credited), beside any {T} ability",
+         having(lambda p: any(verdict == "counter floor" for _, verdict in p["manaVerdicts"]))),
+        # Gathering Place (mana_condition reads only its basic-land branch).
+        ("lands with coloured mana the turn they enter or with a basic land out, read as coloured only "
+         "while a basic land is out (the turn one enters with none out, it makes {C})",
+         having(lambda p: any(verdict == "gated" and "entered this turn" in line.lower()
+                              for line, verdict in p["manaVerdicts"]))),
+        # Utopia Sprawl (mana_trigger "enchantedLand").
+        ("Auras whose enchanted land makes more mana, read as mana sources: one mana of either commander "
+         "colour (not the one colour chosen as it enters) while a land of the type it enchants is out, "
+         "which land it enchants and whether that land is tapped not tracked, and not cast while none is out",
+         having(lambda p: p["enchantsLandType"])),
         ("mana creatures that tap instead of attacking", having(
             lambda p: (p["manaAtoms"] or any(t[0] != "extra" for t in p["manaBoard"]))
             and p["manaTapsSelf"] and "Creature" in p["typeWords"] and not p["isLand"]
@@ -7811,6 +7978,12 @@ def combo_assembly_from_goldfish(assembly_lines: list[dict],
             combos,
             key=lambda combo: combo["medianAssemblyTurn"] if combo["medianAssemblyTurn"] is not None else 999,
         )["name"]
+    # Per deck (x_members_refused): only a deck whose battlefield tutors could
+    # reach a minX piece gets this clause, so no other deck's text changes.
+    x_refused = sorted({member for line in assembly_lines for member in line.get("xRefused", ())})
+    x_clause = (f"; a piece that every combo line of the deck naming it prices at a minimum X "
+                f"({', '.join(x_refused)}) is not filled that way: it would enter with X = 0, and a board "
+                "that keeps it alive at X = 0 is not read (a floor)" if x_refused else "")
 
     return {
         "combos": combos,
@@ -7824,7 +7997,7 @@ def combo_assembly_from_goldfish(assembly_lines: list[dict],
             "tutor in hand whose tags (combo-check step 1, owner-approved 2026-11-24) allow a "
             "member still in the library: one that puts the card into the hand (Final Parting's "
             "hand half; Beseech the Mirror by its route to the hand) or onto the battlefield (a "
-            "permanent member). Each tutor and each member fills one slot (no card is listed in two "
+            f"permanent member{x_clause}). Each tutor and each member fills one slot (no card is listed in two "
             "slots of a line), every assignment is tried, and the tutors' cost must be payable: "
             "the tutor's use (its cast, plus a separate search cost when it is a permanent; that "
             "cost alone when it is used another way, such as cycling) and X = the member's mana "
@@ -8760,6 +8933,19 @@ def export_anvil_chorus(metadata: dict) -> dict:
     )
 
 
+def export_perpetual_bloom(metadata: dict) -> dict:
+    """Export Perpetual Bloom (Selesnya life gain — Kwia Vigorbloom) simulation."""
+    return _export_colored(
+        sim_module=sim_perpetual_bloom,
+        deck_id="perpetual-bloom",
+        deck_name="Perpetual Bloom",
+        commander_name="Kwia Vigorbloom",
+        commander_cmc=6,
+        colors=["G", "W"],
+        metadata=metadata,
+    )
+
+
 def export_wubg_poison(metadata: dict) -> dict:
     """Export Creeping Corruption (WUBG Atraxa poison/proliferate) simulation."""
     return _export_colored(
@@ -8828,6 +9014,7 @@ DECKS = [
     ("hoard-and-bleed", "Hoard and Bleed", export_hoard_and_bleed),
     ("broodfire-hatchery", "Broodfire Hatchery", export_broodfire_hatchery),
     ("anvil-chorus", "Anvil Chorus", export_anvil_chorus),
+    ("perpetual-bloom", "Perpetual Bloom", export_perpetual_bloom),
 ]
 
 

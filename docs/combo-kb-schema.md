@@ -175,3 +175,16 @@ The check aliases every DFC face, so a decklist line naming either face (e.g.
    corpus-version level.
 3. Rebuild deterministic entries, re-run sampling QA, re-run the coverage gate.
 4. Re-calibrate ranking when the ontology version changes (QE-6, Phase 3).
+
+A full `build_combo_kb.py` run wipes the committed LLM enrichment. To add only
+the cards the coverage gate names, run
+`uv run python scripts/merge_kb_new_cards.py 'FULL CARD NAME' ...`: it inserts
+each card's deterministic entry into its shard, leaves every existing entry as it
+is, and recomputes the `meta.json` counts. Each name is a card's full name or, for
+a two-faced card, its front-face name (`Bloodline Recollector // Ancestral
+Craving` or `Bloodline Recollector`); a back-face name such as `Ancestral
+Craving`, which `check_kb_coverage.py` can print for a two-faced commander, is
+refused and nothing is written. Entries merged this way are extracted from the
+current mirror but carry the KB's existing `corpus_version`, because
+`build_tier_b_index.py` requires a single corpus version across the KB. Then
+rebuild the derivatives (`docs/combo-synergy.md` §6, and `build_tier_b_index.py`).

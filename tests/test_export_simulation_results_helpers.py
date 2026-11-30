@@ -4275,6 +4275,42 @@ class ManaModelRuleTests(unittest.TestCase):
          "with haste that's still a land.)\nWhenever you tap a creature for mana, add an additional "
          "{G}.", ("G",), "2", ("B", "G"),
          {"mana": [], "board": [("extra", "creatureSources", frozenset("G"), 1)]}),
+        # perpetual-bloom (2026-11-27). Gathering Place: only the basic-land
+        # branch is read (the goldfish does not track when a land entered).
+        ("Gathering Place", "Land",
+         "{T}: Add {C}.\n{T}: Add {G} or {W}. Activate only if this land entered this turn or if you "
+         "control a basic land.", (), None, ("G", "W"),
+         {"mana": ["C"], "board": [("gate", ("atLeast", "Basic", 1), (frozenset("GW"),))]}),
+        # Jadzia: the one {G} her first trigger gives with the card alone, from
+        # the turn after she enters; not a {T} ability, so she still attacks.
+        ("Jadzia Dax, Living Legacy", "Legendary Creature — Trill Scientist",
+         "At the beginning of your first main phase, put a +1/+1 counter on Jadzia Dax, then add an "
+         "amount of {G} equal to the number of counters on her.\nTransfer Symbiont — {2}{G}, Discard "
+         "this card: Put two +1/+1 counters on target creature.", ("G",), "0", ("G", "W"),
+         {"mana": ["G"], "board": [], "manaSourceDelay": 1, "manaTapsSelf": False}),
+        # The trigger's mana comes beside a {T} ability (not one of M4's
+        # alternatives); with no other mana, from the next turn whatever the
+        # permanent is (the first main phase of its cast turn has begun).
+        ("Probe Counter Elf", "Creature — Elf Druid",
+         "At the beginning of your first main phase, put a +1/+1 counter on Probe Counter Elf, then add an "
+         "amount of {G} equal to the number of counters on it.\n{T}: Add {W}.", ("G",), "0", ("G", "W"),
+         {"mana": ["G", "W"], "manaSourceDelay": 1, "manaTapsSelf": True}),
+        ("Probe Counter Relic", "Artifact",
+         "At the beginning of your first main phase, put a +1/+1 counter on Probe Counter Relic, then add an "
+         "amount of {C} equal to the number of counters on it.", (), None, ("C",),
+         {"mana": ["C"], "manaSourceDelay": 1, "manaTapsSelf": False}),
+        # Utopia Sprawl: one mana of a commander colour while a Forest is out.
+        ("Utopia Sprawl", "Enchantment — Aura",
+         "Enchant Forest\nAs this Aura enters, choose a color.\nWhenever enchanted Forest is tapped for "
+         "mana, its controller adds an additional one mana of the chosen color.", ("G",), None, ("G", "W"),
+         {"mana": [], "board": [("gate", ("anyType", frozenset({"Forest"})), (frozenset("GW"),))],
+          "manaSourceDelay": 0, "manaTapsSelf": False}),
+        # Kwia's Lotus is a token's ability: a grant floor, nothing credited.
+        ("Kwia Vigorbloom", "Legendary Creature — Elder Sphinx",
+         "Flying, vigilance, lifelink, ward {2}\nWhenever you gain life, create a colorless artifact "
+         "token named Lotus with \"{T}, Sacrifice this token: Add three mana of any one color.\" This "
+         "ability triggers only once each turn.", ("G", "W"), "6", ("G", "W"),
+         {"mana": [], "once": [], "board": [], "manaSourceDelay": None}),
         # M6: lands.
         ("Lotus Field", "Land",
          "Hexproof\nThis land enters tapped.\nWhen this land enters, sacrifice two lands.\n{T}: Add "
@@ -4332,6 +4368,8 @@ class ManaModelRuleTests(unittest.TestCase):
         ("Remove a charge counter from this artifact: Add {C}.", "its own counters"),
         ("Some creatures you control have \"{T}: Add {G}.\"", "a grant subject no rule reads"),
         ("{T}: Add {C}.\n{1}{G}: Level 2\n{T}: Add {G}{G}.", "a level ability"),
+        ("At the beginning of your first main phase, add {G}.", "a phase trigger with no counter"),
+        ("{T}: Add {G} or {W}. Activate only if this land entered this turn.", "a land's entry turn"),
     ]
 
     def test_triggered_mana_is_a_named_floor_or_unread(self):
@@ -4528,7 +4566,9 @@ class ManaModelRuleTests(unittest.TestCase):
     def test_only_lasting_mana_and_land_ramp_are_mana_sources(self):
         cases = {"Sol Ring": True, "Elvish Archdruid": True, "Cultivate": True,
                  "Krark-Clan Ironworks": False, "Mana Vault": False, "Lotus Petal": False,
-                 "Archaeomancer's Map": False, "Mox Amber": False, "Big Score": False}
+                 "Archaeomancer's Map": False, "Mox Amber": False, "Big Score": False,
+                 # A mana Aura on a land type: mana every turn once it is cast.
+                 "Utopia Sprawl": True}
         texts = {name: text for name, _, text, *_ in self.CASES}
         types = {name: type_line for name, type_line, *_ in self.CASES}
         texts.update({"Sol Ring": "{T}: Add {C}{C}.", "Cultivate": CARDS["Cultivate"]["oracle_text"],
@@ -4542,6 +4582,46 @@ class ManaModelRuleTests(unittest.TestCase):
                     name=name, meta=meta, category_names=set(), primary_role=None, commander_colors=["G"],
                     commander_name="Other")
                 self.assertEqual(exporter.is_mana_source(profile), expected)
+
+
+class UtopiaSprawlGoldfishTests(unittest.TestCase):
+    """Utopia Sprawl ("Enchant Forest") in two pinned games
+    (ComboCheckSubstituteTests.pinned_deal): kept seven of three lands, the
+    Aura and three {20} sorceries; every draw a land of the same kind. With
+    Command Tower only ({G} or {W}: it can pay the Aura's {G}, and it is no
+    Forest) it has nothing to enchant and is never cast; with Forests it is
+    cast on turn 1 beside the first Forest. The commander costs {20}."""
+
+    def casts(self, land: str) -> dict:
+        huge = {f"Probe Huge {k}": {"type_line": "Sorcery", "oracle_text": "", "mana_cost": "{20}", "cmc": 20,
+                                    "colors": []} for k in "ABC"}
+        metadata = dict(huge, **{name: FLEET_METADATA[name] for name in (land, "Utopia Sprawl")},
+                        **{"Probe Commander": {"type_line": "Legendary Creature — Human", "oracle_text": "",
+                                               "mana_cost": "{20}", "cmc": 20, "colors": []}})
+        opening = [land] * 3 + ["Utopia Sprawl"] + sorted(huge)
+        library = [land] * 15
+        names = list(dict.fromkeys(opening + library))
+        deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in names]}
+        decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
+        context = exporter.build_goldfish_context(decklist, deck_data, metadata, "Probe Commander", ["G", "W"],
+                                                  "synthetic-sprawl")
+        casts = defaultdict(list)
+        original_resolve = exporter.resolve_cast_effects
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter.random, "shuffle", shuffle), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return casts
+
+    def test_it_is_cast_only_with_a_forest_out(self):
+        self.assertEqual(
+            ([turn for turn, names in sorted(self.casts("Command Tower").items()) if "Utopia Sprawl" in names],
+             [turn for turn, names in sorted(self.casts("Forest").items()) if "Utopia Sprawl" in names]),
+            ([], [1]))
 
 
 class ManaBoardTests(unittest.TestCase):
@@ -4585,6 +4665,20 @@ class ManaBoardTests(unittest.TestCase):
         "Chromatic Lantern": ("Artifact", "Lands you control have \"{T}: Add one mana of any color.\"\n{T}: Add one mana of any color.", ()),
         "Basalt Monolith": ("Artifact", CARDS["Basalt Monolith"]["oracle_text"], ()),
         "Zero Trinket": ("Artifact", "", ()),
+        # perpetual-bloom (2026-11-27), texts from data/card-metadata.json.
+        "Plains": ("Basic Land — Plains", "({T}: Add {W}.)", ()),
+        "Gathering Place": ("Land", "{T}: Add {C}.\n{T}: Add {G} or {W}. Activate only if this land entered this "
+                            "turn or if you control a basic land.", ()),
+        "Temple Garden": ("Land — Forest Plains", "({T}: Add {G} or {W}.)\nAs this land enters, you may pay 2 life. "
+                          "If you don't, it enters tapped.", ()),
+        "Utopia Sprawl": ("Enchantment — Aura", "Enchant Forest\nAs this Aura enters, choose a color.\nWhenever "
+                          "enchanted Forest is tapped for mana, its controller adds an additional one mana of the "
+                          "chosen color.", ("G",)),
+        "Jadzia Dax, Living Legacy": ("Legendary Creature — Trill Scientist",
+                                      "At the beginning of your first main phase, put a +1/+1 counter on Jadzia Dax, "
+                                      "then add an amount of {G} equal to the number of counters on her.\nTransfer "
+                                      "Symbiont — {2}{G}, Discard this card: Put two +1/+1 counters on target "
+                                      "creature.", ("G",)),
         "Urza's Saga": ("Enchantment Land — Urza's Saga", CARDS.get("Urza's Saga", {}).get("oracle_text") or "I — This Saga gains \"{T}: Add {C}.\"\nII — This Saga gains \"{2}, {T}: Create a token.\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.", ()),
     }
     TEXTS["Disciple of Freyalise // Garden of Freyalise"] = (
@@ -4619,6 +4713,25 @@ class ManaBoardTests(unittest.TestCase):
                 exporter.resolve_cast_effects(name, profiles[name], 1, exporter.GoldfishManaPool([]),
                                               [], [], permanents, lands, profiles, list(colours))
         return mana_letters(exporter.board_mana(permanents, read_turn, profiles))
+
+    def test_perpetual_bloom_gates_and_trigger_mana_on_the_battlefield(self):
+        # Commander colours G/W. Gathering Place: {C}, and {G} or {W} with a
+        # basic land (Temple Garden is not basic). Utopia Sprawl: one mana of
+        # either commander colour while a Forest (Temple Garden is one) is out.
+        # Jadzia: {G} from the turn after she enters (cast turn 1: none on 1).
+        cases = [
+            (["Gathering Place"], 3, ["C"]),
+            (["Gathering Place", "Temple Garden"], 3, ["C", "WG"]),
+            (["Gathering Place", "Plains"], 3, ["W", "WGC"]),
+            (["Utopia Sprawl"], 3, []),
+            (["Utopia Sprawl", "Plains"], 3, ["W"]),
+            (["Utopia Sprawl", "Temple Garden"], 3, ["WG", "WG"]),
+            (["Jadzia Dax, Living Legacy"], 3, ["G"]),
+            (["Jadzia Dax, Living Legacy"], 1, []),
+        ]
+        for names, turn, want in cases:
+            with self.subTest(names=names, turn=turn):
+                self.assertEqual(self.board(names, colours=("G", "W"), read_turn=turn), want)
 
     def test_board_terms(self):
         cases = [
@@ -5153,7 +5266,9 @@ class ManaLegalityReplayTests(unittest.TestCase):
              "exponential-growth": "sim_exponential_growth",
              "stampede-acres": "sim_stampede_acres", "tidal-legion": "sim_tidal_legion",
              "hoard-and-bleed": "sim_hoard_and_bleed",
-             "broodfire-hatchery": "sim_broodfire_hatchery", "anvil-chorus": "sim_anvil_chorus"}
+             "broodfire-hatchery": "sim_broodfire_hatchery", "anvil-chorus": "sim_anvil_chorus",
+             # Utopia Sprawl's and Gathering Place's gates, Jadzia's trigger mana.
+             "perpetual-bloom": "sim_perpetual_bloom"}
     GAMES = 30
     # armory-protocol (Urza, Lord High Artificer beside artifact creatures,
     # 100 games for review round 5's control mutant) left the fleet on
@@ -6212,6 +6327,27 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
                 self.assertEqual([p["name"] for p in permanents], ["Chrome Mox"] if cast else [])
                 self.assertEqual(library, ["Swamp"] if cast else ["Chrome Mox", "Swamp"])
                 self.assertEqual((hand, mana_letters(pool.sources)), ([], ["B"]) if cast else ([], []))
+
+    def test_a_cascaded_mana_aura_needs_a_land_to_enchant(self):
+        # Cascade off a {4} spell finds Utopia Sprawl ("Enchant Forest"). With
+        # only a Plains out it is declined and bottomed; with a Forest out it
+        # is put onto the battlefield.
+        metadata = dict(CARDS, **{name: FLEET_METADATA[name] for name in ("Utopia Sprawl", "Forest", "Plains")})
+        context = exporter.build_goldfish_context(
+            ["Utopia Sprawl", "Forest", "Plains", "Probe Kill"], {"decklist": []}, metadata, "Probe Commander",
+            ["G", "W"], "synthetic-cascade-aura")
+        profiles = context["profiles"]
+        cascade = {"triggers": 1, "minValue": 0, "fromHandOnly": True}
+        spell = dict(profiles["Probe Kill"], cmc=4)
+        for land, cast in (("Plains", False), ("Forest", True)):
+            with self.subTest(land=land):
+                library, permanents, lands = ["Plains", "Utopia Sprawl"], [], []
+                exporter.put_land_onto_battlefield(land, 1, False, permanents, lands, profiles, ["G", "W"])
+                exporter.resolve_cascade_triggers(spell, cascade, 3, exporter.GoldfishManaPool([]), library, [],
+                                                  permanents, lands, profiles, ["G", "W"], set(), context, True)
+                self.assertEqual(([p["name"] for p in permanents], library),
+                                 ([land, "Utopia Sprawl"], ["Plains"]) if cast
+                                 else ([land], ["Utopia Sprawl", "Plains"]))
 
 
 class ManaRoundTwoGoldfishTests(unittest.TestCase):
@@ -8491,7 +8627,7 @@ class GoldfishMulliganTests(unittest.TestCase):
 class GoldfishManaTableGuardTests(unittest.TestCase):
     """Every fleet card's goldfish mana against a reviewed table.
 
-    tests/fixtures/goldfish_mana.json holds, for every card in the 16 decks
+    tests/fixtures/goldfish_mana.json holds, for every card in the 17 decks
     that is a land or has mana text ("add", "adds", "produces", a land
     search), the mana read off its text by hand (owner-approved mana model,
     2026-11-19). The test reads the live decks (data/commanders/*/deck.json,
@@ -11240,14 +11376,55 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             {"Filler A": ("{3}", 3), "Filler B": ("{3}", 3)})
         self.assertEqual((casts[3], casts[4], turn), (["Filler A"], [], 4))
 
-    def assembled(self, slots, hand, battlefield, library, mana) -> bool:
+    def assembled(self, slots, hand, battlefield, library, mana, win_conditions=()) -> bool:
         combo = {"name": "Probe table line", "slots": slots, "requiresCommander": False}
-        names = [member for slot in slots for member in slot] + list(hand) + list(battlefield) + list(library)
-        context = self.context(names, combos=[combo])
+        names = ([member for slot in slots for member in slot] + list(hand) + list(battlefield) + list(library)
+                 + [piece for line in win_conditions for piece in line["pieces"]])
+        context = self.context(names, win_conditions, combos=[combo])
         return exporter.combo_assembled_this_turn(
             turn=self.TURN, hand=list(hand), permanents=self.board(context, battlefield), library=list(library),
             assembly_line=context["assemblyLines"][0], profiles=context["profiles"], pool=self.pool(mana),
             commander_name=self.COMMANDER)
+
+    def test_a_tutor_that_puts_onto_the_battlefield_fills_no_slot_with_a_min_x_piece(self):
+        # Walking Ballista ({X}{X}: "enters with X +1/+1 counters") put onto
+        # the battlefield has X = 0. A to_battlefield tutor (Probe Put Tutor,
+        # {1}) fills no slot with it only when every combo line of the deck
+        # naming it prices it at a minimum X (minX): perpetual-bloom's three
+        # lines (2), the-white-forge's two (2 and 1). A line naming it with no
+        # minX works at X = 0, so the tutor fills its slot, alone or beside a
+        # line with minX (eternal-harvest: 1 on its drain-payoff line, none on
+        # its free-outlet line). Heliod, Sun-Crowned (no {X}) is put either
+        # way, and a tutor to the hand (Demonic Tutor, {1}{B}) fills
+        # Ballista's slot either way. xRefused (the methodology clause) names
+        # Ballista when the deck holds the put tutor and every line naming
+        # Ballista prices it, wherever Ballista is.
+        heliod_ballista = [["Heliod, Sun-Crowned"], ["Walking Ballista"]]
+        priced = self.line("Heliod, Sun-Crowned", "Walking Ballista", minX={"Walking Ballista": 2})
+        priced_too = self.line("Walking Ballista", "Mikaeus, the Unhallowed", minX={"Walking Ballista": 1})
+        at_zero = self.line("Walking Ballista", "Mikaeus, the Unhallowed")
+        bare = self.line("Heliod, Sun-Crowned", "Walking Ballista")
+        put_ballista = (["Heliod, Sun-Crowned", "Probe Put Tutor"], ["Walking Ballista"], "C")
+        ballista = ["Walking Ballista"]
+        cases = [
+            ("(c) every line names it with minX", put_ballista, [priced, priced_too], False, ballista),
+            ("(c) its one line names it with minX", put_ballista, [priced], False, ballista),
+            ("(a) its one line names it without minX", put_ballista, [bare], True, []),
+            ("(b) one line with minX, one without", put_ballista, [priced, at_zero], True, []),
+            ("no combo line names it", put_ballista, [], True, []),
+            ("minX: put onto the battlefield: Heliod", (["Walking Ballista", "Probe Put Tutor"],
+                                                       ["Heliod, Sun-Crowned"], "C"), [priced], True, ballista),
+            ("minX: to the hand: Ballista", (["Heliod, Sun-Crowned", "Demonic Tutor"], ["Walking Ballista"], "BC"),
+             [priced], True, []),
+        ]
+        for label, (hand, library, mana), win_conditions, want, want_refused in cases:
+            with self.subTest(label):
+                self.assertEqual(self.assembled(heliod_ballista, hand, [], library, mana, win_conditions), want)
+                combo = {"name": "Probe table line", "slots": heliod_ballista, "requiresCommander": False}
+                names = [m for slot in heliod_ballista for m in slot] + hand + library + [
+                    piece for line in win_conditions for piece in line["pieces"]]
+                refused = self.context(names, win_conditions, combos=[combo])["assemblyLines"][0]["xRefused"]
+                self.assertEqual(refused, want_refused)
 
     def test_assembly_pays_the_fetch_and_keeps_a_member_in_each_filled_slot(self):
         scepter_altar = [["Isochron Scepter"], ["Ashnod's Altar"]]
@@ -11581,7 +11758,8 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
 
 class SubstituteFleetTests(unittest.TestCase):
     """The fleet's deck files after the step-1 tags (owner-accepted 2026-11-24;
-    21 decks then, 16 since five were removed on 2026-11-27):
+    21 decks then, 16 since five were removed on 2026-11-27, 17 with
+    perpetual-bloom, added the same day):
     every one loads through the tag vocabulary, and what the combo checks let
     each tutor and recursion entry supply is what the accepted checklist says
     (tests/fixtures/gate_substitutes.json, written by hand from its "Step 1"
@@ -11603,13 +11781,33 @@ class SubstituteFleetTests(unittest.TestCase):
     def test_every_deck_file_loads_through_the_vocabulary(self):
         gate_tags_lib = importlib.import_module("scripts.gate_tags_lib")
         deck_ids = sorted(path.name for path in (self.ROOT / "data" / "commanders").iterdir() if path.is_dir())
-        self.assertEqual(len(deck_ids), 16)
+        self.assertEqual(len(deck_ids), 17)
         for deck_id in deck_ids:
             with self.subTest(deck=deck_id):
                 # Building the context raises on a vocabulary error or a
                 # missing recursion_mode; the validator's check is the same.
                 deck, _ = self.deck_context(deck_id)
                 self.assertEqual([error for entry in deck["decklist"] for error in gate_tags_lib.tag_errors(entry)], [])
+
+    def test_the_assembly_methodology_names_an_x_member_only_where_a_put_tutor_reaches_it(self):
+        # perpetual-bloom: Finale of Devastation (creature, mana value up to X,
+        # onto the battlefield) could reach Walking Ballista, which each of the
+        # deck's three lines naming it prices at X = 2 (minX), so it is refused
+        # there. the-white-forge's two lines naming Ballista price it too (2
+        # and 1), but it has no tutor that puts Ballista onto the battlefield
+        # the turn it is cast: Sun Titan is a recursion card, which fills no
+        # slot, and Oswald Fiddlebender's search is tagged tutor_timing
+        # "later". Its text is the fleet's, with no clause.
+        clause = ("; a piece that every combo line of the deck naming it prices at a minimum X (Walking Ballista) "
+                  "is not filled that way: it would enter with X = 0, and a board that keeps it alive at X = 0 "
+                  "is not read (a floor)")
+        found = {}
+        for deck_id in ("perpetual-bloom", "the-white-forge"):
+            _, context = self.deck_context(deck_id)
+            lines = context["assemblyLines"]
+            counts = [{turn: 0 for turn in range(1, exporter.NUM_TURNS + 1)} for _ in lines]
+            found[deck_id] = clause in exporter.combo_assembly_from_goldfish(lines, counts)["methodology"]
+        self.assertEqual(found, {"perpetual-bloom": True, "the-white-forge": False})
 
     def test_the_accepted_checklist_agrees_with_the_checks(self):
         lines = 0
@@ -11649,8 +11847,9 @@ class SubstituteFleetTests(unittest.TestCase):
         # armory-protocol, which keep no combo line (W1, W2): 111. Less the
         # blocks of the four removed decks with a combo check (2026-11-27):
         # armory-protocol 5, gandalf-party-guest 7, grave-dividends 29 and
-        # shield-doctrine 7, 48 in all: 63.
-        self.assertEqual(lines, 63)
+        # shield-doctrine 7, 48 in all: 63. Plus perpetual-bloom's 7 (added
+        # 2026-11-27, written by hand from its tags, not an owner checklist): 70.
+        self.assertEqual(lines, 70)
 
     def test_a_paid_mulligan_keeps_only_the_substitutes_the_checks_use(self):
         # Decision 6, in the-white-forge (gandalf-party-guest's case until

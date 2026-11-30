@@ -9,8 +9,9 @@
 // Every deck is loaded because what sits under the flag depends on the deck:
 // its status, its number of pips and the length of its commander line.
 //
-// The index has had no brewing deck since 2026-11-27, so the cases mark one
-// (markable below): each deck is read as it is and again as a brewing deck.
+// The cases cannot rely on the index holding a brewing deck (it held none for
+// part of 2026-11-27), so they mark one (markable below): each deck is read as
+// it is and again as a brewing deck.
 
 import { expect, test, type Page } from './support/test';
 
