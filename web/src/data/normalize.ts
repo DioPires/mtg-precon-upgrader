@@ -165,6 +165,9 @@ function mvFromRow(row: RawDecklistCard | undefined, meta?: RawCardMetadataEntry
   return '—';
 }
 
+// Every tile's Game Changer mark (`gc`) comes from the official list
+// (gameChangers.ts, a two-faced card by its front face). A highlight's
+// `isGameChanger` flag is not read: it is kept by hand and missed cards.
 function tileFor(name: string, ctx: DeckCtx): DeckCardTile {
   if (!name) return { n: '—', mv: '—', price: '—', type: '—', gc: false };
   const dl = ctx.decklistByName.get(name.toLowerCase());
@@ -175,7 +178,7 @@ function tileFor(name: string, ctx: DeckCtx): DeckCardTile {
     mv: mvFromRow(dl, meta),
     price: hl?.price || '—',
     type: dl?.type || meta?.type_line || '—',
-    gc: !!hl?.isGameChanger,
+    gc: isGameChanger(name),
     note: hl?.reason,
   };
   if (typeof meta?.cmc === 'number') tile.cmc = meta.cmc;
@@ -311,8 +314,10 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
     arr.push(c);
     byRole.set(role, arr);
   });
-  // A commander is marked when the commander card itself is on the Game
-  // Changers list; the deck's `gameChangers` count says nothing about it.
+  // A commander (and a partner) is marked from the official Game Changers
+  // list, as every card is. The deck's `gameChangers` count includes a
+  // commander or partner on the list (check_game_changers.py), but no mark
+  // reads that count.
   const commanderMeta = metaForName(deck.commander, ctx);
   const commanderTile: DeckCardTile = {
     n: deck.commander,
@@ -355,7 +360,7 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
           mv: mvFromRow(c, meta),
           price: hl?.price || '—',
           type: c.type || meta?.type_line || '—',
-          gc: !!hl?.isGameChanger,
+          gc: isGameChanger(c.name),
           note: hl?.reason,
           ...(qty > 1 ? { qty } : {}),
         };

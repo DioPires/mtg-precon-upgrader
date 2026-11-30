@@ -1,6 +1,7 @@
 // Official MTG Commander Game Changers list (53 cards, Feb 9 2026 update).
 // Used by the Scrying Pool's Swap Analyzer to flag GC additions/removals, and by
-// normalize.ts and Decklist.tsx to mark a commander that is itself a Game Changer.
+// normalize.ts and Decklist.tsx to mark each card of the list (star and
+// "(Game Changer)") in the Manifest and the card tiles.
 // Source of truth: data/game-changers.json (port of legacy gv1-game-changers.js).
 
 import { frontFace } from './cardName';

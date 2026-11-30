@@ -217,11 +217,64 @@ describe('normalizeDeck', () => {
     ]);
   });
 
-  it('marks a card as gc=true when in highlights', () => {
+  it('marks a card on the Game Changers list as gc=true and keeps its highlight price', () => {
     const out = normalizeDeck(makeBundle(), 1);
     const tile = out.engine[0].cards.find((c) => c.n === 'Mana Vault');
     expect(tile?.gc).toBe(true);
     expect(tile?.price).toBe('$80');
+  });
+
+  // Every tile's Game Changer mark comes from the official list
+  // (data/gameChangers.ts), a two-faced card by its front face; a highlight's
+  // hand-kept `isGameChanger` flag is not read. stampede-acres' highlights flag
+  // none of its seven Game Changers. Here Smothering Tithe, Seedborn Muse and
+  // Tergrid are on the list, and none is flagged true (Smothering Tithe's
+  // highlight says `isGameChanger: false`); Sol Ring is flagged true and is not
+  // on the list.
+  function unflagged(): RawDeckBundle {
+    const bundle = makeBundle();
+    const tergrid = "Tergrid, God of Fright // Tergrid's Lantern";
+    bundle.deck.decklist = [
+      { name: 'Smothering Tithe', type: 'Enchantment', primary_role: 'ramp' },
+      { name: 'Sol Ring', type: 'Artifact', primary_role: 'ramp' },
+      { name: 'Seedborn Muse', type: 'Creature', primary_role: 'engine' },
+      { name: tergrid, type: 'Creature', primary_role: 'wincon' },
+      { name: 'Forest', type: 'Land', primary_role: 'land', quantity: 5 },
+    ];
+    bundle.deck.gameChangers = 3;
+    bundle.deck.highlights = [
+      { name: 'Sol Ring', isGameChanger: true, price: '$2' },
+      { name: 'Smothering Tithe', isGameChanger: false },
+    ];
+    bundle.deck.categories = [
+      { name: 'Ramp', cards: ['Smothering Tithe', 'Sol Ring'] },
+      { name: 'Threats', cards: [tergrid, 'Seedborn Muse'] },
+    ];
+    bundle.deck.winConditions = [{ title: 'Untap lock', description: '', cards: ['Seedborn Muse', 'Sol Ring'] }];
+    bundle.deck.synergies = [{ title: 'Untap step', description: '', cards: ['Seedborn Muse', 'Smothering Tithe'] }];
+    return bundle;
+  }
+
+  it('marks the Manifest rows of the 99 on the Game Changers list, flagged in highlights or not', () => {
+    const out = normalizeDeck(unflagged(), 1);
+    expect(out.list.slice(1).flatMap((g) => g.cards).map((c) => [c.n, c.gc])).toEqual([
+      ['Smothering Tithe', true],
+      ['Sol Ring', false],
+      ['Seedborn Muse', true],
+      ["Tergrid, God of Fright // Tergrid's Lantern", true],
+      ['Forest', false],
+    ]);
+  });
+
+  it('marks the tiles of the other sections as the Manifest marks the card', () => {
+    const out = normalizeDeck(unflagged(), 1);
+    const marks = (cards: { n: string; gc: boolean }[]) => cards.map((c) => [c.n, c.gc]);
+    expect(out.engine.map((e) => marks(e.cards))).toEqual([
+      [['Smothering Tithe', true], ['Sol Ring', false]],
+      [["Tergrid, God of Fright // Tergrid's Lantern", true], ['Seedborn Muse', true]],
+    ]);
+    expect(marks(out.wincons[0].cards)).toEqual([['Seedborn Muse', true], ['Sol Ring', false]]);
+    expect(marks(out.combos[0].cards)).toEqual([['Seedborn Muse', true], ['Smothering Tithe', true]]);
   });
 
   it('renders combos with a Spellbook source label preferred', () => {
@@ -454,7 +507,8 @@ describe('normalizeDeck', () => {
   it('marks a commander that is on the Game Changers list, in a deck whose 99 hold none', () => {
     const bundle = makeBundle();
     bundle.deck.commander = 'Tergrid, God of Fright';
-    // check_game_changers.py counts the decklist only, so the commander is not in this count.
+    // A count of 0 shows the mark does not read the count (the deck file's
+    // count would include a listed commander).
     bundle.deck.gameChangers = 0;
     const out = normalizeDeck(bundle, 1);
     expect(out.list[0].cards.map((c) => [c.n, c.gc])).toEqual([['Tergrid, God of Fright', true]]);

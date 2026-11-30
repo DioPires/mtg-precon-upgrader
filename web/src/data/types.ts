@@ -45,6 +45,7 @@ export interface RawHighlight {
   name: string;
   reason?: string;
   price?: string;
+  /** Kept by hand in deck.json; the app does not read it. A card's Game Changer mark comes from data/gameChangers.ts. */
   isGameChanger?: boolean;
   sources?: DeckSource[];
 }

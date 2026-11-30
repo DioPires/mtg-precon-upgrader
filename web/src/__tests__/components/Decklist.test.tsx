@@ -186,8 +186,8 @@ describe('serializeFullList', () => {
 describe('Decklist Game Changer marks, from deck data', () => {
   // The path a deck page takes: deck.json -> normalizeDeck -> the Manifest.
   // With `withVault`, the 99 hold Mana Vault, a highlighted Game Changer, and
-  // `gameChangers` is 1; without it the 99 hold none and the count is 0
-  // (check_game_changers.py counts the decklist only, never the commander).
+  // `gameChangers` is 1; without it the 99 hold none and the count is 0. No
+  // mark reads that count, so it is kept at the 99's own number here.
   function bundle(commander: string, withVault: boolean): RawDeckBundle {
     return {
       id: 'gc-check',
