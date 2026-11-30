@@ -1,0 +1,1538 @@
+{
+  "id": "chain-ignition",
+  "type": "commander",
+  "name": "Chain Ignition",
+  "subtitle": "Spellslinger Ping Engine",
+  "commander": "Vivi Ornitier",
+  "bracket": "4",
+  "status": "brewing",
+  "gameChangers": 9,
+  "lastUpdatedSet": "Star Trek",
+  "archetypes": [
+    "spellslinger",
+    "group-slug"
+  ],
+  "wincon_style": "mixed",
+  "commanderRoles": {
+    "primary": "engine",
+    "secondary": "payoff"
+  },
+  "sources": [
+    {
+      "type": "ai-inferred",
+      "name": "Build record — the 99 approved by the user on 2026-11-30",
+      "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+    },
+    {
+      "type": "ai-inferred",
+      "name": "Decisions at the list sign-off (2026-11-30)",
+      "detail": "Label 4: nine Game Changers, and no deck is capped. Ranked on power first. All five combo lines kept. Kept out by the user for now, for a non-merit reason: Mana Vault, Chrome Mox, Ancient Tomb, Lion's Eye Diamond, Volcanic Island. Lands: 33 land slots (29 lands and 4 spell // land cards) kept. Turbulent Springs replaced Lindblum, Industrial Regency after a land-for-land simulation on 10,000 paired games (Vivi cast by turn 3: 87.2% with Lindblum, 87.6% with Turbulent Springs; Turbulent Springs read lower than each of the ten other lands it was tried against). The user chose Turbulent Springs over Flooded Strand, which read 88.9% in the same slot. Declined on the evidence: a 30th land (the cut would have been Flusterstorm or Samut) and a seventh mana rock (Fellwar Stone for Swan Song or Samut)."
+    },
+    {
+      "type": "ai-inferred",
+      "name": "Considered and left out (2026-11-30)",
+      "detail": "Virtue of Courage: the five-mana Curiosity, cut for Torbran. Niv-Mizzet, Visionary: forced draws that scale with damage. Urza's Saga: colourless and sacrifices itself; Trinket Mage does the fetching. Sigil of Sleep: tempo, not a faster win. Spark Double was tested as a cut and kept (about 2.5 mean mana at turn 8 in the simulation). EDHREC closing diff, cards at 40% or more not in the list: Counterspell (replaced by Mana Drain), Lightning Bolt, Opt, Consider and Faithless Looting (deferred), Reliquary Tower, Niv-Mizzet, Visionary and Izzet Signet (rejected)."
+    },
+    {
+      "type": "ai-inferred",
+      "name": "Combo-check encoding (2026-11-30)",
+      "detail": "The combo check counts a line only with what it needs: Quicksilver Elemental with Crackle with Power and {U}; Isochron Scepter cast with Dramatic Reversal in hand to imprint it, with Sol Ring or two one-mana rocks; Niv-Mizzet, Parun with a partner and Ojer Axonil; Underworld Breach cast on the combo turn and credited with no other line's pieces (recursion_mode none), because the goldfish does not track the graveyard. Imperial Recruiter keeps the tutor role with tutor_mode none: the tag schema has no power cap, so the check gives it no credit. Known gaps of the check: the Quicksilver line is priced {U}{R}{R} where {U} is enough; the Scepter lines charge {1}{U} for Dramatic Reversal where the real cost is the Scepter's {2} activation; the Hullbreaker line counts with both artifacts on the battlefield and no spell to start it; the Niv-Mizzet line counts a partner that is on Vivi. The deck-level wincon_style is mixed by the owner's decision of 2026-11-30, an exception to the line-share rule in docs/role-taxonomy.md: the ping engine with a burn finisher is one win-condition entry beside six combo entries, and it accounts for most first kills in the simulation."
+    },
+    {
+      "type": "edhrec",
+      "name": "EDHREC — Vivi Ornitier",
+      "url": "https://edhrec.com/commanders/vivi-ornitier",
+      "detail": "Inclusion rates of 45,049 Vivi Ornitier decks, fetched 2026-11-30; closing diff recorded in the entry above."
+    },
+    {
+      "type": "commanderspellbook",
+      "name": "Commander Spellbook — seven included combos",
+      "url": "https://commanderspellbook.com/",
+      "detail": "1369-6586, 4821-5261, 513-3682, 1089-2353, 2353-2396, 406-2353, 1368-1414-4856; each is recorded under synergies."
+    },
+    {
+      "type": "scryfall",
+      "name": "Scryfall pool sweeps and archetype recipes",
+      "detail": "Candidate pool and spellslinger / group-slug recipe sweeps of 2026-11-27; every card's text read from the Scryfall mirror of 2026-11-27."
+    },
+    {
+      "type": "youtube",
+      "name": "Nitpicking Nerds — Vivi Ornitier",
+      "url": "https://www.youtube.com/watch?v=eAH5fSYMHKo",
+      "detail": "Strategy research, 2026-11-20: the ping-engine build and its removal suite."
+    },
+    {
+      "type": "youtube",
+      "name": "Salty Productions — Vivi Ornitier",
+      "url": "https://www.youtube.com/watch?v=_wVoXm06OFI",
+      "detail": "Strategy research, 2026-11-20."
+    },
+    {
+      "type": "youtube",
+      "name": "Commander Mechanic — Vivi Ornitier",
+      "url": "https://www.youtube.com/watch?v=Sg7zBGvUkKg",
+      "detail": "Strategy research, 2026-11-20: the Bracket 4 rating."
+    },
+    {
+      "type": "article",
+      "name": "Nerd Leagues — A Bracket 3 Spellslinger (2026-10-28)",
+      "url": "https://www.nerdleagues.com/blog/vivi-ornitier-commander-deck",
+      "detail": "Strategy research, 2026-11-20."
+    }
+  ],
+  "guideContent": {
+    "strategyOverview": "Vivi Ornitier puts a +1/+1 counter on itself and deals 1 damage to each opponent whenever you cast a noncreature spell, and once during each of your turns it adds blue and red mana equal to its power. The deck casts Vivi on turn 3 and then chains cheap noncreature spells: 48 of the 66 nonland cards trigger it, and each one is damage to the whole table and more mana on the next turn. Curiosity, Ophidian Eye and Tandem Lookout turn every ping into cards. Harmonic Prodigy, Wizard's Staff and Veyran, Voice of Duality make the trigger happen twice. Ojer Axonil raises each ping to 4 and Torbran to 3. The deck wins through one of five compact combo lines or by burning the table out with Chandra's Ignition. Four of the lines become damage through Vivi's trigger or Crackle with Power; Niv-Mizzet, Parun deals its own. Nine counterspells, four of them castable for no mana, and Deflecting Swat protect Vivi and the turn the deck goes off. The plan leans on the commander: against a lock such as Darksteel Mutation, return the Aura with Cyclonic Rift, Chain of Vapor or Otawara, Soaring City. Coruscation Mage, Guttersnipe and Fiery Inscription keep the ping plan alive while Vivi is off the battlefield."
+  },
+  "categories": [
+    {
+      "name": "Ramp and Fast Mana",
+      "description": "Rocks, rituals and mana-making creatures that make Vivi's spell chains possible.",
+      "cards": [
+        "Sol Ring",
+        "Arcane Signet",
+        "Talisman of Creativity",
+        "Thought Vessel",
+        "Mox Amber",
+        "Lotus Petal",
+        "Jeska's Will",
+        "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+        "Storm-Kiln Artist"
+      ]
+    },
+    {
+      "name": "Engines, Payoffs and Draw",
+      "description": "Draw-on-damage, trigger doublers, damage raisers, pingers and draw engines.",
+      "cards": [
+        "Curiosity",
+        "Ophidian Eye",
+        "Tandem Lookout",
+        "Torbran, Thane of Red Fell",
+        "Harmonic Prodigy",
+        "Wizard's Staff",
+        "Veyran, Voice of Duality",
+        "Ojer Axonil, Deepest Might // Temple of Power",
+        "Artist's Talent",
+        "Coruscation Mage",
+        "Guttersnipe",
+        "Fiery Inscription",
+        "Archmage Emeritus",
+        "Mystic Remora",
+        "Rhystic Study",
+        "The One Ring",
+        "Niv-Mizzet, Parun",
+        "Spark Double"
+      ]
+    },
+    {
+      "name": "Combo Pieces",
+      "description": "Cards of the flagged combo lines (see winConditions).",
+      "cards": [
+        "Quicksilver Elemental",
+        "Isochron Scepter",
+        "Dramatic Reversal",
+        "Hullbreaker Horror"
+      ]
+    },
+    {
+      "name": "Counterspells",
+      "description": "Free and cheap counters that protect the chain and the combo turn.",
+      "cards": [
+        "Fierce Guardianship",
+        "Force of Will",
+        "Pact of Negation",
+        "Force of Negation",
+        "Flusterstorm",
+        "Swan Song",
+        "An Offer You Can't Refuse",
+        "Mana Drain",
+        "Muddle the Mixture"
+      ]
+    },
+    {
+      "name": "Removal",
+      "description": "Bounce and spot removal.",
+      "cards": [
+        "Cyclonic Rift",
+        "Chain of Vapor",
+        "Flame of Anor",
+        "Rapid Hybridization",
+        "Chaos Warp",
+        "Snap"
+      ]
+    },
+    {
+      "name": "Protection",
+      "description": "Keeps Vivi and the engine pieces on the battlefield.",
+      "cards": [
+        "Deflecting Swat",
+        "Slip Out the Back",
+        "Samut, Tyrant of Naktamun"
+      ]
+    },
+    {
+      "name": "Cantrips and Card Flow",
+      "description": "Cheap noncreature spells that trigger Vivi and dig.",
+      "cards": [
+        "Brainstorm",
+        "Ponder",
+        "Preordain",
+        "Gitaxian Probe",
+        "Twisted Image",
+        "Frantic Search",
+        "Expressive Iteration"
+      ]
+    },
+    {
+      "name": "Tutors",
+      "description": "Find a combo piece or a finisher.",
+      "cards": [
+        "Mystical Tutor",
+        "Gamble",
+        "Spellseeker",
+        "Imperial Recruiter",
+        "Step Through",
+        "Trinket Mage"
+      ]
+    },
+    {
+      "name": "Finishers and Recursion",
+      "description": "Burn finishers and the graveyard rebuy.",
+      "cards": [
+        "Chandra's Ignition",
+        "Crackle with Power",
+        "Underworld Breach",
+        "Brain Freeze"
+      ]
+    },
+    {
+      "name": "Spell // Land Cards",
+      "description": "Modal cards played as a spell or as a land.",
+      "cards": [
+        "Valakut Awakening // Valakut Stoneforge",
+        "Sink into Stupor // Soporific Springs",
+        "Pinnacle Monk // Mystic Peak",
+        "Hydroelectric Specimen // Hydroelectric Laboratory"
+      ]
+    },
+    {
+      "name": "Mana Base",
+      "description": "Lands.",
+      "cards": [
+        "Command Tower",
+        "Steam Vents",
+        "Shivan Reef",
+        "Sulfur Falls",
+        "Training Center",
+        "Stormcarved Coast",
+        "Cascade Bluffs",
+        "Riverglide Pathway // Lavaglide Pathway",
+        "City of Brass",
+        "Mana Confluence",
+        "Reflecting Pool",
+        "Exotic Orchard",
+        "Polluted Delta",
+        "Cavern of Souls",
+        "Spirebluff Canal",
+        "Fiery Islet",
+        "Scalding Tarn",
+        "Riverpyre Verge",
+        "Riptide Laboratory",
+        "Otawara, Soaring City",
+        "Turbulent Springs",
+        "Frostboil Snarl",
+        "Island",
+        "Mountain"
+      ]
+    }
+  ],
+  "winConditions": [
+    {
+      "title": "Quicksilver Elemental + Crackle with Power",
+      "kind": "combo",
+      "pieces": [
+        "Quicksilver Elemental",
+        "Crackle with Power",
+        "Vivi Ornitier"
+      ],
+      "cards": [
+        "Quicksilver Elemental",
+        "Crackle with Power",
+        "Vivi Ornitier"
+      ],
+      "extraCost": "{U}",
+      "description": "For {U}, Quicksilver Elemental gains Vivi's mana ability, and each new copy of it is a fresh activation for Quicksilver Elemental's own power, 3: unbounded blue and red mana on your turn. The loop casts nothing, so it wins through Crackle with Power.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Vivi Ornitier + Quicksilver Elemental",
+          "url": "https://commanderspellbook.com/combo/1369-6586/"
+        },
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Isochron Scepter + Dramatic Reversal + Sol Ring",
+      "kind": "combo",
+      "pieces": [
+        "Isochron Scepter",
+        "Dramatic Reversal",
+        "Sol Ring",
+        "Vivi Ornitier"
+      ],
+      "cards": [
+        "Isochron Scepter",
+        "Dramatic Reversal",
+        "Sol Ring",
+        "Vivi Ornitier"
+      ],
+      "castFromHand": [
+        "Isochron Scepter",
+        "Dramatic Reversal"
+      ],
+      "description": "Dramatic Reversal is exiled on Isochron Scepter from your hand as the Scepter enters. Each activation casts a copy, which untaps the Scepter and Sol Ring; Sol Ring pays for the next activation, and every copy cast is a Vivi trigger.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Isochron Scepter + Dramatic Reversal",
+          "url": "https://commanderspellbook.com/combo/4821-5261/"
+        },
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Isochron Scepter + Dramatic Reversal + two mana rocks",
+      "kind": "combo",
+      "pieces": [
+        "Isochron Scepter",
+        "Dramatic Reversal",
+        [
+          "Arcane Signet",
+          "Talisman of Creativity"
+        ],
+        [
+          "Thought Vessel",
+          "Mox Amber"
+        ],
+        "Vivi Ornitier"
+      ],
+      "cards": [
+        "Isochron Scepter",
+        "Dramatic Reversal",
+        "Arcane Signet",
+        "Talisman of Creativity",
+        "Thought Vessel",
+        "Mox Amber",
+        "Vivi Ornitier"
+      ],
+      "castFromHand": [
+        "Isochron Scepter",
+        "Dramatic Reversal"
+      ],
+      "description": "The same loop paid by two rocks that each make one mana. The combo check counts one of Arcane Signet or Talisman of Creativity with one of Thought Vessel or Mox Amber; the two pairs inside each group also work at the table and are not counted.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Isochron Scepter + Dramatic Reversal",
+          "url": "https://commanderspellbook.com/combo/4821-5261/"
+        },
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Hullbreaker Horror + Sol Ring + a zero-cost artifact",
+      "kind": "combo",
+      "pieces": [
+        "Hullbreaker Horror",
+        "Sol Ring",
+        [
+          "Lotus Petal",
+          "Mox Amber"
+        ],
+        "Vivi Ornitier"
+      ],
+      "cards": [
+        "Hullbreaker Horror",
+        "Sol Ring",
+        "Lotus Petal",
+        "Mox Amber",
+        "Vivi Ornitier"
+      ],
+      "description": "With Hullbreaker Horror on the battlefield, casting one cheap artifact returns the other to your hand, so the two are cast again and again and every cast is a Vivi trigger. The zero-cost artifact is a choice of one: Lotus Petal or Mox Amber.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Hullbreaker Horror + Mox Amber",
+          "url": "https://commanderspellbook.com/combo/513-3682/"
+        },
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Niv-Mizzet, Parun + a draw-on-damage partner + Ojer Axonil",
+      "kind": "combo",
+      "pieces": [
+        "Niv-Mizzet, Parun",
+        [
+          "Curiosity",
+          "Ophidian Eye",
+          "Tandem Lookout"
+        ],
+        "Ojer Axonil, Deepest Might // Temple of Power"
+      ],
+      "cards": [
+        "Niv-Mizzet, Parun",
+        "Ojer Axonil, Deepest Might // Temple of Power",
+        "Curiosity",
+        "Ophidian Eye",
+        "Tandem Lookout"
+      ],
+      "description": "Each card you draw makes Niv-Mizzet deal 1 damage, and each hit on an opponent draws again. With Ojer Axonil on the battlefield each of those pings deals 4, enough to finish the table from 40 life, which takes thirty draws, before the library runs out. The partner is a choice of one: Curiosity, Ophidian Eye or Tandem Lookout, and it has to be on Niv-Mizzet, not on Vivi.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Curiosity + Niv-Mizzet, Parun",
+          "url": "https://commanderspellbook.com/combo/1089-2353/"
+        },
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Niv-Mizzet, Parun + Ophidian Eye",
+          "url": "https://commanderspellbook.com/combo/2353-2396/"
+        },
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Tandem Lookout + Niv-Mizzet, Parun",
+          "url": "https://commanderspellbook.com/combo/406-2353/"
+        },
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Underworld Breach + Brain Freeze + Lotus Petal",
+      "kind": "combo",
+      "pieces": [
+        "Underworld Breach",
+        "Brain Freeze",
+        "Lotus Petal",
+        "Vivi Ornitier"
+      ],
+      "cards": [
+        "Underworld Breach",
+        "Brain Freeze",
+        "Lotus Petal",
+        "Vivi Ornitier"
+      ],
+      "castFromHand": [
+        "Underworld Breach"
+      ],
+      "description": "With Underworld Breach on the battlefield, Lotus Petal is cast from the graveyard twice to pay for Brain Freeze, and Brain Freeze aimed at yourself refills the graveyard: three casts a loop, each a Vivi trigger. Finite: every cast from the graveyard exiles three other cards, so your library sets the number of loops.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Underworld Breach + Lotus Petal + Brain Freeze",
+          "url": "https://commanderspellbook.com/combo/1368-1414-4856/"
+        },
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Ping engine into a burn finisher",
+      "kind": "burst",
+      "cards": [
+        "Chandra's Ignition",
+        "Crackle with Power"
+      ],
+      "description": "Vivi deals damage to each opponent on every noncreature spell, and Coruscation Mage, Guttersnipe and Fiery Inscription add theirs. Chandra's Ignition, for Vivi's power to each opponent, or Crackle with Power closes the game.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    }
+  ],
+  "synergies": [
+    {
+      "title": "Vivi Ornitier + Quicksilver Elemental",
+      "cards": [
+        "Vivi Ornitier",
+        "Quicksilver Elemental"
+      ],
+      "description": "Unbounded blue and red mana on your turn: each {U} gives Quicksilver Elemental a fresh copy of Vivi's mana ability, worth 3 mana.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Vivi Ornitier + Quicksilver Elemental",
+          "url": "https://commanderspellbook.com/combo/1369-6586/",
+          "detail": "Included combo"
+        }
+      ]
+    },
+    {
+      "title": "Isochron Scepter + Dramatic Reversal",
+      "cards": [
+        "Isochron Scepter",
+        "Dramatic Reversal"
+      ],
+      "description": "Each Scepter activation casts a copy of Dramatic Reversal, which untaps the Scepter and the mana rocks. Every copy cast is a Vivi trigger.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Isochron Scepter + Dramatic Reversal",
+          "url": "https://commanderspellbook.com/combo/4821-5261/",
+          "detail": "Included combo"
+        }
+      ]
+    },
+    {
+      "title": "Hullbreaker Horror + two cheap artifacts",
+      "cards": [
+        "Hullbreaker Horror",
+        "Mox Amber",
+        "Sol Ring",
+        "Lotus Petal"
+      ],
+      "description": "Each artifact cast returns the other to your hand through Hullbreaker Horror's trigger. Pairs in the list: Sol Ring with Lotus Petal or Mox Amber, or Lotus Petal with Mox Amber.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Hullbreaker Horror + Mox Amber",
+          "url": "https://commanderspellbook.com/combo/513-3682/",
+          "detail": "Included combo"
+        }
+      ]
+    },
+    {
+      "title": "Niv-Mizzet, Parun + a draw-on-damage card",
+      "cards": [
+        "Niv-Mizzet, Parun",
+        "Curiosity",
+        "Ophidian Eye",
+        "Tandem Lookout"
+      ],
+      "description": "A card drawn is a ping and a ping is a card drawn. The draw is optional with the two Auras and forced with Tandem Lookout.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Curiosity + Niv-Mizzet, Parun",
+          "url": "https://commanderspellbook.com/combo/1089-2353/",
+          "detail": "Included combo"
+        },
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Niv-Mizzet, Parun + Ophidian Eye",
+          "url": "https://commanderspellbook.com/combo/2353-2396/",
+          "detail": "Included combo"
+        },
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Tandem Lookout + Niv-Mizzet, Parun",
+          "url": "https://commanderspellbook.com/combo/406-2353/",
+          "detail": "Included combo"
+        }
+      ]
+    },
+    {
+      "title": "Underworld Breach + Brain Freeze + Lotus Petal",
+      "cards": [
+        "Underworld Breach",
+        "Brain Freeze",
+        "Lotus Petal"
+      ],
+      "description": "Lotus Petal pays for Brain Freeze from the graveyard and Brain Freeze refills the graveyard. Storm-Kiln Artist can stand in for the Petal, paying with the Treasures from Brain Freeze's copies.",
+      "sources": [
+        {
+          "type": "commanderspellbook",
+          "name": "Commander Spellbook — Underworld Breach + Lotus Petal + Brain Freeze",
+          "url": "https://commanderspellbook.com/combo/1368-1414-4856/",
+          "detail": "Included combo"
+        }
+      ]
+    },
+    {
+      "title": "Vivi's pings into cards",
+      "cards": [
+        "Curiosity",
+        "Ophidian Eye",
+        "Tandem Lookout",
+        "Vivi Ornitier"
+      ],
+      "description": "Vivi's trigger damages each of the three opponents, so one noncreature spell draws up to three cards. Tandem Lookout's draws are forced: with a trigger doubler out, pair it with another creature.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Trigger doublers",
+      "cards": [
+        "Harmonic Prodigy",
+        "Wizard's Staff",
+        "Veyran, Voice of Duality",
+        "Vivi Ornitier"
+      ],
+      "description": "Each makes Vivi's trigger happen an additional time: Harmonic Prodigy because Vivi is a Wizard, Wizard's Staff on the equipped creature, and Veyran for instants and sorceries. Two counters and two pings for each spell.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Damage raisers",
+      "cards": [
+        "Ojer Axonil, Deepest Might // Temple of Power",
+        "Torbran, Thane of Red Fell",
+        "Artist's Talent"
+      ],
+      "description": "Ojer Axonil sets each ping from a red source to 4. Torbran and Artist's Talent's third level each add 2. They are replacement effects and the damaged opponent orders them: the two additions stack to 5 a ping, and Ojer Axonil does not add to them.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    },
+    {
+      "title": "Pingers that work without Vivi",
+      "cards": [
+        "Coruscation Mage",
+        "Guttersnipe",
+        "Fiery Inscription"
+      ],
+      "description": "Coruscation Mage deals 1 damage to each opponent on each noncreature spell; Guttersnipe and Fiery Inscription deal 2 on each instant or sorcery. They add to Vivi's pings and carry the plan while Vivi is off the battlefield.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        }
+      ]
+    }
+  ],
+  "highlights": [
+    {
+      "name": "Curiosity",
+      "reason": "On Vivi, you may draw a card each time it damages an opponent: up to three cards for each noncreature spell. Ophidian Eye and Tandem Lookout are the second and third copies.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 80.9% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Harmonic Prodigy",
+      "reason": "Triggered abilities of your Shamans and other Wizards trigger an additional time, and Vivi is a Wizard: two counters and two pings for each noncreature spell, for two mana.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 59.8% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Ojer Axonil, Deepest Might // Temple of Power",
+      "reason": "Noncombat damage from your red sources to an opponent that is below its power becomes its power, 4. With it out, ten noncreature spells are lethal to the table.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 9.9% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Quicksilver Elemental",
+      "reason": "For {U} it gains Vivi's activated abilities until end of turn. Each copy of the mana ability is a fresh activation for 3 mana: unbounded mana on your turn.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 36.3% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Niv-Mizzet, Parun",
+      "reason": "Draws a card whenever any player casts an instant or sorcery and deals 1 damage to any target for each card you draw. Cannot be countered. A second engine that does not need Vivi.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 43.4% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Chandra's Ignition",
+      "reason": "Vivi deals damage equal to its power to each opponent and each other creature. After a turn of noncreature spells that is the kill, with the board swept on the way. It does nothing if Vivi is removed in response.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 16.3% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Samut, Tyrant of Naktamun",
+      "reason": "Your instants and sorceries have split second: while one is on the stack no player can cast spells or activate abilities that are not mana abilities. Triggered abilities still happen, Vivi's included.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 20.8% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Fierce Guardianship",
+      "isGameChanger": true,
+      "reason": "Castable for no mana while Vivi is on the battlefield: counters a noncreature spell.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 43.5% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Force of Will",
+      "isGameChanger": true,
+      "reason": "Castable for no mana by exiling a blue card and paying 1 life: counters any spell.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 33.5% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Cyclonic Rift",
+      "isGameChanger": true,
+      "reason": "Returns one nonland permanent you don't control to its owner's hand, or all of them for {6}{U}: the answer to a resolved hate permanent of any nonland type.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 38.6% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Gamble",
+      "isGameChanger": true,
+      "reason": "Any card to hand for {R}, then a random discard. The only tutor for Quicksilver Elemental and Hullbreaker Horror.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 34.4% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Jeska's Will",
+      "isGameChanger": true,
+      "reason": "With Vivi on the battlefield you choose both modes: {R} for each card in an opponent's hand, and three cards exiled that you may play this turn.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 49.5% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Mystical Tutor",
+      "isGameChanger": true,
+      "reason": "An instant or sorcery to the top of your library at instant speed: a finisher, Dramatic Reversal, Brain Freeze or a counterspell.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 44.3% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Rhystic Study",
+      "isGameChanger": true,
+      "reason": "You may draw a card whenever an opponent casts a spell unless they pay {1}. Three opponents feed it in every turn cycle.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 48% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "The One Ring",
+      "isGameChanger": true,
+      "reason": "Protection from everything until your next turn when cast, then a card for each burden counter every time it taps.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 20.7% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    },
+    {
+      "name": "Underworld Breach",
+      "isGameChanger": true,
+      "reason": "Cast nonland cards from your graveyard this turn by exiling three other cards for each. With Brain Freeze and Lotus Petal it is a loop in which every cast is a Vivi trigger.",
+      "sources": [
+        {
+          "type": "ai-inferred",
+          "name": "Build record — the 99 approved by the user on 2026-11-30",
+          "detail": "Three sign-offs: strategy (ping engine) and target (name, tags spellslinger + group-slug, nothing excluded but mass land denial) on 2026-11-27; the list on 2026-11-30. Records: analysis/decks/chain-ignition/gate1-strategy.md and gate3-99.md."
+        },
+        {
+          "type": "edhrec",
+          "name": "EDHREC — Vivi Ornitier",
+          "url": "https://edhrec.com/commanders/vivi-ornitier",
+          "detail": "In 37.5% of Vivi Ornitier decks (fetched 2026-11-30)"
+        }
+      ]
+    }
+  ],
+  "decklist": [
+    {
+      "name": "Command Tower",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Steam Vents",
+      "type": "Land — Island Mountain",
+      "primary_role": "land"
+    },
+    {
+      "name": "Shivan Reef",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Sulfur Falls",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Training Center",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Stormcarved Coast",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Cascade Bluffs",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Riverglide Pathway // Lavaglide Pathway",
+      "type": "Land // Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "City of Brass",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Mana Confluence",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Reflecting Pool",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Exotic Orchard",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Polluted Delta",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Cavern of Souls",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Spirebluff Canal",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Fiery Islet",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Scalding Tarn",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Riverpyre Verge",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Riptide Laboratory",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "type": "Legendary Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Turbulent Springs",
+      "type": "Land — Island Mountain",
+      "primary_role": "land"
+    },
+    {
+      "name": "Frostboil Snarl",
+      "type": "Land",
+      "primary_role": "land"
+    },
+    {
+      "name": "Island",
+      "type": "Basic Land — Island",
+      "primary_role": "land",
+      "quantity": 5
+    },
+    {
+      "name": "Mountain",
+      "type": "Basic Land — Mountain",
+      "primary_role": "land",
+      "quantity": 2
+    },
+    {
+      "name": "Valakut Awakening // Valakut Stoneforge",
+      "type": "Instant // Land",
+      "primary_role": "utility",
+      "is_mdfc_land": true
+    },
+    {
+      "name": "Sink into Stupor // Soporific Springs",
+      "type": "Instant // Land",
+      "primary_role": "removal-spot",
+      "is_mdfc_land": true
+    },
+    {
+      "name": "Pinnacle Monk // Mystic Peak",
+      "type": "Creature — Djinn Monk // Land",
+      "primary_role": "recursion",
+      "is_mdfc_land": true,
+      "recursion_targets": [
+        "instant",
+        "sorcery"
+      ],
+      "recursion_mode": "to_hand"
+    },
+    {
+      "name": "Hydroelectric Specimen // Hydroelectric Laboratory",
+      "type": "Creature — Weird // Land",
+      "primary_role": "protection",
+      "is_mdfc_land": true
+    },
+    {
+      "name": "Sol Ring",
+      "type": "Artifact",
+      "primary_role": "ramp"
+    },
+    {
+      "name": "Arcane Signet",
+      "type": "Artifact",
+      "primary_role": "ramp",
+      "secondary_role": "mana-fixing"
+    },
+    {
+      "name": "Talisman of Creativity",
+      "type": "Artifact",
+      "primary_role": "ramp",
+      "secondary_role": "mana-fixing"
+    },
+    {
+      "name": "Thought Vessel",
+      "type": "Artifact",
+      "primary_role": "ramp"
+    },
+    {
+      "name": "Mox Amber",
+      "type": "Legendary Artifact",
+      "primary_role": "ramp"
+    },
+    {
+      "name": "Lotus Petal",
+      "type": "Artifact",
+      "primary_role": "ramp"
+    },
+    {
+      "name": "Jeska's Will",
+      "type": "Sorcery",
+      "primary_role": "ramp",
+      "secondary_role": "card-draw"
+    },
+    {
+      "name": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+      "type": "Legendary Creature — God // Legendary Artifact",
+      "primary_role": "ramp",
+      "secondary_role": "engine"
+    },
+    {
+      "name": "Storm-Kiln Artist",
+      "type": "Creature — Dwarf Shaman",
+      "primary_role": "ramp",
+      "secondary_role": "engine"
+    },
+    {
+      "name": "Curiosity",
+      "type": "Enchantment — Aura",
+      "primary_role": "card-draw",
+      "secondary_role": "engine"
+    },
+    {
+      "name": "Ophidian Eye",
+      "type": "Enchantment — Aura",
+      "primary_role": "card-draw",
+      "secondary_role": "engine"
+    },
+    {
+      "name": "Tandem Lookout",
+      "type": "Creature — Human Scout",
+      "primary_role": "card-draw",
+      "secondary_role": "engine"
+    },
+    {
+      "name": "Torbran, Thane of Red Fell",
+      "type": "Legendary Creature — Dwarf Noble",
+      "primary_role": "payoff"
+    },
+    {
+      "name": "Harmonic Prodigy",
+      "type": "Creature — Human Wizard",
+      "primary_role": "engine"
+    },
+    {
+      "name": "Wizard's Staff",
+      "type": "Artifact — Equipment",
+      "primary_role": "engine"
+    },
+    {
+      "name": "Veyran, Voice of Duality",
+      "type": "Legendary Creature — Efreet Wizard",
+      "primary_role": "engine"
+    },
+    {
+      "name": "Ojer Axonil, Deepest Might // Temple of Power",
+      "type": "Legendary Creature — God // Land",
+      "primary_role": "payoff"
+    },
+    {
+      "name": "Artist's Talent",
+      "type": "Enchantment — Class",
+      "primary_role": "payoff",
+      "secondary_role": "engine"
+    },
+    {
+      "name": "Coruscation Mage",
+      "type": "Creature — Otter Wizard",
+      "primary_role": "payoff"
+    },
+    {
+      "name": "Guttersnipe",
+      "type": "Creature — Goblin Shaman",
+      "primary_role": "payoff"
+    },
+    {
+      "name": "Fiery Inscription",
+      "type": "Enchantment",
+      "primary_role": "payoff"
+    },
+    {
+      "name": "Archmage Emeritus",
+      "type": "Creature — Human Wizard",
+      "primary_role": "card-draw"
+    },
+    {
+      "name": "Mystic Remora",
+      "type": "Enchantment",
+      "primary_role": "card-draw"
+    },
+    {
+      "name": "Rhystic Study",
+      "type": "Enchantment",
+      "primary_role": "card-draw"
+    },
+    {
+      "name": "The One Ring",
+      "type": "Legendary Artifact",
+      "primary_role": "card-draw",
+      "secondary_role": "protection"
+    },
+    {
+      "name": "Niv-Mizzet, Parun",
+      "type": "Legendary Creature — Dragon Wizard",
+      "primary_role": "card-draw",
+      "secondary_role": "payoff"
+    },
+    {
+      "name": "Spark Double",
+      "type": "Creature — Illusion",
+      "primary_role": "engine"
+    },
+    {
+      "name": "Quicksilver Elemental",
+      "type": "Creature — Elemental",
+      "primary_role": "wincon",
+      "wincon_style": "combo"
+    },
+    {
+      "name": "Isochron Scepter",
+      "type": "Artifact",
+      "primary_role": "engine"
+    },
+    {
+      "name": "Dramatic Reversal",
+      "type": "Instant",
+      "primary_role": "wincon",
+      "wincon_style": "combo"
+    },
+    {
+      "name": "Hullbreaker Horror",
+      "type": "Creature — Kraken Horror",
+      "primary_role": "threat",
+      "secondary_role": "protection"
+    },
+    {
+      "name": "Fierce Guardianship",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Force of Will",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Pact of Negation",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Force of Negation",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Flusterstorm",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Swan Song",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "An Offer You Can't Refuse",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Mana Drain",
+      "type": "Instant",
+      "primary_role": "counterspell"
+    },
+    {
+      "name": "Muddle the Mixture",
+      "type": "Instant",
+      "primary_role": "counterspell",
+      "secondary_role": "tutor",
+      "tutor_targets": [
+        "any"
+      ],
+      "tutor_mv_exact": 2,
+      "tutor_cost": "{1}{U}{U}"
+    },
+    {
+      "name": "Cyclonic Rift",
+      "type": "Instant",
+      "primary_role": "removal-board",
+      "secondary_role": "removal-spot"
+    },
+    {
+      "name": "Chain of Vapor",
+      "type": "Instant",
+      "primary_role": "removal-spot"
+    },
+    {
+      "name": "Flame of Anor",
+      "type": "Instant",
+      "primary_role": "removal-spot",
+      "secondary_role": "card-draw"
+    },
+    {
+      "name": "Rapid Hybridization",
+      "type": "Instant",
+      "primary_role": "removal-spot"
+    },
+    {
+      "name": "Chaos Warp",
+      "type": "Instant",
+      "primary_role": "removal-spot"
+    },
+    {
+      "name": "Snap",
+      "type": "Instant",
+      "primary_role": "removal-spot"
+    },
+    {
+      "name": "Deflecting Swat",
+      "type": "Instant",
+      "primary_role": "protection"
+    },
+    {
+      "name": "Slip Out the Back",
+      "type": "Instant",
+      "primary_role": "protection"
+    },
+    {
+      "name": "Samut, Tyrant of Naktamun",
+      "type": "Legendary Creature — Human Wizard",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Brainstorm",
+      "type": "Instant",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Ponder",
+      "type": "Sorcery",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Preordain",
+      "type": "Sorcery",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Gitaxian Probe",
+      "type": "Sorcery",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Twisted Image",
+      "type": "Instant",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Frantic Search",
+      "type": "Instant",
+      "primary_role": "utility"
+    },
+    {
+      "name": "Expressive Iteration",
+      "type": "Sorcery",
+      "primary_role": "card-draw"
+    },
+    {
+      "name": "Mystical Tutor",
+      "type": "Instant",
+      "primary_role": "tutor",
+      "tutor_targets": [
+        "instant",
+        "sorcery"
+      ],
+      "tutor_mode": "to_top"
+    },
+    {
+      "name": "Gamble",
+      "type": "Sorcery",
+      "primary_role": "tutor",
+      "tutor_targets": [
+        "any"
+      ]
+    },
+    {
+      "name": "Spellseeker",
+      "type": "Creature — Human Wizard",
+      "primary_role": "tutor",
+      "tutor_targets": [
+        "instant",
+        "sorcery"
+      ],
+      "tutor_mv_cap": 2
+    },
+    {
+      "name": "Imperial Recruiter",
+      "type": "Creature — Human Advisor",
+      "primary_role": "tutor",
+      "tutor_targets": [
+        "creature"
+      ],
+      "tutor_mode": "none"
+    },
+    {
+      "name": "Trinket Mage",
+      "type": "Creature — Human Wizard",
+      "primary_role": "tutor",
+      "tutor_targets": [
+        "artifact"
+      ],
+      "tutor_mv_cap": 1
+    },
+    {
+      "name": "Step Through",
+      "type": "Sorcery",
+      "primary_role": "tutor",
+      "tutor_targets": [
+        "any"
+      ],
+      "tutor_subtypes": [
+        "Wizard"
+      ],
+      "tutor_cost": "{2}"
+    },
+    {
+      "name": "Chandra's Ignition",
+      "type": "Sorcery",
+      "primary_role": "wincon",
+      "secondary_role": "removal-board",
+      "wincon_style": "burst"
+    },
+    {
+      "name": "Crackle with Power",
+      "type": "Sorcery",
+      "primary_role": "wincon",
+      "wincon_style": "burst"
+    },
+    {
+      "name": "Underworld Breach",
+      "type": "Enchantment",
+      "primary_role": "recursion",
+      "recursion_mode": "none"
+    },
+    {
+      "name": "Brain Freeze",
+      "type": "Instant",
+      "primary_role": "wincon",
+      "wincon_style": "combo"
+    }
+  ],
+  "tokens": [
+    {
+      "name": "Bird",
+      "type_line": "Token Creature — Bird",
+      "oracle_text": "Flying",
+      "power": "2",
+      "toughness": "2",
+      "colors": [
+        "U"
+      ],
+      "scryfall_id": "2a3d4bf9-2107-4686-8df5-cd7c934d0691",
+      "image_uri": "https://cards.scryfall.io/normal/front/2/a/2a3d4bf9-2107-4686-8df5-cd7c934d0691.jpg?1783905793",
+      "produced_by": [
+        "Swan Song"
+      ]
+    },
+    {
+      "name": "Coruscation Mage",
+      "type_line": "Token Creature — Otter Wizard",
+      "oracle_text": "Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent.\n(This token's mana cost is {1}{R}.)",
+      "power": "1",
+      "toughness": "1",
+      "colors": [
+        "R"
+      ],
+      "scryfall_id": "6674c208-4d8d-4833-bee2-bfc87c93049d",
+      "image_uri": "https://cards.scryfall.io/normal/front/6/6/6674c208-4d8d-4833-bee2-bfc87c93049d.jpg?1783909767",
+      "produced_by": [
+        "Coruscation Mage"
+      ]
+    },
+    {
+      "name": "Frog Lizard",
+      "type_line": "Token Creature — Frog Lizard",
+      "oracle_text": "",
+      "power": "3",
+      "toughness": "3",
+      "colors": [
+        "G"
+      ],
+      "scryfall_id": "42e98a20-325e-476f-8297-cbe8e09d85b2",
+      "image_uri": "https://cards.scryfall.io/normal/front/4/2/42e98a20-325e-476f-8297-cbe8e09d85b2.jpg?1783903571",
+      "produced_by": [
+        "Rapid Hybridization"
+      ]
+    },
+    {
+      "name": "The Ring",
+      "type_line": "Emblem",
+      "oracle_text": "Your Ring-bearer is legendary and can't be blocked by creatures with greater power.\nWhenever your Ring-bearer attacks, draw a card, then discard a card.\nWhenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat.\nWhenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.",
+      "power": null,
+      "toughness": null,
+      "colors": [],
+      "scryfall_id": "7215460e-8c06-47d0-94e5-d1832d0218af",
+      "image_uri": "https://cards.scryfall.io/normal/front/7/2/7215460e-8c06-47d0-94e5-d1832d0218af.jpg?1783916050",
+      "produced_by": [
+        "Fiery Inscription"
+      ]
+    },
+    {
+      "name": "Treasure",
+      "type_line": "Token Artifact — Treasure",
+      "oracle_text": "{T}, Sacrifice this token: Add one mana of any color.",
+      "power": null,
+      "toughness": null,
+      "colors": [],
+      "scryfall_id": "21210145-8edd-41f5-9a64-9f0b5be79864",
+      "image_uri": "https://cards.scryfall.io/normal/front/2/1/21210145-8edd-41f5-9a64-9f0b5be79864.jpg?1783908587",
+      "produced_by": [
+        "An Offer You Can't Refuse",
+        "Storm-Kiln Artist"
+      ]
+    }
+  ]
+}

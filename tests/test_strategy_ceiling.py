@@ -84,6 +84,13 @@ class StrategyCeilingTurnReadTests(unittest.TestCase):
         self.assertEqual(val, max(COMBO_BY_TURN[7], PROXY_BY_TURN[8]))
         self.assertEqual(src, "max(CL@T7, LP@T8)")
 
+    def test_mixed_payoff_is_max_of_t7_t8(self):
+        # docs/role-taxonomy.md lists `mixed` as a deck-level style that reads
+        # max(comboLethal, lethalProxy): the same branch as value-incremental,
+        # not the unknown-style fallback.
+        snap = vsc.load_snapshot(_write_deck(self.root, "d", wincon_style="mixed"))
+        self.assertEqual(snap.payoff, (max(COMBO_BY_TURN[7], PROXY_BY_TURN[8]), "max(CL@T7, LP@T8)"))
+
     def test_multi_kind_payoff_is_max_of_t7_t8(self):
         snap = vsc.load_snapshot(_write_deck(
             self.root, "d", wincon_style="combo", card_styles=("combo", "combat")))

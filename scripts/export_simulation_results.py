@@ -41,6 +41,7 @@ import mana_simulation_tidal_legion as sim_tidal_legion
 import mana_simulation_broodfire_hatchery as sim_broodfire_hatchery
 import mana_simulation_anvil_chorus as sim_anvil_chorus
 import mana_simulation_perpetual_bloom as sim_perpetual_bloom
+import mana_simulation_chain_ignition as sim_chain_ignition
 import gate_tags_lib
 
 PROJECT_ROOT = SCRIPTS_DIR.parent
@@ -539,6 +540,67 @@ KEY_COMBOS = {
                            "Bloombrute or Akroma's Will gives the lifelink.",
         },
     ],
+    # chain-ignition (2026-11-30): the deck's six kind:"combo" win conditions
+    # as table lines, each with what its cards need. Vivi Ornitier is a piece
+    # of five of them (all but Niv-Mizzet's); the commander is never a slot
+    # (the broodfire-hatchery convention), so those lines are
+    # requiresCommander. A choice-of-one list in the deck's pieces is a
+    # noPriority slot here. The deck file's line fields (castFromHand,
+    # extraCost) have no table form: assembly counts the cards only.
+    "chain-ignition": [
+        {
+            "name": "Quicksilver Crackle",
+            "slots": [["Quicksilver Elemental"], ["Crackle with Power"]],
+            "requiresCommander": True,
+            "description": "Quicksilver Elemental gains Vivi Ornitier's mana ability for {U}; each "
+                           "new copy of the ability is a fresh once-each-turn activation for its own "
+                           "power (3): unbounded mana on your turn, which Crackle with Power turns "
+                           "into a kill.",
+        },
+        {
+            "name": "Scepter Reversal Sol Ring",
+            "slots": [["Isochron Scepter"], ["Dramatic Reversal"], ["Sol Ring"]],
+            "requiresCommander": True,
+            "description": "Isochron Scepter cast with Dramatic Reversal imprinted from the hand; "
+                           "each copy untaps the Scepter and Sol Ring, which pays the next "
+                           "activation, and is a noncreature spell Vivi Ornitier pings for.",
+        },
+        {
+            "name": "Scepter Reversal two rocks",
+            "slots": [["Isochron Scepter"], ["Dramatic Reversal"],
+                      {"members": ["Arcane Signet", "Talisman of Creativity"], "noPriority": True},
+                      {"members": ["Thought Vessel", "Mox Amber"], "noPriority": True}],
+            "requiresCommander": True,
+            "description": "The same loop paid by two one-mana rocks: Arcane Signet or Talisman of "
+                           "Creativity with Thought Vessel or Mox Amber.",
+        },
+        {
+            "name": "Hullbreaker Sol Ring",
+            "slots": [["Hullbreaker Horror"], ["Sol Ring"],
+                      {"members": ["Lotus Petal", "Mox Amber"], "noPriority": True}],
+            "requiresCommander": True,
+            "description": "Hullbreaker Horror returns Sol Ring and a zero-cost artifact as they "
+                           "are cast: unbounded casts, each a noncreature spell Vivi Ornitier pings "
+                           "for.",
+        },
+        {
+            "name": "Niv-Mizzet draw ping",
+            "slots": [["Niv-Mizzet, Parun"],
+                      {"members": ["Curiosity", "Ophidian Eye", "Tandem Lookout"], "noPriority": True},
+                      ["Ojer Axonil, Deepest Might // Temple of Power"]],
+            "requiresCommander": False,
+            "description": "Niv-Mizzet, Parun with Curiosity, Ophidian Eye or a Tandem Lookout pair "
+                           "draws a card for each ping and pings for each card; Ojer Axonil makes "
+                           "each ping 4, enough to finish the table before the library runs out.",
+        },
+        {
+            "name": "Breach Brain Freeze",
+            "slots": [["Underworld Breach"], ["Brain Freeze"], ["Lotus Petal"]],
+            "requiresCommander": True,
+            "description": "Underworld Breach recasts Brain Freeze and Lotus Petal from the "
+                           "graveyard; each cast is a noncreature spell Vivi Ornitier pings for.",
+        },
+    ],
     # DEC-370 note: exponential-growth was audited and deliberately has NO entry —
     # Commander Spellbook finds zero included combos (Simic Ascendancy is a
     # non-deterministic engine payoff, not an assembly combo). Its 50-floor
@@ -726,6 +788,10 @@ PERMANENT_DRAW_ENGINE = {
     "tidal-legion": {
         "The Theorist, Jace Beleren": {"drawsPerTurn": 3},
     },
+    # chain-ignition: the One Ring stopping rule of DEC-472, as gathering-shadow has it.
+    "chain-ignition": {
+        "The One Ring": {"maxActivations": 4},
+    },
 }
 
 # Cards whose draw ability is activated the turn they are cast, credited as
@@ -756,8 +822,9 @@ CAST_TURN_ACTIVATION_DRAW = {
 # lists no member), falls under this rule and its holds (no commander in the
 # fleet has {X}); to be decided when a deck has one. Effects at the paid X, and nothing
 # else: a creature's combat and impact read mana value + X (x_cast_profile), the
-# draws below, AMASS_ARMY_ENGINE's amassXNames and TOKEN_MAKER_ENGINE's perX
-# token spells. Other token, life-loss, damage, tutor, pump and proliferate X
+# draws below, AMASS_ARMY_ENGINE's amassXNames, TOKEN_MAKER_ENGINE's perX
+# token spells and COMMANDER_PING_ENGINE's X finishers (cast only when they
+# win). Other token, life-loss, damage, tutor, pump and proliferate X
 # spells are only re-timed. Floors: convoke,
 # improvise and cost reducers (Zimone's discount) are not modelled.
 # Over-credit: a free put (cascade, hatch, deploy) resolves the printed
@@ -1460,6 +1527,170 @@ COMBAT_MODIFIERS = {
         "paidCombatName": "Aggravated Assault",
         "paidCombatCost": {"generic": 3, "R": 2},
         "legendaryTriggerDoublerName": "Annie Joins Up",
+    },
+}
+
+# Commander ping engine (decisions A-J of 2026-11-27; built for
+# Vivi Ornitier: "{0}: Add X mana in any combination of {U} and/or {R},
+# where X is Vivi Ornitier's power. Activate only during your turn and only
+# once each turn. Whenever you cast a noncreature spell, put a +1/+1 counter
+# on Vivi Ornitier and it deals 1 damage to each opponent."). The mana parser
+# reads the ability at printed power (0), and the goldfish credits no
+# noncombat damage and no damage-triggered draw, so the commander reads as a
+# vanilla 0/3. Every rule is a floor. Model, per deck:
+#  A. Mana: once per own turn the commander (and each copy, G) adds mana
+#     equal to its power, its +1/+1 counters (no until-end-of-turn pumps), in
+#     its colours, from the turn it is cast; added to the pool (floating) when
+#     the cast loop finds nothing more it can pay for, so the spells cast
+#     before have grown it: the largest first, one per stop.
+#  B. Each noncreature spell the cast loop casts while the commander is on the
+#     battlefield (those cast after it on its cast turn included) triggers it
+#     once, plus one for each typeDoublers permanent whose types it has, one
+#     for each equipDoublers Equipment attached to it (the equip paid once,
+#     the first time both are out and the pool pays it keeping the holds),
+#     and, for an instant or sorcery, one for each instantSorceryDoublers
+#     permanent. Each trigger puts a counter on it and deals commanderPing to
+#     each opponent. A red source's damage to an opponent gets each
+#     damageAdders value while that permanent is out (Torbran: plus 2) and
+#     is at least each damageFloors value (Ojer Axonil's printed power: 4);
+#     with both, max(damage + 2, 4), the order the damaged opponent picks.
+#  C. pingers deal their damage to each opponent per qualifying cast while on
+#     the battlefield, with the same doublers (types from the table; no
+#     Equipment).
+#  D. Damage accounting: damage to each opponent counts once toward
+#     cumulative damage (what one opponent takes, the same scale as combat
+#     damage and The Great Goblin's damage to one opponent, 1:1), and once
+#     toward a per-game total E, the average damage per opponent from pings
+#     and burn; damage to one target counts in full toward cumulative damage
+#     and one third toward E; combat damage does not count toward E. E is
+#     kept exactly in thirds of a point (new_ping_state). tableKill: E >= 40
+#     (120 thirds).
+#  E. attachedDrawNames (cast only while the commander is out, counted
+#     attached to it) and pairedDrawNames (paired with it while both are out)
+#     draw drawsPerTrigger cards per commander trigger, not while the library
+#     holds drawStopLibrary cards or fewer; spellDrawers draw one per instant
+#     or sorcery cast, with the doublers of B; drawPingName deals 1 damage to
+#     one target per card those rules draw while it is out. Cards drawn can be
+#     cast that turn.
+#  F. finishers are tried before every other castable spell and cast only
+#     when their damage, with their own cast's triggers (their draws and
+#     drawPingName's pings included), brings E to 40, read by the same
+#     calculation the cast and the resolution make (ping_cast_effect,
+#     ping_finisher_damage); otherwise they stay in the hand and the next
+#     candidate is tried. "commanderPower" (the commander's power after its
+#     triggers, to each opponent), "fiveXUpToX" (5X to each opponent at X >=
+#     3, else 5X to X targets: 5X·X/3 toward E, 5X toward cumulative damage),
+#     X by the X rule (X_SPELL_MIN_X). A finisher that brings E to 40 is paid
+#     without the DEC-944 holds (the kill needs no combo gate kept); none is
+#     cast once E has reached 40. A finisher kept in the hand as a
+#     combo-line piece is still tried (ping_finisher_tried).
+#  G. copyNames, cast only while the commander is out, enter as a copy of it:
+#     another commander for A and B with its own counters (copyStartCounters
+#     to start), no Equipment, and no draws from the Auras on the commander.
+#  H. Combo lines stay on the winConditions kind "combo" machinery and
+#     KEY_COMBOS; nothing in this engine adds or changes one.
+#  I. Guard: PingEngineTableGuardTests (every deck card whose text pings on a
+#     cast, draws on damage, doubles a trigger or raises damage is credited
+#     by the config or excluded; every configured deck id has its deck file).
+#  J. Methodology: ping_engine_methodology, a paragraph emitted only for a
+#     deck with this engine, states the rules above in plain words and what
+#     is left out.
+# Config keys: commanderPing, manaColours, copyNames, copyStartCounters,
+# typeDoublers ({name: types}), equipDoublers ({name: equip cost}),
+# instantSorceryDoublers, damageAdders ({name: amount}), damageFloors ({name:
+# power}), pingers ({name: {"damage", "spells": "noncreature" |
+# "instantSorcery", "types"}}), attachedDrawNames, pairedDrawNames,
+# drawsPerTrigger, drawStopLibrary, spellDrawers ({name: types}),
+# drawPingName, finishers ({name: kind}), finishersNeedCommander, excluded ((reason,
+# cards), ...: every other card in the deck that pings on a cast, draws on
+# damage, doubles a trigger or raises damage; PingEngineTableGuardTests
+# fails on a deck card in neither) and notModeled. Configured: chain-ignition
+# (2026-11-30). The tests also carry a config inline (PING_ENGINE in
+# tests/test_export_simulation_results_helpers.py) for cards no live deck holds.
+COMMANDER_PING_ENGINE: dict[str, dict] = {
+    # chain-ignition, the 99 approved on 2026-11-30. Oracle text from the
+    # 2026-11-30 Scryfall mirror.
+    "chain-ignition": {
+        # "Whenever you cast a noncreature spell, put a +1/+1 counter on Vivi
+        # Ornitier and it deals 1 damage to each opponent."
+        "commanderPing": 1,
+        # "Add X mana in any combination of {U} and/or {R}"
+        "manaColours": "UR",
+        # "You may have this creature enter as a copy of a creature or
+        # planeswalker you control, except it enters with an additional +1/+1
+        # counter on it if it's a creature, ... and it isn't legendary."
+        "copyNames": {"Spark Double"},
+        "copyStartCounters": 1,
+        # "If a triggered ability of a Shaman or another Wizard you control
+        # triggers, that ability triggers an additional time."
+        "typeDoublers": {"Harmonic Prodigy": frozenset({"Shaman", "Wizard"})},
+        # "If a triggered ability of equipped creature triggers, that ability
+        # triggers an additional time. Equip Wizard {1}"
+        "equipDoublers": {"Wizard's Staff": {"generic": 1}},
+        # "If you casting or copying an instant or sorcery spell causes a
+        # triggered ability of a permanent you control to trigger, that
+        # ability triggers an additional time."
+        "instantSorceryDoublers": {"Veyran, Voice of Duality"},
+        # "If a red source you control would deal damage to an opponent or a
+        # permanent an opponent controls, it deals that much damage plus 2
+        # instead."
+        "damageAdders": {"Torbran, Thane of Red Fell": 2},
+        # "If a red source you control would deal an amount of noncombat
+        # damage less than Ojer Axonil's power to an opponent, that source
+        # deals damage equal to Ojer Axonil's power instead." (power 4)
+        "damageFloors": {"Ojer Axonil, Deepest Might // Temple of Power": 4},
+        "pingers": {
+            # "Whenever you cast an instant or sorcery spell, this creature
+            # deals 2 damage to each opponent." (Goblin Shaman)
+            "Guttersnipe": {"damage": 2, "spells": "instantSorcery", "types": frozenset({"Shaman"})},
+            # "Whenever you cast a noncreature spell, this creature deals 1
+            # damage to each opponent." (Otter Wizard; offspring not paid)
+            "Coruscation Mage": {"damage": 1, "spells": "noncreature", "types": frozenset({"Wizard"})},
+            # "Whenever you cast an instant or sorcery spell, this enchantment
+            # deals 2 damage to each opponent."
+            "Fiery Inscription": {"damage": 2, "spells": "instantSorcery", "types": frozenset()},
+        },
+        # "Whenever enchanted creature deals damage to an opponent, you may
+        # draw a card."
+        "attachedDrawNames": {"Curiosity", "Ophidian Eye"},
+        # Soulbond: "each of those creatures has "Whenever this creature deals
+        # damage to an opponent, draw a card.""
+        "pairedDrawNames": {"Tandem Lookout"},
+        "drawsPerTrigger": 3,
+        "drawStopLibrary": 10,
+        # Archmage Emeritus: "Magecraft — Whenever you cast or copy an instant
+        # or sorcery spell, draw a card." Niv-Mizzet, Parun: "Whenever a player
+        # casts an instant or sorcery spell, you draw a card."
+        "spellDrawers": {"Archmage Emeritus": frozenset({"Wizard"}),
+                         "Niv-Mizzet, Parun": frozenset({"Wizard"})},
+        # "Whenever you draw a card, Niv-Mizzet deals 1 damage to any target."
+        "drawPingName": "Niv-Mizzet, Parun",
+        "finishers": {
+            # "Target creature you control deals damage equal to its power to
+            # each other creature and each opponent."
+            "Chandra's Ignition": "commanderPower",
+            # "Crackle with Power deals five times X damage to each of up to X
+            # targets."
+            "Crackle with Power": "fiveXUpToX",
+        },
+        "finishersNeedCommander": {"Chandra's Ignition"},
+        "excluded": (
+            ("its levels are not modelled: level 2's cost reduction and level 3's 2 extra damage",
+             ("Artist's Talent",)),
+        ),
+        "notModeled": (
+            "prowess and other until-end-of-turn pumps (Wizard's Staff's prowess on the commander)",
+            "draws from the commander's combat damage",
+            "Torbran's 2 on combat damage (the combat proxy reads mana value)",
+            "Niv-Mizzet's ping on the cards drawn otherwise (the draw step, cantrips) and Harmonic Prodigy "
+            "doubling that ping",
+            "Tandem Lookout's granted draw, which is the commander's own trigger, so Harmonic Prodigy and "
+            "Wizard's Staff would double it, and is not optional (the engine draws 3 a commander trigger, "
+            "undoubled, and stops at the library floor)",
+            "spells cast from exile, the graveyard or a copy (Underworld Breach, Isochron Scepter, Brain "
+            "Freeze's storm copies): only the cast loop's casts from the hand trigger",
+            "Storm-Kiln Artist's Treasure and Birgi's boast",
+        ),
     },
 }
 
@@ -4425,6 +4656,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "lifeGainEngine": life_gain,
         "hasteSources": COMMANDER_HASTE_SOURCES.get(deck_id),
         "combatModifiers": COMBAT_MODIFIERS.get(deck_id),
+        "pingEngine": COMMANDER_PING_ENGINE.get(deck_id),
     }
 
 
@@ -4451,6 +4683,18 @@ def goldfish_never_casts(name: str, profile: dict, context: dict) -> bool:
     return (deploy_engine is not None
             and (name in deploy_engine["equipmentPower"]
                  or name in deploy_engine["doubleStrikeNames"]))
+
+
+def ping_finisher_tried(name: str, profile: dict, context: dict) -> bool:
+    """COMMANDER_PING_ENGINE rule F: a finisher the cast loop still tries
+    although goldfish_never_casts keeps it in the hand as a reserved
+    combo-line piece (chain-ignition's Crackle with Power, a piece of its
+    Quicksilver Elemental line). It is cast only on a turn it brings E to 40,
+    so otherwise it stays in the hand for the line. A land or a card held
+    back as interaction is never tried."""
+    engine = context.get("pingEngine")
+    return (engine is not None and name in engine["finishers"] and name in context["reservedPieces"]
+            and not profile["isLand"] and not profile["isInteraction"])
 
 
 def should_goldfish_mulligan(hand: list[str], profiles: dict, hand_only: frozenset) -> bool:
@@ -5421,7 +5665,8 @@ def assembly_tutor_cost(hand: list[str], permanents: list[dict], library: list[s
 def metrics_from_board(turn: int, permanents: list[dict], profiles: dict, commander_name: str,
                        commander_in_play: bool, cumulative_damage: float,
                        meaningful_threshold: int, combo_ready_ever: bool,
-                       extra_combat: float = 0.0, available_mana: int = 0) -> dict:
+                       extra_combat: float = 0.0, available_mana: int = 0,
+                       table_thirds: int | None = None) -> dict:
     """Summarize goldfish board state at end of turn.
 
     ``extra_combat`` carries damage from sources outside the permanent list
@@ -5432,6 +5677,10 @@ def metrics_from_board(turn: int, permanents: list[dict], profiles: dict, comman
     untapped, mana of lands given up or a Saga leaving after it was tapped).
     The board counts (lands, ramp, threats, pressure) are read after the
     turn's end-of-turn actions (land fetches, a Saga leaving).
+    ``table_thirds`` (a deck with COMMANDER_PING_ENGINE only, else None and
+    left out): E in thirds of a point (new_ping_state), reported as
+    tableDamage in points, and tableKill, whether E has reached 40 (120
+    thirds): the average damage per opponent from pings and burn.
     """
     lands = sum(1 for permanent in permanents if permanent["kind"] == "land")
     ramp = sum(1 for permanent in permanents if permanent["kind"] == "ramp")
@@ -5442,6 +5691,10 @@ def metrics_from_board(turn: int, permanents: list[dict], profiles: dict, comman
         if permanent["combat"] > 0 and permanent["combatReadyTurn"] <= turn
     )
     meaningful = pressure >= meaningful_threshold or threats >= 2 or (commander_in_play and pressure >= meaningful_threshold - 1)
+    table = {} if table_thirds is None else {
+        "tableDamage": table_thirds / 3,
+        "tableKill": 1 if table_thirds >= 3 * GOLDFISH_LETHAL_DAMAGE_PROXY else 0,
+    }
     return {
         "lands": lands,
         "ramp": ramp,
@@ -5455,6 +5708,7 @@ def metrics_from_board(turn: int, permanents: list[dict], profiles: dict, comman
         "meaningfulBoard": 1 if meaningful else 0,
         "lethalProxy": 1 if cumulative_damage >= GOLDFISH_LETHAL_DAMAGE_PROXY else 0,
         "comboLethal": 1 if combo_ready_ever else 0,
+        **table,
     }
 
 
@@ -5642,6 +5896,164 @@ def copy_engine_copy_count(copy_engine: dict, profile: dict, creature_count: int
         untapped = creature_count - copy_engine["tapCost"] * gate_uses
         return 1 if untapped >= copy_engine["tapCost"] else 0
     return 0
+
+
+def new_ping_state() -> dict:
+    """One game's COMMANDER_PING_ENGINE state: the commander's +1/+1
+    counters, each copy's counters (rule G), the mana activations used this
+    turn, the Equipment attached to the commander and E, the damage dealt to
+    each opponent (rule D), kept exactly in thirds of a point
+    (``tableThirds``: damage to each opponent 3 a point, damage to one target
+    1 a point), so E reaches 40 at exactly 120."""
+    return {"counters": 0, "copies": [], "activated": set(), "equipped": set(), "tableThirds": 0}
+
+
+def ping_trigger_count(config: dict, types: frozenset, instant_sorcery: bool, board: Counter,
+                       equipped: int = 0) -> int:
+    """How many times one source's cast trigger triggers (rule B): once, plus
+    one per typeDoublers permanent on the battlefield sharing a type with the
+    source, one per Equipment attached to it, and for an instant or sorcery
+    one per instantSorceryDoublers permanent."""
+    count = 1 + equipped
+    for name, doubled in sorted(config["typeDoublers"].items()):
+        if types & doubled:
+            count += board[name]
+    if instant_sorcery:
+        count += sum(board[name] for name in config["instantSorceryDoublers"])
+    return count
+
+
+def ping_damage(config: dict, amount: float, red: bool, board: Counter) -> float:
+    """One source's damage to an opponent. A red source's is raised by each
+    damageAdders permanent on the battlefield (Torbran, Thane of Red Fell:
+    "If a red source you control would deal damage to an opponent ..., it
+    deals that much damage plus 2 instead.") and is at least each
+    damageFloors permanent's value (Ojer Axonil: "If a red source you control
+    would deal an amount of noncombat damage less than Ojer Axonil's power to
+    an opponent, that source deals damage equal to Ojer Axonil's power
+    instead."). With both, the damaged opponent orders the replacements
+    (CR 616.1) and takes the less: min(max(d + 2, 4), max(d, 4) + 2), which
+    is max(d + 2, 4)."""
+    if not red:
+        return amount
+    added = amount + sum(board[name] * value for name, value in config["damageAdders"].items())
+    return max([added] + [value for name, value in config["damageFloors"].items() if board[name]])
+
+
+def ping_cast_damage(config: dict, state: dict, spell_profile: dict, board: Counter, profiles: dict,
+                     commander_name: str, commander_in_play: bool) -> dict | None:
+    """What casting a spell triggers (rules B, C), read before it resolves
+    and changing nothing: None for a creature spell (by its front face);
+    else the triggers of the commander and of each copy, and the damage they
+    and the pingers deal to each opponent. ``board`` counts the names on the
+    battlefield as the spell is cast."""
+    front = type_words(spell_profile["typeLine"].split(" // ")[0])
+    if "Creature" in front:
+        return None
+    instant_sorcery = bool({"Instant", "Sorcery"} & front)
+    commander = profiles[commander_name]
+    ping = ping_damage(config, config["commanderPing"], "R" in commander["colors"], board)
+    commander_triggers = (ping_trigger_count(config, commander["typeWords"], instant_sorcery, board,
+                                             len(state["equipped"])) if commander_in_play else 0)
+    copy_triggers = ping_trigger_count(config, commander["typeWords"], instant_sorcery, board)
+    each = (commander_triggers + copy_triggers * len(state["copies"])) * ping
+    for name, entry in sorted(config["pingers"].items()):
+        if board[name] and (entry["spells"] == "noncreature" or instant_sorcery):
+            each += (board[name] * ping_trigger_count(config, entry["types"], instant_sorcery, board)
+                     * ping_damage(config, entry["damage"], "R" in profiles[name]["colors"], board))
+    return {"instantSorcery": instant_sorcery, "commanderTriggers": commander_triggers,
+            "copyTriggers": copy_triggers, "eachOpponent": each}
+
+
+def ping_cast_effect(config: dict, state: dict, spell_profile: dict, board: Counter, profiles: dict,
+                     commander_name: str, commander_in_play: bool, library_size: int) -> dict | None:
+    """Everything casting a spell does through the engine (rules B, C, E),
+    read before it resolves and changing nothing; the one calculation the
+    cast (ping_on_cast) and a finisher's preview (rule F) both use. None for
+    a creature spell. Over ping_cast_damage: ``drawn``, the cards its
+    triggers draw from a library of ``library_size`` cards (drawsPerTrigger
+    per attached Aura and paired creature for each commander trigger, not
+    while the library holds drawStopLibrary cards or fewer; then, for an
+    instant or sorcery, one per spellDrawers permanent's trigger, while a
+    card is left); ``singleTarget``, the drawPingName permanent's damage to
+    one target, 1 per card drawn here; and ``thirds``, what the cast adds to
+    E in thirds of a point (rule D: damage to each opponent 3 a point,
+    damage to one target 1)."""
+    cast = ping_cast_damage(config, state, spell_profile, board, profiles, commander_name, commander_in_play)
+    if cast is None:
+        return None
+    left, drawn = library_size, 0
+    per_trigger = config["drawsPerTrigger"] * sum(
+        board[name] for name in config["attachedDrawNames"] | config["pairedDrawNames"])
+    for _ in range(cast["commanderTriggers"]):
+        for _ in range(per_trigger):
+            if left == 0 or left <= config["drawStopLibrary"]:
+                break
+            left, drawn = left - 1, drawn + 1
+    if cast["instantSorcery"]:
+        for name, types in sorted(config["spellDrawers"].items()):
+            for _ in range(board[name] * ping_trigger_count(config, types, True, board)):
+                if left == 0:
+                    break
+                left, drawn = left - 1, drawn + 1
+    pinger = config["drawPingName"]
+    single = (board[pinger] * drawn * ping_damage(config, 1, "R" in profiles[pinger]["colors"], board)
+              if pinger and board[pinger] else 0)
+    return {**cast, "drawn": drawn, "singleTarget": single, "thirds": 3 * cast["eachOpponent"] + single}
+
+
+def ping_on_cast(config: dict, state: dict, spell_profile: dict, permanents: list[dict], profiles: dict,
+                 commander_name: str, commander_in_play: bool, hand: list[str],
+                 library: list[str]) -> dict | None:
+    """Resolve a cast spell's triggers before the spell (rules B, C, E), as
+    ping_cast_effect reads them: counters on the commander and each copy,
+    the cards drawn into the hand, and E (in thirds); the caller adds
+    ``eachOpponent`` and ``singleTarget`` to cumulative damage (rule D).
+    None for a creature spell."""
+    board = Counter(permanent["name"] for permanent in permanents)
+    effect = ping_cast_effect(config, state, spell_profile, board, profiles, commander_name,
+                              commander_in_play, len(library))
+    if effect is None:
+        return None
+    state["counters"] += effect["commanderTriggers"]
+    state["copies"] = [counters + effect["copyTriggers"] for counters in state["copies"]]
+    for _ in range(effect["drawn"]):
+        hand.append(library.pop())
+    state["tableThirds"] += effect["thirds"]
+    return {"commanderTriggers": effect["commanderTriggers"], "eachOpponent": effect["eachOpponent"],
+            "singleTarget": effect["singleTarget"], "drawn": effect["drawn"]}
+
+
+def ping_commander_mana(config: dict, state: dict, commander_in_play: bool) -> list:
+    """One mana activation (rule A): the commander or a copy not yet
+    activated this turn, the one with the most counters first (the
+    commander on a tie), adds mana equal to its counters in manaColours;
+    [] when none with power is left."""
+    ready = ([(state["counters"], 1, ("commander",))] if commander_in_play else []) + [
+        (counters, 0, ("copy", index)) for index, counters in enumerate(state["copies"])]
+    ready = [entry for entry in ready if entry[0] > 0 and entry[2] not in state["activated"]]
+    if not ready:
+        return []
+    power, _, key = max(ready)
+    state["activated"].add(key)
+    return [frozenset(config["manaColours"])] * power
+
+
+def ping_finisher_damage(config: dict, name: str, profiles: dict, commander_name: str, counters: int,
+                         x: int, board: Counter) -> tuple[int, float]:
+    """(toward E in thirds of a point, toward cumulative damage) of a
+    finisher resolving (rule F), with the commander's ``counters`` after its
+    own cast's triggers and X = ``x``: "commanderPower" deals the
+    commander's power to each opponent; "fiveXUpToX" deals 5X to each of up
+    to X targets: to each opponent at X >= 3, else 5X·X/3 toward E (5X·X
+    thirds). One opponent's share counts toward cumulative damage. The
+    finisher's preview and its resolution both read this."""
+    if config["finishers"][name] == "commanderPower":
+        commander = profiles[commander_name]
+        damage = ping_damage(config, commander["printedPower"] + counters, "R" in commander["colors"], board)
+        return 3 * damage, damage
+    damage = ping_damage(config, 5 * x, "R" in profiles[name]["colors"], board)
+    return (3 * damage if x >= 3 else damage * x), damage
 
 
 def deploy_engine_choice(deploy_engine: dict, hand: list[str], profiles: dict,
@@ -6146,6 +6558,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     token_makers = context.get("tokenMakers")
     haste_sources = context.get("hasteSources")
     combat_modifiers = context.get("combatModifiers")
+    # COMMANDER_PING_ENGINE: the commander's counters, its copies, the turn's
+    # mana activations, the attached Equipment and E (new_ping_state).
+    ping_engine = context.get("pingEngine")
+    ping_state = new_ping_state() if ping_engine is not None else None
     # DEC-472 activated-draw bookkeeping: activations so far per engine name.
     # The cast-turn activation is credited by immediateDraw, so it seeds at 1.
     draw_engine_activations: dict[str, int] = {}
@@ -6504,10 +6920,53 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 events += life_gain_entry_events(permanents[-1], permanents, profiles, life_gain)
             life_gain_counters(permanents, profiles, life_gain, turn)
 
+    def add_commander_mana() -> bool:
+        """COMMANDER_PING_ENGINE rule A: one commander or copy activation
+        not yet used this turn adds its mana to the pool, floating (no
+        source to tap). False when none is left."""
+        atoms = ping_commander_mana(ping_engine, ping_state, commander_in_play)
+        if not atoms:
+            return False
+        pool.add(tag_atoms(atoms, None, 0))
+        return True
+
+    def finisher_cast(name: str, profile: dict) -> tuple | None:
+        """COMMANDER_PING_ENGINE rule F: (X or None, the payment) when the
+        finisher, cast now (X by the X rule), with its own cast's triggers
+        brings E to 40; else None. It is paid without the DEC-944 holds (a
+        combo gate, a held activation): a cast that brings E to 40 is the
+        kill, so no mana is kept back from it and X is not shrunk for them.
+        Once E has reached 40 the table is dead and no finisher is cast."""
+        if ping_state["tableThirds"] >= 3 * GOLDFISH_LETHAL_DAMAGE_PROXY:
+            return None
+        x = None
+        if profile["manaCost"]["X"]:
+            found = x_payment(profile["manaCost"], ())
+            if found is None:
+                return None
+            x, paid = found
+        else:
+            paid = find_payment(pool, profile["manaCost"])
+            if paid is None:
+                return None
+        # The same calculation the cast and the resolution make (ping_on_cast,
+        # ping_finisher_damage): the cast's triggers with their draws and
+        # drawPingName's pings, then the finisher's damage.
+        board = Counter(permanent["name"] for permanent in permanents)
+        effect = ping_cast_effect(ping_engine, ping_state, profile, board, profiles, commander_name,
+                                  commander_in_play, len(library))
+        thirds, _ = ping_finisher_damage(ping_engine, name, profiles, commander_name,
+                                         ping_state["counters"] + effect["commanderTriggers"], x or 0, board)
+        if ping_state["tableThirds"] + effect["thirds"] + thirds < 3 * GOLDFISH_LETHAL_DAMAGE_PROXY:
+            return None
+        return x, paid
+
     by_turn = {}
 
     for turn in range(1, NUM_TURNS + 1):
         copy_gate_uses = 0
+        if ping_state is not None:
+            ping_state["activated"] = set()  # once each turn (rule A)
         # Untap step (R1): every permanent untaps, except a one-shot source
         # that does not untap (its ``onceSpent`` stays until it re-arms).
         for permanent in permanents:
@@ -6667,10 +7126,20 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
 
         while True:
             refresh()
+            # COMMANDER_PING_ENGINE rule B: an Equipment that doubles the
+            # commander's trigger is attached once, the first time both are
+            # out and the pool pays its equip keeping the holds.
+            if ping_engine is not None and commander_in_play:
+                on_board = {permanent["name"] for permanent in permanents}
+                for name, cost in sorted(ping_engine["equipDoublers"].items()):
+                    if (name in on_board and name not in ping_state["equipped"]
+                            and spend(cost, holds(pool))):
+                        ping_state["equipped"].add(name)
             candidates = []
             for name in ordered_unique(hand):
                 profile = profiles[name]
-                if goldfish_never_casts(name, profile, context):
+                if goldfish_never_casts(name, profile, context) and not ping_finisher_tried(name, profile,
+                                                                                            context):
                     continue
                 # Chrome Mox is not cast while nothing can be exiled for it.
                 if not can_imprint_from_hand(name, profile, hand, profiles, context, commander_in_play):
@@ -6678,6 +7147,13 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 # A mana Aura on a land type (Utopia Sprawl) is not cast while
                 # no land of that type is out: it would enchant nothing.
                 if not aura_land_out(profile, permanents, profiles):
+                    continue
+                # COMMANDER_PING_ENGINE: a copy of the commander, an Aura
+                # counted attached to it and a finisher that needs it wait
+                # for it (rules E, F, G).
+                if ping_engine is not None and not commander_in_play and (
+                        name in ping_engine["copyNames"] or name in ping_engine["attachedDrawNames"]
+                        or name in ping_engine["finishersNeedCommander"]):
                     continue
                 # DEC-393 — hold per_other_creature engine fuel (spells that
                 # target only the commander) until the commander is online;
@@ -6698,11 +7174,19 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 candidates.append(commander_name)
 
             if not candidates:
+                # COMMANDER_PING_ENGINE rule A: nothing more is payable, so a
+                # commander activation left this turn adds its mana.
+                if ping_engine is not None and add_commander_mana():
+                    continue
                 break
 
             candidates.sort(key=lambda name: proactive_cast_priority(
                 name, profiles[name], commander_name, commander_in_play,
                 line_members))
+            # COMMANDER_PING_ENGINE rule F: a finisher is tried before every
+            # other candidate, so one that brings E to 40 is cast first.
+            if ping_engine is not None:
+                candidates.sort(key=lambda name: name not in ping_engine["finishers"])
             # DEC-944 — cast priority. The commander, mana sources and the
             # line's own pieces go first and are never held back. Anything
             # else is filler, and filler only gets cast if a payment leaves
@@ -6721,6 +7205,17 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             paid = None
             for name in candidates:
                 profile = profiles[name]
+                # COMMANDER_PING_ENGINE rule F: a finisher (first in the order
+                # above) is cast only when it brings E to 40 (X by the X rule
+                # below), paid without the holds; otherwise the next
+                # candidate is tried.
+                if ping_engine is not None and name in ping_engine["finishers"]:
+                    found = finisher_cast(name, profile)
+                    if found is None:
+                        continue
+                    chosen_x, paid = found
+                    chosen = name
+                    break
                 # An X spell (X_SPELL_MIN_X) takes the mana left after the
                 # holds as X, or stays in hand. A line piece with {X} in the
                 # hand is kept there (decision C), never a candidate; a
@@ -6749,6 +7244,9 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 chosen = name
                 break
             if chosen is None:
+                # COMMANDER_PING_ENGINE rule A, as above.
+                if ping_engine is not None and add_commander_mana():
+                    continue
                 break
             chosen_profile = profiles[chosen]
             if chosen_x is not None:
@@ -6771,6 +7269,14 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             # for come before it resolves.
             if life_gain is not None:
                 gain_life(life_gain_cast_events(used_sources, permanents, life_gain))
+            # COMMANDER_PING_ENGINE rules B, C, E: the cast's triggers resolve
+            # before the spell; their damage counts toward cumulative damage
+            # (rule D: to each opponent once, to one target in full).
+            if ping_engine is not None:
+                ping_event = ping_on_cast(ping_engine, ping_state, chosen_profile, permanents, profiles,
+                                          commander_name, commander_in_play, hand, library)
+                if ping_event is not None:
+                    cumulative_damage += ping_event["eachOpponent"] + ping_event["singleTarget"]
 
             # Zhulodok-style cascade fires on cast, so eligibility is checked
             # before resolution; commander CZ casts are not "from hand".
@@ -6810,6 +7316,17 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     permanents, profiles, life_gain))
             if copy_engine is not None:
                 token_creatures += chosen_profile["tokenCreatures"]
+            # COMMANDER_PING_ENGINE: a copy of the commander starts with its
+            # counters (rule G); a finisher deals its damage (rule F).
+            if ping_engine is not None:
+                if chosen in ping_engine["copyNames"] and commander_in_play:
+                    ping_state["copies"].append(ping_engine["copyStartCounters"])
+                if chosen in ping_engine["finishers"]:
+                    thirds, damage = ping_finisher_damage(
+                        ping_engine, chosen, profiles, commander_name, ping_state["counters"], chosen_x or 0,
+                        Counter(permanent["name"] for permanent in permanents))
+                    ping_state["tableThirds"] += thirds
+                    cumulative_damage += damage
 
             # DEC-533 — cast/ETB amass credits (an amass X spell amasses the X
             # paid), Saruman's per-noncreature-cast amass X (X = the spell's
@@ -7360,6 +7877,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             extra_combat=(swarm_combat + deploy_combat + army_combat
                           + combat_modifier_bonus),
             available_mana=available_mana,
+            table_thirds=None if ping_state is None else ping_state["tableThirds"],
         )
 
     return by_turn, assembly_turn
@@ -7385,6 +7903,9 @@ def _run_goldfish_chunk(args):
         "meaningful_board": Counter(),
         "lethal_proxy": Counter(),
         "combo_lethal": Counter(),
+        # COMMANDER_PING_ENGINE only (empty for every other deck): the games
+        # whose E has reached 40, per turn.
+        "table_kill": Counter(),
         # Per-combo cumulative "assembled by turn T" game counts.
         "combo_assembled": [{turn: 0 for turn in range(1, NUM_TURNS + 1)} for _ in range(num_combos)],
     }
@@ -7394,6 +7915,8 @@ def _run_goldfish_chunk(args):
             decklist, context, meaningful_threshold)
         for turn in range(1, NUM_TURNS + 1):
             metrics = by_turn[turn]
+            if "tableKill" in metrics:
+                aggregate["table_kill"][turn] += metrics["tableKill"]
             aggregate["lands"][turn].append(metrics["lands"])
             aggregate["ramp"][turn].append(metrics["ramp"])
             aggregate["threats"][turn].append(metrics["threats"])
@@ -7431,6 +7954,7 @@ def merge_goldfish_stats(chunks: list[dict]) -> dict:
         "meaningful_board": Counter(),
         "lethal_proxy": Counter(),
         "combo_lethal": Counter(),
+        "table_kill": Counter(),
         "combo_assembled": [{turn: 0 for turn in range(1, NUM_TURNS + 1)} for _ in range(num_combos)],
     }
 
@@ -7438,7 +7962,8 @@ def merge_goldfish_stats(chunks: list[dict]) -> dict:
         for key in ("lands", "ramp", "threats", "available_mana", "pressure", "combat", "cumulative_damage"):
             for turn in range(1, NUM_TURNS + 1):
                 merged[key][turn].extend(chunk[key][turn])
-        for key in ("commander_cast", "first_threat", "meaningful_board", "lethal_proxy", "combo_lethal"):
+        for key in ("commander_cast", "first_threat", "meaningful_board", "lethal_proxy", "combo_lethal",
+                    "table_kill"):
             merged[key].update(chunk[key])
         for idx in range(num_combos):
             for turn in range(1, NUM_TURNS + 1):
@@ -7676,6 +8201,124 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
             + GOLDFISH_MANA_METHODOLOGY_END + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
 
 
+PING_FINISHER_WORDS = {
+    "commanderPower": "the commander's power after its own cast's triggers, to each opponent",
+    "fiveXUpToX": "5X to each opponent at X 3 or more, else 5X to each of X targets, 5X·X/3 toward E",
+}
+
+
+def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) -> str:
+    """The COMMANDER_PING_ENGINE paragraph of the goldfish methodology,
+    rules A-G in plain words from the deck's config, and what it leaves
+    out: the config's exclusions and notModeled, and the deck's cards the
+    goldfish never casts from the hand (goldfish_never_casts), whose casts
+    would trigger the engine."""
+    commander_name = context["commanderName"]
+
+    def names(cards) -> str:
+        return ", ".join(sorted(cards))
+
+    ping = config["commanderPing"]
+    colours = " and/or ".join("{" + colour + "}" for colour in config["manaColours"])
+    doublers = [f"one for each {name} on the battlefield when the source is a {' or '.join(sorted(types))}"
+                for name, types in sorted(config["typeDoublers"].items())]
+    doublers += [f"one for {name} attached to the commander (its equip, {cost['generic']} generic, paid once, "
+                 "the first time both are out and the turn's mana pays it keeping the holds)"
+                 for name, cost in sorted(config["equipDoublers"].items())]
+    doublers += [f"for an instant or sorcery one for each {name} on the battlefield"
+                 for name in sorted(config["instantSorceryDoublers"])]
+    text = (
+        " Commander ping engine modeled (decisions A to J of 2026-11-27); every rule "
+        f"is a floor. Mana: once per own turn {commander_name} adds mana equal to its power, counted "
+        f"as its +1/+1 counters (no until-end-of-turn pumps), in any combination of {colours}, from "
+        "the turn it is cast; the goldfish activates it when the cast loop finds nothing more it can "
+        "pay for, so the spells cast before it that turn have grown it, and the mana floats until "
+        "spent (this replaces the printed-power reading the mana model above gives it). Triggers: "
+        "each noncreature spell the cast loop casts while the commander is on the "
+        "battlefield, those cast after it on its cast turn included, triggers it once"
+        + "".join(f", plus {part}" for part in doublers)
+        + f"; each trigger puts a +1/+1 counter on it and deals {ping} damage to each opponent.")
+    for name, value in sorted(config["damageAdders"].items()):
+        text += (f" While {name} is on the battlefield a red source's damage to an opponent is that "
+                 f"much plus {value}.")
+    for name, value in sorted(config["damageFloors"].items()):
+        text += (f" While {name} is on the battlefield a red source's damage to an opponent is at "
+                 f"least {value}.")
+    if config["damageAdders"] and config["damageFloors"]:
+        text += (" With both, the damaged opponent orders the replacements and takes the less: the "
+                 "larger of the damage plus the addition and the floor.")
+    if config["pingers"]:
+        text += " Other pingers, with the same doublers but no Equipment: " + "; ".join(
+            f"{name} {entry['damage']} to each opponent per "
+            + ("noncreature spell" if entry["spells"] == "noncreature" else "instant or sorcery")
+            + (f" ({', '.join(sorted(entry['types']))})" if entry["types"] else "")
+            for name, entry in sorted(config["pingers"].items())) + "."
+    text += (
+        " Damage: damage to each opponent counts once toward cumulative damage, the damage one "
+        "opponent takes, as combat damage and The Great Goblin's damage to one opponent do, so the "
+        "lethal proxy keeps the fleet's scale; damage to one target counts in full. tableKill (per "
+        "turn and in speed) is the share of games whose E, the average damage per opponent from pings "
+        "and burn (damage to each opponent once, damage to one target one third, combat damage not at "
+        "all; kept exactly, in thirds of a point), has reached 40 by that turn.")
+    drawers = []
+    if config["attachedDrawNames"]:
+        drawers.append(f"{names(config['attachedDrawNames'])} "
+                       f"{'is' if len(config['attachedDrawNames']) == 1 else 'are'} cast only while the "
+                       "commander is on the battlefield and counted attached to it")
+    if config["pairedDrawNames"]:
+        drawers.append(f"{names(config['pairedDrawNames'])} "
+                       f"{'is' if len(config['pairedDrawNames']) == 1 else 'are'} paired with it while both "
+                       "are out")
+    if drawers:
+        text += (f" Draws: {', and '.join(drawers)}; each draws {config['drawsPerTrigger']} cards (one per "
+                 f"opponent) per commander trigger, not while the library holds {config['drawStopLibrary']} "
+                 "cards or fewer.")
+    if config["spellDrawers"]:
+        text += (f" {names(config['spellDrawers'])} draw one card per instant or sorcery cast, with the "
+                 "doublers.")
+    if config["drawPingName"]:
+        text += (f" {config['drawPingName']} deals 1 damage to one target per card these rules draw "
+                 "while it is on the battlefield (not per card drawn otherwise).")
+    text += " Cards drawn join the hand and can be cast that turn."
+    if config["finishers"]:
+        text += (" Finishers, tried before every other castable spell and cast only on a turn where "
+                 "their damage, with their own cast's triggers (their draws and the pings on those draws "
+                 "included), brings E to 40, never once E has reached 40, paid without keeping mana back "
+                 "for a combo line or a held activation, else left in the hand while the next spell is "
+                 "tried (X by the X rule): "
+                 + "; ".join(
+                     f"{name} ({PING_FINISHER_WORDS[kind]}"
+                     + ("; only while the commander is on the battlefield"
+                        if name in config["finishersNeedCommander"] else "") + ")"
+                     for name, kind in sorted(config["finishers"].items())) + ".")
+    if config["copyNames"]:
+        text += (f" Copies: {names(config['copyNames'])}, cast only while the commander is on the "
+                 "battlefield, enters as a copy of it: another commander for the mana and the triggers, "
+                 f"with its own counters ({config['copyStartCounters']} to start), no Equipment and no "
+                 "draws from the Auras.")
+    profiles = context["profiles"]
+    tried = sorted({name for name in decklist if ping_finisher_tried(name, profiles[name], context)})
+    if tried:
+        text += (f" {', '.join(tried)}, a combo-line piece kept in the hand, "
+                 f"{'is' if len(tried) == 1 else 'are'} cast only as a finisher.")
+    never = sorted({name for name in decklist
+                    if not profiles[name]["isLand"]
+                    and "Creature" not in type_words(profiles[name]["typeLine"].split(" // ")[0])
+                    and goldfish_never_casts(name, profiles[name], context)
+                    and not ping_finisher_tried(name, profiles[name], context)})
+    if never:
+        text += (" Floor: the noncreature cards the goldfish never casts from the hand (held back as "
+                 "interaction, and in a deck with a combo line the reserved tutor and recursion cards and the "
+                 "line pieces kept in the hand; cards played as lands are left out) trigger nothing: "
+                 + ", ".join(never) + ".")
+    excluded = "; ".join(f"{', '.join(cards)} ({reason})" for reason, cards in config["excluded"])
+    if excluded:
+        text += f" Not credited: {excluded}."
+    if config["notModeled"]:
+        text += f" Not modeled: {'; '.join(config['notModeled'])}."
+    return text
+
+
 def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dict,
                              commander_name: str, commander_colors: list[str],
                              deck_id: str = "") -> tuple[dict, dict]:
@@ -7710,6 +8353,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
     meaningful_curve = {}
     lethal_curve = {}
     combo_curve = {}
+    # COMMANDER_PING_ENGINE: the share of games whose E (damage dealt to each
+    # opponent) has reached 40 by each turn.
+    ping_engine = context.get("pingEngine")
+    table_curve = {}
 
     for turn in range(1, NUM_TURNS + 1):
         commander_curve[str(turn)] = pct(stats["commander_cast"][turn], GOLDFISH_GAMES)
@@ -7731,16 +8378,21 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "lethalProxy": lethal_curve[str(turn)],
             "comboLethal": combo_curve[str(turn)],
         }
+        if ping_engine is not None:
+            table_curve[str(turn)] = pct(stats["table_kill"][turn], GOLDFISH_GAMES)
+            by_turn[str(turn)]["tableKill"] = table_curve[str(turn)]
 
     combo_lines = context.get("comboLines", [])
     combo_assembly = combo_assembly_from_goldfish(
         context.get("assemblyLines", []), stats["combo_assembled"])
     # The deck's X spells the cast loop casts under the X rule (X_SPELL_MIN_X):
     # every X card it can cast from hand (a line piece with {X} is reserved,
-    # decision C). They decide the X wording of the methodology below.
+    # decision C, unless it is a ping-engine finisher still tried as one,
+    # ping_finisher_tried). They decide the X wording of the methodology below.
     x_spells = sorted(
         name for name, profile in context["profiles"].items()
-        if profile["manaCost"]["X"] and not goldfish_never_casts(name, profile, context))
+        if profile["manaCost"]["X"] and (not goldfish_never_casts(name, profile, context)
+                                         or ping_finisher_tried(name, profile, context)))
     x_creature_score = ", MV + X for an X creature cast with X paid" if x_spells else ""
     # The deploy engine (COMMANDER_DEPLOY_ENGINE, DEC-405) is named in the
     # methodology only for a deck that has one; its own note follows below.
@@ -7813,7 +8465,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "across the fleet — printed "
             "power/toughness is in the card metadata since DEC-940 but is deliberately not used "
             "for the damage sum, only for the combat modifiers' power gates. "
-            "Combo lethal = at least one winConditions[] entry tagged kind:'combo' has all pieces "
+            + ("In this deck the commander ping engine also adds its noncombat damage to the "
+               "cumulative total (below), so the lethal proxy is not combat-only. "
+               if ping_engine is not None else "")
+            + "Combo lethal = at least one winConditions[] entry tagged kind:'combo' has all pieces "
             "present (hand, battlefield, or supplied by a substitute) and the combined mana cost "
             "payable. A substitute is a tutor or recursion card in hand (decklist[] role tutor or "
             "recursion), read by its tags (combo-check step 1, owner-approved 2026-11-24): the card "
@@ -7904,6 +8559,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ("; the commander's free deploy attaches the Equipment it puts out (below)" if deploy else "")
             + "; +1/+1 counter growth is not modeled"
             + (" beyond the life-gain engine's counters (below)" if life_gain else "")
+            + (" (except the commander's own counters under the commander ping engine, below)"
+               if ping_engine is not None else "")
             + ", so a counter doubler adds no damage of its own; a protection spell with a proactive "
             "use (a pump, a draw) is held; gathering-shadow's Foray of Orcs is in the amass table "
             "but held as a removal sorcery, so its amass never counts. "
@@ -7933,6 +8590,11 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "no multi-turn assembly tracking, no stack-trigger ordering."
         ) + goldfish_mana_methodology(context, decklist),
     }
+    if ping_engine is not None:
+        section["speed"]["tableKill"] = {
+            "byTurn": table_curve,
+            "medianTurn": median_turn_from_cumulative(table_curve),
+        }
     if any(line["startPiece"] for line in combo_lines):
         section["methodology"] += (
             " A combo line's start piece (winConditions[].startPiece, the piece its loop "
@@ -8029,6 +8691,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
                           for name in x_spells if name in X_SPELL_DRAW)
         x_tokens = bool(context.get("tokenMakers")
                         and set(x_spells) & set(context["tokenMakers"]["perX"]))
+        x_damage = bool(ping_engine is not None and set(x_spells) & set(ping_engine["finishers"]))
         section["methodology"] += (
             " X spells modeled (owner-approved 2026-11-18): a spell with {X} in its mana "
             "cost keeps its place in the cast order (never the ramp tier) and, when "
@@ -8048,8 +8711,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
                "paid" if context.get("amassEngine") else "")
             + ("; X token spells make their tokens at the X paid (token makers below)"
                if x_tokens else "")
+            + ("; the X damage finishers deal their damage at the X paid, and are cast only when "
+               "it wins (commander ping engine below)" if x_damage else "")
             + ". Every other X effect (" + ("" if x_tokens else "tokens, ")
-            + "life loss, damage, tutoring, pumps, "
+            + "life loss, " + ("" if x_damage else "damage, ") + "tutoring, pumps, "
             "proliferate, recursion, manifest) is not credited: those spells are only "
             "re-timed. Floors: convoke, improvise and cost reducers are not modeled."
         )
@@ -8409,6 +9074,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "effects and can opt in later, each with its own review and a "
             "calibration re-run."
         )
+    if ping_engine is not None:
+        section["methodology"] += ping_engine_methodology(ping_engine, context, decklist)
     return section, combo_assembly
 
 
@@ -9336,6 +10003,19 @@ def export_tidal_legion(metadata: dict) -> dict:
     )
 
 
+def export_chain_ignition(metadata: dict) -> dict:
+    """Export Chain Ignition (Izzet Vivi Ornitier spellslinger) simulation."""
+    return _export_colored(
+        sim_module=sim_chain_ignition,
+        deck_id="chain-ignition",
+        deck_name="Chain Ignition",
+        commander_name="Vivi Ornitier",
+        commander_cmc=3,
+        colors=["U", "R"],
+        metadata=metadata,
+    )
+
+
 def export_hoard_and_bleed(metadata: dict) -> dict:
     """Export Hoard and Bleed (Rakdos Smaug Treasure-aristocrats) simulation."""
     return _export_colored(
@@ -9483,6 +10163,7 @@ DECKS = [
     ("broodfire-hatchery", "Broodfire Hatchery", export_broodfire_hatchery),
     ("anvil-chorus", "Anvil Chorus", export_anvil_chorus),
     ("perpetual-bloom", "Perpetual Bloom", export_perpetual_bloom),
+    ("chain-ignition", "Chain Ignition", export_chain_ignition),
 ]
 
 

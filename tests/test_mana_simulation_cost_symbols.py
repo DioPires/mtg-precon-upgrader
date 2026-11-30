@@ -5,7 +5,7 @@ one mana that either of its colours pays in gathering-shadow,
 broodfire-hatchery, eternal-harvest, creeping-corruption and perpetual-bloom;
 a Phyrexian symbol is paid with 2 life, so it adds no mana; any other symbol
 ({C}, a colour outside the parser's colours, a two-colour hybrid symbol in
-the eleven modules other than those five, a generic hybrid, colourless
+the twelve modules other than those five, a generic hybrid, colourless
 hybrid, hybrid Phyrexian or snow symbol) stops the module. The mana
 simulations do not import gate_tags_lib: each has its own parser.
 titan-convergence's module has no cost parser: it prices a spell by its mana
@@ -27,7 +27,7 @@ MODULE_COLOURS = {
     "hoard_and_bleed": "BR", "stampede_acres": "WUBRG", "the_white_forge": "W", "tidal_legion": "U",
     "verdant_tide": "G", "witherbloom_the_balancer": "BG", "zada_hedron_grinder": "R",
     "gathering_shadow": "UBR", "broodfire_hatchery": "WUBRG", "eternal_harvest": "BG",
-    "creeping_corruption": "WUBG", "perpetual_bloom": "WUBRG",
+    "creeping_corruption": "WUBG", "perpetual_bloom": "WUBRG", "chain_ignition": "UR",
 }
 # The modules that price a two-colour hybrid symbol.
 HYBRID = {"gathering_shadow", "broodfire_hatchery", "eternal_harvest", "creeping_corruption", "perpetual_bloom"}

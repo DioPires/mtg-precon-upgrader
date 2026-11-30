@@ -120,7 +120,7 @@ Both fields use the same 15-role vocabulary. `secondary` is optional, as `second
 | `tokens` | Wins by wide token swarms — used only on card-level entries; deck-level usually downstreams to `combat` or `discrete-threats` |
 | `mill` | Wins by emptying opponent libraries |
 | `alt` | Alt wincons (Approach, Coalition Victory, Maze's End) |
-| `mixed` | **Deck-level only.** Multiple kinds, no dominant plan (no single `winConditions[].kind` ≥ 60% of the lines). Inherits the same resilience-target row as `null`; the win-turn triple falls through to `max(comboLethal, lethalProxy)`. Use sparingly — most decks have a recognizable top-line plan. |
+| `mixed` | **Deck-level only.** Multiple kinds, no dominant plan (no single `winConditions[].kind` ≥ 60% of the lines). Inherits the same resilience-target row as `null`; the win-turn triple falls through to `max(comboLethal, lethalProxy)`. Use sparingly — most decks have a recognizable top-line plan. Exception by owner decision (2026-11-30): chain-ignition is `mixed` although six of its seven entries are combo lines, because its ping engine is a single entry. |
 
 The metrics computer applies a small penalty to **`combo` wincons in B3 decks** and to **multiple `combo` wincons in B4 decks** (cohesion guardrail — see [`deck-metrics.md`](deck-metrics.md)).
 

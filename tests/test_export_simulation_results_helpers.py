@@ -6404,7 +6404,8 @@ class ManaLegalityReplayTests(unittest.TestCase):
              "hoard-and-bleed": "sim_hoard_and_bleed",
              "broodfire-hatchery": "sim_broodfire_hatchery", "anvil-chorus": "sim_anvil_chorus",
              # Utopia Sprawl's and Gathering Place's gates, Jadzia's trigger mana.
-             "perpetual-bloom": "sim_perpetual_bloom"}
+             "perpetual-bloom": "sim_perpetual_bloom",
+             "chain-ignition": "sim_chain_ignition"}
     GAMES = 30
     # armory-protocol (Urza, Lord High Artificer beside artifact creatures,
     # 100 games for review round 5's control mutant) left the fleet on
@@ -9774,7 +9775,7 @@ class GoldfishMulliganTests(unittest.TestCase):
 class GoldfishManaTableGuardTests(unittest.TestCase):
     """Every fleet card's goldfish mana against a reviewed table.
 
-    tests/fixtures/goldfish_mana.json holds, for every card in the 17 decks
+    tests/fixtures/goldfish_mana.json holds, for every card in the 18 decks
     that is a land or has mana text ("add", "adds", "produces", a land
     search), the mana read off its text by hand (owner-approved mana model,
     2026-11-19). The test reads the live decks (data/commanders/*/deck.json,
@@ -12965,7 +12966,8 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
 class SubstituteFleetTests(unittest.TestCase):
     """The fleet's deck files after the step-1 tags (owner-accepted 2026-11-24;
     21 decks then, 16 since five were removed on 2026-11-27, 17 with
-    perpetual-bloom, added the same day):
+    perpetual-bloom, added the same day, 18 since chain-ignition was added on
+    2026-11-30):
     every one loads through the tag vocabulary, and what the combo checks let
     each tutor and recursion entry supply is what the accepted checklist says
     (tests/fixtures/gate_substitutes.json, written by hand from its "Step 1"
@@ -12987,7 +12989,7 @@ class SubstituteFleetTests(unittest.TestCase):
     def test_every_deck_file_loads_through_the_vocabulary(self):
         gate_tags_lib = importlib.import_module("scripts.gate_tags_lib")
         deck_ids = sorted(path.name for path in (self.ROOT / "data" / "commanders").iterdir() if path.is_dir())
-        self.assertEqual(len(deck_ids), 17)
+        self.assertEqual(len(deck_ids), 18)
         for deck_id in deck_ids:
             with self.subTest(deck=deck_id):
                 # Building the context raises on a vocabulary error or a
@@ -13055,7 +13057,8 @@ class SubstituteFleetTests(unittest.TestCase):
         # armory-protocol 5, gandalf-party-guest 7, grave-dividends 29 and
         # shield-doctrine 7, 48 in all: 63. Plus perpetual-bloom's 7 (added
         # 2026-11-27, written by hand from its tags, not an owner checklist): 70.
-        self.assertEqual(lines, 70)
+        # Plus chain-ignition's 9 (2026-11-30): 79.
+        self.assertEqual(lines, 79)
 
     def test_a_paid_mulligan_keeps_only_the_substitutes_the_checks_use(self):
         # Decision 6, in the-white-forge (gandalf-party-guest's case until
@@ -13802,6 +13805,11 @@ class EngineTableCastGuardTests(unittest.TestCase):
                                | {name for pair in cfg["staticPairs"] for name in pair})
         for deck_id, cfg in exporter.PERMANENT_DRAW_ENGINE.items():
             names[deck_id] |= set(cfg)
+        for deck_id, cfg in exporter.COMMANDER_PING_ENGINE.items():
+            names[deck_id] |= (cfg["copyNames"] | set(cfg["typeDoublers"]) | set(cfg["equipDoublers"])
+                               | cfg["instantSorceryDoublers"] | set(cfg["damageFloors"]) | set(cfg["pingers"])
+                               | set(cfg["damageAdders"]) | cfg["attachedDrawNames"] | cfg["pairedDrawNames"]
+                               | set(cfg["spellDrawers"]) | {cfg["drawPingName"]})
         return names
 
     def test_every_battlefield_credit_and_permanent_line_member_is_cast(self):
@@ -14348,3 +14356,911 @@ class HybridManaCostTests(unittest.TestCase):
                                                     commander_colors=["W"], commander_name="Other")
                 self.assertIn(name, str(raised.exception))
                 self.assertIn(symbol, str(raised.exception))
+
+
+# COMMANDER_PING_ENGINE (decisions A-J of 2026-11-27). Card text
+# from Scryfall's oracle data (2026-11-27 mirror), front faces as
+# data/card-metadata.json stores them; the Probe cards are made up.
+PING_CARDS = {
+    "Vivi Ornitier": {
+        "type_line": "Legendary Creature — Wizard", "mana_cost": "{1}{U}{R}", "cmc": 3.0,
+        "oracle_text": (
+            "{0}: Add X mana in any combination of {U} and/or {R}, where X is Vivi Ornitier's power. "
+            "Activate only during your turn and only once each turn.\n"
+            "Whenever you cast a noncreature spell, put a +1/+1 counter on Vivi Ornitier and it deals 1 "
+            "damage to each opponent."),
+        "colors": ["U", "R"], "power": "0"},
+    "Harmonic Prodigy": {
+        "type_line": "Creature — Human Wizard", "mana_cost": "{1}{R}", "cmc": 2.0,
+        "oracle_text": (
+            "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\n"
+            "If a triggered ability of a Shaman or another Wizard you control triggers, that ability "
+            "triggers an additional time."),
+        "colors": ["R"], "power": "1"},
+    "Wizard's Staff": {
+        "type_line": "Artifact — Equipment", "mana_cost": "{1}{U}", "cmc": 2.0,
+        "oracle_text": (
+            "Equipped creature has prowess. (Whenever its controller casts a noncreature spell, that "
+            "creature gets +1/+1 until end of turn.)\n"
+            "If a triggered ability of equipped creature triggers, that ability triggers an additional "
+            "time.\nEquip Wizard {1}\nEquip {3}"),
+        "colors": ["U"]},
+    "Veyran, Voice of Duality": {
+        "type_line": "Legendary Creature — Efreet Wizard", "mana_cost": "{1}{U}{R}", "cmc": 3.0,
+        "oracle_text": (
+            "Magecraft — Whenever you cast or copy an instant or sorcery spell, Veyran gets +1/+1 until "
+            "end of turn.\n"
+            "If you casting or copying an instant or sorcery spell causes a triggered ability of a "
+            "permanent you control to trigger, that ability triggers an additional time."),
+        "colors": ["U", "R"], "power": "2"},
+    "Ojer Axonil, Deepest Might // Temple of Power": {
+        "type_line": "Legendary Creature — God // Land", "mana_cost": "{2}{R}{R}", "cmc": 4.0,
+        "oracle_text": (
+            "Trample\n"
+            "If a red source you control would deal an amount of noncombat damage less than Ojer "
+            "Axonil's power to an opponent, that source deals damage equal to Ojer Axonil's power "
+            "instead.\n"
+            "When Ojer Axonil dies, return it to the battlefield tapped and transformed under its "
+            "owner's control."),
+        "colors": ["R"], "power": "4", "layout": "transform"},
+    "Guttersnipe": {
+        "type_line": "Creature — Goblin Shaman", "mana_cost": "{2}{R}", "cmc": 3.0,
+        "oracle_text": ("Whenever you cast an instant or sorcery spell, this creature deals 2 damage to "
+                        "each opponent."),
+        "colors": ["R"], "power": "2"},
+    "Coruscation Mage": {
+        "type_line": "Creature — Otter Wizard", "mana_cost": "{1}{R}", "cmc": 2.0,
+        "oracle_text": (
+            "Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this "
+            "creature enters, create a 1/1 token copy of it.)\n"
+            "Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent."),
+        "colors": ["R"], "power": "2"},
+    "Fiery Inscription": {
+        "type_line": "Enchantment", "mana_cost": "{2}{R}", "cmc": 3.0,
+        "oracle_text": ("When this enchantment enters, the Ring tempts you.\n"
+                        "Whenever you cast an instant or sorcery spell, this enchantment deals 2 damage "
+                        "to each opponent."),
+        "colors": ["R"]},
+    "Curiosity": {
+        "type_line": "Enchantment — Aura", "mana_cost": "{U}", "cmc": 1.0,
+        "oracle_text": ("Enchant creature\n"
+                        "Whenever enchanted creature deals damage to an opponent, you may draw a card."),
+        "colors": ["U"]},
+    "Ophidian Eye": {
+        "type_line": "Enchantment — Aura", "mana_cost": "{2}{U}", "cmc": 3.0,
+        "oracle_text": ("Flash (You may cast this spell any time you could cast an instant.)\n"
+                        "Enchant creature\n"
+                        "Whenever enchanted creature deals damage to an opponent, you may draw a card."),
+        "colors": ["U"]},
+    "Lindblum, Industrial Regency // Mage Siege": {
+        "type_line": "Land — Town // Instant — Adventure", "mana_cost": "{2}{R}", "cmc": 0.0,
+        "oracle_text": "This land enters tapped.\n{T}: Add {R}.", "colors": []},
+    "Tandem Lookout": {
+        "type_line": "Creature — Human Scout", "mana_cost": "{2}{U}", "cmc": 3.0,
+        "oracle_text": (
+            "Soulbond (You may pair this creature with another unpaired creature when either enters. "
+            "They remain paired for as long as you control both of them.)\n"
+            "As long as Tandem Lookout is paired with another creature, each of those creatures has "
+            "\"Whenever this creature deals damage to an opponent, draw a card.\""),
+        "colors": ["U"], "power": "2"},
+    "Torbran, Thane of Red Fell": {
+        "type_line": "Legendary Creature — Dwarf Noble", "mana_cost": "{1}{R}{R}{R}", "cmc": 4.0,
+        "oracle_text": ("If a red source you control would deal damage to an opponent or a permanent an "
+                        "opponent controls, it deals that much damage plus 2 instead."),
+        "colors": ["R"], "power": "2"},
+    "Archmage Emeritus": {
+        "type_line": "Creature — Human Wizard", "mana_cost": "{2}{U}{U}", "cmc": 4.0,
+        "oracle_text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card.",
+        "colors": ["U"], "power": "2"},
+    "Niv-Mizzet, Parun": {
+        "type_line": "Legendary Creature — Dragon Wizard", "mana_cost": "{U}{U}{U}{R}{R}{R}", "cmc": 6.0,
+        "oracle_text": ("This spell can't be countered.\nFlying\n"
+                        "Whenever you draw a card, Niv-Mizzet deals 1 damage to any target.\n"
+                        "Whenever a player casts an instant or sorcery spell, you draw a card."),
+        "colors": ["U", "R"], "power": "5"},
+    "Chandra's Ignition": {
+        "type_line": "Sorcery", "mana_cost": "{3}{R}{R}", "cmc": 5.0,
+        "oracle_text": ("Target creature you control deals damage equal to its power to each other "
+                        "creature and each opponent."),
+        "colors": ["R"]},
+    "Crackle with Power": {
+        "type_line": "Sorcery", "mana_cost": "{X}{X}{X}{R}{R}", "cmc": 2.0,
+        "oracle_text": "Crackle with Power deals five times X damage to each of up to X targets.",
+        "colors": ["R"]},
+    "Spark Double": {
+        "type_line": "Creature — Illusion", "mana_cost": "{3}{U}", "cmc": 4.0,
+        "oracle_text": (
+            "You may have this creature enter as a copy of a creature or planeswalker you control, except "
+            "it enters with an additional +1/+1 counter on it if it's a creature, it enters with an "
+            "additional loyalty counter on it if it's a planeswalker, and it isn't legendary."),
+        "colors": ["U"], "power": "0"},
+    "Artist's Talent": {
+        "type_line": "Enchantment — Class", "mana_cost": "{1}{R}", "cmc": 2.0,
+        "oracle_text": (
+            "(Gain the next level as a sorcery to add its ability.)\n"
+            "Whenever you cast a noncreature spell, you may discard a card. If you do, draw a card.\n"
+            "{2}{R}: Level 2\nNoncreature spells you cast cost {1} less to cast.\n{2}{R}: Level 3\n"
+            "If a source you control would deal noncombat damage to an opponent or a permanent an "
+            "opponent controls, it deals that much damage plus 2 instead."),
+        "colors": ["R"]},
+    "Probe Huge": {"type_line": "Sorcery", "mana_cost": "{20}", "cmc": 20.0, "oracle_text": "",
+                   "colors": []},
+    "Probe Instant": {"type_line": "Instant", "mana_cost": "{0}", "cmc": 0.0, "oracle_text": "",
+                      "colors": []},
+    "Probe Cantrip": {"type_line": "Instant", "mana_cost": "{0}", "cmc": 0.0, "oracle_text": "Draw a card.",
+                      "colors": []},
+    "Probe Three": {"type_line": "Sorcery", "mana_cost": "{3}", "cmc": 3.0, "oracle_text": "",
+                    "colors": []},
+    "Probe Six Draw": {"type_line": "Sorcery", "mana_cost": "{6}", "cmc": 6.0, "oracle_text": "Draw a card.",
+                       "colors": []},
+    "Probe UURR": {"type_line": "Sorcery", "mana_cost": "{U}{U}{R}{R}", "cmc": 4.0, "oracle_text": "",
+                   "colors": ["U", "R"]},
+    "Probe Big Threat": {"type_line": "Creature — Test", "mana_cost": "{25}", "cmc": 25.0, "oracle_text": "",
+                         "colors": [], "power": "8"},
+    "Probe Unpayable": {"type_line": "Sorcery", "mana_cost": "{99}", "cmc": 99.0, "oracle_text": "",
+                        "colors": []},
+}
+# A fixture config in COMMANDER_PING_ENGINE's shape (decisions A-J of
+# 2026-11-27), patched in under a synthetic deck id. It also lists cards the
+# live chain-ignition deck does not hold (Lindblum's exclusion), so the rules
+# are tested on boards the live deck cannot build; PingEngineLiveConfigTests
+# checks the live config's values.
+PING_ENGINE = {
+    "commanderPing": 1,
+    "manaColours": "UR",
+    "copyNames": {"Spark Double"},
+    "copyStartCounters": 1,
+    "typeDoublers": {"Harmonic Prodigy": frozenset({"Shaman", "Wizard"})},
+    "equipDoublers": {"Wizard's Staff": {"generic": 1}},
+    "instantSorceryDoublers": {"Veyran, Voice of Duality"},
+    "damageAdders": {"Torbran, Thane of Red Fell": 2},
+    "damageFloors": {"Ojer Axonil, Deepest Might // Temple of Power": 4},
+    "pingers": {
+        "Guttersnipe": {"damage": 2, "spells": "instantSorcery", "types": frozenset({"Shaman"})},
+        "Coruscation Mage": {"damage": 1, "spells": "noncreature", "types": frozenset({"Wizard"})},
+        "Fiery Inscription": {"damage": 2, "spells": "instantSorcery", "types": frozenset()},
+    },
+    "attachedDrawNames": {"Curiosity", "Ophidian Eye"},
+    "pairedDrawNames": {"Tandem Lookout"},
+    "drawsPerTrigger": 3,
+    "drawStopLibrary": 10,
+    "spellDrawers": {"Archmage Emeritus": frozenset({"Wizard"}), "Niv-Mizzet, Parun": frozenset({"Wizard"})},
+    "drawPingName": "Niv-Mizzet, Parun",
+    "finishers": {"Chandra's Ignition": "commanderPower", "Crackle with Power": "fiveXUpToX"},
+    "finishersNeedCommander": {"Chandra's Ignition"},
+    "excluded": (
+        ("its levels are not modelled: level 2's cost reduction and level 3's 2 extra damage",
+         ("Artist's Talent",)),
+        ("its Mage Siege adventure (a 0/1 Wizard token that pings on noncreature casts) is not modelled",
+         ("Lindblum, Industrial Regency // Mage Siege",)),
+    ),
+    "notModeled": (
+        "prowess and other until-end-of-turn pumps",
+        "draws from the commander's combat damage",
+    ),
+}
+
+
+class PingEngineGoldfishTests(unittest.TestCase):
+    """COMMANDER_PING_ENGINE through the goldfish loop (rules A-G), PING_ENGINE
+    patched in under a synthetic deck id, the opening fixed instead of shuffled
+    (as in DrawEngineGoldfishTests: the library's last card is the first
+    draw). Commander Vivi Ornitier ({1}{U}{R}, combat 3 from the turn after
+    it is cast). Command Tower makes {U} or {R}; Zero Trinket is a {0}
+    artifact; Probe Huge ({20}) is never cast. Each case reads, per turn 1-10:
+    E (tableDamage), tableKill, cumulative damage, available mana, the casts
+    and the library size at each land choice (after the turn's draw step) and
+    after turn 10."""
+
+    DECK_ID = "synthetic-ping"
+
+    def _run(self, hand, library, config=None, deck=None):
+        decklist = hand + library
+        metadata = {**CARDS, **PING_CARDS}
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {self.DECK_ID: config or PING_ENGINE}):
+            context = exporter.build_goldfish_context(
+                decklist, deck or {"decklist": []}, metadata, "Vivi Ornitier", ["U", "R"], self.DECK_ID)
+        casts = defaultdict(list)
+        sizes = []
+        original_resolve = exporter.resolve_cast_effects
+        choose_land = exporter.choose_land_to_play
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        def record_then_choose(*args, **kwargs):
+            sizes.append(len(library))
+            return choose_land(*args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve), \
+                patch.object(exporter, "choose_land_to_play", side_effect=record_then_choose):
+            by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
+        turns = range(1, 11)
+        return {"E": [round(by_turn[t]["tableDamage"], 4) for t in turns],
+                "kill": [by_turn[t]["tableKill"] for t in turns],
+                "comboLethal": [by_turn[t]["comboLethal"] for t in turns],
+                "damage": [round(by_turn[t]["cumulativeDamage"], 4) for t in turns],
+                "mana": [by_turn[t]["availableMana"] for t in turns],
+                "casts": dict(casts), "library": sizes + [len(library)]}
+
+    def test_a_commander_mana_comes_when_the_pool_runs_out_once_a_turn(self):
+        # Hand: four Command Towers, Probe Six Draw ({6}, "Draw a card.") and
+        # two Probe Huges; draws: Huge, Huge, then a Zero Trinket on turns 3
+        # and 4, Probe Three ({3}) under them (Six Draw's card), Huges after.
+        # T3: Vivi (3 towers), the Trinket: 1 counter, E 1; nothing else is
+        # payable, so Vivi adds 1: available 3 + 1. T4: the Trinket (2
+        # counters); Six Draw needs 6 of 4, so Vivi adds 2 (not 1: the
+        # Trinket grew it first): Six Draw (3 counters) draws Probe Three,
+        # which a second activation (3) would pay: not this turn. T5: Three
+        # from the four towers (4 counters), then Vivi adds 4: available 8,
+        # and 8 every later turn. Cumulative damage: each ping once, and
+        # Vivi's combat 3 a turn from turn 4.
+        library = ["Probe Huge"] * 20 + ["Probe Three", "Zero Trinket", "Zero Trinket",
+                                         "Probe Huge", "Probe Huge"]
+        run = self._run(["Command Tower"] * 4 + ["Probe Six Draw", "Probe Huge", "Probe Huge"], library)
+        self.assertEqual(
+            (run["E"], run["mana"], run["damage"], run["casts"]),
+            ([0, 0, 1, 3, 4, 4, 4, 4, 4, 4], [1, 2, 4, 6, 8, 8, 8, 8, 8, 8],
+             [0, 0, 1, 6, 10, 13, 16, 19, 22, 25],
+             {3: ["Vivi Ornitier", "Zero Trinket"], 4: ["Zero Trinket", "Probe Six Draw"],
+              5: ["Probe Three"]}))
+
+    def test_a_the_commanders_mana_is_blue_or_red(self):
+        # Three Command Towers, then two Wastes ({C}); Zero Trinkets drawn on
+        # turns 3 and 4. T3: Vivi, a Trinket (1 counter). T4: a Wastes, the
+        # Trinket (2 counters); Probe UURR ({U}{U}{R}{R}) needs four coloured
+        # mana and the towers give three, so Vivi's two pay the rest.
+        library = ["Probe Huge"] * 20 + ["Zero Trinket", "Zero Trinket", "Probe Huge", "Probe Huge"]
+        run = self._run(["Command Tower"] * 3 + ["Wastes"] * 2 + ["Probe UURR", "Probe Huge"], library)
+        self.assertEqual(run["casts"][4], ["Zero Trinket", "Probe UURR"])
+
+    def test_b_each_doubler_adds_a_trigger(self):
+        # Hand: five Command Towers, Harmonic Prodigy and Wizard's Staff; draws:
+        # Huge, Huge, Veyran on turn 3, Huge, Probe Instant on turn 5, Zero
+        # Trinket on turn 6, Huges after. T2 Prodigy, T3 Vivi, T4 Veyran. T5:
+        # the Staff, an artifact: 1 + Prodigy (Vivi is a Wizard) = 2 triggers;
+        # its equip {1}; Probe Instant: 1 + Prodigy + Staff + Veyran (an
+        # instant) = 4: E 6. T6: the Trinket, 1 + Prodigy + Staff = 3: E 9.
+        # Available mana: the towers, and from turn 5 Vivi's 6, then 9.
+        library = ["Probe Huge"] * 10 + ["Zero Trinket", "Probe Instant", "Probe Huge",
+                                         "Veyran, Voice of Duality", "Probe Huge", "Probe Huge"]
+        hand = ["Command Tower"] * 5 + ["Harmonic Prodigy", "Wizard's Staff"]
+        run = self._run(list(hand), list(library))
+        self.assertEqual((run["E"], run["mana"]),
+                         ([0, 0, 0, 0, 6, 9, 9, 9, 9, 9], [1, 2, 3, 4, 11, 14, 14, 14, 14, 14]))
+        # Without Veyran (a Huge in its place) the Staff comes on turn 4 (2
+        # triggers) and is equipped; turn 5 the instant 3, turn 6 the Trinket
+        # 3. Without Prodigy (a Huge in hand) the Staff comes on turn 2 and is
+        # equipped on turn 4 before Veyran; the instant 1 + Staff + Veyran =
+        # 3, the Trinket 2. Without the Staff, the instant 1 + Prodigy +
+        # Veyran = 3, the Trinket 2.
+        cases = {
+            "no Veyran": (hand, [card if card != "Veyran, Voice of Duality" else "Probe Huge"
+                                 for card in library], [0, 0, 0, 2, 5, 8, 8, 8, 8, 8]),
+            "no Prodigy": (["Command Tower"] * 5 + ["Probe Huge", "Wizard's Staff"], library,
+                           [0, 0, 0, 0, 3, 5, 5, 5, 5, 5]),
+            "no Staff": (["Command Tower"] * 5 + ["Harmonic Prodigy", "Probe Huge"], library,
+                         [0, 0, 0, 0, 3, 5, 5, 5, 5, 5]),
+        }
+        for label, (case_hand, case_library, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self._run(list(case_hand), list(case_library))["E"], expected)
+
+    def test_b_ojer_axonil_raises_each_red_ping_to_four(self):
+        # Hand: five Command Towers, Ojer Axonil and a Huge; Zero Trinkets
+        # drawn on turns 4 and 5. T3 Vivi; T4 Ojer ({2}{R}{R}), then the
+        # Trinket: Vivi's 1 damage becomes 4; T5 another 4. Without Ojer (a
+        # Huge in its place) 1 a turn.
+        library = ["Probe Huge"] * 10 + ["Zero Trinket", "Zero Trinket", "Probe Huge", "Probe Huge",
+                                         "Probe Huge"]
+        cases = {"Ojer": ("Ojer Axonil, Deepest Might // Temple of Power", [0, 0, 0, 4, 8, 8, 8, 8, 8, 8]),
+                 "no Ojer": ("Probe Huge", [0, 0, 0, 1, 2, 2, 2, 2, 2, 2])}
+        for label, (card, expected) in cases.items():
+            with self.subTest(label):
+                run = self._run(["Command Tower"] * 5 + [card, "Probe Huge"], list(library))
+                self.assertEqual(run["E"], expected)
+
+    def test_b_torbran_adds_two_and_with_ojer_the_opponent_takes_the_less(self):
+        # Zero Trinkets drawn on turns 4 and 5; T3 Vivi. Torbran alone
+        # ({1}{R}{R}{R}, T4): each ping 1 + 2 = 3. Ojer (T4, first by name)
+        # and Torbran (T5): the T4 Trinket is Ojer's 4, the T5 one under both
+        # max(1 + 2, 4) = 4, not max(1, 4) + 2 = 6.
+        library = ["Probe Huge"] * 10 + ["Zero Trinket", "Zero Trinket", "Probe Huge", "Probe Huge",
+                                         "Probe Huge"]
+        cases = {"Torbran": (["Torbran, Thane of Red Fell", "Probe Huge"], [0, 0, 0, 3, 6, 6, 6, 6, 6, 6]),
+                 "Torbran and Ojer": (["Torbran, Thane of Red Fell", "Ojer Axonil, Deepest Might // Temple of Power"],
+                                      [0, 0, 0, 4, 8, 8, 8, 8, 8, 8])}
+        for label, (cards, expected) in cases.items():
+            with self.subTest(label):
+                run = self._run(["Command Tower"] * 5 + cards, list(library))
+                self.assertEqual(run["E"], expected)
+
+    def test_b_ping_damage_under_torbran_ojer_and_both(self):
+        # A red source's 1, 2 and 4 damage to an opponent; a blue one is
+        # unchanged.
+        torbran, ojer = "Torbran, Thane of Red Fell", "Ojer Axonil, Deepest Might // Temple of Power"
+        boards = {"none": Counter(), "Torbran": Counter([torbran]), "Ojer": Counter([ojer]),
+                  "both": Counter([torbran, ojer])}
+        got = {label: [exporter.ping_damage(PING_ENGINE, damage, True, board) for damage in (1, 2, 4)]
+               for label, board in boards.items()}
+        got["both, blue source"] = [exporter.ping_damage(PING_ENGINE, damage, False, boards["both"])
+                                    for damage in (1, 2, 4)]
+        self.assertEqual(got, {"none": [1, 2, 4], "Torbran": [3, 4, 6], "Ojer": [4, 4, 4],
+                               "both": [4, 4, 6], "both, blue source": [1, 2, 4]})
+
+    def test_c_pingers_deal_their_damage_with_the_doublers(self):
+        # Mountains only, so Vivi ({1}{U}{R}) is never cast: the pingers alone.
+        # T2 Coruscation Mage, T3 Guttersnipe, T4 Fiery Inscription (an
+        # enchantment: the Mage's 1) and Probe Instant (Mage 1 + Guttersnipe 2
+        # + Inscription 2): E 6. T5 a Zero Trinket: the Mage's 1. T6 Harmonic
+        # Prodigy. T7 Probe Instant: the Mage (a Wizard) and Guttersnipe (a
+        # Shaman) trigger twice, the Inscription (no creature type) once:
+        # 2 + 4 + 2 = 8, E 15.
+        library = ["Probe Huge"] * 10 + ["Probe Instant", "Harmonic Prodigy", "Zero Trinket",
+                                         "Probe Instant", "Fiery Inscription", "Probe Huge", "Probe Huge"]
+        run = self._run(["Mountain"] * 5 + ["Guttersnipe", "Coruscation Mage"], library)
+        self.assertEqual(run["E"], [0, 0, 0, 6, 7, 7, 15, 15, 15, 15])
+        # With Ojer Axonil (T4, four Mountains) the Mage's 1 is 4: the T5
+        # Trinket deals 4.
+        library = ["Probe Huge"] * 10 + ["Zero Trinket", "Probe Huge", "Probe Huge", "Probe Huge",
+                                         "Probe Huge"]
+        run = self._run(["Mountain"] * 5 + ["Coruscation Mage", "Ojer Axonil, Deepest Might // Temple of Power"],
+                        library)
+        self.assertEqual(run["E"], [0, 0, 0, 0, 4, 4, 4, 4, 4, 4])
+
+    def test_d_one_target_damage_counts_a_third_toward_e_and_in_full_toward_damage(self):
+        # Hand: six Command Towers and Niv-Mizzet, Parun ({U}{U}{U}{R}{R}{R});
+        # a 17-card library: Huges, Probe Instant drawn on turn 7. T3 Vivi, T6
+        # Niv. T7 Probe Instant: Vivi's trigger deals 1 to each opponent (E 1,
+        # damage 1); Niv draws a card and pings one target for 1 (E 1/3,
+        # damage 1). Cumulative damage: Vivi's combat 3 a turn from turn 4,
+        # Niv's 6 + 1 (Flying) from turn 7: 3, 6, 9, then 9 + 2 + 10 = 21, 31,
+        # 41, 51. E never reaches 40 (tableKill 0) although cumulative damage
+        # does on turn 9. Library at each land choice: 16 down to 10 on turn
+        # 7, Niv's card 9, then 8, 7, 6.
+        library = ["Probe Huge"] * 10 + ["Probe Instant"] + ["Probe Huge"] * 6
+        run = self._run(["Command Tower"] * 6 + ["Niv-Mizzet, Parun"], library)
+        self.assertEqual(
+            (run["E"], run["damage"], run["kill"], run["library"]),
+            ([0, 0, 0, 0, 0, 0, 1.3333, 1.3333, 1.3333, 1.3333],
+             [0, 0, 0, 3, 6, 9, 21, 31, 41, 51], [0] * 10,
+             [16, 15, 14, 13, 12, 11, 10, 8, 7, 6, 6]))
+
+    def test_e_curiosity_waits_for_the_commander_and_draws_three_until_ten_are_left(self):
+        # Hand: four Command Towers, Curiosity ({U}) and two Huges; a Zero
+        # Trinket drawn on turn 4. Curiosity is not cast before Vivi (T3): on
+        # T4 it is cast first (its own cast triggers Vivi, E 1), then the
+        # Trinket (E 2) draws 3. Library at each land choice: 34 cards, one a
+        # turn, 30 on turn 4, then 26 ... 21. With 16 cards the draws stop at
+        # 10: two cards on turn 4 (12 -> 10).
+        cases = {
+            "34 cards": (["Probe Huge"] * 30, [33, 32, 31, 30, 26, 25, 24, 23, 22, 21, 21]),
+            "16 cards": (["Probe Huge"] * 12, [15, 14, 13, 12, 9, 8, 7, 6, 5, 4, 4]),
+        }
+        for label, (bottom, sizes) in cases.items():
+            with self.subTest(label):
+                library = bottom + ["Zero Trinket", "Probe Huge", "Probe Huge", "Probe Huge"]
+                run = self._run(["Command Tower"] * 4 + ["Curiosity", "Probe Huge", "Probe Huge"], library)
+                self.assertEqual((run["E"], run["library"], run["casts"][4]),
+                                 ([0, 0, 0, 2, 2, 2, 2, 2, 2, 2], sizes, ["Curiosity", "Zero Trinket"]))
+
+    def test_e_tandem_lookout_pairs_with_the_commander(self):
+        # Hand: five Command Towers, Tandem Lookout and a Huge; a Zero Trinket
+        # drawn on turn 4. T3 Vivi, T4 the Lookout, then the Trinket: paired,
+        # Vivi's trigger draws 3 (30 -> 27).
+        library = ["Probe Huge"] * 30 + ["Zero Trinket", "Probe Huge", "Probe Huge", "Probe Huge"]
+        run = self._run(["Command Tower"] * 5 + ["Tandem Lookout", "Probe Huge"], library)
+        self.assertEqual((run["E"], run["library"]),
+                         ([0, 0, 0, 1, 1, 1, 1, 1, 1, 1], [33, 32, 31, 30, 26, 25, 24, 23, 22, 21, 21]))
+
+
+    def test_e_archmage_emeritus_draws_per_instant_with_the_doublers(self):
+        # Hand: five Command Towers, Archmage Emeritus ({2}{U}{U}) and
+        # Harmonic Prodigy; Probe Instant drawn on turn 6. T2 Prodigy, T3
+        # Vivi, T4 Archmage. T6 the instant: Vivi triggers twice (E 2) and
+        # Archmage (a Wizard) draws twice (30 -> 28).
+        library = ["Probe Huge"] * 30 + ["Probe Instant"] + ["Probe Huge"] * 5
+        run = self._run(["Command Tower"] * 5 + ["Archmage Emeritus", "Harmonic Prodigy"], library)
+        self.assertEqual((run["E"], run["library"]),
+                         ([0, 0, 0, 0, 0, 2, 2, 2, 2, 2], [35, 34, 33, 32, 31, 30, 27, 26, 25, 24, 24]))
+
+    def test_f_chandras_ignition_is_cast_only_when_e_reaches_40(self):
+        # Hand: five Command Towers, Chandra's Ignition ({3}{R}{R}) and Probe
+        # Six Draw ({6}); four Huges, then Probe Cantrips ({0} instants, "Draw
+        # a card."), the first drawn on turn 5. T3 Vivi. T5: the cantrips
+        # chain, each a trigger.
+        # 25 cantrips: Ignition is tried before each one; after the 19th it
+        # triggers once (20 counters) and deals 20: 19 + 1 + 20 = 40, so it
+        # is cast then. The other six cantrips: E 46 (26 counters); Vivi's 26
+        # mana pays Six Draw (E 47) and one of the four Huges ({20}) drawn on
+        # turns 1-4 (E 48); one Huge a turn after: E 49, 50, 51. tableKill
+        # from turn 5.
+        # 9 cantrips: E 9; Ignition would reach 9 + 1 + 10 = 20 and stays in
+        # the hand; Vivi's 9 mana pays Six Draw (cast after Ignition in the
+        # order): E 10, and Ignition never comes (10 + 1 + 11 = 22); the
+        # Huges never (5 + 10 mana).
+        hand = ["Command Tower"] * 5 + ["Chandra's Ignition", "Probe Six Draw"]
+        run = self._run(list(hand), ["Probe Cantrip"] * 25 + ["Probe Huge"] * 4)
+        self.assertEqual((run["E"], run["kill"], run["casts"][5]),
+                         ([0, 0, 0, 0, 48, 49, 50, 51, 51, 51], [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+                          ["Probe Cantrip"] * 19 + ["Chandra's Ignition"] + ["Probe Cantrip"] * 6
+                          + ["Probe Six Draw", "Probe Huge"]))
+        run = self._run(list(hand), ["Probe Cantrip"] * 9 + ["Probe Huge"] * 4)
+        self.assertEqual((run["E"], run["kill"], run["casts"][5]),
+                         ([0, 0, 0, 0, 10, 10, 10, 10, 10, 10], [0] * 10,
+                          ["Probe Cantrip"] * 9 + ["Probe Six Draw"]))
+
+    def test_f_a_winning_finisher_goes_before_a_higher_priority_cast(self):
+        # Hand: five Command Towers, Chandra's Ignition and Probe Big Threat
+        # (a {25} creature: a threat, cast ahead of sorceries); three Probe
+        # Unpayables ({99}), then 25 Probe Cantrips from turn 4. T3 Vivi. T4:
+        # four towers; the chain makes E 25 (25 counters); nothing is payable,
+        # so Vivi adds 25: 29 mana, enough for the Threat or Ignition, not
+        # both. Ignition wins (25 + 1 + 26 = 52) and goes first: tableKill on
+        # turn 4; the Threat comes on turn 5 (5 towers + 26). Cast in its
+        # priority order the Threat takes the 29 and Ignition waits for turn 5.
+        run = self._run(["Command Tower"] * 5 + ["Chandra's Ignition", "Probe Big Threat"],
+                        ["Probe Cantrip"] * 25 + ["Probe Unpayable"] * 3)
+        self.assertEqual((run["E"], run["kill"], run["casts"][4][-1], run["casts"][5]),
+                         ([0, 0, 0, 52, 52, 52, 52, 52, 52, 52], [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+                          "Chandra's Ignition", ["Probe Big Threat"]))
+
+    def test_f_crackle_with_power_takes_its_x_from_the_commanders_mana(self):
+        # Hand: five Command Towers, Crackle with Power ({X}{X}{X}{R}{R}) and a
+        # Huge; 20 Probe Cantrips from turn 5. T5: E 20 after the chain; the
+        # towers pay X = 1 (5 x 1 x 1 / 3 toward E: 22.7, not cast); Vivi's 20
+        # mana makes 25: X = 7, 5 x 7 = 35 to each opponent: E 20 + 1 + 35 =
+        # 56. Cumulative damage on turn 5: 3 (turn 4's combat) + 20 + 1 + 35
+        # + 3.
+        run = self._run(["Command Tower"] * 5 + ["Crackle with Power", "Probe Huge"],
+                        ["Probe Cantrip"] * 20 + ["Probe Huge"] * 4)
+        self.assertEqual((run["E"][4], run["damage"][4], run["casts"][5][-1]), (56, 62, "Crackle with Power"))
+
+    def test_f_crackle_below_x_3_hits_x_targets(self):
+        # 5X to each of X targets, E in thirds of a point: at X = 1, 5 to one
+        # opponent is 5 thirds (5 / 3) toward E and 5 toward cumulative
+        # damage; at X = 2, 10 to two opponents is 20 thirds and 10; at X =
+        # 3, 15 to each opponent is 45 thirds (15) and 15.
+        profiles = {"Crackle with Power": {"colors": frozenset({"R"})}}
+        self.assertEqual(
+            [exporter.ping_finisher_damage(
+                PING_ENGINE, "Crackle with Power", profiles, "Vivi Ornitier", 0, x, Counter())
+             for x in (1, 2, 3)],
+            [(5, 5), (20, 10), (45, 15)])
+
+    def test_g_spark_double_is_a_second_commander(self):
+        # Hand: five Islands, Spark Double ({3}{U}) and a Huge; a Mountain
+        # drawn on turn 5 and a Zero Trinket on turn 7. T4: four Islands pay
+        # Spark Double, but it waits for Vivi (T5, with the Mountain). T6:
+        # Spark Double enters as a copy with 1 counter and adds 1 mana. T7:
+        # the Trinket triggers both (E 2; Vivi 1 counter, the copy 2); each
+        # adds its own mana: 6 lands + 2 + 1.
+        library = ["Probe Huge"] * 10 + ["Zero Trinket", "Probe Huge", "Mountain"] + ["Probe Huge"] * 4
+        run = self._run(["Island"] * 5 + ["Spark Double", "Probe Huge"], library)
+        self.assertEqual(
+            (run["E"], run["mana"], run["casts"]),
+            ([0, 0, 0, 0, 0, 0, 2, 2, 2, 2], [1, 2, 3, 4, 5, 7, 9, 9, 9, 9],
+             {5: ["Vivi Ornitier"], 6: ["Spark Double"], 7: ["Zero Trinket"]}))
+
+    def test_f_the_preview_counts_niv_mizzets_pings_on_the_finishers_own_draws(self):
+        # The game starts with Vivi at 10 counters and E at 25 (75 thirds).
+        # Hand: four Command Towers, Niv-Mizzet, Parun, Curiosity and a Huge;
+        # draws: Huges on turns 1-3, Chandra's Ignition on turn 4, Huges under
+        # it. T3: Vivi (3 towers); its 10 mana pays Niv-Mizzet ({U}{U}{U}{R}{R}
+        # {R}) and Curiosity ({U}; a noncreature spell: 11 counters, E 26, no
+        # draw: Curiosity is not on Vivi yet). T4: 4 towers cannot pay Ignition
+        # ({3}{R}{R}); Vivi's 11 can. Its cast: 1 trigger (E + 1, 12 counters),
+        # Curiosity draws 3, Niv-Mizzet draws 1 (a sorcery), 4 cards: 4 pings
+        # of 1 to one target, 4 / 3 toward E; then Ignition, Vivi's power 12
+        # to each opponent: 26 + 1 + 4/3 + 12 = 40 1/3. Without the 4 / 3 the
+        # preview reads 39 and holds it.
+        library = ["Probe Huge"] * 20 + ["Chandra's Ignition", "Probe Huge", "Probe Huge", "Probe Huge"]
+        hand = ["Command Tower"] * 4 + ["Niv-Mizzet, Parun", "Curiosity", "Probe Huge"]
+        original = exporter.new_ping_state
+        with patch.object(exporter, "new_ping_state", lambda: dict(original(), counters=10, tableThirds=75)):
+            run = self._run(hand, library)
+        self.assertEqual((run["E"], run["kill"], run["casts"][4]),
+                         ([25, 25, 26, 40.3333, 40.3333, 40.3333, 40.3333, 40.3333, 40.3333, 40.3333],
+                          [0, 0, 0, 1, 1, 1, 1, 1, 1, 1], ["Chandra's Ignition"]))
+
+    def test_f_a_reserved_crackle_is_tried_as_a_finisher_until_e_reaches_40(self):
+        # Crackle with Power ({X}{X}{X}{R}{R}) is named in a combo line (with
+        # Probe Unpayable, {99}, so the line never holds mana): a reserved piece
+        # with {X}, never cast as filler, but still tried as a finisher. Vivi
+        # starts at 10 counters; hand: three Command Towers, Crackle, Probe
+        # Unpayable and two Huges. T3: the towers pay Vivi; its 10 pay Crackle
+        # at X = 2 (5X = 10 to each of two targets, 20 thirds) and its own
+        # trigger (1 to each opponent, 3 thirds): 23 thirds. T4 on: 3 towers +
+        # Vivi's 10 = 13, X = 3 (15 to each opponent, 45 thirds) + 3: 48.
+        #   E from 20 (60 thirds): 83, then 108 every turn, never 120: held.
+        #   E from 25 (75 thirds): 98 on T3 (held), 123 on T4: cast, E 41.
+        #   E from 40 (120 thirds): the table is already dead: never cast.
+        line = ["Crackle with Power", "Probe Unpayable"]
+        hand = ["Command Tower"] * 3 + line + ["Probe Huge", "Probe Huge"]
+        library = ["Probe Huge"] * 20
+        deck = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(hand + library)],
+                "winConditions": [{"title": "Probe line", "kind": "combo", "pieces": line, "cards": line,
+                                   "description": "A made-up line."}]}
+        original = exporter.new_ping_state
+        results = {}
+        for start in (60, 75, 120):
+            with patch.object(exporter, "new_ping_state",
+                              lambda start=start: dict(original(), counters=10, tableThirds=start)):
+                run = self._run(list(hand), list(library), deck=deck)
+            results[start] = ([turn for turn, names in sorted(run["casts"].items()) if "Crackle with Power" in names],
+                              run["E"])
+        self.assertEqual(results, {
+            60: ([], [20] * 10),
+            75: ([4], [25, 25, 25, 41, 41, 41, 41, 41, 41, 41]),
+            120: ([], [40] * 10),
+        })
+
+    def test_f_a_finisher_that_brings_e_to_40_is_paid_without_the_combo_holds(self):
+        # The game above, with a combo line in the hand: Probe Six Draw ({6}),
+        # Probe UURR and Probe Three ({3}), cast from the hand for 13. T4's
+        # pool is 4 towers + Vivi's 11 = 15, so the line is payable and the
+        # pool holds 13 for it: Chandra's Ignition ({3}{R}{R}) would leave 10.
+        # It is paid anyway, since it brings E to 40 1/3 (the kill); the line
+        # is then short of mana until T5 (4 towers + Vivi's 12 = 16).
+        library = ["Probe Huge"] * 20 + ["Chandra's Ignition", "Probe Huge", "Probe Huge", "Probe Huge"]
+        line = ["Probe Six Draw", "Probe UURR", "Probe Three"]
+        hand = ["Command Tower"] * 4 + ["Niv-Mizzet, Parun", "Curiosity"] + line
+        deck = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(hand + library)],
+                "winConditions": [{"title": "Probe line", "kind": "combo", "pieces": line, "cards": line,
+                                   "description": "A made-up line."}]}
+        original = exporter.new_ping_state
+        with patch.object(exporter, "new_ping_state", lambda: dict(original(), counters=10, tableThirds=75)):
+            run = self._run(hand, library, deck=deck)
+        self.assertEqual((run["kill"], run["comboLethal"], run["casts"].get(4)),
+                         ([0, 0, 0, 1, 1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1, 1, 1], ["Chandra's Ignition"]))
+
+
+class PingEngineTableGuardTests(unittest.TestCase):
+    """COMMANDER_PING_ENGINE against each configured deck as it stands (live
+    data/commanders/{id}/deck.json and data/card-metadata.json: chain-ignition
+    since 2026-11-30; every configured id must have its deck file) and
+    against a fixture deck with PING_ENGINE, so the check also runs on
+    cards no live deck holds. A deck card (the commander
+    included) whose front-face oracle text deals damage to each opponent on
+    a cast trigger, draws when a creature deals damage to an opponent, makes
+    a triggered ability trigger an additional time, or raises the damage a
+    source you control deals, must be credited by the config or listed in its
+    exclusions. Also reported: a listed card not in the deck, a card both
+    credited and excluded, and a credited non-land card the goldfish never
+    casts (held back as interaction: a finisher tagged removal; a finisher
+    reserved as a combo-line piece is still tried, ping_finisher_tried). Text
+    on an adventure or back face (Lindblum's Mage Siege) is not read: such a
+    card passes only through its exclusion."""
+
+    TEXT = (
+        re.compile(r"\bwhenever you cast\b[^.\n]*\bdeals? (?:\d+|x) damage to each opponent", re.IGNORECASE),
+        re.compile(r"\bdeals? (?:combat )?damage to an opponent, (?:you may )?draw\b", re.IGNORECASE),
+        re.compile(r"\btriggers? an additional time\b", re.IGNORECASE),
+        re.compile(r"\bsources? you control would deal\b", re.IGNORECASE),
+    )
+
+    @staticmethod
+    def credited(config: dict, commander: str) -> set:
+        return ({commander} | config["copyNames"] | set(config["typeDoublers"]) | set(config["equipDoublers"])
+                | config["instantSorceryDoublers"] | set(config["damageFloors"]) | set(config["pingers"])
+                | set(config["damageAdders"]) | config["attachedDrawNames"] | config["pairedDrawNames"]
+                | set(config["spellDrawers"]) | {config["drawPingName"]} | set(config["finishers"])) - {None, ""}
+
+    @classmethod
+    def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str) -> tuple:
+        commander = deck["commander"]
+        in_deck = {commander} | {card["name"] for card in deck["decklist"]}
+        credited = cls.credited(config, commander)
+        excluded = {name for _, names in config["excluded"] for name in names}
+        matched = {name for name in in_deck
+                   if any(pattern.search(metadata[name].get("oracle_text", "")) for pattern in cls.TEXT)}
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {deck_id: config}):
+            context = exporter.build_goldfish_context(decklist, deck, metadata, commander,
+                                                      metadata[commander]["colors"], deck_id)
+        profiles = context["profiles"]
+        return (sorted(matched - credited - excluded),
+                sorted((credited | excluded) - in_deck),
+                sorted(credited & excluded),
+                sorted(name for name in (credited & in_deck) - {commander}
+                       if not profiles[name]["isLand"]
+                       and exporter.goldfish_never_casts(name, profiles[name], context)
+                       and not exporter.ping_finisher_tried(name, profiles[name], context)))
+
+    FIXTURE_DECK = {
+        "commander": "Vivi Ornitier",
+        "decklist": ([{"name": name, **FIXTURE_ROLE} for name in sorted(PING_CARDS)
+                      if name != "Vivi Ornitier" and not name.startswith("Probe")
+                      and name != "Lindblum, Industrial Regency // Mage Siege"]
+                     + [{"name": "Lindblum, Industrial Regency // Mage Siege"}, {"name": "Island", "quantity": 40}]),
+    }
+
+    def fixture_problems(self, config=None, deck=None):
+        return self.problems(deck or self.FIXTURE_DECK, {**CARDS, **PING_CARDS}, config or PING_ENGINE,
+                             "synthetic-ping")
+
+    def test_every_ping_card_of_a_configured_deck_is_credited_or_excluded(self):
+        root = Path(__file__).resolve().parent.parent
+        metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
+        for deck_id, config in exporter.COMMANDER_PING_ENGINE.items():
+            path = root / "data" / "commanders" / deck_id / "deck.json"
+            with self.subTest(deck=deck_id):
+                # A configured deck id without its deck file is a stale entry,
+                # not a deck the guard may skip.
+                self.assertTrue(path.exists(), f"{deck_id}: no {path}")
+                self.assertEqual(self.problems(json.loads(path.read_text()), metadata, config, deck_id),
+                                 ([], [], [], []))
+        self.assertEqual(self.fixture_problems(), ([], [], [], []))
+
+    def test_the_guard_names_each_kind_of_problem(self):
+        pingers = {name: entry for name, entry in PING_ENGINE["pingers"].items() if name != "Guttersnipe"}
+        deck = dict(self.FIXTURE_DECK, decklist=[
+            dict(card, primary_role="removal-board") if card["name"] == "Chandra's Ignition" else card
+            for card in self.FIXTURE_DECK["decklist"]])
+        cases = {
+            "an uncredited pinger": (dict(PING_ENGINE, pingers=pingers), None, (["Guttersnipe"], [], [], [])),
+            "an uncredited doubler": (dict(PING_ENGINE, typeDoublers={}), None,
+                                      (["Harmonic Prodigy"], [], [], [])),
+            "an uncredited draw on damage": (dict(PING_ENGINE, pairedDrawNames=set()), None,
+                                             (["Tandem Lookout"], [], [], [])),
+            "an unlisted damage raiser": (dict(PING_ENGINE, excluded=PING_ENGINE["excluded"][1:]), None,
+                                          (["Artist's Talent"], [], [], [])),
+            "a card not in the deck": (dict(PING_ENGINE, damageFloors={"Fiery Emancipation": 3,
+                                                                       **PING_ENGINE["damageFloors"]}),
+                                       None, ([], ["Fiery Emancipation"], [], [])),
+            "credited and excluded": (dict(PING_ENGINE, excluded=PING_ENGINE["excluded"]
+                                           + (("a reason", ("Guttersnipe",)),)), None,
+                                      ([], [], ["Guttersnipe"], [])),
+            "a finisher held back": (None, deck, ([], [], [], ["Chandra's Ignition"])),
+        }
+        for label, (config, case_deck, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.fixture_problems(config, case_deck), expected)
+
+
+class PingEngineMethodologyTests(unittest.TestCase):
+    """The ping engine's goldfish section (rules D, J): its paragraph, the X
+    paragraph's damage wording and the tableKill key are emitted for a deck
+    with the engine only. The deck holds Probe Instant as a counterspell (held
+    back as interaction) and Probe Cantrip as a utility card (cast)."""
+
+    def _section(self, deck_id):
+        decklist = (["Crackle with Power", "Curiosity", "Spark Double", "Probe Instant", "Probe Cantrip"]
+                    + ["Command Tower"] * 94)
+        deck_data = {"decklist": [{"name": "Probe Instant", "primary_role": "counterspell"},
+                                  {"name": "Probe Cantrip", "primary_role": "utility"}]}
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": PING_ENGINE}), \
+                patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data=deck_data, metadata={**CARDS, **PING_CARDS},
+                commander_name="Vivi Ornitier", commander_colors=["U", "R"], deck_id=deck_id)
+        return goldfish
+
+    SENTENCES = (
+        " Commander ping engine modeled (decisions A to J of 2026-11-27); every rule is a floor.",
+        "Mana: once per own turn Vivi Ornitier adds mana equal to its power, counted as its +1/+1 counters "
+        "(no until-end-of-turn pumps), in any combination of {U} and/or {R}, from the turn it is cast;",
+        "triggers it once, plus one for each Harmonic Prodigy on the battlefield when the source is a "
+        "Shaman or Wizard, plus one for Wizard's Staff attached to the commander (its equip, 1 generic, paid "
+        "once, the first time both are out and the turn's mana pays it keeping the holds), plus for an "
+        "instant or sorcery one for each Veyran, Voice of Duality on the battlefield; each trigger puts a "
+        "+1/+1 counter on it and deals 1 damage to each opponent.",
+        "While Torbran, Thane of Red Fell is on the battlefield a red source's damage to an opponent is that "
+        "much plus 2. While Ojer Axonil, Deepest Might // Temple of Power is on the battlefield a red source's "
+        "damage to an opponent is at least 4. With both, the damaged opponent orders the replacements and "
+        "takes the less: the larger of the damage plus the addition and the floor.",
+        "Other pingers, with the same doublers but no Equipment: Coruscation Mage 1 to each opponent per "
+        "noncreature spell (Wizard); Fiery Inscription 2 to each opponent per instant or sorcery; "
+        "Guttersnipe 2 to each opponent per instant or sorcery (Shaman).",
+        "damage to one target one third, combat damage not at all",
+        "Draws: Curiosity, Ophidian Eye are cast only while the commander is on the battlefield and counted "
+        "attached to it, and Tandem Lookout is paired with it while both are out; each draws 3 cards "
+        "(one per opponent) per commander trigger, not while the library holds 10 cards or fewer.",
+        "Archmage Emeritus, Niv-Mizzet, Parun draw one card per instant or sorcery cast, with the doublers.",
+        "Niv-Mizzet, Parun deals 1 damage to one target per card these rules draw",
+        "Finishers, tried before every other castable spell and cast only on a turn where their damage, "
+        "with their own cast's triggers (their draws and the pings on those draws included), brings E to 40, "
+        "never once E has reached 40, paid without keeping mana back for a combo line or a held activation, "
+        "else left in the hand while the next spell is tried (X by the X rule): "
+        "Chandra's Ignition (the commander's power after its own cast's triggers, to each opponent; only "
+        "while the commander is on the battlefield); Crackle with Power (5X to each opponent at X 3 or more, "
+        "else 5X to each of X targets, 5X·X/3 toward E).",
+        "Copies: Spark Double, cast only while the commander is on the battlefield, enters as a copy of it",
+        "Floor: the noncreature cards the goldfish never casts from the hand (held back as interaction, and "
+        "in a deck with a combo line the reserved tutor and recursion cards and the line pieces kept in the "
+        "hand; cards played as lands are left out) trigger nothing: Probe Instant. Not credited: Artist's Talent (its levels are not modelled: level 2's cost reduction and level 3's 2 "
+        "extra damage); Lindblum, Industrial Regency // Mage Siege (its Mage Siege adventure",
+        "Not modeled: prowess and other until-end-of-turn pumps; draws from the commander's combat damage.",
+    )
+
+    def test_the_paragraph_and_keys_come_only_with_the_engine(self):
+        ping, other = self._section("synthetic-ping"), self._section("synthetic-other")
+        self.assertEqual(
+            ([sentence in ping["methodology"] for sentence in self.SENTENCES],
+             "Commander ping engine" in other["methodology"],
+             "the X damage finishers deal their damage at the X paid" in ping["methodology"],
+             "Every other X effect (tokens, life loss, tutoring" in ping["methodology"],
+             "Every other X effect (tokens, life loss, damage, tutoring" in other["methodology"],
+             sorted(set(ping["byTurn"]["5"]) - set(other["byTurn"]["5"])), "tableKill" in ping["speed"],
+             "tableKill" in other["speed"]),
+            ([True] * len(self.SENTENCES), False, True, True, True, ["tableKill"], True, False))
+
+
+    def test_the_draws_sentence_reads_with_paired_cards_only(self):
+        # A config with Tandem Lookout and no Aura: the sentence names the
+        # paired card alone, with no empty list before it.
+        decklist = ["Tandem Lookout", "Probe Cantrip"] + ["Command Tower"] * 97
+        config = dict(PING_ENGINE, attachedDrawNames=set())
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": config}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, {**CARDS, **PING_CARDS},
+                                                      "Vivi Ornitier", ["U", "R"], "synthetic-ping")
+        text = exporter.ping_engine_methodology(config, context, decklist)
+        self.assertIn(" Draws: Tandem Lookout is paired with it while both are out; each draws 3 cards (one per "
+                      "opponent) per commander trigger, not while the library holds 10 cards or fewer.", text)
+
+    def test_the_live_section_names_crackle_an_x_spell_and_the_engines_damage(self):
+        # chain-ignition's goldfish section (16 games): Crackle with Power is
+        # reserved as a combo-line piece but still tried as a finisher, so it
+        # is one of the deck's X spells (the X paragraph and its damage
+        # clause); the lethal proxy and the counter sentence say the engine's
+        # noncombat damage and the commander's counters are modeled here.
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / "chain-ignition" / "deck.json").read_text())
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data=deck, metadata=FLEET_METADATA, commander_name=deck["commander"],
+                commander_colors=["U", "R"], deck_id="chain-ignition")
+        text = goldfish["methodology"]
+        self.assertEqual(
+            ["X spells modeled" in text,
+             "the X damage finishers deal their damage at the X paid" in text,
+             "the commander ping engine also adds its noncombat damage to the cumulative total" in text,
+             "+1/+1 counter growth is not modeled (except the commander's own counters under the commander "
+             "ping engine, below)" in text],
+            [True, True, True, True])
+
+    def test_the_live_paragraph(self):
+        # chain-ignition as it stands: tableKill is the average damage per
+        # opponent, never "every opponent dead"; the floor list names
+        # noncreature cards only (Spellseeker and Trinket Mage, creature
+        # tutors the combo check reserves, trigger nothing anyway), and
+        # Crackle with Power, a piece of the Quicksilver Elemental line, is
+        # named as a finisher, not as a card never cast.
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / "chain-ignition" / "deck.json").read_text())
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        context = exporter.build_goldfish_context(decklist, deck, FLEET_METADATA, deck["commander"], ["U", "R"],
+                                                  "chain-ignition")
+        text = exporter.ping_engine_methodology(exporter.COMMANDER_PING_ENGINE["chain-ignition"], context,
+                                                decklist)
+        floor = text.split(" Floor: ")[1].split(" trigger nothing: ")[1].split(". ")[0].split(", ")
+        self.assertEqual(
+            ("every opponent dead" in text, "average damage per opponent from pings and burn" in text,
+             [name for name in floor if "Creature" in FLEET_METADATA[name]["type_line"].split(" // ")[0]],
+             "Crackle with Power" in floor, "Dramatic Reversal" in floor,
+             " Crackle with Power, a combo-line piece kept in the hand, is cast only as a finisher." in text),
+            (False, True, [], False, True, True))
+
+
+class PingEngineThirdsTests(unittest.TestCase):
+    """E is kept exactly, in thirds of a point (rule D): one-target damage
+    adds a third a point, and E reaches 40 at exactly 120 thirds. Each cast
+    here is an instant with s Niv-Mizzets on the battlefield (the commander
+    not out): each draws a card for it and pings for every card drawn, so the
+    cast adds s * s one-target damage, s * s thirds. The sequence below adds
+    120 thirds, E exactly 40; added as floats, s * s / 3 at a time, it sums
+    to 39.999999999999986, under 40."""
+
+    SEQUENCE = [1, 1, 2, 3, 1, 1, 3, 2, 1, 1, 3, 3, 3, 1, 1, 1, 3, 1, 1, 1, 1, 2, 1, 2, 3, 3, 3, 3]
+
+    def test_e_reaches_40_exactly(self):
+        decklist = ["Niv-Mizzet, Parun", "Probe Instant"] + ["Command Tower"] * 97
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": PING_ENGINE}):
+            profiles = exporter.build_goldfish_context(decklist, {"decklist": []}, {**CARDS, **PING_CARDS},
+                                                       "Vivi Ornitier", ["U", "R"], "synthetic-ping")["profiles"]
+        state = exporter.new_ping_state()
+        library = ["Probe Huge"] * 200
+        for s in self.SEQUENCE:
+            exporter.ping_on_cast(PING_ENGINE, state, profiles["Probe Instant"],
+                                  [{"name": "Niv-Mizzet, Parun"}] * s, profiles, "Vivi Ornitier", False, [],
+                                  library)
+        row = exporter.metrics_from_board(10, [], {}, "Vivi Ornitier", False, 0.0, 6, False,
+                                          table_thirds=state["tableThirds"])
+        self.assertEqual((sum(s * s for s in self.SEQUENCE), row["tableDamage"], row["tableKill"]),
+                         (120, 40.0, 1))
+
+
+class PingEngineLiveConfigTests(unittest.TestCase):
+    """COMMANDER_PING_ENGINE["chain-ignition"] against its cards' text, with
+    the expected values written from that text (data/card-metadata.json), so
+    a wrong live value fails: Vivi Ornitier 1 to each opponent a trigger and
+    mana in {U} and/or {R}; Coruscation Mage 1 on a noncreature spell;
+    Guttersnipe and Fiery Inscription 2 on an instant or sorcery; Curiosity,
+    Ophidian Eye and Tandem Lookout one card per opponent hit, 3 a trigger;
+    Ojer Axonil's floor its power, 4; Torbran plus 2; Harmonic Prodigy doubles
+    Shamans and other Wizards, Wizard's Staff the equipped creature, Veyran an
+    instant's or sorcery's triggers; Chandra's Ignition the commander's power
+    to each opponent, Crackle with Power 5X to each of up to X targets."""
+
+    CONFIG = exporter.COMMANDER_PING_ENGINE["chain-ignition"]
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / "chain-ignition" / "deck.json").read_text())
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        cls.profiles = exporter.build_goldfish_context(decklist, deck, FLEET_METADATA, deck["commander"],
+                                                       ["U", "R"], "chain-ignition")["profiles"]
+
+    def test_the_values_are_the_cards(self):
+        c = self.CONFIG
+        self.assertEqual(
+            {key: c[key] for key in ("commanderPing", "manaColours", "copyNames", "copyStartCounters",
+                                     "typeDoublers", "equipDoublers", "instantSorceryDoublers", "damageAdders",
+                                     "damageFloors", "pingers", "attachedDrawNames", "pairedDrawNames",
+                                     "drawsPerTrigger", "spellDrawers", "drawPingName", "finishers",
+                                     "finishersNeedCommander")},
+            {"commanderPing": 1, "manaColours": "UR", "copyNames": {"Spark Double"}, "copyStartCounters": 1,
+             "typeDoublers": {"Harmonic Prodigy": frozenset({"Shaman", "Wizard"})},
+             "equipDoublers": {"Wizard's Staff": {"generic": 1}},
+             "instantSorceryDoublers": {"Veyran, Voice of Duality"},
+             "damageAdders": {"Torbran, Thane of Red Fell": 2},
+             "damageFloors": {"Ojer Axonil, Deepest Might // Temple of Power": 4},
+             "pingers": {"Coruscation Mage": {"damage": 1, "spells": "noncreature", "types": frozenset({"Wizard"})},
+                         "Guttersnipe": {"damage": 2, "spells": "instantSorcery", "types": frozenset({"Shaman"})},
+                         "Fiery Inscription": {"damage": 2, "spells": "instantSorcery", "types": frozenset()}},
+             "attachedDrawNames": {"Curiosity", "Ophidian Eye"}, "pairedDrawNames": {"Tandem Lookout"},
+             "drawsPerTrigger": 3,
+             "spellDrawers": {"Archmage Emeritus": frozenset({"Wizard"}), "Niv-Mizzet, Parun": frozenset({"Wizard"})},
+             "drawPingName": "Niv-Mizzet, Parun",
+             "finishers": {"Chandra's Ignition": "commanderPower", "Crackle with Power": "fiveXUpToX"},
+             "finishersNeedCommander": {"Chandra's Ignition"}})
+
+    def each_opponent(self, spell, board, equipped=()):
+        state = dict(exporter.new_ping_state(), equipped=set(equipped))
+        effect = exporter.ping_cast_effect(self.CONFIG, state, self.profiles[spell], Counter(board),
+                                           self.profiles, "Vivi Ornitier", True, 99)
+        return effect["eachOpponent"], effect["drawn"]
+
+    def test_one_cast_on_the_live_values(self):
+        # Damage to each opponent and cards drawn, per board. Pingers: Vivi,
+        # Coruscation Mage, Guttersnipe, Fiery Inscription.
+        pingers = ["Vivi Ornitier", "Coruscation Mage", "Guttersnipe", "Fiery Inscription"]
+        cases = {
+            # Brainstorm, an instant: Vivi 1, Mage 1, Guttersnipe 2, Inscription 2.
+            "instant": ("Brainstorm", pingers, (), (6, 0)),
+            # Sol Ring, an artifact: Guttersnipe and Inscription wait for an instant or sorcery.
+            "artifact": ("Sol Ring", pingers, (), (2, 0)),
+            # Prodigy: Vivi and the Mage are Wizards, Guttersnipe a Shaman: each twice.
+            "Prodigy": ("Brainstorm", pingers + ["Harmonic Prodigy"], (), (2 + 2 + 4 + 2, 0)),
+            # Veyran too: an instant's triggers once more each.
+            "Prodigy, Veyran": ("Brainstorm", pingers + ["Harmonic Prodigy", "Veyran, Voice of Duality"], (),
+                                (3 + 3 + 6 + 4, 0)),
+            # Veyran on an artifact: nothing more.
+            "Veyran, artifact": ("Sol Ring", pingers + ["Veyran, Voice of Duality"], (), (2, 0)),
+            # Wizard's Staff on Vivi: Vivi's trigger twice, the others once.
+            "Staff": ("Brainstorm", pingers + ["Wizard's Staff"], ("Wizard's Staff",), (2 + 1 + 2 + 2, 0)),
+            # Ojer Axonil: every red ping at least 4.
+            "Ojer": ("Brainstorm", pingers + ["Ojer Axonil, Deepest Might // Temple of Power"], (), (16, 0)),
+            # Torbran: every red ping plus 2.
+            "Torbran": ("Brainstorm", pingers + ["Torbran, Thane of Red Fell"], (), (3 + 3 + 4 + 4, 0)),
+            # The three draw cards on Vivi: 3 each per trigger.
+            "draws": ("Sol Ring", ["Vivi Ornitier", "Curiosity", "Ophidian Eye", "Tandem Lookout"], (), (1, 9)),
+            # Niv-Mizzet and Archmage Emeritus: one each per instant (both Wizards).
+            "spell drawers": ("Brainstorm", ["Vivi Ornitier", "Niv-Mizzet, Parun", "Archmage Emeritus"], (),
+                              (1, 2)),
+        }
+        for label, (spell, board, equipped, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.each_opponent(spell, board, equipped), expected)
+
+    def test_the_finishers(self):
+        # Chandra's Ignition with Vivi at 7 counters: 7 to each opponent (21
+        # thirds); Crackle with Power at X = 3: 15 to each opponent (45 thirds).
+        self.assertEqual(
+            [exporter.ping_finisher_damage(self.CONFIG, name, self.profiles, "Vivi Ornitier", 7, x, Counter())
+             for name, x in (("Chandra's Ignition", 0), ("Crackle with Power", 3))],
+            [(21, 7), (45, 15)])

@@ -68,7 +68,7 @@ class DeckSnapshot:
     @property
     def payoff(self) -> tuple[float, str]:
         ws = self.wincon_style
-        if self.is_multi_kind or ws == "value-incremental" or ws is None:
+        if self.is_multi_kind or ws in {"value-incremental", "mixed"} or ws is None:
             val = max(self.combo_lethal_t7, self.lethal_proxy_t8)
             src = "max(CL@T7, LP@T8)"
             return val, src

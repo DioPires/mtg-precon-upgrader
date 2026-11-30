@@ -237,6 +237,8 @@ Implementation detail: `candidates.json` carries an internal `generated_at` time
 | `combat`, `drain`, `drain-x`, `discrete-threats` | no | `byTurn["{T}"].lethalProxy` |
 | `value-incremental` *or* unset *or* any multi-kind | — | `max(comboLethal, lethalProxy)` |
 
+`byTurn["{T}"].tableKill`, present only in a deck with a commander ping engine (`COMMANDER_PING_ENGINE`; chain-ignition), is the share of games in which the average damage per opponent from pings and burn has reached 40 by turn `T` (single-target damage counts one third, combat damage not at all). It is never a payoff curve here.
+
 **Thresholds:**
 
 | Name | Definition |

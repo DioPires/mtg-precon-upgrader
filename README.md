@@ -41,7 +41,7 @@ mtg-precon-upgrader/
 
 ## Decks
 
-`data/index.json` catalogs 17 decks: 16 built and 1 still brewing. The app lists them all.
+`data/index.json` catalogs 18 decks: 16 built and 2 still brewing. The app lists them all.
 
 ## Commander Brackets
 
