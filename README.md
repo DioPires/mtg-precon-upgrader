@@ -59,7 +59,7 @@ The project's bar is Bracket 3+/4- (in-between labels; see [`data/bracket-philos
 - **Frontend:** React 18 + Vite + TypeScript single-page app in `web/`; global CSS with design tokens; no backend
 - **Data:** static JSON under `data/`, copied into the build
 - **Card Data:** Scryfall (a bulk mirror for the scripts; batched API lookups in the app)
-- **Hosting:** Vercel builds the `deploy` branch, which CI fast-forwards from `main` when `web/`, `data/` or `vercel.json` change
+- **Hosting:** Vercel builds the `deploy` branch, which CI fast-forwards to a commit on `main` once `web-ci` has passed on it; `web-ci` runs when `web/`, `data/` or `vercel.json` change
 
 ## Contributing
 

@@ -1,46 +1,87 @@
 name: deploy-branch
 
 # Vercel builds the `deploy` branch as production (DEC-1066). This workflow
-# fast-forwards `deploy` to a push on `main` that changes a build input, so a
-# commit that changes only notes under agents/ costs no production deployment.
+# fast-forwards `deploy` to a commit on `main` only after web-ci (lint,
+# typecheck, unit and e2e) passed on that commit's push run (owner-approved
+# 2026-11-30). A commit whose run fails or is cancelled does not deploy; the
+# next passing run deploys everything up to its own commit. A commit that
+# changes only notes under agents/ starts no web-ci run, so it costs no
+# production deployment. A commit that changes only web-ci.yml does start a
+# run, so it costs one (accepted: rare).
 #
 # Build inputs: vercel.json's installCommand and buildCommand read web/ and
-# copy data/. Keep the paths list in step with vercel.json.
+# copy data/. web-ci.yml's push paths must cover them and vercel.json, since
+# only a web-ci run can start this workflow on its own.
+#
+# workflow_dispatch is the owner's manual override, and it bypasses the gate:
+# it moves `deploy` to `main`'s head without waiting for web-ci or reading
+# its result.
 #
 # Never delete the `deploy` branch: production follows it.
 
 on:
-  push:
+  # GitHub runs this file as it is on `main` for a workflow_run event, never a
+  # pull request's copy, so a pull request cannot change the gate below.
+  workflow_run:
+    workflows: [web-ci]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'web/**'
-      - 'data/**'
-      - 'vercel.json'
   workflow_dispatch:
 
-permissions:
-  contents: write
+# No token permissions by default; the job that writes `deploy` asks for its own.
+permissions: {}
 
-# One run at a time. Runs can still start out of order, so the step below
-# never moves `deploy` back: it only fast-forwards.
+# One run at a time, each in turn: web-ci runs finish in any order, so
+# `queue: max` keeps up to 100 waiting runs instead of only the newest, which
+# may be for an older commit. The step below never moves `deploy` back: it only
+# fast-forwards.
 concurrency:
   group: deploy-branch
   cancel-in-progress: false
+  queue: max
 
 jobs:
   fast-forward-deploy:
-    # A manual run from another branch must not publish that branch.
-    if: github.ref == 'refs/heads/main'
+    # The gate. From workflow_run, only a web-ci run (this file path, not just
+    # the name) that a push to this repository's `main` started and that
+    # succeeded. A pull request run has event pull_request, from a fork or not,
+    # even when its branch is called main; a failed, cancelled, timed-out or
+    # skipped run has another conclusion. From workflow_dispatch, only a run
+    # started on `main` (the override), so a manual run from another branch
+    # cannot publish that branch.
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.path == '.github/workflows/web-ci.yml' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
-      - name: Fast-forward deploy to ${{ github.sha }}
+      - name: Fast-forward deploy to the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          # workflow_dispatch: `main`'s head. workflow_run: the commit web-ci
+          # tested, never github.sha, which is `main`'s head when this run
+          # starts and may be a commit that run did not test.
+          SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+          # Refuse a commit that `main` no longer holds: a rewrite of `main`
+          # after the push can drop the commit that run tested.
+          on_main=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status)
+          case "$on_main" in
+            identical|ahead) ;;
+            *)
+              echo "::error::main does not contain $SHA ($on_main). deploy did not move."
+              exit 1 ;;
+          esac
           current=$(gh api "repos/$REPO/git/matching-refs/heads/deploy" \
             --jq '.[] | select(.ref == "refs/heads/deploy") | .object.sha')
           if [ -z "$current" ]; then

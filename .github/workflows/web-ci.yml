@@ -1,16 +1,26 @@
 name: web-ci
 
+# A successful push run on `main` is what lets deploy-branch.yml move
+# production (`deploy`) to the run's commit, and only such a run does: the push
+# paths must cover every build input in vercel.json (web/, data/) and
+# vercel.json itself. vercel.json is listed so that a change to it waits for
+# the suite, but no step here reads it (the e2e server builds with Vite, not
+# with Vercel's install and build commands or rewrites). deploy-branch.yml
+# matches this workflow by its name and file path: renaming either stops
+# deployments.
 on:
   push:
     branches: [main]
     paths:
       - 'web/**'
       - 'data/**'
+      - 'vercel.json'
       - '.github/workflows/web-ci.yml'
   pull_request:
     paths:
       - 'web/**'
       - 'data/**'
+      - 'vercel.json'
       - '.github/workflows/web-ci.yml'
 
 defaults:
@@ -33,7 +43,18 @@ jobs:
       - run: npm test -- --run
 
   e2e:
-    runs-on: ubuntu-latest
+    # Only this job names its runner image. ubuntu-latest moves to Ubuntu
+    # 26.04 in stages from 2026-10-19, planned to finish by 2026-11-19
+    # (actions/runner-images#14748); this workflow's runs have been on 26.04
+    # since 2026-11-17. There, with Playwright 1.59.1 (web/package-lock.json),
+    # `playwright install chrome` stops at "Playwright does not support ffmpeg
+    # on ubuntu26.04-x64"; Playwright supports Ubuntu 26.04 from 1.61.0.
+    # lint-typecheck-unit passed on 26.04 in all 17 push runs from 2026-11-17
+    # to 2026-11-30, so it stays on ubuntu-latest. Some e2e layout checks also
+    # depend on the image's fonts. Move this job to ubuntu-26.04 in the change
+    # that upgrades Playwright to 1.61 or later, and no later than GitHub's
+    # deprecation notice for ubuntu-24.04.
+    runs-on: ubuntu-24.04
     needs: lint-typecheck-unit
     steps:
       - uses: actions/checkout@v7
