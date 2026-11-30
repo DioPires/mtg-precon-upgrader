@@ -179,5 +179,31 @@ class TurnTests(unittest.TestCase):
             ({1: 0, 2: 0}, {1: 0, 2: 0}, {1: 1, 2: 0}))
 
 
+class HybridCostTests(unittest.TestCase):
+    MIKEY = "Mikey & Leo, Chaos & Order"   # {G/W}{G/W}: each symbol is one mana, green or white
+
+    def test_a_hybrid_symbol_is_one_mana_of_either_colour(self):
+        cost = METADATA[self.MIKEY]["mana_cost"]
+        self.assertEqual(cost, "{G/W}{G/W}")
+        cases = [
+            ([G, W], True), ([G, G], True), ([W, W], True), ([GW, C], False),
+            ([C, C], False), ([G], False), ([C, C, C, G], False), ([C, G, W], True),
+        ]
+        for sources, want in cases:
+            with self.subTest(sources=[sorted(s) for s in sources]):
+                st = state([self.MIKEY])
+                self.assertEqual(sim.can_cast_from_hand(st, sim.ManaPool(sources)) == [self.MIKEY], want)
+
+    def test_a_hybrid_cost_counts_toward_the_total(self):
+        self.assertEqual(sim.parse_mana_cost("{G/W}{G/W}")["total"], 2)
+        self.assertEqual(sim.parse_mana_cost("{1}{G/W}")["total"], 2)
+
+    def test_hybrid_and_coloured_pips_share_the_pool(self):
+        # {G}{G/W} needs a {G} and one more green or white; {W}{W} is not enough.
+        pips = sim.parse_mana_cost("{G}{G/W}")
+        self.assertEqual((sim.ManaPool([G, W]).can_cast(pips), sim.ManaPool([W, W]).can_cast(pips),
+                          sim.ManaPool([G, C]).can_cast(pips)), (True, False, False))
+
+
 if __name__ == "__main__":
     unittest.main()

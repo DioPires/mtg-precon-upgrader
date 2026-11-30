@@ -22,7 +22,9 @@ once, with a rock's or a fetched untapped land's mana added to that pool as it
 resolves (the template refills the pool before each group, so one mana could
 pay for several cards). Generic costs are paid with colourless mana first,
 then the narrowest colours (the template took the narrowest only, which could
-spend a Forest's {G} and leave Sol Ring's {C}). As in every fleet sim, the
+spend a Forest's {G} and leave Sol Ring's {C}). A hybrid symbol ({G/W},
+Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the
+fleet's other sims skip hybrid symbols). As in every fleet sim, the
 turn's mana record is the board's mana at the end of the turn: mana spent on
 that turn's mana cards is not taken off it (see "reads high" below).
 
@@ -139,7 +141,10 @@ NUM_TURNS = 10
 # --- Mana cost parser ---
 
 def parse_mana_cost(mana_cost: str) -> dict:
-    result = {"generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "total": 0, "X": False}
+    """Pips of a front face's cost. A two-colour hybrid symbol ({G/W}, Mikey &
+    Leo, Chaos & Order) is one mana that either of its colours pays, listed in
+    "hybrid" as the set of its colours."""
+    result = {"generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 0, "X": False}
     if not mana_cost:
         return result
     if "//" in mana_cost:
@@ -152,8 +157,10 @@ def parse_mana_cost(mana_cost: str) -> dict:
             result["generic"] += int(sym)
         elif sym in ("W", "U", "B", "R", "G"):
             result[sym] += 1
+        elif re.fullmatch(r"[WUBRG]/[WUBRG]", sym):
+            result["hybrid"].append(frozenset(sym.split("/")))
     result["total"] = (result["generic"] + result["W"] + result["U"]
-                       + result["B"] + result["R"] + result["G"])
+                       + result["B"] + result["R"] + result["G"] + len(result["hybrid"]))
     return result
 
 
@@ -380,7 +387,8 @@ class ManaPool:
     def _allocate(self, pips: dict) -> tuple[bool, list[frozenset] | None]:
         needed = {c: pips.get(c, 0) for c in "WUBRG"}
         generic = pips.get("generic", 0)
-        total_needed = sum(needed.values()) + generic
+        hybrid = pips.get("hybrid", [])
+        total_needed = sum(needed.values()) + generic + len(hybrid)
 
         if self.total < total_needed:
             return False, None
@@ -418,6 +426,14 @@ class ManaPool:
 
         if any(v > 0 for v in needed.values()):
             return False, None
+
+        # Hybrid symbols after the coloured pips: each takes the narrowest
+        # source that makes one of its colours.
+        for colours in hybrid:
+            fits = [i for i, s in enumerate(available) if s & colours]
+            if not fits:
+                return False, None
+            available.pop(min(fits, key=lambda i: len(available[i])))
 
         # Generic mana: colourless first, then the narrowest colours, so a
         # Forest's {G} is not spent while Sol Ring's {C} is left.
