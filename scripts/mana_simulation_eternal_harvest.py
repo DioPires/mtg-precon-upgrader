@@ -40,7 +40,7 @@ def parse_mana_cost(mana_cost: str) -> dict:
     if "//" in mana_cost:
         mana_cost = mana_cost.split("//")[0].strip()
 
-    result = {"generic": 0, "B": 0, "G": 0, "total": 0, "X": False}
+    result = {"generic": 0, "B": 0, "G": 0, "hybrid": [], "total": 0, "X": False}
     symbols = re.findall(r"\{([^}]+)\}", mana_cost)
     for sym in symbols:
         if sym == "X":
@@ -51,8 +51,19 @@ def parse_mana_cost(mana_cost: str) -> dict:
             result["B"] += 1
         elif sym == "G":
             result["G"] += 1
-        # Ignore other symbols (hybrid, phyrexian, etc.)
-    result["total"] = result["generic"] + result["B"] + result["G"]
+        elif re.fullmatch(r"[WUBRG]/[WUBRG]", sym):
+            # A two-colour hybrid symbol ({B/G}, Fiend Artisan): one mana that
+            # either of its colours pays (owner decision 2026-11-30).
+            result["hybrid"].append(frozenset(sym.split("/")))
+        elif re.fullmatch(r"[WUBRG]/P", sym):
+            # A Phyrexian symbol ({G/P}, Birthing Pod) is paid with 2 life:
+            # no mana (owner decision 2026-11-30).
+            pass
+        else:
+            raise ValueError(
+                f"mana_simulation_eternal_harvest: {{{sym}}} in {mana_cost} is not priced here: this module reads "
+                "numbers, {X}, B and G, two-colour hybrid symbols and Phyrexian symbols (2 life)")
+    result["total"] = result["generic"] + result["B"] + result["G"] + len(result["hybrid"])
     return result
 
 
@@ -246,6 +257,17 @@ class ManaPool:
             return False
         avail_flex -= remaining_colored
 
+        # Hybrid symbols: each from black, green or flexible mana it allows.
+        for colours in pips.get("hybrid", []):
+            if "B" in colours and avail_B:
+                avail_B -= 1
+            elif "G" in colours and avail_G:
+                avail_G -= 1
+            elif colours & {"B", "G"} and avail_flex:
+                avail_flex -= 1
+            else:
+                return False
+
         # Remaining generic from leftover B, G, C, flexible
         leftover = avail_B + avail_G + avail_C + avail_flex
         return leftover >= need_generic
@@ -275,6 +297,15 @@ class ManaPool:
         # Spend flexible on remaining colored
         flex_colored = need_B + need_G
         pool.flexible -= flex_colored
+
+        # Spend each hybrid symbol as can_cast pays it.
+        for colours in pips.get("hybrid", []):
+            if "B" in colours and pool.B:
+                pool.B -= 1
+            elif "G" in colours and pool.G:
+                pool.G -= 1
+            elif colours & {"B", "G"} and pool.flexible:
+                pool.flexible -= 1
 
         # Spend generic: C first, then leftover B/G, then flexible
         remaining = need_generic
@@ -694,6 +725,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
         if not mc:
             continue
         pips = parse_mana_cost(mc)
+        # Known limit: a cost of Phyrexian symbols only (paid with life) reads as 0 and is skipped here.
         if pips["total"] == 0 and not pips["X"]:
             continue
         if pool.can_cast(pips):

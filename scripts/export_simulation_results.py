@@ -1507,11 +1507,18 @@ def hypergeom_at_least(deck_size: int, hits_in_deck: int, cards_seen: int,
     return success / total if total else 0.0
 
 
-def parse_generic_mana_cost(mana_cost: str) -> dict:
+def parse_generic_mana_cost(mana_cost: str, card: str = "") -> dict:
     """Parse WUBRG mana costs from Scryfall-style mana_cost strings.
 
     ``X`` counts the {X} symbols of the front face; ``total`` is the cost at
-    X = 0 (x_spell_cost adds the X paid).
+    X = 0 (x_spell_cost adds the X paid). The symbols are priced as the owner
+    decided on 2026-11-30 (gate_tags_lib.MANA_SYMBOLS): a two-colour hybrid
+    symbol ({G/W}) is one mana that either of its colours pays, listed under
+    ``hybrid`` (present only when the cost holds one) as the set of its
+    colours; a Phyrexian symbol ({B/P}) is paid with 2 life, so it costs no
+    mana (the goldfish tracks no life). A generic hybrid, colourless hybrid,
+    hybrid Phyrexian or snow symbol raises ValueError, naming ``card`` (the
+    card or field whose cost this is) and the symbol.
     """
     result = {
         "generic": 0,
@@ -1529,6 +1536,9 @@ def parse_generic_mana_cost(mana_cost: str) -> dict:
     if "//" in mana_cost:
         mana_cost = mana_cost.split("//")[0].strip()
 
+    refused = gate_tags_lib.refused_cost_error(mana_cost)
+    if refused is not None:
+        raise ValueError(f"{card or 'a cost'}: {refused}")
     for symbol in re.findall(r"\{([^}]+)\}", mana_cost):
         if symbol == "X":
             result["X"] += 1
@@ -1536,7 +1546,11 @@ def parse_generic_mana_cost(mana_cost: str) -> dict:
             result["generic"] += int(symbol)
         elif symbol in COLOR_SYMBOLS:
             result[symbol] += 1
-    result["total"] = result["generic"] + sum(result[color] for color in COLOR_SYMBOLS)
+        elif re.fullmatch(r"[WUBRG]/[WUBRG]", symbol):
+            result.setdefault("hybrid", []).append(frozenset(symbol.split("/")))
+        # A Phyrexian symbol ({B/P}) is paid with 2 life: no mana.
+    result["total"] = (result["generic"] + sum(result[color] for color in COLOR_SYMBOLS)
+                       + len(result.get("hybrid", ())))
     return result
 
 
@@ -2434,7 +2448,7 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             else:
                 model["landFetch"] = dict(search, tapsSelf="{T}" in fetch_cost.group(1),
                                           cost=parse_generic_mana_cost(
-                                              "".join(re.findall(r"\{[^}T]+\}", fetch_cost.group(1)))))
+                                              "".join(re.findall(r"\{[^}T]+\}", fetch_cost.group(1))), name))
                 model["verdicts"].append((fetch_cost.group(0), "land fetch"))
         # A land creature (Dryad Arbor) enters by its own rule and is summoning
         # sick: untapped, its mana from the next turn (put_land_onto_battlefield).
@@ -2485,7 +2499,7 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             kind, paid = parse_mana_cost(cost, name) if found else ("", 0)
             if found and kind == "once" and found["count"]:
                 model["landFetch"] = dict(found, tapsSelf="{T}" in cost, cost=parse_generic_mana_cost(
-                    "".join(re.findall(r"\{[^}T]+\}", cost))))
+                    "".join(re.findall(r"\{[^}T]+\}", cost)), name))
                 model["verdicts"].append((line, "land fetch"))
             elif found and found["count"] and kind in ("free", "unread", "tapArtifact"):
                 # A land search the permanent keeps after (no self-sacrifice):
@@ -2534,7 +2548,7 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
         model["manaAtoms"] = []
         rearm = re.search(r"^(\{\d+\}): Untap this \w+\.$", stripped, re.M)
         if rearm:
-            model["onceRearm"] = parse_generic_mana_cost(rearm.group(1))
+            model["onceRearm"] = parse_generic_mana_cost(rearm.group(1), name)
     # A first-main-phase trigger's mana comes beside the ability M4 picked
     # (it is no tap ability, and it untaps nothing).
     model["manaAtoms"] = list(model["manaAtoms"]) + trigger_lasting
@@ -2961,8 +2975,10 @@ def creature_condition(face_text: str) -> tuple[bool, tuple | None]:
 
 def devotion_symbols(mana_cost: str) -> tuple:
     """The coloured mana symbols of a front face's mana cost, each as the set
-    of its colours, for devotion (CR 700.5): {R/G} is red and green, {2/W},
-    {C/W} and {W/P} white; {C}, {X} and generic symbols count for none. A
+    of its colours, for devotion (CR 700.5): {R/G} is red and green, {W/P}
+    white; {C}, {X} and generic symbols count for none ({2/W}, {C/W} and the
+    other refused symbols stop the export before devotion is read,
+    parse_generic_mana_cost). A
     Room counts its first door's cost: only unlocked doors contribute mana
     symbols to devotion, and the goldfish casts that door and never unlocks
     the other (reads devotion too low)."""
@@ -2992,7 +3008,7 @@ def build_goldfish_profile(name: str, meta: dict, category_names: set[str], prim
     Raises ValueError for a card whose mana text no rule reads (an "unread"
     verdict, entry rule or land search): nothing is read by accident.
     """
-    mana_cost = parse_generic_mana_cost(meta.get("mana_cost", ""))
+    mana_cost = parse_generic_mana_cost(meta.get("mana_cost", ""), name)
     type_line = meta.get("type_line", "")
     oracle = meta.get("oracle_text", "")
     mana = card_mana_model(name, meta, commander_colors)
@@ -3286,7 +3302,7 @@ class GoldfishManaPool:
         that could attack are allowed only when needed: the fewest, then the
         least combat, then the fewest one-shot sources; one-shot sources
         likewise."""
-        colours = [colour for colour in COLOR_SYMBOLS for _ in range(pips.get(colour, 0))]
+        colours = coloured_pips(pips)
         need = len(colours) + pips.get("generic", 0)
         if self.total < need:
             return None
@@ -3346,15 +3362,16 @@ class GoldfishManaPool:
             left.append(atom)
         return left
 
-    def _payment(self, colours: list[str], need: int, by_source: dict, allowed: list):
+    def _payment(self, colours: list, need: int, by_source: dict, allowed: list):
         """(mana indices, {one-colour activation: colour}) paying ``colours``
         and the generic rest from the sources in ``allowed``, or None."""
         return self._match(colours, need, [i for sid in allowed for i in by_source[sid]])
 
-    def _match(self, colours: list[str], need: int, indices: list):
-        """The cheapest payment of ``colours`` and ``need`` mana in all from
-        the mana at ``indices``: (mana indices, {one-colour activation: the
-        colour it is made as}), or None. Each one-colour activation is tried
+    def _match(self, colours: list, need: int, indices: list):
+        """The cheapest payment of ``colours`` (coloured_pips: a colour, or a
+        hybrid symbol either of whose colours pays it) and ``need`` mana in
+        all from the mana at ``indices``: (mana indices, {one-colour
+        activation: the colour it is made as}), or None. Each one-colour activation is tried
         unused first, then at each colour, the one that makes the most first
         (then the colour the rest of the mana makes least)."""
         atoms = self.sources
@@ -3391,12 +3408,12 @@ class GoldfishManaPool:
             if len(usable) < need:
                 continue
             order = sorted(usable, key=cost)
-            pips = sorted(colours, key=lambda c: sum(1 for i in usable if c in colours_of(i)))
+            pips = sorted(colours, key=lambda c: sum(1 for i in usable if pip_pays(c, colours_of(i))))
             match: dict = {}
 
             def augment(p, seen):
                 for i in order:
-                    if pips[p] in colours_of(i) and i not in seen:
+                    if pip_pays(pips[p], colours_of(i)) and i not in seen:
                         seen.add(i)
                         if i not in match or augment(match[i], seen):
                             match[i] = p
@@ -3430,7 +3447,7 @@ class GoldfishManaPool:
         rank and colours is interchangeable (a source's mana together), and
         each one-colour activation is unused or made as each colour it can
         make, paying any number of the mana it makes."""
-        colours = [colour for colour in COLOR_SYMBOLS for _ in range(pips.get(colour, 0))]
+        colours = coloured_pips(pips)
         need = len(colours) + pips.get("generic", 0)
         atoms = self.sources
         groups = self._groups(range(len(atoms)))
@@ -3510,14 +3527,28 @@ class GoldfishManaPool:
                     for i in used))
 
 
-def _plain_payable(mana: list, colours: list[str]) -> bool:
-    """Whether these mana (each paying one of its colours) pay ``colours``,
-    the rest generic: augmenting-path matching."""
+def pip_pays(pip, colours) -> bool:
+    """Whether one mana that can be any of ``colours`` pays a coloured pip of
+    a cost (coloured_pips): a colour ("G"), or a two-colour hybrid symbol as
+    the set of its colours (frozenset({"G", "W"})), which either colour pays."""
+    return bool(pip & colours) if isinstance(pip, frozenset) else pip in colours
+
+
+def coloured_pips(pips: dict) -> list:
+    """The coloured pips of a cost (parse_generic_mana_cost), one per symbol:
+    each colour and {C}, then each two-colour hybrid symbol as the set of its
+    colours (pip_pays)."""
+    return [colour for colour in COLOR_SYMBOLS for _ in range(pips.get(colour, 0))] + list(pips.get("hybrid", ()))
+
+
+def _plain_payable(mana: list, colours: list) -> bool:
+    """Whether these mana (each paying one of its colours) pay ``colours``
+    (coloured_pips), the rest generic: augmenting-path matching."""
     match: dict = {}
 
     def augment(p, seen):
         for j, colour_set in enumerate(mana):
-            if colours[p] in colour_set and j not in seen:
+            if pip_pays(colours[p], colour_set) and j not in seen:
                 seen.add(j)
                 if j not in match or augment(match[j], seen):
                     match[j] = p
@@ -3557,7 +3588,8 @@ def combine_mana_costs(costs: list[dict]) -> dict:
 
     Used to build a synthetic mana cost for casting multiple combo pieces in one turn.
     Drops the X count: an X piece comes in already priced (extract_combo_lines:
-    at its line's minX, else at X = 0).
+    at its line's minX, else at X = 0). Keeps every two-colour hybrid pip
+    (``hybrid``, present only when one of the costs holds one).
     """
     combined = {
         "generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "total": 0, "X": 0,
@@ -3565,6 +3597,8 @@ def combine_mana_costs(costs: list[dict]) -> dict:
     for cost in costs:
         for key in ("generic", "W", "U", "B", "R", "G", "C", "total"):
             combined[key] += cost.get(key, 0)
+        if cost.get("hybrid"):
+            combined.setdefault("hybrid", []).extend(cost["hybrid"])
     return combined
 
 
@@ -3672,7 +3706,7 @@ def extract_combo_lines(deck_data: dict, profiles: dict) -> list[dict]:
             continue
         haste = wincon.get("readyHaste", {})
         ready_haste = {"static": list(haste.get("static", [])),
-                       **{kind: {name: parse_generic_mana_cost(cost) for name, cost in haste.get(kind, {}).items()}
+                       **{kind: {name: parse_generic_mana_cost(cost, f"readyHaste {name}") for name, cost in haste.get(kind, {}).items()}
                           for kind in ("equip", "instant")}}
         entries = wincon["pieces"]
         for chosen in itertools.product(*(entry if isinstance(entry, list) else [entry] for entry in entries)):
@@ -3687,7 +3721,8 @@ def extract_combo_lines(deck_data: dict, profiles: dict) -> list[dict]:
                 "readyHaste": ready_haste,
                 "castFromHand": list(wincon.get("castFromHand", [])),
                 "needsCreature": wincon.get("needsCreature", {}).get("count", 0),
-                "extraCost": parse_generic_mana_cost(wincon["extraCost"]) if "extraCost" in wincon else None,
+                "extraCost": (parse_generic_mana_cost(wincon["extraCost"], f"extraCost of {wincon.get('title')!r}")
+                              if "extraCost" in wincon else None),
             })
     return lines
 
@@ -3715,6 +3750,8 @@ RECURSION_CREDIT_MODES = frozenset({"to_battlefield", "to_hand", "cast_from_grav
 # Beseech the Mirror, bargained, casts the card it finds free at mana value 4 or less.
 BARGAIN_FREE_MV = 4
 COST_KEYS = ("generic", "W", "U", "B", "R", "G", "C")
+# The two-colour hybrid pips (parse_generic_mana_cost), one per pair.
+HYBRID_PIPS = tuple(frozenset(pair.split("/")) for pair in gate_tags_lib.HYBRID_PAIRS)
 
 
 def is_front_permanent(profile: dict) -> bool:
@@ -3740,7 +3777,7 @@ def substitute_use(entry: dict, role: str, profile: dict) -> dict:
     """
     printed = profile["manaCost"]
     ability = entry.get(f"{role}_cost")
-    ability_cost = parse_generic_mana_cost(ability or "")
+    ability_cost = parse_generic_mana_cost(ability or "", f"{entry.get('name')} {role}_cost")
     front_permanent = is_front_permanent(profile)
     if ability is None:
         use_cost, x_count = printed, printed["X"]
@@ -4730,8 +4767,11 @@ def refresh_pool(pool: "GoldfishManaPool", permanents: list[dict], profiles: dic
 
 
 def cost_vector(cost: dict) -> tuple:
-    """A cost's mana, one count per kind (generic, then W, U, B, R, G, C)."""
-    return tuple(cost.get(key, 0) for key in COST_KEYS)
+    """A cost's mana, one count per kind (generic, then W, U, B, R, G, C, then
+    each of the ten two-colour hybrid pairs, gate_tags_lib.HYBRID_PAIRS)."""
+    hybrid = cost.get("hybrid", ())
+    return (tuple(cost.get(key, 0) for key in COST_KEYS)
+            + tuple(sum(1 for pip in hybrid if pip == pair) for pair in HYBRID_PIPS))
 
 
 def payable_assignments(fixed: list[dict], options: list[list[dict]], leaf_ok) -> list[dict]:
@@ -7468,8 +7508,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "equip (but a combo line's listed haste Equipment, winConditions[].readyHaste, pays its "
             "equip), improvise; a card that finds or returns several counts one, and a piece put onto "
             "the battlefield does not then supply another piece with its own ability. A split card "
-            "is read by its first half's type. In a cost, hybrid and Phyrexian mana symbols are read "
-            "as free (devotion counts them). "
+            "is read by its first half's type. In a cost, a two-colour hybrid symbol is one mana that "
+            "either of its colours pays, and a Phyrexian symbol is paid with 2 life (no mana; life is "
+            "not tracked); devotion counts both. A generic hybrid, colourless hybrid, hybrid Phyrexian "
+            "or snow symbol stops the export. "
             "Held back as interaction (owner-approved 2026-11-23): a card whose primary role in "
             "this deck is removal-spot, removal-board, counterspell or protection and that is an "
             "instant or sorcery (no permanent type on its type line) is never cast from the hand, "
@@ -8143,7 +8185,7 @@ def compute_colored_source_adequacy(decklist: list[str], metadata: dict,
             meta = metadata.get(name, {})
             if not meta or "Land" in meta.get("type_line", ""):
                 continue
-            pips = parse_generic_mana_cost(meta.get("mana_cost", ""))
+            pips = parse_generic_mana_cost(meta.get("mana_cost", ""), name)
             needed = pips.get(color, 0)
             if needed <= 0:
                 continue

@@ -5590,7 +5590,9 @@ class ManaLegalityReplayTests(unittest.TestCase):
                 return left
             used = getattr(left, "used_atoms", [])
             st["spent"] += len(used)
-            if len(used) != cost.get("generic", 0) + sum(cost.get(c, 0) for c in "WUBRGC"):
+            # A two-colour hybrid symbol is one mana (owner decision 2026-11-30).
+            if len(used) != (cost.get("generic", 0) + sum(cost.get(c, 0) for c in "WUBRGC")
+                             + len(cost.get("hybrid", ()))):
                 violations["G mana used differs from the cost"].append((turn, len(used), dict(cost)))
             for atom in used:
                 record = atom.source
@@ -10054,15 +10056,23 @@ class ComboLineFieldTests(unittest.TestCase):
                     profiles=context["profiles"], pool=exporter.GoldfishManaPool([frozenset({c}) for c in mana]),
                     commander_name=self.COMMANDER), expected)
         # An extra cost and an equip cost with a hybrid and a Phyrexian
-        # symbol: both read as free, as in a cost tag; {1}{W/U}{B/P} is {1}.
+        # symbol (owner decision 2026-11-30): a hybrid symbol is one mana that
+        # either of its colours pays, a Phyrexian one is paid with 2 life, free
+        # in mana. {1}{W/U}{B/P} is {1} and one white or blue mana; {G/W}{R/P}
+        # is one green or white mana.
         hybrid = self.context([dict(self.W17, extraCost="{1}{W/U}{B/P}")])
         hybrid_board = self.board(hybrid, [(heliod, 4), (ballista, 5)])
         equip = self.context([dict(self.W4, readyHaste={"equip": {"Lightning Greaves": "{G/W}{R/P}"}})])
         equip_board = self.board(equip, [(self.HIDETSUGU, 6), (self.SOLPHIM, 4), ("Lightning Greaves", 3)])
         for label, priced, board, mana, expected in (
-                ("extra cost {1}{W/U}{B/P}, pool C", hybrid, hybrid_board, "C", True),
+                ("extra cost {1}{W/U}{B/P}, pool C", hybrid, hybrid_board, "C", False),
+                ("extra cost {1}{W/U}{B/P}, pool CW", hybrid, hybrid_board, "CW", True),
+                ("extra cost {1}{W/U}{B/P}, pool CU", hybrid, hybrid_board, "CU", True),
+                ("extra cost {1}{W/U}{B/P}, pool CB", hybrid, hybrid_board, "CB", False),
                 ("extra cost {1}{W/U}{B/P}, empty pool", hybrid, hybrid_board, "", False),
-                ("equip {G/W}{R/P}, empty pool", equip, equip_board, "", True)):
+                ("equip {G/W}{R/P}, empty pool", equip, equip_board, "", False),
+                ("equip {G/W}{R/P}, pool G", equip, equip_board, "G", True),
+                ("equip {G/W}{R/P}, pool R", equip, equip_board, "R", False)):
             with self.subTest(label):
                 self.assertEqual(exporter.combo_ready_this_turn(
                     turn=self.TURN, hand=[], permanents=board, combo_lines=priced["comboLines"],
@@ -10475,7 +10485,7 @@ class ComboLineCheckTests(unittest.TestCase):
                       minX={"Walking Ballista": 2})),
                 ("fields of a combo line beside a list entry",
                  dict(self.FULL, pieces=[hidetsugu, solphim, ["Walking Ballista", "Stonecoil Serpent"]])),
-                # Hybrid and Phyrexian symbols pass the cost check (read as free).
+                # A hybrid symbol passes the cost check (one mana either colour pays).
                 ("an extra cost with a hybrid symbol", dict(self.BASE, extraCost="{1}{W/U}")),
                 ("every key the deck files use", dict(self.BASE, description="", sources=[], mana_cost=4)),
                 ("an entry of another kind that lists pieces", dict(self.BASE, kind="combat")),
@@ -10696,7 +10706,8 @@ class ComboLineCheckTests(unittest.TestCase):
             # A lower-case x: the message says no {X}, and lists no X.
             ("extraCost with {x}", dict(base, extraCost="{x}"),
              "extraCost: '{x}' is not a mana cost with no {X}, such as \"{1}{W}\" (symbols as cards print them: a "
-             "number, W, U, B, R, G, C, or a hybrid or Phyrexian symbol such as {B/G}, {2/W} or {G/P})"),
+             "number, W, U, B, R, G, C, a two-colour hybrid symbol such as {B/G} or a Phyrexian symbol such as "
+             "{G/P})"),
             # A land as a ready piece: a land's record carries no entry turn.
             *((f"readyPieces a land, {land}", dict(base, pieces=[hidetsugu, land], readyPieces=[land]),
                f"readyPieces: {land!r} is a land: the goldfish does not track when a land entered, so it never "
@@ -10739,6 +10750,12 @@ class ComboCheckSubstituteTests(unittest.TestCase):
     SYNTHETIC = {
         "Probe Rule Commander": {"type_line": "Legendary Creature — Human", "mana_cost": "{9}", "cmc": 9.0,
                                  "oracle_text": "", "colors": []},
+        # Norn's Annex as the local Scryfall mirror printed it on 2026-11-30
+        # (no deck runs it, so data/card-metadata.json holds no entry).
+        "Norn's Annex": {"type_line": "Artifact", "mana_cost": "{3}{W/P}{W/P}", "cmc": 5.0, "colors": ["W"],
+                         "oracle_text": ("({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you "
+                                         "or planeswalkers you control unless their controller pays {W/P} for each "
+                                         "of those creatures.")},
         "Probe Twofold": {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1.0, "colors": [],
                           "oracle_text": ("Choose one —\n• Search your library for a card, put that card into your "
                                           "hand, then shuffle.\n• Return target card from your graveyard to your "
@@ -11207,11 +11224,13 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             ("Diabolic Intent, Heliod at four devotion",
              line("Ashnod's Altar", "Zirda, the Dawnwaker", "Elena, Turk Recruit"), ["Diabolic Intent"],
              ["Zirda, the Dawnwaker", "Elena, Turk Recruit", self.HELIOD], "B" + self.SPARE, False),
-            # A Phyrexian symbol counts: Ajani, Sleeper Agent
-            # ({1}{G}{G/W/P}{W}) adds two white beside Zirda's two: 5.
-            ("Diabolic Intent, Heliod at five devotion with Ajani, Sleeper Agent",
+            # A Phyrexian symbol counts toward its colour: Norn's Annex
+            # ({3}{W/P}{W/P}) adds two white beside Zirda's two: 5. (A hybrid
+            # Phyrexian card such as Ajani, Sleeper Agent stops the export,
+            # owner decision 2026-11-30.)
+            ("Diabolic Intent, Heliod at five devotion with Norn's Annex",
              line("Ashnod's Altar", "Zirda, the Dawnwaker"), ["Diabolic Intent"],
-             ["Zirda, the Dawnwaker", self.HELIOD, "Ajani, Sleeper Agent"], "B" + self.SPARE, True),
+             ["Zirda, the Dawnwaker", self.HELIOD, "Norn's Annex"], "B" + self.SPARE, True),
             # A Room is played as its first door, whose cost alone counts
             # (only an unlocked door's characteristics are on the battlefield):
             # Unholy Annex ({2}{B}; Ritual Chamber {3}{B}{B} locked) and
@@ -11522,7 +11541,14 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
         name: FLEET_METADATA[name] for name in ("Reanimate", "Demonic Tutor", "Blood Artist", "Isochron Scepter",
                                                 "Academy Ruins", "Viscera Seer", "Whir of Invention",
                                                 "Agadeem's Awakening // Agadeem, the Undercrypt",
-                                                "Pinnacle Monk // Mystic Peak", "Genesis Hydra")})
+                                                "Pinnacle Monk // Mystic Peak", "Genesis Hydra")}, **{
+        # Printed costs with a symbol the goldfish does not price.
+        "Probe Generic Hybrid": {"name": "Probe Generic Hybrid", "type_line": "Creature — Probe",
+                                 "mana_cost": "{2/W}{2/W}", "cmc": 4, "oracle_text": ""},
+        "Probe Snow": {"name": "Probe Snow", "type_line": "Creature — Probe", "mana_cost": "{1}{S}", "cmc": 2,
+                       "oracle_text": ""},
+        "Probe Snow Commander": {"name": "Probe Snow Commander", "type_line": "Legendary Creature — Probe",
+                                 "mana_cost": "{2}{S}{B}", "cmc": 4, "oracle_text": ""}})
     LINE = {"title": "Probe line", "kind": "combo", "pieces": ["Blood Artist", "Isochron Scepter"],
             "cards": ["Blood Artist", "Isochron Scepter"]}
 
@@ -11574,7 +11600,8 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
             ("a malformed cost", {"name": "Reanimate", "primary_role": "recursion",
                                   "recursion_mode": "to_battlefield", "recursion_cost": "1B"},
              "recursion_cost: '1B' is not a mana cost"),
-            # A symbol no card prints, which the exporter would price as free.
+            # A symbol no card prints, which the exporter's cost reader would
+            # take as a hybrid of white and white: one white mana.
             ("a cost symbol that does not exist", {"name": "Reanimate", "primary_role": "recursion",
                                                    "recursion_mode": "to_battlefield", "recursion_cost": "{W/W}"},
              "recursion_cost: '{W/W}' is not a mana cost"),
@@ -11605,38 +11632,72 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
                     self.assertEqual(issues, ["invalid_tag"])
                     self.assertIn(f"test-deck: {entry['name']}: {message}", error)
 
-    def test_every_real_mana_symbol_passes_both(self):
-        # The symbol forms of printed costs, as the cards print them: Fiend
-        # Artisan {B/G}{B/G} (two-colour hybrid), Birthing Pod {3}{G/P}
-        # (Phyrexian), Ulalek, Fused Atrocity {C/W}{C/U}{C/B}{C/R}{C/G}
-        # (colourless hybrid), Tamiyo, Compleated Sage {2}{G}{G/U/P}{U}
-        # (hybrid Phyrexian), Spectral Procession {2/W}{2/W}{2/W} (generic
-        # hybrid), Azorius Guildmage {W/U}{W/U} and Boros Reckoner
-        # {R/W}{R/W}{R/W} (hybrids in their printed order), Ornithopter {0}
-        # and Emrakul, the Aeons Torn {15}; with {X} and {C}. The accepted
-        # tags hold {X}{B/G} and {1}{G/P}. The exporter prices the hybrid and
-        # Phyrexian symbols as free (a known limit).
-        for cost in ("{B/G}{B/G}", "{3}{G/P}", "{C/W}{C/U}{C/B}{C/R}{C/G}", "{2}{G}{G/U/P}{U}", "{2/W}{2/W}{2/W}",
-                     "{W/U}{W/U}", "{R/W}{R/W}{R/W}", "{0}", "{15}", "{X}{B/G}", "{1}{G/P}", "{4}{C}{C}{C}"):
+    def test_every_priced_mana_symbol_passes_both(self):
+        # The symbol forms of printed costs the goldfish prices (owner decision
+        # 2026-11-30), as the cards print them: Fiend Artisan {B/G}{B/G}
+        # (two-colour hybrid, one mana either colour pays), Birthing Pod
+        # {3}{G/P} (Phyrexian, paid with 2 life), Azorius Guildmage {W/U}{W/U}
+        # and Boros Reckoner {R/W}{R/W}{R/W} (hybrids in their printed order),
+        # Ornithopter {0} and Emrakul, the Aeons Torn {15}; with {X} and {C}.
+        # The accepted tags hold {X}{B/G} and {1}{G/P}.
+        for cost in ("{B/G}{B/G}", "{3}{G/P}", "{W/U}{W/U}", "{R/W}{R/W}{R/W}", "{0}", "{15}", "{X}{B/G}",
+                     "{1}{G/P}", "{4}{C}{C}{C}"):
             with self.subTest(cost):
                 entry = {"name": "Reanimate", "primary_role": "recursion", "recursion_targets": ["creature"],
                          "recursion_mode": "to_battlefield", "recursion_cost": cost}
                 self.assertEqual(self.outcome(entry, [self.LINE]), ([], None))
 
+    def test_a_printed_symbol_the_goldfish_does_not_price_fails_in_both(self):
+        # Ulalek, Fused Atrocity {C/W}{C/U}{C/B}{C/R}{C/G} (colourless hybrid),
+        # Tamiyo, Compleated Sage {2}{G}{G/U/P}{U} (hybrid Phyrexian),
+        # Spectral Procession {2/W}{2/W}{2/W} (generic hybrid) and a snow {S}:
+        # in a cost tag, refused by the tag check in both.
+        for cost in ("{C/W}{C/U}{C/B}{C/R}{C/G}", "{2}{G}{G/U/P}{U}", "{2/W}{2/W}{2/W}", "{1}{S}"):
+            with self.subTest(tag=cost):
+                entry = {"name": "Reanimate", "primary_role": "recursion", "recursion_targets": ["creature"],
+                         "recursion_mode": "to_battlefield", "recursion_cost": cost}
+                issues, error = self.outcome(entry, [self.LINE])
+                self.assertEqual(issues, ["invalid_tag"])
+                self.assertIn(f"recursion_cost: {cost!r} is not a mana cost", error)
+        # In a decklist card's printed cost: the validator reports it, the
+        # export stops on it, both naming the card and the symbol.
+        for name, cost, symbol in (("Probe Generic Hybrid", "{2/W}{2/W}", "{2/W}"), ("Probe Snow", "{1}{S}", "{S}")):
+            with self.subTest(card=name):
+                details, error = self.outcome({"name": name, "primary_role": "threat"}, [], details=True)
+                self.assertEqual(len(details), 1)
+                self.assertIn(f"mana cost {cost} holds {symbol}", details[0])
+                self.assertIn(name, error or "")
+                self.assertIn(f"mana cost {cost} holds {symbol}", error or "")
+
+    def test_a_commander_cost_the_goldfish_does_not_price_fails_in_both(self):
+        # A commander's printed cost is read too: {2}{S}{B} holds a snow symbol.
+        validator = importlib.import_module("scripts.validate_deck_json")
+        commander = "Probe Snow Commander"
+        deck = {"id": "test-deck", "commander": commander, "decklist": [{"name": "Blood Artist", **FIXTURE_ROLE}]}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mirror_file = Path(tmpdir) / "scryfall-oracle.json"
+            mirror_file.write_text(json.dumps(self.mirror_cards()))
+            deck_file = Path(tmpdir) / "deck.json"
+            deck_file.write_text(json.dumps(deck))
+            issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file))
+        with self.assertRaises(ValueError) as raised:
+            exporter.build_goldfish_context(["Blood Artist"], deck, self.METADATA, commander, ["B"], "test-deck")
+        self.assertEqual(len(issues), 1)
+        self.assertIn(f"{commander}: mana cost {{2}}{{S}}{{B}}", issues[0].detail)
+        self.assertIn(commander, str(raised.exception))
+        self.assertIn("{S}", str(raised.exception))
+
     # Every non-generic symbol a cost tag accepts, written out by hand: X, the
-    # colours and C; the ten hybrid pairs in the order cards print them; 2/colour;
-    # C/colour; colour/P; the ten pairs with /P.
+    # colours and C; the ten hybrid pairs in the order cards print them; the
+    # five Phyrexian symbols (colour/P).
     ACCEPTED_SYMBOLS = [
         "X", "W", "U", "B", "R", "G", "C",
         "W/U", "U/B", "B/R", "R/G", "G/W", "W/B", "U/R", "B/G", "R/W", "G/U",
-        "2/W", "2/U", "2/B", "2/R", "2/G",
-        "C/W", "C/U", "C/B", "C/R", "C/G",
         "W/P", "U/P", "B/P", "R/P", "G/P",
-        "W/U/P", "U/B/P", "B/R/P", "R/G/P", "G/W/P", "W/B/P", "U/R/P", "B/G/P", "R/W/P", "G/U/P",
     ]
 
     def test_every_accepted_symbol_passes_both_and_no_other(self):
-        self.assertEqual(len(self.ACCEPTED_SYMBOLS), 42)
+        self.assertEqual(len(self.ACCEPTED_SYMBOLS), 22)
         for symbol in self.ACCEPTED_SYMBOLS:
             with self.subTest(symbol):
                 entry = {"name": "Demonic Tutor", "primary_role": "tutor", "tutor_cost": "{" + symbol + "}"}
@@ -12723,29 +12784,40 @@ class FreedEngineCreditTests(unittest.TestCase):
     def test_the_great_goblin_adds_two_damage_per_amass_batch(self):
         # gathering-shadow's amass engine. The Great Goblin ("Whenever you
         # put one or more counters on a Goblin, Orc, or Army you control, The
-        # Great Goblin deals 2 damage to target opponent.", {1}{B/R}{B/R}; the
-        # goldfish reads a hybrid symbol as free, so it costs {1}) is cast on
-        # turn 1: its 3/2 body (combat 3) attacks from turn 2.
+        # Great Goblin deals 2 damage to target opponent.", {1}{B/R}{B/R}: a
+        # hybrid symbol is one mana that either colour pays, so it costs three,
+        # two of them black or red); its 3/2 body (combat 3) attacks the turn
+        # after it is cast.
         # (a) Kept seven: four Mountains, the Goblin, Swarming of Moria
         # ({2}{R}: "Create a Treasure token. Amass Orcs 2.") and Probe Huge;
         # every draw is a Probe Huge, so Probe Commander ({5}) is never cast
-        # and no opponent amasses. Swarming is cast on turn 3: one batch of
-        # two counters, 2 damage (not 4); its Army of 2 attacks from turn 4.
-        # 0, 3, 3 + 3 + 2 = 8, then 3 + 2 a turn.
+        # and no opponent amasses. Turns 1 and 2: nothing costs two or less.
+        # Turn 3, three Mountains: the Goblin, a threat, is cast ahead of the
+        # sorcery (proactive_cast_priority). Turn 4: Swarming, one batch of
+        # two counters, 2 damage (not 4), and the Goblin's 3: 5; then 3 and
+        # the Army of 2 a turn.
         self.assertEqual(
             self.damage(["Mountain"] * 4 + ["The Great Goblin", "Swarming of Moria", "Probe Huge"],
                         ["Probe Huge"] * 12, "Probe Commander", ["B", "R"], "gathering-shadow", self.GOBLIN),
-            [0, 3, 8, 13, 18, 23, 28, 33, 38, 43])
-        # (b) Kept seven: five Islands, the Goblin and Probe Huge; an Island
-        # is drawn each turn. Probe Commander ({5}) is cast on turn 5; three
-        # opponent batches of one counter a turn from turn 6. Seven Islands
+            [0, 0, 0, 5, 10, 15, 20, 25, 30, 35])
+        # (b) Kept seven: five Swamps, the Goblin and Probe Huge; a Swamp is
+        # drawn each turn. Probe Commander ({5}) is cast on turn 5; three
+        # opponent batches of one counter a turn from turn 6. Seven lands
         # in hand give, from ArmyReadinessGoldfishTests' literal, [0, 0, 0, 0,
-        # 0, 8, 19, 33, 50, 70]; the Goblin adds its 3 a turn from turn 2 and
-        # 2 per batch (6 a turn) from turn 6.
+        # 0, 8, 19, 33, 50, 70]; the Goblin, cast on turn 3 (three Swamps),
+        # adds its 3 a turn from turn 4 and 2 per batch (6 a turn) from turn 6:
+        # 3, 6, then 8 + 9 + 6 = 23, 19 + 12 + 12 = 43, 33 + 15 + 18 = 66,
+        # 50 + 18 + 24 = 92, 70 + 21 + 30 = 121.
+        self.assertEqual(
+            self.damage(["Swamp"] * 5 + ["The Great Goblin", "Probe Huge"], ["Swamp"] * 92,
+                        "Probe Commander", ["U", "B"], "gathering-shadow", self.GOBLIN),
+            [0, 0, 0, 3, 6, 23, 43, 66, 92, 121])
+        # (c) The same with Islands, which make no black or red: the Goblin is
+        # never cast, so the reading is the literal alone.
         self.assertEqual(
             self.damage(["Island"] * 5 + ["The Great Goblin", "Probe Huge"], ["Island"] * 92,
                         "Probe Commander", ["U", "B"], "gathering-shadow", self.GOBLIN),
-            [0, 3, 6, 9, 12, 29, 49, 72, 98, 127])
+            [0, 0, 0, 0, 0, 8, 19, 33, 50, 70])
 
     def test_vodalian_hexcatcher_pumps_tidal_legions_tokens(self):
         # tidal-legion's token-swarm engine: with the commander out, each
@@ -13013,3 +13085,120 @@ class ExportManaCountsWiringTests(unittest.TestCase):
     def test_a_coloured_export_hands_each_turn_its_own_games(self):
         # eternal-agony, through _export_colored (one mana-simulation run).
         self.check(exporter.export_rakdos)
+
+
+class HybridManaCostTests(unittest.TestCase):
+    """How the goldfish prices the symbols of a mana cost (owner decision
+    2026-11-30): a two-colour hybrid symbol is one mana that either of its
+    colours pays; a Phyrexian symbol is paid with 2 life, free in mana (the
+    goldfish tracks no life); a generic hybrid, colourless hybrid, hybrid
+    Phyrexian or snow symbol is refused. Costs as data/card-metadata.json
+    prints them, read on 2026-11-30."""
+
+    def pips(self, name):
+        return exporter.parse_generic_mana_cost(FLEET_METADATA[name]["mana_cost"])
+
+    @staticmethod
+    def pool(mana):
+        return exporter.GoldfishManaPool([frozenset({c}) for c in mana])
+
+    def test_a_hybrid_symbol_is_one_mana_that_either_colour_pays(self):
+        cases = [
+            # Mikey & Leo, Chaos & Order {G/W}{G/W}: two mana, each green or white.
+            ("Mikey & Leo, Chaos & Order", "{G/W}{G/W}",
+             (("GW", True), ("GG", True), ("WW", True), ("CC", False), ("GC", False), ("G", False))),
+            # The Great Goblin {1}{B/R}{B/R}: one generic and two black or red.
+            ("The Great Goblin", "{1}{B/R}{B/R}",
+             (("BRC", True), ("BBB", True), ("RRC", True), ("BCC", False), ("BR", False))),
+            # Raph & Mikey, Troublemakers {5}{R/G}{R/G}: five generic and two red or green.
+            ("Raph & Mikey, Troublemakers", "{5}{R/G}{R/G}",
+             (("CCCCCRG", True), ("CCCCCGG", True), ("CCCCCCC", False), ("CCCCCCR", False))),
+        ]
+        for name, cost, pools in cases:
+            self.assertEqual(FLEET_METADATA[name]["mana_cost"], cost)
+            self.assertEqual(self.pips(name)["total"], FLEET_METADATA[name]["cmc"])
+            for mana, castable in pools:
+                with self.subTest(card=name, pool=mana):
+                    self.assertEqual(self.pool(mana).can_cast(self.pips(name)), castable)
+
+    def test_a_phyrexian_symbol_is_paid_with_life(self):
+        # Vraska, Betrayal's Sting {4}{B}{B/P} and Tezzeret's Gambit {3}{U/P}:
+        # "{B/P} can be paid with {B} or 2 life": the goldfish pays the life.
+        cases = [("Vraska, Betrayal's Sting", (("CCCCB", True), ("CCCC", False), ("CCCCC", False))),
+                 ("Tezzeret's Gambit", (("CCC", True), ("CC", False)))]
+        for name, pools in cases:
+            for mana, castable in pools:
+                with self.subTest(card=name, pool=mana):
+                    self.assertEqual(self.pool(mana).can_cast(self.pips(name)), castable)
+
+    def test_a_hybrid_payment_keeps_a_held_cost(self):
+        # Mikey & Leo's {G/W}{G/W} from G, G, W with {W} held: both hybrid
+        # symbols are paid with green, and the {W} is left. With G, W, W the
+        # same: one green and one white pay, and a white is left.
+        for mana in ("GGW", "GWW"):
+            with self.subTest(pool=mana):
+                left = self.pool(mana).pay(self.pips("Mikey & Leo, Chaos & Order"),
+                                           keep=[[exporter.parse_generic_mana_cost("{W}")]])
+                self.assertEqual((left is not None, left.can_cast(exporter.parse_generic_mana_cost("{W}"))),
+                                 (True, True))
+        # W, G, G and W, W, G: the preferred payment (the first mana) spends a
+        # white and leaves no {W}, so the payment that keeps it is found among
+        # the alternatives (_payments, _plain_payable): green pays where it can,
+        # and exactly one white is left.
+        for mana in ("WGG", "WWG"):
+            with self.subTest(pool=mana):
+                left = self.pool(mana).pay(self.pips("Mikey & Leo, Chaos & Order"),
+                                           keep=[[exporter.parse_generic_mana_cost("{W}")]])
+                self.assertIsNotNone(left)
+                self.assertEqual(sorted(sorted(atom) for atom in left.sources), [["W"]])
+        # G, W: the {W} cannot be kept.
+        self.assertIsNone(self.pool("GW").pay(self.pips("Mikey & Leo, Chaos & Order"),
+                                              keep=[[exporter.parse_generic_mana_cost("{W}")]]))
+
+    def test_hybrid_pips_survive_a_combined_cost(self):
+        # A line's costs are summed (combine_mana_costs): {G/W} and {1} need a
+        # green or white mana and one more.
+        both = exporter.combine_mana_costs([exporter.parse_generic_mana_cost("{G/W}"),
+                                            exporter.parse_generic_mana_cost("{1}")])
+        self.assertEqual((self.pool("CC").can_cast(both), self.pool("GC").can_cast(both),
+                          self.pool("G").can_cast(both)), (False, True, False))
+
+    def test_the_cheapest_assignment_keeps_a_hybrid_cost_and_a_generic_one_apart(self):
+        # Two ways to supply one piece, {G/W} and {1}: neither costs at most as
+        # much in every kind of mana, so both are kept and a lone {C} pays one.
+        options = [[{"uses": frozenset({"a"}), "cost": exporter.parse_generic_mana_cost("{G/W}")},
+                    {"uses": frozenset({"b"}), "cost": exporter.parse_generic_mana_cost("{1}")}]]
+        costs = exporter.payable_assignments([], options, lambda chosen: True)
+        self.assertEqual((len(costs), any(self.pool("C").can_cast(cost) for cost in costs),
+                          any(self.pool("G").can_cast(cost) for cost in costs)), (2, True, True))
+
+    def test_a_cost_tag_with_a_hybrid_symbol_is_priced(self):
+        # Fiend Artisan {B/G}{B/G}, tutor_cost {X}{B/G}: a permanent, so its use
+        # pays its cast and the tag, three black-or-green mana at X = 0.
+        profile = exporter.build_goldfish_profile(
+            name="Fiend Artisan", meta=FLEET_METADATA["Fiend Artisan"], category_names=set(),
+            primary_role="engine", commander_colors=["B", "G"], commander_name="Other")
+        use = exporter.substitute_use({"name": "Fiend Artisan", "primary_role": "engine", "secondary_role": "tutor",
+                                       "tutor_cost": "{X}{B/G}"}, "tutor", profile)
+        cost = use["useCost"]
+        self.assertEqual((cost["total"], use["xCount"]), (3, 1))
+        for mana, castable in (("BGB", True), ("GGG", True), ("BGC", False), ("CCC", False)):
+            with self.subTest(pool=mana):
+                self.assertEqual(self.pool(mana).can_cast(cost), castable)
+
+    def test_a_symbol_the_goldfish_does_not_price_stops_the_export(self):
+        # Spectral Procession {2/W}{2/W}{2/W} (generic hybrid), Ulalek, Fused
+        # Atrocity's {C/W} (colourless hybrid), Ajani, Sleeper Agent {1}{G}{G/W/P}{W}
+        # (hybrid Phyrexian) and a snow {S}: the card is named with the symbol.
+        for name, cost, symbol in (("Spectral Procession", "{2/W}{2/W}{2/W}", "{2/W}"),
+                                   ("Ulalek, Fused Atrocity", "{C/W}{C/U}{C/B}{C/R}{C/G}", "{C/W}"),
+                                   ("Ajani, Sleeper Agent", "{1}{G}{G/W/P}{W}", "{G/W/P}"),
+                                   ("Probe Snow", "{1}{S}", "{S}")):
+            with self.subTest(card=name):
+                meta = {"name": name, "type_line": "Creature — Probe", "mana_cost": cost, "cmc": 3,
+                        "oracle_text": ""}
+                with self.assertRaises(ValueError) as raised:
+                    exporter.build_goldfish_profile(name=name, meta=meta, category_names=set(), primary_role="threat",
+                                                    commander_colors=["W"], commander_name="Other")
+                self.assertIn(name, str(raised.exception))
+                self.assertIn(symbol, str(raised.exception))

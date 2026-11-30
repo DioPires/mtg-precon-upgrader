@@ -40,7 +40,9 @@ sim = importlib.import_module("scripts.mana_simulation_exponential_growth")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 DECK = json.loads((ROOT / "data" / "commanders" / "exponential-growth" / "deck.json").read_text())
-FILLER = "Swords to Plowshares"   # never a land drop or a mana card here
+# Never a land drop or a mana card here; a card of the deck's colours ({U}{U}),
+# since the module's cost parser stops on a colour it does not read.
+FILLER = "Counterspell"
 
 
 def state(hand, lands=(), library=(FILLER,) * 5):
@@ -215,7 +217,7 @@ class RampCastTests(unittest.TestCase):
         st.play_turn(3)
         self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, sorted(st.hand),
                           st.mana_per_turn[-1].total),
-                         (["Forest", "Island", "Forest", "Forest", "Island"], {4}, 3, ["Island", FILLER], 4))
+                         (["Forest", "Island", "Forest", "Forest", "Island"], {4}, 3, sorted(["Island", FILLER]), 4))
 
     def test_a_land_played_last_turn_leaves_this_turns_land_drop_free(self):
         # Island out; Forest, Llanowar Elves and Kodama's Reach in hand; the

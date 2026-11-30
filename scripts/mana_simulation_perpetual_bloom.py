@@ -24,7 +24,8 @@ pay for several cards). Generic costs are paid with colourless mana first,
 then the narrowest colours (the template took the narrowest only, which could
 spend a Forest's {G} and leave Sol Ring's {C}). A hybrid symbol ({G/W},
 Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the
-fleet's other sims skip hybrid symbols). As in every fleet sim, the
+fleet's other mana simulations with a cost parser read it the same way or stop on it;
+titan-convergence's has none). Any symbol this parser does not price stops it. As in every fleet sim, the
 turn's mana record is the board's mana at the end of the turn: mana spent on
 that turn's mana cards is not taken off it (see "reads high" below).
 
@@ -159,6 +160,14 @@ def parse_mana_cost(mana_cost: str) -> dict:
             result[sym] += 1
         elif re.fullmatch(r"[WUBRG]/[WUBRG]", sym):
             result["hybrid"].append(frozenset(sym.split("/")))
+        elif re.fullmatch(r"[WUBRG]/P", sym):
+            # A Phyrexian symbol is paid with 2 life:
+            # no mana (owner decision 2026-11-30).
+            pass
+        else:
+            raise ValueError(
+                f"mana_simulation_perpetual_bloom: {{{sym}}} in {mana_cost} is not priced here: this module reads "
+                "numbers, {X}, W, U, B, R and G, two-colour hybrid symbols and Phyrexian symbols (2 life)")
     result["total"] = (result["generic"] + result["W"] + result["U"]
                        + result["B"] + result["R"] + result["G"] + len(result["hybrid"]))
     return result
@@ -429,6 +438,9 @@ class ManaPool:
 
         # Hybrid symbols after the coloured pips: each takes the narrowest
         # source that makes one of its colours.
+        # Greedy, but it cannot refuse a payable cost of this deck's cards: the only hybrid pair a
+        # green-white deck holds is {G/W}, where greedy is exact. On raw sources {G}, {G}, {R} it would
+        # refuse {R/G}{G}{G/W}, which is payable (this module reads a Mountain as {C}).
         for colours in hybrid:
             fits = [i for i, s in enumerate(available) if s & colours]
             if not fits:
@@ -760,6 +772,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
         if not mc:
             continue
         pips = parse_mana_cost(mc)
+        # Known limit: a cost of Phyrexian symbols only (paid with life) reads as 0 and is skipped here.
         if pips["total"] == 0 and not pips["X"]:
             continue
         if pool.can_cast(pips):

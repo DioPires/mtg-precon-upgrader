@@ -19,10 +19,15 @@ corrections' fields, owner decision 27, 2026-11-25): the exporter
 (extract_combo_lines) raises on what win_conditions_errors finds and the
 validator reports it.
 
-Known limit: a cost tag (``tutor_cost``, ``recursion_cost``) may hold the
-hybrid and Phyrexian symbols a printed cost can hold, and the exporter prices
-them as free, as it does in a card's printed cost; the same holds for a combo
-line's ``extraCost`` and ``readyHaste`` costs.
+It is also the one definition of the mana symbols the goldfish prices
+(MANA_SYMBOLS, owner decision 2026-11-30): a cost tag (``tutor_cost``,
+``recursion_cost``), a combo line's ``extraCost`` and ``readyHaste`` costs and
+a card's printed cost may hold a two-colour hybrid symbol, which the exporter
+prices as one mana that either of its colours pays, and a Phyrexian symbol,
+paid with 2 life (free in mana: the goldfish tracks no life). A generic
+hybrid, colourless hybrid, hybrid Phyrexian or snow symbol, which no deck card
+holds, is refused (refused_symbols): the validator reports it and the
+exporter's cost reader raises on it.
 """
 
 from __future__ import annotations
@@ -72,18 +77,18 @@ COLOURS = ("W", "U", "B", "R", "G")
 # The ten two-colour hybrid symbols, in the order cards print them.
 HYBRID_PAIRS = ("W/U", "U/B", "B/R", "R/G", "G/W", "W/B", "U/R", "B/G", "R/W", "G/U")
 # The symbols a cost tag may hold besides a generic number, without their
-# braces, in the form cards print them: X, the five colours and C, the hybrid
-# pairs, the generic hybrids (2/W), the colourless hybrids (C/W), the
-# Phyrexian symbols (W/P) and the ten hybrid Phyrexian symbols (W/U/P). Four
-# of those ten are printed in a mana cost today ({G/U/P}, {G/W/P}, {R/G/P},
-# {R/W/P}, in the 2026-11-23 oracle mirror); the other six pairs are accepted
-# in the same form. The exporter prices the hybrid and Phyrexian symbols as
-# free (parse_generic_mana_cost), as for printed costs: a known limit.
-MANA_SYMBOLS = frozenset({"X", *COLOURS, "C", *HYBRID_PAIRS, *(f"2/{c}" for c in COLOURS),
-                          *(f"C/{c}" for c in COLOURS), *(f"{c}/P" for c in COLOURS),
-                          *(f"{pair}/P" for pair in HYBRID_PAIRS)})
+# braces, in the form cards print them: the ones the goldfish prices. X, the
+# five colours and C; the ten two-colour hybrid pairs, each one mana that
+# either colour pays (export_simulation_results.parse_generic_mana_cost); the
+# five Phyrexian symbols (W/P), paid with 2 life, free in mana.
+MANA_SYMBOLS = frozenset({"X", *COLOURS, "C", *HYBRID_PAIRS, *(f"{c}/P" for c in COLOURS)})
 # A generic number in ASCII digits, as printed: no leading zero ({01} fails).
 GENERIC = re.compile(r"0|[1-9][0-9]*")
+# The printed symbol kinds the goldfish does not price and no deck card holds
+# (owner decision 2026-11-30): generic hybrid ({2/W}), colourless hybrid
+# ({C/W}), hybrid Phyrexian ({G/W/P}) and snow ({S}). A printed cost or a cost
+# field that holds one is refused (refused_symbols).
+REFUSED_SYMBOL = re.compile(r"[0-9]+/[WUBRG]|C/[WUBRG]|[WUBRG]/[WUBRG]/P|S")
 
 
 def is_mana_symbol(symbol: str) -> bool:
@@ -92,6 +97,22 @@ def is_mana_symbol(symbol: str) -> bool:
     MANA_SYMBOLS, in the form cards print symbols (upper case, the colours in
     the printed order). Any other symbol fails."""
     return symbol in MANA_SYMBOLS or GENERIC.fullmatch(symbol) is not None
+
+
+def refused_symbols(mana_cost: str) -> list[str]:
+    """The symbols of a mana cost, without their braces, of the kinds the
+    goldfish refuses (REFUSED_SYMBOL), in the order the cost prints them."""
+    return [symbol for symbol in re.findall(r"\{([^{}]+)\}", mana_cost) if REFUSED_SYMBOL.fullmatch(symbol)]
+
+
+def refused_cost_error(mana_cost: str) -> str | None:
+    """The message for a printed cost with a refused symbol, or None: the
+    validator reports it and the exporter's cost reader raises it."""
+    found = refused_symbols(mana_cost)
+    if not found:
+        return None
+    return (f"mana cost {mana_cost} holds {', '.join('{' + symbol + '}' for symbol in found)}: a generic hybrid, "
+            "colourless hybrid, hybrid Phyrexian or snow symbol, which the goldfish does not price")
 
 
 def _names(values: frozenset) -> str:
@@ -129,8 +150,8 @@ def _mana_cost(value: object) -> str | None:
     if (isinstance(value, str) and MANA_COST.fullmatch(value)
             and all(is_mana_symbol(symbol) for symbol in re.findall(r"\{([^{}]+)\}", value))):
         return None
-    return ('a mana cost such as "{1}{B}" (symbols as cards print them: a number, X, W, U, B, R, G, C, or a '
-            'hybrid or Phyrexian symbol such as {B/G}, {2/W} or {G/P})')
+    return ('a mana cost such as "{1}{B}" (symbols as cards print them: a number, X, W, U, B, R, G, C, a '
+            'two-colour hybrid symbol such as {B/G} or a Phyrexian symbol such as {G/P})')
 
 
 # Every tutor_* and recursion_* field a decklist entry may carry, with the
@@ -204,10 +225,12 @@ def entry_errors(entry: Mapping[str, object], has_combo_line: bool,
       ``recursion_mode`` (rule B9);
     - a ``*_mv_cap`` of "X" on a card whose cost paid for that role has no
       {X}: the cost tag when there is one (with the printed cost too when the
-      front face is a permanent, as it is cast first), else the printed cost.
+      front face is a permanent, as it is cast first), else the printed cost;
+    - a printed cost with a symbol the goldfish does not price
+      (refused_cost_error).
 
     ``front`` is the card's front face as (type line, mana cost), or None
-    when the card is not known (the last two checks are then skipped)."""
+    when the card is not known (the last three checks are then skipped)."""
     errors = tag_errors(entry)
     roles = set()
     for key in ("primary_role", "secondary_role"):
@@ -232,6 +255,9 @@ def entry_errors(entry: Mapping[str, object], has_combo_line: bool,
     if front is None:
         return errors
     type_line, mana_cost = front
+    refused = refused_cost_error(mana_cost)
+    if refused is not None:
+        errors.append(refused)
     words = set(re.findall(r"[\w'-]+", type_line))
     if (has_combo_line and "recursion" in roles and "recursion_mode" not in entry and "Land" not in words):
         errors.append("recursion_mode: missing on a recursion entry in a deck with a kind \"combo\" win condition")
@@ -296,7 +322,7 @@ def _fixed_cost(value: object) -> str | None:
     if _mana_cost(value) is None and "{X}" not in str(value):
         return None
     return ('a mana cost with no {X}, such as "{1}{W}" (symbols as cards print them: a number, W, U, B, R, G, '
-            'C, or a hybrid or Phyrexian symbol such as {B/G}, {2/W} or {G/P})')
+            'C, a two-colour hybrid symbol such as {B/G} or a Phyrexian symbol such as {G/P})')
 
 
 def wincon_errors(wincon: Mapping[str, object], cards: Mapping[str, str], x_cards: Collection[str],

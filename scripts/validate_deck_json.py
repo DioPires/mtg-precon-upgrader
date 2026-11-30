@@ -6,7 +6,9 @@ oracle mirror and that category/highlight/synergy/win-condition references
 point at cards in the deck; `candidate_pins` must list objects with a non-empty
 `name`, the win conditions must pass gate_tags_lib.win_conditions_errors,
 and a decklist entry's roles and tutor and recursion tags must pass gate_tags_lib.entry_errors,
-the checks the simulation exporter runs.
+the checks the simulation exporter runs; no printed cost of the commander or a
+decklist card may hold a symbol the goldfish does not price
+(gate_tags_lib.refused_cost_error).
 """
 
 from __future__ import annotations
@@ -299,6 +301,26 @@ def iter_tag_issues(
             yield ValidationIssue("invalid_tag", reference, f"Deck {deck_id}: {error}")
 
 
+def iter_commander_cost_issues(
+    deck: Mapping[str, object],
+    deck_file: Path,
+    scryfall_index: ScryfallNameIndex,
+) -> Iterator[ValidationIssue]:
+    """Yield an issue when the commander's printed front-face cost holds a
+    symbol the goldfish does not price (gate_tags_lib.refused_cost_error); a
+    decklist card's printed cost is checked with its tags (iter_tag_issues).
+    The exporter's cost reader raises on the same symbols."""
+    deck_id = str(deck.get("id") or deck_file.parent.name)
+    commander = deck.get("commander")
+    if not isinstance(commander, str):
+        return
+    front = scryfall_index.front(commander)
+    error = None if front is None else gate_tags_lib.refused_cost_error(front[1])
+    if error is not None:
+        reference = CardReference(deck_id, deck_file, "commander", commander, False)
+        yield ValidationIssue("invalid_cost", reference, f"Deck {deck_id}: {commander}: {error}")
+
+
 def _canonical_deck_card_names(
     deck: Mapping[str, object],
     deck_file: Path,
@@ -346,6 +368,7 @@ def validate_deck_json(
         issues.extend(iter_candidate_pin_issues(deck, deck_file))
         issues.extend(iter_combo_line_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_tag_issues(deck, deck_file, scryfall_index))
+        issues.extend(iter_commander_cost_issues(deck, deck_file, scryfall_index))
 
     return issues
 

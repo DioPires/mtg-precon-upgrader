@@ -76,7 +76,7 @@ NUM_TURNS = 10
 # --- Mana cost parser ---
 
 def parse_mana_cost(mana_cost: str) -> dict:
-    result = {"generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "total": 0, "X": False}
+    result = {"generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 0, "X": False}
     if not mana_cost:
         return result
     if "//" in mana_cost:
@@ -89,8 +89,20 @@ def parse_mana_cost(mana_cost: str) -> dict:
             result["generic"] += int(sym)
         elif sym in ("W", "U", "B", "R", "G"):
             result[sym] += 1
+        elif re.fullmatch(r"[WUBRG]/[WUBRG]", sym):
+            # A two-colour hybrid symbol ({R/G}, Raph & Mikey, Troublemakers):
+            # one mana that either of its colours pays (owner decision 2026-11-30).
+            result["hybrid"].append(frozenset(sym.split("/")))
+        elif re.fullmatch(r"[WUBRG]/P", sym):
+            # A Phyrexian symbol is paid with 2 life:
+            # no mana (owner decision 2026-11-30).
+            pass
+        else:
+            raise ValueError(
+                f"mana_simulation_broodfire_hatchery: {{{sym}}} in {mana_cost} is not priced here: this module reads "
+                "numbers, {X}, W, U, B, R and G, two-colour hybrid symbols and Phyrexian symbols (2 life)")
     result["total"] = (result["generic"] + result["W"] + result["U"]
-                       + result["B"] + result["R"] + result["G"])
+                       + result["B"] + result["R"] + result["G"] + len(result["hybrid"]))
     return result
 
 
@@ -220,7 +232,8 @@ class ManaPool:
     def _allocate(self, pips: dict) -> tuple[bool, list[frozenset] | None]:
         needed = {c: pips.get(c, 0) for c in "WUBRG"}
         generic = pips.get("generic", 0)
-        total_needed = sum(needed.values()) + generic
+        hybrid = pips.get("hybrid", [])
+        total_needed = sum(needed.values()) + generic + len(hybrid)
 
         if self.total < total_needed:
             return False, None
@@ -258,6 +271,16 @@ class ManaPool:
 
         if any(v > 0 for v in needed.values()):
             return False, None
+
+        # Hybrid symbols after the coloured pips: each takes the narrowest
+        # source that makes one of its colours.
+        # Known limit: greedy, so a payable cost that mixes fixed colours and hybrid symbols, or two
+        # hybrid pairs, can be refused ({R/G}{G}{G/W} from Forest, Forest, Mountain); no deck card has one.
+        for colours in hybrid:
+            fits = [i for i, s in enumerate(available) if s & colours]
+            if not fits:
+                return False, None
+            available.pop(min(fits, key=lambda i: len(available[i])))
 
         available.sort(key=lambda s: len(s))
         if len(available) < generic:
@@ -566,6 +589,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
         if not mc:
             continue
         pips = parse_mana_cost(mc)
+        # Known limit: a cost of Phyrexian symbols only (paid with life) reads as 0 and is skipped here.
         if pips["total"] == 0 and not pips["X"]:
             continue
         if pool.can_cast(pips):

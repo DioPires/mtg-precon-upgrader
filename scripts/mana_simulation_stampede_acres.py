@@ -66,6 +66,13 @@ def parse_mana_cost(mana_cost: str) -> dict:
             result["generic"] += int(sym)
         elif sym in ("W", "U", "B", "R", "G"):
             result[sym] += 1
+        elif re.fullmatch(r"[WUBRG]/P", sym):
+            pass  # A Phyrexian symbol is paid with 2 life: no mana (owner decision 2026-11-30).
+        else:
+            raise ValueError(
+                f"mana_simulation_stampede_acres: {{{sym}}} in {mana_cost} is not priced here: this module reads "
+                "numbers, {X}, W, U, B, R and G and Phyrexian symbols (2 life); "
+                "a two-colour hybrid symbol is read in mana_simulation_perpetual_bloom.py")
     result["total"] = (result["generic"] + result["W"] + result["U"]
                        + result["B"] + result["R"] + result["G"])
     return result
