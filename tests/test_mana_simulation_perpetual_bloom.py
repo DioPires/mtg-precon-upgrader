@@ -49,10 +49,12 @@ class LandRuleTests(unittest.TestCase):
             ("Sunpetal Grove", ["Command Tower"], 40, True),
             ("Sunpetal Grove", ["Plains"], 40, False),
             ("Sunpetal Grove", ["Windswept Heath"], 40, False),
-            # "unless you control a Plains": Temple Garden is one; Wooded Foothills finds only a Forest
+            # "unless you control a Plains": Temple Garden is one; Verdant Catacombs ("a Swamp or
+            # Forest card") finds only a Forest among basics, Flooded Strand ("a Plains or Island card") a Plains
             ("Castle Ardenvale", ["Forest"], 40, True),
             ("Castle Ardenvale", ["Temple Garden"], 40, False),
-            ("Castle Ardenvale", ["Wooded Foothills"], 40, True),
+            ("Castle Ardenvale", ["Verdant Catacombs"], 40, True),
+            ("Castle Ardenvale", ["Flooded Strand"], 40, False),
             # "unless you control two or more basic lands": Temple Garden is not basic
             ("Canopy Vista", ["Plains"], 40, True),
             ("Canopy Vista", ["Plains", "Forest"], 40, False),

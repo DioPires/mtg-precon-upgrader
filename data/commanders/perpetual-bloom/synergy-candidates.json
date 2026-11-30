@@ -1398,7 +1398,7 @@
     "crowdPriorApplied": true,
     "deckId": "perpetual-bloom",
     "deepFocused": true,
-    "generatedAt": "2026-11-30T15:09:17.585342+00:00",
+    "generatedAt": "2026-11-30T22:03:17.708273+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -1608,6 +1608,26 @@
     {
       "band": "strong",
       "cards": [
+        "Vigorbloom Charm",
+        "Well of Lost Dreams"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Well of Lost Dreams",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 3,
+          "to": "Vigorbloom Charm",
+          "toFeature": "lifegain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Bloombrute",
         "The Great Henge"
       ],
@@ -1641,26 +1661,6 @@
           "label": "Lifegain payoff ↔ Life gain",
           "magnitude": 2,
           "to": "The Great Henge",
-          "toFeature": "lifegain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Vigorbloom Charm",
-        "Well of Lost Dreams"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Well of Lost Dreams",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Vigorbloom Charm",
           "toFeature": "lifegain"
         }
       ]
@@ -1748,26 +1748,6 @@
     {
       "band": "strong",
       "cards": [
-        "Heliod, Sun-Crowned",
-        "Vigorbloom Charm"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Heliod, Sun-Crowned",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Vigorbloom Charm",
-          "toFeature": "lifegain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Authority of the Consuls",
         "Exemplar of Light"
       ],
@@ -1848,6 +1828,26 @@
     {
       "band": "strong",
       "cards": [
+        "Heliod, Sun-Crowned",
+        "Vigorbloom Charm"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Heliod, Sun-Crowned",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 3,
+          "to": "Vigorbloom Charm",
+          "toFeature": "lifegain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Exemplar of Light",
         "Sunscorch Regent"
       ],
@@ -1881,26 +1881,6 @@
           "label": "Lifegain payoff ↔ Life gain",
           "magnitude": 3,
           "to": "Vigorbloom Charm",
-          "toFeature": "lifegain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Heliod, Sun-Crowned",
-        "Restoration Magic"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Heliod, Sun-Crowned",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Restoration Magic",
           "toFeature": "lifegain"
         }
       ]
@@ -1948,6 +1928,26 @@
     {
       "band": "strong",
       "cards": [
+        "Heliod, Sun-Crowned",
+        "Restoration Magic"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Heliod, Sun-Crowned",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 3,
+          "to": "Restoration Magic",
+          "toFeature": "lifegain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Restoration Magic",
         "Serra Ascendant"
       ],
@@ -1988,26 +1988,6 @@
     {
       "band": "strong",
       "cards": [
-        "Archangel of Thune",
-        "Bloombrute"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Archangel of Thune",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Bloombrute",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Ajani Resolute",
         "The Great Henge"
       ],
@@ -2038,6 +2018,26 @@
       "band": "strong",
       "cards": [
         "Archangel of Thune",
+        "Bloombrute"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Archangel of Thune",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Bloombrute",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Archangel of Thune",
         "Restoration Magic"
       ],
       "economies": [
@@ -2046,26 +2046,6 @@
       "edges": [
         {
           "from": "Archangel of Thune",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Restoration Magic",
-          "toFeature": "lifegain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Bloombrute",
-        "Restoration Magic"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Bloombrute",
           "fromFeature": "lifegain_payoff",
           "label": "Lifegain payoff ↔ Life gain",
           "magnitude": 3,
@@ -2151,6 +2131,26 @@
           "magnitude": 1,
           "to": "Archangel of Thune",
           "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Bloombrute",
+        "Restoration Magic"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Bloombrute",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 3,
+          "to": "Restoration Magic",
+          "toFeature": "lifegain"
         }
       ]
     },
@@ -2277,46 +2277,6 @@
     {
       "band": "strong",
       "cards": [
-        "Aetherflux Reservoir",
-        "Brushland"
-      ],
-      "economies": [
-        "damage"
-      ],
-      "edges": [
-        {
-          "from": "Aetherflux Reservoir",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 1,
-          "to": "Brushland",
-          "toFeature": "damage"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Bloombrute",
-        "Well of Lost Dreams"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Bloombrute",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Well of Lost Dreams",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Ajani Resolute",
         "Prosperous Innkeeper"
       ],
@@ -2353,7 +2313,47 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
+      "cards": [
+        "Aetherflux Reservoir",
+        "Brushland"
+      ],
+      "economies": [
+        "damage"
+      ],
+      "edges": [
+        {
+          "from": "Aetherflux Reservoir",
+          "fromFeature": "ping_outlet",
+          "label": "Repeatable damage outlet ↔ Deals damage",
+          "magnitude": 1,
+          "to": "Brushland",
+          "toFeature": "damage"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Bloombrute",
+        "Well of Lost Dreams"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Bloombrute",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Well of Lost Dreams",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
       "cards": [
         "Ajani Resolute",
         "Authority of the Consuls"
@@ -2382,7 +2382,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Ajani Resolute",
         "Essence Warden"
@@ -2411,7 +2411,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Ajani Resolute",
         "Soul Warden"
@@ -2440,7 +2440,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Ajani Resolute",
         "Soul's Attendant"
@@ -2469,7 +2469,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Archangel of Thune",
         "Heliod, Sun-Crowned"
@@ -2489,7 +2489,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Heliod, Sun-Crowned",
         "Sunscorch Regent"
@@ -2509,7 +2509,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Heliod, Sun-Crowned",
         "Well of Lost Dreams"
@@ -2524,6 +2524,26 @@
           "label": "Life gain ↔ Lifegain payoff",
           "magnitude": 1,
           "to": "Well of Lost Dreams",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Archangel of Thune",
+        "Auriok Champion"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Archangel of Thune",
           "toFeature": "lifegain_payoff"
         }
       ]
@@ -2573,26 +2593,6 @@
           "label": "Life gain ↔ Lifegain payoff",
           "magnitude": 1,
           "to": "Bloombrute",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Archangel of Thune",
-        "Auriok Champion"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Archangel of Thune",
           "toFeature": "lifegain_payoff"
         }
       ]
@@ -2740,6 +2740,55 @@
     {
       "band": "speculative",
       "cards": [
+        "Ajani Resolute",
+        "Auriok Champion"
+      ],
+      "economies": [
+        "etb",
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Ajani Resolute",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Ajani Resolute",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Auriok Champion",
+        "Exemplar of Light"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Exemplar of Light",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Auriok Champion",
         "Heliod, Sun-Crowned"
       ],
@@ -2833,55 +2882,6 @@
           "label": "Life gain ↔ Lifegain payoff",
           "magnitude": 1,
           "to": "Heliod, Sun-Crowned",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Ajani Resolute",
-        "Auriok Champion"
-      ],
-      "economies": [
-        "etb",
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Ajani Resolute",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Ajani Resolute",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Auriok Champion",
-        "Exemplar of Light"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Exemplar of Light",
           "toFeature": "lifegain_payoff"
         }
       ]
@@ -3009,6 +3009,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Serra Ascendant",
+        "Well of Lost Dreams"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Serra Ascendant",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Well of Lost Dreams",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Guide of Souls",
         "Heliod, Sun-Crowned"
       ],
@@ -3023,26 +3043,6 @@
           "magnitude": 1,
           "to": "Heliod, Sun-Crowned",
           "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Dawn of Hope",
-        "Restoration Magic"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Dawn of Hope",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Restoration Magic",
-          "toFeature": "lifegain"
         }
       ]
     },
@@ -3617,43 +3617,6 @@
       "band": "strong",
       "cards": [
         "Ajani Resolute",
-        "Bloombrute",
-        "Haliya, Guided by Light"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Ajani Resolute",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Bloombrute",
-          "toFeature": "lifegain_payoff"
-        },
-        {
-          "from": "Ajani Resolute",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 1,
-          "to": "Haliya, Guided by Light",
-          "toFeature": "lifegain"
-        },
-        {
-          "from": "Haliya, Guided by Light",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Bloombrute",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ajani Resolute",
         "Vigorbloom Charm",
         "Well of Lost Dreams"
       ],
@@ -3684,6 +3647,43 @@
           "magnitude": 3,
           "to": "Vigorbloom Charm",
           "toFeature": "lifegain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Ajani Resolute",
+        "Bloombrute",
+        "Haliya, Guided by Light"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Ajani Resolute",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Bloombrute",
+          "toFeature": "lifegain_payoff"
+        },
+        {
+          "from": "Ajani Resolute",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 1,
+          "to": "Haliya, Guided by Light",
+          "toFeature": "lifegain"
+        },
+        {
+          "from": "Haliya, Guided by Light",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Bloombrute",
+          "toFeature": "lifegain_payoff"
         }
       ]
     },
@@ -3875,43 +3875,6 @@
       "band": "strong",
       "cards": [
         "Ajani Resolute",
-        "Heliod, Sun-Crowned",
-        "Vigorbloom Charm"
-      ],
-      "economies": [
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Ajani Resolute",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Heliod, Sun-Crowned",
-          "toFeature": "lifegain_payoff"
-        },
-        {
-          "from": "Ajani Resolute",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Vigorbloom Charm",
-          "toFeature": "lifegain"
-        },
-        {
-          "from": "Heliod, Sun-Crowned",
-          "fromFeature": "lifegain_payoff",
-          "label": "Lifegain payoff ↔ Life gain",
-          "magnitude": 3,
-          "to": "Vigorbloom Charm",
-          "toFeature": "lifegain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ajani Resolute",
         "Authority of the Consuls",
         "Exemplar of Light"
       ],
@@ -4096,6 +4059,43 @@
       "band": "strong",
       "cards": [
         "Ajani Resolute",
+        "Heliod, Sun-Crowned",
+        "Vigorbloom Charm"
+      ],
+      "economies": [
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Ajani Resolute",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Heliod, Sun-Crowned",
+          "toFeature": "lifegain_payoff"
+        },
+        {
+          "from": "Ajani Resolute",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 3,
+          "to": "Vigorbloom Charm",
+          "toFeature": "lifegain"
+        },
+        {
+          "from": "Heliod, Sun-Crowned",
+          "fromFeature": "lifegain_payoff",
+          "label": "Lifegain payoff ↔ Life gain",
+          "magnitude": 3,
+          "to": "Vigorbloom Charm",
+          "toFeature": "lifegain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Ajani Resolute",
         "Bloombrute",
         "Prosperous Innkeeper"
       ],
@@ -4151,52 +4151,6 @@
       "band": "strong",
       "cards": [
         "Ajani Resolute",
-        "Auriok Champion",
-        "Bloombrute"
-      ],
-      "economies": [
-        "etb",
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Ajani Resolute",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Bloombrute",
-          "toFeature": "lifegain_payoff"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Ajani Resolute",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Ajani Resolute",
-          "toFeature": "lifegain_payoff"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Bloombrute",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ajani Resolute",
         "Serra Ascendant",
         "The Great Henge"
       ],
@@ -4236,6 +4190,52 @@
           "magnitude": 2,
           "to": "The Great Henge",
           "toFeature": "lifegain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Ajani Resolute",
+        "Auriok Champion",
+        "Bloombrute"
+      ],
+      "economies": [
+        "etb",
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Ajani Resolute",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Bloombrute",
+          "toFeature": "lifegain_payoff"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Ajani Resolute",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Ajani Resolute",
+          "toFeature": "lifegain_payoff"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Bloombrute",
+          "toFeature": "lifegain_payoff"
         }
       ]
     },
@@ -4491,6 +4491,52 @@
       "band": "strong",
       "cards": [
         "Ajani Resolute",
+        "Auriok Champion",
+        "Exemplar of Light"
+      ],
+      "economies": [
+        "etb",
+        "lifegain"
+      ],
+      "edges": [
+        {
+          "from": "Ajani Resolute",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Exemplar of Light",
+          "toFeature": "lifegain_payoff"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Ajani Resolute",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Ajani Resolute",
+          "toFeature": "lifegain_payoff"
+        },
+        {
+          "from": "Auriok Champion",
+          "fromFeature": "lifegain",
+          "label": "Life gain ↔ Lifegain payoff",
+          "magnitude": 1,
+          "to": "Exemplar of Light",
+          "toFeature": "lifegain_payoff"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Ajani Resolute",
         "Heliod, Sun-Crowned",
         "Prosperous Innkeeper"
       ],
@@ -4538,52 +4584,6 @@
           "label": "Life gain ↔ Lifegain payoff",
           "magnitude": 1,
           "to": "Heliod, Sun-Crowned",
-          "toFeature": "lifegain_payoff"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ajani Resolute",
-        "Auriok Champion",
-        "Exemplar of Light"
-      ],
-      "economies": [
-        "etb",
-        "lifegain"
-      ],
-      "edges": [
-        {
-          "from": "Ajani Resolute",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Exemplar of Light",
-          "toFeature": "lifegain_payoff"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Ajani Resolute",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Ajani Resolute",
-          "toFeature": "lifegain_payoff"
-        },
-        {
-          "from": "Auriok Champion",
-          "fromFeature": "lifegain",
-          "label": "Life gain ↔ Lifegain payoff",
-          "magnitude": 1,
-          "to": "Exemplar of Light",
           "toFeature": "lifegain_payoff"
         }
       ]

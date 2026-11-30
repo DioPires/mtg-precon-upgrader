@@ -30,7 +30,7 @@ turn's mana record is the board's mana at the end of the turn: mana spent on
 that turn's mana cards is not taken off it (see "reads high" below).
 
 Manabase model (34 lands; oracle text from the local Scryfall mirror):
-- 8 basics: Forest x3, Plains x5.
+- 10 basics: Forest x4, Plains x6.
 - Untapped G/W: Command Tower, Temple Garden (pay 2 life: free in a goldfish,
   the fleet precedent), Brushland (pain), Horizon Canopy (pay 1 life),
   Bountiful Promenade (untapped with two or more opponents: always in the
@@ -47,14 +47,13 @@ Manabase model (34 lands; oracle text from the local Scryfall mirror):
 - Conditional colors: Hushwood Verge makes {G}, and {W} only with a Forest or a
   Plains; Gathering Place makes {C}, and {G} or {W} only on the turn it entered
   or with a basic land.
-- Fetches (Windswept Heath, Wooded Foothills, Verdant Catacombs, Misty
-  Rainforest, Flooded Strand, Prismatic Vista) are modeled as untapped G/W
-  sources, the union of what each finds in this deck (each reaches a basic
-  Forest or Plains, and each but Prismatic Vista, which finds only a basic,
-  also Temple Garden or Canopy Vista, a G/W land); as in the fleet's other
-  sims they do not take the land from the library. For the
-  conditions above a fetch counts as the basic land it can find (Heath and
-  Vista: Forest or Plains; Foothills, Catacombs, Misty: Forest; Strand:
+- Fetches (Windswept Heath, Verdant Catacombs, Flooded Strand, Prismatic
+  Vista) are modeled as untapped G/W sources, the union of what each finds in
+  this deck (each reaches a basic Forest or Plains, and each but Prismatic
+  Vista, which finds only a basic, also Temple Garden or Canopy Vista, a G/W
+  land); as in the fleet's other sims they do not take the land from the
+  library. For the conditions above a fetch counts as the basic land it can
+  find (Heath and Vista: Forest or Plains; Catacombs: Forest; Strand:
   Plains).
 - Mono / colorless utility: Boseiju, Who Endures {G}; Eiganjo, Seat of the
   Empire {W}; Winding Canyons and Gavony Township {C}.
@@ -250,9 +249,7 @@ PLAINS_TYPED = {"Plains", "Temple Garden", "Canopy Vista"}
 # for the conditions of the other lands).
 FETCH_BASICS = {
     "Windswept Heath":   {"Forest", "Plains"},
-    "Wooded Foothills":  {"Forest"},
     "Verdant Catacombs": {"Forest"},
-    "Misty Rainforest":  {"Forest"},
     "Flooded Strand":    {"Plains"},
     "Prismatic Vista":   {"Forest", "Plains"},
 }
@@ -313,9 +310,7 @@ LAND_COLORS: dict[str, frozenset] = {
 
     # Fetches: the union of what each finds in G/W (see FETCH_BASICS)
     "Windswept Heath":   GW,
-    "Wooded Foothills":  GW,
     "Verdant Catacombs": GW,
-    "Misty Rainforest":  GW,
     "Flooded Strand":    GW,
     "Prismatic Vista":   GW,
 
