@@ -266,7 +266,8 @@ def export_synergy_config(ontology: dict, idf: dict[str, float]) -> dict:
         "schema": "combo-synergy-config",
         "ontologyVersion": ontology.get("version"),
         "compat": {k: sorted(v) for k, v in sorted(compat.items())},
-        "idf": {k: round(v, 4) for k, v in sorted(idf.items())},
+        # Unrounded: the Python engine scores with these exact values, and a rounded copy let near-equal candidates rank differently in TS.
+        "idf": {k: v for k, v in sorted(idf.items())},
         "labels": {k: fmeta[k]["label"] for k in sorted(fmeta)},
         "economies": {k: fmeta[k]["economy"] for k in sorted(fmeta)},
         "noisePairs": sorted(sorted(p) for p in NOISE_PAIRS),

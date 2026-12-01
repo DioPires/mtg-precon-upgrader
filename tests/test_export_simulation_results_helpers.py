@@ -13057,8 +13057,9 @@ class SubstituteFleetTests(unittest.TestCase):
         # armory-protocol 5, gandalf-party-guest 7, grave-dividends 29 and
         # shield-doctrine 7, 48 in all: 63. Plus perpetual-bloom's 7 (added
         # 2026-11-27, written by hand from its tags, not an owner checklist): 70.
-        # Plus chain-ignition's 9 (2026-11-30): 79.
-        self.assertEqual(lines, 79)
+        # Plus chain-ignition's 9 (2026-11-30): 79. Less its Step Through
+        # and Imperial Recruiter, cut in swap round 2 (2026-12-01): 77.
+        self.assertEqual(lines, 77)
 
     def test_a_paid_mulligan_keeps_only_the_substitutes_the_checks_use(self):
         # Decision 6, in the-white-forge (gandalf-party-guest's case until
@@ -15208,7 +15209,9 @@ class PingEngineLiveConfigTests(unittest.TestCase):
     the expected values written from that text (data/card-metadata.json), so
     a wrong live value fails: Vivi Ornitier 1 to each opponent a trigger and
     mana in {U} and/or {R}; Coruscation Mage 1 on a noncreature spell;
-    Guttersnipe and Fiery Inscription 2 on an instant or sorcery; Curiosity,
+    Longshot, Rebel Bowman 2 on a noncreature spell (a Human Rebel Ally:
+    Harmonic Prodigy does not double it); Fiery Inscription 2 on an instant
+    or sorcery; Curiosity,
     Ophidian Eye and Tandem Lookout one card per opponent hit, 3 a trigger;
     Ojer Axonil's floor its power, 4; Torbran plus 2; Harmonic Prodigy doubles
     Shamans and other Wizards, Wizard's Staff the equipped creature, Veyran an
@@ -15243,7 +15246,7 @@ class PingEngineLiveConfigTests(unittest.TestCase):
              "damageAdders": {"Torbran, Thane of Red Fell": 2},
              "damageFloors": {"Ojer Axonil, Deepest Might // Temple of Power": 4},
              "pingers": {"Coruscation Mage": {"damage": 1, "spells": "noncreature", "types": frozenset({"Wizard"})},
-                         "Guttersnipe": {"damage": 2, "spells": "instantSorcery", "types": frozenset({"Shaman"})},
+                         "Longshot, Rebel Bowman": {"damage": 2, "spells": "noncreature", "types": frozenset()},
                          "Fiery Inscription": {"damage": 2, "spells": "instantSorcery", "types": frozenset()}},
              "attachedDrawNames": {"Curiosity", "Ophidian Eye"}, "pairedDrawNames": {"Tandem Lookout"},
              "drawsPerTrigger": 3,
@@ -15265,24 +15268,26 @@ class PingEngineLiveConfigTests(unittest.TestCase):
 
     def test_one_cast_on_the_live_values(self):
         # Damage to each opponent and cards drawn, per board. Pingers: Vivi,
-        # Coruscation Mage, Guttersnipe, Fiery Inscription.
-        pingers = ["Vivi Ornitier", "Coruscation Mage", "Guttersnipe", "Fiery Inscription"]
+        # Coruscation Mage, Longshot, Rebel Bowman, Fiery Inscription.
+        pingers = ["Vivi Ornitier", "Coruscation Mage", "Longshot, Rebel Bowman", "Fiery Inscription"]
         cases = {
-            # Brainstorm, an instant: Vivi 1, Mage 1, Guttersnipe 2, Inscription 2.
-            "instant": ("Brainstorm", pingers, (), (6, 0)),
-            # Sol Ring, an artifact: Guttersnipe and Inscription wait for an instant or sorcery.
-            "artifact": ("Sol Ring", pingers, (), (2, 0)),
-            # Prodigy: Vivi and the Mage are Wizards, Guttersnipe a Shaman: each twice.
-            "Prodigy": ("Brainstorm", pingers + ["Harmonic Prodigy"], (), (2 + 2 + 4 + 2, 0)),
+            # Brainstorm, an instant: Vivi 1, Mage 1, Longshot 2, Inscription 2.
+            "instant": ("Brainstorm", pingers, (), (1 + 1 + 2 + 2, 0)),
+            # Sol Ring, an artifact: Vivi 1, Mage 1, Longshot 2 (any noncreature
+            # spell); Inscription waits for an instant or sorcery.
+            "artifact": ("Sol Ring", pingers, (), (1 + 1 + 2, 0)),
+            # Prodigy: Vivi and the Mage are Wizards, each twice; Longshot (a
+            # Human Rebel Ally) and Inscription once.
+            "Prodigy": ("Brainstorm", pingers + ["Harmonic Prodigy"], (), (2 + 2 + 2 + 2, 0)),
             # Veyran too: an instant's triggers once more each.
             "Prodigy, Veyran": ("Brainstorm", pingers + ["Harmonic Prodigy", "Veyran, Voice of Duality"], (),
-                                (3 + 3 + 6 + 4, 0)),
+                                (3 + 3 + 4 + 4, 0)),
             # Veyran on an artifact: nothing more.
-            "Veyran, artifact": ("Sol Ring", pingers + ["Veyran, Voice of Duality"], (), (2, 0)),
+            "Veyran, artifact": ("Sol Ring", pingers + ["Veyran, Voice of Duality"], (), (1 + 1 + 2, 0)),
             # Wizard's Staff on Vivi: Vivi's trigger twice, the others once.
             "Staff": ("Brainstorm", pingers + ["Wizard's Staff"], ("Wizard's Staff",), (2 + 1 + 2 + 2, 0)),
-            # Ojer Axonil: every red ping at least 4.
-            "Ojer": ("Brainstorm", pingers + ["Ojer Axonil, Deepest Might // Temple of Power"], (), (16, 0)),
+            # Ojer Axonil: every red ping at least 4 (all four are red).
+            "Ojer": ("Brainstorm", pingers + ["Ojer Axonil, Deepest Might // Temple of Power"], (), (4 * 4, 0)),
             # Torbran: every red ping plus 2.
             "Torbran": ("Brainstorm", pingers + ["Torbran, Thane of Red Fell"], (), (3 + 3 + 4 + 4, 0)),
             # The three draw cards on Vivi: 3 each per trigger.
@@ -15706,15 +15711,24 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
 
 class SpellCostReducerLiveConfigTests(unittest.TestCase):
     """SPELL_COST_REDUCERS as it stands, written from the cards' text: in
-    chain-ignition no card is credited (no reducer is in the deck), and
-    Artist's Talent's level 2 ("Noncreature spells you cast cost {1} less to
-    cast.") is listed: the goldfish does not level a Class."""
+    chain-ignition Geist of Saint Thalia and Longshot, Rebel Bowman each read
+    "Noncreature spells you cast cost {1} less to cast.", so each is credited
+    1 on a noncreature spell; Artist's Talent's level 2 (the same words) is
+    listed: the goldfish does not level a Class; and Spirit Water Revival ("As
+    an additional cost to cast this spell, you may waterbend {6}. (While
+    paying a waterbend cost, you can tap your artifacts and creatures to
+    help. Each one pays for {1}.)") is listed: the goldfish does not read the
+    optional cost and reads the spell with it unpaid, its draw-two mode."""
 
     def test_the_values_are_the_cards(self):
         self.assertEqual(exporter.SPELL_COST_REDUCERS, {"chain-ignition": {
-            "reducers": {},
+            "reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"},
+                         "Longshot, Rebel Bowman": {"amount": 1, "spells": "noncreature"}},
             "notModeled": (("a Class's level 2 needs the Class levelled, which the goldfish does not do",
-                            ("Artist's Talent",)),)}})
+                            ("Artist's Talent",)),
+                           ("its waterbend {6}, an optional additional cost that tapped artifacts and creatures "
+                            "can help pay, changes how the spell is paid and is not read: the spell is read with "
+                            "it unpaid (draw two)", ("Spirit Water Revival",)))}})
 
 
 class SpellCostReducerMethodologyTests(unittest.TestCase):
@@ -15727,12 +15741,19 @@ class SpellCostReducerMethodologyTests(unittest.TestCase):
         live = exporter.spell_cost_reducer_methodology(exporter.SPELL_COST_REDUCERS["chain-ignition"])
         self.assertEqual(
             (text.startswith(" Spell cost reductions modeled (owner decision 2026-12-01):"),
-             "Geist of Saint Thalia and Longshot, Rebel Bowman, 1 less each on a noncreature spell" in text,
+             "Credited: Geist of Saint Thalia and Longshot, Rebel Bowman (1 less each on a noncreature spell)." in text,
              "Not modeled: Artist's Talent (a Class's level 2 needs the Class levelled" in text,
              "combo lines and the mana kept back for them are priced at printed costs, so they read high"
              in text,
-             "No card in this deck is credited." in live, exporter.spell_cost_reducer_methodology(None)),
-            (True, True, True, True, True, ""))
+             "Credited: Geist of Saint Thalia and Longshot, Rebel Bowman (1 less each on a noncreature spell)."
+             in live,
+             "Credited: Geist of Saint Thalia (1 less on a noncreature spell)."
+             in exporter.spell_cost_reducer_methodology(dict(REDUCERS, reducers={
+                 "Geist of Saint Thalia": REDUCERS["reducers"]["Geist of Saint Thalia"]})),
+             "No card in this deck is credited."
+             in exporter.spell_cost_reducer_methodology(dict(REDUCERS, reducers={})),
+             exporter.spell_cost_reducer_methodology(None)),
+            (True, True, True, True, True, True, True, ""))
 
     def test_the_floors_name_the_reductions_only_with_an_entry(self):
         # Crackle with Power makes the X paragraph; the mana paragraph always

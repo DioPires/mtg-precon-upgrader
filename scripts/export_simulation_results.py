@@ -1619,8 +1619,8 @@ COMBAT_MODIFIERS = {
 # (2026-11-30). The tests also carry a config inline (PING_ENGINE in
 # tests/test_export_simulation_results_helpers.py) for cards no live deck holds.
 COMMANDER_PING_ENGINE: dict[str, dict] = {
-    # chain-ignition, the 99 approved on 2026-11-30. Oracle text from the
-    # 2026-11-30 Scryfall mirror.
+    # chain-ignition, the list as of swap round 2 (2026-12-01). Oracle text
+    # from data/card-metadata.json (Scryfall, 2026-12-01).
     "chain-ignition": {
         # "Whenever you cast a noncreature spell, put a +1/+1 counter on Vivi
         # Ornitier and it deals 1 damage to each opponent."
@@ -1651,9 +1651,10 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
         # deals damage equal to Ojer Axonil's power instead." (power 4)
         "damageFloors": {"Ojer Axonil, Deepest Might // Temple of Power": 4},
         "pingers": {
-            # "Whenever you cast an instant or sorcery spell, this creature
-            # deals 2 damage to each opponent." (Goblin Shaman)
-            "Guttersnipe": {"damage": 2, "spells": "instantSorcery", "types": frozenset({"Shaman"})},
+            # "Whenever you cast a noncreature spell, Longshot deals 2 damage
+            # to each opponent." (Human Rebel Ally: no type a doubler names;
+            # its cost reduction is in SPELL_COST_REDUCERS)
+            "Longshot, Rebel Bowman": {"damage": 2, "spells": "noncreature", "types": frozenset()},
             # "Whenever you cast a noncreature spell, this creature deals 1
             # damage to each opponent." (Otter Wizard; offspring not paid)
             "Coruscation Mage": {"damage": 1, "spells": "noncreature", "types": frozenset({"Wizard"})},
@@ -1722,25 +1723,39 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 # combo lines and held activations (DEC-944 holds), which keep printed costs
 # and so read high where a reducer is out. A deck with no entry pays printed
 # costs everywhere. Entry per deck: "reducers" ({card: {"amount": N,
-# "spells": filter}}) and "notModeled" ((reason, cards), ...: the other cards
-# of the deck that SpellCostReducerTableGuardTests reads as reducers, with a
-# reason). The guard reads a deck card's front-face text: "spell you cast" or
+# "spells": filter}}) and "notModeled" ((reason, cards), ...: the deck's other
+# cards that change what a spell costs or how it is paid and that the goldfish
+# does not credit, each with a reason: every card
+# SpellCostReducerTableGuardTests reads as a reducer, and any other found by
+# hand, such as an optional additional cost paid by tapping permanents). The
+# guard reads a deck card's front-face text: "spell you cast" or
 # "spells you cast", then, in the same sentence, "cost" or "costs", a number
 # or X in braces and "less"; it fails on such a card in neither list. It
 # does not read other wordings (affinity, convoke, improvise, a spell's own
 # reduction, "cost {W}{U}{B}{R}{G} less"). Filters
 # (a closed set; check_spell_cost_reducers stops the export on any other
 # value or key): "noncreature" ("Noncreature spells you cast cost {1} less to
-# cast."). Configured: chain-ignition (2026-12-01), with no card credited.
+# cast."). Configured: chain-ignition (2026-12-01; Geist of Saint Thalia and
+# Longshot, Rebel Bowman credited since swap round 2).
 SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature"})
 SPELL_COST_REDUCER_KEYS = frozenset({"amount", "spells"})
 SPELL_COST_REDUCERS: dict[str, dict] = {
     "chain-ignition": {
-        "reducers": {},
+        # Geist of Saint Thalia and Longshot, Rebel Bowman: "Noncreature
+        # spells you cast cost {1} less to cast."
+        "reducers": {
+            "Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"},
+            "Longshot, Rebel Bowman": {"amount": 1, "spells": "noncreature"},
+        },
         # Artist's Talent, level 2: "Noncreature spells you cast cost {1} less
-        # to cast."
+        # to cast." Spirit Water Revival: "As an additional cost to cast this
+        # spell, you may waterbend {6}. (While paying a waterbend cost, you can
+        # tap your artifacts and creatures to help. Each one pays for {1}.)"
         "notModeled": (
             ("a Class's level 2 needs the Class levelled, which the goldfish does not do", ("Artist's Talent",)),
+            ("its waterbend {6}, an optional additional cost that tapped artifacts and creatures can help pay, "
+             "changes how the spell is paid and is not read: the spell is read with it unpaid (draw two)",
+             ("Spirit Water Revival",)),
         ),
     },
 }
@@ -8425,9 +8440,11 @@ def spell_cost_reducer_methodology(config: dict | None) -> str:
     for name, entry in config["reducers"].items():
         groups.setdefault((entry["amount"], entry["spells"]), []).append(name)
     if groups:
+        # The amount in brackets: a card name with a comma (Longshot, Rebel
+        # Bowman) would otherwise read as two cards.
         text += " Credited: " + "; ".join(
-            f"{' and '.join(sorted(cards))}, {amount} less {'each ' if len(cards) > 1 else ''}on "
-            f"{SPELL_COST_REDUCER_WORDS[spells]}"
+            f"{' and '.join(sorted(cards))} ({amount} less {'each ' if len(cards) > 1 else ''}on "
+            f"{SPELL_COST_REDUCER_WORDS[spells]})"
             for (amount, spells), cards in sorted(groups.items())) + "."
     else:
         text += " No card in this deck is credited."

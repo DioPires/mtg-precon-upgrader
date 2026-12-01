@@ -8,6 +8,7 @@ uncovered distinction, and the shared config both engines consume.
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -221,6 +222,24 @@ def test_export_config_has_compat_idf_and_constants():
     assert cfg["noisePairs"] == [["mana_add", "mana_sink"]]
     assert cfg["constants"]["STRONG_BAND_CUT"] == L.STRONG_BAND_CUT
     assert cfg["constants"]["EDGE_MIN_SIGNAL"] == L.EDGE_MIN_SIGNAL
+
+
+def test_exported_idf_is_the_engines_idf():
+    """The TS engine scores with the config's idf, the Python engine with
+    load_feature_idf(): both, the export and the committed config, must be the
+    engine's numbers exactly, or near-equal candidates can rank differently in
+    the two engines (2026-12-01: rounded to 4 decimals, two 4-cycles of the
+    parity fixture swapped places once the KB gained one card)."""
+    idf = L.load_feature_idf()
+    committed = json.loads((ROOT / "data" / "combo-kb" / "synergy-config.json").read_text())["idf"]
+    # The export is compared exactly with the dict it was given. The committed
+    # file is compared with a tolerance: load_feature_idf() recomputes
+    # math.log on the machine running the test, which may differ in the last
+    # bit from the machine that wrote the file.
+    exported_exactly = L.export_synergy_config(L.load_ontology(), idf)["idf"] == idf
+    committed_close = set(committed) == set(idf) and all(
+        math.isclose(committed[k], idf[k], rel_tol=1e-12) for k in idf)
+    assert (exported_exactly, committed_close) == (True, True)
 
 
 # --------------------------------------------------------------------------- #
