@@ -13762,7 +13762,8 @@ class EngineTableCastGuardTests(unittest.TestCase):
     """The engine tables against the decks as they stand (live
     data/commanders/{id}/deck.json and data/card-metadata.json, read through
     each deck's goldfish context): every card a table credits only while it
-    is on the battlefield, and every KEY_COMBOS or combo-line member that is a
+    is on the battlefield (SPELL_COST_REDUCERS' reducers included), and every
+    KEY_COMBOS or combo-line member that is a
     permanent with no {X}, neither a tutor nor a recursion card, and not a
     line's castFromHand piece (kept in the hand all game: owner decision 27,
     decision 2), is one the goldfish casts from the hand. A table entry the
@@ -13810,14 +13811,20 @@ class EngineTableCastGuardTests(unittest.TestCase):
                                | cfg["instantSorceryDoublers"] | set(cfg["damageFloors"]) | set(cfg["pingers"])
                                | set(cfg["damageAdders"]) | cfg["attachedDrawNames"] | cfg["pairedDrawNames"]
                                | set(cfg["spellDrawers"]) | {cfg["drawPingName"]})
+        for deck_id, cfg in exporter.SPELL_COST_REDUCERS.items():
+            names[deck_id] |= set(cfg["reducers"])
         return names
 
-    def test_every_battlefield_credit_and_permanent_line_member_is_cast(self):
+    def never_cast(self, only: str | None = None) -> dict[str, list[str]]:
+        """Per deck (``only``: that deck alone), the checked cards the
+        goldfish never casts."""
         metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
         battlefield = self.battlefield_names()
         found = {}
         for deck_dir in sorted((self.ROOT / "data" / "commanders").iterdir()):
             deck_id = deck_dir.name
+            if only is not None and deck_id != only:
+                continue
             deck = json.loads((deck_dir / "deck.json").read_text())
             decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
             context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
@@ -13836,7 +13843,19 @@ class EngineTableCastGuardTests(unittest.TestCase):
                            and exporter.goldfish_never_casts(name, profiles[name], context))
             if never:
                 found[deck_id] = never
-        self.assertEqual(found, self.EXCEPTIONS)
+        return found
+
+    def test_every_battlefield_credit_and_permanent_line_member_is_cast(self):
+        self.assertEqual(self.never_cast(), self.EXCEPTIONS)
+
+    def test_a_credited_reducer_the_goldfish_never_casts_is_reported(self):
+        # Mana Drain, a counterspell chain-ignition holds back as interaction,
+        # credited as a reducer: credited only on the battlefield, which it
+        # never reaches.
+        entry = dict(exporter.SPELL_COST_REDUCERS["chain-ignition"],
+                     reducers={"Mana Drain": {"amount": 1, "spells": "noncreature"}})
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {"chain-ignition": entry}):
+            self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Mana Drain"]})
 
     def test_a_deploy_engines_mjolnir_waits_for_the_free_deploy(self):
         # Mjölnir, Hammer of Thor (Legendary Artifact — Equipment, {3}{R};
@@ -14524,7 +14543,9 @@ PING_ENGINE = {
     "pairedDrawNames": {"Tandem Lookout"},
     "drawsPerTrigger": 3,
     "drawStopLibrary": 10,
-    "spellDrawers": {"Archmage Emeritus": frozenset({"Wizard"}), "Niv-Mizzet, Parun": frozenset({"Wizard"})},
+    "spellDrawers": {
+        "Archmage Emeritus": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
+        "Niv-Mizzet, Parun": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0}},
     "drawPingName": "Niv-Mizzet, Parun",
     "finishers": {"Chandra's Ignition": "commanderPower", "Crackle with Power": "fiveXUpToX"},
     "finishersNeedCommander": {"Chandra's Ignition"},
@@ -14924,9 +14945,11 @@ class PingEngineTableGuardTests(unittest.TestCase):
     against a fixture deck with PING_ENGINE, so the check also runs on
     cards no live deck holds. A deck card (the commander
     included) whose front-face oracle text deals damage to each opponent on
-    a cast trigger, draws when a creature deals damage to an opponent, makes
-    a triggered ability trigger an additional time, or raises the damage a
-    source you control deals, must be credited by the config or listed in its
+    a cast trigger, draws when a creature deals damage to an opponent, draws
+    a card when a spell is cast ("Whenever you cast ..." or "Whenever a player
+    casts ..." with "draw a card" later on the line), makes a triggered
+    ability trigger an additional time, or raises the damage a source you
+    control deals, must be credited by the config or listed in its
     exclusions. Also reported: a listed card not in the deck, a card both
     credited and excluded, and a credited non-land card the goldfish never
     casts (held back as interaction: a finisher tagged removal; a finisher
@@ -14937,6 +14960,7 @@ class PingEngineTableGuardTests(unittest.TestCase):
     TEXT = (
         re.compile(r"\bwhenever you cast\b[^.\n]*\bdeals? (?:\d+|x) damage to each opponent", re.IGNORECASE),
         re.compile(r"\bdeals? (?:combat )?damage to an opponent, (?:you may )?draw\b", re.IGNORECASE),
+        re.compile(r"\bwhenever (?:you cast|a player casts)\b[^\n]*\bdraws? a card\b", re.IGNORECASE),
         re.compile(r"\btriggers? an additional time\b", re.IGNORECASE),
         re.compile(r"\bsources? you control would deal\b", re.IGNORECASE),
     )
@@ -14978,8 +15002,8 @@ class PingEngineTableGuardTests(unittest.TestCase):
     }
 
     def fixture_problems(self, config=None, deck=None):
-        return self.problems(deck or self.FIXTURE_DECK, {**CARDS, **PING_CARDS}, config or PING_ENGINE,
-                             "synthetic-ping")
+        metadata = {**CARDS, **PING_CARDS, "Anthropological Mission": REDUCER_CARDS["Anthropological Mission"]}
+        return self.problems(deck or self.FIXTURE_DECK, metadata, config or PING_ENGINE, "synthetic-ping")
 
     def test_every_ping_card_of_a_configured_deck_is_credited_or_excluded(self):
         root = Path(__file__).resolve().parent.parent
@@ -14999,7 +15023,13 @@ class PingEngineTableGuardTests(unittest.TestCase):
         deck = dict(self.FIXTURE_DECK, decklist=[
             dict(card, primary_role="removal-board") if card["name"] == "Chandra's Ignition" else card
             for card in self.FIXTURE_DECK["decklist"]])
+        # Anthropological Mission ("Whenever you cast a noncreature spell, put
+        # a quest counter on this enchantment. Draw a card. ...") in the deck,
+        # not credited in spellDrawers.
+        with_mission = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
+            {"name": "Anthropological Mission", "primary_role": "card-draw"}])
         cases = {
+            "an uncredited draw on cast": (None, with_mission, (["Anthropological Mission"], [], [], [])),
             "an uncredited pinger": (dict(PING_ENGINE, pingers=pingers), None, (["Guttersnipe"], [], [], [])),
             "an uncredited doubler": (dict(PING_ENGINE, typeDoublers={}), None,
                                       (["Harmonic Prodigy"], [], [], [])),
@@ -15183,7 +15213,10 @@ class PingEngineLiveConfigTests(unittest.TestCase):
     Ojer Axonil's floor its power, 4; Torbran plus 2; Harmonic Prodigy doubles
     Shamans and other Wizards, Wizard's Staff the equipped creature, Veyran an
     instant's or sorcery's triggers; Chandra's Ignition the commander's power
-    to each opponent, Crackle with Power 5X to each of up to X targets."""
+    to each opponent, Crackle with Power 5X to each of up to X targets.
+    Excluded: Artist's Talent, whose level-1 rummage ("Whenever you cast a
+    noncreature spell, you may discard a card. If you do, draw a card.") and
+    levels 2 and 3 are not modelled."""
 
     CONFIG = exporter.COMMANDER_PING_ENGINE["chain-ignition"]
 
@@ -15202,7 +15235,7 @@ class PingEngineLiveConfigTests(unittest.TestCase):
                                      "typeDoublers", "equipDoublers", "instantSorceryDoublers", "damageAdders",
                                      "damageFloors", "pingers", "attachedDrawNames", "pairedDrawNames",
                                      "drawsPerTrigger", "spellDrawers", "drawPingName", "finishers",
-                                     "finishersNeedCommander")},
+                                     "finishersNeedCommander", "excluded")},
             {"commanderPing": 1, "manaColours": "UR", "copyNames": {"Spark Double"}, "copyStartCounters": 1,
              "typeDoublers": {"Harmonic Prodigy": frozenset({"Shaman", "Wizard"})},
              "equipDoublers": {"Wizard's Staff": {"generic": 1}},
@@ -15214,10 +15247,15 @@ class PingEngineLiveConfigTests(unittest.TestCase):
                          "Fiery Inscription": {"damage": 2, "spells": "instantSorcery", "types": frozenset()}},
              "attachedDrawNames": {"Curiosity", "Ophidian Eye"}, "pairedDrawNames": {"Tandem Lookout"},
              "drawsPerTrigger": 3,
-             "spellDrawers": {"Archmage Emeritus": frozenset({"Wizard"}), "Niv-Mizzet, Parun": frozenset({"Wizard"})},
+             "spellDrawers": {
+                 "Archmage Emeritus": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
+                 "Niv-Mizzet, Parun": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0}},
              "drawPingName": "Niv-Mizzet, Parun",
              "finishers": {"Chandra's Ignition": "commanderPower", "Crackle with Power": "fiveXUpToX"},
-             "finishersNeedCommander": {"Chandra's Ignition"}})
+             "finishersNeedCommander": {"Chandra's Ignition"},
+             "excluded": (("its level-1 rummage (\"Whenever you cast a noncreature spell, you may discard a "
+                           "card. If you do, draw a card.\") and its levels are not modelled: level 2's cost "
+                           "reduction and level 3's 2 extra damage", ("Artist's Talent",)),)})
 
     def each_opponent(self, spell, board, equipped=()):
         state = dict(exporter.new_ping_state(), equipped=set(equipped))
@@ -15264,3 +15302,547 @@ class PingEngineLiveConfigTests(unittest.TestCase):
             [exporter.ping_finisher_damage(self.CONFIG, name, self.profiles, "Vivi Ornitier", 7, x, Counter())
              for name, x in (("Chandra's Ignition", 0), ("Crackle with Power", 3))],
             [(21, 7), (45, 15)])
+
+
+# Spell cost reducers and draws on each noncreature cast (owner decisions of
+# 2026-12-01). Card text: Geist of Saint Thalia and Anthropological Mission as
+# Scryfall printed them on 2026-12-01; Longshot, Rebel Bowman and Sol Ring from
+# the 2026-11-30 Scryfall mirror. The Probe cards are made up.
+REDUCER_CARDS = {
+    "Geist of Saint Thalia": {
+        "type_line": "Legendary Creature — Spirit Cleric", "mana_cost": "{1}{U}", "cmc": 2.0,
+        "oracle_text": "Flying\nNoncreature spells you cast cost {1} less to cast.",
+        "colors": ["U"], "power": "1", "toughness": "2"},
+    "Longshot, Rebel Bowman": {
+        "type_line": "Legendary Creature — Human Rebel Ally", "mana_cost": "{3}{R}", "cmc": 4.0,
+        "oracle_text": ("Reach (This creature can block creatures with flying.)\n"
+                        "Noncreature spells you cast cost {1} less to cast.\n"
+                        "Whenever you cast a noncreature spell, Longshot deals 2 damage to each opponent."),
+        "colors": ["R"], "power": "3", "toughness": "3"},
+    "Anthropological Mission": {
+        "type_line": "Enchantment", "mana_cost": "{2}{U}", "cmc": 3.0,
+        "oracle_text": ("Whenever you cast a noncreature spell, put a quest counter on this enchantment. Draw a "
+                        "card. Then discard a card unless this enchantment has three or more quest counters on "
+                        "it."),
+        "colors": ["U"]},
+    "Sol Ring": {"type_line": "Artifact", "mana_cost": "{1}", "cmc": 1.0, "oracle_text": "{T}: Add {C}{C}.",
+                 "colors": []},
+    "Probe Sorcery One": {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1.0, "oracle_text": "",
+                          "colors": []},
+    "Probe Sorcery Three": {"type_line": "Sorcery", "mana_cost": "{3}", "cmc": 3.0, "oracle_text": "",
+                            "colors": []},
+    "Probe 2U": {"type_line": "Sorcery", "mana_cost": "{2}{U}", "cmc": 3.0, "oracle_text": "", "colors": ["U"]},
+    "Probe UU": {"type_line": "Sorcery", "mana_cost": "{U}{U}", "cmc": 2.0, "oracle_text": "", "colors": ["U"]},
+    "Probe Bear": {"type_line": "Creature — Bear", "mana_cost": "{2}", "cmc": 2.0, "oracle_text": "",
+                   "colors": [], "power": "2"},
+    # A reducer worded in the singular, with words between "cast" and "costs".
+    "Probe Singular Reducer": {"type_line": "Artifact", "mana_cost": "{2}", "cmc": 2.0,
+                               "oracle_text": "The first noncreature spell you cast each turn costs {1} less to cast.",
+                               "colors": []},
+}
+REDUCER_METADATA = {**CARDS, **PING_CARDS, **REDUCER_CARDS}
+# SPELL_COST_REDUCERS' shape, patched in under a synthetic deck id.
+REDUCERS = {
+    "reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"},
+                 "Longshot, Rebel Bowman": {"amount": 1, "spells": "noncreature"}},
+    "notModeled": (("a Class's level 2 needs the Class levelled, which the goldfish does not do",
+                    ("Artist's Talent",)),),
+}
+
+
+def reducer_profiles(names):
+    decklist = list(names) + ["Command Tower"] * (99 - len(names))
+    with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-reducers": REDUCERS}):
+        return exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier",
+                                               ["U", "R"], "synthetic-reducers")["profiles"]
+
+
+def mana(*colours):
+    """A pool of one mana per argument, each a string of the colours it can be."""
+    return exporter.GoldfishManaPool(exporter.tag_atoms([frozenset(c) for c in colours], None, 0))
+
+
+class SpellCostReducerRuleTests(unittest.TestCase):
+    """SPELL_COST_REDUCERS (owner decisions of 2026-12-01): a reducer on the
+    battlefield takes its amount off the generic part of each spell its
+    filter matches ("noncreature": "Noncreature spells you cast cost {1}
+    less to cast."), never below zero; reducers stack; coloured pips stay. The
+    expected costs are worked by hand from the cards' costs."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.PROFILES = reducer_profiles(["Geist of Saint Thalia", "Longshot, Rebel Bowman", "Sol Ring", "Probe 2U",
+                                         "Probe UU", "Probe Bear", "Crackle with Power", "Vivi Ornitier"])
+
+    GEIST = [{"name": "Geist of Saint Thalia"}]
+    BOTH = [{"name": "Geist of Saint Thalia"}, {"name": "Longshot, Rebel Bowman"}]
+
+    def cost(self, name, board):
+        profile = self.PROFILES[name]
+        return exporter.reduced_cost(profile["manaCost"],
+                                     exporter.spell_cost_reduction(REDUCERS, profile, board))
+
+    def test_sol_ring_costs_nothing_with_one_reducer(self):
+        # {1} less 1: {0}, cast from an empty pool.
+        cost = self.cost("Sol Ring", self.GEIST)
+        self.assertEqual(((cost["generic"], cost["total"]), mana().can_cast(cost)), ((0, 0), True))
+
+    def test_a_2u_spell_pays_u_with_two_reducers(self):
+        # {2}{U} less 2: {U}. One blue mana pays it; one colourless does not.
+        cost = self.cost("Probe 2U", self.BOTH)
+        self.assertEqual(((cost["generic"], cost["U"], cost["total"]), mana("U").can_cast(cost),
+                          mana("C").can_cast(cost)), ((0, 1, 1), True, False))
+
+    def test_a_uu_spell_is_unchanged(self):
+        # {U}{U} has no generic part to take: still {U}{U}.
+        self.assertEqual(self.cost("Probe UU", self.BOTH), self.PROFILES["Probe UU"]["manaCost"])
+
+    def test_a_creature_spell_and_the_commander_are_unchanged(self):
+        # "Noncreature spells": Probe Bear ({2}) and Vivi Ornitier ({1}{U}{R},
+        # cast from the command zone) pay their printed costs.
+        self.assertEqual([self.cost(name, self.BOTH) == self.PROFILES[name]["manaCost"]
+                          for name in ("Probe Bear", "Vivi Ornitier")], [True, True])
+
+    def test_a_reducer_counts_only_while_it_is_on_the_battlefield(self):
+        # Geist out: {1}{U}... Probe 2U costs {1}{U}; Geist gone (an empty
+        # board, or the reducer only in the hand): {2}{U} again.
+        profile = self.PROFILES["Probe 2U"]
+        self.assertEqual([exporter.spell_cost_reduction(REDUCERS, profile, board)
+                          for board in (self.GEIST, [], [{"name": "Probe Bear"}])], [1, 0, 0])
+
+    def test_a_deck_with_no_entry_pays_printed_costs(self):
+        self.assertEqual(exporter.spell_cost_reduction(None, self.PROFILES["Probe 2U"], self.BOTH), 0)
+
+    def test_crackle_gets_one_more_x_only_when_the_pool_allows(self):
+        # Crackle with Power, {X}{X}{X}{R}{R}. Seven mana (RR and five {C}):
+        # X = 1 costs 5, X = 2 costs 8, so X = 1; with Geist X = 2 costs 7:
+        # X = 2. Five mana: X = 1 costs 5 (4 with Geist), X = 2 costs 8 (7):
+        # X = 1 either way.
+        cost = self.PROFILES["Crackle with Power"]["manaCost"]
+        found = {}
+        for label, pool in (("seven", mana("R", "R", "C", "C", "C", "C", "C")),
+                            ("five", mana("R", "R", "C", "C", "C"))):
+            for reduction in (0, 1):
+                result = exporter.max_x_payment(pool, cost, (), reduction)
+                found[(label, reduction)] = None if result is None else result[0]
+        self.assertEqual(found, {("seven", 0): 1, ("seven", 1): 2, ("five", 0): 1, ("five", 1): 1})
+
+    def test_an_unknown_filter_or_key_stops_the_export_named(self):
+        cases = {
+            "filter": {"reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "creature"}},
+                       "notModeled": ()},
+            "key": {"reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature",
+                                                           "colour": "U"}}, "notModeled": ()},
+            "amount": {"reducers": {"Geist of Saint Thalia": {"amount": 0, "spells": "noncreature"}},
+                       "notModeled": ()},
+        }
+        for label, config in cases.items():
+            with self.subTest(label), self.assertRaises(ValueError) as raised:
+                exporter.check_spell_cost_reducers("synthetic-reducers", config)
+            self.assertIn("synthetic-reducers", str(raised.exception))
+            self.assertIn("Geist of Saint Thalia", str(raised.exception))
+
+    def test_each_malformed_entry_stops_the_export_named(self):
+        # Each refusal names the deck, the card it is about (the reason, for
+        # a pair with no card) and what is wrong.
+        geist, talent = "Geist of Saint Thalia", "Artist's Talent"
+        pair = "expected a non-blank reason and a non-empty tuple or list of card names"
+        cases = {
+            "a missing key": ({"reducers": {geist: {"amount": 1}}, "notModeled": ()}, geist, "missing ['spells']"),
+            "a reducer that is not a mapping": ({"reducers": {geist: 1}, "notModeled": ()}, geist,
+                                                "is not a mapping"),
+            "notModeled a bare string": ({"reducers": {}, "notModeled": talent}, talent,
+                                         "expected (reason, cards) pairs"),
+            # A one-word name, whose letters would each pass as a card name.
+            "cards a bare string": ({"reducers": {}, "notModeled": (("a reason", "Brainstorm"),)}, "Brainstorm",
+                                    pair),
+            "a blank reason": ({"reducers": {}, "notModeled": (("  ", (talent,)),)}, talent, pair),
+            "no cards": ({"reducers": {}, "notModeled": (("a reason", ()),)}, "a reason", pair),
+            "a card that is not a string": ({"reducers": {}, "notModeled": (("a reason", (talent, 7)),)}, talent,
+                                            pair),
+        }
+        for label, (config, named, wrong) in cases.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError) as raised:
+                    exporter.check_spell_cost_reducers("synthetic-reducers", config)
+                self.assertIn("synthetic-reducers", str(raised.exception))
+                self.assertIn(named, str(raised.exception))
+                self.assertIn(wrong, str(raised.exception))
+
+
+class SpellCostReducerGoldfishTests(unittest.TestCase):
+    """SPELL_COST_REDUCERS through the goldfish loop (no ping engine), the
+    opening fixed instead of shuffled (the library's last card is the first
+    draw). Commander Vivi Ornitier ({1}{U}{R}, a creature: never reduced).
+    Hand: three Command Towers, Geist of Saint Thalia ({1}{U}), Probe
+    Sorcery Three ({3}) and a Probe Huge ({20}, never cast); the fourth draw
+    is Probe Sorcery One ({1}), the others Huges. T1 nothing is payable. T2
+    Geist. T3 Vivi (3, the commander first). T4 (three towers): Probe
+    Sorcery One at {0} and Probe Sorcery Three at {2}, both. Without Geist
+    (a Huge in its place): T3 Vivi; T4 Probe Sorcery One first (a spell that
+    is no permanent goes in mana-value order, proactive_cast_priority), then
+    Three at {3} is not payable from the two left; T5 Three."""
+
+    DECK_ID = "synthetic-reducers"
+
+    def _casts(self, hand):
+        library = ["Probe Huge"] * 30 + ["Probe Sorcery One", "Probe Huge", "Probe Huge", "Probe Huge"]
+        decklist = hand + library
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: REDUCERS}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                                      "Vivi Ornitier", ["U", "R"], self.DECK_ID)
+        casts = defaultdict(list)
+        original_resolve = exporter.resolve_cast_effects
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return {turn: sorted(names) for turn, names in casts.items()}
+
+    def test_a_reducer_on_the_battlefield_pays_less_in_the_cast_loop(self):
+        hand = ["Command Tower"] * 3 + ["Geist of Saint Thalia", "Probe Sorcery Three", "Probe Huge"]
+        without = ["Command Tower"] * 3 + ["Probe Huge", "Probe Sorcery Three", "Probe Huge"]
+        self.assertEqual(
+            (self._casts(list(hand)), self._casts(list(without))),
+            ({2: ["Geist of Saint Thalia"], 3: ["Vivi Ornitier"], 4: ["Probe Sorcery One", "Probe Sorcery Three"]},
+             {3: ["Vivi Ornitier"], 4: ["Probe Sorcery One"], 5: ["Probe Sorcery Three"]}))
+
+
+class SpellDrawerScopeTests(unittest.TestCase):
+    """COMMANDER_PING_ENGINE spellDrawers with a scope and draws that add no
+    card (owner decisions of 2026-12-01). Anthropological Mission: each
+    noncreature spell puts a quest counter on it and draws a card, then a
+    card is discarded unless it has three or more counters: its first two
+    triggers draw and keep no card (the hand is unchanged; which card is
+    discarded is not modeled), every later one keeps the card. Veyran doubles
+    a trigger from an instant or sorcery (two counters, two draws); Niv-Mizzet,
+    Parun deals 1 damage to one target for every card drawn, the discarded
+    ones included, and draws a card itself for each instant or sorcery. The
+    commander is not out. Each case: five casts; per cast the counters after
+    it, the cards added to the hand, the cards taken from the library and
+    Niv-Mizzet's damage, worked by hand."""
+
+    CONFIG = dict(PING_ENGINE, spellDrawers={
+        **PING_ENGINE["spellDrawers"],
+        "Anthropological Mission": {"types": frozenset(), "spells": "noncreature", "noCardTriggers": 2}})
+    @classmethod
+    def setUpClass(cls):
+        cls.PROFILES = reducer_profiles(["Anthropological Mission", "Zero Trinket", "Probe Instant",
+                                         "Veyran, Voice of Duality", "Niv-Mizzet, Parun"])
+
+    def _sequence(self, spell, extra):
+        state = exporter.new_ping_state()
+        board = [{"name": "Anthropological Mission"}] + [{"name": name} for name in extra]
+        hand, library = [], ["Probe Huge"] * 60
+        rows = []
+        for _ in range(5):
+            before = (len(hand), len(library))
+            event = exporter.ping_on_cast(self.CONFIG, state, self.PROFILES[spell], board, self.PROFILES,
+                                          "Vivi Ornitier", False, hand, library)
+            rows.append((state["questCounters"]["Anthropological Mission"], len(hand) - before[0],
+                         before[1] - len(library), event["singleTarget"]))
+        return rows
+
+    def test_five_noncreature_casts(self):
+        cases = {
+            # An artifact: one trigger each, counters 1 to 5; cards kept from the third.
+            "artifacts": ("Zero Trinket", [], [(1, 0, 1, 0), (2, 0, 1, 0), (3, 1, 1, 0), (4, 1, 1, 0),
+                                               (5, 1, 1, 0)]),
+            # Niv-Mizzet out: 1 damage per card drawn, the first two (discarded) included; it draws
+            # nothing itself for an artifact.
+            "artifacts, Niv-Mizzet": ("Zero Trinket", ["Niv-Mizzet, Parun"],
+                                      [(1, 0, 1, 1), (2, 0, 1, 1), (3, 1, 1, 1), (4, 1, 1, 1), (5, 1, 1, 1)]),
+            # Veyran, instants: two triggers a cast, counters 2, 4, ...; the first cast keeps none,
+            # the second's triggers are counters 3 and 4: both kept.
+            "instants, Veyran": ("Probe Instant", ["Veyran, Voice of Duality"],
+                                 [(2, 0, 2, 0), (4, 2, 2, 0), (6, 2, 2, 0), (8, 2, 2, 0), (10, 2, 2, 0)]),
+            # Veyran and Niv-Mizzet, instants: Niv-Mizzet's own two draws a cast are kept, and it
+            # pings for its two and the Mission's two.
+            "instants, Veyran, Niv-Mizzet": ("Probe Instant", ["Veyran, Voice of Duality", "Niv-Mizzet, Parun"],
+                                             [(2, 2, 4, 4), (4, 4, 4, 4), (6, 4, 4, 4), (8, 4, 4, 4),
+                                              (10, 4, 4, 4)]),
+            # Veyran, artifacts: Veyran doubles only an instant's or sorcery's triggers.
+            "artifacts, Veyran": ("Zero Trinket", ["Veyran, Voice of Duality"],
+                                  [(1, 0, 1, 0), (2, 0, 1, 0), (3, 1, 1, 0), (4, 1, 1, 0), (5, 1, 1, 0)]),
+        }
+        for label, (spell, extra, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self._sequence(spell, extra), expected)
+
+    def test_a_doubled_trigger_crosses_the_threshold(self):
+        # An artifact, then an instant with Veyran out. The artifact's one
+        # trigger is counter 1: drawn, no card kept. The instant's two
+        # triggers are counters 2 and 3, each read as it resolves: counter 2
+        # keeps no card, counter 3 keeps it. Rows: (counters, cards to the
+        # hand, cards off the library, Niv-Mizzet's damage).
+        state = exporter.new_ping_state()
+        board = [{"name": "Anthropological Mission"}, {"name": "Veyran, Voice of Duality"}]
+        hand, library = [], ["Probe Huge"] * 10
+        rows = []
+        for spell in ("Zero Trinket", "Probe Instant"):
+            before = (len(hand), len(library))
+            event = exporter.ping_on_cast(self.CONFIG, state, self.PROFILES[spell], board, self.PROFILES,
+                                          "Vivi Ornitier", False, hand, library)
+            rows.append((state["questCounters"]["Anthropological Mission"], len(hand) - before[0],
+                         before[1] - len(library), event["singleTarget"]))
+        self.assertEqual(rows, [(1, 0, 1, 0), (3, 1, 2, 0)])
+
+    def test_a_malformed_drawer_stops_the_export_named(self):
+        cases = {
+            "noCardTriggers a bool": {"types": frozenset(), "spells": "noncreature", "noCardTriggers": True},
+            "types a list": {"types": ["Wizard"], "spells": "noncreature", "noCardTriggers": 2},
+            "types not strings": {"types": frozenset({1}), "spells": "noncreature", "noCardTriggers": 2},
+        }
+        for label, entry in cases.items():
+            config = dict(PING_ENGINE, spellDrawers={"Anthropological Mission": entry})
+            with self.subTest(label):
+                with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": config}), \
+                        self.assertRaises(ValueError) as raised:
+                    exporter.build_goldfish_context(["Anthropological Mission"] + ["Command Tower"] * 98,
+                                                    {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier",
+                                                    ["U", "R"], "synthetic-ping")
+                self.assertIn("synthetic-ping", str(raised.exception))
+                self.assertIn("Anthropological Mission", str(raised.exception))
+
+    def test_a_creature_spell_triggers_no_draw(self):
+        # "Whenever you cast a noncreature spell": a creature spell is not one.
+        state = exporter.new_ping_state()
+        hand, library = [], ["Probe Huge"] * 10
+        event = exporter.ping_on_cast(self.CONFIG, state, self.PROFILES["Vivi Ornitier"],
+                                      [{"name": "Anthropological Mission"}], self.PROFILES, "Vivi Ornitier",
+                                      False, hand, library)
+        self.assertEqual((event, len(hand), len(library), state["questCounters"]), (None, 0, 10, {}))
+
+    def test_the_methodology_names_each_scope(self):
+        decklist = ["Anthropological Mission", "Archmage Emeritus", "Niv-Mizzet, Parun"] + ["Command Tower"] * 96
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": self.CONFIG}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                                      "Vivi Ornitier", ["U", "R"], "synthetic-ping")
+        text = exporter.ping_engine_methodology(self.CONFIG, context, decklist)
+        self.assertEqual(
+            (" Archmage Emeritus, Niv-Mizzet, Parun draw one card per instant or sorcery cast, with the doublers."
+             in text,
+             " Anthropological Mission draws one card per noncreature spell cast, with the doublers; its first 2 "
+             "triggers in a game keep no card (the card drawn is counted as the one discarded; which card a pilot "
+             "would discard is not modeled), and Niv-Mizzet, Parun's damage still counts them." in text),
+            (True, True))
+
+    def test_an_unknown_scope_stops_the_export_named(self):
+        config = dict(PING_ENGINE, spellDrawers={
+            "Anthropological Mission": {"types": frozenset(), "spells": "creature", "noCardTriggers": 2}})
+        with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": config}), \
+                self.assertRaises(ValueError) as raised:
+            exporter.build_goldfish_context(["Anthropological Mission"] + ["Command Tower"] * 98,
+                                            {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier", ["U", "R"],
+                                            "synthetic-ping")
+        self.assertIn("Anthropological Mission", str(raised.exception))
+
+
+class SpellCostReducerTableGuardTests(unittest.TestCase):
+    """SPELL_COST_REDUCERS against each configured deck as it stands (live
+    deck.json and card-metadata.json) and against a fixture deck: a deck card
+    (the commander included) whose front-face text has "spell you cast" or
+    "spells you cast", then, in the same sentence, "cost" or "costs" and a
+    number or X in braces and "less" ("The first noncreature spell you cast
+    each turn costs {1} less") must be credited by the deck's entry or
+    listed under notModeled with a reason. Not read: other wordings
+    (affinity, convoke, improvise, a spell's own reduction, "cost
+    {W}{U}{B}{R}{G} less"). Also reported: a credited or listed card not in
+    the deck, a card both credited and listed, and a blank reason. Every
+    configured deck id has its deck file."""
+
+    TEXT = re.compile(r"\bspells? you cast\b[^.\n]*\bcosts? \{(?:\d+|X)\} less", re.IGNORECASE)
+
+    @classmethod
+    def problems(cls, deck: dict, metadata: dict, config: dict) -> tuple:
+        in_deck = {deck["commander"]} | {card["name"] for card in deck["decklist"]}
+        credited = set(config["reducers"])
+        listed = {name for _, names in config["notModeled"] for name in names}
+        matched = {name for name in in_deck if cls.TEXT.search(metadata[name].get("oracle_text", ""))}
+        return (sorted(matched - credited - listed), sorted((credited | listed) - in_deck),
+                sorted(credited & listed), [reason for reason, _ in config["notModeled"] if not reason.strip()])
+
+    FIXTURE_DECK = {"commander": "Vivi Ornitier",
+                    "decklist": [{"name": "Geist of Saint Thalia"}, {"name": "Longshot, Rebel Bowman"},
+                                 {"name": "Artist's Talent"}, {"name": "Island", "quantity": 96}]}
+
+    def test_every_reducer_of_a_configured_deck_is_credited_or_listed(self):
+        root = Path(__file__).resolve().parent.parent
+        metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
+        for deck_id, config in exporter.SPELL_COST_REDUCERS.items():
+            path = root / "data" / "commanders" / deck_id / "deck.json"
+            with self.subTest(deck=deck_id):
+                self.assertTrue(path.exists(), f"{deck_id}: no {path}")
+                exporter.check_spell_cost_reducers(deck_id, config)
+                self.assertEqual(self.problems(json.loads(path.read_text()), metadata, config), ([], [], [], []))
+        self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, REDUCERS), ([], [], [], []))
+
+    def test_the_guard_names_each_kind_of_problem(self):
+        geist_only = dict(REDUCERS, reducers={"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"}})
+        cases = {
+            "an uncredited reducer": (geist_only, (["Longshot, Rebel Bowman"], [], [], [])),
+            "a card not in the deck": (dict(REDUCERS, reducers={**REDUCERS["reducers"], "Probe Bear": {
+                "amount": 1, "spells": "noncreature"}}), ([], ["Probe Bear"], [], [])),
+            "credited and listed": (dict(REDUCERS, notModeled=REDUCERS["notModeled"] + (
+                ("a reason", ("Geist of Saint Thalia",)),)), ([], [], ["Geist of Saint Thalia"], [])),
+            "a blank reason": (dict(REDUCERS, notModeled=(("  ", ("Artist's Talent",)),)), ([], [], [], ["  "])),
+        }
+        for label, (config, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, config), expected)
+        # A singular wording, words between "cast" and "costs": Probe
+        # Singular Reducer ("The first noncreature spell you cast each turn
+        # costs {1} less to cast.") in the deck, neither credited nor listed.
+        with_probe = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
+            {"name": "Probe Singular Reducer"}])
+        with self.subTest("a singular wording"):
+            self.assertEqual(self.problems(with_probe, REDUCER_METADATA, REDUCERS),
+                             (["Probe Singular Reducer"], [], [], []))
+
+
+class SpellCostReducerLiveConfigTests(unittest.TestCase):
+    """SPELL_COST_REDUCERS as it stands, written from the cards' text: in
+    chain-ignition no card is credited (no reducer is in the deck), and
+    Artist's Talent's level 2 ("Noncreature spells you cast cost {1} less to
+    cast.") is listed: the goldfish does not level a Class."""
+
+    def test_the_values_are_the_cards(self):
+        self.assertEqual(exporter.SPELL_COST_REDUCERS, {"chain-ignition": {
+            "reducers": {},
+            "notModeled": (("a Class's level 2 needs the Class levelled, which the goldfish does not do",
+                            ("Artist's Talent",)),)}})
+
+
+class SpellCostReducerMethodologyTests(unittest.TestCase):
+    """The reducers' sentence of the goldfish methodology, for a deck with an
+    entry only: the rule, the cards credited, the cards not modeled and the
+    combo-gate floor."""
+
+    def test_the_sentence_comes_only_with_an_entry(self):
+        text = exporter.spell_cost_reducer_methodology(REDUCERS)
+        live = exporter.spell_cost_reducer_methodology(exporter.SPELL_COST_REDUCERS["chain-ignition"])
+        self.assertEqual(
+            (text.startswith(" Spell cost reductions modeled (owner decision 2026-12-01):"),
+             "Geist of Saint Thalia and Longshot, Rebel Bowman, 1 less each on a noncreature spell" in text,
+             "Not modeled: Artist's Talent (a Class's level 2 needs the Class levelled" in text,
+             "combo lines and the mana kept back for them are priced at printed costs, so they read high"
+             in text,
+             "No card in this deck is credited." in live, exporter.spell_cost_reducer_methodology(None)),
+            (True, True, True, True, True, ""))
+
+    def test_the_floors_name_the_reductions_only_with_an_entry(self):
+        # Crackle with Power makes the X paragraph; the mana paragraph always
+        # comes. With an entry both floors say the reductions are credited
+        # (the sentence above); without one, the fleet's wording stays.
+        decklist = ["Crackle with Power", "Geist of Saint Thalia"] + ["Command Tower"] * 97
+        texts = {}
+        for deck_id, config in (("synthetic-reducers", REDUCERS), ("synthetic-other", None)):
+            entries = {deck_id: config} if config else {}
+            with patch.dict(exporter.SPELL_COST_REDUCERS, entries), \
+                    patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+                goldfish, _ = exporter.compute_goldfish_section(
+                    decklist=decklist, deck_data={"decklist": []}, metadata=REDUCER_METADATA,
+                    commander_name="Vivi Ornitier", commander_colors=["U", "R"], deck_id=deck_id)
+            texts[deck_id] = goldfish["methodology"]
+        sentences = ("Floors: convoke and improvise are not modeled, and cost reducers only as the spell cost "
+                     "reductions below credit them.",
+                     "; cost reducers (except the spell cost reductions below) and commander cost reductions;",
+                     " Spell cost reductions modeled (owner decision 2026-12-01):",
+                     "Floors: convoke, improvise and cost reducers are not modeled.",
+                     "; cost reducers and commander cost reductions;")
+        self.assertEqual([[sentence in texts[deck_id] for sentence in sentences]
+                          for deck_id in ("synthetic-reducers", "synthetic-other")],
+                         [[True, True, True, False, False], [False, False, False, True, True]])
+
+
+class SpellCostReducerCandidateTests(SpellCostReducerGoldfishTests):
+    """The castable check reads the reduced cost too. Hand: two Command
+    Towers, Geist of Saint Thalia, Probe Sorcery Three ({3}) and Huges; every
+    draw a Huge. T2 Geist. T3, still two towers: Probe Sorcery Three at {2}
+    is payable and cast. Without Geist (a Huge in its place) it is never
+    payable from two towers, and Vivi ({1}{U}{R}) never either."""
+
+    def _casts(self, hand):
+        library = ["Probe Huge"] * 34
+        decklist = hand + library
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: REDUCERS}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                                      "Vivi Ornitier", ["U", "R"], self.DECK_ID)
+        casts = defaultdict(list)
+        original_resolve = exporter.resolve_cast_effects
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return {turn: sorted(names) for turn, names in casts.items()}
+
+    def test_a_reducer_on_the_battlefield_pays_less_in_the_cast_loop(self):
+        hand = ["Command Tower"] * 2 + ["Geist of Saint Thalia", "Probe Sorcery Three"] + ["Probe Huge"] * 3
+        without = ["Command Tower"] * 2 + ["Probe Huge", "Probe Sorcery Three"] + ["Probe Huge"] * 3
+        self.assertEqual((self._casts(list(hand)), self._casts(list(without))),
+                         ({2: ["Geist of Saint Thalia"], 3: ["Probe Sorcery Three"]}, {}))
+
+
+REDUCER_CARDS["Probe XXR"] = {"type_line": "Sorcery", "mana_cost": "{X}{X}{R}", "cmc": 1.0, "oracle_text": "",
+                              "colors": ["R"]}
+REDUCER_METADATA["Probe XXR"] = REDUCER_CARDS["Probe XXR"]
+
+
+class SpellCostReducerXAndFinisherTests(unittest.TestCase):
+    """The reduction where the cast loop pays an X spell and where the ping
+    engine pays a finisher (rule F)."""
+
+    def _casts(self, hand, library, deck_id, reducers, ping=None):
+        decklist = hand + library
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: reducers} if reducers else {}), \
+                patch.dict(exporter.COMMANDER_PING_ENGINE, {deck_id: ping} if ping else {}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                                      "Vivi Ornitier", ["U", "R"], deck_id)
+        casts = defaultdict(list)
+        original_resolve = exporter.resolve_cast_effects
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return dict(casts)
+
+    def test_an_x_spell_cast_from_the_hand_pays_the_reduced_cost(self):
+        # Two Command Towers, Geist, Probe XXR ({X}{X}{R}); Huges drawn. T2
+        # Geist. T3, two towers: X = 1 costs {2}{R} less 1, {1}{R}: cast. With
+        # no entry for the deck, {2}{R} is never payable from two towers.
+        hand = ["Command Tower"] * 2 + ["Geist of Saint Thalia", "Probe XXR"] + ["Probe Huge"] * 3
+        library = ["Probe Huge"] * 34
+        self.assertEqual(
+            (self._casts(list(hand), list(library), "synthetic-reducers", REDUCERS),
+             self._casts(list(hand), list(library), "synthetic-reducers", None)),
+            ({2: ["Geist of Saint Thalia"], 3: ["Probe XXR"]}, {2: ["Geist of Saint Thalia"]}))
+
+    def test_a_finisher_pays_the_reduced_cost(self):
+        # The ping engine (PING_ENGINE) with Geist. Four Command Towers,
+        # Geist, Chandra's Ignition ({3}{R}{R}); three Huges, then 25 Probe
+        # Cantrips ({0} instants, "Draw a card.") from turn 4. T2 Geist, T3
+        # Vivi. T4: after the 19th cantrip (19 counters, E 19) Ignition brings
+        # E to 19 + 1 + 20 = 40 and costs {2}{R}{R}, which the four towers
+        # pay: it is cast there, 20th. With no reducer entry it costs 5 and
+        # waits until the 25 cantrips are cast and Vivi's mana is added
+        # (25 + 1 + 26 = 52): 26th.
+        hand = ["Command Tower"] * 4 + ["Geist of Saint Thalia", "Chandra's Ignition", "Probe Huge"]
+        library = ["Probe Cantrip"] * 25 + ["Probe Huge"] * 3
+        found = []
+        for reducers in (REDUCERS, None):
+            casts = self._casts(list(hand), list(library), "synthetic-ping", reducers, PING_ENGINE)
+            found.append((casts[2], casts[3], casts[4].index("Chandra's Ignition")))
+        self.assertEqual(found, [(["Geist of Saint Thalia"], ["Vivi Ornitier"], 19),
+                                 (["Geist of Saint Thalia"], ["Vivi Ornitier"], 25)])

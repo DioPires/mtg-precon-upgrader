@@ -825,8 +825,9 @@ CAST_TURN_ACTIVATION_DRAW = {
 # draws below, AMASS_ARMY_ENGINE's amassXNames, TOKEN_MAKER_ENGINE's perX
 # token spells and COMMANDER_PING_ENGINE's X finishers (cast only when they
 # win). Other token, life-loss, damage, tutor, pump and proliferate X
-# spells are only re-timed. Floors: convoke,
-# improvise and cost reducers (Zimone's discount) are not modelled.
+# spells are only re-timed. Floors: convoke and improvise are not modelled,
+# and cost reducers only as SPELL_COST_REDUCERS credits them (the X is the
+# one the reduced cost allows); Zimone's discount is not modelled.
 # Over-credit: a free put (cascade, hatch, deploy) resolves the printed
 # profile, so an X creature scores its printed mana value and an X draw spell
 # its printed-text draw (Kinetic Ooze 1), where by the rules X is 0 there.
@@ -1568,9 +1569,17 @@ COMBAT_MODIFIERS = {
 #  E. attachedDrawNames (cast only while the commander is out, counted
 #     attached to it) and pairedDrawNames (paired with it while both are out)
 #     draw drawsPerTrigger cards per commander trigger, not while the library
-#     holds drawStopLibrary cards or fewer; spellDrawers draw one per instant
-#     or sorcery cast, with the doublers of B; drawPingName deals 1 damage to
-#     one target per card those rules draw while it is out. Cards drawn can be
+#     holds drawStopLibrary cards or fewer; spellDrawers draw one card per
+#     trigger, for each instant or sorcery cast ("instantSorcery") or each
+#     noncreature spell cast ("noncreature"), with the doublers of B, while a
+#     card is left; a drawer's first noCardTriggers triggers in the game draw
+#     and keep no card (Anthropological Mission's quest counters: the card is
+#     drawn, then one is discarded; which card a pilot would discard is not
+#     modeled, so the hand is unchanged and the card drawn leaves the
+#     library; the count is kept per card name for the whole game, so two
+#     copies, or a card that left the battlefield and came back, share it:
+#     not modeled); drawPingName deals 1 damage to one target per card those rules
+#     draw while it is out, the discarded ones included. Cards drawn can be
 #     cast that turn.
 #  F. finishers are tried before every other castable spell and cast only
 #     when their damage, with their own cast's triggers (their draws and
@@ -1590,8 +1599,9 @@ COMBAT_MODIFIERS = {
 #  H. Combo lines stay on the winConditions kind "combo" machinery and
 #     KEY_COMBOS; nothing in this engine adds or changes one.
 #  I. Guard: PingEngineTableGuardTests (every deck card whose text pings on a
-#     cast, draws on damage, doubles a trigger or raises damage is credited
-#     by the config or excluded; every configured deck id has its deck file).
+#     cast, draws on damage, draws a card when a spell is cast, doubles a
+#     trigger or raises damage is credited by the config or excluded; every
+#     configured deck id has its deck file).
 #  J. Methodology: ping_engine_methodology, a paragraph emitted only for a
 #     deck with this engine, states the rules above in plain words and what
 #     is left out.
@@ -1600,10 +1610,11 @@ COMBAT_MODIFIERS = {
 # instantSorceryDoublers, damageAdders ({name: amount}), damageFloors ({name:
 # power}), pingers ({name: {"damage", "spells": "noncreature" |
 # "instantSorcery", "types"}}), attachedDrawNames, pairedDrawNames,
-# drawsPerTrigger, drawStopLibrary, spellDrawers ({name: types}),
+# drawsPerTrigger, drawStopLibrary, spellDrawers ({name: {"types", "spells":
+# "instantSorcery" | "noncreature", "noCardTriggers"}}; check_ping_spell_drawers),
 # drawPingName, finishers ({name: kind}), finishersNeedCommander, excluded ((reason,
 # cards), ...: every other card in the deck that pings on a cast, draws on
-# damage, doubles a trigger or raises damage; PingEngineTableGuardTests
+# damage, draws on a cast, doubles a trigger or raises damage; PingEngineTableGuardTests
 # fails on a deck card in neither) and notModeled. Configured: chain-ignition
 # (2026-11-30). The tests also carry a config inline (PING_ENGINE in
 # tests/test_export_simulation_results_helpers.py) for cards no live deck holds.
@@ -1661,8 +1672,10 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
         # Archmage Emeritus: "Magecraft — Whenever you cast or copy an instant
         # or sorcery spell, draw a card." Niv-Mizzet, Parun: "Whenever a player
         # casts an instant or sorcery spell, you draw a card."
-        "spellDrawers": {"Archmage Emeritus": frozenset({"Wizard"}),
-                         "Niv-Mizzet, Parun": frozenset({"Wizard"})},
+        "spellDrawers": {
+            "Archmage Emeritus": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
+            "Niv-Mizzet, Parun": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
+        },
         # "Whenever you draw a card, Niv-Mizzet deals 1 damage to any target."
         "drawPingName": "Niv-Mizzet, Parun",
         "finishers": {
@@ -1675,7 +1688,9 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
         },
         "finishersNeedCommander": {"Chandra's Ignition"},
         "excluded": (
-            ("its levels are not modelled: level 2's cost reduction and level 3's 2 extra damage",
+            ("its level-1 rummage (\"Whenever you cast a noncreature spell, you may discard a card. If you do, "
+             "draw a card.\") and its levels are not modelled: level 2's cost reduction and level 3's 2 extra "
+             "damage",
              ("Artist's Talent",)),
         ),
         "notModeled": (
@@ -1693,6 +1708,97 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
         ),
     },
 }
+
+# Spell cost reducers (owner decisions of 2026-12-01): a permanent on the
+# battlefield whose static ability makes the spells you cast cost less. Every
+# place the goldfish pays for a spell it casts from the hand or the command
+# zone (the cast loop's castable check and payment, the X rule's payment, the
+# ping engine's finishers, the commander's cast) prices it through
+# spell_cost_reduction and reduced_cost: each reducer on the battlefield whose
+# filter matches the spell takes its amount off the cost's generic part, never
+# below zero; reducers stack; coloured and hybrid pips stay; an X spell gets
+# the X the reduced cost allows. Not reduced: abilities (equip, cycling, an
+# activation), free casts, and the combo gate and the mana kept back for
+# combo lines and held activations (DEC-944 holds), which keep printed costs
+# and so read high where a reducer is out. A deck with no entry pays printed
+# costs everywhere. Entry per deck: "reducers" ({card: {"amount": N,
+# "spells": filter}}) and "notModeled" ((reason, cards), ...: the other cards
+# of the deck that SpellCostReducerTableGuardTests reads as reducers, with a
+# reason). The guard reads a deck card's front-face text: "spell you cast" or
+# "spells you cast", then, in the same sentence, "cost" or "costs", a number
+# or X in braces and "less"; it fails on such a card in neither list. It
+# does not read other wordings (affinity, convoke, improvise, a spell's own
+# reduction, "cost {W}{U}{B}{R}{G} less"). Filters
+# (a closed set; check_spell_cost_reducers stops the export on any other
+# value or key): "noncreature" ("Noncreature spells you cast cost {1} less to
+# cast."). Configured: chain-ignition (2026-12-01), with no card credited.
+SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature"})
+SPELL_COST_REDUCER_KEYS = frozenset({"amount", "spells"})
+SPELL_COST_REDUCERS: dict[str, dict] = {
+    "chain-ignition": {
+        "reducers": {},
+        # Artist's Talent, level 2: "Noncreature spells you cast cost {1} less
+        # to cast."
+        "notModeled": (
+            ("a Class's level 2 needs the Class levelled, which the goldfish does not do", ("Artist's Talent",)),
+        ),
+    },
+}
+
+
+def check_spell_cost_reducers(deck_id: str, config: dict) -> None:
+    """Stop on a SPELL_COST_REDUCERS entry the goldfish cannot read: a key
+    other than reducers and notModeled; a reducer that is not a mapping, has
+    a key outside SPELL_COST_REDUCER_KEYS or lacks one, has an amount that is
+    not a positive integer or a filter outside SPELL_COST_REDUCER_FILTERS;
+    notModeled that is not a tuple or list of (reason, cards) pairs, a reason
+    a non-blank string and the cards a non-empty tuple or list of card names
+    (a bare string in place of the cards is refused). The message names the
+    deck and the card (the pair, for notModeled)."""
+    if set(config) != {"reducers", "notModeled"}:
+        raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS keys {sorted(config)}; expected reducers and notModeled")
+    for name, entry in sorted(config["reducers"].items()):
+        if not isinstance(entry, dict):
+            raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS {name}: {entry!r} is not a mapping of "
+                             f"{sorted(SPELL_COST_REDUCER_KEYS)}")
+        problems = sorted(f"key {key!r}" for key in set(entry) - SPELL_COST_REDUCER_KEYS)
+        if set(entry) < SPELL_COST_REDUCER_KEYS:
+            problems.append(f"missing {sorted(SPELL_COST_REDUCER_KEYS - set(entry))}")
+        amount = entry.get("amount")
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+            problems.append(f"amount {amount!r}")
+        if entry.get("spells") not in SPELL_COST_REDUCER_FILTERS:
+            problems.append(f"filter {entry.get('spells')!r}")
+        if problems:
+            raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS {name}: " + "; ".join(problems)
+                             + f" (filters: {sorted(SPELL_COST_REDUCER_FILTERS)})")
+    pairs = config["notModeled"]
+    if not isinstance(pairs, (tuple, list)):
+        raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS notModeled {pairs!r}: expected (reason, cards) pairs")
+    for pair in pairs:
+        if (not isinstance(pair, (tuple, list)) or len(pair) != 2
+                or not isinstance(pair[0], str) or not pair[0].strip()
+                or not isinstance(pair[1], (tuple, list)) or not pair[1]
+                or not all(isinstance(card, str) and card.strip() for card in pair[1])):
+            raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS notModeled {pair!r}: expected a non-blank reason "
+                             "and a non-empty tuple or list of card names")
+
+
+def check_ping_spell_drawers(deck_id: str, config: dict) -> None:
+    """Stop on a COMMANDER_PING_ENGINE spellDrawers entry the goldfish cannot
+    read: its keys are types (a set or frozenset of type words), spells
+    ("instantSorcery" or "noncreature") and noCardTriggers (a non-negative
+    integer, not a bool). The message names the deck and the card."""
+    for name, entry in sorted(config["spellDrawers"].items()):
+        if (not isinstance(entry, dict) or set(entry) != {"types", "spells", "noCardTriggers"}
+                or not isinstance(entry["types"], (set, frozenset))
+                or not all(isinstance(word, str) for word in entry["types"])
+                or entry["spells"] not in ("instantSorcery", "noncreature")
+                or not isinstance(entry["noCardTriggers"], int) or isinstance(entry["noCardTriggers"], bool)
+                or entry["noCardTriggers"] < 0):
+            raise ValueError(f"{deck_id}: COMMANDER_PING_ENGINE spellDrawers {name}: {entry!r} (expected types "
+                             "a set of type words, spells 'instantSorcery' or 'noncreature', noCardTriggers an "
+                             "integer >= 0)")
 
 
 def ready_attackers(permanents: list[dict], turn: int) -> list[dict]:
@@ -4112,11 +4218,48 @@ def x_spell_cost(cost: dict, x: int) -> dict:
     return paid
 
 
+def spell_matches_reducer(spells: str, profile: dict) -> bool:
+    """Whether a SPELL_COST_REDUCERS filter matches a spell, read by its
+    front face: "noncreature", a spell that is not a creature spell."""
+    if spells == "noncreature":
+        return "Creature" not in type_words(profile["typeLine"].split(" // ")[0])
+    raise ValueError(f"SPELL_COST_REDUCERS: unknown filter {spells!r}")
+
+
+def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[dict]) -> int:
+    """The generic mana SPELL_COST_REDUCERS takes off a spell cast now: the
+    amount of each reducer on the battlefield (``permanents``, one per copy)
+    whose filter matches it. 0 for a deck with no entry."""
+    if config is None or not config["reducers"]:
+        return 0
+    total = 0
+    for permanent in permanents:
+        entry = config["reducers"].get(permanent["name"])
+        if entry is not None and spell_matches_reducer(entry["spells"], profile):
+            total += entry["amount"]
+    return total
+
+
+def reduced_cost(cost: dict, reduction: int) -> dict:
+    """A spell's cost less ``reduction`` generic mana, never below zero: the
+    coloured and hybrid pips stay (CR 601.2f). The cost itself when nothing
+    is taken."""
+    taken = min(reduction, cost["generic"])
+    if taken <= 0:
+        return cost
+    paid = dict(cost)
+    paid["generic"] -= taken
+    paid["total"] -= taken
+    return paid
+
+
 def x_cast_profile(profile: dict, x: int, commander_casts: int) -> dict:
     """The goldfish profile of an X spell cast with X paid.
 
-    The mana cost is the paid one, so a spell's mana value on the stack
-    (Saruman, the White Hand's amass) counts the X. A creature's combat and
+    The mana cost is the printed cost with X paid, before any
+    SPELL_COST_REDUCERS reduction (the payment takes that off: reduced_cost),
+    so a spell's mana value on the stack (Saruman, the White Hand's amass)
+    counts the X. A creature's combat and
     impact read mana value + X where build_goldfish_profile reads mana value
     (same cap of 8, same keyword bonus). X_SPELL_DRAW sets the cards drawn.
     Nothing else changes: the sort keys, cascade and the DEC-404 pip count
@@ -4633,6 +4776,13 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         profiles[LOTUS_TOKEN] = build_goldfish_profile(
             name=LOTUS_TOKEN, meta=LOTUS_TOKEN_META, category_names=set(), primary_role=None,
             commander_colors=commander_colors, commander_name=commander_name)
+    # SPELL_COST_REDUCERS and the ping engine's spellDrawers, read before any
+    # game: a value the goldfish cannot read stops the export, named.
+    cost_reducers = SPELL_COST_REDUCERS.get(deck_id)
+    if cost_reducers is not None:
+        check_spell_cost_reducers(deck_id, cost_reducers)
+    if COMMANDER_PING_ENGINE.get(deck_id) is not None:
+        check_ping_spell_drawers(deck_id, COMMANDER_PING_ENGINE[deck_id])
     return {
         "profiles": profiles,
         "imprintKeep": imprint_keep,
@@ -4657,6 +4807,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "hasteSources": COMMANDER_HASTE_SOURCES.get(deck_id),
         "combatModifiers": COMBAT_MODIFIERS.get(deck_id),
         "pingEngine": COMMANDER_PING_ENGINE.get(deck_id),
+        "spellCostReducers": cost_reducers,
     }
 
 
@@ -5904,8 +6055,10 @@ def new_ping_state() -> dict:
     turn, the Equipment attached to the commander and E, the damage dealt to
     each opponent (rule D), kept exactly in thirds of a point
     (``tableThirds``: damage to each opponent 3 a point, damage to one target
-    1 a point), so E reaches 40 at exactly 120."""
-    return {"counters": 0, "copies": [], "activated": set(), "equipped": set(), "tableThirds": 0}
+    1 a point), so E reaches 40 at exactly 120. ``questCounters``: each
+    spellDrawers card's triggers so far, for its noCardTriggers (rule E)."""
+    return {"counters": 0, "copies": [], "activated": set(), "equipped": set(), "tableThirds": 0,
+            "questCounters": {}}
 
 
 def ping_trigger_count(config: dict, types: frozenset, instant_sorcery: bool, board: Counter,
@@ -5973,12 +6126,15 @@ def ping_cast_effect(config: dict, state: dict, spell_profile: dict, board: Coun
     a creature spell. Over ping_cast_damage: ``drawn``, the cards its
     triggers draw from a library of ``library_size`` cards (drawsPerTrigger
     per attached Aura and paired creature for each commander trigger, not
-    while the library holds drawStopLibrary cards or fewer; then, for an
-    instant or sorcery, one per spellDrawers permanent's trigger, while a
-    card is left); ``singleTarget``, the drawPingName permanent's damage to
-    one target, 1 per card drawn here; and ``thirds``, what the cast adds to
-    E in thirds of a point (rule D: damage to each opponent 3 a point,
-    damage to one target 1)."""
+    while the library holds drawStopLibrary cards or fewer; then one per
+    trigger of each spellDrawers permanent whose spells the cast is (an
+    instant or sorcery, or any noncreature spell), while a card is left);
+    ``looted``, the cards a drawer's first noCardTriggers triggers draw and
+    do not keep; ``questCounters``, each drawer's triggers so far after the
+    cast; ``singleTarget``, the drawPingName permanent's damage to one
+    target, 1 per card drawn here, the looted ones included; and
+    ``thirds``, what the cast adds to E in thirds of a point (rule D: damage
+    to each opponent 3 a point, damage to one target 1)."""
     cast = ping_cast_damage(config, state, spell_profile, board, profiles, commander_name, commander_in_play)
     if cast is None:
         return None
@@ -5990,16 +6146,27 @@ def ping_cast_effect(config: dict, state: dict, spell_profile: dict, board: Coun
             if left == 0 or left <= config["drawStopLibrary"]:
                 break
             left, drawn = left - 1, drawn + 1
-    if cast["instantSorcery"]:
-        for name, types in sorted(config["spellDrawers"].items()):
-            for _ in range(board[name] * ping_trigger_count(config, types, True, board)):
-                if left == 0:
-                    break
-                left, drawn = left - 1, drawn + 1
+    looted, counters = 0, dict(state["questCounters"])
+    for name, entry in sorted(config["spellDrawers"].items()):
+        if not board[name] or not (entry["spells"] == "noncreature" or cast["instantSorcery"]):
+            continue
+        for _ in range(board[name] * ping_trigger_count(config, entry["types"], cast["instantSorcery"], board)):
+            if entry["noCardTriggers"]:
+                counters[name] = counters.get(name, 0) + 1
+            if left == 0:
+                if entry["noCardTriggers"]:
+                    continue
+                break
+            left -= 1
+            if entry["noCardTriggers"] and counters[name] <= entry["noCardTriggers"]:
+                looted += 1
+            else:
+                drawn += 1
     pinger = config["drawPingName"]
-    single = (board[pinger] * drawn * ping_damage(config, 1, "R" in profiles[pinger]["colors"], board)
+    single = (board[pinger] * (drawn + looted) * ping_damage(config, 1, "R" in profiles[pinger]["colors"], board)
               if pinger and board[pinger] else 0)
-    return {**cast, "drawn": drawn, "singleTarget": single, "thirds": 3 * cast["eachOpponent"] + single}
+    return {**cast, "drawn": drawn, "looted": looted, "questCounters": counters, "singleTarget": single,
+            "thirds": 3 * cast["eachOpponent"] + single}
 
 
 def ping_on_cast(config: dict, state: dict, spell_profile: dict, permanents: list[dict], profiles: dict,
@@ -6017,8 +6184,13 @@ def ping_on_cast(config: dict, state: dict, spell_profile: dict, permanents: lis
         return None
     state["counters"] += effect["commanderTriggers"]
     state["copies"] = [counters + effect["copyTriggers"] for counters in state["copies"]]
+    state["questCounters"] = effect["questCounters"]
     for _ in range(effect["drawn"]):
         hand.append(library.pop())
+    # A trigger that draws and keeps no card (rule E): the card drawn leaves
+    # the library and the hand is unchanged.
+    for _ in range(effect["looted"]):
+        library.pop()
     state["tableThirds"] += effect["thirds"]
     return {"commanderTriggers": effect["commanderTriggers"], "eachOpponent": effect["eachOpponent"],
             "singleTarget": effect["singleTarget"], "drawn": effect["drawn"]}
@@ -6332,6 +6504,19 @@ def find_payment(pool: "GoldfishManaPool", cost: dict, keep=(), strict: bool = T
     return paid
 
 
+def max_x_payment(pool: "GoldfishManaPool", cost: dict, keep, reduction: int = 0) -> tuple | None:
+    """(X, the payment) for an X spell cast now: the largest X >= X_SPELL_MIN_X
+    whose cost, less ``reduction`` generic mana (spell_cost_reduction, taken
+    after X is chosen: CR 601.2f), the pool pays while keeping ``keep``; or
+    None."""
+    top = (pool.total - cost["total"] + reduction) // cost["X"]
+    for x in range(top, X_SPELL_MIN_X - 1, -1):
+        paid = find_payment(pool, reduced_cost(x_spell_cost(cost, x), reduction), keep)
+        if paid is not None:
+            return x, paid
+    return None
+
+
 def spend_mana(pool: "GoldfishManaPool", cost: dict, permanents: list[dict],
                battlefield_lands: list[dict], profiles: dict, keep=(), strict: bool = True,
                taps: dict | None = None,
@@ -6562,6 +6747,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     # mana activations, the attached Equipment and E (new_ping_state).
     ping_engine = context.get("pingEngine")
     ping_state = new_ping_state() if ping_engine is not None else None
+    # SPELL_COST_REDUCERS: None for a deck with no entry (printed costs).
+    cost_reducers = context.get("spellCostReducers")
     # DEC-472 activated-draw bookkeeping: activations so far per engine name.
     # The cast-turn activation is credited by immediateDraw, so it seeds at 1.
     draw_engine_activations: dict[str, int] = {}
@@ -6883,15 +7070,21 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         refresh()
         return True
 
-    def x_payment(cost: dict, keep) -> tuple | None:
+    def x_payment(profile: dict, keep) -> tuple | None:
         """(X, the payment) for an X spell: the largest X >= X_SPELL_MIN_X the
-        pool pays while keeping the DEC-944 holds, or None."""
-        top = (pool.total - cost["total"]) // cost["X"]
-        for x in range(top, X_SPELL_MIN_X - 1, -1):
-            paid = find_payment(pool, x_spell_cost(cost, x), keep)
-            if paid is not None:
-                return x, paid
-        return None
+        pool pays while keeping the DEC-944 holds, the cost less the
+        SPELL_COST_REDUCERS reduction on the battlefield now, or None."""
+        return max_x_payment(pool, profile["manaCost"], keep, reduction(profile))
+
+    def reduction(profile: dict) -> int:
+        """SPELL_COST_REDUCERS: the generic mana taken off this spell, cast now."""
+        return spell_cost_reduction(cost_reducers, profile, permanents)
+
+    def cast_cost(profile: dict) -> dict:
+        """The cost the goldfish pays to cast this spell now: its printed cost
+        less the reduction (reduced_cost). The profile keeps its printed cost
+        (mana value)."""
+        return reduced_cost(profile["manaCost"], reduction(profile))
 
     # LIFE_GAIN_ENGINE bookkeeping: the turns in which the Lotus maker has
     # made its Lotus (this turn, or an opponent's turn before it).
@@ -6941,12 +7134,12 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             return None
         x = None
         if profile["manaCost"]["X"]:
-            found = x_payment(profile["manaCost"], ())
+            found = x_payment(profile, ())
             if found is None:
                 return None
             x, paid = found
         else:
-            paid = find_payment(pool, profile["manaCost"])
+            paid = find_payment(pool, cast_cost(profile))
             if paid is None:
                 return None
         # The same calculation the cast and the resolution make (ping_on_cast,
@@ -7167,10 +7360,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                         and ("Instant" in profile["typeLine"]
                              or "Sorcery" in profile["typeLine"])):
                     continue
-                if not pool.can_cast(profile["manaCost"]):
+                if not pool.can_cast(cast_cost(profile)):
                     continue
                 candidates.append(name)
-            if not commander_in_play and pool.can_cast(profiles[commander_name]["manaCost"]):
+            if not commander_in_play and pool.can_cast(cast_cost(profiles[commander_name])):
                 candidates.append(commander_name)
 
             if not candidates:
@@ -7226,7 +7419,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 # spell is never a mana source (its profile
                 # says so), so nothing else exempts it from the holds.
                 if profile["manaCost"]["X"] and name not in line_members:
-                    found = x_payment(profile["manaCost"], keep)
+                    found = x_payment(profile, keep)
                     if found is None:
                         continue
                     chosen_x, paid = found
@@ -7236,7 +7429,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                               or is_mana_source(profile))
                 # G1: a line piece keeps the rest of its line, priced with the
                 # piece on the battlefield, not the piece's own cost again.
-                paid = find_payment(pool, profile["manaCost"],
+                paid = find_payment(pool, cast_cost(profile),
                                     holds(pool, held, cast=name) if name in line_members else keep,
                                     strict=not never_held)
                 if paid is None:
@@ -7258,7 +7451,9 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             used_sources = ([permanent["name"] for permanent in permanents
                              if id(permanent) in paid.tapped - pool.tapped]
                             if life_gain is not None else [])
-            spend(chosen_profile["manaCost"], paid=paid)
+            # The cost paid (SPELL_COST_REDUCERS taken off: cast_cost, or the X
+            # spell's reduced cost at its X); chosen_profile keeps the printed cost.
+            spend(reduced_cost(chosen_profile["manaCost"], reduction(profiles[chosen])), paid=paid)
             if chosen in hand:
                 hand.remove(chosen)
             # "Whenever you cast a spell, add ..." (Birgi): each such permanent
@@ -8198,13 +8393,50 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
     return (GOLDFISH_MANA_METHODOLOGY + ("deploy-engine Equipment, " if context.get("deployEngine") else "")
             + GOLDFISH_MANA_METHODOLOGY_REST
             + (" (the life-gain engine's Lotus is credited, below)" if life_gain else "")
-            + GOLDFISH_MANA_METHODOLOGY_END + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
+            + (GOLDFISH_MANA_METHODOLOGY_END if context.get("spellCostReducers") is None
+               else GOLDFISH_MANA_METHODOLOGY_END.replace(
+                   "; cost reducers and commander cost reductions;",
+                   "; cost reducers (except the spell cost reductions below) and commander cost reductions;", 1))
+            + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
 
 
 PING_FINISHER_WORDS = {
     "commanderPower": "the commander's power after its own cast's triggers, to each opponent",
     "fiveXUpToX": "5X to each opponent at X 3 or more, else 5X to each of X targets, 5X·X/3 toward E",
 }
+
+
+SPELL_COST_REDUCER_WORDS = {"noncreature": "a noncreature spell"}
+
+
+def spell_cost_reducer_methodology(config: dict | None) -> str:
+    """The SPELL_COST_REDUCERS sentence of the goldfish methodology, for a
+    deck with an entry only ("" otherwise): the rule, the cards credited
+    (grouped by amount and filter), the cards not modeled and the combo-gate
+    floor."""
+    if config is None:
+        return ""
+    text = (" Spell cost reductions modeled (owner decision 2026-12-01): a reducer on the battlefield takes its "
+            "amount off the generic part of each spell its filter matches, never below zero, wherever the "
+            "goldfish pays for a spell it casts from the hand or the command zone (the commander's cast, the "
+            "X rule's X and the finishers included); reducers stack, coloured pips stay, and abilities and "
+            "free casts are not reduced.")
+    groups: dict = {}
+    for name, entry in config["reducers"].items():
+        groups.setdefault((entry["amount"], entry["spells"]), []).append(name)
+    if groups:
+        text += " Credited: " + "; ".join(
+            f"{' and '.join(sorted(cards))}, {amount} less {'each ' if len(cards) > 1 else ''}on "
+            f"{SPELL_COST_REDUCER_WORDS[spells]}"
+            for (amount, spells), cards in sorted(groups.items())) + "."
+    else:
+        text += " No card in this deck is credited."
+    if config["notModeled"]:
+        text += " Not modeled: " + "; ".join(f"{', '.join(cards)} ({reason})"
+                                              for reason, cards in config["notModeled"]) + "."
+    text += (" Floor: combo lines and the mana kept back for them are priced at printed costs, so they read high "
+             "where a reducer is out.")
+    return text
 
 
 def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) -> str:
@@ -8273,9 +8505,19 @@ def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) ->
         text += (f" Draws: {', and '.join(drawers)}; each draws {config['drawsPerTrigger']} cards (one per "
                  f"opponent) per commander trigger, not while the library holds {config['drawStopLibrary']} "
                  "cards or fewer.")
-    if config["spellDrawers"]:
-        text += (f" {names(config['spellDrawers'])} draw one card per instant or sorcery cast, with the "
-                 "doublers.")
+    for scope, words in (("instantSorcery", "instant or sorcery"), ("noncreature", "noncreature spell")):
+        plain = [name for name, entry in config["spellDrawers"].items()
+                 if entry["spells"] == scope and not entry["noCardTriggers"]]
+        if plain:
+            text += (f" {names(plain)} draw{'s' if len(plain) == 1 else ''} one card per {words} cast, with "
+                     "the doublers.")
+        for name, entry in sorted(config["spellDrawers"].items()):
+            if entry["spells"] == scope and entry["noCardTriggers"]:
+                text += (f" {name} draws one card per {words} cast, with the doublers; its first "
+                         f"{entry['noCardTriggers']} triggers in a game keep no card (the card drawn is counted as "
+                         "the one discarded; which card a pilot would discard is not modeled)"
+                         + (f", and {config['drawPingName']}'s damage still counts them"
+                            if config["drawPingName"] else "") + ".")
     if config["drawPingName"]:
         text += (f" {config['drawPingName']} deals 1 damage to one target per card these rules draw "
                  "while it is on the battlefield (not per card drawn otherwise).")
@@ -8716,7 +8958,11 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ". Every other X effect (" + ("" if x_tokens else "tokens, ")
             + "life loss, " + ("" if x_damage else "damage, ") + "tutoring, pumps, "
             "proliferate, recursion, manifest) is not credited: those spells are only "
-            "re-timed. Floors: convoke, improvise and cost reducers are not modeled."
+            "re-timed. "
+            + ("Floors: convoke, improvise and cost reducers are not modeled."
+               if context.get("spellCostReducers") is None else
+               "Floors: convoke and improvise are not modeled, and cost reducers only as the spell cost "
+               "reductions below credit them.")
         )
     cascade = context.get("cascade")
     if cascade:
@@ -9076,6 +9322,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
         )
     if ping_engine is not None:
         section["methodology"] += ping_engine_methodology(ping_engine, context, decklist)
+    section["methodology"] += spell_cost_reducer_methodology(context.get("spellCostReducers"))
     return section, combo_assembly
 
 
