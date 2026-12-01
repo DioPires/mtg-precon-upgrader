@@ -21,6 +21,8 @@ on:
       - 'pytest.toml'
       - '.pytest.toml'
       - '.github/workflows/python-tests.yml'
+      # tests/test_deploy_branch_workflow.py runs that workflow's step.
+      - '.github/workflows/deploy-branch.yml'
   pull_request:
     paths:
       - 'scripts/**'
@@ -40,6 +42,8 @@ on:
       - 'pytest.toml'
       - '.pytest.toml'
       - '.github/workflows/python-tests.yml'
+      # tests/test_deploy_branch_workflow.py runs that workflow's step.
+      - '.github/workflows/deploy-branch.yml'
 
 permissions:
   contents: read

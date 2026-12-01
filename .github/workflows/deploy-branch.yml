@@ -6,9 +6,14 @@ name: deploy-branch
 # hand, only to a commit with the same build inputs as the newest such commit
 # (both owner-approved 2026-11-30). A commit whose run fails or is cancelled
 # does not deploy automatically; the next passing run deploys everything up to
-# its own commit. A commit that changes only notes under agents/ starts no
-# web-ci run, so it costs no production deployment. A commit that changes only
-# web-ci.yml does start a run, so it costs one (accepted: rare).
+# its own commit. GitHub can refuse the move when the commit's workflow files
+# differ from `main`'s current ones (seen once, on 2026-11-30; cause inferred,
+# evidence in agents/ceo/TOOLS.md). A new run by hand from `main` then checks
+# web-ci itself and attempts the move when `main`'s build inputs are those of
+# the newest commit whose web-ci push run on `main` succeeded. A commit that
+# changes only notes under agents/ starts no web-ci run, so it costs no
+# production deployment. A commit that changes only web-ci.yml does start a run,
+# so it costs one (accepted: rare).
 #
 # Build inputs: vercel.json's installCommand and buildCommand read web/ and
 # copy data/. web-ci.yml's push paths must cover them and vercel.json, since
@@ -103,6 +108,13 @@ jobs:
             printf '### deploy did not move\n\n%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+          # Every reply the step reads goes through one_json first: `jq -s`
+          # reads all the JSON texts in it, and anything but exactly one is an
+          # error, so a later text can never stand in for a bad or empty first
+          # one. Each lookup then fails as it does on any other bad reply.
+          one_json() {
+            jq -sc 'if length == 1 then .[0] else error("the reply is not exactly one JSON text") end'
+          }
           # The override is recorded before any API call, so a run that stops
           # early still shows that it was chosen.
           if [ "$SKIP_CHECK" = true ]; then
@@ -113,7 +125,7 @@ jobs:
 
           # Refuse a commit that `main` no longer holds: a rewrite of `main`
           # after the push can drop the commit that run tested.
-          on_main=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status)
+          on_main=$(gh api "repos/$REPO/compare/$SHA...main" | one_json | jq -r .status)
           case "$on_main" in
             identical|ahead) ;;
             *) refuse "main does not contain $SHA ($on_main)." ;;
@@ -129,8 +141,8 @@ jobs:
           # hex characters or whose mode is not a non-empty string.
           build_inputs() {
             local tree
-            tree=$(gh api "repos/$REPO/git/commits/$1" --jq .tree.sha) || return 1
-            gh api "repos/$REPO/git/trees/$tree" | jq -er '
+            tree=$(gh api "repos/$REPO/git/commits/$1" | one_json | jq -r .tree.sha) || return 1
+            gh api "repos/$REPO/git/trees/$tree" | one_json | jq -er '
               if .truncated != false then error("the root tree listing is truncated or not marked complete") else . end
               | [.tree[] | select(.path == "web" or .path == "data" or .path == "vercel.json")]
               | if (map(.path + " " + .type) | sort) != ["data tree", "vercel.json blob", "web tree"]
@@ -148,7 +160,7 @@ jobs:
             # @ref suffix on the path (GitHub may add one); the automatic
             # path's `if:` compares the path exactly.
             tested_run=$(gh api "repos/$REPO/actions/workflows/web-ci.yml/runs?event=push&branch=main&status=success&exclude_pull_requests=true&per_page=50" \
-              | jq -r --arg repo "$REPO" '
+              | one_json | jq -r --arg repo "$REPO" '
                 [.workflow_runs[] | select((.path // "" | split("@")[0]) == ".github/workflows/web-ci.yml"
                   and .event == "push" and .head_branch == "main"
                   and .head_repository.full_name == $repo and .conclusion == "success")]
@@ -164,15 +176,66 @@ jobs:
             echo "The build inputs of $SHA are those of $tested, which web-ci passed ($tested_url)."
           fi
 
+          # The write that creates or moves `deploy` failed ($1: what it was;
+          # $2: what gh printed). GitHub's error and the advice go to the log
+          # and the summary first; a diagnosis, if any, is appended after them,
+          # so a read that stalls cannot hide the error. Only a 403 "Resource
+          # not accessible by integration" is taken as a refusal: anything else
+          # may have been applied. The evidence for the workflow-file reading
+          # (the runs of 2026-11-30) is in agents/ceo/TOOLS.md.
+          write_failed() {
+            local err msg here there note
+            err=$(printf '%s' "$2" | tr '\n' ' ')
+            if [[ $err == *"(HTTP 403)"* && $err == *"Resource not accessible by integration"* ]]; then
+              msg="GitHub refused to $1 ($err). Do not re-run this run: a re-run targets the same commit. Start a new run by hand from main: it checks web-ci itself and attempts the move when main's build inputs are those of the newest commit whose web-ci push run on main succeeded."
+              echo "::error::$msg deploy did not move."
+              printf '### deploy did not move\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+              if here=$(workflows_tree "$SHA") && there=$(workflows_tree main); then
+                if [ "$here" != "$there" ]; then
+                  note="The workflow files (.github/workflows) of $SHA differ from main's current ones. That may explain this refusal: an inference from the runs of 2026-11-30, not documented by GitHub. The refused run of that day was also the first started by workflow_run, so the trigger is not ruled out until an automatic run has moved deploy."
+                else
+                  note="Cause unknown. The workflow files of $SHA are main's current ones, which points away from the workflow-file explanation."
+                fi
+              else
+                note="Cause unknown: the workflow files of $SHA could not be compared with main's."
+              fi
+              echo "$note"
+              printf '\n%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$SKIP_CHECK" = true ]; then
+              msg="The request to $1 could not be confirmed ($err). GitHub may have applied it. Check where deploy is, then start a new run instead of re-running this one: this run skipped the web-ci check, and whether a new run skips it too is the owner's decision."
+              echo "::error::$msg"
+              printf '### deploy write not confirmed\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            else
+              msg="The request to $1 could not be confirmed ($err). GitHub may have applied it. Check where deploy is, then re-run this run."
+              echo "::error::$msg"
+              printf '### deploy write not confirmed\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 1
+          }
+          # The git id of .github/workflows at commit or ref $1; fails unless
+          # the reply holds exactly one such directory with a 40-hex id and the
+          # value read is that one id (a reply of several JSON texts gives more).
+          workflows_tree() {
+            local id
+            id=$(gh api "repos/$REPO/contents/.github?ref=$1" | one_json | jq -er '
+              [.[] | select(.name == "workflows" and .type == "dir")]
+              | if length == 1 and (.[0].sha | type == "string" and length == 40 and test("\\A[0-9a-f]{40}\\z"))
+                then .[0].sha else error("no single 40-hex id for .github/workflows") end') || return 1
+            [[ $id =~ ^[0-9a-f]{40}$ ]] || return 1
+            printf '%s\n' "$id"
+          }
+
           current=$(gh api "repos/$REPO/git/matching-refs/heads/deploy" \
-            --jq '.[] | select(.ref == "refs/heads/deploy") | .object.sha')
+            | one_json | jq -r '.[] | select(.ref == "refs/heads/deploy") | .object.sha')
           if [ -z "$current" ]; then
-            gh api -X POST "repos/$REPO/git/refs" \
-              -f ref=refs/heads/deploy -f sha="$SHA" --silent
+            if ! err=$(gh api -X POST "repos/$REPO/git/refs" \
+              -f ref=refs/heads/deploy -f sha="$SHA" --silent 2>&1); then
+              write_failed "create deploy at $SHA" "$err"
+            fi
             echo "Created deploy at $SHA."
             exit 0
           fi
-          status=$(gh api "repos/$REPO/compare/$current...$SHA" --jq .status)
+          status=$(gh api "repos/$REPO/compare/$current...$SHA" | one_json | jq -r .status)
           case "$status" in
             identical)
               echo "deploy is already at $SHA." ;;
@@ -180,8 +243,10 @@ jobs:
               echo "deploy is at $current, which already contains $SHA. deploy stays." ;;
             ahead)
               # force=false: GitHub refuses an update that is not a fast-forward.
-              gh api -X PATCH "repos/$REPO/git/refs/heads/deploy" \
-                -f sha="$SHA" -F force=false --silent
+              if ! err=$(gh api -X PATCH "repos/$REPO/git/refs/heads/deploy" \
+                -f sha="$SHA" -F force=false --silent 2>&1); then
+                write_failed "move deploy from $current to $SHA" "$err"
+              fi
               echo "Moved deploy from $current to $SHA." ;;
             *) refuse "deploy ($current) and $SHA have diverged ($status)." ;;
           esac
