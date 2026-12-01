@@ -1710,36 +1710,94 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
     },
 }
 
-# Spell cost reducers (owner decisions of 2026-12-01): a permanent on the
-# battlefield whose static ability makes the spells you cast cost less. Every
-# place the goldfish pays for a spell it casts from the hand or the command
-# zone (the cast loop's castable check and payment, the X rule's payment, the
-# ping engine's finishers, the commander's cast) prices it through
-# spell_cost_reduction and reduced_cost: each reducer on the battlefield whose
-# filter matches the spell takes its amount off the cost's generic part, never
-# below zero; reducers stack; coloured and hybrid pips stay; an X spell gets
-# the X the reduced cost allows. Not reduced: abilities (equip, cycling, an
-# activation), free casts, and the combo gate and the mana kept back for
-# combo lines and held activations (DEC-944 holds), which keep printed costs
-# and so read high where a reducer is out. A deck with no entry pays printed
-# costs everywhere. Entry per deck: "reducers" ({card: {"amount": N,
-# "spells": filter}}) and "notModeled" ((reason, cards), ...: the deck's other
-# cards that change what a spell costs or how it is paid and that the goldfish
-# does not credit, each with a reason: every card
-# SpellCostReducerTableGuardTests reads as a reducer, and any other found by
-# hand, such as an optional additional cost paid by tapping permanents). The
-# guard reads a deck card's front-face text: "spell you cast" or
-# "spells you cast", then, in the same sentence, "cost" or "costs", a number
-# or X in braces and "less"; it fails on such a card in neither list. It
-# does not read other wordings (affinity, convoke, improvise, a spell's own
-# reduction, "cost {W}{U}{B}{R}{G} less"). Filters
-# (a closed set; check_spell_cost_reducers stops the export on any other
-# value or key): "noncreature" ("Noncreature spells you cast cost {1} less to
-# cast."). Configured: chain-ignition (2026-12-01; Geist of Saint Thalia and
-# Longshot, Rebel Bowman credited since swap round 2).
-SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature"})
-SPELL_COST_REDUCER_KEYS = frozenset({"amount", "spells"})
+# Spell cost reducers (owner decisions of 2026-12-01; fleet step 1, always-on
+# reducers): a card whose static ability makes the spells you cast cost less.
+# Every place the goldfish pays for a spell it casts from the hand or the
+# command zone (the cast loop's castable check and payment, the X rule's
+# payment, the ping engine's finishers, the commander's cast) prices it through
+# spell_cost_reduction and reduced_cost: each reducer out whose filter matches
+# the spell takes its amount off, never below zero: a generic amount off the
+# generic part, a coloured amount (Morophon) off that colour's pips; {C} and
+# hybrid pips stay; reducers stack; an X spell gets the X the reduced cost
+# allows. A reducer is out while it is on the battlefield, counted once per
+# copy among the permanents (a land too: Eye of Ugin; the lands' list holds
+# the same lands again and is not read); an entry marked "commandZone" (only
+# the deck's commander) also counts while it is in the command zone (The
+# Ur-Dragon's eminence), and one marked "other" never reduces itself. A
+# filter reads the spell's printed mana value: "colourless7" does not reduce
+# a colourless X spell whose mana value reaches 7 only with the X paid (a
+# floor; no configured deck has one). Not reduced: abilities (equip,
+# cycling, an activation), free casts, and the combo gate and the mana kept
+# back for combo lines and held activations (DEC-944 holds), which keep printed
+# costs and so read high where a reducer is out. A deck with no entry pays
+# printed costs everywhere. Owner decision 7 (as written; the owner kept it
+# on 2026-12-02: reducers are setup and are cast before the commander): a
+# credited card that the cast order would put after threats and draw spells
+# is cast with the mana sources (proactive_cast_priority's ``early``), by
+# mana value, after a mana source of the same mana value, so before the
+# commander, even on a turn whose mana pays for only one of the two. Not
+# being a mana source, it pays keeping the mana held back for combo lines
+# and paid activations (DEC-944 holds); when they block it, it waits and
+# the commander, never held back, is cast.
+#
+# Entry per deck: "reducers" ({card: {"amount": N or {colour: N}, "spells":
+# filter, "creatureType": type, "commandZone": True, "other": bool}};
+# "amount" and a filter or a type are required), optional "allCreatureTypes"
+# (cards that make creature spells every creature type while out: Maskwood
+# Nexus), and
+# "notModeled" ((reason, cards), ...: the deck's other cards that change what a
+# spell costs or how it is paid and that the goldfish does not credit, each
+# with a reason: every card SpellCostReducerTableGuardTests reads as a reducer,
+# the cards of the fleet plan's later steps ("not yet modeled: ..."), and any
+# other found by hand, such as an optional additional cost paid by tapping).
+# Kept out of the table, not listed per deck: free and alternative casts
+# (cascade, "without paying", "rather than pay"), the costs of abilities, and
+# costs that opponents pay (Kopala, Warden of Waves). The guard reads a deck
+# card's front-face text: "spell" or "spells", then, in the same sentence,
+# "cost" or "costs", one or more mana symbols in braces (a number, X or a
+# colour) and "less", or Maskwood Nexus's "are every creature type" with
+# "creature spells" on the same line; it fails on such a card in neither
+# list, and on a card listed under a "never cast" reason that the goldfish
+# casts. It does not read affinity, convoke, improvise or delve.
+#
+# Filters, closed sets (check_spell_cost_reducers stops the export on any other
+# value or key): "spells" by the spell's properties (SPELL_COST_REDUCER_FILTERS:
+# noncreature, creature, artifact, a colour, colourless, colourless with mana
+# value 7 or more); "creatureType" (SPELL_COST_REDUCER_CREATURE_TYPES), in the
+# two wordings the cards use: alone ("Dragon spells") any spell with the type,
+# a kindred one too; with "spells": "creature" ("creature spells of the chosen
+# type") creature spells only. A changeling is every creature type. Chosen
+# types are constants here: Herald's Horn Dwarf (anvil-chorus's tribe: its
+# commander and 16 Dwarf creature cards in the 99), Urza's Incubator Eldrazi
+# (titan-convergence's tribe: its commander and 14 Eldrazi creature cards in
+# the 99), Cloud Key artifact (the-white-forge's guide names it a reducer for
+# its artifacts), Morophon Dragon (hidden-legion's guide). Configured: the
+# seven decks below (2026-12-01).
+SPELL_COST_REDUCER_COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature", "creature", "artifact", "colourless", "colourless7"}
+                                       | set(SPELL_COST_REDUCER_COLOURS))
+SPELL_COST_REDUCER_CREATURE_TYPES = frozenset({"Dragon", "Dwarf", "Eldrazi"})
+SPELL_COST_REDUCER_KEYS = frozenset({"amount", "spells", "creatureType", "commandZone", "other"})
+NOT_YET_MODELED_STEP2 = "not yet modeled: a cost read off the board or the turn (fleet plan, step 2)"
+NOT_YET_MODELED_STEP3 = "not yet modeled: {} (fleet plan, step 3)"
+HELD_AS_INTERACTION = "never cast: held back as interaction"
 SPELL_COST_REDUCERS: dict[str, dict] = {
+    "anvil-chorus": {
+        "reducers": {
+            # "White spells you cast cost {1} less to cast."
+            "Pearl Medallion": {"amount": 1, "spells": "white"},
+            # "Creature spells you cast of the chosen type cost {1} less to
+            # cast." Chosen: Dwarf.
+            "Herald's Horn": {"amount": 1, "spells": "creature", "creatureType": "Dwarf"},
+        },
+        # "Creatures you control are every creature type. The same is true for
+        # creature spells you control ..."
+        "allCreatureTypes": ("Maskwood Nexus",),
+        "notModeled": (
+            (NOT_YET_MODELED_STEP3.format("convoke"), ("Bennie Bracks, Zoologist",)),
+            (HELD_AS_INTERACTION, ("Clever Concealment",)),
+        ),
+    },
     "chain-ignition": {
         # Geist of Saint Thalia and Longshot, Rebel Bowman: "Noncreature
         # spells you cast cost {1} less to cast."
@@ -1758,35 +1816,142 @@ SPELL_COST_REDUCERS: dict[str, dict] = {
              ("Spirit Water Revival",)),
         ),
     },
+    "hidden-legion": {
+        "reducers": {
+            # "Dragon spells you cast cost {1} less to cast."
+            "Dragonlord's Servant": {"amount": 1, "creatureType": "Dragon"},
+            # "Eminence — As long as The Ur-Dragon is in the command zone or on
+            # the battlefield, other Dragon spells you cast cost {1} less to cast."
+            "The Ur-Dragon": {"amount": 1, "creatureType": "Dragon", "commandZone": True, "other": True},
+            # "Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to
+            # cast. This effect reduces only the amount of colored mana you
+            # pay." Chosen: Dragon.
+            "Morophon, the Boundless": {"amount": {"W": 1, "U": 1, "B": 1, "R": 1, "G": 1},
+                                        "creatureType": "Dragon"},
+        },
+        # "Creatures you control are every creature type. The same is true for
+        # creature spells you control ..."
+        "allCreatureTypes": ("Maskwood Nexus",),
+        "notModeled": (
+            (NOT_YET_MODELED_STEP3.format("affinity"), ("Thrumming Hivepool",)),
+            (HELD_AS_INTERACTION, ("Clever Concealment",)),
+        ),
+    },
+    "the-white-forge": {
+        "reducers": {
+            # "Artifact spells you cast cost {1} less to cast."
+            "Foundry Inspector": {"amount": 1, "spells": "artifact"},
+            # "Spells you cast of the chosen type cost {1} less to cast."
+            # Chosen: artifact.
+            "Cloud Key": {"amount": 1, "spells": "artifact"},
+        },
+        "notModeled": (
+            (NOT_YET_MODELED_STEP3.format("improvise"), ("Inspiring Statuary",)),
+            (HELD_AS_INTERACTION, ("Clever Concealment",)),
+        ),
+    },
+    "tidal-legion": {
+        "reducers": {
+            # "Blue spells you cast cost {1} less to cast."
+            "Sapphire Medallion": {"amount": 1, "spells": "blue"},
+        },
+        "notModeled": (
+            (NOT_YET_MODELED_STEP3.format("convoke"), ("Harmonized Crescendo", "Transcendent Message")),
+            (HELD_AS_INTERACTION, ("Brush Off",)),
+        ),
+    },
+    "titan-convergence": {
+        "reducers": {
+            # "Artifact spells you cast cost {1} less to cast."
+            "Foundry Inspector": {"amount": 1, "spells": "artifact"},
+            # "Colorless spells you cast cost {2} less to cast."
+            "Ugin, the Ineffable": {"amount": 2, "spells": "colourless"},
+            # "Colorless Eldrazi spells you cast cost {2} less to cast." (a land)
+            "Eye of Ugin": {"amount": 2, "spells": "colourless", "creatureType": "Eldrazi"},
+            # "Colorless spells you cast with mana value 7 or greater cost {1}
+            # less to cast."
+            "It That Heralds the End": {"amount": 1, "spells": "colourless7"},
+            # "Creature spells of the chosen type cost {2} less to cast."
+            # Chosen: Eldrazi.
+            "Urza's Incubator": {"amount": 2, "spells": "creature", "creatureType": "Eldrazi"},
+        },
+        "notModeled": (
+            (NOT_YET_MODELED_STEP2, ("Metalwork Colossus", "Darksteel Monolith")),
+            (HELD_AS_INTERACTION, ("Not of This World",)),
+            ("never cast: kept in the hand for the combo check", ("Conduit of Ruin",)),
+            ("its reduction counts the card types in the graveyard, which the goldfish does not track",
+             ("Emrakul, the Promised End",)),
+        ),
+    },
+    "zada-hedron-grinder": {
+        "reducers": {
+            # "Red spells you cast cost {1} less to cast."
+            "Ruby Medallion": {"amount": 1, "spells": "red"},
+        },
+        "notModeled": (
+            (HELD_AS_INTERACTION, ("Bolt Bend",)),
+        ),
+    },
 }
 
 
-def check_spell_cost_reducers(deck_id: str, config: dict) -> None:
-    """Stop on a SPELL_COST_REDUCERS entry the goldfish cannot read: a key
-    other than reducers and notModeled; a reducer that is not a mapping, has
-    a key outside SPELL_COST_REDUCER_KEYS or lacks one, has an amount that is
-    not a positive integer or a filter outside SPELL_COST_REDUCER_FILTERS;
+def check_spell_cost_reducers(deck_id: str, config: dict, commander_name: str) -> None:
+    """Stop on a SPELL_COST_REDUCERS entry the goldfish cannot read: an
+    entry that is not a mapping, or a key other than reducers, notModeled and
+    allCreatureTypes; reducers that is not a mapping of card names; a
+    reducer that is not a mapping, has a key outside
+    SPELL_COST_REDUCER_KEYS, an amount that is not a positive integer or a
+    mapping of colours to positive integers, no filter, a filter outside
+    SPELL_COST_REDUCER_FILTERS, a creature type outside
+    SPELL_COST_REDUCER_CREATURE_TYPES, a "commandZone" other than True or on
+    a card that is not the deck's commander (``commander_name``), or an
+    "other" that is not a bool; allCreatureTypes that is not a tuple or list
+    of card names;
     notModeled that is not a tuple or list of (reason, cards) pairs, a reason
     a non-blank string and the cards a non-empty tuple or list of card names
-    (a bare string in place of the cards is refused). The message names the
-    deck and the card (the pair, for notModeled)."""
-    if set(config) != {"reducers", "notModeled"}:
-        raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS keys {sorted(config)}; expected reducers and notModeled")
+    (a bare string in place of the cards is refused). Every refusal is a
+    ValueError (an unhashable value too) naming the deck and the card (the
+    pair, for notModeled)."""
+    if (not isinstance(config, dict) or not {"reducers", "notModeled"} <= set(config)
+            or set(config) - {"reducers", "notModeled", "allCreatureTypes"}):
+        raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS entry {config!r}: expected a mapping with keys "
+                         "reducers, notModeled and optionally allCreatureTypes")
+    if not isinstance(config["reducers"], dict) or not all(isinstance(name, str) for name in config["reducers"]):
+        raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS reducers {config['reducers']!r} is not a mapping of "
+                         "card names to entries")
     for name, entry in sorted(config["reducers"].items()):
         if not isinstance(entry, dict):
             raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS {name}: {entry!r} is not a mapping of "
                              f"{sorted(SPELL_COST_REDUCER_KEYS)}")
         problems = sorted(f"key {key!r}" for key in set(entry) - SPELL_COST_REDUCER_KEYS)
-        if set(entry) < SPELL_COST_REDUCER_KEYS:
-            problems.append(f"missing {sorted(SPELL_COST_REDUCER_KEYS - set(entry))}")
         amount = entry.get("amount")
-        if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+        whole = isinstance(amount, int) and not isinstance(amount, bool) and amount >= 1
+        coloured = (isinstance(amount, dict) and amount and set(amount) <= set("WUBRG")
+                    and all(isinstance(n, int) and not isinstance(n, bool) and n >= 1 for n in amount.values()))
+        if not (whole or coloured):
             problems.append(f"amount {amount!r}")
-        if entry.get("spells") not in SPELL_COST_REDUCER_FILTERS:
-            problems.append(f"filter {entry.get('spells')!r}")
+        if "spells" not in entry and "creatureType" not in entry:
+            problems.append("missing a filter (spells or creatureType)")
+        if "spells" in entry and (not isinstance(entry["spells"], str)
+                                  or entry["spells"] not in SPELL_COST_REDUCER_FILTERS):
+            problems.append(f"filter {entry['spells']!r}")
+        if "creatureType" in entry and (not isinstance(entry["creatureType"], str)
+                                        or entry["creatureType"] not in SPELL_COST_REDUCER_CREATURE_TYPES):
+            problems.append(f"creatureType {entry['creatureType']!r}")
+        if "commandZone" in entry and entry["commandZone"] is not True:
+            problems.append(f"commandZone {entry['commandZone']!r} (only True)")
+        elif entry.get("commandZone") and name != commander_name:
+            problems.append(f"commandZone on a card that is not the deck's commander ({commander_name})")
+        if "other" in entry and not isinstance(entry["other"], bool):
+            problems.append(f"other {entry['other']!r}")
         if problems:
             raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS {name}: " + "; ".join(problems)
-                             + f" (filters: {sorted(SPELL_COST_REDUCER_FILTERS)})")
+                             + f" (filters: {sorted(SPELL_COST_REDUCER_FILTERS)}; creature types: "
+                             f"{sorted(SPELL_COST_REDUCER_CREATURE_TYPES)})")
+    every = config.get("allCreatureTypes", ())
+    if not isinstance(every, (tuple, list)) or not all(isinstance(card, str) and card.strip() for card in every):
+        raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS allCreatureTypes {every!r}: expected a tuple or list "
+                         "of card names")
     pairs = config["notModeled"]
     if not isinstance(pairs, (tuple, list)):
         raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS notModeled {pairs!r}: expected (reason, cards) pairs")
@@ -1803,7 +1968,11 @@ def check_ping_spell_drawers(deck_id: str, config: dict) -> None:
     """Stop on a COMMANDER_PING_ENGINE spellDrawers entry the goldfish cannot
     read: its keys are types (a set or frozenset of type words), spells
     ("instantSorcery" or "noncreature") and noCardTriggers (a non-negative
-    integer, not a bool). The message names the deck and the card."""
+    integer, not a bool). The message names the deck and the card (the deck
+    alone when spellDrawers is not a mapping)."""
+    if not isinstance(config["spellDrawers"], dict):
+        raise ValueError(f"{deck_id}: COMMANDER_PING_ENGINE spellDrawers {config['spellDrawers']!r} is not a "
+                         "mapping of card names to entries")
     for name, entry in sorted(config["spellDrawers"].items()):
         if (not isinstance(entry, dict) or set(entry) != {"types", "spells", "noCardTriggers"}
                 or not isinstance(entry["types"], (set, frozenset))
@@ -4233,37 +4402,84 @@ def x_spell_cost(cost: dict, x: int) -> dict:
     return paid
 
 
-def spell_matches_reducer(spells: str, profile: dict) -> bool:
-    """Whether a SPELL_COST_REDUCERS filter matches a spell, read by its
-    front face: "noncreature", a spell that is not a creature spell."""
-    if spells == "noncreature":
-        return "Creature" not in type_words(profile["typeLine"].split(" // ")[0])
-    raise ValueError(f"SPELL_COST_REDUCERS: unknown filter {spells!r}")
+def spell_has_creature_type(word: str, profile: dict, every_type: bool) -> bool:
+    """Whether a spell has a creature type, read by its front face: the type
+    in its type line (a kindred spell's too), a changeling (every creature
+    type), or, while Maskwood Nexus is out (``every_type``), any creature
+    spell."""
+    front = type_words(profile["typeLine"].split(" // ")[0])
+    return word in front or profile["changeling"] or (every_type and "Creature" in front)
 
 
-def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[dict]) -> int:
-    """The generic mana SPELL_COST_REDUCERS takes off a spell cast now: the
-    amount of each reducer on the battlefield (``permanents``, one per copy)
-    whose filter matches it. 0 for a deck with no entry."""
+def spell_matches_reducer(entry: dict, profile: dict, every_type: bool = False) -> bool:
+    """Whether a SPELL_COST_REDUCERS entry's filter matches a spell, read by
+    its front face: ``spells`` (SPELL_COST_REDUCER_FILTERS) and, when given,
+    ``creatureType`` (spell_has_creature_type); both must hold."""
+    front = type_words(profile["typeLine"].split(" // ")[0])
+    spells = entry.get("spells")
+    if spells is not None:
+        if spells == "noncreature":
+            matched = "Creature" not in front
+        elif spells in ("creature", "artifact"):
+            matched = spells.capitalize() in front
+        elif spells in SPELL_COST_REDUCER_COLOURS:
+            matched = SPELL_COST_REDUCER_COLOURS[spells] in profile["colors"]
+        elif spells == "colourless":
+            matched = profile["isColorless"]
+        elif spells == "colourless7":
+            matched = profile["isColorless"] and profile["cmc"] >= 7
+        else:
+            raise ValueError(f"SPELL_COST_REDUCERS: unknown filter {spells!r}")
+        if not matched:
+            return False
+    word = entry.get("creatureType")
+    return word is None or spell_has_creature_type(word, profile, every_type)
+
+
+def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[dict],
+                         commander_name: str | None = None) -> dict:
+    """The mana SPELL_COST_REDUCERS takes off a spell cast now, per kind:
+    ``generic`` and each colour (``{}`` for a deck with no entry or nothing
+    taken). Each reducer counts once per copy on the battlefield
+    (``permanents``, which hold the lands too: put_land_onto_battlefield
+    records a land there and in the lands' list, which is not read, so Eye
+    of Ugin counts once); an entry marked "commandZone" counts once while it
+    is the commander and not on the battlefield; an entry marked "other"
+    never reduces itself."""
     if config is None or not config["reducers"]:
-        return 0
-    total = 0
-    for permanent in permanents:
-        entry = config["reducers"].get(permanent["name"])
-        if entry is not None and spell_matches_reducer(entry["spells"], profile):
-            total += entry["amount"]
+        return {}
+    out = Counter(record["name"] for record in permanents)
+    every_type = any(out[name] for name in config.get("allCreatureTypes", ()))
+    total: dict = {}
+    for name, entry in sorted(config["reducers"].items()):
+        copies = out[name]
+        if not copies and name == commander_name and entry.get("commandZone"):
+            copies = 1
+        if not copies or (entry.get("other") and profile["name"] == name):
+            continue
+        if not spell_matches_reducer(entry, profile, every_type):
+            continue
+        amount = entry["amount"] if isinstance(entry["amount"], dict) else {"generic": entry["amount"]}
+        for kind, value in amount.items():
+            total[kind] = total.get(kind, 0) + value * copies
     return total
 
 
-def reduced_cost(cost: dict, reduction: int) -> dict:
-    """A spell's cost less ``reduction`` generic mana, never below zero: the
-    coloured and hybrid pips stay (CR 601.2f). The cost itself when nothing
-    is taken."""
-    taken = min(reduction, cost["generic"])
-    if taken <= 0:
-        return cost
+def reduced_cost(cost: dict, reduction: dict) -> dict:
+    """A spell's cost less ``reduction`` (spell_cost_reduction's mapping):
+    generic mana off the generic part and a colour's mana off that colour's
+    pips, each never below zero; {C} and hybrid pips stay (CR 601.2f;
+    Morophon reduces only coloured mana). The cost itself when nothing is
+    taken."""
     paid = dict(cost)
-    paid["generic"] -= taken
+    taken = 0
+    for kind in ("generic", "W", "U", "B", "R", "G"):
+        part = min(reduction.get(kind, 0), cost[kind])
+        if part > 0:
+            paid[kind] -= part
+            taken += part
+    if not taken:
+        return cost
     paid["total"] -= taken
     return paid
 
@@ -4795,9 +5011,20 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # game: a value the goldfish cannot read stops the export, named.
     cost_reducers = SPELL_COST_REDUCERS.get(deck_id)
     if cost_reducers is not None:
-        check_spell_cost_reducers(deck_id, cost_reducers)
+        check_spell_cost_reducers(deck_id, cost_reducers, commander_name)
     if COMMANDER_PING_ENGINE.get(deck_id) is not None:
         check_ping_spell_drawers(deck_id, COMMANDER_PING_ENGINE[deck_id])
+    # Owner decision 7 (kept 2026-12-02): the cards the entry credits, cast
+    # with the mana sources, before the commander, where the cast order would
+    # put them after threats and draw spells (proactive_cast_priority's
+    # ``early``);
+    # ``earlyMoved`` names the deck's cards that rule moves, for the
+    # methodology.
+    early = (frozenset(cost_reducers["reducers"]) | frozenset(cost_reducers.get("allCreatureTypes", ()))
+             if cost_reducers is not None else frozenset())
+    early_moved = tuple(sorted(
+        name for name in early & set(profiles) if not profiles[name]["isLand"]
+        and _proactive_cast_key(name, profiles[name], commander_name, True, line_members)[0] >= 5))
     return {
         "profiles": profiles,
         "imprintKeep": imprint_keep,
@@ -4823,6 +5050,8 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "combatModifiers": COMBAT_MODIFIERS.get(deck_id),
         "pingEngine": COMMANDER_PING_ENGINE.get(deck_id),
         "spellCostReducers": cost_reducers,
+        "earlyCasts": early,
+        "earlyMoved": early_moved,
     }
 
 
@@ -5045,7 +5274,8 @@ def land_play_score(name: str, hand: list[str], profiles: dict, battlefield_land
 
 def proactive_cast_priority(name: str, profile: dict, commander_name: str,
                             commander_cast: bool,
-                            line_members: frozenset = frozenset()) -> tuple:
+                            line_members: frozenset = frozenset(),
+                            early: frozenset = frozenset()) -> tuple:
     """Sort order for proactive solitaire decisions.
 
     DEC-944 — ``line_members`` are the cards named by the deck's combo gate
@@ -5059,8 +5289,23 @@ def proactive_cast_priority(name: str, profile: dict, commander_name: str,
     battlefield), then the line's pieces, then threats, draw, other
     permanents and the rest; interaction last. For a deck with no combo
     configuration ``line_members`` is empty and the relative order is exactly
-    as before.
+    as before. ``early`` (SPELL_COST_REDUCERS, owner decision 7, kept on
+    2026-12-02: reducers are setup): a card the deck's entry credits that
+    this order would put after threats and draw spells is cast with the mana
+    sources, by mana value, after a mana source of the same mana value (its
+    ramp value is 0), so before the commander, even on a turn whose mana
+    pays for only one of the two; the cast loop still makes it keep the
+    DEC-944 holds, and when they block it the commander is cast.
     """
+    key = _proactive_cast_key(name, profile, commander_name, commander_cast, line_members)
+    if name in early and key[0] >= 5:
+        return (0, profile["cmc"], 0, name)
+    return key
+
+
+def _proactive_cast_key(name: str, profile: dict, commander_name: str, commander_cast: bool,
+                        line_members: frozenset) -> tuple:
+    """proactive_cast_priority's order before the ``early`` rule."""
     if profile["isInteraction"]:
         return (99, 99, 99, name)
     if is_mana_source(profile):
@@ -6519,12 +6764,13 @@ def find_payment(pool: "GoldfishManaPool", cost: dict, keep=(), strict: bool = T
     return paid
 
 
-def max_x_payment(pool: "GoldfishManaPool", cost: dict, keep, reduction: int = 0) -> tuple | None:
+def max_x_payment(pool: "GoldfishManaPool", cost: dict, keep, reduction: dict) -> tuple | None:
     """(X, the payment) for an X spell cast now: the largest X >= X_SPELL_MIN_X
-    whose cost, less ``reduction`` generic mana (spell_cost_reduction, taken
+    whose cost, less ``reduction`` (spell_cost_reduction's mapping, taken
     after X is chosen: CR 601.2f), the pool pays while keeping ``keep``; or
     None."""
-    top = (pool.total - cost["total"] + reduction) // cost["X"]
+    most = sum(reduction.values())
+    top = (pool.total - cost["total"] + most) // cost["X"]
     for x in range(top, X_SPELL_MIN_X - 1, -1):
         paid = find_payment(pool, reduced_cost(x_spell_cost(cost, x), reduction), keep)
         if paid is not None:
@@ -6623,7 +6869,7 @@ def imprint_choice(profile: dict, hand: list[str], profiles: dict, context: dict
     if castable:
         return max(castable, key=lambda c: (
             proactive_cast_priority(c, profiles[c], context["commanderName"], commander_in_play,
-                                    context["lineMembers"])[:-1], profiles[c]["cmc"], c))
+                                    context["lineMembers"], context["earlyCasts"])[:-1], profiles[c]["cmc"], c))
     return None
 
 
@@ -7091,9 +7337,11 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         SPELL_COST_REDUCERS reduction on the battlefield now, or None."""
         return max_x_payment(pool, profile["manaCost"], keep, reduction(profile))
 
-    def reduction(profile: dict) -> int:
-        """SPELL_COST_REDUCERS: the generic mana taken off this spell, cast now."""
-        return spell_cost_reduction(cost_reducers, profile, permanents)
+    def reduction(profile: dict) -> dict:
+        """SPELL_COST_REDUCERS: the mana taken off this spell, cast now, by
+        the reducers on the battlefield (the lands among the permanents) and
+        in the command zone."""
+        return spell_cost_reduction(cost_reducers, profile, permanents, commander_name)
 
     def cast_cost(profile: dict) -> dict:
         """The cost the goldfish pays to cast this spell now: its printed cost
@@ -7390,7 +7638,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
 
             candidates.sort(key=lambda name: proactive_cast_priority(
                 name, profiles[name], commander_name, commander_in_play,
-                line_members))
+                line_members, context["earlyCasts"]))
             # COMMANDER_PING_ENGINE rule F: a finisher is tried before every
             # other candidate, so one that brings E to 40 is cast first.
             if ping_engine is not None:
@@ -8411,7 +8659,7 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
             + (GOLDFISH_MANA_METHODOLOGY_END if context.get("spellCostReducers") is None
                else GOLDFISH_MANA_METHODOLOGY_END.replace(
                    "; cost reducers and commander cost reductions;",
-                   "; cost reducers (except the spell cost reductions below) and commander cost reductions;", 1))
+                   "; cost reducers and commander cost reductions, except the spell cost reductions below;", 1))
             + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
 
 
@@ -8421,33 +8669,84 @@ PING_FINISHER_WORDS = {
 }
 
 
-SPELL_COST_REDUCER_WORDS = {"noncreature": "a noncreature spell"}
+def reducer_spell_words(entry: dict) -> str:
+    """The spells a SPELL_COST_REDUCERS entry reduces, in words: "a white
+    spell", "a Dwarf creature spell", "another Dragon spell", "a colourless
+    spell with mana value 7 or more"."""
+    spells = entry.get("spells")
+    adjective = ("colourless" if spells in ("colourless", "colourless7")
+                 else spells if spells in SPELL_COST_REDUCER_COLOURS else None)
+    noun = {"creature": "creature spell", "artifact": "artifact spell",
+            "noncreature": "noncreature spell"}.get(spells, "spell")
+    words = " ".join(word for word in (adjective, entry.get("creatureType"), noun) if word)
+    if spells == "colourless7":
+        words += " with mana value 7 or more"
+    if entry.get("other"):
+        return f"another {words}"
+    return f"{'an' if words[0].lower() in 'aeiou' else 'a'} {words}"
 
 
-def spell_cost_reducer_methodology(config: dict | None) -> str:
+def card_names_text(cards: list[str]) -> str:
+    """Card names in a sentence: "A", "A and B", "A, B and C"."""
+    return cards[0] if len(cards) == 1 else ", ".join(cards[:-1]) + " and " + cards[-1]
+
+
+def spell_cost_reducer_methodology(config: dict | None, early=()) -> str:
     """The SPELL_COST_REDUCERS sentence of the goldfish methodology, for a
     deck with an entry only ("" otherwise): the rule, the cards credited
-    (grouped by amount and filter), the cards not modeled and the combo-gate
+    (grouped by amount, spells and source), changelings and Maskwood Nexus,
+    the cards cast with the mana sources, before the commander (``early``:
+    the context's earlyMoved), the cards not modeled and the combo-gate
     floor."""
     if config is None:
         return ""
-    text = (" Spell cost reductions modeled (owner decision 2026-12-01): a reducer on the battlefield takes its "
-            "amount off the generic part of each spell its filter matches, never below zero, wherever the "
-            "goldfish pays for a spell it casts from the hand or the command zone (the commander's cast, the "
-            "X rule's X and the finishers included); reducers stack, coloured pips stay, and abilities and "
-            "free casts are not reduced.")
+    text = (" Spell cost reductions modeled (owner decision 2026-12-01): a reducer on the battlefield (a land "
+            "too) or, where named, in the command zone takes its amount off each spell its filter matches, "
+            "wherever the goldfish pays for a spell it casts from the hand or the command zone (the commander's "
+            "cast, the X rule's X and the finishers included): a generic amount off the generic part, a "
+            "coloured amount off that colour's pips, never below zero; reducers stack; {C} and hybrid pips stay, "
+            "and abilities and free casts are not reduced.")
     groups: dict = {}
     for name, entry in config["reducers"].items():
-        groups.setdefault((entry["amount"], entry["spells"]), []).append(name)
+        amount = entry["amount"]
+        amount_text = (f"{amount} less" if not isinstance(amount, dict) else
+                       "".join(f"{{{colour}}}" * amount.get(colour, 0) for colour in "WUBRG") + " less")
+        suffix = ", from the command zone or the battlefield" if entry.get("commandZone") else ""
+        suffix += ", coloured mana only" if isinstance(amount, dict) else ""
+        groups.setdefault((amount_text, reducer_spell_words(entry), suffix), []).append(name)
     if groups:
         # The amount in brackets: a card name with a comma (Longshot, Rebel
-        # Bowman) would otherwise read as two cards.
+        # Bowman) would otherwise read as two cards; a group of three or more
+        # in which a name has a comma is given card by card.
+        parts = []
+        for key, cards in groups.items():
+            cards = sorted(cards)
+            if len(cards) >= 3 and any("," in card for card in cards):
+                parts += [(key, [card]) for card in cards]
+            else:
+                parts.append((key, cards))
         text += " Credited: " + "; ".join(
-            f"{' and '.join(sorted(cards))} ({amount} less {'each ' if len(cards) > 1 else ''}on "
-            f"{SPELL_COST_REDUCER_WORDS[spells]})"
-            for (amount, spells), cards in sorted(groups.items())) + "."
+            f"{card_names_text(cards)} "
+            f"({amount_text} {'each ' if len(cards) > 1 else ''}on {words}{suffix})"
+            for (amount_text, words, suffix), cards in sorted(parts, key=lambda part: (part[0], part[1]))) + "."
     else:
         text += " No card in this deck is credited."
+    if any("creatureType" in entry for entry in config["reducers"].values()):
+        every = config.get("allCreatureTypes", ())
+        text += (" A changeling is every creature type"
+                 + (f", and while {' and '.join(every)} is on the battlefield every creature spell is too."
+                    if every else "."))
+    if early:
+        cards = sorted(early)
+        one = len(cards) == 1
+        text += (f" Reducers are setup (owner decision 2026-12-02): the credited {'card' if one else 'cards'} "
+                 "the cast order would otherwise put after threats and draw spells ("
+                 + ("; ".join(cards) if len(cards) >= 3 and any("," in card for card in cards)
+                    else card_names_text(cards))
+                 + f") {'is' if one else 'are'} cast with the mana sources, by mana value (after a mana source "
+                 "of the same mana value), before the commander, even on a turn whose mana pays for only one of "
+                 f"the two, except when paying for {'it' if one else 'one'} would spend mana the goldfish holds "
+                 "back for a combo line or a paid activation: then it waits and the commander is cast.")
     if config["notModeled"]:
         text += " Not modeled: " + "; ".join(f"{', '.join(cards)} ({reason})"
                                               for reason, cards in config["notModeled"]) + "."
@@ -9339,7 +9638,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
         )
     if ping_engine is not None:
         section["methodology"] += ping_engine_methodology(ping_engine, context, decklist)
-    section["methodology"] += spell_cost_reducer_methodology(context.get("spellCostReducers"))
+    section["methodology"] += spell_cost_reducer_methodology(context.get("spellCostReducers"),
+                                                             context.get("earlyMoved", ()))
     return section, combo_assembly
 
 

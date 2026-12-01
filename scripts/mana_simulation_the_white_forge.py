@@ -76,15 +76,6 @@ ROCK_DEFS = {
 }
 
 
-# --- Cost reducer definitions ---
-# These reduce artifact costs but don't produce mana directly
-COST_REDUCERS = {
-    "Foundry Inspector": {"cmc": 3, "reduction": 1, "applies_to": "artifact"},
-    "Cloud Key":         {"cmc": 3, "reduction": 1, "applies_to": "artifact"},
-    "Jhoira's Familiar": {"cmc": 4, "reduction": 1, "applies_to": "historic"},
-    "Pearl Medallion":   {"cmc": 2, "reduction": 1, "applies_to": "white"},
-}
-
 # --- Land definitions ---
 
 ARTIFACT_LANDS = {"Ancient Den", "Darksteel Citadel"}

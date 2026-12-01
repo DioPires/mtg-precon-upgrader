@@ -68,20 +68,13 @@ def parse_mana_cost(mana_cost: str) -> dict:
 
 # --- Rock definitions ---
 # Mana-producing rocks in Pyre & Panic. Hazoret's Monument is a cost-reducer
-# for red creatures, not a mana source — modeled below in COST_REDUCERS.
+# for red creatures, not a mana source, and is not modeled here.
 # Ruby Medallion likewise reduces red spell cost by 1, not a mana source.
 
 ROCK_DEFS = {
     "Sol Ring":         {"cmc": 1, "R": 0, "C": 2, "burst": False},
 }
 
-
-# --- Cost reducer definitions ---
-# Reduce cost but don't directly produce mana.
-
-COST_REDUCERS = {
-    "Ruby Medallion":     {"cmc": 2, "reduction": 1, "applies_to": "red"},
-}
 
 
 # --- Land definitions ---

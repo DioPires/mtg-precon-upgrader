@@ -13763,7 +13763,9 @@ class EngineTableCastGuardTests(unittest.TestCase):
     """The engine tables against the decks as they stand (live
     data/commanders/{id}/deck.json and data/card-metadata.json, read through
     each deck's goldfish context): every card a table credits only while it
-    is on the battlefield (SPELL_COST_REDUCERS' reducers included), and every
+    is on the battlefield (SPELL_COST_REDUCERS' reducers and allCreatureTypes
+    cards included; a land, played, and the commander, cast from the command
+    zone, are left out), and every
     KEY_COMBOS or combo-line member that is a
     permanent with no {X}, neither a tutor nor a recursion card, and not a
     line's castFromHand piece (kept in the hand all game: owner decision 27,
@@ -13813,7 +13815,7 @@ class EngineTableCastGuardTests(unittest.TestCase):
                                | set(cfg["damageAdders"]) | cfg["attachedDrawNames"] | cfg["pairedDrawNames"]
                                | set(cfg["spellDrawers"]) | {cfg["drawPingName"]})
         for deck_id, cfg in exporter.SPELL_COST_REDUCERS.items():
-            names[deck_id] |= set(cfg["reducers"])
+            names[deck_id] |= set(cfg["reducers"]) | set(cfg.get("allCreatureTypes", ()))
         return names
 
     def never_cast(self, only: str | None = None) -> dict[str, list[str]]:
@@ -13857,6 +13859,11 @@ class EngineTableCastGuardTests(unittest.TestCase):
                      reducers={"Mana Drain": {"amount": 1, "spells": "noncreature"}})
         with patch.dict(exporter.SPELL_COST_REDUCERS, {"chain-ignition": entry}):
             self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Mana Drain"]})
+        # The same for an allCreatureTypes card (fleet step 1): credited only
+        # while it is on the battlefield.
+        entry = dict(exporter.SPELL_COST_REDUCERS["chain-ignition"], allCreatureTypes=("Swan Song",))
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {"chain-ignition": entry}):
+            self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Swan Song"]})
 
     def test_a_deploy_engines_mjolnir_waits_for_the_free_deploy(self):
         # Mjölnir, Hammer of Thor (Legendary Artifact — Equipment, {3}{R};
@@ -15344,6 +15351,14 @@ REDUCER_CARDS = {
     "Probe Singular Reducer": {"type_line": "Artifact", "mana_cost": "{2}", "cmc": 2.0,
                                "oracle_text": "The first noncreature spell you cast each turn costs {1} less to cast.",
                                "colors": []},
+    # Step 1's wordings: no "you cast" (Urza's Incubator's) and a coloured
+    # amount (Morophon's).
+    "Probe Unowned Wording": {"type_line": "Artifact", "mana_cost": "{3}", "cmc": 3.0,
+                              "oracle_text": "Creature spells of the chosen type cost {2} less to cast.",
+                              "colors": []},
+    "Probe Coloured Wording": {"type_line": "Artifact", "mana_cost": "{3}", "cmc": 3.0,
+                               "oracle_text": "Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast.",
+                               "colors": []},
 }
 REDUCER_METADATA = {**CARDS, **PING_CARDS, **REDUCER_CARDS}
 # SPELL_COST_REDUCERS' shape, patched in under a synthetic deck id.
@@ -15413,10 +15428,10 @@ class SpellCostReducerRuleTests(unittest.TestCase):
         # board, or the reducer only in the hand): {2}{U} again.
         profile = self.PROFILES["Probe 2U"]
         self.assertEqual([exporter.spell_cost_reduction(REDUCERS, profile, board)
-                          for board in (self.GEIST, [], [{"name": "Probe Bear"}])], [1, 0, 0])
+                          for board in (self.GEIST, [], [{"name": "Probe Bear"}])], [{"generic": 1}, {}, {}])
 
     def test_a_deck_with_no_entry_pays_printed_costs(self):
-        self.assertEqual(exporter.spell_cost_reduction(None, self.PROFILES["Probe 2U"], self.BOTH), 0)
+        self.assertEqual(exporter.spell_cost_reduction(None, self.PROFILES["Probe 2U"], self.BOTH), {})
 
     def test_crackle_gets_one_more_x_only_when_the_pool_allows(self):
         # Crackle with Power, {X}{X}{X}{R}{R}. Seven mana (RR and five {C}):
@@ -15427,14 +15442,14 @@ class SpellCostReducerRuleTests(unittest.TestCase):
         found = {}
         for label, pool in (("seven", mana("R", "R", "C", "C", "C", "C", "C")),
                             ("five", mana("R", "R", "C", "C", "C"))):
-            for reduction in (0, 1):
+            for geist, reduction in ((0, {}), (1, {"generic": 1})):
                 result = exporter.max_x_payment(pool, cost, (), reduction)
-                found[(label, reduction)] = None if result is None else result[0]
+                found[(label, geist)] = None if result is None else result[0]
         self.assertEqual(found, {("seven", 0): 1, ("seven", 1): 2, ("five", 0): 1, ("five", 1): 1})
 
     def test_an_unknown_filter_or_key_stops_the_export_named(self):
         cases = {
-            "filter": {"reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "creature"}},
+            "filter": {"reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "enchantment"}},
                        "notModeled": ()},
             "key": {"reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature",
                                                            "colour": "U"}}, "notModeled": ()},
@@ -15443,7 +15458,7 @@ class SpellCostReducerRuleTests(unittest.TestCase):
         }
         for label, config in cases.items():
             with self.subTest(label), self.assertRaises(ValueError) as raised:
-                exporter.check_spell_cost_reducers("synthetic-reducers", config)
+                exporter.check_spell_cost_reducers("synthetic-reducers", config, "Vivi Ornitier")
             self.assertIn("synthetic-reducers", str(raised.exception))
             self.assertIn("Geist of Saint Thalia", str(raised.exception))
 
@@ -15453,7 +15468,7 @@ class SpellCostReducerRuleTests(unittest.TestCase):
         geist, talent = "Geist of Saint Thalia", "Artist's Talent"
         pair = "expected a non-blank reason and a non-empty tuple or list of card names"
         cases = {
-            "a missing key": ({"reducers": {geist: {"amount": 1}}, "notModeled": ()}, geist, "missing ['spells']"),
+            "a missing key": ({"reducers": {geist: {"amount": 1}}, "notModeled": ()}, geist, "missing a filter"),
             "a reducer that is not a mapping": ({"reducers": {geist: 1}, "notModeled": ()}, geist,
                                                 "is not a mapping"),
             "notModeled a bare string": ({"reducers": {}, "notModeled": talent}, talent,
@@ -15469,7 +15484,7 @@ class SpellCostReducerRuleTests(unittest.TestCase):
         for label, (config, named, wrong) in cases.items():
             with self.subTest(label):
                 with self.assertRaises(ValueError) as raised:
-                    exporter.check_spell_cost_reducers("synthetic-reducers", config)
+                    exporter.check_spell_cost_reducers("synthetic-reducers", config, "Vivi Ornitier")
                 self.assertIn("synthetic-reducers", str(raised.exception))
                 self.assertIn(named, str(raised.exception))
                 self.assertIn(wrong, str(raised.exception))
@@ -15648,32 +15663,58 @@ class SpellDrawerScopeTests(unittest.TestCase):
 
 
 class SpellCostReducerTableGuardTests(unittest.TestCase):
-    """SPELL_COST_REDUCERS against each configured deck as it stands (live
-    deck.json and card-metadata.json) and against a fixture deck: a deck card
-    (the commander included) whose front-face text has "spell you cast" or
-    "spells you cast", then, in the same sentence, "cost" or "costs" and a
-    number or X in braces and "less" ("The first noncreature spell you cast
-    each turn costs {1} less") must be credited by the deck's entry or
-    listed under notModeled with a reason. Not read: other wordings
-    (affinity, convoke, improvise, a spell's own reduction, "cost
-    {W}{U}{B}{R}{G} less"). Also reported: a credited or listed card not in
-    the deck, a card both credited and listed, and a blank reason. Every
+    """SPELL_COST_REDUCERS against every deck that has an entry, as it stands
+    (live deck.json and card-metadata.json), and against a fixture deck: a
+    deck card (the commander included) whose front-face text, reminder text
+    included, has "spell" or "spells", then, in the same sentence, "cost" or
+    "costs", one or more mana symbols in braces (a number, X or a colour)
+    and "less" ("The first noncreature spell you cast each turn costs {1}
+    less"; "Creature spells of the chosen type cost {2} less"; "cost
+    {W}{U}{B}{R}{G} less"; "This spell costs {3} less"), or Maskwood Nexus's
+    wording ("are every creature type", then, on the same line, "creature
+    spells"), must be credited by the deck's entry (a reducer, or a card under
+    allCreatureTypes) or listed under notModeled with a reason. Not read:
+    convoke, improvise and delve without such words, free and alternative
+    casts, ability costs. Also reported: a credited (allCreatureTypes too) or
+    listed card not in the deck, a card both credited and listed, a blank
+    reason, and a card listed under a reason that starts "never cast" which
+    the goldfish casts (goldfish_never_casts, through the deck's goldfish
+    context: a swap that changes a role would leave the reason false). Every
     configured deck id has its deck file."""
 
-    TEXT = re.compile(r"\bspells? you cast\b[^.\n]*\bcosts? \{(?:\d+|X)\} less", re.IGNORECASE)
+    TEXT = re.compile(r"\bspells?\b[^.\n]*\bcosts? (?:\{(?:\d+|X|[WUBRG])\})+ less", re.IGNORECASE)
+    EVERY_TYPE = re.compile(r"\bare every creature type\b[^\n]*\bcreature spells\b", re.IGNORECASE)
 
     @classmethod
-    def problems(cls, deck: dict, metadata: dict, config: dict) -> tuple:
+    def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str) -> tuple:
+        """(unread reducers, cards not in the deck, cards credited and listed,
+        blank reasons, "never cast" cards the goldfish casts)."""
         in_deck = {deck["commander"]} | {card["name"] for card in deck["decklist"]}
-        credited = set(config["reducers"])
+        credited = set(config["reducers"]) | set(config.get("allCreatureTypes", ()))
         listed = {name for _, names in config["notModeled"] for name in names}
-        matched = {name for name in in_deck if cls.TEXT.search(metadata[name].get("oracle_text", ""))}
+        matched = {name for name in in_deck
+                   if cls.TEXT.search(metadata[name].get("oracle_text", ""))
+                   or cls.EVERY_TYPE.search(metadata[name].get("oracle_text", ""))}
+        never = {name for reason, names in config["notModeled"] if reason.startswith("never cast")
+                 for name in names} & in_deck
+        cast = []
+        if never:
+            decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+            context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
+                                                      metadata[deck["commander"]]["colors"] or ["C"], deck_id)
+            cast = sorted(name for name in never
+                          if not exporter.goldfish_never_casts(name, context["profiles"][name], context))
         return (sorted(matched - credited - listed), sorted((credited | listed) - in_deck),
-                sorted(credited & listed), [reason for reason, _ in config["notModeled"] if not reason.strip()])
+                sorted(credited & listed), [reason for reason, _ in config["notModeled"] if not reason.strip()],
+                cast)
 
     FIXTURE_DECK = {"commander": "Vivi Ornitier",
-                    "decklist": [{"name": "Geist of Saint Thalia"}, {"name": "Longshot, Rebel Bowman"},
-                                 {"name": "Artist's Talent"}, {"name": "Island", "quantity": 96}]}
+                    "decklist": [{"name": "Geist of Saint Thalia", "primary_role": "engine"},
+                                 {"name": "Longshot, Rebel Bowman", "primary_role": "engine"},
+                                 {"name": "Artist's Talent", "primary_role": "engine"},
+                                 {"name": "Island", "quantity": 96}]}
+    FIXTURE_ID = "synthetic-reducer-guard"
+    GUARD_METADATA = {**REDUCER_METADATA, "Maskwood Nexus": FLEET_METADATA["Maskwood Nexus"]}
 
     def test_every_reducer_of_a_configured_deck_is_credited_or_listed(self):
         root = Path(__file__).resolve().parent.parent
@@ -15682,31 +15723,61 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
             path = root / "data" / "commanders" / deck_id / "deck.json"
             with self.subTest(deck=deck_id):
                 self.assertTrue(path.exists(), f"{deck_id}: no {path}")
-                exporter.check_spell_cost_reducers(deck_id, config)
-                self.assertEqual(self.problems(json.loads(path.read_text()), metadata, config), ([], [], [], []))
-        self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, REDUCERS), ([], [], [], []))
+                deck = json.loads(path.read_text())
+                exporter.check_spell_cost_reducers(deck_id, config, deck["commander"])
+                self.assertEqual(self.problems(deck, metadata, config, deck_id), ([], [], [], [], []))
+        self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID),
+                         ([], [], [], [], []))
 
     def test_the_guard_names_each_kind_of_problem(self):
         geist_only = dict(REDUCERS, reducers={"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"}})
+        with_maskwood = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
+            {"name": "Maskwood Nexus"}])
+        bear = dict(REDUCERS, reducers={**REDUCERS["reducers"], "Probe Bear": {"amount": 1, "spells": "noncreature"}})
         cases = {
-            "an uncredited reducer": (geist_only, (["Longshot, Rebel Bowman"], [], [], [])),
-            "a card not in the deck": (dict(REDUCERS, reducers={**REDUCERS["reducers"], "Probe Bear": {
-                "amount": 1, "spells": "noncreature"}}), ([], ["Probe Bear"], [], [])),
-            "credited and listed": (dict(REDUCERS, notModeled=REDUCERS["notModeled"] + (
-                ("a reason", ("Geist of Saint Thalia",)),)), ([], [], ["Geist of Saint Thalia"], [])),
-            "a blank reason": (dict(REDUCERS, notModeled=(("  ", ("Artist's Talent",)),)), ([], [], [], ["  "])),
+            "an uncredited reducer": (self.FIXTURE_DECK, geist_only, (["Longshot, Rebel Bowman"], [], [], [], [])),
+            "a card not in the deck": (self.FIXTURE_DECK, bear, ([], ["Probe Bear"], [], [], [])),
+            "credited and listed": (self.FIXTURE_DECK, dict(REDUCERS, notModeled=REDUCERS["notModeled"] + (
+                ("a reason", ("Geist of Saint Thalia",)),)), ([], [], ["Geist of Saint Thalia"], [], [])),
+            "a blank reason": (self.FIXTURE_DECK, dict(REDUCERS, notModeled=(("  ", ("Artist's Talent",)),)),
+                               ([], [], [], ["  "], [])),
+            # allCreatureTypes is credited too: a card there must be in the
+            # deck and not also listed.
+            "an allCreatureTypes card not in the deck": (
+                self.FIXTURE_DECK, dict(REDUCERS, allCreatureTypes=("Maskwood Nexus",)),
+                ([], ["Maskwood Nexus"], [], [], [])),
+            "an allCreatureTypes card also listed": (
+                with_maskwood, dict(REDUCERS, allCreatureTypes=("Maskwood Nexus",),
+                                    notModeled=REDUCERS["notModeled"] + (("a reason", ("Maskwood Nexus",)),)),
+                ([], [], ["Maskwood Nexus"], [], [])),
+            # Maskwood Nexus's wording ("Creatures you control are every
+            # creature type. The same is true for creature spells you control
+            # ..."), in the deck, neither credited nor listed.
+            "Maskwood's wording unread": (with_maskwood, REDUCERS, (["Maskwood Nexus"], [], [], [], [])),
+            # Artist's Talent, an enchantment the goldfish casts, listed as
+            # held back as interaction.
+            "a never-cast reason on a card the goldfish casts": (
+                self.FIXTURE_DECK, dict(REDUCERS, notModeled=(("never cast: held back as interaction",
+                                                               ("Artist's Talent",)),)),
+                ([], [], [], [], ["Artist's Talent"])),
         }
-        for label, (config, expected) in cases.items():
+        for label, (deck, config, expected) in cases.items():
             with self.subTest(label):
-                self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, config), expected)
+                self.assertEqual(self.problems(deck, self.GUARD_METADATA, config, self.FIXTURE_ID), expected)
         # A singular wording, words between "cast" and "costs": Probe
         # Singular Reducer ("The first noncreature spell you cast each turn
         # costs {1} less to cast.") in the deck, neither credited nor listed.
         with_probe = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
             {"name": "Probe Singular Reducer"}])
         with self.subTest("a singular wording"):
-            self.assertEqual(self.problems(with_probe, REDUCER_METADATA, REDUCERS),
-                             (["Probe Singular Reducer"], [], [], []))
+            self.assertEqual(self.problems(with_probe, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID),
+                             (["Probe Singular Reducer"], [], [], [], []))
+        # Step 1's wordings: no "you cast", and a coloured amount.
+        with_step1 = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
+            {"name": "Probe Unowned Wording"}, {"name": "Probe Coloured Wording"}])
+        with self.subTest("step 1's wordings"):
+            self.assertEqual(self.problems(with_step1, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID),
+                             (["Probe Coloured Wording", "Probe Unowned Wording"], [], [], [], []))
 
 
 class SpellCostReducerLiveConfigTests(unittest.TestCase):
@@ -15718,17 +15789,59 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
     an additional cost to cast this spell, you may waterbend {6}. (While
     paying a waterbend cost, you can tap your artifacts and creatures to
     help. Each one pays for {1}.)") is listed: the goldfish does not read the
-    optional cost and reads the spell with it unpaid, its draw-two mode."""
+    optional cost and reads the spell with it unpaid, its draw-two mode.
+    Fleet step 1 (2026-12-01): each other deck's entry from its cards' text
+    (the STEP1 literals above, with the comments quoting each card), the
+    chosen types the plan's (Herald's Horn Dwarf, Urza's Incubator Eldrazi,
+    Cloud Key artifact, Morophon Dragon); Maskwood Nexus ("creature spells
+    you control" are every creature type); the cards the later steps build,
+    and those never cast or not readable, listed."""
 
     def test_the_values_are_the_cards(self):
-        self.assertEqual(exporter.SPELL_COST_REDUCERS, {"chain-ignition": {
-            "reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"},
-                         "Longshot, Rebel Bowman": {"amount": 1, "spells": "noncreature"}},
-            "notModeled": (("a Class's level 2 needs the Class levelled, which the goldfish does not do",
-                            ("Artist's Talent",)),
-                           ("its waterbend {6}, an optional additional cost that tapped artifacts and creatures "
-                            "can help pay, changes how the spell is paid and is not read: the spell is read with "
-                            "it unpaid (draw two)", ("Spirit Water Revival",)))}})
+        step2 = "not yet modeled: a cost read off the board or the turn (fleet plan, step 2)"
+        held = "never cast: held back as interaction"
+        expected = {
+            "anvil-chorus": {
+                "reducers": {name: STEP1[name] for name in ("Pearl Medallion", "Herald's Horn")},
+                "allCreatureTypes": ("Maskwood Nexus",),
+                "notModeled": (("not yet modeled: convoke (fleet plan, step 3)", ("Bennie Bracks, Zoologist",)),
+                               (held, ("Clever Concealment",)))},
+            "chain-ignition": {
+                "reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"},
+                             "Longshot, Rebel Bowman": {"amount": 1, "spells": "noncreature"}},
+                "notModeled": (("a Class's level 2 needs the Class levelled, which the goldfish does not do",
+                                ("Artist's Talent",)),
+                               ("its waterbend {6}, an optional additional cost that tapped artifacts and "
+                                "creatures can help pay, changes how the spell is paid and is not read: the spell "
+                                "is read with it unpaid (draw two)", ("Spirit Water Revival",)))},
+            "hidden-legion": {
+                "reducers": {name: STEP1[name] for name in ("Dragonlord's Servant", "The Ur-Dragon",
+                                                            "Morophon, the Boundless")},
+                "allCreatureTypes": ("Maskwood Nexus",),
+                "notModeled": (("not yet modeled: affinity (fleet plan, step 3)", ("Thrumming Hivepool",)),
+                               (held, ("Clever Concealment",)))},
+            "the-white-forge": {
+                "reducers": {name: STEP1[name] for name in ("Foundry Inspector", "Cloud Key")},
+                "notModeled": (("not yet modeled: improvise (fleet plan, step 3)", ("Inspiring Statuary",)),
+                               (held, ("Clever Concealment",)))},
+            "tidal-legion": {
+                "reducers": {"Sapphire Medallion": STEP1["Sapphire Medallion"]},
+                "notModeled": (("not yet modeled: convoke (fleet plan, step 3)",
+                                ("Harmonized Crescendo", "Transcendent Message")),
+                               (held, ("Brush Off",)))},
+            "titan-convergence": {
+                "reducers": {name: STEP1[name] for name in ("Foundry Inspector", "Ugin, the Ineffable", "Eye of Ugin",
+                                                            "It That Heralds the End", "Urza's Incubator")},
+                "notModeled": ((step2, ("Metalwork Colossus", "Darksteel Monolith")),
+                               (held, ("Not of This World",)),
+                               ("never cast: kept in the hand for the combo check", ("Conduit of Ruin",)),
+                               ("its reduction counts the card types in the graveyard, which the goldfish does not "
+                                "track", ("Emrakul, the Promised End",)))},
+            "zada-hedron-grinder": {
+                "reducers": {"Ruby Medallion": STEP1["Ruby Medallion"]},
+                "notModeled": ((held, ("Bolt Bend",)),)},
+        }
+        self.assertEqual(exporter.SPELL_COST_REDUCERS, expected)
 
 
 class SpellCostReducerMethodologyTests(unittest.TestCase):
@@ -15758,7 +15871,9 @@ class SpellCostReducerMethodologyTests(unittest.TestCase):
     def test_the_floors_name_the_reductions_only_with_an_entry(self):
         # Crackle with Power makes the X paragraph; the mana paragraph always
         # comes. With an entry both floors say the reductions are credited
-        # (the sentence above); without one, the fleet's wording stays.
+        # (the sentence above), the commander's cost and a reduction from the
+        # command zone (The Ur-Dragon's eminence) included; without one, the
+        # fleet's wording stays.
         decklist = ["Crackle with Power", "Geist of Saint Thalia"] + ["Command Tower"] * 97
         texts = {}
         for deck_id, config in (("synthetic-reducers", REDUCERS), ("synthetic-other", None)):
@@ -15771,7 +15886,7 @@ class SpellCostReducerMethodologyTests(unittest.TestCase):
             texts[deck_id] = goldfish["methodology"]
         sentences = ("Floors: convoke and improvise are not modeled, and cost reducers only as the spell cost "
                      "reductions below credit them.",
-                     "; cost reducers (except the spell cost reductions below) and commander cost reductions;",
+                     "; cost reducers and commander cost reductions, except the spell cost reductions below;",
                      " Spell cost reductions modeled (owner decision 2026-12-01):",
                      "Floors: convoke, improvise and cost reducers are not modeled.",
                      "; cost reducers and commander cost reductions;")
@@ -15867,3 +15982,537 @@ class SpellCostReducerXAndFinisherTests(unittest.TestCase):
             found.append((casts[2], casts[3], casts[4].index("Chandra's Ignition")))
         self.assertEqual(found, [(["Geist of Saint Thalia"], ["Vivi Ornitier"], 19),
                                  (["Geist of Saint Thalia"], ["Vivi Ornitier"], 25)])
+
+
+# Fleet spell cost reducers, step 1 (owner decisions of 2026-12-01): the
+# always-on reducers. Real cards from data/card-metadata.json; the Probe
+# cards are made up, each with the one property a case needs.
+FLEET_PROBES = {
+    "Probe White 1W": {"type_line": "Sorcery", "mana_cost": "{1}{W}", "cmc": 2.0, "oracle_text": "",
+                       "colors": ["W"]},
+    "Probe Blue 2U": {"type_line": "Sorcery", "mana_cost": "{2}{U}", "cmc": 3.0, "oracle_text": "",
+                      "colors": ["U"]},
+    "Probe Red 2R": {"type_line": "Sorcery", "mana_cost": "{2}{R}", "cmc": 3.0, "oracle_text": "",
+                     "colors": ["R"]},
+    "Probe Artifact 3": {"type_line": "Artifact", "mana_cost": "{3}", "cmc": 3.0, "oracle_text": "", "colors": []},
+    "Probe Golem 4": {"type_line": "Artifact Creature — Golem", "mana_cost": "{4}", "cmc": 4.0, "oracle_text": "",
+                      "colors": [], "power": "3"},
+    "Probe Dwarf 2W": {"type_line": "Creature — Dwarf Warrior", "mana_cost": "{2}{W}", "cmc": 3.0,
+                       "oracle_text": "", "colors": ["W"], "power": "2"},
+    "Probe Elf 2W": {"type_line": "Creature — Elf", "mana_cost": "{2}{W}", "cmc": 3.0, "oracle_text": "",
+                     "colors": ["W"], "power": "2"},
+    "Probe Changeling 2W": {"type_line": "Creature — Shapeshifter", "mana_cost": "{2}{W}", "cmc": 3.0,
+                            "oracle_text": "Changeling (This card is every creature type.)", "colors": ["W"],
+                            "power": "2"},
+    "Probe Kindred Dwarf 1W": {"type_line": "Kindred Sorcery — Dwarf", "mana_cost": "{1}{W}", "cmc": 2.0,
+                               "oracle_text": "", "colors": ["W"]},
+    "Probe Dragon 3RR": {"type_line": "Creature — Dragon", "mana_cost": "{3}{R}{R}", "cmc": 5.0, "oracle_text": "",
+                         "colors": ["R"], "power": "4"},
+    "Probe Kindred Dragon 2R": {"type_line": "Kindred Instant — Dragon", "mana_cost": "{2}{R}", "cmc": 3.0,
+                                "oracle_text": "", "colors": ["R"]},
+    "Probe Hybrid Dragon": {"type_line": "Creature — Dragon", "mana_cost": "{2}{G/W}", "cmc": 3.0,
+                            "oracle_text": "", "colors": ["G", "W"], "power": "2"},
+    "Probe Eldrazi 6C": {"type_line": "Creature — Eldrazi", "mana_cost": "{6}{C}", "cmc": 7.0, "oracle_text": "",
+                         "colors": [], "power": "6"},
+    "Probe Eldrazi 4": {"type_line": "Creature — Eldrazi", "mana_cost": "{4}", "cmc": 4.0, "oracle_text": "",
+                        "colors": [], "power": "3"},
+    "Probe Kindred Eldrazi 3C": {"type_line": "Kindred Instant — Eldrazi", "mana_cost": "{3}{C}", "cmc": 4.0,
+                                 "oracle_text": "", "colors": []},
+    "Probe Colourless 5": {"type_line": "Artifact", "mana_cost": "{5}", "cmc": 5.0, "oracle_text": "",
+                           "colors": []},
+    "Probe CC": {"type_line": "Artifact", "mana_cost": "{C}{C}", "cmc": 2.0, "oracle_text": "", "colors": []},
+    "Probe Dwarf Commander": {"type_line": "Legendary Creature — Dwarf", "mana_cost": "{2}{W}", "cmc": 3.0,
+                              "oracle_text": "", "colors": ["W"], "power": "3"},
+    "Probe Dragon Commander": {"type_line": "Legendary Creature — Dragon", "mana_cost": "{3}{R}", "cmc": 4.0,
+                               "oracle_text": "Flying", "colors": ["R"], "power": "4"},
+}
+FLEET_REAL = ("Pearl Medallion", "Sapphire Medallion", "Ruby Medallion", "Foundry Inspector", "Cloud Key",
+              "Herald's Horn", "Urza's Incubator", "Dragonlord's Servant", "The Ur-Dragon", "Morophon, the Boundless",
+              "Ugin, the Ineffable", "Eye of Ugin", "It That Heralds the End", "Maskwood Nexus", "Arcane Signet",
+              "Worn Powerstone")
+FLEET_REDUCER_METADATA = {**CARDS, **{name: FLEET_METADATA[name] for name in FLEET_REAL}, **FLEET_PROBES}
+# Each entry written from its card's text (the chosen types are the plan's).
+STEP1 = {
+    # "White spells you cast cost {1} less to cast."
+    "Pearl Medallion": {"amount": 1, "spells": "white"},
+    # "Blue spells you cast cost {1} less to cast."
+    "Sapphire Medallion": {"amount": 1, "spells": "blue"},
+    # "Red spells you cast cost {1} less to cast."
+    "Ruby Medallion": {"amount": 1, "spells": "red"},
+    # "Artifact spells you cast cost {1} less to cast."
+    "Foundry Inspector": {"amount": 1, "spells": "artifact"},
+    # "Spells you cast of the chosen type cost {1} less to cast." (artifact)
+    "Cloud Key": {"amount": 1, "spells": "artifact"},
+    # "Creature spells you cast of the chosen type cost {1} less to cast." (Dwarf)
+    "Herald's Horn": {"amount": 1, "spells": "creature", "creatureType": "Dwarf"},
+    # "Creature spells of the chosen type cost {2} less to cast." (Eldrazi)
+    "Urza's Incubator": {"amount": 2, "spells": "creature", "creatureType": "Eldrazi"},
+    # "Dragon spells you cast cost {1} less to cast."
+    "Dragonlord's Servant": {"amount": 1, "creatureType": "Dragon"},
+    # "As long as The Ur-Dragon is in the command zone or on the battlefield,
+    # other Dragon spells you cast cost {1} less to cast."
+    "The Ur-Dragon": {"amount": 1, "creatureType": "Dragon", "commandZone": True, "other": True},
+    # "Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast.
+    # This effect reduces only the amount of colored mana you pay." (Dragon)
+    "Morophon, the Boundless": {"amount": {"W": 1, "U": 1, "B": 1, "R": 1, "G": 1}, "creatureType": "Dragon"},
+    # "Colorless spells you cast cost {2} less to cast."
+    "Ugin, the Ineffable": {"amount": 2, "spells": "colourless"},
+    # "Colorless Eldrazi spells you cast cost {2} less to cast."
+    "Eye of Ugin": {"amount": 2, "spells": "colourless", "creatureType": "Eldrazi"},
+    # "Colorless spells you cast with mana value 7 or greater cost {1} less to cast."
+    "It That Heralds the End": {"amount": 1, "spells": "colourless7"},
+}
+
+
+def fleet_context(names, reducers, commander="Probe Dragon Commander", every_type=(), deck_id="synthetic-fleet"):
+    config = {"reducers": {name: STEP1[name] for name in reducers}, "notModeled": ()}
+    if every_type:
+        config["allCreatureTypes"] = tuple(every_type)
+    decklist = list(names) + ["Command Tower"] * (99 - len(names))
+    with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}):
+        context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA, commander,
+                                                  ["W", "U", "B", "R", "G"], deck_id)
+    return context, config
+
+
+def cost_text(cost):
+    """A cost as its symbols: generic first, then W U B R G C, then hybrid."""
+    parts = [f"{{{cost['generic']}}}"] if cost["generic"] else []
+    parts += [f"{{{colour}}}" * cost[colour] for colour in "WUBRGC"]
+    parts += ["{" + "/".join(sorted(h, key="WUBRG".index)) + "}" for h in cost.get("hybrid", ())]
+    return "".join(parts) or "{0}"
+
+
+class FleetReducerStep1RuleTests(unittest.TestCase):
+    """Step 1's reducers, each card's case worked by hand from its text: the
+    cost paid with the named reducers out (on the battlefield, Eye of Ugin
+    played as a land, or The Ur-Dragon in the command zone). The board is the
+    one the goldfish loop builds: a land enters through
+    put_land_onto_battlefield, which records it among the permanents and
+    among the lands."""
+
+    ALL = tuple(FLEET_PROBES) + FLEET_REAL
+
+    def paid(self, spell, reducers, board=(), lands=(), every_type=(), commander="Probe Dragon Commander"):
+        context, config = fleet_context(self.ALL, reducers, commander, every_type)
+        profile = context["profiles"][spell]
+        permanents = [{"name": name} for name in board]
+        battlefield_lands: list = []
+        for land in lands:
+            exporter.put_land_onto_battlefield(land, 1, False, permanents, battlefield_lands, context["profiles"],
+                                               ["C"])
+        reduction = exporter.spell_cost_reduction(config, profile, permanents, commander_name=commander)
+        return cost_text(exporter.reduced_cost(profile["manaCost"], reduction))
+
+    def test_the_medallions_take_one_off_a_spell_of_their_colour(self):
+        cases = {
+            "Pearl, white {1}{W}": ("Probe White 1W", ["Pearl Medallion"], ["Pearl Medallion"], "{W}"),
+            "Pearl, blue {2}{U}": ("Probe Blue 2U", ["Pearl Medallion"], ["Pearl Medallion"], "{2}{U}"),
+            "Sapphire, blue {2}{U}": ("Probe Blue 2U", ["Sapphire Medallion"], ["Sapphire Medallion"], "{1}{U}"),
+            "Ruby, red {2}{R}": ("Probe Red 2R", ["Ruby Medallion"], ["Ruby Medallion"], "{1}{R}"),
+            "Ruby, white {1}{W}": ("Probe White 1W", ["Ruby Medallion"], ["Ruby Medallion"], "{1}{W}"),
+            # Two copies take 2, but the {W} pip stays: {W}.
+            "Pearl, two copies on {1}{W}": ("Probe White 1W", ["Pearl Medallion"], ["Pearl Medallion"] * 2, "{W}"),
+            # Two copies take both generic mana of {2}{U}: {U}.
+            "Sapphire, two copies on {2}{U}": ("Probe Blue 2U", ["Sapphire Medallion"], ["Sapphire Medallion"] * 2,
+                                               "{U}"),
+        }
+        for label, (spell, reducers, board, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(spell, reducers, board), expected)
+
+    def test_artifact_reducers(self):
+        cases = {
+            "Foundry Inspector, artifact {3}": ("Probe Artifact 3", "Foundry Inspector", "{2}"),
+            "Foundry Inspector, artifact creature {4}": ("Probe Golem 4", "Foundry Inspector", "{3}"),
+            "Foundry Inspector, creature {2}{W}": ("Probe Dwarf 2W", "Foundry Inspector", "{2}{W}"),
+            "Cloud Key (artifact chosen), artifact {3}": ("Probe Artifact 3", "Cloud Key", "{2}"),
+            "Cloud Key, sorcery {1}{W}": ("Probe White 1W", "Cloud Key", "{1}{W}"),
+        }
+        for label, (spell, reducer, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(spell, [reducer], [reducer]), expected)
+
+    def test_creature_spells_of_the_chosen_type(self):
+        # Herald's Horn (Dwarf) and Urza's Incubator (Eldrazi) reduce creature
+        # spells of the type only: a kindred spell of the type is not one; a
+        # changeling is every creature type; with Maskwood Nexus out every
+        # creature spell is every creature type.
+        horn, incubator = ["Herald's Horn"], ["Urza's Incubator"]
+        mask = ["Maskwood Nexus"]
+        cases = {
+            "Horn, Dwarf creature": (("Probe Dwarf 2W", horn, horn), "{1}{W}"),
+            "Horn, changeling creature": (("Probe Changeling 2W", horn, horn), "{1}{W}"),
+            "Horn, kindred Dwarf sorcery": (("Probe Kindred Dwarf 1W", horn, horn), "{1}{W}"),
+            "Horn, Elf creature": (("Probe Elf 2W", horn, horn), "{2}{W}"),
+            "Horn and Maskwood, Elf creature": (("Probe Elf 2W", horn, horn + mask, (), mask), "{1}{W}"),
+            "Horn and Maskwood, kindred Dwarf sorcery": (("Probe Kindred Dwarf 1W", horn, horn + mask, (), mask),
+                                                         "{1}{W}"),
+            "Maskwood listed but not out, Elf creature": (("Probe Elf 2W", horn, horn, (), mask), "{2}{W}"),
+            "Incubator, Eldrazi creature {6}{C}": (("Probe Eldrazi 6C", incubator, incubator), "{4}{C}"),
+            "Incubator, kindred Eldrazi instant": (("Probe Kindred Eldrazi 3C", incubator, incubator), "{3}{C}"),
+            "Incubator, changeling creature {2}{W}": (("Probe Changeling 2W", incubator, incubator), "{W}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+    def test_spells_of_a_type(self):
+        # Dragonlord's Servant ("Dragon spells"): any spell with the type, a
+        # kindred one too; a changeling; Maskwood Nexus's creature spells.
+        servant, mask = ["Dragonlord's Servant"], ["Maskwood Nexus"]
+        cases = {
+            "Dragon creature {3}{R}{R}": (("Probe Dragon 3RR", servant, servant), "{2}{R}{R}"),
+            "kindred Dragon instant {2}{R}": (("Probe Kindred Dragon 2R", servant, servant), "{1}{R}"),
+            "changeling {2}{W}": (("Probe Changeling 2W", servant, servant), "{1}{W}"),
+            "Elf {2}{W}": (("Probe Elf 2W", servant, servant), "{2}{W}"),
+            "Elf with Maskwood": (("Probe Elf 2W", servant, servant + mask, (), mask), "{1}{W}"),
+            "sorcery with Maskwood": (("Probe Red 2R", servant, servant + mask, (), mask), "{2}{R}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+    def test_the_ur_dragon_counts_from_the_command_zone_and_not_on_itself(self):
+        ur = ["The Ur-Dragon"]
+        cases = {
+            # In the command zone (not on the battlefield): another Dragon 1 less.
+            "command zone, Dragon {3}{R}{R}": (("Probe Dragon 3RR", ur, ()), "{2}{R}{R}"),
+            # On the battlefield it counts once, not twice.
+            "battlefield, Dragon {3}{R}{R}": (("Probe Dragon 3RR", ur, ur), "{2}{R}{R}"),
+            # "other": not itself.
+            "itself": (("The Ur-Dragon", ur, ()), "{4}{W}{U}{B}{R}{G}"),
+            "Elf {2}{W}": (("Probe Elf 2W", ur, ()), "{2}{W}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args, commander="The Ur-Dragon"), expected)
+
+    def test_morophon_takes_coloured_mana_only_and_never_a_hybrid_pip(self):
+        mor, servant = ["Morophon, the Boundless"], ["Dragonlord's Servant"]
+        cases = {
+            # One of each colour: one {R} of the two comes off.
+            "Dragon {3}{R}{R}": (("Probe Dragon 3RR", mor, mor), "{3}{R}"),
+            # cost_text writes a hybrid pip's colours in WUBRG order.
+            "hybrid Dragon {2}{G/W}": (("Probe Hybrid Dragon", mor, mor), "{2}{W/G}"),
+            "The Ur-Dragon": (("The Ur-Dragon", mor, mor), "{4}"),
+            "The Ur-Dragon with Dragonlord's Servant": (("The Ur-Dragon", mor + servant, mor + servant), "{3}"),
+            "Elf {2}{W}": (("Probe Elf 2W", mor, mor), "{2}{W}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args, commander="The Ur-Dragon"), expected)
+
+    def test_a_hybrid_pip_stays_whole_under_morophon(self):
+        # {2}{G/W} with Morophon out: nothing comes off; the cost still holds
+        # one hybrid pip and totals 3, and a pool of {C}{C} and one {G} pays it.
+        context, config = fleet_context(self.ALL, ["Morophon, the Boundless"], "The Ur-Dragon")
+        profile = context["profiles"]["Probe Hybrid Dragon"]
+        cost = exporter.reduced_cost(profile["manaCost"], exporter.spell_cost_reduction(
+            config, profile, [{"name": "Morophon, the Boundless"}], commander_name="The Ur-Dragon"))
+        self.assertEqual(({k: cost[k] for k in ("generic", "W", "U", "B", "R", "G", "total")},
+                          len(cost.get("hybrid", ())), mana("C", "C", "G").can_cast(cost), mana("C", "C").can_cast(cost)),
+                         ({"generic": 2, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "total": 3}, 1, True, False))
+
+    def test_colourless_reducers(self):
+        ugin, eye, it, inc = ("Ugin, the Ineffable", "Eye of Ugin", "It That Heralds the End", "Urza's Incubator")
+        cases = {
+            "Ugin, colourless {5}": (("Probe Colourless 5", [ugin], [ugin]), "{3}"),
+            "Ugin, {C}{C}": (("Probe CC", [ugin], [ugin]), "{C}{C}"),
+            "Ugin, white {1}{W}": (("Probe White 1W", [ugin], [ugin]), "{1}{W}"),
+            # Eye of Ugin is a land, played: it counts once.
+            "Eye, Eldrazi {6}{C}": (("Probe Eldrazi 6C", [eye], (), [eye]), "{4}{C}"),
+            "Eye, kindred Eldrazi {3}{C}": (("Probe Kindred Eldrazi 3C", [eye], (), [eye]), "{1}{C}"),
+            "Eye, colourless artifact {5}": (("Probe Colourless 5", [eye], (), [eye]), "{5}"),
+            "It That Heralds, mana value 7": (("Probe Eldrazi 6C", [it], [it]), "{5}{C}"),
+            "It That Heralds, mana value 4": (("Probe Eldrazi 4", [it], [it]), "{4}"),
+            # Ugin 2, Eye 2, It That Heralds 1 and Urza's Incubator 2 stack:
+            # {6}{C} less 7 generic, never below zero.
+            "stacked on {6}{C}": (("Probe Eldrazi 6C", [ugin, eye, it, inc], [ugin, it, inc], [eye]), "{C}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+
+class FleetReducerStep1CastTests(unittest.TestCase):
+    """Step 1 through the goldfish loop and its cast order."""
+
+    DECK_ID = "synthetic-fleet"
+
+    def _commander_turn(self, reducers):
+        # Commander Probe Dragon Commander ({3}{R}, a Dragon). Hand: Mountains
+        # (one played a turn) and Dragonlord's Servant ({1}{R}); the library
+        # Mountains. T2 Servant. With its entry the commander costs {2}{R} on
+        # T3 (three Mountains): cast T3. Without, {3}{R}: cast T4.
+        hand = ["Mountain"] * 6 + ["Dragonlord's Servant"]
+        library = ["Mountain"] * 40
+        decklist = hand + library
+        config = {"reducers": {name: STEP1[name] for name in reducers}, "notModeled": ()}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
+                                                      "Probe Dragon Commander", ["R"], self.DECK_ID)
+        casts = defaultdict(list)
+        original_resolve = exporter.resolve_cast_effects
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return next(turn for turn, names in sorted(casts.items()) if "Probe Dragon Commander" in names)
+
+    def test_the_commander_is_cast_at_the_reduced_cost(self):
+        self.assertEqual((self._commander_turn(["Dragonlord's Servant"]), self._commander_turn([])), (3, 4))
+
+    def test_eye_of_ugin_played_as_a_land_takes_two_off_an_eldrazi_once(self):
+        # Regression (step 1 review, A): a land enters through
+        # put_land_onto_battlefield, recorded among the permanents and among
+        # the lands; Eye of Ugin ("Colorless Eldrazi spells you cast cost {2}
+        # less to cast.") still counts once. Hand: Eye of Ugin (no mana
+        # ability), two Wastes and Probe Eldrazi 4 ({4}); every other card a
+        # Probe Colourless 5 ({5}, not an Eldrazi), so the two Wastes are all
+        # the mana there is, both out from T3 with Eye. The Eldrazi costs {4}
+        # less 2: {2}, paid on T3 (never {0}, which a second count of Eye
+        # would make, payable as soon as Eye is out).
+        hand = ["Eye of Ugin", "Wastes", "Wastes", "Probe Eldrazi 4"] + ["Probe Colourless 5"] * 3
+        library = ["Probe Colourless 5"] * 40
+        decklist = hand + library
+        config = {"reducers": {"Eye of Ugin": STEP1["Eye of Ugin"]}, "notModeled": ()}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
+                                                      "Probe Dragon Commander", ["R"], self.DECK_ID)
+        paid = []
+        spends = []
+        original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
+
+        def recording_spend(pool, cost, *args, **kwargs):
+            spends.append(cost)
+            return original_spend(pool, cost, *args, **kwargs)
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            if name == "Probe Eldrazi 4":
+                paid.append((turn, cost_text(spends[-1])))
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "spend_mana", recording_spend), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        self.assertEqual(paid, [(3, "{2}")])
+
+    def _opening(self, hand, library, commander, colours, config):
+        """The casts of a fixed opening, per turn, each with the cost paid
+        (``config`` None: the deck has no entry)."""
+        decklist = hand + library
+        metadata = {**FLEET_REDUCER_METADATA, "Probe Huge": REDUCER_METADATA["Probe Huge"]}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config} if config else {}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, metadata, commander, colours,
+                                                      self.DECK_ID)
+        casts = defaultdict(list)
+        spends = []
+        original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
+
+        def recording_spend(pool, cost, *args, **kwargs):
+            spends.append(cost)
+            return original_spend(pool, cost, *args, **kwargs)
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append((name, cost_text(spends[-1]) if spends else None))
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "spend_mana", recording_spend), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return dict(casts)
+
+    # Owner decision of 2026-12-02 (decision 7 as written): a reducer is
+    # setup. A credited card the cast order would put after threats and draw
+    # spells is cast with the mana rocks, before the commander, also on a turn
+    # whose mana pays for only one of the two.
+
+    def test_a_credited_card_goes_first_when_the_mana_pays_for_one(self):
+        # Fixed opening: Plains only (one played a turn) and Herald's Horn
+        # ({3}; Dwarf chosen, credited). Commander Probe Dwarf Commander
+        # ({2}{W}). On T3 both are payable from three Plains and only one is
+        # affordable: the Horn is cast T3; T4 the commander, a Dwarf, costs
+        # {1}{W} with the Horn out.
+        hand = ["Plains"] * 6 + ["Herald's Horn"]
+        library = ["Plains"] * 40
+        config = {"reducers": {"Herald's Horn": STEP1["Herald's Horn"]}, "notModeled": ()}
+        casts = self._opening(hand, library, "Probe Dwarf Commander", ["W"], config)
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 4},
+                         {3: [("Herald's Horn", "{3}")], 4: [("Probe Dwarf Commander", "{1}{W}")]})
+
+    def test_a_credited_card_then_the_commander_at_the_reduced_cost_in_one_turn(self):
+        # Commander Probe Dragon Commander ({3}{R}, a Dragon); Dragonlord's
+        # Servant ({1}{R}; "Dragon spells you cast cost {1} less to cast.") in
+        # the hand. T1-T3 Wastes, T4 Xander's Lounge (enters tapped; the first
+        # red source), T5 a Mountain; every other card a Probe Huge ({20}).
+        # Nothing red is payable before T5. T5 has five mana, two of it red:
+        # the Servant first ({1}{R}), then the commander at {2}{R}; the
+        # commander first ({3}{R}) would leave one mana, not the Servant's two.
+        hand = ["Wastes"] * 3 + ["Dragonlord's Servant"] + ["Probe Huge"] * 3
+        library = ["Probe Huge"] * 30 + ["Mountain", "Xander's Lounge"] + ["Probe Huge"] * 3
+        config = {"reducers": {"Dragonlord's Servant": STEP1["Dragonlord's Servant"]}, "notModeled": ()}
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], config)
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {5: [("Dragonlord's Servant", "{1}{R}"), ("Probe Dragon Commander", "{2}{R}")]})
+
+    def test_a_credited_card_is_cast_before_the_commander_and_a_threat(self):
+        # Pearl Medallion ({2}, an artifact with no mana ability) credited:
+        # with the mana sources, by mana value: after Sol Ring ({1}), after
+        # Arcane Signet (a mana source of the same mana value, 2), before
+        # Worn Powerstone ({3}); then the commander, then Foundry Inspector
+        # (a threat, which keeps its own place even when credited).
+        # Uncredited, Pearl comes after the threat.
+        names = ["Pearl Medallion", "Foundry Inspector", "Sol Ring", "Arcane Signet", "Worn Powerstone"]
+        orders, tiers = [], []
+        for credited in (["Pearl Medallion", "Foundry Inspector"], []):
+            context, _ = fleet_context(names, credited)
+            cards = names + [context["commanderName"]]
+            key = (lambda ctx: lambda name: exporter.proactive_cast_priority(
+                name, ctx["profiles"][name], ctx["commanderName"], False, ctx["lineMembers"], ctx["earlyCasts"]))(
+                context)
+            orders.append(sorted(cards, key=key))
+            tiers.append(key("Foundry Inspector")[0])
+        self.assertEqual((orders, tiers), ([
+            ["Sol Ring", "Arcane Signet", "Pearl Medallion", "Worn Powerstone", "Probe Dragon Commander",
+             "Foundry Inspector"],
+            ["Sol Ring", "Arcane Signet", "Worn Powerstone", "Probe Dragon Commander", "Foundry Inspector",
+             "Pearl Medallion"]], [3, 3]))
+
+    def test_a_deck_with_no_entry_is_unchanged(self):
+        # The first opening with no SPELL_COST_REDUCERS entry for the deck:
+        # nothing is credited or moved; the commander is cast T3 at {2}{W}
+        # and the Horn T4 at {3}, and the order puts the commander before the
+        # Horn.
+        hand = ["Plains"] * 6 + ["Herald's Horn"]
+        library = ["Plains"] * 40
+        casts = self._opening(hand, library, "Probe Dwarf Commander", ["W"], None)
+        decklist = ["Herald's Horn"] + ["Plains"] * 98
+        context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
+                                                  "Probe Dwarf Commander", ["W"], self.DECK_ID)
+        order = sorted(["Herald's Horn", "Probe Dwarf Commander"], key=lambda name: exporter.proactive_cast_priority(
+            name, context["profiles"][name], "Probe Dwarf Commander", False, context["lineMembers"],
+            context["earlyCasts"]))
+        self.assertEqual(({turn: names for turn, names in casts.items() if turn <= 4}, context["earlyCasts"], order),
+                         ({3: [("Probe Dwarf Commander", "{2}{W}")], 4: [("Herald's Horn", "{3}")]}, frozenset(),
+                          ["Probe Dwarf Commander", "Herald's Horn"]))
+
+
+class FleetReducerStep1CheckTests(unittest.TestCase):
+    """check_spell_cost_reducers on step 1's entry shapes: each refusal names
+    the deck and the card or the key."""
+
+    def test_each_malformed_step1_entry_stops_the_export_named(self):
+        # The deck's commander is The Ur-Dragon. A malformed value is named
+        # in a ValueError, never a TypeError (an unhashable value too).
+        servant, ur = "Dragonlord's Servant", "The Ur-Dragon"
+        cases = {
+            "an unknown creature type": ({"reducers": {servant: {"amount": 1, "creatureType": "Dragonn"}},
+                                          "notModeled": ()}, servant, "creatureType"),
+            "neither a filter nor a type": ({"reducers": {servant: {"amount": 1}}, "notModeled": ()}, servant,
+                                            "filter"),
+            "a zones key (the command zone is a flag)": (
+                {"reducers": {servant: {"amount": 1, "creatureType": "Dragon", "zones": ("graveyard",)}},
+                 "notModeled": ()}, servant, "zones"),
+            "commandZone on a card that is not the commander": (
+                {"reducers": {servant: {"amount": 1, "creatureType": "Dragon", "commandZone": True}},
+                 "notModeled": ()}, servant, "commander"),
+            "commandZone not True": ({"reducers": {ur: {"amount": 1, "creatureType": "Dragon", "commandZone": "yes"}},
+                                      "notModeled": ()}, ur, "commandZone"),
+            "commandZone unhashable": (
+                {"reducers": {ur: {"amount": 1, "creatureType": "Dragon", "commandZone": ["battlefield"]}},
+                 "notModeled": ()}, ur, "commandZone"),
+            "a filter unhashable": ({"reducers": {servant: {"amount": 1, "spells": ["noncreature"]}},
+                                     "notModeled": ()}, servant, "filter"),
+            "a creature type unhashable": ({"reducers": {servant: {"amount": 1, "creatureType": ["Dragon"]}},
+                                            "notModeled": ()}, servant, "creatureType"),
+            "a config that is not a mapping": ([("reducers", {}), ("notModeled", ())], "SPELL_COST_REDUCERS",
+                                               "mapping"),
+            "a colourless amount": ({"reducers": {servant: {"amount": {"C": 1}, "creatureType": "Dragon"}},
+                                     "notModeled": ()}, servant, "amount"),
+            "other not a bool": ({"reducers": {servant: {"amount": 1, "creatureType": "Dragon", "other": 1}},
+                                  "notModeled": ()}, servant, "other"),
+            "reducers not a mapping": ({"reducers": [servant], "notModeled": ()}, "reducers", "mapping"),
+            "allCreatureTypes a bare string": ({"reducers": {}, "notModeled": (),
+                                                "allCreatureTypes": "Maskwood Nexus"}, "allCreatureTypes",
+                                               "Maskwood Nexus"),
+        }
+        for label, (config, named, wrong) in cases.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError) as raised:
+                    exporter.check_spell_cost_reducers("synthetic-fleet", config, ur)
+                self.assertIn("synthetic-fleet", str(raised.exception))
+                self.assertIn(named, str(raised.exception))
+                self.assertIn(wrong, str(raised.exception))
+
+    def test_spell_drawers_not_a_mapping_names_the_deck(self):
+        config = dict(PING_ENGINE, spellDrawers=["Archmage Emeritus"])
+        with self.assertRaises(ValueError) as raised:
+            exporter.check_ping_spell_drawers("synthetic-ping", config)
+        self.assertIn("synthetic-ping", str(raised.exception))
+
+
+class FleetReducerStep1MethodologyTests(unittest.TestCase):
+    """The reducers' sentence for step 1's entries."""
+
+    def test_the_sentence_names_each_filter_and_source(self):
+        config = {"reducers": {name: STEP1[name] for name in (
+            "Pearl Medallion", "Herald's Horn", "The Ur-Dragon", "Morophon, the Boundless", "Eye of Ugin",
+            "It That Heralds the End", "Ugin, the Ineffable")}, "notModeled": (),
+            "allCreatureTypes": ("Maskwood Nexus",)}
+        text = exporter.spell_cost_reducer_methodology(config, early=("Pearl Medallion", "Herald's Horn"))
+        expected = (
+            "Pearl Medallion (1 less on a white spell)",
+            "Herald's Horn (1 less on a Dwarf creature spell)",
+            "The Ur-Dragon (1 less on another Dragon spell, from the command zone or the battlefield)",
+            "Morophon, the Boundless ({W}{U}{B}{R}{G} less on a Dragon spell, coloured mana only)",
+            "Eye of Ugin (2 less on a colourless Eldrazi spell)",
+            "It That Heralds the End (1 less on a colourless spell with mana value 7 or more)",
+            "Ugin, the Ineffable (2 less on a colourless spell)",
+            "A changeling is every creature type, and while Maskwood Nexus is on the battlefield every creature "
+            "spell is too.",
+            "Reducers are setup (owner decision 2026-12-02): the credited cards the cast order would otherwise "
+            "put after threats and draw spells (Herald's Horn and Pearl Medallion) are cast with the mana "
+            "sources, by mana value (after a mana source of the same mana value), before the commander, even on "
+            "a turn whose mana pays for only one of the two, except when paying for one would spend mana the "
+            "goldfish holds back for a combo line or a paid activation: then it waits and the commander is cast.",
+            # A land counts once, from the battlefield.
+            "a reducer on the battlefield (a land too) or, where named, in the command zone takes its amount off",
+        )
+        self.assertEqual([fragment for fragment in expected if fragment not in text], [])
+
+    def test_the_cast_order_sentence_joins_names_as_the_credited_list(self):
+        # One card alone (in the singular); three as "A, B and C"; three
+        # with a comma in a name one by one, joined by semicolons (as the
+        # Credited list gives them).
+        config = {"reducers": {}, "notModeled": ()}
+        head = " Reducers are setup (owner decision 2026-12-02): the credited "
+        rule = ("cast with the mana sources, by mana value (after a mana source of the same mana value), before "
+                "the commander, even on a turn whose mana pays for only one of the two, except when paying for ")
+        middle = " the cast order would otherwise put after threats and draw spells ("
+        self.assertEqual(
+            [head + text in exporter.spell_cost_reducer_methodology(config, early=early) for early, text in (
+                (("Probe A",), "card" + middle + "Probe A) is " + rule + "it would spend"),
+                (("Probe C", "Probe A", "Probe B"), "cards" + middle + "Probe A, Probe B and Probe C) are " + rule
+                 + "one would spend"),
+                (("Probe B", "Longshot, Rebel Bowman", "Probe A"),
+                 "cards" + middle + "Longshot, Rebel Bowman; Probe A; Probe B) are " + rule + "one would spend"))],
+            [True, True, True])
+
+    def test_three_or_more_cards_with_one_filter(self):
+        three = {"reducers": {name: {"amount": 1, "spells": "noncreature"} for name in (
+            "Probe A", "Probe B", "Probe C")}, "notModeled": ()}
+        comma = {"reducers": {name: {"amount": 1, "spells": "noncreature"} for name in (
+            "Probe A", "Probe B", "Longshot, Rebel Bowman")}, "notModeled": ()}
+        self.assertEqual(
+            ("Credited: Probe A, Probe B and Probe C (1 less each on a noncreature spell)."
+             in exporter.spell_cost_reducer_methodology(three),
+             "Credited: Longshot, Rebel Bowman (1 less on a noncreature spell); Probe A (1 less on a noncreature "
+             "spell); Probe B (1 less on a noncreature spell)." in exporter.spell_cost_reducer_methodology(comma)),
+            (True, True))

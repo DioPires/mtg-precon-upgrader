@@ -88,13 +88,6 @@ ROCK_DEFS = {
 }
 
 
-# --- Cost reducer definitions ---
-# Reduce cost but don't directly produce mana. Informational only.
-
-COST_REDUCERS = {
-    "Sapphire Medallion": {"cmc": 2, "reduction": 1, "applies_to": "blue"},
-}
-
 
 # --- Land definitions ---
 
