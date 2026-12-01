@@ -19,4 +19,5 @@ DEC-1222 moved them here on 2 November 2026:
 
 Files written before the move, such as reports, sim outputs and logs, still
 quote the old paths. `git log --follow <file>` shows a file's history from
-before the move.
+before the move. The rest of `agents/` left the repository on 1 December
+2026 and is kept privately by the owner.

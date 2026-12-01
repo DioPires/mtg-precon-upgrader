@@ -8,12 +8,13 @@ name: deploy-branch
 # does not deploy automatically; the next passing run deploys everything up to
 # its own commit. GitHub can refuse the move when the commit's workflow files
 # differ from `main`'s current ones (seen once, on 2026-11-30; cause inferred,
-# evidence in agents/ceo/TOOLS.md). A new run by hand from `main` then checks
-# web-ci itself and attempts the move when `main`'s build inputs are those of
-# the newest commit whose web-ci push run on `main` succeeded. A commit that
-# changes only notes under agents/ starts no web-ci run, so it costs no
-# production deployment. A commit that changes only web-ci.yml does start a run,
-# so it costs one (accepted: rare).
+# evidence in the owner's private notes). A new run by hand from `main` then
+# checks web-ci itself and attempts the move when `main`'s build inputs are
+# those of the newest commit whose web-ci push run on `main` succeeded. A
+# commit that changes only notes, docs or scripts (none of web/, data/,
+# vercel.json) starts no web-ci run, so it costs no production deployment. A
+# commit that changes only web-ci.yml does start a run, so it costs one
+# (accepted: rare).
 #
 # Build inputs: vercel.json's installCommand and buildCommand read web/ and
 # copy data/. web-ci.yml's push paths must cover them and vercel.json, since
@@ -182,7 +183,7 @@ jobs:
           # so a read that stalls cannot hide the error. Only a 403 "Resource
           # not accessible by integration" is taken as a refusal: anything else
           # may have been applied. The evidence for the workflow-file reading
-          # (the runs of 2026-11-30) is in agents/ceo/TOOLS.md.
+          # (the runs of 2026-11-30) is in the owner's private notes.
           write_failed() {
             local err msg here there note
             err=$(printf '%s' "$2" | tr '\n' ' ')

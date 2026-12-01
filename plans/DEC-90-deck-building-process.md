@@ -9,7 +9,7 @@ When analysing a new deck or reviewing an existing one we routinely overlook pri
 - Recommendations skew to staples/recent prints we already remember.
 - The legacy recommendation engine (retired in P8.5) **scored cards we already had in scope** — it did not enumerate the full commander-legal universe matching deck criteria.
 - No archetype → query mapping forces a broad sweep before review.
-- Owned-cards CSV (`priv_data/owned_formatted.csv`, 4,206 rows) is referenced as an overlay but not as a *discovery* source for adds.
+- Owned-cards CSV (`priv_data/owned_formatted.csv`) is referenced as an overlay but not as a *discovery* source for adds.
 
 ## Root cause
 

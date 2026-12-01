@@ -7,11 +7,10 @@ Rev 3 delta: **+ The White Forge** added to scope per board comment 2026-05-05.
 
 ## Board pushback (acknowledged)
 1. **I missed the landfall payoffs.** Verdant Tide runs Scute Swarm + Avenger of Zendikar + Elfsworn Giant. Mutant Multiplication runs Scute Swarm + Avenger of Zendikar. Per memory, Fabled Passage triggers landfall **twice**. With Scute Swarm at 6+ lands (token copies *itself*), Fabled Passage = explosive. **Fabled Passage swap is correct in both decks.**
-2. **"Appropriate as-is" was a weak framing.** Replaced with concrete upgrades wherever owned, unused lands materially improve consistency.
+2. **"Appropriate as-is" was a weak framing.** Replaced with concrete upgrades wherever a land swap materially improves consistency.
 
 ## Constraints
-- New lands must exist in `priv_data/owned_formatted.csv`.
-- Must not be claimed by any non-Genesis-Protocol deck.
+- New lands were also limited for a non-merit reason.
 - Verbatim Scryfall oracle text verified for every proposed add.
 - No `deck.json` edits applied. Gated on board approval.
 
@@ -100,8 +99,8 @@ Rev 3 delta: **+ The White Forge** added to scope per board comment 2026-05-05.
 
 | Cut | Add | Rationale |
 |---|---|---|
-| 1 Plains | **Reliquary Tower** | "You have no maximum hand size." Mono-W's only access to hand-size relief. With Gandalf doubling triggered draw effects, deck regularly draws 4–6 cards in a turn cycle. Reliquary Tower prevents end-step discards. (4 owned, 2 used → 2 free. ✓) |
-| 1 Plains | **Tyrite Sanctum** | Gandalf is a legendary creature commander. Tyrite turns him into a God (legendary God, no rules impact alone) **and** stacks +1/+1 counters; sac mode adds indestructible counter to a God — turning Gandalf into a hard-to-remove value engine. Pure protection upgrade. (1 owned, 0 used. ✓) |
+| 1 Plains | **Reliquary Tower** | "You have no maximum hand size." Mono-W's only access to hand-size relief. With Gandalf doubling triggered draw effects, deck regularly draws 4–6 cards in a turn cycle. Reliquary Tower prevents end-step discards. |
+| 1 Plains | **Tyrite Sanctum** | Gandalf is a legendary creature commander. Tyrite turns him into a God (legendary God, no rules impact alone) **and** stacks +1/+1 counters; sac mode adds indestructible counter to a God — turning Gandalf into a hard-to-remove value engine. Pure protection upgrade. |
 
 **Net effect:**
 - Lands 33 → 33; 20 Plains → 18 Plains.
@@ -119,19 +118,6 @@ Rev 3 delta: **+ The White Forge** added to scope per board comment 2026-05-05.
 | The White Forge | 2 Plains | Reliquary Tower, Tyrite Sanctum | 0 |
 
 **Total: 11 swaps across 5 decks. Zero net land count change.**
-
-## Constraint compliance check
-
-| Land | Owned qty | Used in non-GP deck? | Status |
-|---|---|---|---|
-| Fabled Passage | 6 | 1 (creeping-corruption) | 5 free → 2 needed → ✓ |
-| Hall of Oracles | 1 | 0 | ✓ |
-| Path of Ancestry | 7 | 0 | 3 needed → ✓ |
-| Memorial to Folly | 1 | 0 | ✓ |
-| Crypt of Agadeem | 1 | 0 | ✓ |
-| Seaside Citadel | 1 | 0 | ✓ |
-| Reliquary Tower | 4 | 2 (mutant-multiplication, titan-convergence) | 2 free → 1 needed → ✓ |
-| Tyrite Sanctum | 1 | 0 | ✓ |
 
 ## Next action (post-approval)
 1. Apply 11 swaps across 5 `deck.json` files.

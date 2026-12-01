@@ -7,7 +7,7 @@
 
 ## Methodology
 
-Re-ran 10 Scryfall queries against the current Zada build + EDHREC-signal candidates.json (top-200). Cross-checked vs decklist, candidates.json, owned inventory, Game Changers list, and board exclusion list (Wheel of Fortune, Grim Monolith, Mana Vault, Ancient Tomb, Mox Diamond + banned: Mana Crypt / Dockside / Jeweled Lotus / Nadu).
+Re-ran 10 Scryfall queries against the current Zada build + EDHREC-signal candidates.json (top-200). Cross-checked vs decklist, candidates.json, Game Changers list, and board exclusion list (Wheel of Fortune, Grim Monolith, Mana Vault, Ancient Tomb, Mox Diamond + banned: Mana Crypt / Dockside / Jeweled Lotus / Nadu).
 
 **Result**: 8 missed cards meet the bar. None are Game Changers → bracket stays at 3.
 
@@ -24,16 +24,13 @@ All card text quoted from Scryfall (verbatim, oracle current 2026-05-19):
 - **Reiterate** {1}{R}{R} Instant — "Buyback {3}. Copy target instant or sorcery spell. You may choose new targets for the copy." With Birgi + Storm-Kiln Artist infinite-mana, buyback-Reiterate on Grapeshot = win. As pure copy: copies Bonus Round / Past in Flames / Mana Geyser.
 - **Fable of the Mirror-Breaker // Reflection of Kiki-Jiki** {2}{R} Saga → Goblin Shaman — Chapter I makes a Treasure-attacking Goblin Shaman token, III flips into a non-legendary haste-Kiki. Snoop+Reflection works without Kiki legend conflict. (Reflection is a SHAMAN → Harmonic Prodigy multi-stack.)
 
-**Owned (€0)**: Harmonic Prodigy.
-**Buy**: rest (€1-15 each).
-
 ## Proposed swaps — 8 adds, each with 2-3 alternate cuts
 
 Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut is justified head-to-head against the closest non-cut card.
 
 ---
 
-### ADD 1: Harmonic Prodigy (owned, €0)
+### ADD 1: Harmonic Prodigy
 
 **Why**: Doubles Storm-Kiln Artist Magecraft (4 Treasures per spell+copy with Bonus Round, was 2) and Vivi's Persistence Wizard-token trigger (2 dmg per noncreature spell to each opp, was 1). Compounding effect on the only two recurring drain triggers tied to creature types. Itself a Prowess body — fine on 2.
 
@@ -45,7 +42,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 2: Young Pyromancer (€1-3)
+### ADD 2: Young Pyromancer
 
 **Why**: 2-cmc Shaman that prints a 1/1 per I/S cast. Every token is another Zada-copy target — turn 4 with 3 spells cast = +3 board width = next cantrip copies 3 more times. Direct multiplier on the cantrip engine. Tokens also feed Empty the Warrens swing, Skullclamp draws, Goblin Bombardment sacs.
 
@@ -57,7 +54,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 3: Reverberate (€1-3)
+### ADD 3: Reverberate
 
 **Why**: 2-mana hard copy. Cast on Zada-targeted cantrip post-resolution → another full N-copy fan-out. Copies Bonus Round, Past in Flames, Mana Geyser, Grapeshot, Empty the Warrens. Compresses storm chains and creates an alternate Bonus Round line (Reverberate-on-Grapeshot copies the full storm-counted Grapeshot).
 
@@ -69,7 +66,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 4: Twinning Staff (€2-4)
+### ADD 4: Twinning Staff
 
 **Why**: "If you would copy a spell one or more times, instead copy it that many times plus an additional time. {7}, {T}: copy I/S you control." Multiplicative on every Zada trigger (5 other creatures → 6 copies, was 5). Stacks with Roaming Throne (each of the two Zada copies becomes +1). Single-card +20% storm-chain efficiency.
 
@@ -81,7 +78,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 5: Goblin Engineer (€3-6)
+### ADD 5: Goblin Engineer
 
 **Why**: 2-cmc Goblin Artificer. ETB tutors any artifact (Skullclamp, Sol Ring, Goblin Bombardment, Roaming Throne, Twinning Staff, Idol of Oblivion) to graveyard. Then {R}, {T}, sac artifact: recur a CMC≤3 artifact from yard to play. Tutors Skullclamp consistently, doubles as artifact recursion vs Vandalblast metas. Mono-R artifact tutor is rare.
 
@@ -93,7 +90,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 6: Krenko, Tin Street Kingpin (€1-3)
+### ADD 6: Krenko, Tin Street Kingpin
 
 **Why**: 3-cmc Goblin — attacks → +1/+1 counter, then makes N goblins where N = its post-counter power. T4 attack → 1 counter → 1 goblin. T5 → 2 → 2 goblins. T6 → 3 → 3 goblins. Exponential attack-based scaling on a body that can be cast turn 3 (Krenko Mob Boss costs {2}{R}{R} = T4). Faster ramp on the goblin axis.
 
@@ -105,7 +102,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 7: Reiterate (€3-5)
+### ADD 7: Reiterate
 
 **Why**: {1}{R}{R} buyback {3} copy. Pure copy at 3 cmc. **Combo win**: with Birgi-out-and-running storm mana (Storm-Kiln Treasure print rate ≥ 1 per spell with Bonus Round), buyback Seething Song or Mana Geyser indefinitely → infinite mana → Reiterate-Grapeshot for table kill. Even without infinite, copies Past in Flames / Bonus Round / Mana Geyser for huge swings.
 
@@ -117,7 +114,7 @@ Board picks one cut per accepted add. All cuts are non-must-keep cards. Each cut
 
 ---
 
-### ADD 8: Fable of the Mirror-Breaker (€8-15)
+### ADD 8: Fable of the Mirror-Breaker
 
 **Why**: 3-cmc Saga + transformed creature. Chapter I makes a 2/2 Goblin Shaman token with "attacks → Treasure" (ramp). Chapter II discard-up-to-2 → draw 2 (yard fuel for Past in Flames / Underworld Breach). Chapter III flips into Reflection of Kiki-Jiki: "{1}, {T}: create haste-copy of nonlegendary creature you control, sac at next EOS." This is a **second Kiki-style combo enabler that doesn't clash with Kiki-Jiki via legend rule** because Reflection is non-legendary. Snoop + Reflection assembles the same infinite-haste-copy line.
 
