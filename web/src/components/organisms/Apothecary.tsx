@@ -377,7 +377,7 @@ export function Apothecary({ apothecary }: ApothecaryProps) {
         <span className="gv1-mono-xs gv1-rune">REMEDIES</span>
         <span className="gv1-apo-rule" aria-hidden="true" />
         <span className="gv1-mono-xs gv1-dim">
-          top {REMEDIES_TOP_N} by archetype fit, cards we own and EDHREC play rate · not a quality order
+          top {REMEDIES_TOP_N} by archetype fit and EDHREC play rate · not a quality order
           {effectiveFilter
             ? ` · filtered: ${ROLE_LABEL[effectiveFilter] || effectiveFilter}`
             : ' · gap-addressers floated'}
@@ -435,7 +435,6 @@ export function Apothecary({ apothecary }: ApothecaryProps) {
             const isGapAddr = !!c.mitigates_gap;
             const cls = ['gv1-apo-remedy'];
             if (isGapAddr) cls.push('is-gap-addresser');
-            if (c.owned) cls.push('is-owned');
             if (c.pinned === true) cls.push('is-pinned');
             return (
               <article key={c.name + i} className={cls.join(' ')} data-card-name={c.name}>
@@ -453,7 +452,6 @@ export function Apothecary({ apothecary }: ApothecaryProps) {
                         addresses · {ROLE_LABEL[c.mitigates_gap as string] || c.mitigates_gap}
                       </span>
                     )}
-                    {c.owned && <span className="gv1-apo-tag gv1-apo-tag-owned">owned</span>}
                     {c.game_changer && <span className="gv1-apo-tag gv1-apo-tag-gc">game changer</span>}
                     {c.pinned === true && <span className="gv1-apo-tag gv1-apo-tag-pinned">board pick</span>}
                     {c.deck_role && c.deck_role !== c.mitigates_gap && (

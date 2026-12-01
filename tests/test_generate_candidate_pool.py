@@ -2,6 +2,7 @@ import contextlib
 import importlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,7 +58,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [archetype],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context={
@@ -101,7 +102,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [archetype],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context={
@@ -135,7 +136,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [self._group_slug_archetype()],
             deck_avg_cmc=2,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context=self._base_context(asymmetric_only=True),
@@ -167,7 +168,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [self._group_slug_archetype()],
             deck_avg_cmc=2,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context=self._base_context(asymmetric_only=True),
@@ -192,7 +193,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [self._group_slug_archetype()],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context=self._base_context(asymmetric_only=True),
@@ -202,7 +203,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [self._group_slug_archetype()],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context=self._base_context(asymmetric_only=False),
@@ -228,7 +229,7 @@ class CandidatePoolScoringTests(unittest.TestCase):
             [self._group_slug_archetype()],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context=self._base_context(asymmetric_only=True),
@@ -284,7 +285,7 @@ class OrderedArchetypeWeightingTests(unittest.TestCase):
         weights_a = candidate_pool.build_position_weights([infect, plus_one])
         score_a, bd_a, _ = candidate_pool.score_card(
             card, [infect, plus_one], deck_avg_cmc=3,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context({"infect-poison", "plus-one-counters"}),
             position_weights=weights_a,
         )
@@ -293,7 +294,7 @@ class OrderedArchetypeWeightingTests(unittest.TestCase):
         weights_b = candidate_pool.build_position_weights([plus_one, infect])
         score_b, bd_b, _ = candidate_pool.score_card(
             card, [plus_one, infect], deck_avg_cmc=3,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context({"plus-one-counters", "infect-poison"}),
             position_weights=weights_b,
         )
@@ -347,7 +348,7 @@ class QualityAwareRoleSaturationTests(unittest.TestCase):
         # Score the card once to learn its un-demoted score.
         baseline, _bd, _m = candidate_pool.score_card(
             card, [archetype], deck_avg_cmc=4,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context(),
             position_weights=weights,
             role_pool=None,
@@ -358,7 +359,7 @@ class QualityAwareRoleSaturationTests(unittest.TestCase):
         strong_pool = {"ramp": {"count": 12, "median": baseline + 20.0}}
         demoted_score, demoted_bd, _ = candidate_pool.score_card(
             card, [archetype], deck_avg_cmc=4,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context(),
             position_weights=weights,
             role_pool=strong_pool,
@@ -379,7 +380,7 @@ class QualityAwareRoleSaturationTests(unittest.TestCase):
         weak_pool = {"ramp": {"count": 3, "median": 80.0}}
         score, breakdown, _ = candidate_pool.score_card(
             card, [archetype], deck_avg_cmc=4,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context(),
             position_weights=weights,
             role_pool=weak_pool,
@@ -395,7 +396,7 @@ class QualityAwareRoleSaturationTests(unittest.TestCase):
         rich_pool = {"ramp": {"count": 12, "median": 1.0}}
         score, breakdown, _ = candidate_pool.score_card(
             card, [archetype], deck_avg_cmc=4,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context(),
             position_weights=weights,
             role_pool=rich_pool,
@@ -409,7 +410,7 @@ class QualityAwareRoleSaturationTests(unittest.TestCase):
 
         score_default, breakdown_default, _ = candidate_pool.score_card(
             card, [archetype], deck_avg_cmc=4,
-            decklist_names=set(), owned=set(), game_changers=set(), bracket=4,
+            decklist_names=set(), owned=None, game_changers=set(), bracket=4,
             context=self._context(),
         )
         self.assertNotIn("archetype_position_weights", breakdown_default)
@@ -448,13 +449,14 @@ class EdhrecInclusionBoostTests(unittest.TestCase):
             "oracle_text": "Equipped creature gets +3/+1. Equip {2}",
         }
 
-    def _score(self, card, owned=frozenset(), edhrec_rates=None):
+    def _score(self, card, owned=None, edhrec_rates=None):
+        """`owned=None` scores the published pool; a set scores the private ranking."""
         return candidate_pool.score_card(
             card,
             [self._archetype()],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(owned),
+            owned=owned,
             game_changers=set(),
             bracket=4,
             context=self._context(),
@@ -485,15 +487,28 @@ class EdhrecInclusionBoostTests(unittest.TestCase):
         self.assertEqual(capped_bd["edhrec"], candidate_pool.EDHREC_MAX)
 
     def test_forty_percent_unowned_outranks_marginal_owned_filler(self):
+        """In the private ranking, 40% on EDHREC (+16) beats owned (+15)."""
         popular_unowned = self._equipment_card("Popular Blade")
         owned_filler = self._equipment_card("Owned Filler")
+        owned = {"Owned Filler"}
         unowned_score, _b1, _m1 = self._score(
-            popular_unowned, edhrec_rates={"Popular Blade": 40}
+            popular_unowned, owned=owned, edhrec_rates={"Popular Blade": 40}
         )
-        owned_score, _b2, _m2 = self._score(
-            owned_filler, owned={"Owned Filler"}, edhrec_rates={"Popular Blade": 40}
+        owned_score, owned_bd, _m2 = self._score(
+            owned_filler, owned=owned, edhrec_rates={"Popular Blade": 40}
         )
+        self.assertEqual(owned_bd["owned"], 15.0)
         self.assertGreater(unowned_score, owned_score)
+
+    def test_published_score_has_no_ownership_term(self):
+        """The 15 exists only in the private ranking: the published score of an
+        owned card is its private score minus 15, and its breakdown has no key."""
+        card = self._equipment_card("Owned Filler")
+        public_score, public_bd, _ = self._score(card)
+        private_score, private_bd, _ = self._score(card, owned={"Owned Filler"})
+        self.assertNotIn("owned", public_bd)
+        self.assertEqual(private_bd["owned"], 15.0)
+        self.assertAlmostEqual(private_score - public_score, 15.0, places=1)
 
     def test_dfc_rate_lookup_falls_back_to_front_face(self):
         rate = candidate_pool.edhrec_rate_for(
@@ -532,7 +547,7 @@ class MultiplayerScalingBoostTests(unittest.TestCase):
             [self._archetype()],
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
         )
@@ -573,7 +588,7 @@ class MultiplayerScalingBoostTests(unittest.TestCase):
             self.assertFalse(rx.search(text), text)
 
     def test_boost_stays_a_tiebreaker(self):
-        self.assertLess(candidate_pool.MULTIPLAYER_SCALED_BOOST, 15.0)  # owned
+        self.assertLess(candidate_pool.MULTIPLAYER_SCALED_BOOST, 15.0)  # owned, private ranking
         self.assertLess(candidate_pool.MULTIPLAYER_SCALED_BOOST, candidate_pool.EDHREC_MAX)
         self.assertLessEqual(candidate_pool.MULTIPLAYER_SCALED_BOOST, 40.0 / 8.0)  # density/8
 
@@ -619,7 +634,7 @@ class DecklistExclusionNormalizationTests(unittest.TestCase):
             [self._archetype()],
             deck_avg_cmc=3,
             decklist_names=decklist_names,
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context={
@@ -678,7 +693,7 @@ class PerArchetypeTypeConstraintTests(unittest.TestCase):
             archetypes,
             deck_avg_cmc=3,
             decklist_names=set(),
-            owned=set(),
+            owned=None,
             game_changers=set(),
             bracket=4,
             context={
@@ -791,7 +806,7 @@ class CandidatePinTests(unittest.TestCase):
                 cards,
                 {c["name"]: c for c in cards},
                 self._playbook(),
-                owned=set(),
+                owned=None,
                 game_changers=set(),
                 mirror_updated_at="test",
                 limit=limit,
@@ -909,7 +924,7 @@ class GapSeatTests(unittest.TestCase):
         ):
             out = candidate_pool.generate_for_deck(
                 self.DECK_ID, deck, cards, {c["name"]: c for c in cards}, self._playbook(),
-                owned=set(), game_changers=set(), mirror_updated_at="test", limit=limit,
+                owned=None, game_changers=set(), mirror_updated_at="test", limit=limit,
             )
         return out, stderr.getvalue()
 
@@ -1050,7 +1065,7 @@ class GapSeatTests(unittest.TestCase):
         ):
             out = candidate_pool.generate_for_deck(
                 self.DECK_ID, deck, cards, {c["name"]: c for c in cards}, self._playbook(),
-                owned=set(), game_changers=set(), mirror_updated_at="test", limit=3,
+                owned=None, game_changers=set(), mirror_updated_at="test", limit=3,
             )
         self.assertEqual(self._names(out)[3:], [f"Removal {i}" for i in range(5)])
         self.assertEqual(self._seats(out), ["Removal 0", "Removal 1", "Removal 2", "Removal 4"])
@@ -1074,7 +1089,7 @@ class GapSeatTests(unittest.TestCase):
         ):
             out = candidate_pool.generate_for_deck(
                 self.DECK_ID, deck, cards, {c["name"]: c for c in cards}, self._playbook(),
-                owned=set(), game_changers={"Zero Removal"}, mirror_updated_at="test", limit=3,
+                owned=None, game_changers={"Zero Removal"}, mirror_updated_at="test", limit=3,
             )
         self.assertEqual(self._seats(out), [f"Removal {i}" for i in range(4)])
         self.assertNotIn("Zero Removal", self._names(out))
@@ -1170,6 +1185,7 @@ class GapSeatWriteTests(unittest.TestCase):
                 ("MIRROR_META", "no-meta.json"),
                 ("PLAYBOOK_FILE", "playbook.json"),
                 ("OWNED_FILE", "no-owned.csv"),
+                ("PRIVATE_POOL_DIR", "no-private"),
                 ("GAME_CHANGERS_FILE", "no-gc.json"),
                 ("EDHREC_RATES_DIR", "no-edhrec"),
                 ("COMMANDERS_DIR", "commanders"),
@@ -1328,6 +1344,434 @@ class GapSeatWriteTests(unittest.TestCase):
         self.assertEqual(stderr.getvalue(), f"Unknown deck:  ({self.tmp / 'commanders' / 'deck.json'})\n")
         after = {p: p.read_bytes() for p in sorted(self.tmp.rglob("*")) if p.is_file()}
         self.assertEqual(after, before)
+
+
+def _key_words(key):
+    """Words of a key, lower-case: split at separators and camelCase humps."""
+    return [w.lower() for w in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", str(key))]
+
+
+def _ownership_keys(node, path="$"):
+    """Paths of every key at any depth with a word starting with "own" ("owned",
+    "ownership", "isOwned", "owned_score"); "score_breakdown" has none."""
+    found = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if any(word.startswith("own") for word in _key_words(key)):
+                found.append(f"{path}.{key}")
+            found += _ownership_keys(value, f"{path}.{key}")
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            found += _ownership_keys(value, f"{path}[{i}]")
+    return found
+
+
+# The published pool's closed schema, read off generate_for_deck, trim_card and
+# score_card (candidate-pool-v8). A key outside these sets fails the guard.
+POOL_KEYS = {
+    "version", "methodology", "deck_id", "commander", "archetypes", "asymmetric_only",
+    "deck_avg_cmc", "deck_color_identity", "bracket", "generated_at",
+    "scryfall_mirror_updated_at", "deck_gaps", "deck_archetype_match_counts",
+    "archetype_position_weights", "role_pool", "saturation", "role_redundancy",
+    "multiplayer_scaling", "edhrec_rates", "candidate_count", "candidates",
+}
+POOL_OBJECT_KEYS = {
+    "saturation": {"threshold", "floor"},
+    "role_redundancy": {"threshold", "floor"},
+    "multiplayer_scaling": {"boost"},
+    "edhrec_rates": {"recorded_at", "source", "count", "max_boost", "rate_saturation"},
+}
+ROLE_BUCKET_KEYS = {"count", "median"}
+CANDIDATE_KEYS = {
+    "name", "cmc", "mana_cost", "type_line", "oracle_text", "card_faces", "score",
+    "score_breakdown", "matched_archetypes", "game_changer", "deck_role", "strategy_line",
+    "mitigates_gap", "edhrec_rate", "pinned", "seeded_for_gap",
+}
+FACE_KEYS = {"name", "mana_cost", "type_line", "oracle_text"}
+BREAKDOWN_KEYS = {
+    "density", "cmc_fit", "bracket_fit", "decklist_demoted", "edhrec", "edhrec_rate",
+    "multiplayer_scaled", "density_raw", "saturation_penalty", "saturated_archetypes",
+    "archetype_position_weights", "anti_synergy_penalty", "anti_synergy_multiplier",
+    "anti_synergy_flags", "redundancy_below_roster_median",
+}
+SATURATED_KEYS = {"archetype", "deck_matches", "multiplier"}
+FLAG_KEYS = {"name", "penalty", "multiplier"}
+REDUNDANCY_KEYS = {"role", "bucket_count", "bucket_median", "multiplier", "penalty"}
+
+
+def _schema_errors(pool, archetype_names, roles):
+    """Paths of every key outside the published schema. Keys match exactly, so a
+    case variant of an allowed key fails too. Archetype-keyed objects take the
+    deck's archetype names; role_pool takes the closed role set."""
+    errors = []
+
+    def check(node, allowed, path):
+        if not isinstance(node, dict):
+            errors.append(f"{path} is not an object")
+            return
+        errors.extend(f"{path}.{key}" for key in node if key not in allowed)
+
+    check(pool, POOL_KEYS, "$")
+    for key, allowed in POOL_OBJECT_KEYS.items():
+        if pool.get(key) is not None:
+            check(pool[key], allowed, f"$.{key}")
+    for key in ("deck_archetype_match_counts", "archetype_position_weights"):
+        check(pool.get(key, {}), archetype_names, f"$.{key}")
+    role_pool = pool.get("role_pool", {})
+    check(role_pool, roles, "$.role_pool")
+    for role, bucket in role_pool.items():
+        check(bucket, ROLE_BUCKET_KEYS, f"$.role_pool.{role}")
+    for i, entry in enumerate(pool.get("candidates", [])):
+        path = f"$.candidates[{i}]"
+        check(entry, CANDIDATE_KEYS, path)
+        for j, face in enumerate(entry.get("card_faces") or []):
+            check(face, FACE_KEYS, f"{path}.card_faces[{j}]")
+        breakdown = entry.get("score_breakdown", {})
+        check(breakdown, BREAKDOWN_KEYS, f"{path}.score_breakdown")
+        for j, item in enumerate(breakdown.get("saturated_archetypes", [])):
+            check(item, SATURATED_KEYS, f"{path}.score_breakdown.saturated_archetypes[{j}]")
+        check(breakdown.get("archetype_position_weights", {}), archetype_names,
+              f"{path}.score_breakdown.archetype_position_weights")
+        for j, item in enumerate(breakdown.get("anti_synergy_flags", [])):
+            check(item, FLAG_KEYS, f"{path}.score_breakdown.anti_synergy_flags[{j}]")
+        if "redundancy_below_roster_median" in breakdown:
+            check(breakdown["redundancy_below_roster_median"], REDUNDANCY_KEYS,
+                  f"{path}.score_breakdown.redundancy_below_roster_median")
+    return errors
+
+
+class PublishedPoolPrivacyTests(unittest.TestCase):
+    """Owner decision 2026-12-01: the published pool carries no ownership. It
+    reads only checked-in files, so it needs no private data."""
+
+    ROLES = importlib.import_module("scripts.gate_tags_lib").ROLES
+
+    def test_every_checked_in_pool_keeps_to_the_published_schema(self):
+        playbook = json.loads((Path(candidate_pool.DATA_DIR) / "discovery-playbook.json").read_text())
+        paths = sorted(Path(candidate_pool.COMMANDERS_DIR).glob("*/candidates.json"))
+        self.assertGreater(len(paths), 0)
+        for path in paths:
+            with self.subTest(deck=path.parent.name):
+                pool = json.loads(path.read_text())
+                names = {playbook["archetypes"][a]["name"] for a in pool["archetypes"]}
+                self.assertEqual(_schema_errors(pool, names, self.ROLES), [])
+                self.assertEqual(_ownership_keys(pool), [])
+
+    def test_checker_finds_a_flag_and_a_score_component(self):
+        pool = {"candidates": [{"name": "A", "owned": False, "score_breakdown": {"owned": 0.0}}]}
+        self.assertEqual(
+            _ownership_keys(pool),
+            ["$.candidates[0].owned", "$.candidates[0].score_breakdown.owned"],
+        )
+
+    def test_schema_refuses_a_renamed_flag(self):
+        entry = {"name": "A", "score": 1.0, "score_breakdown": {"density": 1.0}}
+        pool = {"candidates": [entry], "role_pool": {"ramp": {"count": 1, "median": 1.0}}}
+        self.assertEqual(_schema_errors(pool, set(), self.ROLES), [])
+        for key in ("isOwned", "in_collection", "Owned", "Score"):
+            with self.subTest(key=key):
+                renamed = {"candidates": [{**entry, key: True}]}
+                self.assertEqual(_schema_errors(renamed, set(), self.ROLES), [f"$.candidates[0].{key}"])
+                in_breakdown = {"candidates": [{**entry, "score_breakdown": {key: 15.0}}]}
+                self.assertEqual(
+                    _schema_errors(in_breakdown, set(), self.ROLES),
+                    [f"$.candidates[0].score_breakdown.{key}"],
+                )
+        self.assertEqual(
+            _schema_errors({"role_pool": {"collection": {"count": 1, "median": 1.0}}}, set(), self.ROLES),
+            ["$.role_pool.collection"],
+        )
+        self.assertEqual(_ownership_keys({"isOwned": True}), ["$.isOwned"])
+
+
+class OwnershipPrivacyTests(unittest.TestCase):
+    """Owner decision 2026-12-01: main() writes candidates.json without ownership,
+    byte for byte the same whatever the owned file holds, and, when the owned file
+    exists, the private ranking with ownership to PRIVATE_POOL_DIR/{deck}.json.
+
+    Scores from the rules: Deck average mana value 3 (the decklist cards).
+    A blinker matches both patterns (density 40), mana value 3 (fit 20), not a
+    Game Changer (15): 75. "Removal i" matches one pattern (20), mana value 4 + i
+    (fit 17.5 down to 5 at 9), 15: 52.5 down to 40. Weak Blinker: 20 + 5 + 15 = 40.
+    The decklist removal cards score 55 fresh (the removal-spot median) and 5 as
+    candidates. Ownership adds 15 in the private ranking only.
+    """
+
+    DECK_ID = GapSeatTests.DECK_ID
+    CLOCK = "2026-01-02T03:04:05+00:00"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="ownership-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.helper = GapSeatTests()
+        self.deck_dir = self.tmp / "commanders" / self.DECK_ID
+        self.deck_dir.mkdir(parents=True)
+        (self.tmp / "playbook.json").write_text(json.dumps(self.helper._playbook()))
+        self.public_path = self.deck_dir / "candidates.json"
+        self.owned_path = self.tmp / "owned.csv"
+        self.private_path = self.tmp / "private" / f"{self.DECK_ID}.json"
+        self.limit = 3
+        self.stderr = ""
+        clock = mock.Mock(wraps=candidate_pool.datetime)
+        clock.now.return_value = candidate_pool.datetime.fromisoformat(self.CLOCK)
+        patches = [
+            mock.patch.object(candidate_pool, name, self.tmp / rel)
+            for name, rel in (
+                ("MIRROR_FILE", "mirror.json"),
+                ("MIRROR_META", "no-meta.json"),
+                ("PLAYBOOK_FILE", "playbook.json"),
+                ("OWNED_FILE", "owned.csv"),
+                ("PRIVATE_POOL_DIR", "private"),
+                ("GAME_CHANGERS_FILE", "gc.json"),
+                ("EDHREC_RATES_DIR", "edhrec"),
+                ("COMMANDERS_DIR", "commanders"),
+            )
+        ] + [mock.patch.object(candidate_pool, "datetime", clock)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        cards = self.helper._cards(below_removal=6)
+        cards += [self.helper._removal(name, 3) for name in ("Deck Removal A", "Deck Removal B")]
+        self._write_fixture(
+            cards,
+            {
+                "commander": "Test Commander", "archetypes": ["etb-flicker"],
+                "decklist": [
+                    {"name": "Deck Removal A", "primary_role": "removal-spot"},
+                    {"name": "Deck Removal B", "primary_role": "removal-spot"},
+                ],
+                "candidate_pins": [{"name": "Weak Blinker", "reason": "Test pin."}],
+            },
+            gap="removal-spot",
+        )
+
+    def _write_fixture(self, cards, deck, gap, rates=None, game_changers=()):
+        (self.tmp / "mirror.json").write_text(json.dumps(cards))
+        (self.deck_dir / "deck.json").write_text(json.dumps(deck))
+        (self.deck_dir / "metrics.json").write_text(json.dumps({"gaps": [
+            {"role": gap, "actual": 2, "target": 8, "score": 25},
+        ]}))
+        (self.tmp / "gc.json").write_text(json.dumps(list(game_changers)))
+        if rates is not None:
+            (self.tmp / "edhrec").mkdir(exist_ok=True)
+            (self.tmp / "edhrec" / f"{self.DECK_ID}.json").write_text(json.dumps({"rates": rates}))
+
+    def _use_rich_fixture(self):
+        """Eight decklist cards of one role, so the removal-spot bucket is
+        saturated (8 >= ROLE_SATURATION_THRESHOLD) at a median of 55; a ramp gap
+        that only step 2 fills, from the EDHREC file.
+
+        Published, from the rules: Mid Removal 20 + 20 + 15 + EDHREC 5 (12.5%)
+        = 60, above the median, not demoted. Removal 0 52.5 is below it: x0.65 =
+        34.1. Listed Rock (no archetype, mana value 1) seats in step 2 at
+        0 + 15 + 15 + EDHREC 8 = 38. Zero Rock (a Game Changer at bracket 4,
+        mana value 11, rate 0) scores 0 and is not seated.
+        """
+        helper = self.helper
+        deck_cards = [f"Deck Removal {i}" for i in range(1, 9)]
+        cards = helper._cards(below_removal=6)
+        cards += [helper._removal(name, 3) for name in deck_cards + ["Mid Removal"]]
+        cards += [
+            helper._card("Listed Rock", "{T}: Add {C}.", cmc=1, type_line="Artifact"),
+            helper._card("Zero Rock", "{T}: Add {C}.", cmc=11, type_line="Artifact"),
+        ]
+        self._write_fixture(
+            cards,
+            {
+                "commander": "Test Commander", "archetypes": ["etb-flicker"],
+                "decklist": [{"name": n, "primary_role": "removal-spot"} for n in deck_cards],
+            },
+            gap="ramp",
+            rates={"Mid Removal": 12.5, "Listed Rock": 20.0, "Zero Rock": 0.0},
+            game_changers=["Zero Rock"],
+        )
+        self.limit = 6
+
+    def _run(self, owned, fresh=True):
+        """Run main(); `owned` None means no owned file. `fresh` deletes the
+        output files first. Returns the published and private bytes (None when
+        absent); the run's stderr is in self.stderr."""
+        if fresh:
+            for path in (self.public_path, self.private_path):
+                path.unlink(missing_ok=True)
+        self.owned_path.unlink(missing_ok=True)
+        if owned is not None:
+            rows = "".join(f"{name},1\n" for name in owned)
+            self.owned_path.write_text("name,quantity\n" + rows)
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = candidate_pool.main(["--deck", self.DECK_ID, "--limit", str(self.limit)])
+        self.stderr = stderr.getvalue()
+        self.assertEqual(code, 0)
+        public = self.public_path.read_bytes() if self.public_path.exists() else None
+        private = self.private_path.read_bytes() if self.private_path.exists() else None
+        return public, private
+
+    def _files(self):
+        return {p: p.read_bytes() for p in sorted(self.tmp.rglob("*")) if p.is_file()}
+
+    OWNED_A = ("Blinker 1", "Removal 5", "Deck Removal A")
+    OWNED_B = ("Removal 0", "Weak Blinker", "Deck Removal B")
+
+    def test_published_pool_is_byte_identical_whatever_the_owned_file_holds(self):
+        self._use_rich_fixture()
+        owned_a = ("Blinker 1", "Removal 5") + tuple(f"Deck Removal {i}" for i in range(1, 6))
+        owned_b = ("Zero Rock", "Removal 0", "Weak Blinker", "Mid Removal")
+        public_a, private_a = self._run(owned_a)
+        public_b, private_b = self._run(owned_b)
+        public_none, private_none = self._run(None)
+        self.assertEqual(public_a, public_none)
+        self.assertEqual(public_b, public_none)
+        self.assertIsNone(private_none)
+        pool = json.loads(public_none)
+        self.assertEqual(_ownership_keys(pool), [])
+        self.assertEqual(pool["generated_at"], self.CLOCK)
+        # The published run goes through both branches.
+        by_name = {c["name"]: c for c in pool["candidates"]}
+        self.assertEqual(
+            [(c["name"], c["score"]) for c in pool["candidates"]],
+            [("Blinker 0", 75.0), ("Blinker 1", 75.0), ("Blinker 2", 75.0), ("Mid Removal", 60.0),
+             ("Weak Blinker", 40.0), ("Removal 0", 34.1), ("Listed Rock", 38.0)],
+        )
+        self.assertEqual(pool["role_pool"], {"removal-spot": {"count": 8, "median": 55.0}})
+        self.assertNotIn("redundancy_below_roster_median", by_name["Mid Removal"]["score_breakdown"])
+        self.assertEqual(by_name["Removal 0"]["score_breakdown"]["redundancy_below_roster_median"]["bucket_median"], 55.0)
+        self.assertEqual(by_name["Listed Rock"]["seeded_for_gap"], "ramp")
+        # The controls: each owned set moves those branches in the private ranking.
+        # A: five decklist cards owned, median (70 + 70) / 2 = 70, so Mid Removal (60) is demoted.
+        # B: Mid Removal owned (75), median 55, not demoted; Zero Rock owned scores 15 and seats.
+        private_a = {c["name"]: c for c in json.loads(private_a)["candidates"]}
+        private_b = {c["name"]: c for c in json.loads(private_b)["candidates"]}
+        self.assertIn("redundancy_below_roster_median", private_a["Mid Removal"]["score_breakdown"])
+        self.assertNotIn("redundancy_below_roster_median", private_b["Mid Removal"]["score_breakdown"])
+        self.assertNotIn("Zero Rock", private_a)
+        self.assertEqual(private_b["Zero Rock"]["seeded_for_gap"], "ramp")
+        self.assertEqual(private_b["Zero Rock"]["score"], 15.0)
+
+    def test_published_pool_scores_without_ownership(self):
+        pool = json.loads(self._run(self.OWNED_A)[0])
+        self.assertEqual(
+            [(c["name"], c["score"]) for c in pool["candidates"]],
+            [("Blinker 0", 75.0), ("Blinker 1", 75.0), ("Blinker 2", 75.0),
+             ("Removal 0", 52.5), ("Removal 1", 50.0), ("Removal 2", 47.5),
+             ("Removal 3", 45.0), ("Removal 4", 42.5), ("Weak Blinker", 40.0)],
+        )
+        self.assertEqual(pool["role_pool"], {"removal-spot": {"count": 2, "median": 55.0}})
+        self.assertEqual(pool["methodology"], "candidate-pool-v8")
+
+    def test_private_ranking_carries_the_flag_and_the_15(self):
+        _public, private = self._run(self.OWNED_A)
+        self.assertIsNotNone(private)
+        pool = json.loads(private)
+        by_name = {c["name"]: c for c in pool["candidates"]}
+        self.assertEqual(
+            [(c["name"], c["score"], c["owned"]) for c in pool["candidates"]],
+            [("Blinker 1", 90.0, True), ("Blinker 0", 75.0, False), ("Blinker 2", 75.0, False),
+             ("Removal 5", 55.0, True), ("Removal 0", 52.5, False), ("Removal 1", 50.0, False),
+             ("Removal 2", 47.5, False), ("Removal 3", 45.0, False), ("Weak Blinker", 40.0, False)],
+        )
+        self.assertEqual(by_name["Blinker 1"]["score_breakdown"]["owned"], 15.0)
+        self.assertEqual(by_name["Blinker 0"]["score_breakdown"]["owned"], 0.0)
+        self.assertEqual(by_name["Removal 5"]["seeded_for_gap"], "removal-spot")
+        self.assertIs(by_name["Weak Blinker"]["pinned"], True)
+        # Deck Removal A scores 55 + 15 fresh: the median of 70 and 55.
+        self.assertEqual(pool["role_pool"], {"removal-spot": {"count": 2, "median": 62.5}})
+
+    def test_private_ranking_has_the_published_shape(self):
+        public, private = self._run(self.OWNED_A)
+        self.assertIsNotNone(private)
+        public, private = json.loads(public), json.loads(private)
+        self.assertEqual(list(private), list(public))
+        public_keys = {k for c in public["candidates"] for k in c}
+        private_keys = {k for c in private["candidates"] for k in c}
+        self.assertEqual(private_keys - public_keys, {"owned"})
+        self.assertEqual(public_keys - private_keys, set())
+
+    def test_no_owned_file_writes_no_private_file(self):
+        public, private = self._run(None)
+        self.assertIsNone(private)
+        self.assertFalse((self.tmp / "private").exists())
+        self.assertEqual(len(json.loads(public)["candidates"]), 9)
+
+    # Trust boundary: the private ranking lands only in PRIVATE_POOL_DIR.
+
+    def test_deck_id_must_be_a_deck_folder_name(self):
+        """A path that reaches the deck folder is refused before anything runs.
+        An absolute one made the private file name drop PRIVATE_POOL_DIR, so the
+        ranking landed beside the published pools."""
+        self.owned_path.write_text("name,quantity\nBlinker 1,1\n")
+        for deck in (str(self.deck_dir), f"./{self.DECK_ID}", f"../commanders/{self.DECK_ID}", f"{self.DECK_ID}/"):
+            with self.subTest(deck=deck):
+                before = self._files()
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    code = candidate_pool.main(["--deck", deck, "--limit", "3"])
+                self.assertEqual(code, 1)
+                self.assertTrue(stderr.getvalue().startswith(f"Unknown deck: {deck} ("), stderr.getvalue())
+                self.assertEqual(self._files(), before)
+
+    def test_writer_refuses_a_private_ranking_at_the_published_path(self):
+        """A caller that hands the owned set to the published pass is stopped
+        before candidates.json is written."""
+        self.owned_path.write_text("name,quantity\nBlinker 1,1\n")
+        real = candidate_pool.generate_for_deck
+
+        def leaky(deck_id, deck, cards, mirror_index, playbook, _owned, *rest):
+            return real(deck_id, deck, cards, mirror_index, playbook, {"Blinker 1"}, *rest)
+
+        with (
+            mock.patch.object(candidate_pool, "generate_for_deck", leaky),
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaisesRegex(ValueError, r"candidate-pool-v8\+owned.*candidates\.json"),
+        ):
+            candidate_pool.main(["--deck", self.DECK_ID, "--limit", "3"])
+        self.assertFalse(self.public_path.exists())
+
+    def test_writer_puts_a_private_ranking_only_in_the_private_folder(self):
+        private = {"methodology": f"{candidate_pool.METHODOLOGY_VERSION}+owned", "candidates": []}
+        other = {"methodology": "candidate-pool-v7", "candidates": []}
+        (self.tmp / "private" / "sub").mkdir(parents=True)
+        for payload, path in (
+            (private, self.public_path),
+            (private, self.tmp / "elsewhere.json"),
+            (private, self.tmp / "private" / "sub" / "deck.json"),
+            (other, self.public_path),
+        ):
+            with self.subTest(methodology=payload["methodology"], path=str(path.relative_to(self.tmp))):
+                with self.assertRaisesRegex(ValueError, "refusing to write"):
+                    candidate_pool.write_candidates(path, payload)
+                self.assertFalse(path.exists())
+        self.assertTrue(candidate_pool.write_candidates(self.tmp / "private" / "deck.json", private))
+
+    def test_private_folder_ignores_itself(self):
+        """The folder is ignored in any checkout, whatever its root .gitignore says."""
+        self._run(self.OWNED_A)
+        ignore = self.tmp / "private" / ".gitignore"
+        self.assertTrue(ignore.exists())
+        self.assertIn("*", ignore.read_text().splitlines())
+        ignore.write_text("something-else\n")
+        self._run(self.OWNED_A)
+        self.assertIn("*", ignore.read_text().splitlines())
+
+    # No stale private ranking.
+
+    def test_a_run_without_the_owned_file_removes_the_old_private_ranking(self):
+        _public, private = self._run(self.OWNED_A)
+        self.assertIsNotNone(private)
+        _public, private = self._run(None, fresh=False)
+        self.assertIsNone(private)
+        self.assertIn(f"[{self.DECK_ID}] removed {self.private_path}", self.stderr)
+
+    def test_a_deck_with_no_pool_removes_its_old_private_ranking(self):
+        _public, private = self._run(self.OWNED_A)
+        self.assertIsNotNone(private)
+        deck = json.loads((self.deck_dir / "deck.json").read_text())
+        deck["archetypes"] = []
+        (self.deck_dir / "deck.json").write_text(json.dumps(deck))
+        _public, private = self._run(self.OWNED_A, fresh=False)
+        self.assertIsNone(private)
+        self.assertIn(f"[{self.DECK_ID}] removed {self.private_path}", self.stderr)
 
 
 if __name__ == "__main__":

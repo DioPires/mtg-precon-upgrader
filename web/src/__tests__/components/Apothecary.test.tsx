@@ -658,15 +658,28 @@ describe('Apothecary', () => {
     });
   });
 
-  it('labels the remedies order as fit, ownership and play rate, not quality (DEC-1000)', () => {
+  it('labels the remedies order as fit and play rate, not quality (DEC-1000, candidate-pool-v8)', () => {
     render(<Apothecary apothecary={makeApothecary()} />);
-    const label =
-      'top 30 by archetype fit, cards we own and EDHREC play rate · not a quality order';
+    const label = 'top 30 by archetype fit and EDHREC play rate · not a quality order';
     expect(screen.getByText(`${label} · gap-addressers floated`)).toBeInTheDocument();
     expect(screen.queryByText(/top 30 candidates/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/we own/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /card draw/i, pressed: false }));
     expect(screen.getByText(`${label} · filtered: Card Draw`)).toBeInTheDocument();
+  });
+
+  it('shows no ownership on a remedy, even one from a pool file that still has the flag (2026-12-01)', () => {
+    // A candidates.json written before candidate-pool-v8 carried `owned` on each entry.
+    const fromOldFile = { ...fillers(1)[0], game_changer: true, owned: true };
+    const remedies: RawCandidate[] = [fromOldFile];
+    const { container } = render(<Apothecary apothecary={makeApothecary({ remedies })} />);
+    const row = container.querySelector('.gv1-apo-remedies article.gv1-apo-remedy') as HTMLElement;
+    expect(row).toHaveAttribute('data-card-name', 'Filler 1');
+    expect(row).not.toHaveClass('is-owned');
+    expect(within(row).getByText('game changer')).toBeInTheDocument();
+    expect(within(row).queryByText(/owned/i)).not.toBeInTheDocument();
+    expect(container.querySelector('.gv1-apo-tag-owned')).toBeNull();
   });
 
   describe('filter status line (DEC-1068)', () => {

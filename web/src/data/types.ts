@@ -309,7 +309,6 @@ export interface RawCandidate {
   oracle_text?: string;
   score: number;
   matched_archetypes?: string[];
-  owned?: boolean;
   game_changer?: boolean;
   deck_role?: string;
   strategy_line?: string;

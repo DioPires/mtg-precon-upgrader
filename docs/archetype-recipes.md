@@ -103,7 +103,7 @@ When a deck review begins:
 
 1. Read `archetypes` from the deck's `deck.json`.
 2. For each archetype, load `data/archetype-recipes/{id}.json` if it exists.
-3. Compose runtime query: original query + `id<=<deck color identity>` + excludes + post-fetch filter for cards already in `decklist` + `candidates.json`.
+3. Compose runtime query: original query + `id<=<deck color identity>` + excludes + post-fetch filter for cards already in `decklist` + the top 50 of the ranking reviewed in the candidate-pool step (the private ranking `priv_data/candidates/{id}.json` when it exists, else `candidates.json`; see `AGENTS.md` Research Workflow step 1). Where a recipe file's text says `candidates.json`, it means that ranking.
 4. Run via Scryfall API, `order=edhrec`, capped at top-50 per sub-recipe.
 5. **Union** results across archetypes (de-duped). Decks with multiple archetypes get a broader pool, not a narrower one.
 6. Surface results in the candidate-review step — each result is either added to the deck (with `sources: [{type: scryfall, detail: "archetype-recipe:aristocrats/death_payoffs"}]`), deferred, or rejected with a reason.
@@ -114,7 +114,7 @@ The recipe step is **no-op** if the deck has no archetype tag that maps to a rec
 
 Insert into `AGENTS.md` "Research Workflow" as step **1b**, between candidate-pool refresh and per-card triage:
 
-> **1b. Archetype recipes** — For each `archetypes` tag on the deck that has an approved recipe in `data/archetype-recipes/`, run the recipe. Diff results against `decklist` + `candidates.json` top-50. Triage each delta: include, defer (with note), or reject (with reason). If the deck has no recipe-covered archetype tag, record a comment in `sources` and skip.
+> **1b. Archetype recipes** — For each `archetypes` tag on the deck that has an approved recipe in `data/archetype-recipes/`, run the recipe. Diff results against `decklist` + the top 50 of the ranking reviewed in step 1 (the private ranking when it exists, else `candidates.json`). Triage each delta: include, defer (with note), or reject (with reason). If the deck has no recipe-covered archetype tag, record a comment in `sources` and skip.
 
 ## Maintenance
 

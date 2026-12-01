@@ -9,6 +9,13 @@ data/commanders/{id}/candidates.json. Cards named in the deck's optional
 GAP_SEAT_FLOOR pool cards gets cards of that role seated after the top N, with
 `"seeded_for_gap": "<role>"` (DEC-1078).
 
+The published pool carries no ownership (owner decision 2026-12-01: the
+repository and its data/ folder are public): no flag, no score term, and no
+median, penalty or order computed with one. When priv_data/owned_formatted.csv
+exists, the same run also writes the private ranking, the same pool scored with
+ownership (+15 and an `owned` flag), to priv_data/candidates/{id}.json, which
+git ignores.
+
 DEC-90 phase 3.
 
 Usage:
@@ -36,8 +43,11 @@ MIRROR_FILE = PROJECT_ROOT / "priv_data" / "scryfall-oracle.json"
 MIRROR_META = PROJECT_ROOT / "priv_data" / "scryfall-oracle.meta.json"
 OWNED_FILE = PROJECT_ROOT / "priv_data" / "owned_formatted.csv"
 EDHREC_RATES_DIR = PROJECT_ROOT / "priv_data" / "edhrec"
+PRIVATE_POOL_DIR = PROJECT_ROOT / "priv_data" / "candidates"
 
-METHODOLOGY_VERSION = "candidate-pool-v7"
+# v8 (2026-12-01): the published pool has no ownership term. The private ranking
+# records this version with "+owned".
+METHODOLOGY_VERSION = "candidate-pool-v8"
 DEFAULT_LIMIT = 200
 SATURATION_THRESHOLD = 8
 SATURATION_FLOOR = 0.35
@@ -46,12 +56,14 @@ ARCHETYPE_POSITION_WEIGHTS = (1.0, 0.5, 0.25)
 ROLE_SATURATION_THRESHOLD = 8
 ROLE_REDUNDANCY_FLOOR = 0.65
 # DEC-410: manually recorded EDHREC inclusion rates (see docs/discovery-playbook.md).
-# min(EDHREC_MAX, rate / EDHREC_RATE_SATURATION * EDHREC_MAX): 40% -> 16 (> owned 15),
-# 50%+ -> 20. Half the density ceiling so archetype fit stays dominant.
+# min(EDHREC_MAX, rate / EDHREC_RATE_SATURATION * EDHREC_MAX): 40% -> 16 (above the
+# private ranking's owned 15), 50%+ -> 20. Half the density ceiling so archetype fit
+# stays dominant.
 EDHREC_MAX = 20.0
 EDHREC_RATE_SATURATION = 50.0
 # DEC-477 (DEC-474 L1): tiebreaker for opponent-scaled triggers — must stay below
-# owned (15) and EDHREC (20), and at 1/8 of the density ceiling (40).
+# EDHREC (20) and the private ranking's owned (15), and at 1/8 of the density
+# ceiling (40).
 MULTIPLAYER_SCALED_BOOST = 5.0
 # DEC-1078: each role gap of metrics.json gets pool cards of that role up to this
 # count, seated after the top N. A seat changes no score.
@@ -110,9 +122,10 @@ def front_face(name: str) -> str:
     return name.split(" // ", 1)[0]
 
 
-def load_owned() -> set[str]:
+def load_owned() -> set[str] | None:
+    """Owned card names, or None without the owned file (no private ranking)."""
     if not OWNED_FILE.exists():
-        return set()
+        return None
     owned = set()
     with open(OWNED_FILE, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -362,7 +375,7 @@ def score_card(
     archetypes: list[dict],
     deck_avg_cmc: float,
     decklist_names: set[str],
-    owned: set[str],
+    owned: set[str] | None,
     game_changers: set[str],
     bracket: int,
     context: dict | None = None,
@@ -372,6 +385,9 @@ def score_card(
     archetype_gate: bool = True,
 ) -> tuple[float, dict, list[str]]:
     """Return (score, breakdown, matched_archetypes).
+
+    `owned=None` scores the published pool: no ownership term and no `owned`
+    key in the breakdown. A set scores the private ranking (+15 for an owned card).
 
     With `archetype_gate=False` a card that matches no archetype scores without
     the density term instead of scoring 0 (DEC-1078 step 2 only).
@@ -436,8 +452,8 @@ def score_card(
     cmc_distance = abs(cmc - deck_avg_cmc)
     cmc_score = max(0.0, 20.0 * (1.0 - cmc_distance / 8.0))
 
-    # 3. Owned (0–15)
-    owned_score = 15.0 if name in owned else 0.0
+    # 3. Owned (0–15): the private ranking only; the published pool passes None.
+    owned_score = 15.0 if owned is not None and name in owned else 0.0
 
     # 4. Game Changer × bracket (0–15)
     is_gc = name in game_changers
@@ -477,10 +493,11 @@ def score_card(
     breakdown = {
         "density": round(density_score, 1),
         "cmc_fit": round(cmc_score, 1),
-        "owned": owned_score,
-        "bracket_fit": gc_score,
-        "decklist_demoted": in_decklist,
     }
+    if owned is not None:
+        breakdown["owned"] = owned_score
+    breakdown["bracket_fit"] = gc_score
+    breakdown["decklist_demoted"] = in_decklist
     if edhrec_rate is not None:
         breakdown["edhrec"] = round(edhrec_score, 1)
         breakdown["edhrec_rate"] = edhrec_rate
@@ -538,7 +555,7 @@ def compute_role_pool_scores(
     mirror_index: dict[str, dict],
     archetypes: list[dict],
     deck_avg_cmc_value: float,
-    owned: set[str],
+    owned: set[str] | None,
     game_changers: set[str],
     bracket: int,
     context: dict,
@@ -749,7 +766,7 @@ def trim_card(
     score: float,
     breakdown: dict,
     archetypes: list[str],
-    owned: bool,
+    owned: bool | None,
     gc: bool,
     deck_role: str | None,
     strategy_line: str | None,
@@ -765,7 +782,8 @@ def trim_card(
     out["score"] = score
     out["score_breakdown"] = breakdown
     out["matched_archetypes"] = archetypes
-    out["owned"] = owned
+    if owned is not None:  # the private ranking only
+        out["owned"] = owned
     out["game_changer"] = gc
     out["deck_role"] = deck_role
     out["strategy_line"] = strategy_line
@@ -780,11 +798,12 @@ def generate_for_deck(
     cards: list[dict],
     mirror_index: dict[str, dict],
     playbook: dict,
-    owned: set[str],
+    owned: set[str] | None,
     game_changers: set[str],
     mirror_updated_at: str,
     limit: int,
 ) -> dict:
+    """Build the pool: `owned=None` for the published file, a set for the private ranking."""
     archetype_ids = deck.get("archetypes", [])
     if not archetype_ids:
         print(f"  [{deck_id}] no archetypes — skipping", file=sys.stderr)
@@ -869,7 +888,7 @@ def generate_for_deck(
         mitigates = role if role and role in gap_role_set else None
         entry = trim_card(
             c, s, b, m,
-            c.get("name") in owned,
+            None if owned is None else c.get("name") in owned,
             c.get("name") in game_changers,
             role,
             strategy_line,
@@ -884,7 +903,7 @@ def generate_for_deck(
 
     output = {
         "version": 1,
-        "methodology": METHODOLOGY_VERSION,
+        "methodology": METHODOLOGY_VERSION if owned is None else f"{METHODOLOGY_VERSION}+owned",
         "deck_id": deck_id,
         "commander": commander_name,
         "archetypes": archetype_ids,
@@ -927,10 +946,20 @@ def write_candidates(out_path: Path, out: dict) -> bool:
 
     Returns True when it writes. generated_at is the only field of the pool that
     reads the clock, so any other change writes: a new deck_role, a score that
-    keeps the order, an owned flag or a role_pool median (DEC-1157). Both sides
+    keeps the order or a role_pool median (DEC-1157). Both sides
     are parsed from JSON text, so a tuple and a list compare equal. Same shape as
     write_metrics in compute_deck_metrics.py (DEC-1078).
+
+    Owner decision 2026-12-01: outside PRIVATE_POOL_DIR only the published pool
+    (methodology METHODOLOGY_VERSION) is written, so a private ranking lands only
+    directly in that folder. Anything else raises ValueError before writing.
     """
+    methodology = out.get("methodology")
+    if methodology != METHODOLOGY_VERSION and out_path.resolve().parent != PRIVATE_POOL_DIR.resolve():
+        raise ValueError(
+            f"refusing to write a {methodology} pool to {out_path}: outside {PRIVATE_POOL_DIR} "
+            f"only the published pool ({METHODOLOGY_VERSION}) is written"
+        )
     new_text = json.dumps(out, indent=2, ensure_ascii=False) + "\n"
     if out_path.exists():
         try:
@@ -946,6 +975,15 @@ def write_candidates(out_path: Path, out: dict) -> bool:
     return True
 
 
+def remove_private_ranking(deck_id: str) -> None:
+    """A run that writes no private ranking for a deck removes its old one, so a
+    ranking on disk is always the one this checkout's last run wrote."""
+    path = PRIVATE_POOL_DIR / f"{deck_id}.json"
+    if path.exists():
+        path.unlink()
+        print(f"  [{deck_id}] removed {path}: this run wrote no private ranking.", file=sys.stderr)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Generate per-deck candidate pools")
     parser.add_argument("--deck", help="Single deck id; default is --all")
@@ -953,11 +991,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"Top-N candidates per deck (default {DEFAULT_LIMIT})")
     args = parser.parse_args(argv)
 
-    if args.deck is not None:
-        deck_path = COMMANDERS_DIR / args.deck / "deck.json"
-        if not deck_path.exists():
-            print(f"Unknown deck: {args.deck} ({deck_path})", file=sys.stderr)
-            return 1
+    # --deck takes a deck folder name, never a path: a path would put the deck's
+    # private ranking outside PRIVATE_POOL_DIR.
+    all_deck_ids = sorted(p.parent.name for p in COMMANDERS_DIR.glob("*/deck.json"))
+    if args.deck is not None and args.deck not in all_deck_ids:
+        print(f"Unknown deck: {args.deck} ({COMMANDERS_DIR / args.deck / 'deck.json'})", file=sys.stderr)
+        return 1
 
     if not MIRROR_FILE.exists():
         print(f"Mirror missing: {MIRROR_FILE}. Run scripts/refresh_scryfall_mirror.py first.", file=sys.stderr)
@@ -976,32 +1015,53 @@ def main(argv: list[str]) -> int:
     owned = load_owned()
     game_changers = load_game_changers()
 
-    print(f"Mirror: {len(cards):,} cards | Owned: {len(owned):,} | GC: {len(game_changers):,}", file=sys.stderr)
+    owned_label = "no file, no private ranking" if owned is None else f"{len(owned):,}"
+    print(f"Mirror: {len(cards):,} cards | Owned: {owned_label} | GC: {len(game_changers):,}", file=sys.stderr)
 
     if args.deck is not None:
         deck_ids = [args.deck]
     elif args.all:
-        deck_ids = sorted(p.parent.name for p in COMMANDERS_DIR.glob("*/deck.json"))
+        deck_ids = all_deck_ids
     else:
         parser.print_help()
         return 2
 
     for deck_id in deck_ids:
         deck = json.loads((COMMANDERS_DIR / deck_id / "deck.json").read_text())
+        # The published pool never sees the owned set.
         out = generate_for_deck(
             deck_id, deck, cards, mirror_index, playbook,
-            owned, game_changers, mirror_updated_at, args.limit,
+            None, game_changers, mirror_updated_at, args.limit,
         )
         if out is None:
+            remove_private_ranking(deck_id)
             continue
 
         out_path = COMMANDERS_DIR / deck_id / "candidates.json"
-        if not write_candidates(out_path, out):
+        if write_candidates(out_path, out):
+            top = out["candidates"][:1]
+            top_summary = f", top score {top[0]['score']:.1f}" if top else ""
+            print(f"  [{deck_id}] wrote {len(out['candidates'])} candidates{top_summary}.", file=sys.stderr)
+        else:
             print(f"  [{deck_id}] no change ({len(out['candidates'])} candidates).", file=sys.stderr)
+
+        if owned is None:
+            remove_private_ranking(deck_id)
             continue
-        top = out["candidates"][:1]
-        top_summary = f", top score {top[0]['score']:.1f}" if top else ""
-        print(f"  [{deck_id}] wrote {len(out['candidates'])} candidates{top_summary}.", file=sys.stderr)
+        print(f"  [{deck_id}] private ranking, with ownership:", file=sys.stderr)
+        private = generate_for_deck(
+            deck_id, deck, cards, mirror_index, playbook,
+            owned, game_changers, mirror_updated_at, args.limit,
+        )
+        private_path = PRIVATE_POOL_DIR / f"{deck_id}.json"
+        # The folder ignores itself, so git skips it in any checkout whatever
+        # the repository's .gitignore says.
+        PRIVATE_POOL_DIR.mkdir(parents=True, exist_ok=True)
+        ignore = PRIVATE_POOL_DIR / ".gitignore"
+        if not ignore.exists() or "*" not in ignore.read_text().splitlines():
+            ignore.write_text("*\n")
+        verb = "wrote" if write_candidates(private_path, private) else "no change to"
+        print(f"  [{deck_id}] {verb} {private_path} ({len(private['candidates'])} candidates).", file=sys.stderr)
 
     return 0
 
