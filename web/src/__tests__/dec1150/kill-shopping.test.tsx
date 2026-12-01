@@ -33,7 +33,7 @@ const ALPHA = {
   list: [
     {
       name: 'Ramp (2)',
-      cards: ['Sol Ring', 'Arcane Signet'].map((n) => ({ n, mv: '—', type: 'Artifact', price: '—', gc: false })),
+      cards: ['Sol Ring', 'Arcane Signet'].map((n) => ({ n, mv: '—', type: 'Artifact', gc: false })),
     },
   ],
   health: { score: 70, grade: 'B' },

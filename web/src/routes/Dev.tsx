@@ -5,7 +5,7 @@ import { GV1CommanderArt } from '../components/molecules/GV1CommanderArt';
 
 const SAMPLE_TILES: CardTileCard[] = [
   { n: 'Sol Ring', mv: '{1}', type: 'Artifact', note: 'Fast mana — turn-1 enabler.' },
-  { n: 'Lightning Bolt', mv: '{R}', type: 'Instant', price: '$0.50' },
+  { n: 'Lightning Bolt', mv: '{R}', type: 'Instant' },
   { n: 'Cyclonic Rift', mv: '{1}{U}', type: 'Instant', gc: true },
   { n: 'Forest', mv: 'LAND', type: 'Basic Land — Forest' },
 ];

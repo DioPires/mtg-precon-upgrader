@@ -26,7 +26,7 @@
     {
       "type": "ai-inferred",
       "name": "Claude analysis",
-      "detail": "Elfball strategy optimization, owned-card constraint deckbuilding, synergy identification"
+      "detail": "Elfball strategy optimization, deckbuilding under a card-pool constraint, synergy identification"
     },
     {
       "type": "ai-inferred",
@@ -36,7 +36,7 @@
     {
       "type": "ai-inferred",
       "name": "DEC-148 mana base revision",
-      "detail": "Owned-land swap approved 2026-05-05 (rev 3 plan)"
+      "detail": "Land swap with a limited candidate pool approved 2026-05-05 (rev 3 plan)"
     },
     {
       "type": "ai-inferred",
@@ -56,17 +56,17 @@
     {
       "type": "ai-inferred",
       "name": "DEC-380 resilience tune",
-      "detail": "Board-approved 2026-07-02: cut Extraplanar Lens, Springbloom Druid, Second Harvest, Avenger of Zendikar; added Ezuri's Predation + Whiptongue Hydra (first board wipes) and Timeless Witness + Emeritus of Abundance // Regrowth (creature recursion). Owned-pool: both recursion adds owned; wipes purchased (no owned mono-G sweepers). Stale-ref sweep also removed leftover Fierce Empath / Void Winnower / Quickbeam prose from DEC-83/287."
+      "detail": "Board-approved 2026-07-02: cut Extraplanar Lens, Springbloom Druid, Second Harvest, Avenger of Zendikar; added Ezuri's Predation + Whiptongue Hydra (first board wipes) and Timeless Witness + Emeritus of Abundance // Regrowth (creature recursion). Both recursion adds came from a limited candidate pool. Stale-ref sweep also removed leftover Fierce Empath / Void Winnower / Quickbeam prose from DEC-83/287."
     },
     {
       "type": "ai-inferred",
       "name": "DEC-569 Trigger-2 package",
-      "detail": "Board-approved 2026-08-28 (interaction 22fe250f): +Dionus, Elvish Archdruid / -Sakura-Tribe Elder (ramp oversaturated; Elder its weakest piece), +Disciple of Freyalise // Garden of Freyalise / -Last March of the Ents (hand-dump half redundant with Ghalta and underused under Eladamri topcast; Disciple covers the mass-draw half cheaper and adds a land face; all 25 Snow-Covered Forests stay). Both adds owned free copies. EDHREC: Dionus 32.6%, Disciple 40.4%, Last March 17.4% vs Ghalta 37.9%."
+      "detail": "Board-approved 2026-08-28 (interaction 22fe250f): +Dionus, Elvish Archdruid / -Sakura-Tribe Elder (ramp oversaturated; Elder its weakest piece), +Disciple of Freyalise // Garden of Freyalise / -Last March of the Ents (hand-dump half redundant with Ghalta and underused under Eladamri topcast; Disciple covers the mass-draw half cheaper and adds a land face; all 25 Snow-Covered Forests stay). EDHREC: Dionus 32.6%, Disciple 40.4%, Last March 17.4% vs Ghalta 37.9%."
     },
     {
       "type": "ai-inferred",
       "name": "DEC-1226 Necklace of Girion swap",
-      "detail": "Swap round 2 since the DEC-569 baseline (e72efb5b); proposed 2026-11-05, user approved 2026-11-10: +Necklace of Girion / -Patchwork Banner. Same 3-mana artifact slot that taps for one mana. The Necklace puts a +1/+1 counter on a creature you control whenever you cast a green spell or a Forest you control enters (59 of 65 nonland cards and the commander are green; 25 of 34 lands are Snow-Covered Forests; Nature's Lore, Three Visits, Skyshroud Claim, Cultivate, Fabled Passage and Elven Passage put Forests onto the battlefield; Verdant Kraken tentacles are Forests). Its counters stay if it leaves, grow non-Elves, and feed Marwyn (one mana per counter per tap, two per turn with Dionus), Disciple of Freyalise, Tyvar and The Great Henge. The Banner's +1/+1 was Elves-only and ended when it left, its any-color mana does nothing in mono-green, and the deck already has four Elf lords (Elvish Archdruid, Imperious Perfect, Leaf-Crowned Visionary, Dwynen). Limits: no tutor in the deck finds it (Worldly Tutor, Finale of Devastation, Nature's Rhythm and Formidable Speaker find creatures), Eladamri cannot cast it from the top of the library, and his reveal puts only creature cards onto the battlefield, it competes with the commander on turn 3, and Skullclamp targets should not receive its counters. Ownership and price: Necklace of Girion was proposed as not owned at EUR 11.53 (Scryfall, 2026-11-05); the user bought it on 2026-11-05 (Owned.csv export of 2026-11-10: 1 copy, The Hobbit Eternal foil) and confirmed the physical swap on 2026-11-10; Patchwork Banner returns to the collection (5 owned). Lines not taken: none in this deck (DEC-1226 line B is the hoard-and-bleed Dragon-Cursed Halls swap). EDHREC closing diff (DEC-402) on the 2026-11-10 rates, cards at 40 percent or more that are not in the list: Fyndhorn Elves 68.4 and Arbor Elf 53.6, defer, carried from the DEC-931 closing diff of 2026-09-29 (the Elf core already sits at the DEC-569 count; revisit at the next dork slot); Beast Whisperer 60.1, defer, carried from DEC-931 (Glimpse of Nature, Guardian Project, The Great Henge and Leaf-Crowned Visionary cover cast-draw); Emerald Medallion 40.3, defer, carried from DEC-931, which gave no reason (revisit when a noncreature ramp slot opens). Those DEC-931 verdicts live in agents/ceo/analysis/dec931-apply-report.md and had not reached these sources before this entry. Forest 97.2 is the deck's basic, run as 25 Snow-Covered Forests, so it is not an omission; Fierce Empath 43.7 was cut at DEC-287 as the most restricted of five tutors and deferred again at DEC-931 (Worldly Tutor and Eladamri's top-of-library cast cover it), both recorded verdicts. Measured after the swap (2026-11-10): metrics global_health 89 -> 88, gaps 0 -> 0; ramp count 15.5 -> 16.5 against a target of 10 (score stays capped at 120); gameplan_cohesion 42 -> 40 because the Necklace's text matches no elf-tribal playbook pattern while the Banner's anthem did. Sim deckHealthScore 71.3 -> 71.5 (manaReliability 83.2 -> 84.0): the Necklace is modeled as a 3-mana rock with a {G} pip that taps for {G}, cast last in the ramp order; the Banner was never in the sim's rock table and the counter trigger is unmodeled, so the gain is mostly a modeling change."
+      "detail": "Swap round 2 since the DEC-569 baseline (e72efb5b); proposed 2026-11-05, user approved 2026-11-10: +Necklace of Girion / -Patchwork Banner. Same 3-mana artifact slot that taps for one mana. The Necklace puts a +1/+1 counter on a creature you control whenever you cast a green spell or a Forest you control enters (59 of 65 nonland cards and the commander are green; 25 of 34 lands are Snow-Covered Forests; Nature's Lore, Three Visits, Skyshroud Claim, Cultivate, Fabled Passage and Elven Passage put Forests onto the battlefield; Verdant Kraken tentacles are Forests). Its counters stay if it leaves, grow non-Elves, and feed Marwyn (one mana per counter per tap, two per turn with Dionus), Disciple of Freyalise, Tyvar and The Great Henge. The Banner's +1/+1 was Elves-only and ended when it left, its any-color mana does nothing in mono-green, and the deck already has four Elf lords (Elvish Archdruid, Imperious Perfect, Leaf-Crowned Visionary, Dwynen). Limits: no tutor in the deck finds it (Worldly Tutor, Finale of Devastation, Nature's Rhythm and Formidable Speaker find creatures), Eladamri cannot cast it from the top of the library, and his reveal puts only creature cards onto the battlefield, it competes with the commander on turn 3, and Skullclamp targets should not receive its counters. The swap was confirmed done on 2026-11-10. Lines not taken: none in this deck (DEC-1226 line B is the hoard-and-bleed Dragon-Cursed Halls swap). EDHREC closing diff (DEC-402) on the 2026-11-10 rates, cards at 40 percent or more that are not in the list: Fyndhorn Elves 68.4 and Arbor Elf 53.6, defer, carried from the DEC-931 closing diff of 2026-09-29 (the Elf core already sits at the DEC-569 count; revisit at the next dork slot); Beast Whisperer 60.1, defer, carried from DEC-931 (Glimpse of Nature, Guardian Project, The Great Henge and Leaf-Crowned Visionary cover cast-draw); Emerald Medallion 40.3, defer, carried from DEC-931, which gave no reason (revisit when a noncreature ramp slot opens). Those DEC-931 verdicts live in agents/ceo/analysis/dec931-apply-report.md and had not reached these sources before this entry. Forest 97.2 is the deck's basic, run as 25 Snow-Covered Forests, so it is not an omission; Fierce Empath 43.7 was cut at DEC-287 as the most restricted of five tutors and deferred again at DEC-931 (Worldly Tutor and Eladamri's top-of-library cast cover it), both recorded verdicts. Measured after the swap (2026-11-10): metrics global_health 89 -> 88, gaps 0 -> 0; ramp count 15.5 -> 16.5 against a target of 10 (score stays capped at 120); gameplan_cohesion 42 -> 40 because the Necklace's text matches no elf-tribal playbook pattern while the Banner's anthem did. Sim deckHealthScore 71.3 -> 71.5 (manaReliability 83.2 -> 84.0): the Necklace is modeled as a 3-mana rock with a {G} pip that taps for {G}, cast last in the ramp order; the Banner was never in the sim's rock table and the counter trigger is unmodeled, so the gain is mostly a modeling change."
     },
     {
       "type": "other",
@@ -684,7 +684,6 @@
   "highlights": [
     {
       "name": "Craterhoof Behemoth",
-      "price": "$25-35",
       "isGameChanger": false,
       "reason": "The deck's primary finisher. ETB gives all creatures +X/+X and trample where X is creature count. With 8-12 creatures in play, each swings for 10+ damage. Tutorable via Worldly Tutor or Finale of Devastation, cheatable via Eladamri's ability #3.",
       "sources": [
@@ -697,7 +696,6 @@
     },
     {
       "name": "Priest of Titania",
-      "price": "$5-8",
       "isGameChanger": false,
       "reason": "Taps for one green mana per elf on the battlefield — including opponents' elves. With 23 elves in the deck (24 counting Eladamri) plus token generation, routinely taps for 4-8 mana by turn 4. The deck's most explosive mana producer.",
       "sources": [
@@ -710,7 +708,6 @@
     },
     {
       "name": "Champions of the Perfect",
-      "price": "$2-4",
       "isGameChanger": false,
       "reason": "6/6 elf for {3}{G} that draws a card on every creature cast. Behold cost exiles an elf temporarily — with abundant elf tokens, the cost is trivial. Combined with Eladamri topcasting, draws 2-3 extra cards per turn. Returns the exiled elf on death for no net card loss.",
       "sources": [
@@ -723,7 +720,6 @@
     },
     {
       "name": "Guardian Project",
-      "price": "$5-8",
       "isGameChanger": false,
       "reason": "Draw a card whenever a nontoken creature with a unique name enters. With 39 unique creatures (all singletons), every creature resolving draws a card. Stacks with Champions of the Perfect and Leaf-Crowned Visionary for triple draw triggers.",
       "sources": [
@@ -736,7 +732,6 @@
     },
     {
       "name": "Ezuri, Renegade Leader",
-      "price": "$5-10",
       "isGameChanger": false,
       "reason": "Elf lord with built-in overrun ({2}{G}{G}{G}: elves get +3/+3 and trample) and regeneration ({G}: regenerate another elf). Repeatable pump is a win condition on its own with enough mana. Regeneration protects key elves from removal and board wipes.",
       "sources": [
@@ -749,7 +744,6 @@
     },
     {
       "name": "Leaf-Crowned Visionary",
-      "price": "$3-5",
       "isGameChanger": false,
       "reason": "Elf lord that gives other elves +1/+1 and draws a card whenever you cast an elf spell for {G} extra. With 23 elves in the deck, provides steady card flow. The +1/+1 anthem stacks with Dwynen and Elvish Archdruid.",
       "sources": [
@@ -762,7 +756,6 @@
     },
     {
       "name": "Wirewood Symbiote",
-      "price": "$1-3",
       "isGameChanger": false,
       "reason": "Bounce an elf to hand to untap a creature — once per turn. Reuse ETB effects (Formidable Speaker tutor, Dwynen's Elite tokens, Reclamation Sage removal) while untapping Priest of Titania for double mana. The deck's key engine piece.",
       "sources": [
@@ -775,7 +768,6 @@
     },
     {
       "name": "Ghalta, Stampede Tyrant",
-      "price": "$10-15",
       "isGameChanger": false,
       "reason": "ETB puts all creatures from hand onto the battlefield. Cheatable via Eladamri's ability #3, or set up on top with Worldly Tutor. Deploying 3-5 creatures simultaneously from hand — potentially including Craterhoof — is typically game-ending.",
       "sources": [
@@ -788,7 +780,6 @@
     },
     {
       "name": "Formidable Speaker",
-      "price": "$1-3",
       "isGameChanger": false,
       "reason": "Elf Druid with ETB creature tutor (discard a card to search for any creature). Untap ability provides extra value with Eladamri or mana elves. Wirewood Symbiote bounces it for repeatable tutoring. Finds Craterhoof, Whiptongue Hydra, or any missing piece.",
       "sources": [
@@ -801,7 +792,6 @@
     },
     {
       "name": "Worldly Tutor",
-      "price": "$18-25",
       "isGameChanger": true,
       "reason": "1-mana instant creature tutor that places the chosen card on top of the library — exactly where Eladamri's tap ability reveals from. Pay {G}, find Craterhoof / Ghalta / Worldspine Wurm / Apex Altisaur, then on your next turn (or same turn with Quirion Ranger + Heritage Druid mana) tap Eladamri + two creatures to put the tutored creature directly onto the battlefield, bypassing its 8-11 mana cost.",
       "sources": [
@@ -819,7 +809,6 @@
     },
     {
       "name": "Sensei's Divining Top",
-      "price": "$20-30",
       "isGameChanger": false,
       "reason": "Look at top 3, reorder at will. With Eladamri always seeing the top card, Top ensures a creature is always available for free casting. The draw-and-library ability provides emergency card draw. Not a Game Changer per official list.",
       "sources": [
@@ -832,7 +821,6 @@
     },
     {
       "name": "Skullclamp",
-      "price": "$3-5",
       "isGameChanger": false,
       "reason": "Draw 2 per 1-toughness creature death for {1} equip. The deck produces abundant 1/1 tokens from Dwynen's Elite, Tendershoot Dryad, Imperious Perfect, and Elvish Warmaster. Converts expendable tokens into cards at an extraordinary rate.",
       "sources": [
@@ -845,7 +833,6 @@
     },
     {
       "name": "Finale of Devastation",
-      "price": "$15-25",
       "isGameChanger": false,
       "reason": "Tutor any creature from library or graveyard to battlefield. At X≥10, all creatures get +X/+X and haste — a second Craterhoof effect on a tutor. With Priest of Titania or Elvish Archdruid generating 8+ mana, X=10 is routine. Fills the deck's biggest gap: reliable creature tutoring beyond Worldly Tutor.",
       "sources": [
@@ -863,7 +850,6 @@
     },
     {
       "name": "Nature's Rhythm",
-      "price": "$3-8",
       "isGameChanger": false,
       "reason": "Creature tutor for {X}{G}{G} that puts directly onto battlefield. Harmonize lets you cast it again from graveyard, tapping a creature to reduce cost by its power — with a 5-power Elvish Archdruid, the second cast is nearly free. Two creature tutors for one card slot. From Tarkir: Dragonstorm.",
       "sources": [
@@ -881,7 +867,6 @@
     },
     {
       "name": "Growing Rites of Itlimoc",
-      "price": "$5-10",
       "isGameChanger": false,
       "reason": "ETB looks at top 4 cards for a creature (39-creature deck = ~87% hit rate). Flips at end step with 4+ creatures into Itlimoc, Cradle of the Sun — taps for {G} per creature you control. Effectively Gaea's Cradle that enters as an enchantment. Powers massive Finale of Devastation X values.",
       "sources": [
@@ -893,13 +878,12 @@
         {
           "type": "ai-inferred",
           "name": "Claude analysis",
-          "detail": "Budget Gaea's Cradle that flips trivially in this deck"
+          "detail": "A Gaea's Cradle stand-in that flips trivially in this deck"
         }
       ]
     },
     {
       "name": "Nykthos, Shrine to Nyx",
-      "price": "$5-10",
       "isGameChanger": false,
       "reason": "Legendary land. Pay {2}, tap: add {G} per green devotion. In mono-green with 30+ green pips across permanents (Elvish Archdruid alone is 3), Nykthos routinely adds 5-10 mana. Minimal deckbuilding cost — replaces one Forest. Enables turn 4-5 Finale for X=10+.",
       "sources": [
@@ -917,7 +901,6 @@
     },
     {
       "name": "The Great Henge",
-      "price": "$30-50",
       "isGameChanger": false,
       "reason": "CMC 9 but reduced by greatest power among creatures (usually costs 2-4 mana). Taps for {G}{G} + 2 life. Every nontoken creature entering gets a +1/+1 counter and draws a card. The counter pumps Marwyn into massive mana, and the draw stacks with Champions of the Perfect, Guardian Project, and Leaf-Crowned Visionary for triple-trigger card flow. Combines mana, draw, and growth in one card.",
       "sources": [
@@ -935,7 +918,6 @@
     },
     {
       "name": "Sapling Nursery",
-      "price": "$1-3",
       "isGameChanger": false,
       "reason": "Enchantment with Affinity for Forests — costs {G}{G} with 6+ Forests in a 25-Forest deck. Landfall creates a 3/4 green Treefolk token with reach every land drop. Stacks with Scute Swarm and Springheart Nantuko for 3+ tokens per land. Doubled by Parallel Lives. Exile mode grants Treefolk and Forests indestructible as a board-wipe safety valve.",
       "sources": [
@@ -953,7 +935,6 @@
     },
     {
       "name": "Badgermole Cub",
-      "price": "$1-3",
       "isGameChanger": false,
       "reason": "2-mana creature that adds {G} whenever you tap a creature for mana. Amplifies Priest of Titania, Elvish Archdruid, and all mana elves. With Elven Chorus making all creatures tap for mana, each creature on board produces an extra {G}. ETB earthbend creates a 1/1 land-creature with haste — extra body for Eladamri's tap ability and another untapped elf for Heritage Druid.",
       "sources": [
@@ -971,7 +952,6 @@
     },
     {
       "name": "Heritage Druid",
-      "price": "$1-3",
       "isGameChanger": false,
       "reason": "1-mana 1/1 Elf Druid. Tap three untapped Elves you control: add {G}{G}{G}. With token producers like Imperious Perfect, Elvish Warmaster, and Dwynen's Elite, easy to assemble three untapped elves on turn 2-3 for a free triple-green burst. Pairs explosively with Quirion Ranger and Wirewood Lodge to untap producers for double activations.",
       "sources": [
@@ -989,7 +969,6 @@
     },
     {
       "name": "Marwyn, the Nurturer",
-      "price": "$3-6",
       "isGameChanger": false,
       "reason": "3-mana Legendary Elf Druid. Whenever another Elf you control enters, put a +1/+1 counter on Marwyn. Tap to add {G} equal to her power. Triple duty: ramp + counter accumulator + payoff for itself. With 23 elves in the deck plus token elf production, Marwyn routinely taps for 4-8 mana by turn 5.",
       "sources": [
@@ -1007,7 +986,6 @@
     },
     {
       "name": "Glimpse of Nature",
-      "price": "$10-20",
       "isGameChanger": false,
       "reason": "1-mana sorcery. Whenever you cast a creature spell this turn, draw a card. With Heritage Druid, Quirion Ranger, and 23 elves enabling chain casts in one turn, a Glimpse turn frequently draws 4-8 cards. Eladamri's topcasting plus Quirion Ranger's Forest-bounce untap loop turns Glimpse into a one-card refill engine.",
       "sources": [
@@ -1025,7 +1003,6 @@
     },
     {
       "name": "Quirion Ranger",
-      "price": "$1-3",
       "isGameChanger": false,
       "reason": "1-mana Elf Ranger. Once per turn, return a Forest you control to hand to untap target creature. Untaps Priest of Titania, Marwyn, Elvish Archdruid, or Eladamri for a second activation each turn. Net: free Forest-replay plus an extra mana elf tap or extra Eladamri cheat per turn. The deck's single highest-leverage 1-drop.",
       "sources": [
@@ -1043,7 +1020,6 @@
     },
     {
       "name": "Apex Altisaur",
-      "price": "$3-8",
       "isGameChanger": false,
       "reason": "9-CMC 10/10 Dinosaur. ETB fights up to one creature you don't control. Enrage: when dealt damage, fights again. Cheatable via Eladamri or Ghalta — full ETB removal value when cheated, unlike cascade-based alternatives. Doubles as the deck's flexible removal answer at the top end.",
       "sources": [
@@ -1061,7 +1037,6 @@
     },
     {
       "name": "Worldspine Wurm",
-      "price": "$5-12",
       "isGameChanger": false,
       "reason": "11-CMC 15/15 Wurm with Trample. Dies → 3x 5/5 trample Wurm tokens, then shuffles back to library. Cheatable via Eladamri or Ghalta — full death-trigger value regardless of how it entered. Premier Disciple of Freyalise sacrifice: gain 15 life, draw 15 cards, and the wurm tokens stay. The shuffle-back also reloads Eladamri's topcasting pool with another massive cheat target.",
       "sources": [
@@ -1079,7 +1054,6 @@
     },
     {
       "name": "Radagast of Rhosgobel",
-      "price": "$1-2",
       "isGameChanger": false,
       "reason": "{2}{G}{G} 2/5 Avatar Wizard. The first creature spell you cast each turn costs {2} less and can be cast as though it had flash. With Eladamri, Korvecdal casting creatures from the top of the library, the flash permission turns every opponent turn into a casting window — up to 4 discounted casts per turn cycle. Converts idle instant-speed mana from Priest of Titania, Marwyn, and Circle of Dreams Druid; Haywire Mite becomes a {0} instant-speed answer.",
       "sources": [
@@ -1092,7 +1066,6 @@
     },
     {
       "name": "Dionus, Elvish Archdruid",
-      "price": "$15-18",
       "isGameChanger": false,
       "reason": "{3}{G} 3/3 Legendary Elf Druid. Elves you control gain \"Whenever this creature becomes tapped during your turn, untap it and put a +1/+1 counter on it. This ability triggers only once each turn.\" An established Priest of Titania or Marwyn taps for X, untaps, and taps again — roughly double mana on your own turn — and the two elves tapped for Eladamri's activation stand back up with counters to pay for the next one. Own-turn only: the ability adds no opponent-turn value.",
       "sources": [
@@ -1104,13 +1077,12 @@
         {
           "type": "ai-inferred",
           "name": "Claude analysis",
-          "detail": "DEC-569 Trigger-2 package — candidates rank 1 (score 68.7); owned J25 copy"
+          "detail": "DEC-569 Trigger-2 package — candidates rank 1 (score 68.7)"
         }
       ]
     },
     {
       "name": "Disciple of Freyalise // Garden of Freyalise",
-      "price": "$4-5",
       "isGameChanger": false,
       "reason": "MDFC. Front: {3}{G}{G}{G} 3/3 Elf Druid — on entry, you may sacrifice another creature to gain X life and draw X cards, where X is its power. Sacrificing Worldspine Wurm gains 15, draws 15, and leaves three 5/5 trample wurms while the Wurm shuffles back into Eladamri's cheat pool. Back: Garden of Freyalise, a land that taps for {G} (pay 3 life or it enters tapped), so the slot counts toward the manabase whenever the draw burst is not needed.",
       "sources": [
@@ -1122,13 +1094,12 @@
         {
           "type": "ai-inferred",
           "name": "Claude analysis",
-          "detail": "DEC-569 Trigger-2 package — covers the mass-draw half of cut Last March of the Ents; owned MH3 copy"
+          "detail": "DEC-569 Trigger-2 package — covers the mass-draw half of cut Last March of the Ents"
         }
       ]
     },
     {
       "name": "Verdant Kraken",
-      "price": "$3",
       "isGameChanger": false,
       "reason": "{4}{G}{G}{G} 6/6. At the beginning of each player's upkeep you create a 3/3 green Forest Tentacle land creature token — four per turn cycle, eight with Parallel Lives. Each token is a land entering (Scute Swarm and Springheart Nantuko landfall), a Craterhoof body, and a {G} source once summoning sickness passes. Eladamri cheats it in for {G} plus two taps or casts it from the top of the library; its own entry draws off Garruk's Uprising, Guardian Project and The Great Henge.",
       "sources": [

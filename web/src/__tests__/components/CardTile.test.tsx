@@ -55,13 +55,6 @@ describe('CardTile', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("keeps the deck file's price first; the card entry fills only a blank", () => {
-    cardCache.seed(FILE, fresh());
-    render(<CardTile card={{ n: 'Sol Ring', price: '$9.99' }} />);
-    expect(screen.getByText('$9.99')).toBeInTheDocument();
-    expect(screen.queryByText('$1.42')).toBeNull();
-  });
-
   it('shows no price for a card whose USD price is null', () => {
     cardCache.seed(FILE, fresh());
     render(<CardTile card={{ n: "Agadeem's Awakening" }} />);
@@ -96,7 +89,9 @@ describe('CardTile', () => {
   });
 
   // DEC-1172 (the owner's answer A on DEC-1072): a tile shows the file's price at
-  // any date and asks nothing; only /shopping refreshes a price older than 24 h.
+  // any date and asks nothing; only /shopping refreshes a price older than 24 h. A tile
+  // shows the card cache entry's price, else a dash; the cache and storage are reset
+  // before each case, so here that entry's price is the file's.
   it("shows the file's price older than 24 h and asks for no refresh, also when the tile gets another card", async () => {
     const file: RawCardMetadata = {
       ...FILE,
@@ -123,13 +118,5 @@ describe('CardTile', () => {
     expect(cardCache.pricePending('Sol Ring')).toBe(false);
     expect(cardCache.pricePending('Arcane Signet')).toBe(false);
     expect(screen.getByText('$0.35')).toBeInTheDocument();
-  });
-
-  it('asks nothing for a tile that shows the deck file\'s highlight price', async () => {
-    cardCache.seed(FILE, old());
-    render(<CardTile card={{ n: 'Sol Ring', price: '$9.99' }} />);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(cardCache.pricePending('Sol Ring')).toBe(false);
   });
 });

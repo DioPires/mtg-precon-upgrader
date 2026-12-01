@@ -13,8 +13,6 @@ export interface CardTileCard {
   type?: string;
   /** Editor's note shown below type. */
   note?: string;
-  /** Price string, e.g. "$0.42"; falls back to the card entry's price. */
-  price?: string;
   /** Game-changer flag — adds star + gold border. */
   gc?: boolean;
 }
@@ -88,9 +86,8 @@ export function CardTile({ card, size = 'md' }: CardTileProps) {
   const hasImg = !!imgSrc && imgSrc !== failedSrc;
   const mvLive = live?.status === 'loaded' && live.mana_cost ? live.mana_cost : null;
   const mv = (card.mv && card.mv !== '—') ? card.mv : (mvLive || card.mv || '—');
-  const priceLive = live?.status === 'loaded' && live.price ? live.price : null;
-  const highlightPrice = !!card.price && card.price !== '—';
-  const price = highlightPrice ? card.price! : (priceLive || card.price || '—');
+  // The card cache entry's price, else a dash (web/README.md has the rule).
+  const price = live?.status === 'loaded' && live.price ? live.price : '—';
   const typeLine = card.type || live?.type_line || '—';
   const className = ['gv1-card-tile', `gv1-card-${size}`, card.gc ? 'gv1-card-gc' : '']
     .filter(Boolean)

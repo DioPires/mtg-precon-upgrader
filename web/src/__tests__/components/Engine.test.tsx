@@ -15,7 +15,7 @@ function role(title: string, names: string[]): DeckEngineSection {
   return {
     title,
     count: names.length,
-    cards: names.map((n) => ({ n, mv: '—', type: '—', price: '—', gc: false })),
+    cards: names.map((n) => ({ n, mv: '—', type: '—', gc: false })),
     isGameChangers: false,
   };
 }

@@ -20,8 +20,8 @@ const FILE: RawCardMetadata = {
 const old = () => new Date(Date.now() - 2 * 24 * 3_600_000).toISOString();
 
 const LIST: DeckListGroup[] = [
-  { name: 'Card draw (1)', cards: [{ n: 'Ancestral Vision', mv: '—', type: 'Sorcery', price: '—', gc: false, cmc: 0 }] },
-  { name: 'Ramp (1)', cards: [{ n: 'Sol Ring', mv: '{1}', type: 'Artifact', price: '—', gc: false }] },
+  { name: 'Card draw (1)', cards: [{ n: 'Ancestral Vision', mv: '—', type: 'Sorcery', gc: false, cmc: 0 }] },
+  { name: 'Ramp (1)', cards: [{ n: 'Sol Ring', mv: '{1}', type: 'Artifact', gc: false }] },
 ];
 
 function clearStorage() {

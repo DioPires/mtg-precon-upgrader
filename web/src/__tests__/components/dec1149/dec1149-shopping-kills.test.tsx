@@ -20,7 +20,7 @@ function makeDeck(over: Partial<DeckFull>): DeckFull {
 }
 const group = (name: string, names: string[]): DeckListGroup => ({
   name,
-  cards: names.map((n) => ({ n, mv: '—', type: 'Creature', price: '—', gc: false })),
+  cards: names.map((n) => ({ n, mv: '—', type: 'Creature', gc: false })),
 });
 const ALPHA = makeDeck({
   slug: 'alpha', deckName: 'Alpha', commander: 'Alpha Commander',

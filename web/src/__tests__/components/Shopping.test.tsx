@@ -55,7 +55,7 @@ function makeDeck(over: Partial<DeckFull>): DeckFull {
 function group(name: string, names: string[], type = 'Creature'): DeckListGroup {
   return {
     name,
-    cards: names.map((n) => ({ n, mv: '—', type, price: '—', gc: false })),
+    cards: names.map((n) => ({ n, mv: '—', type, gc: false })),
   };
 }
 
@@ -170,7 +170,7 @@ describe('aggregateCards', () => {
         group('Commander', ['Marrow-Gnawer']),
         {
           name: 'Threats (4)',
-          cards: [{ n: 'Relentless Rats', mv: '{1}{B}{B}', type: 'Creature', price: '—', gc: false, qty: 4 }],
+          cards: [{ n: 'Relentless Rats', mv: '{1}{B}{B}', type: 'Creature', gc: false, qty: 4 }],
         },
       ],
     });
@@ -184,14 +184,14 @@ describe('aggregateCards', () => {
       slug: 'a', deckName: 'A', commander: 'A Cmd',
       list: [
         group('Commander', ['A Cmd']),
-        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', price: '—', gc: false }] },
+        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', gc: false }] },
       ],
     });
     const B: DeckFull = makeDeck({
       slug: 'b', deckName: 'B', commander: 'B Cmd',
       list: [
         group('Commander', ['B Cmd']),
-        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', price: '—', gc: false }] },
+        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', gc: false }] },
       ],
     });
     const map = aggregateCards(new Set(['a', 'b']), [A, B]);
@@ -223,14 +223,14 @@ describe('aggregateCards', () => {
       slug: 'a', deckName: 'A', commander: 'A Cmd',
       list: [
         group('Commander', ['A Cmd']),
-        { name: 'Threats', cards: [{ n: 'Relentless Rats', mv: '—', type: 'Creature', price: '—', gc: false, qty: 2 }] },
+        { name: 'Threats', cards: [{ n: 'Relentless Rats', mv: '—', type: 'Creature', gc: false, qty: 2 }] },
       ],
     });
     const B: DeckFull = makeDeck({
       slug: 'b', deckName: 'B', commander: 'B Cmd',
       list: [
         group('Commander', ['B Cmd']),
-        { name: 'Threats', cards: [{ n: 'Relentless Rats', mv: '—', type: 'Creature', price: '—', gc: false, qty: 4 }] },
+        { name: 'Threats', cards: [{ n: 'Relentless Rats', mv: '—', type: 'Creature', gc: false, qty: 4 }] },
       ],
     });
     const map = aggregateCards(new Set(['a', 'b']), [A, B]);
@@ -255,14 +255,14 @@ describe('splitOwnership', () => {
       slug: 'eternal-agony', deckName: 'Eternal Agony', commander: 'EA Cmd',
       list: [
         group('Commander', ['EA Cmd']),
-        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', price: '—', gc: false }] },
+        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', gc: false }] },
       ],
     });
     const B = makeDeck({
       slug: 'gathering-shadow', deckName: 'Gathering Shadow', commander: 'DD Cmd',
       list: [
         group('Commander', ['DD Cmd']),
-        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', price: '—', gc: false }] },
+        { name: 'Tutors', cards: [{ n: 'Demonic Tutor', mv: '{1}{B}', type: 'Sorcery', gc: false }] },
       ],
     });
     const cardMap = aggregateCards(new Set(['eternal-agony', 'gathering-shadow']), [A, B]);

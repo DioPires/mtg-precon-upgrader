@@ -293,11 +293,10 @@ load asks again.
   status (a 400 or a 422) fails the batch's lookups for 30 s in that tab's memory, holds its
   refreshes for 24 h in storage, and starts no stop.
 - /shopping alone asks again for a price older than 24 h. A deck page sends no price request
-  for a deck card at any date: a tile shows the deck file's highlight price first, else the
-  cache's price (the file's, or the price that /shopping refreshed in this browser inside
-  24 h). A refresh changes only the price and its date, and lives 24 h under `gv1-card:` next
-  to the file's entry; the file's price wins when the file is newer. A refresh that gets no
-  price keeps the price shown and is not asked again inside 24 h.
+  for a deck card at any date: a tile shows the card cache entry's USD price, else a dash. How
+  the entry is built from `card-metadata.json`, a stored /shopping refresh and Scryfall's
+  answer is in `web/src/data/cardCache.ts` (`compose`, `settlePrice`). Deck records hold no
+  hand-typed price (removed 2026-12-01).
 - A picture from the file that fails to load sends the card in a batch once; the answer's
   addresses replace the file's for 24 h.
 - /shopping shows the file's prices at first paint. Its estimate changes once, when the

@@ -44,7 +44,6 @@ export interface RawDecklistCard {
 export interface RawHighlight {
   name: string;
   reason?: string;
-  price?: string;
   /** Kept by hand in deck.json; the app does not read it. A card's Game Changer mark comes from data/gameChangers.ts. */
   isGameChanger?: boolean;
   sources?: DeckSource[];
@@ -391,8 +390,6 @@ export interface DeckCardTile {
   mv: string;
   /** Type line; '—' if unknown. */
   type: string;
-  /** Live price string (formatted), or '—'. */
-  price: string;
   /** Game-changer flag; renders gold star + border. */
   gc: boolean;
   /** Editor's note shown below type line. */

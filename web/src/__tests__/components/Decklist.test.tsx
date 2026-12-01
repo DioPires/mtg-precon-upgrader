@@ -27,7 +27,7 @@ afterEach(() => {
 
 function tile(n: string, type: string, qty?: number, cmc?: number): DeckCardTile {
   return {
-    n, mv: '—', type, price: '—', gc: false,
+    n, mv: '—', type, gc: false,
     ...(qty ? { qty } : {}),
     ...(cmc != null ? { cmc } : {}),
   };
@@ -317,6 +317,35 @@ describe('Decklist component', () => {
     expect(screen.getByText(/sorted by type/)).toBeTruthy();
     expect(screen.getByText('Artifact (2)')).toBeTruthy();
     expect(screen.getByText('Land (14)')).toBeTruthy();
+  });
+
+  // 2026-12-01: deck records hold no hand-typed price, and a Manifest row has no price cell.
+  it('renders each row as two cells, the name (star, "(Game Changer)", quantity) and the mana cost, and no price', () => {
+    const list: DeckListGroup[] = [
+      group('Commander', [tile('Captain', 'Commander')]),
+      group('Ramp (8)', [
+        { n: 'Mana Vault', mv: '{1}', type: 'Artifact', gc: true, cmc: 1 },
+        { n: 'Plains', mv: 'LAND', type: 'Land', gc: false, qty: 7, cmc: 0 },
+      ]),
+    ];
+    const { container } = render(
+      <MemoryRouter initialEntries={['/deck/x']}>
+        <Decklist list={list} commander="Captain" />
+      </MemoryRouter>,
+    );
+    const row = (name: string) => container.querySelector(`.gv1-dl-row[data-card-name="${name}"]`)!;
+    for (const name of ['Captain', 'Mana Vault', 'Plains']) {
+      expect([...row(name).children].map((cell) => cell.className)).toEqual(['gv1-dl-name', 'gv1-dl-mv']);
+    }
+    expect(row('Captain').children[0].textContent).toBe('Captain');
+    expect(row('Captain').children[1].textContent).toBe('—');
+    expect(row('Mana Vault').children[0].textContent).toBe('★Mana Vault (Game Changer)');
+    expect(row('Mana Vault').children[1].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
+      'Mana cost: 1 generic',
+    );
+    expect(row('Plains').children[0].textContent).toBe('Plains ×7');
+    expect(row('Plains').children[1].textContent).toBe('LAND');
+    expect(container.querySelector('.gv1-dl-price')).toBeNull();
   });
 
   it('respects ?manifest=type from URL', () => {

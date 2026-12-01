@@ -39,8 +39,8 @@ function makeBundle(over: Partial<RawDeckBundle> = {}): RawDeckBundle {
         { name: 'Ulamog, the Ceaseless Hunger', type: 'Creature', primary_role: 'wincon' },
       ],
       highlights: [
-        { name: 'Mana Vault', isGameChanger: true, price: '$80', reason: 'Premium ramp' },
-        { name: 'Ancient Tomb', isGameChanger: true, price: '$120' },
+        { name: 'Mana Vault', isGameChanger: true, reason: 'Premium ramp' },
+        { name: 'Ancient Tomb', isGameChanger: true },
       ],
       synergies: [
         {
@@ -217,11 +217,10 @@ describe('normalizeDeck', () => {
     ]);
   });
 
-  it('marks a card on the Game Changers list as gc=true and keeps its highlight price', () => {
+  it('marks a card on the Game Changers list as gc=true', () => {
     const out = normalizeDeck(makeBundle(), 1);
     const tile = out.engine[0].cards.find((c) => c.n === 'Mana Vault');
     expect(tile?.gc).toBe(true);
-    expect(tile?.price).toBe('$80');
   });
 
   // Every tile's Game Changer mark comes from the official list
@@ -243,7 +242,7 @@ describe('normalizeDeck', () => {
     ];
     bundle.deck.gameChangers = 3;
     bundle.deck.highlights = [
-      { name: 'Sol Ring', isGameChanger: true, price: '$2' },
+      { name: 'Sol Ring', isGameChanger: true },
       { name: 'Smothering Tithe', isGameChanger: false },
     ];
     bundle.deck.categories = [
@@ -594,8 +593,8 @@ describe('Decklist count helper', () => {
     const { cardCount } = await import('../../components/organisms/Decklist');
     expect(
       cardCount([
-        { n: 'Plains', mv: 'LAND', type: 'Land', price: '—', gc: false, qty: 7 },
-        { n: 'Sol Ring', mv: '{1}', type: 'Artifact', price: '$2', gc: false },
+        { n: 'Plains', mv: 'LAND', type: 'Land', gc: false, qty: 7 },
+        { n: 'Sol Ring', mv: '{1}', type: 'Artifact', gc: false },
       ]),
     ).toBe(8);
     expect(cardCount([])).toBe(0);

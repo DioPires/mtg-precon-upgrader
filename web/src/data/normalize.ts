@@ -169,14 +169,13 @@ function mvFromRow(row: RawDecklistCard | undefined, meta?: RawCardMetadataEntry
 // (gameChangers.ts, a two-faced card by its front face). A highlight's
 // `isGameChanger` flag is not read: it is kept by hand and missed cards.
 function tileFor(name: string, ctx: DeckCtx): DeckCardTile {
-  if (!name) return { n: '—', mv: '—', price: '—', type: '—', gc: false };
+  if (!name) return { n: '—', mv: '—', type: '—', gc: false };
   const dl = ctx.decklistByName.get(name.toLowerCase());
   const hl = ctx.highlightsByName.get(name.toLowerCase());
   const meta = metaForName(name, ctx);
   const tile: DeckCardTile = {
     n: name,
     mv: mvFromRow(dl, meta),
-    price: hl?.price || '—',
     type: dl?.type || meta?.type_line || '—',
     gc: isGameChanger(name),
     note: hl?.reason,
@@ -323,7 +322,6 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
     n: deck.commander,
     gc: isGameChanger(deck.commander),
     mv: commanderMeta?.mana_cost || '—',
-    price: '—',
     type: commanderMeta?.type_line || 'Commander',
   };
   if (typeof commanderMeta?.cmc === 'number') commanderTile.cmc = commanderMeta.cmc;
@@ -334,7 +332,6 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
       n: deck.partner,
       gc: isGameChanger(deck.partner),
       mv: partnerMeta?.mana_cost || '—',
-      price: '—',
       type: partnerMeta?.type_line || 'Commander',
     };
     if (typeof partnerMeta?.cmc === 'number') partnerTile.cmc = partnerMeta.cmc;
@@ -358,7 +355,6 @@ function transformList(deck: RawDeck, ctx: DeckCtx): DeckListGroup[] {
         const tile: DeckCardTile = {
           n: c.name,
           mv: mvFromRow(c, meta),
-          price: hl?.price || '—',
           type: c.type || meta?.type_line || '—',
           gc: isGameChanger(c.name),
           note: hl?.reason,

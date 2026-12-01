@@ -65,9 +65,9 @@ export function groupByType(
   // the Game Changers list, as normalize.ts marks them.
   const commanderCards: DeckCardTile[] = commanderGroup
     ? commanderGroup.cards
-    : [{ n: commander, mv: '—', type: 'Commander', price: '—', gc: isGameChanger(commander) }];
+    : [{ n: commander, mv: '—', type: 'Commander', gc: isGameChanger(commander) }];
   if (!commanderGroup && partner) {
-    commanderCards.push({ n: partner, mv: '—', type: 'Commander', price: '—', gc: isGameChanger(partner) });
+    commanderCards.push({ n: partner, mv: '—', type: 'Commander', gc: isGameChanger(partner) });
   }
   out.push({
     name: partner ? 'Commanders' : 'Commander',
@@ -305,7 +305,6 @@ export function Decklist({ list, commander, partner }: DecklistProps) {
                   <span className="gv1-dl-mv">
                     <ManaCost mv={c.mv} />
                   </span>
-                  <span className="gv1-dl-price gv1-mono-xs gv1-rune">{c.price}</span>
                 </li>
               ))}
             </ul>

@@ -434,17 +434,17 @@ test.describe('a deck guide with prices older than 24 h', () => {
   // A refresh, if one went out, would show a price $1.00 above the file's.
   test.use({ scryfallUsdBump: 1 });
 
-  test("sends no batch: each tile shows its highlight price or the file's price, and a reload sends nothing", async ({
+  // In this fresh browser no /shopping refresh is held, so a tile's price is the file's;
+  // deck.json holds no hand-typed price since 2026-12-01, highlighted cards included.
+  test("sends no batch: each tile shows the file's price, and a reload sends nothing", async ({
     page,
     context,
   }) => {
     test.setTimeout(60_000);
-    // A deck whose highlights give a price to some tiles and not to others.
+    // A deck with highlighted cards and others among its tiles.
     const id = 'eternal-harvest';
-    const highlights = (read(`commanders/${id}/deck.json`) as { highlights?: Array<{ name: string; price?: string }> }).highlights ?? [];
-    const highlightPrice = new Map(
-      highlights.filter((h) => h.price && h.price !== '—').map((h) => [h.name.toLowerCase(), h.price!] as const),
-    );
+    const highlights = (read(`commanders/${id}/deck.json`) as { highlights?: Array<{ name: string }> }).highlights ?? [];
+    const highlighted = new Set(highlights.map((h) => h.name.toLowerCase()));
     const seen = watch(context);
     await page.clock.install({ time: pricesAreOld() });
     await page.goto(`/deck/${id}`);
@@ -459,12 +459,13 @@ test.describe('a deck guide with prices older than 24 h', () => {
     expect(seen.batches).toEqual([]);
     expect(seen.methods).toEqual([]);
 
-    const priced = tiles.filter(([name]) => highlightPrice.has(name.toLowerCase()));
-    const fromFile = tiles.filter(([name]) => !highlightPrice.has(name.toLowerCase()) && USD.get(name.toLowerCase()) != null);
-    expect(priced.length).toBeGreaterThan(0);
-    expect(fromFile.length).toBeGreaterThan(0);
-    expect(priced.filter(([name, price]) => price !== highlightPrice.get(name.toLowerCase()))).toEqual([]);
+    // Each tile shows the file's USD price, or a dash where the file has none.
+    const fromFile = tiles.filter(([name]) => USD.get(name.toLowerCase()) != null);
+    // Both kinds of priced tile are on the page: a card a highlight names, and one it does not.
+    expect(fromFile.filter(([name]) => highlighted.has(name.toLowerCase())).length).toBeGreaterThan(0);
+    expect(fromFile.filter(([name]) => !highlighted.has(name.toLowerCase())).length).toBeGreaterThan(0);
     expect(fromFile.filter(([name, price]) => price !== usdText(USD.get(name.toLowerCase())!))).toEqual([]);
+    expect(tiles.filter(([name, price]) => USD.get(name.toLowerCase()) == null && price !== '—')).toEqual([]);
 
     await page.reload();
     await page.locator('.gv1-card-tile').first().waitFor();

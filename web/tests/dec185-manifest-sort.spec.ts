@@ -57,4 +57,46 @@ test('Manifest subsections render in cmc-ascending order', async ({ page }) => {
   }
   // Every card of the deck is in the file, so the check is not empty.
   expect(pairs).toBeGreaterThan(50);
+
+  // 2026-12-01: deck records hold no hand-typed price, and a row has two cells, the name and the
+  // mana cost, and no price. Mana Vault has a price in card-metadata.json (so in the card cache),
+  // Wastes a quantity, and Zhulodok is the commander.
+  const rows: Array<[string, string, { label: string } | { text: string }]> = [
+    ['Zhulodok, Void Gorger', 'Zhulodok, Void Gorger', { label: 'Mana cost: 5 generic, colorless' }],
+    ['Mana Vault', '★Mana Vault (Game Changer)', { label: 'Mana cost: 1 generic' }],
+    ['Wastes', 'Wastes ×12', { text: 'LAND' }],
+  ];
+  for (const [name, nameText, mana] of rows) {
+    const cells = page.locator(`.gv1-dl-row[data-card-name="${name}"]`).first().locator(':scope > *');
+    await expect(cells, name).toHaveCount(2);
+    await expect(cells.nth(0), name).toHaveClass('gv1-dl-name');
+    await expect(cells.nth(0), name).toHaveText(nameText);
+    await expect(cells.nth(1), name).toHaveClass('gv1-dl-mv');
+    if ('label' in mana) await expect(cells.nth(1).locator('[role="img"]'), name).toHaveAttribute('aria-label', mana.label);
+    else await expect(cells.nth(1), name).toHaveText(mana.text);
+  }
+
+  // Every row, in both groupings (by role, the default, and by type): the name cell and the mana-cost
+  // cell, nothing else, and no price cell anywhere in the Manifest.
+  const rowShapes = () =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.gv1-decklist .gv1-dl-row')];
+      return {
+        rows: rows.length,
+        other: rows
+          .filter((row) => [...row.children].map((cell) => cell.className).join('|') !== 'gv1-dl-name|gv1-dl-mv')
+          .map((row) => row.getAttribute('data-card-name')),
+        priceCells: document.querySelectorAll('.gv1-dl-price').length,
+      };
+    });
+  for (const grouping of ['role', 'type']) {
+    if (grouping === 'type') {
+      await page.getByRole('switch', { name: 'Group by type' }).click();
+      await expect(page.getByText(/sorted by type/)).toBeVisible();
+    }
+    const shape = await rowShapes();
+    expect(shape.rows, grouping).toBeGreaterThan(50);
+    expect(shape.other, grouping).toEqual([]);
+    expect(shape.priceCells, grouping).toBe(0);
+  }
 });

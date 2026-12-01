@@ -51,7 +51,7 @@ function makeDeck(over: Partial<DeckFull>): DeckFull {
 function group(name: string, names: string[], type = 'Creature'): DeckListGroup {
   return {
     name,
-    cards: names.map((n) => ({ n, mv: '—', type, price: '—', gc: false })),
+    cards: names.map((n) => ({ n, mv: '—', type, gc: false })),
   };
 }
 

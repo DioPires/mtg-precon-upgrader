@@ -8,7 +8,8 @@ point at cards in the deck; `candidate_pins` must list objects with a non-empty
 and a decklist entry's roles and tutor and recursion tags must pass gate_tags_lib.entry_errors,
 the checks the simulation exporter runs; no printed cost of the commander or a
 decklist card may hold a symbol the goldfish does not price
-(gate_tags_lib.refused_cost_error).
+(gate_tags_lib.refused_cost_error); and no highlight may hold a `price` key nor the
+deck a `cost` key (hand-typed prices removed on 2026-12-01).
 """
 
 from __future__ import annotations
@@ -238,6 +239,31 @@ def iter_candidate_pin_issues(
             yield ValidationIssue("invalid_candidate_pins", reference, detail)
 
 
+REMOVED_PRICE_DETAIL = (
+    "hand-typed prices and price bands were removed on 2026-12-01; the site shows market prices from card data."
+)
+
+
+def iter_removed_price_issues(
+    deck: Mapping[str, object],
+    deck_file: Path,
+) -> Iterator[ValidationIssue]:
+    """Yield an issue for a deck-root `cost` key and for a `price` key on a highlight, whatever their value
+    (owner decision 2026-12-01: deck records hold no hand-typed price)."""
+    deck_id = str(deck.get("id") or deck_file.parent.name)
+    detail = f"Deck {deck_id}: {REMOVED_PRICE_DETAIL}"
+    if "cost" in deck:
+        reference = CardReference(deck_id, deck_file, "cost", repr(deck["cost"]), False)
+        yield ValidationIssue("removed_price_field", reference, detail)
+    highlights = deck.get("highlights")
+    if not isinstance(highlights, list):
+        return
+    for index, item in enumerate(highlights):
+        if isinstance(item, Mapping) and "price" in item:
+            reference = CardReference(deck_id, deck_file, f"highlights[{index}].price", repr(item["price"]), False)
+            yield ValidationIssue("removed_price_field", reference, detail)
+
+
 def iter_combo_line_issues(
     deck: Mapping[str, object],
     deck_file: Path,
@@ -366,6 +392,7 @@ def validate_deck_json(
                 )
 
         issues.extend(iter_candidate_pin_issues(deck, deck_file))
+        issues.extend(iter_removed_price_issues(deck, deck_file))
         issues.extend(iter_combo_line_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_tag_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_commander_cost_issues(deck, deck_file, scryfall_index))
@@ -388,9 +415,10 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Fail if deck.json card references are absent from the local Scryfall "
-            "mirror or point outside the decklist, or if candidate_pins, a "
+            "mirror or point outside the decklist, if candidate_pins, a "
             "win condition's combo-line fields or a decklist entry's "
-            "tutor/recursion tags are malformed."
+            "tutor/recursion tags are malformed, or if a highlight has a price "
+            "or the deck a cost (removed on 2026-12-01)."
         )
     )
     parser.add_argument(

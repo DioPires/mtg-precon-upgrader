@@ -124,6 +124,102 @@ class ValidateDeckJsonTests(unittest.TestCase):
         for issue in issues:
             self.assertIn(f"Deck {issue.reference.deck_id}:", issue.detail)
 
+    def test_validate_deck_json_refuses_a_hand_typed_price_or_price_band(self):
+        """Owner decision 2026-12-01: deck records hold no highlights[].price and no root cost."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            decks = {
+                "priced": {"cost": "$350-450", "highlights": [
+                    {"name": "Known Spell", "price": "$8-10"},
+                    {"name": "Known Spell", "reason": "No price."},
+                    {"name": "Known Spell", "price": None},
+                ]},
+                "clean": {"highlights": [{"name": "Known Spell", "reason": "No price."}]},
+            }
+            deck_files = []
+            for deck_id, extra in decks.items():
+                deck = {"id": deck_id, "commander": "Known Commander",
+                        "decklist": [{"name": "Known Spell", "primary_role": "utility"}], **extra}
+                deck_file = Path(tmpdir) / deck_id / "deck.json"
+                deck_file.parent.mkdir()
+                deck_file.write_text(json.dumps(deck))
+                deck_files.append(deck_file)
+            scryfall_names = validator.ScryfallNameIndex({
+                "Known Commander": "Known Commander",
+                "Known Spell": "Known Spell",
+            })
+
+            issues = validator.validate_deck_json(deck_files, scryfall_names)
+
+        self.assertEqual(
+            [(issue.issue_type, issue.reference.deck_id, issue.reference.json_path) for issue in issues],
+            [
+                ("removed_price_field", "priced", "cost"),
+                ("removed_price_field", "priced", "highlights[0].price"),
+                ("removed_price_field", "priced", "highlights[2].price"),
+            ],
+        )
+        for issue in issues:
+            self.assertIn("Deck priced:", issue.detail)
+            self.assertIn("removed on 2026-12-01", issue.detail)
+
+    def test_checked_in_decks_hold_no_hand_typed_price_or_price_band(self):
+        """Needs no Scryfall mirror, so it runs in CI, where the fleet test below skips. Reads the raw keys
+        of every checked-in deck record itself (owner decision 2026-12-01)."""
+        deck_files = sorted((Path(__file__).resolve().parent.parent / "data" / "commanders").glob("*/deck.json"))
+        self.assertNotEqual(deck_files, [])
+        found = []
+        for deck_file in deck_files:
+            deck = json.loads(deck_file.read_text())
+            if "cost" in deck:
+                found.append((deck_file.parent.name, "cost"))
+            for index, highlight in enumerate(deck.get("highlights") or []):
+                if isinstance(highlight, dict) and "price" in highlight:
+                    found.append((deck_file.parent.name, f"highlights[{index}].price"))
+        self.assertEqual(found, [])
+
+    def test_the_command_line_refuses_a_hand_typed_price_or_price_band(self):
+        """The validator's command line on a copy of itself whose data folder holds two temporary decks."""
+        scripts = Path(validator.__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "scripts").mkdir()
+            for name in ("validate_deck_json.py", "gate_tags_lib.py"):
+                (root / "scripts" / name).write_text((scripts / name).read_text())
+            decks = {
+                "priced": {"cost": None, "highlights": [{"name": "Known Spell", "price": "$1"}]},
+                "clean": {"highlights": [{"name": "Known Spell"}]},
+            }
+            for deck_id, extra in decks.items():
+                deck_dir = root / "data" / "commanders" / deck_id
+                deck_dir.mkdir(parents=True)
+                (deck_dir / "deck.json").write_text(json.dumps({
+                    "id": deck_id, "commander": "Known Commander",
+                    "decklist": [{"name": "Known Spell", "primary_role": "utility"}], **extra,
+                }))
+            mirror = root / "mirror.json"
+            mirror.write_text(json.dumps([
+                {"name": "Known Commander", "mana_cost": "{2}{G}", "type_line": "Legendary Creature — Elf"},
+                {"name": "Known Spell", "mana_cost": "{1}", "type_line": "Artifact"},
+            ]))
+
+            proc = subprocess.run(
+                [sys.executable, str(root / "scripts" / "validate_deck_json.py"), "--mirror-file", str(mirror), "--json"],
+                cwd=root, capture_output=True, text=True,
+            )
+            clean = subprocess.run(
+                [sys.executable, str(root / "scripts" / "validate_deck_json.py"), "--mirror-file", str(mirror),
+                 "--deck", "clean"],
+                cwd=root, capture_output=True, text=True,
+            )
+
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(
+            [(issue["issue_type"], issue["reference"]["deck_id"], issue["reference"]["json_path"]) for issue in report],
+            [("removed_price_field", "priced", "cost"), ("removed_price_field", "priced", "highlights[0].price")],
+        )
+        self.assertEqual(clean.returncode, 0, clean.stderr)
+
     def test_load_scryfall_name_index_reads_the_front_face_mana_cost(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             mirror_file = Path(tmpdir) / "scryfall-oracle.json"
