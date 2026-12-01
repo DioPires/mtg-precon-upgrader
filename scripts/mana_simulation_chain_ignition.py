@@ -28,10 +28,11 @@ Modeling choices, conservative unless stated:
   lands: untapped from the fourth land drop, as gathering-shadow's module and
   the goldfish read it (DEC-688), also when a fetch land finds it (each
   fetched land enters by its own entry rule).
-- Fetch lands (Polluted Delta, Scalding Tarn) are cracked as they are played:
-  Steam Vents while two or fewer lands are out, else a basic of the colour
-  with fewer sources, else the first legal land in the library, which leaves
-  it; life and the shuffle are ignored.
+- Polluted Delta, the deck's one fetch land since swap round 1 (2026-12-01:
+  Scalding Tarn out, a third basic Mountain in), is cracked as it is played:
+  Steam Vents while two or fewer lands are out, else a basic Island while no
+  more blue than red sources are out, else the first Island-typed land in
+  the library, which leaves it; life and the shuffle are ignored.
 - Riverglide Pathway // Lavaglide Pathway is one colour once played; it is
   counted as a flexible U/R source (the face the pilot lacks): optimistic.
 - Riverpyre Verge always makes {R}; its {U} needs an Island or a Mountain, so it
@@ -51,7 +52,7 @@ Modeling choices, conservative unless stated:
   Coast with two or more other lands; Spirebluff Canal with two or fewer;
   Training Center always (two or more opponents).
 - Life payments (City of Brass, Mana Confluence, Steam Vents, Shivan Reef,
-  Fiery Islet, the fetch lands, the pay-life modal lands, Talisman of
+  Fiery Islet, the fetch land, the pay-life modal lands, Talisman of
   Creativity) are not tracked.
 """
 
@@ -141,10 +142,9 @@ MDFC_LAND_NAMES = {
     "Hydroelectric Specimen // Hydroelectric Laboratory",
 }
 
-FETCH_LANDS = {"Polluted Delta", "Scalding Tarn"}
+FETCH_LANDS = {"Polluted Delta"}
 
 BASIC_ISLANDS = {"Island"}
-BASIC_MOUNTAINS = {"Mountain"}
 
 # Subtype membership, used for fetch targeting and check-land conditions.
 ISLAND_TYPED_LANDS = {"Island", "Steam Vents", "Turbulent Springs"}
@@ -438,16 +438,11 @@ class GameState:
         return base
 
     def _resolve_fetch(self, fetch_name: str):
-        """Resolve a fetch land: search for a land matching the colour we need."""
+        """Resolve a fetch land: search for a land matching the colour we need.
+        Polluted Delta finds an Island or Swamp card: the Island-typed lands."""
         u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
         r_sources = sum(1 for l in self.battlefield_lands if l in R_PRODUCING_LANDS)
-
-        if fetch_name == "Polluted Delta":
-            # An Island or Swamp card: the Island-typed lands.
-            valid = ISLAND_TYPED_LANDS
-        else:
-            # Scalding Tarn: an Island or Mountain card.
-            valid = ISLAND_TYPED_LANDS | MOUNTAIN_TYPED_LANDS
+        valid = ISLAND_TYPED_LANDS
 
         fetchable = [(i, card) for i, card in enumerate(self.library) if card in valid]
         if not fetchable:
@@ -461,8 +456,8 @@ class GameState:
             self._put_fetched(card)
             return
 
-        want_basics = BASIC_ISLANDS if u_sources <= r_sources else BASIC_MOUNTAINS
-        preferred = [(i, c) for i, c in fetchable if c in want_basics]
+        # A basic Island while blue is not ahead; otherwise the first legal land.
+        preferred = [(i, c) for i, c in fetchable if c in BASIC_ISLANDS] if u_sources <= r_sources else []
         idx, card = preferred[0] if preferred else fetchable[0]
         self.library.pop(idx)
         self._put_fetched(card)
