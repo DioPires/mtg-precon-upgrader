@@ -189,6 +189,9 @@ Without the variable nothing is checked: a local run reuses a server that alread
 starts its own server. In CI the run also writes the HTML report to `playwright-report/`, and
 web-ci uploads it when the `e2e` job fails.
 
+A push to `main` that changes `web/`, `data/` or `vercel.json` is deployed automatically only
+after its `web-ci` run passes; the root `AGENTS.md` describes the deploy.
+
 ## Scryfall requests
 
 `src/data/scryfallLimiter.ts` sends every request to `api.scryfall.com`; no other file in
