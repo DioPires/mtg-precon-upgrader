@@ -45,9 +45,9 @@ Manabase model (37 lands):
   offers the colors we need).
 - Boseiju, Who Endures taps for {G} only.
 - Command Beacon and High Market tap for {C} only (C_ONLY_LANDS).
-- Ramp: Nature's Lore and Three Visits fetch a Forest-typed land untapped;
-  Farseek fetches a Plains/Mountain-typed land tapped. Rocks: Sol Ring (x2 C)
-  and Arcane Signet (R/G/W). Dorks: Birds of Paradise, Llanowar Elves.
+- Ramp: Nature's Lore and Three Visits fetch a Forest-typed land untapped.
+  Rocks: Sol Ring (x2 C) and Arcane Signet (R/G/W). Dorks: Birds of Paradise,
+  Llanowar Elves.
 
 Known modeling gaps (reported, not patched — DEC-550):
 - Ashnod's Altar, Phyrexian Altar and Jeska's Will are conditional/burst mana
@@ -119,7 +119,6 @@ ROCK_DEFS = {
 RAMP_DEFS = {
     "Nature's Lore": {"mana_cost": "{1}{G}", "fetch_type": "forest_typed", "tapped": False},
     "Three Visits":  {"mana_cost": "{1}{G}", "fetch_type": "forest_typed", "tapped": False},
-    "Farseek":       {"mana_cost": "{1}{G}", "fetch_type": "non_forest_typed", "tapped": True},
 }
 
 
@@ -132,7 +131,7 @@ DORK_DEFS = {
 DORK_NAMES = set(DORK_DEFS)
 
 
-def dork_sources(name: str, board: dict) -> list[frozenset]:
+def dork_sources(name: str) -> list[frozenset]:
     """Mana sources a dork produces (one tap each)."""
     if name in DORK_DEFS:
         return [DORK_DEFS[name]]
@@ -141,7 +140,6 @@ def dork_sources(name: str, board: dict) -> list[frozenset]:
 
 # --- Land tables ---
 
-BASIC_LANDS = {"Plains", "Island", "Swamp", "Mountain", "Forest"}
 
 ALWAYS_TAPPED = {
     # Jetmir's Garden is the deck's only unconditional "enters tapped" land.
@@ -194,17 +192,9 @@ FOREST_TYPED = {
     "Forest", "Stomping Ground", "Temple Garden", "Jetmir's Garden",
 }
 
-# Lands with a Plains / Island / Swamp / Mountain basic type — Farseek targets.
-FARSEEK_TARGETS = {
-    "Plains", "Mountain", "Sacred Foundry", "Stomping Ground", "Temple Garden",
-    "Jetmir's Garden",
-}
-
-# No basic-fetching ramp (Cultivate class) in this deck.
-BASIC_TYPED = set(BASIC_LANDS)
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+def land_enters_tapped(name: str) -> bool:
     return name in ALWAYS_TAPPED
 
 
@@ -396,7 +386,7 @@ class GameState:
         return colors
 
     def _land_play_priority(self, name: str) -> float:
-        tapped = land_enters_tapped(name, self.battlefield_lands)
+        tapped = land_enters_tapped(name)
         base = 0 if tapped else 10
         sources = compute_land_sources(name)
         if sources:
@@ -419,11 +409,10 @@ class GameState:
             for _ in range(rdef["count"]):
                 pool_sources.append(rdef["colors"])
 
-        board = {"colors_present": self.colors_present()}
         for dork in self.battlefield_dorks:
             if dork["ready_turn"] > turn:
                 continue
-            pool_sources.extend(dork_sources(dork["name"], board))
+            pool_sources.extend(dork_sources(dork["name"]))
 
         return ManaPool(pool_sources)
 
@@ -458,7 +447,7 @@ class GameState:
         hand_lands.sort(reverse=True)
         _, land_name = hand_lands[0]
         self.hand.remove(land_name)
-        tapped = land_enters_tapped(land_name, self.battlefield_lands)
+        tapped = land_enters_tapped(land_name)
         self.battlefield_lands.append(land_name)
         if tapped:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -497,31 +486,6 @@ class GameState:
                 # land taps itself on the way in (Jetmir's Garden).
                 if target in ALWAYS_TAPPED:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
-            elif fetch_type == "non_forest_typed":
-                target = self._find_best_typed(FARSEEK_TARGETS)
-                if target is None:
-                    continue
-                pool = pool.after_spending(pips)
-                self.hand.remove(name)
-                self.library.remove(target)
-                self.battlefield_lands.append(target)
-                # Farseek — enters tapped
-                self.tapped_lands.add(len(self.battlefield_lands) - 1)
-            elif fetch_type == "basic_tapped":
-                target = self._find_best_typed(BASIC_TYPED)
-                if target is None:
-                    continue
-                pool = pool.after_spending(pips)
-                self.hand.remove(name)
-                self.library.remove(target)
-                self.battlefield_lands.append(target)
-                # Cultivate / Kodama's Reach — fetched basic enters tapped
-                self.tapped_lands.add(len(self.battlefield_lands) - 1)
-                # Second basic goes to hand (playable as a future land drop)
-                extra = next((c for c in self.library if c in BASIC_TYPED), None)
-                if extra is not None:
-                    self.library.remove(extra)
-                    self.hand.append(extra)
             return  # only one ramp spell per turn
 
     def _try_cast_dorks(self, pool: ManaPool, turn: int):

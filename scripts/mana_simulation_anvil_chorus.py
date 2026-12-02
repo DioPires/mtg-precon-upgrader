@@ -313,7 +313,7 @@ class GameState:
 
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -439,7 +439,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

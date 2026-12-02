@@ -101,8 +101,9 @@ ALWAYS_TAPPED = {
 }
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
-    """Determine if a land enters tapped given current board and hand."""
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Determine if a land enters tapped, given the lands already on the
+    battlefield."""
     if name in ALWAYS_TAPPED:
         return True
 
@@ -415,7 +416,7 @@ class GameState:
         if name in FETCH_LANDS:
             return 20  # Always play and crack immediately
 
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
 
         # More colors produced = higher priority
@@ -427,7 +428,7 @@ class GameState:
         return base
 
     def _resolve_fetch(self, fetch_name: str):
-        """Resolve Bloodstained Mire or Scalding Tarn."""
+        """Resolve Bloodstained Mire or Polluted Delta."""
         if fetch_name == "Bloodstained Mire":
             fetchable_types = SWAMP_TYPED_LANDS | MOUNTAIN_TYPED_LANDS
         elif fetch_name == "Polluted Delta":
@@ -501,7 +502,7 @@ class GameState:
 
         return ManaPool(pool_sources)
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -522,7 +523,7 @@ class GameState:
             if land_name in FETCH_LANDS:
                 self._resolve_fetch(land_name)
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
+                tapped = land_enters_tapped(land_name, self.battlefield_lands)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -772,7 +773,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

@@ -68,10 +68,8 @@ def parse_mana_cost(mana_cost: str) -> dict:
 ROCK_DEFS = {
     "Sol Ring":              {"cmc": 1, "B": 0, "R": 0, "C": 2, "burst": False},
     "Arcane Signet":         {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True},
-    "Mind Stone":            {"cmc": 2, "B": 0, "R": 0, "C": 1, "burst": False},
     "Rakdos Signet":         {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True},
     "Talisman of Indulgence": {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True},
-    "Cursed Mirror":         {"cmc": 3, "B": 0, "R": 1, "C": 0, "burst": False},
 }
 
 # --- Land definitions ---
@@ -160,8 +158,9 @@ def count_basics(battlefield_lands: list[str]) -> int:
     return sum(1 for l in battlefield_lands if l in BASIC_SWAMPS or l in BASIC_MOUNTAINS)
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
-    """Determine if a land enters tapped given board + hand state."""
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Determine if a land enters tapped, given the lands already on the
+    battlefield."""
     urborg = has_urborg(battlefield_lands)
     other_count = len(battlefield_lands)  # the new land isn't on board yet
     basics = count_basics(battlefield_lands)
@@ -367,7 +366,7 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
 
     # Dual lands (produce B or R -> flexible)
     if name in ALWAYS_UNTAPPED_DUALS or name in {
-        "Blackcleave Cliffs", "Dragonskull Summit", "Foreboding Ruins",
+        "Blackcleave Cliffs", "Dragonskull Summit",
         "Smoldering Marsh", "Haunted Ridge",
     }:
         f = 1
@@ -447,15 +446,12 @@ class GameState:
     def count_lands_in_hand(self) -> int:
         return sum(1 for c in self.hand if c in self.land_set)
 
-    def count_rocks_in_hand(self) -> int:
-        return sum(1 for c in self.hand if c in ROCK_DEFS)
-
     def _is_land(self, name: str) -> bool:
         return name in self.land_set
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped > tapped. Color-fixing > mono."""
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
 
         if name == "Bloodstained Mire":
             return 20  # Fetch: always play and crack immediately
@@ -481,7 +477,7 @@ class GameState:
 
         return base
 
-    def _resolve_fetch(self, fetch_name: str):
+    def _resolve_fetch(self):
         """Resolve Bloodstained Mire: search library for Swamp or Mountain card."""
         # Determine color need
         b_sources = sum(1 for l in self.battlefield_lands
@@ -557,7 +553,7 @@ class GameState:
 
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -579,9 +575,9 @@ class GameState:
 
             if land_name == "Bloodstained Mire":
                 # Crack immediately
-                self._resolve_fetch(land_name)
+                self._resolve_fetch()
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
+                tapped = land_enters_tapped(land_name, self.battlefield_lands)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -595,8 +591,8 @@ class GameState:
 
     def _try_cast_rocks(self, pool: ManaPool):
         """Try to cast mana rocks and Crypt Ghast from hand, priority order."""
-        # Priority: Sol Ring > 2-CMC rocks > Cursed Mirror > Crypt Ghast
-        priority_order = ["Sol Ring", "Arcane Signet", "Rakdos Signet", "Talisman of Indulgence", "Mind Stone", "Cursed Mirror"]
+        # Priority: Sol Ring > 2-CMC rocks > Crypt Ghast
+        priority_order = ["Sol Ring", "Arcane Signet", "Rakdos Signet", "Talisman of Indulgence"]
 
         for rock_name in priority_order:
             if rock_name not in self.hand:
@@ -814,7 +810,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

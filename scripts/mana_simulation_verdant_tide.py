@@ -85,12 +85,6 @@ DORK_DEFS = {
     "Elvish Archdruid":  {"cmc": 3, "pips": {"generic": 1, "G": 2}, "produces": 2},
 }
 
-# --- Creature ramp definitions ---
-# Creatures that fetch lands when cast or sacrificed.
-# (Empty since DEC-569 cut Sakura-Tribe Elder; kept for the cast machinery.)
-
-CREATURE_RAMP = {}
-
 # --- Sorcery ramp definitions ---
 
 SORCERY_RAMP = {
@@ -103,8 +97,8 @@ SORCERY_RAMP = {
 ALWAYS_TAPPED = {"Three Tree City"}  # ETB tapped unless you control a 6+ power commander
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
-    """Determine if a land enters tapped given board state."""
+def land_enters_tapped(name: str) -> bool:
+    """Whether a land enters tapped: those in ALWAYS_TAPPED do."""
     if name in ALWAYS_TAPPED:
         return True
     return False
@@ -171,7 +165,7 @@ def compute_land_mana(name: str) -> tuple[int, int]:
     if name == "Nykthos, Shrine to Nyx":
         return (1, 0)  # Conservative: devotion activation yields G in mono-green
 
-    if name in {"Rogue's Passage", "Bonders' Enclave"}:
+    if name == "Rogue's Passage":
         return (0, 1)
 
     if name == "Elven Passage":
@@ -293,7 +287,7 @@ class GameState:
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped G-producing > utility lands."""
-        tapped = land_enters_tapped(name, self.battlefield_lands)
+        tapped = land_enters_tapped(name)
         base = 0 if tapped else 10
 
         if name in ("Forest", "Snow-Covered Forest"):
@@ -304,7 +298,7 @@ class GameState:
             base += 4
         elif name == "Nykthos, Shrine to Nyx":
             base += 3  # High-value mana land in devotion-heavy deck
-        elif name in {"Rogue's Passage", "Bonders' Enclave"}:
+        elif name == "Rogue's Passage":
             base += 1
 
         return base
@@ -351,7 +345,7 @@ class GameState:
 
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -373,7 +367,7 @@ class GameState:
         if hand_lands:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
-            tapped = land_enters_tapped(land_name, self.battlefield_lands)
+            tapped = land_enters_tapped(land_name)
             self.battlefield_lands.append(land_name)
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -428,14 +422,6 @@ class GameState:
                     self.battlefield_dorks.append(name)
                     # Dorks have summoning sickness — mana available next turn
 
-            elif ramp_type == "creature_ramp":
-                cramp = CREATURE_RAMP[name]
-                pips = cramp["pips"]
-                if pool.can_cast(pips):
-                    pool = pool.after_spending(pips)
-                    self.hand.remove(name)
-                    self._fetch_forest(cramp["tapped"])
-
             elif ramp_type == "sorcery_ramp":
                 sramp = SORCERY_RAMP[name]
                 pips = sramp["pips"]
@@ -474,7 +460,7 @@ def commander_mulligan(decklist: list[str], metadata: dict,
 
 def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
     """Return list of castable non-ramp spells from hand."""
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(CREATURE_RAMP) | set(SORCERY_RAMP)
+    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(SORCERY_RAMP)
     castable = []
     for card in state.hand:
         if card in ramp_cards or card in state.land_set:
@@ -530,7 +516,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

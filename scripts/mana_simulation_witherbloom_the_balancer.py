@@ -78,48 +78,31 @@ DORK_DEFS = {
     "Llanowar Elves":       {"cmc": 1, "B": 0, "G": 1, "C": 0, "flexible": False},
 }
 
-# --- Creature ramp definitions ---
-# These fetch lands when cast. Modeled as delayed land additions.
-
-CREATURE_RAMP = {
-    "Sakura-Tribe Elder":  {"cmc": 2, "pips": {"generic": 1, "B": 0, "G": 1}, "fetch": "basic", "tapped": False},
-    "Wood Elves":          {"cmc": 3, "pips": {"generic": 2, "B": 0, "G": 1}, "fetch": "forest", "tapped": False},
-    "Solemn Simulacrum":   {"cmc": 4, "pips": {"generic": 4, "B": 0, "G": 0}, "fetch": "basic", "tapped": True},
-}
-
-# Wight of the Reliquary: treat as a dork producing {G} (too complex to model sac)
-# Added to DORK_DEFS-like handling in classify_cards
-
-WIGHT_NAME = "Wight of the Reliquary"
-
 # --- Land definitions ---
 
 B_PRODUCING_LANDS = {
     "Swamp", "Overgrown Tomb", "Command Tower", "Blooming Marsh",
-    "Woodland Cemetery", "Llanowar Wastes", "Nurturing Peatland",
-    "Darkbore Pathway", "Deathcap Glade", "Underground Mortuary",
-    "Castle Locthwain", "Urborg, Tomb of Yawgmoth",
-    "Twilight Mire", "Vernal Fen", "Turbulent Fen",
-    "Undergrowth Stadium",
+    "Woodland Cemetery", "Llanowar Wastes",
+    "Deathcap Glade", "Underground Mortuary",
+    "Castle Locthwain",
+    "Twilight Mire",
 }
 
 G_PRODUCING_LANDS = {
     "Forest", "Overgrown Tomb", "Command Tower", "Blooming Marsh",
-    "Woodland Cemetery", "Llanowar Wastes", "Nurturing Peatland",
-    "Darkbore Pathway", "Deathcap Glade", "Underground Mortuary",
-    "Dryad Arbor",
-    "Twilight Mire", "Vernal Fen", "Turbulent Fen",
-    "Undergrowth Stadium",
+    "Woodland Cemetery", "Llanowar Wastes",
+    "Deathcap Glade", "Underground Mortuary",
+    "Twilight Mire",
 }
 
 C_ONLY_LANDS = {
     "Phyrexian Tower", "High Market",
 }
 
-# Lands with Swamp subtype (for Urborg, Woodland Cemetery checks, fetch targets)
-SWAMP_TYPED_LANDS = {"Swamp", "Overgrown Tomb", "Underground Mortuary", "Vernal Fen", "Turbulent Fen"}
+# Lands with Swamp subtype (for Woodland Cemetery checks, fetch targets)
+SWAMP_TYPED_LANDS = {"Swamp", "Overgrown Tomb", "Underground Mortuary"}
 # Lands with Forest subtype
-FOREST_TYPED_LANDS = {"Forest", "Overgrown Tomb", "Dryad Arbor", "Underground Mortuary", "Vernal Fen", "Turbulent Fen"}
+FOREST_TYPED_LANDS = {"Forest", "Overgrown Tomb", "Underground Mortuary"}
 
 BASIC_SWAMPS = {"Swamp"}
 BASIC_FORESTS = {"Forest"}
@@ -155,17 +138,9 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
 
 # --- Board state helpers ---
 
-def has_urborg(battlefield_lands: list[str]) -> bool:
-    return "Urborg, Tomb of Yawgmoth" in battlefield_lands
-
-
-def count_basics(battlefield_lands: list[str]) -> int:
-    return sum(1 for l in battlefield_lands if l in BASIC_SWAMPS or l in BASIC_FORESTS)
-
-
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
-    """Determine if a land enters tapped given board + hand state."""
-    urborg = has_urborg(battlefield_lands)
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Determine if a land enters tapped, given the lands already on the
+    battlefield."""
     other_count = len(battlefield_lands)
 
     if name == "Bojuka Bog":
@@ -178,8 +153,6 @@ def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str])
         return other_count < 2
 
     if name == "Woodland Cemetery":
-        if urborg:
-            return False
         has_swamp_or_forest = any(
             l in SWAMP_TYPED_LANDS or l in FOREST_TYPED_LANDS
             for l in battlefield_lands
@@ -189,23 +162,9 @@ def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str])
     if name == "Blooming Marsh":
         return other_count >= 3
 
-    if name == "Vernal Fen":
-        return count_basics(battlefield_lands) < 2
-
-    if name == "Turbulent Fen":
-        # In 4-player, opponents collectively reach 8 lands by ~turn 3.
-        # Model: tapped on T1, untapped from T2+ (conservative: opponents have ~6-8 lands by T2-3).
-        # Use other_count as proxy — if you have 2+ lands, opponents likely have 8+ collectively.
-        return other_count < 2
-
     if name == "Castle Locthwain":
-        if urborg:
-            return False
         swamp_in_play = any(l in SWAMP_TYPED_LANDS for l in battlefield_lands)
         return not swamp_in_play
-
-    if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
-        return True
 
     return False
 
@@ -299,18 +258,14 @@ class ManaPool:
         return pool
 
 
-def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int, int, int]:
+def compute_land_mana(name: str) -> tuple[int, int, int, int]:
     """Return (B, G, C, flexible) mana a single untapped land produces."""
-    urborg = has_urborg(battlefield_lands)
 
     if name == "Phyrexian Tower":
         return (0, 0, 1, 0)
 
     if name == "High Market":
         return (0, 0, 1, 0)
-
-    if name == "Urborg, Tomb of Yawgmoth":
-        return (1, 0, 0, 0)
 
     if name == "Verdant Catacombs":
         # Should already be cracked; if somehow on board, treat as 0
@@ -320,47 +275,26 @@ def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int
         b = 1
         return (b, 0, 0, 0)
 
-    if name == "Boseiju, Who Endures":
-        return (0, 1, 0, 0)
-
-    if name == "Takenuma, Abandoned Mire":
-        return (1, 0, 0, 0)
-
     if name == "Bojuka Bog":
-        return (1, 0, 0, 0)
-
-    if name == "Dryad Arbor":
-        return (0, 1, 0, 0)
-
-    if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
         return (1, 0, 0, 0)
 
     # Dual lands (produce B or G -> flexible)
     if name in {
         "Overgrown Tomb", "Command Tower", "Blooming Marsh",
-        "Woodland Cemetery", "Llanowar Wastes", "Nurturing Peatland",
-        "Darkbore Pathway", "Deathcap Glade", "Underground Mortuary",
-        "Twilight Mire", "Vernal Fen", "Turbulent Fen",
-        "Undergrowth Stadium",
+        "Woodland Cemetery", "Llanowar Wastes",
+        "Deathcap Glade", "Underground Mortuary",
+        "Twilight Mire",
     }:
         f = 1
         return (0, 0, 0, f)
 
     # Basic Swamp
     if name == "Swamp":
-        b = 1
-        if urborg:
-            pass  # No Crypt Ghast in this deck
-        return (b, 0, 0, 0)
+        return (1, 0, 0, 0)
 
     # Basic Forest
     if name == "Forest":
-        g = 1
-        if urborg:
-            # Urborg makes Forest also a Swamp, but it still taps for G
-            # Model as flexible (can produce B via Urborg or G natively)
-            return (0, 0, 0, 1)
-        return (0, g, 0, 0)
+        return (0, 1, 0, 0)
 
     # Fallback: colorless
     return (0, 0, 1, 0)
@@ -421,15 +355,12 @@ class GameState:
     def count_lands_in_hand(self) -> int:
         return sum(1 for c in self.hand if c in self.land_set)
 
-    def count_rocks_in_hand(self) -> int:
-        return sum(1 for c in self.hand if c in ROCK_DEFS or c in DORK_DEFS)
-
     def _is_land(self, name: str) -> bool:
         return name in self.land_set
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped > tapped. Color-fixing > mono."""
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
 
         if name == "Verdant Catacombs":
             return 20  # Fetch: always play and crack immediately
@@ -442,14 +373,12 @@ class GameState:
         # Duals (flexible color) get bonus
         if name in B_PRODUCING_LANDS and name in G_PRODUCING_LANDS:
             base += 5
-        elif name == "Urborg, Tomb of Yawgmoth":
-            base += 6  # Fixes all lands to Swamps
         elif name in B_PRODUCING_LANDS or name in G_PRODUCING_LANDS:
             base += 2
 
         return base
 
-    def _resolve_fetch(self, fetch_name: str):
+    def _resolve_fetch(self):
         """Resolve a fetch land: search library for a land card."""
         b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
@@ -490,34 +419,6 @@ class GameState:
         self.library.pop(idx)
         self.battlefield_lands.append(card)
 
-    def _fetch_basic_land(self, fetch_type: str, enters_tapped: bool):
-        """Fetch a basic land from library and put it on battlefield.
-
-        fetch_type: 'basic' (Swamp or Forest based on need), 'forest' (Forest only)
-        """
-        b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
-        g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
-
-        if fetch_type == "forest":
-            targets = [i for i, c in enumerate(self.library) if c == "Forest"]
-        else:
-            # Basic: choose based on color need
-            if b_sources <= g_sources:
-                targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
-                if not targets:
-                    targets = [i for i, c in enumerate(self.library) if c == "Forest"]
-            else:
-                targets = [i for i, c in enumerate(self.library) if c == "Forest"]
-                if not targets:
-                    targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
-
-        if targets:
-            idx = targets[0]
-            card = self.library.pop(idx)
-            self.battlefield_lands.append(card)
-            if enters_tapped:
-                self.tapped_lands.add(len(self.battlefield_lands) - 1)
-
     def compute_mana_pool(self) -> ManaPool:
         """Calculate total available mana from all untapped lands + rocks + dorks."""
         pool = ManaPool()
@@ -525,7 +426,7 @@ class GameState:
         for i, land in enumerate(self.battlefield_lands):
             if i in self.tapped_lands:
                 continue
-            b, g, c, f = compute_land_mana(land, self.battlefield_lands)
+            b, g, c, f = compute_land_mana(land)
             pool.B += b
             pool.G += g
             pool.C += c
@@ -546,9 +447,7 @@ class GameState:
 
         # Active dorks (summoning sickness resolved)
         for dork in self.dorks_active:
-            if dork == WIGHT_NAME:
-                pool.G += 1
-            elif dork in DORK_DEFS:
+            if dork in DORK_DEFS:
                 ddef = DORK_DEFS[dork]
                 if ddef.get("flexible"):
                     pool.flexible += 1
@@ -558,7 +457,7 @@ class GameState:
 
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -582,14 +481,14 @@ class GameState:
             self.hand.remove(land_name)
 
             if land_name == "Verdant Catacombs":
-                self._resolve_fetch(land_name)
+                self._resolve_fetch()
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
+                tapped = land_enters_tapped(land_name, self.battlefield_lands)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Calculate mana, try to cast rocks/dorks/creature ramp
+        # Calculate mana, try to cast rocks and dorks
         pool = self.compute_mana_pool()
         self._try_cast_ramp(pool)
 
@@ -597,18 +496,14 @@ class GameState:
         self.mana_per_turn.append(self.compute_mana_pool())
 
     def _try_cast_ramp(self, pool: ManaPool):
-        """Try to cast mana rocks, dorks, and creature ramp from hand, priority order."""
-        # Priority: Sol Ring > 2-CMC rock > 1-CMC dorks > creature ramp
+        """Try to cast mana rocks and dorks from hand, priority order."""
+        # Priority: Sol Ring > 2-CMC rock > 1-CMC dorks
         priority_order = [
             ("rock", "Sol Ring"),
             ("rock", "Arcane Signet"),
             ("dork", "Llanowar Elves"),
             ("dork", "Elves of Deep Shadow"),
             ("dork", "Birds of Paradise"),
-            ("dork", WIGHT_NAME),
-            ("creature_ramp", "Sakura-Tribe Elder"),
-            ("creature_ramp", "Wood Elves"),
-            ("creature_ramp", "Solemn Simulacrum"),
         ]
 
         for ramp_type, name in priority_order:
@@ -634,25 +529,14 @@ class GameState:
                             pool.G += rdef.get("G", 0)
 
             elif ramp_type == "dork":
-                # Dorks cost {G} (CMC 1) except Wight which costs {1}{G}
-                if name == WIGHT_NAME:
-                    pips = {"generic": 1, "B": 0, "G": 1}
-                else:
-                    pips = {"generic": 0, "B": 0, "G": 1}
+                # Dorks cost {G} (CMC 1).
+                pips = {"generic": 0, "B": 0, "G": 1}
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
                     # Dorks have summoning sickness — mana available next turn
 
-            elif ramp_type == "creature_ramp":
-                cramp = CREATURE_RAMP[name]
-                pips = cramp["pips"]
-                if pool.can_cast(pips):
-                    pool = pool.after_spending(pips)
-                    self.hand.remove(name)
-                    for _ in range(cramp.get("count", 1)):
-                        self._fetch_basic_land(cramp["fetch"], cramp["tapped"])
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -683,7 +567,7 @@ def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) 
 
 def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
     """Return list of castable non-ramp spells from hand."""
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(CREATURE_RAMP) | {WIGHT_NAME}
+    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS)
     castable = []
     for card in state.hand:
         if card in ramp_cards or card in state.land_set:
@@ -825,7 +709,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

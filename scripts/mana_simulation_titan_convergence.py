@@ -258,7 +258,7 @@ class GameState:
 
         return 3  # default 1-mana land
 
-    def play_turn(self, turn_number: int) -> int:
+    def play_turn(self) -> int:
         """Simulate one turn: untap, draw, play land, cast rocks/amplifiers, record mana.
 
         Returns pre-deployment available mana (after land drop, before casting rocks).
@@ -491,7 +491,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cascade_turn = None
         cast_every_turn = True
         for t in range(1, NUM_TURNS + 1):
-            castable_mana = state.play_turn(t)
+            castable_mana = state.play_turn()
             mana_by_turn[t].append(state.mana_per_turn[-1])
 
             # Milestone checks use pre-deployment mana (what you could
@@ -646,7 +646,7 @@ def print_static_analysis(decklist: list[str], metadata: dict, classified: dict)
     return avg_cmc
 
 
-def print_results(stats: dict, decklist: list[str], metadata: dict, classified: dict, avg_cmc: float):
+def print_results(stats: dict, classified: dict, avg_cmc: float):
     """Print simulation results."""
     total = NUM_GAMES
 
@@ -828,7 +828,7 @@ def main():
         results = pool.map(_run_chunk, [(decklist, metadata, n) for n in chunks])
     stats = merge_stats(results)
 
-    print_results(stats, decklist, metadata, classified, avg_cmc)
+    print_results(stats, classified, avg_cmc)
     print("\n" + "=" * 60)
 
 

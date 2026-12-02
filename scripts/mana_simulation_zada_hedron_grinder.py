@@ -79,10 +79,8 @@ ROCK_DEFS = {
 
 # --- Land definitions ---
 
-# Lands that enter tapped unconditionally
-ALWAYS_TAPPED: set[str] = set()
-
-# Conditional-tapped lands evaluated dynamically in land_enters_tapped()
+# Lands that enter tapped are evaluated in land_enters_tapped(); none
+# enters tapped unconditionally.
 
 # Static mana production for each named land (R, C). Lands that need
 # board-state queries are handled inline in compute_land_mana().
@@ -92,16 +90,10 @@ R_LANDS = {
     "Arena of Glory", "Spinerock Knoll", "Cavern of Souls",
 }
 
-C_ONLY_LANDS = {
-    "Buried Ruin",
-}
 
-
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
-    """Determine if a land enters tapped given board + hand state."""
-    if name in ALWAYS_TAPPED:
-        return True
-
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Determine if a land enters tapped, given the lands already on the
+    battlefield."""
     other_lands = len(battlefield_lands)
 
     # Den of the Bugbear: ETBs untapped if you control 2+ other lands
@@ -182,7 +174,7 @@ class ManaPool:
         return pool
 
 
-def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int]:
+def compute_land_mana(name: str) -> tuple[int, int]:
     """Return (R, C) mana production for an untapped land."""
 
     if name == "Mountain":
@@ -279,7 +271,7 @@ def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
 
 ENGINE_PAYOFFS = {
     "Expedite", "Crimson Wisps", "Fists of Flame", "Ancestral Anger",
-    "Wild Ride", "Ancestors' Aid",
+    "Ancestors' Aid",
 }
 
 
@@ -313,7 +305,7 @@ class GameState:
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped R > untapped C > tapped lands."""
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
         if name == "Mountain":
             base += 5
@@ -328,7 +320,7 @@ class GameState:
         for i, land in enumerate(self.battlefield_lands):
             if i in self.tapped_lands:
                 continue
-            r, c = compute_land_mana(land, self.battlefield_lands)
+            r, c = compute_land_mana(land)
             pool.R += r
             pool.C += c
 
@@ -339,7 +331,7 @@ class GameState:
                 pool.C += rdef.get("C", 0)
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
@@ -356,7 +348,7 @@ class GameState:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
 
-            tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
+            tapped = land_enters_tapped(land_name, self.battlefield_lands)
             self.battlefield_lands.append(land_name)
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -488,7 +480,7 @@ def run_simulation(decklist: list[str], metadata: dict,
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

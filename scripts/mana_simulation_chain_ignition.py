@@ -124,13 +124,8 @@ ROCK_DEFS = {
     PETAL_NAME:               {"cmc": 0, "U": 0, "R": 0, "C": 0, "burst": False, "oneshot": True},
 }
 
-# --- Mana dork / creature ramp definitions ---
-# The deck runs neither. Placeholders retained for interface parity with the
-# shared engine.
+# The deck runs no mana dork and no creature ramp.
 
-DORK_DEFS: dict = {}
-CREATURE_RAMP: dict = {}
-WIGHT_NAME = "__no_dork_placeholder__"
 
 # --- Land definitions ---
 
@@ -196,7 +191,7 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
     """Classify each card as land, rock, or spell."""
     classified = {"lands": [], "rocks": [], "spells": []}
     for name in decklist:
-        if name in ROCK_DEFS or name in DORK_DEFS:
+        if name in ROCK_DEFS:
             classified["rocks"].append(name)
         elif is_land_card(name, metadata):
             classified["lands"].append(name)
@@ -361,7 +356,7 @@ MAX_MULLIGANS = 2
 
 def should_mulligan(hand: list[str], land_set: set[str]) -> bool:
     """Mulligan if 0-1 mana sources (lands + rocks)."""
-    sources = sum(1 for c in hand if c in land_set or c in ROCK_DEFS or c in DORK_DEFS)
+    sources = sum(1 for c in hand if c in land_set or c in ROCK_DEFS)
     return sources <= 1
 
 
@@ -376,7 +371,7 @@ def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
     drop's turn-1 ranking on an empty battlefield, as in the goldfish's
     rule.
     """
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS)
+    ramp_cards = set(ROCK_DEFS)
     candidates = [c for c in hand if c not in land_set and c not in ramp_cards]
     candidates.sort(key=lambda c: metadata.get(c, {}).get("cmc", 0), reverse=True)
     if len(candidates) < count:
@@ -395,8 +390,6 @@ class GameState:
         self.battlefield_lands: list[str] = []
         self.tapped_lands: set[int] = set()
         self.battlefield_rocks: list[str] = []
-        self.battlefield_dorks: list[str] = []
-        self.dorks_active: list[str] = []
         self.burst_rocks_active: dict[str, bool] = {}
         self.petal_turn: int | None = None  # turn Lotus Petal was played
         self.current_turn = 0
@@ -412,9 +405,6 @@ class GameState:
 
     def count_lands_in_hand(self) -> int:
         return sum(1 for c in self.hand if c in self.land_set)
-
-    def count_rocks_in_hand(self) -> int:
-        return sum(1 for c in self.hand if c in ROCK_DEFS or c in DORK_DEFS)
 
     def _is_land(self, name: str) -> bool:
         return name in self.land_set
@@ -437,7 +427,7 @@ class GameState:
 
         return base
 
-    def _resolve_fetch(self, fetch_name: str):
+    def _resolve_fetch(self):
         """Resolve a fetch land: search for a land matching the colour we need.
         Polluted Delta finds an Island or Swamp card: the Island-typed lands."""
         u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
@@ -525,7 +515,6 @@ class GameState:
         self.tapped_lands.clear()
         for name in list(self.burst_rocks_active.keys()):
             self.burst_rocks_active[name] = False
-        self.dorks_active = list(self.battlefield_dorks)
 
         hand_lands = [(self._land_play_priority(c), c)
                       for c in self.hand if self._is_land(c)]
@@ -536,7 +525,7 @@ class GameState:
             self.hand.remove(land_name)
 
             if land_name in FETCH_LANDS:
-                self._resolve_fetch(land_name)
+                self._resolve_fetch()
             else:
                 tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
                 self.battlefield_lands.append(land_name)
@@ -612,7 +601,7 @@ def commander_mulligan(decklist: list[str], metadata: dict,
 
 def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
     """Return castable non-ramp spells from hand."""
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(CREATURE_RAMP)
+    ramp_cards = set(ROCK_DEFS)
     castable = []
     for card in state.hand:
         if card in ramp_cards or card in state.land_set:

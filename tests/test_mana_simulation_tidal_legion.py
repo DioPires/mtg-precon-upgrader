@@ -47,7 +47,7 @@ class RockCastTests(unittest.TestCase):
         for rock in deck_rocks:
             with self.subTest(rock=rock):
                 st = state([rock], lands=["Island"] * 3)
-                st.play_turn(3)
+                st.play_turn()
                 pool = st.mana_per_turn[-1]
                 self.assertEqual((st.battlefield_rocks, rock in st.hand, (pool.U, pool.C)),
                                  ([rock], False, expected[rock]))
@@ -69,7 +69,7 @@ class RockCastTests(unittest.TestCase):
         for rock, islands, cast in cases:
             with self.subTest(rock=rock, islands=islands):
                 st = state([rock], lands=["Island"] * islands)
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual(rock in st.battlefield_rocks, cast)
 
     def test_mana_spent_on_a_rock_does_not_pay_for_the_next(self):
@@ -86,7 +86,7 @@ class RockCastTests(unittest.TestCase):
         for islands, hand, want in cases:
             with self.subTest(islands=islands, hand=hand):
                 st = state(hand, lands=["Island"] * islands)
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual(st.battlefield_rocks, want)
 
     def test_a_card_outside_the_rock_table_is_not_cast_as_a_rock(self):
@@ -96,7 +96,7 @@ class RockCastTests(unittest.TestCase):
         for card in ("Everflowing Chalice", "Worn Powerstone", "Basalt Monolith"):
             with self.subTest(card=card):
                 st = state([card], lands=["Island"] * 3)
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual((st.battlefield_rocks, card in st.hand), ([], True))
 
 

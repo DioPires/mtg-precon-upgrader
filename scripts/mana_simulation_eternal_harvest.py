@@ -80,7 +80,6 @@ ROCK_DEFS = {
 
 DORK_DEFS = {
     "Birds of Paradise":    {"cmc": 1, "B": 1, "G": 1, "C": 0, "flexible": True},
-    "Elves of Deep Shadow": {"cmc": 1, "B": 1, "G": 0, "C": 0, "flexible": False},
     "Llanowar Elves":       {"cmc": 1, "B": 0, "G": 1, "C": 0, "flexible": False},
 }
 
@@ -88,17 +87,10 @@ DORK_DEFS = {
 # These fetch lands when cast. Modeled as delayed land additions.
 
 CREATURE_RAMP = {
-    "Sakura-Tribe Elder":  {"cmc": 2, "pips": {"generic": 1, "B": 0, "G": 1}, "fetch": "basic", "tapped": False},
-    "Wood Elves":          {"cmc": 3, "pips": {"generic": 2, "B": 0, "G": 1}, "fetch": "forest", "tapped": False},
-    "Solemn Simulacrum":   {"cmc": 4, "pips": {"generic": 4, "B": 0, "G": 0}, "fetch": "basic", "tapped": True},
+    "Sakura-Tribe Elder":  {"cmc": 2, "pips": {"generic": 1, "B": 0, "G": 1}, "tapped": False},
     # DEC-929: ETB basic fetch (tapped); the dies-draw is outside a mana model.
-    "Simulacrum Shaper":   {"cmc": 3, "pips": {"generic": 1, "B": 0, "G": 2}, "fetch": "basic", "tapped": True},
+    "Simulacrum Shaper":   {"cmc": 3, "pips": {"generic": 1, "B": 0, "G": 2}, "tapped": True},
 }
-
-# Wight of the Reliquary: treat as a dork producing {G} (too complex to model sac)
-# Added to DORK_DEFS-like handling in classify_cards
-
-WIGHT_NAME = "Wight of the Reliquary"
 
 # --- Land definitions ---
 
@@ -171,8 +163,9 @@ def count_basics(battlefield_lands: list[str]) -> int:
     return sum(1 for l in battlefield_lands if l in BASIC_SWAMPS or l in BASIC_FORESTS)
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
-    """Determine if a land enters tapped given board + hand state."""
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Determine if a land enters tapped, given the lands already on the
+    battlefield."""
     urborg = has_urborg(battlefield_lands)
     other_count = len(battlefield_lands)
 
@@ -452,15 +445,12 @@ class GameState:
     def count_lands_in_hand(self) -> int:
         return sum(1 for c in self.hand if c in self.land_set)
 
-    def count_rocks_in_hand(self) -> int:
-        return sum(1 for c in self.hand if c in ROCK_DEFS or c in DORK_DEFS)
-
     def _is_land(self, name: str) -> bool:
         return name in self.land_set
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped > tapped. Color-fixing > mono."""
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
 
         if name == "Verdant Catacombs":
             return 20  # Fetch: always play and crack immediately
@@ -480,7 +470,7 @@ class GameState:
 
         return base
 
-    def _resolve_fetch(self, fetch_name: str):
+    def _resolve_fetch(self):
         """Resolve a fetch land: search library for a land card."""
         b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
@@ -521,26 +511,20 @@ class GameState:
         self.library.pop(idx)
         self.battlefield_lands.append(card)
 
-    def _fetch_basic_land(self, fetch_type: str, enters_tapped: bool):
-        """Fetch a basic land from library and put it on battlefield.
-
-        fetch_type: 'basic' (Swamp or Forest based on need), 'forest' (Forest only)
-        """
+    def _fetch_basic_land(self, enters_tapped: bool):
+        """Fetch a basic land from library and put it on battlefield: a
+        Swamp or a Forest, whichever colour has fewer sources."""
         b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
 
-        if fetch_type == "forest":
-            targets = [i for i, c in enumerate(self.library) if c == "Forest"]
-        else:
-            # Basic: choose based on color need
-            if b_sources <= g_sources:
-                targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
-                if not targets:
-                    targets = [i for i, c in enumerate(self.library) if c == "Forest"]
-            else:
+        if b_sources <= g_sources:
+            targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
+            if not targets:
                 targets = [i for i, c in enumerate(self.library) if c == "Forest"]
-                if not targets:
-                    targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
+        else:
+            targets = [i for i, c in enumerate(self.library) if c == "Forest"]
+            if not targets:
+                targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
 
         if targets:
             idx = targets[0]
@@ -577,9 +561,7 @@ class GameState:
 
         # Active dorks (summoning sickness resolved)
         for dork in self.dorks_active:
-            if dork == WIGHT_NAME:
-                pool.G += 1
-            elif dork in DORK_DEFS:
+            if dork in DORK_DEFS:
                 ddef = DORK_DEFS[dork]
                 if ddef.get("flexible"):
                     pool.flexible += 1
@@ -589,7 +571,7 @@ class GameState:
 
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -613,9 +595,9 @@ class GameState:
             self.hand.remove(land_name)
 
             if land_name == "Verdant Catacombs":
-                self._resolve_fetch(land_name)
+                self._resolve_fetch()
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
+                tapped = land_enters_tapped(land_name, self.battlefield_lands)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -634,13 +616,9 @@ class GameState:
             ("rock", "Sol Ring"),
             ("rock", "The Soul Stone"),
             ("dork", "Llanowar Elves"),
-            ("dork", "Elves of Deep Shadow"),
             ("dork", "Birds of Paradise"),
-            ("dork", WIGHT_NAME),
             ("creature_ramp", "Sakura-Tribe Elder"),
             ("creature_ramp", "Simulacrum Shaper"),
-            ("creature_ramp", "Wood Elves"),
-            ("creature_ramp", "Solemn Simulacrum"),
         ]
 
         for ramp_type, name in priority_order:
@@ -666,11 +644,8 @@ class GameState:
                             pool.G += rdef.get("G", 0)
 
             elif ramp_type == "dork":
-                # Dorks cost {G} (CMC 1) except Wight which costs {1}{G}
-                if name == WIGHT_NAME:
-                    pips = {"generic": 1, "B": 0, "G": 1}
-                else:
-                    pips = {"generic": 0, "B": 0, "G": 1}
+                # Dorks cost {G} (CMC 1).
+                pips = {"generic": 0, "B": 0, "G": 1}
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
@@ -684,7 +659,7 @@ class GameState:
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     for _ in range(cramp.get("count", 1)):
-                        self._fetch_basic_land(cramp["fetch"], cramp["tapped"])
+                        self._fetch_basic_land(cramp["tapped"])
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -715,7 +690,7 @@ def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) 
 
 def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
     """Return list of castable non-ramp spells from hand."""
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(CREATURE_RAMP) | {WIGHT_NAME}
+    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(CREATURE_RAMP)
     castable = []
     for card in state.hand:
         if card in ramp_cards or card in state.land_set:
@@ -858,7 +833,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

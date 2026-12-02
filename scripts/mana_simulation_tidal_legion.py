@@ -151,7 +151,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str],
 
     # Rivendell: ETBs tapped unless you control a legendary creature.
     # Commander-in-play is the dominant case (Namor median ~T3); the deck's
-    # other legends (Svyelun, Kopala, Kiora, Deekah) are not tracked.
+    # other legends (Svyelun, Kopala) are not tracked.
     if name == "Rivendell":
         return not commander_in_play
 
@@ -286,10 +286,7 @@ def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
 # cards and damage. Tracking these is informational, not used in mana modeling.
 
 ENGINE_PAYOFFS = {
-    "Curiosity Crafter", "Bident of Thassa", "Archmage Emeritus",
-    "Deekah, Fractal Theorist", "Shark Typhoon",
-    "Deeproot Pilgrimage",
-    "Faerie Mastermind", "Kindred Discovery", "Lullmage Mentor",
+    "Deeproot Pilgrimage", "Kindred Discovery", "Lullmage Mentor",
     "Hullbreaker Horror", "Roaming Throne",
 }
 
@@ -358,7 +355,7 @@ class GameState:
                 pool.C += rdef.get("C", 0)
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
@@ -519,7 +516,7 @@ def run_simulation(decklist: list[str], metadata: dict,
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]

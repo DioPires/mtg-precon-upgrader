@@ -21,7 +21,6 @@ import random
 import re
 import statistics
 from collections import Counter
-from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -78,13 +77,11 @@ ROCK_DEFS = {
 
 # --- Land definitions ---
 
-ARTIFACT_LANDS = {"Ancient Den", "Darksteel Citadel"}
-
-ALWAYS_TAPPED = {"Emeria, the Sky Ruin", "Mistveil Plains"}
+ALWAYS_TAPPED = {"Emeria, the Sky Ruin"}
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
-    """Determine if a land enters tapped given board state."""
+def land_enters_tapped(name: str) -> bool:
+    """Whether a land enters tapped, read from its name alone."""
     if name in ALWAYS_TAPPED:
         return True
 
@@ -178,9 +175,6 @@ def compute_land_mana(name: str) -> tuple[int, int]:
 
     if name in {"Buried Ruin", "Inventors' Fair", "War Room", "Scavenger Grounds"}:
         return (0, 1)
-
-    if name == "Mistveil Plains":
-        return (1, 0)
 
     # Fallback: colorless
     return (0, 1)
@@ -281,7 +275,7 @@ class GameState:
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. W-producing > utility lands."""
-        tapped = land_enters_tapped(name, self.battlefield_lands)
+        tapped = land_enters_tapped(name)
         base = 0 if tapped else 10
 
         if name == "Plains":
@@ -302,8 +296,6 @@ class GameState:
             base += 4
         elif name in {"Buried Ruin", "Inventors' Fair"}:
             base += 2
-        elif name == "Mistveil Plains":
-            base += 3  # W-producing but always tapped
 
         return base
 
@@ -378,7 +370,7 @@ class GameState:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
 
-            tapped = land_enters_tapped(land_name, self.battlefield_lands)
+            tapped = land_enters_tapped(land_name)
             self.battlefield_lands.append(land_name)
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -589,33 +581,6 @@ def merge_stats(chunks: list[dict]) -> dict:
 # --- JSON export helpers ---
 
 
-def _pct(count: int, total: int) -> float:
-    return round(count / total * 100, 1) if total > 0 else 0.0
-
-
-def _r1(val: float) -> float:
-    return round(val, 1)
-
-
-def _mana_stats(data: list) -> dict:
-    if not data:
-        return {"median": 0.0, "p25": 0.0, "p75": 0.0, "mean": 0.0}
-    q = statistics.quantiles(data, n=4)
-    return {
-        "median": _r1(statistics.median(data)),
-        "p25": _r1(q[0]),
-        "p75": _r1(q[2]),
-        "mean": _r1(statistics.mean(data)),
-    }
-
-
-def _median_turn_from_cumulative(by_turn: dict) -> int | None:
-    for t in range(1, NUM_TURNS + 1):
-        if by_turn.get(str(t), 0) >= 50.0:
-            return t
-    return None
-
-
 def main():
     parser = argparse.ArgumentParser(
         description="Monte Carlo mana base simulation for The White Forge (Gandalf)")
@@ -631,8 +596,6 @@ def main():
     print("Building Gandalf the White decklist...")
     decklist = build_decklist(deck_data)
     print(f"Decklist: {len(decklist)} cards")
-
-    classified = classify_cards(decklist, metadata)
 
     if args.json:
         import export_simulation_results as exporter

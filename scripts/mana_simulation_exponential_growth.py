@@ -71,7 +71,6 @@ ROCK_DEFS = {
 DORK_DEFS = {
     "Birds of Paradise": {"cmc": 1, "U": 1, "G": 1, "C": 0, "flexible": True},
     "Llanowar Elves":    {"cmc": 1, "U": 0, "G": 1, "C": 0, "flexible": False},
-    "Paradise Druid":    {"cmc": 2, "U": 1, "G": 1, "C": 0, "flexible": True},
 }
 
 # --- Creature ramp definitions ---
@@ -109,7 +108,7 @@ G_PRODUCING_LANDS = {
 
 # Lands that produce only {C} when tapped:
 C_ONLY_LANDS = {
-    "Reliquary Tower", "Rogue's Passage", "Arch of Orazca",
+    "Reliquary Tower", "Rogue's Passage",
     "Opal Palace", "Hall of Oracles", "Fountainport",
     "Alchemist's Refuge",
 }
@@ -121,12 +120,6 @@ ISLAND_TYPED_LANDS = {"Island", "Breeding Pool", "Sodden Verdure", "Turbulent Wi
 
 BASIC_FORESTS = {"Forest"}
 BASIC_ISLANDS = {"Island"}
-
-# Fetchlands that crack for any-CI basic via search-and-sacrifice:
-FETCHLANDS = {
-    # No true fetchlands in this build; ramp spells (Cultivate/Nature's Lore/etc.)
-    # handle land-fetching via CREATURE_RAMP.
-}
 
 
 def build_decklist(deck_data: dict) -> list[str]:
@@ -154,7 +147,7 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
 
 # --- Board state helpers ---
 
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     """ETB-tapped rules for the deck's lands."""
     other_count = len(battlefield_lands)
 
@@ -284,30 +277,22 @@ def compute_land_mana(name: str) -> tuple[int, int, int, int]:
     if name == "Forest":
         return (0, 1, 0, 0)
 
-    if name in ("Otawara, Soaring City", "Castle Vantress", "Hall of Storm Giants"):
+    if name == "Otawara, Soaring City":
         return (1, 0, 0, 0)
-
-    if name in ("Boseiju, Who Endures", "Yavimaya, Cradle of Growth"):
-        return (0, 1, 0, 0)
 
     if name in C_ONLY_LANDS:
         return (0, 0, 1, 0)
 
-    # Cavern of Souls: produces {C} or 1 of any color (creature-restricted). For
-    # casting accounting we treat it as flexible {U}/{G}/{C}.
-    if name == "Cavern of Souls":
-        return (0, 0, 1, 0)
-
     # UG dual lands (Breeding Pool, Command Tower, Botanical Sanctum, Yavimaya
-    # Coast, Hinterland Harbor, Waterlogged Grove) all produce flex U/G.
+    # Coast, Hinterland Harbor, Turbulent Wilderness) all produce flex U/G.
     if name in {
         "Breeding Pool", "Command Tower", "Botanical Sanctum",
-        "Yavimaya Coast", "Hinterland Harbor", "Waterlogged Grove",
+        "Yavimaya Coast", "Hinterland Harbor",
         "Turbulent Wilderness",
     }:
         return (0, 0, 0, 1)
 
-    # Fetches resolved as basics already; defensive fallback for unmodeled lands.
+    # Defensive fallback for unmodeled lands.
     return (0, 0, 1, 0)
 
 
@@ -372,48 +357,18 @@ class GameState:
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped > tapped; UG duals preferred."""
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
-
-        if name in FETCHLANDS:
-            return 20  # always crack fetches immediately
+        tapped = land_enters_tapped(name, self.battlefield_lands)
 
         base = 0 if tapped else 10
 
-        # Duals (both colors) get the highest non-fetch bonus.
+        # Duals (both colors) get the highest bonus.
         if name in U_PRODUCING_LANDS and name in G_PRODUCING_LANDS:
             base += 5
-        elif name == "Yavimaya, Cradle of Growth":
-            base += 4  # makes every land also a Forest — helps fix later G drops
         elif name in U_PRODUCING_LANDS or name in G_PRODUCING_LANDS:
             base += 2
         # Pure C utility lands fall to the bottom.
 
         return base
-
-    def _resolve_fetch(self, fetch_name: str):
-        """Resolve a fetchland: search library for a matching basic and put it onto battlefield untapped."""
-        targets = FETCHLANDS[fetch_name]["targets"]
-        u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
-        g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
-
-        # Prefer the color we're behind on.
-        if "Island" in targets and "Forest" in targets:
-            preferred = ["Island", "Forest"] if u_sources <= g_sources else ["Forest", "Island"]
-        elif "Island" in targets:
-            preferred = ["Island"]
-        elif "Forest" in targets:
-            preferred = ["Forest"]
-        else:
-            preferred = []
-
-        for basic in preferred:
-            for i, card in enumerate(self.library):
-                if card == basic:
-                    self.library.pop(i)
-                    self.battlefield_lands.append(card)
-                    return
-
-        # Library empty of preferred basic — fetch nothing (still cracks).
 
     def _fetch_basic_land(self, fetch_type: str, enters_tapped: bool):
         """Ramp-spell fetch (Three Visits / Nature's Lore)."""
@@ -471,7 +426,7 @@ class GameState:
 
         return pool
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
@@ -488,16 +443,11 @@ class GameState:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
 
-            if land_name in FETCHLANDS:
-                self._resolve_fetch(land_name)
-            else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
-                self.battlefield_lands.append(land_name)
-                if tapped:
-                    self.tapped_lands.add(len(self.battlefield_lands) - 1)
-            # Either path uses the land drop: the land played, or the basic the
-            # fetch found. A fetch that finds none leaves the index of the last
-            # land already out (-1 if none), which did not enter this turn.
+            tapped = land_enters_tapped(land_name, self.battlefield_lands)
+            self.battlefield_lands.append(land_name)
+            if tapped:
+                self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            # The land just played is this turn's land drop.
             self.land_drop_idx = len(self.battlefield_lands) - 1
 
         pool = self.compute_mana_pool()
@@ -683,14 +633,12 @@ def print_static_analysis(decklist: list[str], metadata: dict, classified: dict)
     g_sources = sum(1 for l in lands if l in G_PRODUCING_LANDS)
     both_sources = sum(1 for l in lands if l in U_PRODUCING_LANDS and l in G_PRODUCING_LANDS)
     c_only = sum(1 for l in lands if l in C_ONLY_LANDS)
-    fetch_count = sum(1 for l in lands if l in FETCHLANDS)
 
     print(f"\n--- Mana Source Inventory ---")
     print(f"  U-producing lands: {u_sources}")
     print(f"  G-producing lands: {g_sources}")
     print(f"  Dual (U+G) lands: {both_sources}")
     print(f"  C-only lands: {c_only}")
-    print(f"  Fetchlands: {fetch_count}")
 
     rock_flex = sum(1 for r in classified["rocks"] if r in ROCK_DEFS and ROCK_DEFS[r].get("flexible"))
     rock_c = sum(1 for r in classified["rocks"] if r in ROCK_DEFS and not ROCK_DEFS[r].get("flexible"))
@@ -705,7 +653,6 @@ def print_static_analysis(decklist: list[str], metadata: dict, classified: dict)
     print(f"  Current lands: {len(lands)}")
     print(f"  Heuristic recommendation: ~{recommended} lands")
 
-    return avg_cmc, total_U, total_G
 
 
 # --- Simulation ---
@@ -743,7 +690,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            state.play_turn(t)
+            state.play_turn()
 
             pool = state.mana_per_turn[-1]
             total = pool.total
@@ -800,7 +747,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
     }
 
 
-def print_results(stats: dict, classified: dict, avg_cmc: float, pip_U: int, pip_G: int):
+def print_results(stats: dict):
     total = NUM_GAMES
 
     print("\n" + "=" * 65)
@@ -913,7 +860,7 @@ def main():
         print(f"Size: {JSON_OUTPUT.stat().st_size / 1024:.1f} KB")
         return
 
-    avg_cmc, pip_U, pip_G = print_static_analysis(decklist, metadata, classified)
+    print_static_analysis(decklist, metadata, classified)
 
     n_workers = os.cpu_count() or 4
     chunk_size = NUM_GAMES // n_workers
@@ -925,7 +872,7 @@ def main():
         results = pool.map(_run_chunk, [(decklist, metadata, n) for n in chunks])
     stats = merge_stats(results)
 
-    print_results(stats, classified, avg_cmc, pip_U, pip_G)
+    print_results(stats)
     print("\n" + "=" * 65)
 
 

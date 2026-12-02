@@ -45,5 +45,5 @@ class DarksteelMonolithTests(unittest.TestCase):
             state.library = [FILLER] * 10
             state.hand = [MONOLITH]
             state.battlefield_lands = ["Wastes"] * 8
-            state.play_turn(9)
+            state.play_turn()
         self.assertEqual((state.battlefield_rocks, MONOLITH in state.hand), ([], True))

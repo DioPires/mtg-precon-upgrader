@@ -87,7 +87,7 @@ class RampCastTests(unittest.TestCase):
             with self.subTest(card=card):
                 st = state([card], lands=["Forest", "Island", "Forest"],
                            library=[FILLER, "Forest", "Island", FILLER, FILLER])
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual((card in st.hand, counts(st.mana_per_turn[-1])), (False, expected[card]))
 
     def test_a_ramp_card_is_cast_only_when_its_cost_is_paid(self):
@@ -106,7 +106,7 @@ class RampCastTests(unittest.TestCase):
         for card, lands, cast in cases:
             with self.subTest(card=card, lands=lands):
                 st = state([card], lands=lands, library=[FILLER, "Forest", "Island", FILLER, FILLER])
-                st.play_turn(2)
+                st.play_turn()
                 self.assertEqual(card not in st.hand, cast)
 
     def test_a_cost_paid_is_spent(self):
@@ -120,7 +120,7 @@ class RampCastTests(unittest.TestCase):
         for lands, hand, want in cases:
             with self.subTest(lands=lands, hand=hand):
                 st = state(hand, lands=lands)
-                st.play_turn(2)
+                st.play_turn()
                 self.assertEqual(st.battlefield_rocks, want)
 
     def test_one_forest_pays_for_one_mana_creature(self):
@@ -128,7 +128,7 @@ class RampCastTests(unittest.TestCase):
         # for one of them, and the other stays in the hand.
         pair = ["Birds of Paradise", "Llanowar Elves"]
         st = state(pair, lands=["Forest"])
-        st.play_turn(2)
+        st.play_turn()
         dorks = list(st.battlefield_dorks)
         self.assertEqual((len(dorks), sorted(dorks + [c for c in st.hand if c in pair])), (1, pair))
 
@@ -138,7 +138,7 @@ class RampCastTests(unittest.TestCase):
         # (its order), so the Reach stays in the hand.
         st = state(["Llanowar Elves", "Kodama's Reach"], lands=["Forest", "Island", "Forest"],
                    library=[FILLER, "Forest", "Island", FILLER, FILLER])
-        st.play_turn(3)
+        st.play_turn()
         self.assertEqual((st.battlefield_dorks, st.hand),
                          (["Llanowar Elves"], ["Kodama's Reach", FILLER]))
 
@@ -158,7 +158,7 @@ class RampCastTests(unittest.TestCase):
                 st = state(["Arcane Signet"], lands=["Forest"])
                 st.metadata = metadata
                 with self.assertRaisesRegex(ValueError, "Arcane Signet: no mana cost"):
-                    st.play_turn(2)
+                    st.play_turn()
 
     def test_an_untapped_land_a_search_finds_pays_for_the_next_card(self):
         # Three Visits or Nature's Lore ({1}{G}), then Kodama's Reach ({2}{G});
@@ -180,7 +180,7 @@ class RampCastTests(unittest.TestCase):
             for case, lands, library, reach_cast in cases:
                 with self.subTest(search=search, case=case):
                     st = state([search, "Kodama's Reach"], lands=lands, library=library)
-                    st.play_turn(4)
+                    st.play_turn()
                     self.assertEqual((search in st.hand, "Kodama's Reach" in st.hand), (False, not reach_cast))
 
     def test_a_mana_creature_makes_no_mana_the_turn_it_is_cast(self):
@@ -192,8 +192,8 @@ class RampCastTests(unittest.TestCase):
         for card, want in cases:
             with self.subTest(card=card):
                 st = state([card], lands=["Forest"])
-                st.play_turn(1)
-                st.play_turn(2)
+                st.play_turn()
+                st.play_turn()
                 self.assertEqual([counts(p) for p in st.mana_per_turn], want)
 
     def test_kodamas_reach_basic_is_the_land_drop_when_none_was_played(self):
@@ -203,7 +203,7 @@ class RampCastTests(unittest.TestCase):
         # hand.
         st = state(["Kodama's Reach"], lands=["Forest", "Island", "Forest"],
                    library=["Island", "Island", FILLER, FILLER, FILLER])
-        st.play_turn(3)
+        st.play_turn()
         self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, st.hand,
                           st.mana_per_turn[-1].total),
                          (["Forest", "Island", "Forest", "Island", "Island"], {3}, 4, [FILLER], 4))
@@ -214,7 +214,7 @@ class RampCastTests(unittest.TestCase):
         # the hand.
         st = state(["Kodama's Reach", "Forest"], lands=["Forest", "Island", "Forest"],
                    library=["Island", "Island", FILLER, FILLER, FILLER])
-        st.play_turn(3)
+        st.play_turn()
         self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, sorted(st.hand),
                           st.mana_per_turn[-1].total),
                          (["Forest", "Island", "Forest", "Forest", "Island"], {4}, 3, sorted(["Island", FILLER]), 4))
@@ -229,8 +229,8 @@ class RampCastTests(unittest.TestCase):
         # the other is the land drop (index 3), untapped.
         st = state(["Forest", "Llanowar Elves", "Kodama's Reach"], lands=["Island"],
                    library=["Island", "Island", FILLER, FILLER, FILLER])
-        st.play_turn(1)
-        st.play_turn(2)
+        st.play_turn()
+        st.play_turn()
         self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, st.hand),
                          (["Island", "Forest", "Island", "Island"], {2}, 3, [FILLER, FILLER]))
 
@@ -264,7 +264,7 @@ class RampCastTests(unittest.TestCase):
         for card in ("Brass Infiniscope", "Elementalist's Palette", "Fyndhorn Elves"):
             with self.subTest(card=card):
                 st = state([card], lands=["Forest", "Forest", "Forest", "Island", "Island"])
-                st.play_turn(5)
+                st.play_turn()
                 self.assertEqual(card in st.hand, True)
 
 

@@ -218,8 +218,8 @@ LAND_COLORS: dict[str, frozenset] = {
 }
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
-    """Determine if a land enters tapped given current board."""
+def land_enters_tapped(name: str) -> bool:
+    """Whether a land enters tapped: those in ALWAYS_TAPPED do."""
     return name in ALWAYS_TAPPED
 
 
@@ -447,7 +447,7 @@ class GameState:
         return colors
 
     def _land_play_priority(self, name: str) -> float:
-        tapped = land_enters_tapped(name, self.battlefield_lands)
+        tapped = land_enters_tapped(name)
         base = 0 if tapped else 10
         if name in FETCH_LANDS:
             base += 5
@@ -536,18 +536,18 @@ class GameState:
                         self.tapped_lands.add(len(self.battlefield_lands) - 1)
                 # No target left in library: fetch is sacrificed for nothing.
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands)
+                tapped = land_enters_tapped(land_name)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
         # Mana rocks first (cheapest priority)
         pool = self.compute_mana_pool(turn_number)
-        self._try_cast_rocks(pool, turn_number)
+        self._try_cast_rocks(pool)
 
         # Ramp spells (Three Visits / Nature's Lore)
         pool = self.compute_mana_pool(turn_number)
-        self._try_cast_ramp(pool, turn_number)
+        self._try_cast_ramp(pool)
 
         # Mana dorks
         pool = self.compute_mana_pool(turn_number)
@@ -555,16 +555,16 @@ class GameState:
 
         # Cost reducers + Morophon (these matter for engine readiness)
         pool = self.compute_mana_pool(turn_number)
-        self._try_cast_cost_reducers(pool, turn_number)
+        self._try_cast_cost_reducers(pool)
 
         # Changelings (Dragon spells) — cast cheap ones to build tribe
         pool = self.compute_mana_pool(turn_number)
-        self._try_cast_changelings(pool, turn_number)
+        self._try_cast_changelings(pool)
 
         # Record final pool
         self.mana_per_turn.append(self.compute_mana_pool(turn_number))
 
-    def _try_cast_rocks(self, pool: ManaPool, turn: int):
+    def _try_cast_rocks(self, pool: ManaPool):
         priority = ["Sol Ring", "Arcane Signet", "Fellwar Stone"]
         for name in priority:
             if name not in self.hand:
@@ -576,7 +576,7 @@ class GameState:
                 self.hand.remove(name)
                 self.battlefield_rocks.append(name)
 
-    def _try_cast_ramp(self, pool: ManaPool, turn: int):
+    def _try_cast_ramp(self, pool: ManaPool):
         for name in list(self.hand):
             if name not in RAMP_DEFS:
                 continue
@@ -613,7 +613,7 @@ class GameState:
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
                 self.battlefield_creatures.append(name)
 
-    def _try_cast_cost_reducers(self, pool: ManaPool, turn: int):
+    def _try_cast_cost_reducers(self, pool: ManaPool):
         """Cast Dragonlord's Servant (2 CMC), Morophon (7 CMC) if affordable."""
         if "Dragonlord's Servant" in self.hand and not self.dragonlords_servant_in_play:
             mc = self.metadata.get("Dragonlord's Servant", {}).get("mana_cost", "")
@@ -637,7 +637,7 @@ class GameState:
                 self.battlefield_creatures.append("Morophon, the Boundless")
                 self.morophon_in_play = True
 
-    def _try_cast_changelings(self, pool: ManaPool, turn: int):
+    def _try_cast_changelings(self, pool: ManaPool):
         """Cast changelings from hand cheapest-first to build the tribe."""
         # Build candidate list with effective cost
         candidates = []

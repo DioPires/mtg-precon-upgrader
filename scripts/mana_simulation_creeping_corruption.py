@@ -116,7 +116,7 @@ PAIN_LANDS = {
 }
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     if name in ALWAYS_TAPPED:
         return True
     if name in FAST_LANDS:
@@ -351,7 +351,7 @@ class GameState:
         return name in self.land_set
 
     def _land_play_priority(self, name: str) -> float:
-        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
 
         if name in FETCH_LANDS:
@@ -404,7 +404,7 @@ class GameState:
 
         return ManaPool(pool_sources)
 
-    def play_turn(self, turn_number: int):
+    def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
@@ -431,7 +431,7 @@ class GameState:
                     if threshold is not None and len(self.battlefield_lands) < threshold:
                         self.tapped_lands.add(len(self.battlefield_lands) - 1)
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
+                tapped = land_enters_tapped(land_name, self.battlefield_lands)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -562,7 +562,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]
@@ -656,7 +656,7 @@ def merge_stats(chunks: list[dict]) -> dict:
 
 
 def print_static_analysis(decklist: list[str], metadata: dict,
-                          classified: dict) -> tuple:
+                          classified: dict):
     print("=" * 65)
     print("STATIC ANALYSIS — CREEPING CORRUPTION (BRACKET 4)")
     print("=" * 65)
@@ -697,14 +697,12 @@ def print_static_analysis(decklist: list[str], metadata: dict,
         print(f"  Ratio: {total_W/total_pips*100:.0f}% W / {total_U/total_pips*100:.0f}% U / "
               f"{total_B/total_pips*100:.0f}% B / {total_G/total_pips*100:.0f}% G")
 
-    return avg_cmc, total_W, total_U, total_B, total_G
 
 
 # --- Results ---
 
 
-def print_results(stats: dict, classified: dict,
-                  avg_cmc: float, pip_W: int, pip_U: int, pip_B: int, pip_G: int):
+def print_results(stats: dict):
     total = NUM_GAMES
 
     print("\n" + "=" * 65)
@@ -751,8 +749,6 @@ def print_results(stats: dict, classified: dict,
 
 
 def main():
-    from pathlib import Path
-
     parser = argparse.ArgumentParser(
         description="Monte Carlo mana simulation for Creeping Corruption (Atraxa)")
     parser.add_argument("--json", action="store_true",
@@ -783,7 +779,7 @@ def main():
         print(f"Size: {JSON_OUTPUT.stat().st_size / 1024:.1f} KB")
         return
 
-    avg_cmc, pip_W, pip_U, pip_B, pip_G = print_static_analysis(decklist, metadata, classified)
+    print_static_analysis(decklist, metadata, classified)
 
     n_workers = os.cpu_count() or 4
     chunk_size = NUM_GAMES // n_workers
@@ -795,7 +791,7 @@ def main():
         results = pool.map(_run_chunk, [(decklist, metadata, n) for n in chunks])
     stats = merge_stats(results)
 
-    print_results(stats, classified, avg_cmc, pip_W, pip_U, pip_B, pip_G)
+    print_results(stats)
     print("\n" + "=" * 65)
 
 
