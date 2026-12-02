@@ -996,6 +996,46 @@ AMASS_ARMY_ENGINE = {
 # Elesh Norn doubling Nesting Dragon's landfall trigger, extra land drops from
 # ramp spells, and hatching on opponents' end steps beyond Seedborn are all
 # unmodelled.
+# The Great Henge's entering trigger (owner decisions of 2026-12-02, the
+# Henge plan): "Whenever a nontoken creature you control enters, put a +1/+1
+# counter on it and draw a card." Keyed by card name, read in any deck that
+# runs the card; creature_entry_triggers, called by resolve_cast_effects where
+# every creature card enters (a cast from the hand or the command zone, a
+# hatch), credits it while the card is on the battlefield: per creature
+# entering, "counters" added to its combat value (decision 2: a +1/+1 counter
+# is +1 combat, as LIFE_GAIN_ENGINE credits its counters) and "draws" cards
+# while the library has one (mandatory). A card drawn off a cast creature can
+# be cast later that turn; one drawn off a hatch is not cast until the next
+# turn (decision 3: hatches come after the turn's casts), though the combo
+# check, which reads the hand after combat, sees it. Elesh Norn doubles it,
+# her own entry included (decision 4, entry_trigger_times). The Henge's own
+# cost reduction keeps reading printed power plus X (SPELL_COST_REDUCERS), not
+# the counter; the combat multipliers scale the whole combat value, the
+# counter included. Each hatch's trigger resolves before the next hatch,
+# though an instant-speed sacrifice outlet would let a pilot hatch first: a
+# stated limit that reads low (creatures the Henge draws are no longer found
+# by later hatches). The simulator does not discard down to seven, so no
+# draw is lost to hand size: that reads high. Floors (stated in each deck's
+# method text, with a few of its cards as examples,
+# creature_entry_methodology): cards that double, add, remove or react to
+# +1/+1 counters and cards and checks that read power do not see the counter;
+# the draw other cards make when another creature enters or is cast is not
+# credited (decision 1: the Henge alone), though a card's own draw as it
+# enters is. A land creature entering as a land drop
+# (put_land_onto_battlefield) does not pass here: no Henge deck runs one.
+# A card added here needs its method text first: build_goldfish_context
+# refuses one for which creature_entry_methodology writes nothing. No guard
+# test reads the class yet (decision 5).
+CREATURE_ENTRY_TRIGGERS = {
+    "The Great Henge": {"counters": 1, "draws": 1},
+}
+
+# Elesh Norn, Mother of Machines: "If a permanent entering causes a triggered
+# ability of a permanent you control to trigger, that ability triggers an
+# additional time." Read by entry_trigger_times: the hatch engine's entry Eggs
+# (entryEggDoublerName) and CREATURE_ENTRY_TRIGGERS.
+ENTRY_TRIGGER_DOUBLER = "Elesh Norn, Mother of Machines"
+
 COMMANDER_HATCH_ENGINE = {
     "broodfire-hatchery": {
         "activationCost": {"generic": 2},
@@ -1015,7 +1055,7 @@ COMMANDER_HATCH_ENGINE = {
         "untapStepName": "Seedborn Muse",
         "untapStepActivations": 3,
         "entryEggNames": {"Palani's Hatcher": 2},
-        "entryEggDoublerName": "Elesh Norn, Mother of Machines",
+        "entryEggDoublerName": ENTRY_TRIGGER_DOUBLER,
         "landfallEggNames": {"Nesting Dragon"},
         "combatHatchNames": {"Raph & Mikey, Troublemakers"},
         "legendaryTriggerDoublerName": "Annie Joins Up",
@@ -5380,6 +5420,14 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
                            commander_name: str, commander_colors: list[str],
                            deck_id: str = "") -> dict:
     """Precompute per-card profiles for goldfish simulation."""
+    # Every card CREATURE_ENTRY_TRIGGERS credits must have its method text:
+    # creature_entry_methodology, asked for a deck holding that card alone,
+    # writes a paragraph for it.
+    unexplained = sorted(card for card in CREATURE_ENTRY_TRIGGERS
+                         if not creature_entry_methodology({card}, False))
+    if unexplained:
+        raise ValueError(f"CREATURE_ENTRY_TRIGGERS {', '.join(unexplained)}: no method text "
+                         "(creature_entry_methodology writes nothing for it)")
     category_lookup = build_card_category_lookup(deck_data)
     # Each card's primary role, from its first decklist entry: the
     # interaction flag reads it (goldfish_holds_back). A role that is not a
@@ -6829,6 +6877,9 @@ def resolve_cast_effects(name: str, profile: dict, turn: int, pool: "GoldfishMan
         if profile["manaTurns"] is not None:
             record["manaLastTurn"] = turn + profile["manaTurns"] - 1
         permanents.append(record)
+        # The Great Henge (CREATURE_ENTRY_TRIGGERS): every creature card
+        # entering passes here (a cast, the commander, a hatch).
+        creature_entry_triggers(record, profile, permanents, profiles, library, hand)
 
     for _ in range(profile["immediateDraw"]):
         if library:
@@ -7266,10 +7317,37 @@ def hatch_entry_eggs(hatch_engine: dict, name: str, permanents: list[dict]) -> i
     base = hatch_engine["entryEggNames"].get(name, 0)
     if not base:
         return 0
-    names = {permanent["name"] for permanent in permanents}
-    if hatch_engine["entryEggDoublerName"] in names:
-        base *= 2
+    base *= entry_trigger_times(permanents, hatch_engine["entryEggDoublerName"])
     return base * hatch_egg_multiplier(hatch_engine, permanents)
+
+
+def entry_trigger_times(permanents: list[dict], doubler: str = ENTRY_TRIGGER_DOUBLER) -> int:
+    """How many times a permanent entering makes an entering trigger of a
+    permanent of ours trigger: twice while ``doubler`` (Elesh Norn, Mother of
+    Machines) is on ``permanents``, her own entry included (she is on them
+    when the permanent that entered is her), else once."""
+    return 2 if any(permanent["name"] == doubler for permanent in permanents) else 1
+
+
+def creature_entry_triggers(record: dict, profile: dict, permanents: list[dict], profiles: dict,
+                            library: list[str], hand: list[str]) -> None:
+    """CREATURE_ENTRY_TRIGGERS as ``record`` (just put on ``permanents``)
+    enters: when it is a creature (creature_now: its battlefield face, a god
+    only at its devotion), each card of the table on the battlefield other
+    than it triggers entry_trigger_times times; each time adds its counters
+    to the record's combat value and draws its cards while the library has
+    one. A creature token is a count, never a record, so it never triggers
+    it; the Lotus record is an artifact."""
+    sources = [CREATURE_ENTRY_TRIGGERS[source["name"]] for source in permanents
+               if source["name"] in CREATURE_ENTRY_TRIGGERS and source is not record]
+    if not sources or not creature_now(profile, permanents, profiles):
+        return
+    times = entry_trigger_times(permanents)
+    for entry in sources:
+        record["combat"] += entry["counters"] * times
+        for _ in range(entry["draws"] * times):
+            if library:
+                hand.append(library.pop())
 
 
 def settle_tapped(pool: "GoldfishManaPool", before: "GoldfishManaPool", permanents: list[dict],
@@ -9401,16 +9479,75 @@ def reducer_own_words(name: str, entry: dict, token_power: int | None, life_gain
                 "power reads as 0) plus the X a creature was cast with; counters, Equipment and anthems are not read"
                 + (", nor are creature tokens" if token_power is None else
                    f"; creature tokens are read at the power the deck's token engine gives them ({token_power})")
-                + ". Of its other text, its {G}{G} is credited as mana; its card and +1/+1 counter when a nontoken "
-                  "creature enters are not credited"
+                + ". Of its other text, its {G}{G} is credited as mana, and its +1/+1 counter and card when a "
+                  "nontoken creature enters are credited by its entering trigger (above)"
                 + ("; its 2 life is credited by the life-gain engine when its mana pays for a spell"
-                   if name in life_gain_names else ", nor is its 2 life"))
+                   if name in life_gain_names else "; its 2 life is not credited"))
     if amount == "free":
         return ("once each turn, a colourless spell cast from the hand for {0}: once nothing else in the hand can "
                 "be paid that turn, the dearest one left, unpayable or blocked by the mana held back for a combo "
                 "line or a paid activation; never an X spell, whose X would be 0, nor one the reductions already "
                 "make free")
     return None
+
+
+# The floors of the Henge's entering trigger (the Henge plan, "Stated as
+# floors, not built"): each a kind of card, named in a deck's method text
+# with, as examples, at most CREATURE_ENTRY_EXAMPLES of the deck's cards of
+# its tuple, in the tuple's order (creature_entry_methodology). The tuples
+# hold examples from the Henge's decks, not every such card.
+CREATURE_ENTRY_FLOORS = (
+    ("cards that double, add, remove or react to +1/+1 counters do not see its counter",
+     ("Hardened Scales", "Kalonian Hydra", "Simic Ascendancy", "Walking Ballista", "Exemplar of Light",
+      "Mikey & Leo, Chaos & Order", "Scurry Oak", "Doubling Season", "Kami of Whispered Hopes",
+      "Zegana, Utopian Speaker")),
+    ("cards and checks that read power do not see its counter",
+     ("Kami of Whispered Hopes", "Overwhelming Stampede", "Lifeblood Hydra", "Kutzil, Malamet Exemplar",
+      "Ghalta and Mavren", "Tifa, Martial Artist", "Marwyn, the Nurturer", "Tyvar, the Pummeler")),
+    ("the draw other cards make when another creature enters or is cast is not credited, owner decision 1, "
+     "though a card's own draw as it enters is",
+     ("Garruk's Uprising", "Guardian Project", "Vaultborn Tyrant", "Champions of the Perfect",
+      "Glimpse of Nature", "Leaf-Crowned Visionary", "Enduring Innocence")),
+)
+CREATURE_ENTRY_EXAMPLES = 3
+
+
+def creature_entry_methodology(cards: set, hatch: bool) -> str:
+    """The Great Henge's paragraph of the goldfish methodology
+    (CREATURE_ENTRY_TRIGGERS), for a deck whose ``cards`` (the decklist and
+    the commander) hold it, else "": the rule, the hatch sentences where the
+    deck has a hatch engine (``hatch``: a drawn card waits; each hatch's
+    trigger resolves before the next hatch, a limit that reads low), Elesh
+    Norn's doubling where the deck runs her, the hand-size clause (it reads
+    high), and the floors, each with a few of the deck's own cards as
+    examples (CREATURE_ENTRY_FLOORS)."""
+    if "The Great Henge" not in cards:
+        return ""
+    text = (" The Great Henge's entering trigger (owner decisions of 2026-12-02): while it is on the battlefield, "
+            "each creature card that enters under your control (cast from the hand or the command zone"
+            + (", or put onto the battlefield by a hatch" if hatch else "")
+            + ") draws a card, while one is left in the library, and adds 1 to that creature's combat value, its "
+              "+1/+1 counter. A creature that entered before the Henge gets nothing; creature tokens are counts and "
+              "never trigger it; what is a creature is read on the battlefield (a god below its devotion is none). "
+              "A card drawn off a creature that was cast can be cast later that turn"
+            + ("; one drawn off a hatch is not cast until the next turn, though the combo check sees it" if hatch
+               else "")
+            + ".")
+    if ENTRY_TRIGGER_DOUBLER in cards:
+        text += (f" {ENTRY_TRIGGER_DOUBLER} doubles it: two counters and two draws, her own entry included.")
+    if hatch:
+        text += (" A stated limit that reads low: each hatch's trigger resolves before the next hatch, though with "
+                 "an instant-speed sacrifice outlet a pilot could sacrifice the next Egg in response and hatch "
+                 "first; creatures the Henge draws are then no longer found by later hatches and can stay in the "
+                 "hand, so combat reads low in the long tail.")
+    text += " The simulator does not discard down to seven, so no draw is lost to hand size: this reads high."
+    floors = []
+    for reason, group in CREATURE_ENTRY_FLOORS:
+        examples = [card for card in group if card in cards][:CREATURE_ENTRY_EXAMPLES]
+        if examples:
+            # Semicolons: a name can hold "and" or a comma (Ghalta and Mavren).
+            floors.append(f"{reason} (for example {'; '.join(sorted(examples))})")
+    return text + (" Floors: " + "; ".join(floors) + "." if floors else "")
 
 
 def card_names_text(cards: list[str]) -> str:
@@ -9745,7 +9882,16 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
     # So is the life-gain engine (LIFE_GAIN_ENGINE), whose +1/+1 counters add
     # to combat values.
     life_gain = context.get("lifeGainEngine")
-    counter_score = ", plus one per +1/+1 counter the life-gain engine puts (below)" if life_gain else ""
+    # And the cards CREATURE_ENTRY_TRIGGERS credits that the deck runs (The
+    # Great Henge), whose counters add to combat values too; their paragraph
+    # (creature_entry_methodology) comes after these sentences, as the
+    # life-gain engine's does.
+    entry_cards = sorted(set(CREATURE_ENTRY_TRIGGERS) & (set(decklist) | {commander_name}))
+    counter_putters = (["the life-gain engine"] if life_gain else []) + entry_cards
+    counter_score = (f", plus one per +1/+1 counter {' or '.join(counter_putters)} puts (below)"
+                     if counter_putters else "")
+    counters_credited = (["the life-gain engine's counters"] if life_gain else []) \
+        + [f"{card}'s counter" for card in entry_cards]
     section = {
         "numGames": GOLDFISH_GAMES,
         "byTurn": by_turn,
@@ -9903,7 +10049,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "while Nesting Dragon's 0/2 Dragon Egg survives the -1 and draws nothing"
             + ("; the commander's free deploy attaches the Equipment it puts out (below)" if deploy else "")
             + "; +1/+1 counter growth is not modeled"
-            + (" beyond the life-gain engine's counters (below)" if life_gain else "")
+            + (f" beyond {' and '.join(counters_credited)} (below)" if counters_credited else "")
             + (" (except the commander's own counters under the commander ping engine, below)"
                if ping_engine is not None else "")
             + ", so a counter doubler adds no damage of its own; a protection spell with a proactive "
@@ -10427,6 +10573,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
         section["methodology"] += ping_engine_methodology(ping_engine, context, decklist)
     swarm = context.get("tokenEngine") or context.get("tokenMakers")
     life_gain = context.get("lifeGainEngine")
+    section["methodology"] += creature_entry_methodology(set(decklist) | {commander_name},
+                                                         context.get("hatchEngine") is not None)
     section["methodology"] += spell_cost_reducer_methodology(context.get("spellCostReducers"),
                                                              context.get("earlyMoved", ()),
                                                              None if swarm is None else swarm["tokenPower"],

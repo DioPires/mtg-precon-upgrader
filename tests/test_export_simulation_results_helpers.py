@@ -4414,14 +4414,16 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
         # waits. Turn 9: the Henge, a mana source cast first, takes the nine
         # Forests; the first Bear is paid with one of its two mana: one gain,
         # one counter on Tigra (4); the second Bear is paid with the other
-        # mana, already made: no second gain. Damage: Tigra 3 a turn on turns
-        # 3-8 (3 ... 18); turn 9 Tigra 4 and Probe Eight 8 (30); turn 10 also
-        # both Bears, 4 + 8 + 1 + 1 (44): so both Bears resolved.
+        # mana, already made: no second gain. Each Bear enters with the Henge
+        # out (its entering trigger, 2026-12-02): a +1/+1 counter (combat 2)
+        # and a draw (a Forest). Damage: Tigra 3 a turn on turns 3-8 (3 ...
+        # 18); turn 9 Tigra 4 and Probe Eight 8 (30); turn 10 also both Bears,
+        # 4 + 8 + 2 + 2 (46): so both Bears resolved.
         library = self._draws("Forest", "Forest", "Forest", "Forest", "Probe Eight", "Forest", "Forest",
                               "Probe G Bear", "Probe G Bear", filler="Forest")
         by_turn = self._deal(["Tigra, Feline Fury", "The Great Henge"] + ["Forest"] * 5, library,
                              commander="The Ur-Dragon")
-        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 15, 18, 30, 44])
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 15, 18, 30, 46])
 
     def test_the_great_henge_at_its_reduced_cost_and_its_tap(self):
         # perpetual-bloom as shipped: the Henge's reduction (SPELL_COST_REDUCERS)
@@ -4433,15 +4435,17 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
         # turn 7. Tigra on turn 2. The Henge costs {7}{G}{G} less Tigra's 2:
         # {5}{G}{G}, paid on turn 7 with the seven Forests (at its printed cost
         # it is never payable here). Its {G}{G} comes in that turn and pays the
-        # Bear: one gain, a counter on Tigra (4). Damage: Tigra 3 a turn on
-        # turns 3-6 (12); turn 7 Tigra 4 (16); turns 8-10 Tigra 4 and the Bear
-        # 1 (21, 26, 31); nothing is cast on turns 8-10, so no other tap gains.
+        # Bear: one gain, a counter on Tigra (4); the Bear enters with the
+        # Henge out (its entering trigger, 2026-12-02): a counter (combat 2)
+        # and a draw (a Probe Twelve Combo). Damage: Tigra 3 a turn on turns
+        # 3-6 (12); turn 7 Tigra 4 (16); turns 8-10 Tigra 4 and the Bear 2
+        # (22, 28, 34); nothing is cast on turns 8-10, so no other tap gains.
         library = self._draws("Probe Twelve Combo", "Probe Twelve Combo", "Forest", "Forest",
                               "Probe Twelve Combo", "Probe Twelve Combo", "Probe G Bear",
                               filler="Probe Twelve Combo")
         by_turn = self._deal(["Tigra, Feline Fury", "The Great Henge"] + ["Forest"] * 5, library,
                              commander="The Ur-Dragon", keep_reducers=True)
-        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 16, 21, 26, 31])
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 16, 22, 28, 34])
 
     def test_the_combo_checks_reading_of_the_great_henge_gains_nothing(self):
         # A combo line of one piece, Probe Twelve Combo ({12}, an instant kept
@@ -17240,8 +17244,9 @@ class FleetReducerStep2MethodologyTests(unittest.TestCase):
             "The Great Henge (on itself, less the greatest power among the creatures on the battlefield: printed "
             "power (a `*` power reads as 0) plus the X a creature was cast with; counters, Equipment and anthems "
             "are not read, nor are "
-            "creature tokens. Of its other text, its {G}{G} is credited as mana; its card and +1/+1 counter when a "
-            "nontoken creature enters are not credited, nor is its 2 life)",
+            "creature tokens. Of its other text, its {G}{G} is credited as mana, and its +1/+1 counter and card "
+            "when a nontoken creature enters are credited by its entering trigger (above); its 2 life is not "
+            "credited)",
             "Darksteel Monolith (once each turn, a colourless spell cast from the hand for {0}: once nothing else "
             "in the hand can be paid that turn, the dearest one left, unpayable or blocked by the mana held back "
             "for a combo line or a paid activation; never an X spell, whose X would be 0, nor one the reductions "
@@ -17253,9 +17258,11 @@ class FleetReducerStep2MethodologyTests(unittest.TestCase):
         # (LIFE_GAIN_ENGINE manaGain, perpetual-bloom) says so.
         self.assertEqual(([fragment for fragment in expected if fragment not in text],
                           "counters, Equipment and anthems are not read; creature tokens are read at the power the "
-                          "deck's token engine gives them (1). Of its other text, its {G}{G} is credited as mana; its "
-                          "card and +1/+1 counter when a nontoken creature enters are not credited; its 2 life is "
-                          "credited by the life-gain engine when its mana pays for a spell)" in with_tokens),
+                          "deck's token engine gives them (1). Of its other text, its {G}{G} is credited as mana, "
+                          "and its +1/+1 counter and card when a nontoken creature enters are credited by its "
+                          "entering trigger (above); its 2 life is credited by the life-gain engine when its mana "
+                          "pays for a spell)"
+                          in with_tokens),
                          ([], True))
 
 
@@ -17830,3 +17837,338 @@ class FleetReducerStep3MethodologyTests(unittest.TestCase):
              "what a spell costs.",
              " Spell cost reductions (owner decisions of 2026-12-01 and 2026-12-02): no card in this deck is "
              "credited. Not modeled: Blasphemous Act (never cast: held back as interaction)."))
+
+
+# The Great Henge's entering trigger (owner decisions 1-5, 2026-12-02):
+# "Whenever a nontoken creature you control enters, put a +1/+1 counter on it
+# and draw a card." Through the goldfish loop with fixed openings (the
+# library's last card is the first draw, one a turn from turn 1). The Henge
+# keeps its real text (its {T}: Add {G}{G} makes it a mana source, cast with
+# the mana sources) at a test cost of {2}; its own cost reduction is not
+# configured in these synthetic decks unless a case says so.
+HENGE_PROBES = {
+    "The Great Henge": dict(FLEET_METADATA["The Great Henge"], mana_cost="{2}", cmc=2.0),
+    "Probe Henge Bear": {"type_line": "Creature — Bear", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                         "colors": ["G"], "power": "1"},
+    "Probe Henge Ant": {"type_line": "Creature — Insect", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                        "colors": ["G"], "power": "1"},
+    "Probe Henge Bear 2": {"type_line": "Creature — Bear", "mana_cost": "{1}{G}", "cmc": 2.0, "oracle_text": "",
+                           "colors": ["G"], "power": "2"},
+    "Probe Henge One Drop": {"type_line": "Creature — Squirrel", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                             "colors": ["G"], "power": "1"},
+    "Probe Henge Big": {"type_line": "Creature — Giant", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                        "colors": ["G"], "power": "3"},
+    "Probe Green Commander": {"type_line": "Legendary Creature — Elf Druid", "mana_cost": "{2}{G}", "cmc": 3.0,
+                              "oracle_text": "", "colors": ["G"], "power": "2"},
+    "Probe Green God": {"type_line": "Legendary Enchantment Creature — God", "mana_cost": "{G}", "cmc": 1.0,
+                        "oracle_text": "Indestructible\nAs long as your devotion to green is less than five, Probe "
+                                       "Green God isn't a creature.", "colors": ["G"], "power": "5"},
+    "Elesh Norn, Mother of Machines": dict(FLEET_METADATA["Elesh Norn, Mother of Machines"], mana_cost="{2}{G}",
+                                           cmc=3.0, colors=["G"]),
+    "Probe Henge Huge": {"type_line": "Sorcery", "mana_cost": "{20}", "cmc": 20.0, "oracle_text": "",
+                         "colors": []},
+}
+HENGE_METADATA = {**STEP3_METADATA, **HENGE_PROBES, "Forest": FLEET_METADATA["Forest"]}
+
+
+class GreatHengeEntryTests(unittest.TestCase):
+    """The Great Henge's draw and counter through simulate_goldfish_game.
+    Recorded per turn: each cast with the cost paid; for each permanent
+    resolved, the cards the library lost while it resolved (the Henge's
+    draws; these probes draw nothing of their own); and each record's combat
+    value at the end of the turn."""
+
+    def _game(self, hand, library, commander="Probe Dragon Commander", colours=("G",), context=None):
+        decklist = hand + library
+        if context is None:
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, HENGE_METADATA, commander,
+                                                      list(colours), "synthetic-henge")
+        casts, draws, combat, spends = defaultdict(list), defaultdict(list), {}, []
+        original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
+        original_metrics = exporter.metrics_from_board
+
+        def recording_spend(pool, cost, *args, **kwargs):
+            spends.append(cost)
+            return original_spend(pool, cost, *args, **kwargs)
+
+        def recording_resolve(name, profile, turn, pool, library_now, *args, **kwargs):
+            casts[turn].append((name, cost_text(spends[-1]) if spends else "free"))
+            spends.clear()
+            before = len(library_now)
+            result = original_resolve(name, profile, turn, pool, library_now, *args, **kwargs)
+            draws[turn].append((name, before - len(library_now)))
+            return result
+
+        def recording_metrics(turn, permanents, *args, **kwargs):
+            combat[turn] = sorted((record["name"], record["combat"]) for record in permanents
+                                  if record["kind"] != "land")
+            return original_metrics(turn, permanents, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "spend_mana", recording_spend), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve), \
+                patch.object(exporter, "metrics_from_board", recording_metrics):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return dict(casts), dict(draws), combat
+
+    def test_a_creature_cast_with_the_henge_out_draws_and_hits_for_one_more(self):
+        # Forests. T1: Probe Henge Ant ({G}, combat 1; cast before the Bear,
+        # the cast order breaking the tie by name), before the Henge: it gets
+        # nothing. T2: the Henge ({2}; a mana source, cast first) makes
+        # {G}{G}; Probe Henge Bear ({G}) enters with it out: a draw (Probe
+        # Henge One Drop, the third card from the top) and combat 1 + 1 = 2;
+        # the One Drop ({G}) is cast that turn with the last {G}, and draws
+        # too (a Huge): combat 2.
+        hand = ["Forest"] * 4 + ["Probe Henge Ant", "The Great Henge", "Probe Henge Bear"]
+        library = ["Probe Henge Huge"] * 30 + ["Probe Henge One Drop", "Probe Henge Huge", "Probe Henge Huge"]
+        casts, draws, combat = self._game(hand, library)
+        self.assertEqual(([name for name, _ in casts.get(1, [])], [name for name, _ in casts.get(2, [])],
+                          draws.get(2), combat[2]),
+                         (["Probe Henge Ant"], ["The Great Henge", "Probe Henge Bear", "Probe Henge One Drop"],
+                          [("The Great Henge", 0), ("Probe Henge Bear", 1), ("Probe Henge One Drop", 1)],
+                          [("Probe Henge Ant", 1), ("Probe Henge Bear", 2), ("Probe Henge One Drop", 2),
+                           ("The Great Henge", 0)]))
+
+    def test_the_commander_cast_with_the_henge_out(self):
+        # Forests; commander Probe Green Commander ({2}{G}, combat 3). T2 the
+        # Henge. T3, three Forests and the Henge's {G}{G}: the commander enters
+        # with the Henge out: a draw (Probe Henge One Drop), cast with what is
+        # left; the commander's combat 3 + 1 = 4.
+        hand = ["Forest"] * 4 + ["The Great Henge", "Probe Henge Huge", "Probe Henge Huge"]
+        library = ["Probe Henge Huge"] * 30 + ["Probe Henge One Drop", "Probe Henge Huge", "Probe Henge Huge",
+                                               "Probe Henge Huge"]
+        casts, draws, combat = self._game(hand, library, commander="Probe Green Commander")
+        self.assertEqual(([name for name, _ in casts.get(3, [])], dict(combat[3])["Probe Green Commander"]),
+                         (["Probe Green Commander", "Probe Henge One Drop"], 4))
+
+    def test_elesh_norn_doubles_the_trigger_her_own_entry_included(self):
+        # Forests. T2: the Henge. T3, three Forests and {G}{G}: Elesh Norn
+        # (test cost {2}{G}, combat 3) enters with it out: two draws (One
+        # Drop, Huge) and combat 3 + 2 = 5; the One Drop ({G}) is cast: two
+        # draws, combat 1 + 2 = 3.
+        hand = ["Forest"] * 4 + ["The Great Henge", "Elesh Norn, Mother of Machines", "Probe Henge Huge"]
+        library = ["Probe Henge Huge"] * 30 + ["Probe Henge One Drop", "Probe Henge Huge", "Probe Henge Huge",
+                                               "Probe Henge Huge"]
+        casts, draws, combat = self._game(hand, library)
+        self.assertEqual((draws.get(3), dict(combat[3]).get("Elesh Norn, Mother of Machines"),
+                          dict(combat[3]).get("Probe Henge One Drop")),
+                         ([("Elesh Norn, Mother of Machines", 2), ("Probe Henge One Drop", 2)], 5, 3))
+
+    def test_a_god_below_its_devotion_gets_nothing(self):
+        # Forests. T2: the Henge, then Probe Green God ({G}; devotion to green
+        # 1, below five: no creature): no draw, combat unchanged: 1, its
+        # mana value 1 and no evasion keyword (indestructible adds nothing).
+        # (The god is drawn on turn 2, so it is not cast before the Henge.)
+        hand = ["Forest"] * 4 + ["The Great Henge", "Probe Henge Huge", "Probe Henge Huge"]
+        library = ["Probe Henge Huge"] * 31 + ["Probe Green God", "Probe Henge Huge"]
+        casts, draws, combat = self._game(hand, library)
+        self.assertEqual((draws.get(2), dict(combat[2])["Probe Green God"]),
+                         ([("The Great Henge", 0), ("Probe Green God", 0)], 1))
+
+    def test_an_empty_library_draws_nothing(self):
+        # Forests; a one-card library, drawn on turn 1. T2: the Henge, then
+        # Probe Henge Bear 2 ({1}{G}, combat 2) with its {G}{G}: no card is
+        # left to draw; the counter still comes: 3.
+        hand = ["Forest"] * 3 + ["The Great Henge", "Probe Henge Bear 2", "Probe Henge Huge", "Probe Henge Huge"]
+        library = ["Forest"]
+        casts, draws, combat = self._game(hand, library)
+        self.assertEqual((draws.get(2), dict(combat[2]).get("Probe Henge Bear 2")),
+                         ([("The Great Henge", 0), ("Probe Henge Bear 2", 0)], 3))
+
+    def test_the_henges_own_cost_reads_printed_power_not_the_counter(self):
+        # The Henge at {5}{G}{G}, costing {X} less (X the greatest printed
+        # power), and Twin Henge Probe: a non-legendary artifact with the
+        # Henge's text and the same discount (a legal board: one legendary
+        # Henge), which is not in CREATURE_ENTRY_TRIGGERS; its name sorts
+        # after the Henge's, so the Henge is cast first. Forests. T1 Probe
+        # Henge Big ({G}, power 3). T4, four Forests: the Henge ({2}{G}{G});
+        # Probe Henge Big #2 (drawn T4) enters with it out and gets the counter
+        # (4 if counters were power). T5, five Forests and {G}{G}: the Twin
+        # costs {2}{G}{G}, not {1}{G}{G}: the counter is not power.
+        henge = dict(FLEET_METADATA["The Great Henge"], mana_cost="{5}{G}{G}", cmc=7.0)
+        twin = dict(henge, type_line="Artifact")
+        hand = ["Forest"] * 5 + ["Probe Henge Big", "The Great Henge", "Twin Henge Probe"]
+        library = ["Probe Henge Huge"] * 30 + ["Probe Henge Big", "Probe Henge Huge", "Probe Henge Huge",
+                                               "Probe Henge Huge"]
+        decklist = hand + library
+        discount = {"amount": "greatestPower", "self": True}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-henge": {
+                "reducers": {"The Great Henge": discount, "Twin Henge Probe": discount}, "notModeled": ()}}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []},
+                                                      {**HENGE_METADATA, "The Great Henge": henge,
+                                                       "Twin Henge Probe": twin},
+                                                      "Probe Dragon Commander", ["G"], "synthetic-henge")
+        casts, draws, combat = self._game(hand, library, context=context)
+        self.assertEqual((casts.get(4), casts.get(5)),
+                         ([("The Great Henge", "{2}{G}{G}"), ("Probe Henge Big", "{G}")],
+                          [("Twin Henge Probe", "{2}{G}{G}")]))
+
+    def test_the_counter_adds_to_perpetual_blooms_life_gain_counters(self):
+        # perpetual-bloom's live life-gain engine; commander The Ur-Dragon
+        # (never cast). Command Towers (green or white). T1 Soul Warden. T2 the
+        # Henge. T3: Ajani's Pridemate ({1}{W}, combat 2) enters with the Henge
+        # out: its counter, 2 + 1; Soul Warden then gains 1 life, and the
+        # Pridemate's "Whenever you gain life" counter: 4. Each counter once.
+        hand = ["Command Tower"] * 4 + ["Soul Warden", "The Great Henge", "Ajani's Pridemate"]
+        library = ["Command Tower"] * 33
+        context = life_gain_context(hand + library, commander="The Ur-Dragon")
+        context["profiles"]["The Great Henge"] = exporter.build_goldfish_profile(
+            name="The Great Henge", meta=HENGE_PROBES["The Great Henge"], category_names=set(), primary_role=None,
+            commander_colors=["G", "W"], commander_name="The Ur-Dragon")
+        casts, draws, combat = self._game(hand, library, context=context)
+        self.assertEqual(([name for name, _ in casts.get(3, [])], dict(combat[3])["Ajani's Pridemate"]),
+                         (["Ajani's Pridemate"], 4))
+
+
+class GreatHengeHatchTests(unittest.TestCase):
+    """A hatch (broodfire-hatchery's live engine) puts a creature card onto
+    the battlefield with the Henge out: it draws, and the card drawn is cast
+    the next turn, as hatches come after the turn's casts. Harness as
+    HatchEngineGoldfishTests: the engine permanents and the Henge cost
+    nothing, Bears and Fillers {9}."""
+
+    def test_a_hatch_draws_and_its_card_waits_for_the_next_turn(self):
+        harness = HatchEngineGoldfishTests
+        metadata = harness._metadata(harness, 1)
+        metadata["The Great Henge"] = {"name": "The Great Henge", "type_line": "Legendary Artifact",
+                                       "oracle_text": "", "mana_cost": "{0}", "cmc": 0, "colors": [],
+                                       "color_identity": []}
+        for name in ("Probe Cheap A", "Probe Cheap B"):
+            metadata[name] = {"name": name, "type_line": "Creature — Elf", "oracle_text": "", "mana_cost": "{1}",
+                              "cmc": 1, "colors": [], "color_identity": []}
+        lands = ["Forest"] * 6
+        hand = lands + ["Mana Crystal"] * 3 + ["Ashnod's Altar", "The Great Henge"]
+        # Draws: Bear 39 (T1), Bear 38 (T2); the T2 hatch reveals Bear 37; the
+        # Henge then draws Probe Cheap A; T3 draws Probe Cheap B.
+        library = (list(harness.FILLERS) + harness.BEARS[:37]
+                   + ["Probe Cheap B", "Probe Cheap A", "Bear 37", "Bear 38", "Bear 39"])
+        decklist = lands + ["Mana Crystal"] * 3 + list(harness.FREE_PERMANENTS) + ["The Great Henge",
+                                                                                    "Probe Cheap A",
+                                                                                    "Probe Cheap B"] \
+            + harness.BEARS + harness.FILLERS
+        deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist]}
+        context = exporter.build_goldfish_context(decklist, deck_data, metadata, harness.COMMANDER, ["G"],
+                                                  harness.DECK_ID)
+        casts = defaultdict(list)
+        hatched = []
+        original_resolve, original_hatch = exporter.resolve_cast_effects, exporter.hatch_from_library
+
+        def recording_hatch(turn, *args, **kwargs):
+            name = original_hatch(turn, *args, **kwargs)
+            hatched.append((turn, name))
+            return name
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", lambda *_: (list(library), list(hand))), \
+                patch.object(exporter, "hatch_from_library", recording_hatch), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        # Casts: what resolved that turn and was not hatched.
+        cast = {turn: [name for name in names if (turn, name) not in hatched] for turn, names in casts.items()}
+        self.assertEqual(([name for turn, name in hatched if turn == 2], "Probe Cheap A" in cast.get(2, []),
+                          sorted(name for name in cast.get(3, []) if name.startswith("Probe Cheap"))),
+                         (["Bear 37"], False, ["Probe Cheap A", "Probe Cheap B"]))
+
+
+class GreatHengeMethodologyTests(unittest.TestCase):
+    """The Henge's paragraph of the goldfish methodology: only in a deck that
+    runs it; the hatch and Elesh Norn sentences only where they apply; the
+    hand-size clause, which reads high, outside the floors; each floor a kind
+    of card with at most three of the deck's own cards as examples, the first
+    in the table's order, given in name order and joined by semicolons
+    (growth_like holds four of the first kind's: Kami of Whispered Hopes, the
+    fourth, is left out of it)."""
+
+    def test_the_paragraph(self):
+        broodfire_like = {"The Great Henge", "Elesh Norn, Mother of Machines", "Tifa, Martial Artist",
+                          "Guardian Project", "Garruk's Uprising"}
+        growth_like = {"The Great Henge", "Zimone, Infinite Analyst", "Hardened Scales", "Doubling Season",
+                       "Simic Ascendancy", "Kami of Whispered Hopes"}
+        # Enduring Innocence draws when other creatures enter; that draw is
+        # credited nowhere (stampede-acres and perpetual-bloom run it).
+        stampede_like = {"The Great Henge", "Scurry Oak", "Enduring Innocence"}
+        head = (" The Great Henge's entering trigger (owner decisions of 2026-12-02): while it is on the "
+                "battlefield, each creature card that enters under your control (cast from the hand or the command "
+                "zone")
+        rule = (") draws a card, while one is left in the library, and adds 1 to that creature's combat value, its "
+                "+1/+1 counter. A creature that entered before the Henge gets nothing; creature tokens are counts "
+                "and never trigger it; what is a creature is read on the battlefield (a god below its devotion is "
+                "none). A card drawn off a creature that was cast can be cast later that turn")
+        hand_size = (" The simulator does not discard down to seven, so no draw is lost to hand size: this reads "
+                     "high.")
+        self.assertEqual(
+            (exporter.creature_entry_methodology(broodfire_like, True),
+             exporter.creature_entry_methodology(growth_like, False),
+             exporter.creature_entry_methodology(stampede_like, False),
+             exporter.creature_entry_methodology({"Sol Ring"}, False)),
+            (head + ", or put onto the battlefield by a hatch" + rule
+             + "; one drawn off a hatch is not cast until the next turn, though the combo check sees it. Elesh "
+             "Norn, Mother of Machines doubles it: two counters and two draws, her own entry included. A stated "
+             "limit that reads low: each hatch's trigger resolves before the next hatch, though with an "
+             "instant-speed sacrifice outlet a pilot could sacrifice the next Egg in response and hatch first; "
+             "creatures the Henge draws are then no longer found by later hatches and can stay in the hand, so "
+             "combat reads low in the long tail." + hand_size + " Floors: cards and checks that read power do "
+             "not see its counter (for example Tifa, Martial Artist); the draw other cards make when another "
+             "creature enters or is cast is not credited, owner decision 1, though a card's own draw as it enters "
+             "is (for example Garruk's Uprising; Guardian Project).",
+             head + rule + "." + hand_size + " Floors: cards that double, add, remove or react to +1/+1 counters "
+             "do not see its counter (for example Doubling Season; Hardened Scales; Simic Ascendancy); cards "
+             "and checks that read power do not see its counter (for example Kami of Whispered Hopes).",
+             head + rule + "." + hand_size + " Floors: cards that double, add, remove or react to +1/+1 counters "
+             "do not see its counter (for example Scurry Oak); the draw other cards make when another creature "
+             "enters or is cast is not credited, owner decision 1, though a card's own draw as it enters is (for "
+             "example Enduring Innocence).",
+             ""))
+
+
+class GreatHengeFleetSentencesTests(unittest.TestCase):
+    """The two fleet-wide sentences of the goldfish methodology that name the
+    counters credited (combat scoring, counter growth) name The Great Henge's
+    counter in a deck that runs it, beside the life-gain engine's where the
+    deck has that engine, and both point to paragraphs that come after them
+    ("(below)"). A deck with neither keeps the plain wording
+    (LifeGainMethodologyTests.SENTENCES)."""
+
+    def _methodology(self, deck_id):
+        decklist = ["Heliod, Sun-Crowned", "Soul Warden", "Faeburrow Elder", "The Great Henge"] \
+            + ["Command Tower"] * 95
+        metadata = {name: CARDS.get(name) or FLEET_METADATA[name] for name in set(decklist) | {"Kwia Vigorbloom"}}
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data={"decklist": []}, metadata=metadata,
+                commander_name="Kwia Vigorbloom", commander_colors=["G", "W"], deck_id=deck_id)
+        return goldfish["methodology"]
+
+    def test_the_henges_counter_in_both_sentences(self):
+        sentences = {
+            "perpetual-bloom": (
+                "(max(1, min(8, MV)) plus one for a listed combat keyword, plus one per +1/+1 counter the "
+                "life-gain engine or The Great Henge puts (below))",
+                "+1/+1 counter growth is not modeled beyond the life-gain engine's counters and The Great Henge's "
+                "counter (below), so a counter doubler"),
+            "synthetic-henge": (
+                "(min(8, MV) plus one for a listed combat keyword, plus one per +1/+1 counter The Great Henge puts "
+                "(below))",
+                "+1/+1 counter growth is not modeled beyond The Great Henge's counter (below), so a counter doubler"),
+        }
+        found = {}
+        for deck_id, pair in sentences.items():
+            text = self._methodology(deck_id)
+            paragraph = text.find(" The Great Henge's entering trigger")
+            found[deck_id] = [0 <= text.find(sentence) < paragraph for sentence in pair]
+        self.assertEqual(found, {deck_id: [True, True] for deck_id in sentences})
+
+
+class CreatureEntryTableTests(unittest.TestCase):
+    """A card CREATURE_ENTRY_TRIGGERS credits must have its method text
+    (creature_entry_methodology): building a context refuses one that has
+    none, naming it."""
+
+    def test_a_table_card_with_no_method_text_is_refused(self):
+        with patch.dict(exporter.CREATURE_ENTRY_TRIGGERS, {"Probe Henge Bear": {"counters": 1, "draws": 1}}):
+            with self.assertRaisesRegex(ValueError, r"CREATURE_ENTRY_TRIGGERS Probe Henge Bear: no method text"):
+                exporter.build_goldfish_context(["Forest", "Probe Henge Bear"], {"decklist": []}, HENGE_METADATA,
+                                                "Probe Dragon Commander", ["G"], "synthetic-henge")
