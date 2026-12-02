@@ -3875,8 +3875,9 @@ class TokenMakerGoldfishTests(unittest.TestCase):
         "while on the battlefield: Scute Swarm, Springheart Nantuko; at most "
         "once per turn each, after combat, in this order, paid out of the mana "
         "the turn's casts left: Castle Ardenvale (2 generic + 2 W), Halo "
-        "Fountain (1 W; only with a tapped creature, one that attacked or was "
-        "tapped for mana, which it untaps); Food as a card resolves or enters: Rosie Cotton of South Lane "
+        "Fountain (1 W; only with a tapped creature, one that attacked, was "
+        "tapped for mana or was tapped for convoke, which it untaps); Food as a card resolves or enters: Rosie "
+        "Cotton of South Lane "
         "1. An activated maker must be untapped and is tapped for its ability "
         "(its {T}, not in the costs above); a land's own mana then leaves the "
         "pool. Peregrin Took adds one Food to each "
@@ -15707,11 +15708,13 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
     {W}{U}{B}{R}{G} less"; "This spell costs {3} less"), Maskwood Nexus's
     wording ("are every creature type", then, on the same line, "creature
     spells") or Darksteel Monolith's ("Once each turn, you may pay {0}
-    rather than pay the mana cost for"), must be credited by the deck's
-    entry (a reducer, or a card under allCreatureTypes) or listed under
-    notModeled with a reason. Not read: convoke, improvise and delve without
-    such words, the other free and alternative casts ("without paying", a
-    "rather than pay" of a card's own cost), ability costs. Also reported: a credited (allCreatureTypes too) or
+    rather than pay the mana cost for") or step 3's ("Affinity for",
+    "Convoke", "Improvise", "Delve", and a card that grants one: "have
+    improvise"), must be credited by the deck's entry (a reducer, or a card
+    under allCreatureTypes) or listed under notModeled with a reason. Not
+    read: the other free and alternative casts ("without paying", a "rather
+    than pay" of a card's own cost), ability costs. Every deck has an entry
+    (FleetReducerStep3CheckTests). Also reported: a credited (allCreatureTypes too) or
     listed card not in the deck, a card both credited and listed, a blank
     reason, and a card listed under a reason that starts "never cast" which
     the goldfish casts (goldfish_never_casts, through the deck's goldfish
@@ -15723,6 +15726,10 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
     # Darksteel Monolith (fleet step 2): a {0} cast in place of the mana cost.
     FREE_ONCE = re.compile(r"\bonce each turn, you may pay \{0\} rather than pay the mana cost for\b",
                            re.IGNORECASE)
+    # Fleet step 3: affinity, convoke, improvise and delve, on a card or
+    # granted by it, reminder text included; and waterbend, an optional cost
+    # tapped artifacts and creatures help pay (Spirit Water Revival).
+    TAP_COUNT = re.compile(r"\b(?:affinity for|convoke|improvise|delve|waterbend)\b", re.IGNORECASE)
 
     @classmethod
     def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str) -> tuple:
@@ -15734,7 +15741,8 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
         matched = {name for name in in_deck
                    if cls.TEXT.search(metadata[name].get("oracle_text", ""))
                    or cls.EVERY_TYPE.search(metadata[name].get("oracle_text", ""))
-                   or cls.FREE_ONCE.search(metadata[name].get("oracle_text", ""))}
+                   or cls.FREE_ONCE.search(metadata[name].get("oracle_text", ""))
+                   or cls.TAP_COUNT.search(metadata[name].get("oracle_text", ""))}
         never = {name for reason, names in config["notModeled"] if reason.startswith("never cast")
                  for name in names} & in_deck
         cast = []
@@ -15842,10 +15850,28 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
     Infinite Analyst, The Great Henge), broodfire-hatchery, perpetual-bloom
     and stampede-acres (The Great Henge); each new entry lists its step 3
     cards, its never-cast cards and, in broodfire-hatchery, Maskwood Nexus,
-    which has no creature-type reducer there to extend."""
+    which has no creature-type reducer there to extend. Fleet step 3
+    (2026-12-02): the STEP3 literals above (comments quoting each card) in
+    anvil-chorus and stampede-acres (Bennie Bracks), hidden-legion (Thrumming
+    Hivepool), stampede-acres (March of the Multitudes), the-white-forge
+    (Inspiring Statuary), tidal-legion (Harmonized Crescendo, Transcendent
+    Message, and the blue Merfolk Namor the Sub-Mariner makes: "create that
+    many 1/1 blue Merfolk creature tokens"), verdant-tide (Sapling Nursery,
+    Selfless Safewright) and witherbloom-the-balancer (its commander); an
+    entry for every other deck, listing its cards of the table's classes:
+    Blasphemous Act ("costs {1} less to cast for each creature on the
+    battlefield"), Bolt Bend ("costs {3} less ... if you control a creature
+    with power 4 or greater") and Scales of Shale ("Affinity for Lizards"),
+    held as interaction; Advanced Reconstruction (a Class, its reduction at
+    level 3); Hagra Mauling
+    ("costs {1} less ... if an opponent controls no basic lands"), played as
+    its land face; Sprout Swarm ("Convoke") and Afterlife from the Loam
+    ("Delve"), kept for the combo check."""
 
     def test_the_values_are_the_cards(self):
         held = "never cast: held back as interaction"
+        combo = "never cast: kept in the hand for the combo check"
+        land_face = "never cast: played as its land face"
         henge = {"The Great Henge": STEP2["The Great Henge"]}
         expected = {
             "broodfire-hatchery": {
@@ -15857,19 +15883,31 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
                 "notModeled": ()},
             "perpetual-bloom": {"reducers": henge, "notModeled": ((held, ("Clever Concealment",)),)},
             "stampede-acres": {
-                "reducers": henge,
-                "notModeled": (("not yet modeled: convoke (fleet plan, step 3)",
-                                ("Bennie Bracks, Zoologist", "March of the Multitudes")),
-                               (held, ("Clever Concealment", "Hour of Reckoning")))},
+                "reducers": {**henge, **{name: STEP3[name] for name in ("Bennie Bracks, Zoologist",
+                                                                        "March of the Multitudes")}},
+                "notModeled": ((held, ("Clever Concealment", "Hour of Reckoning")),)},
             "verdant-tide": {
-                "reducers": {"Radagast of Rhosgobel": STEP2["Radagast of Rhosgobel"], **henge},
-                "notModeled": (("not yet modeled: affinity (fleet plan, step 3)", ("Sapling Nursery",)),
-                               ("not yet modeled: convoke (fleet plan, step 3)", ("Selfless Safewright",)))},
+                "reducers": {"Radagast of Rhosgobel": STEP2["Radagast of Rhosgobel"], **henge,
+                             **{name: STEP3[name] for name in ("Sapling Nursery", "Selfless Safewright")}},
+                "notModeled": ()},
+            "witherbloom-the-balancer": {
+                "reducers": {"Witherbloom, the Balancer": STEP3["Witherbloom, the Balancer"]},
+                "notModeled": ((land_face, ("Hagra Mauling // Hagra Broodpit",)),
+                               (combo, ("Afterlife from the Loam", "Sprout Swarm")))},
+            "creeping-corruption": {"reducers": {}, "notModeled": ()},
+            "eternal-agony": {
+                "reducers": {},
+                "notModeled": ((held, ("Blasphemous Act", "Bolt Bend", "Scales of Shale")),
+                               ("a Class's level 3 needs the Class levelled, which the goldfish does not do",
+                                ("Advanced Reconstruction",)))},
+            "eternal-harvest": {"reducers": {}, "notModeled": ((land_face, ("Hagra Mauling // Hagra Broodpit",)),)},
+            "gathering-shadow": {"reducers": {}, "notModeled": ()},
+            "hoard-and-bleed": {"reducers": {}, "notModeled": ((held, ("Blasphemous Act",)),)},
             "anvil-chorus": {
-                "reducers": {name: STEP1[name] for name in ("Pearl Medallion", "Herald's Horn")},
+                "reducers": {**{name: STEP1[name] for name in ("Pearl Medallion", "Herald's Horn")},
+                             "Bennie Bracks, Zoologist": STEP3["Bennie Bracks, Zoologist"]},
                 "allCreatureTypes": ("Maskwood Nexus",),
-                "notModeled": (("not yet modeled: convoke (fleet plan, step 3)", ("Bennie Bracks, Zoologist",)),
-                               (held, ("Clever Concealment",)))},
+                "notModeled": ((held, ("Clever Concealment",)),)},
             "chain-ignition": {
                 "reducers": {"Geist of Saint Thalia": {"amount": 1, "spells": "noncreature"},
                              "Longshot, Rebel Bowman": {"amount": 1, "spells": "noncreature"}},
@@ -15879,27 +15917,30 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
                                 "creatures can help pay, changes how the spell is paid and is not read: the spell "
                                 "is read with it unpaid (draw two)", ("Spirit Water Revival",)))},
             "hidden-legion": {
-                "reducers": {name: STEP1[name] for name in ("Dragonlord's Servant", "The Ur-Dragon",
-                                                            "Morophon, the Boundless")},
+                "reducers": {**{name: STEP1[name] for name in ("Dragonlord's Servant", "The Ur-Dragon",
+                                                               "Morophon, the Boundless")},
+                             "Thrumming Hivepool": STEP3["Thrumming Hivepool"]},
                 "allCreatureTypes": ("Maskwood Nexus",),
-                "notModeled": (("not yet modeled: affinity (fleet plan, step 3)", ("Thrumming Hivepool",)),
-                               (held, ("Clever Concealment",)))},
+                "notModeled": ((held, ("Clever Concealment",)),)},
             "the-white-forge": {
-                "reducers": {name: STEP1[name] for name in ("Foundry Inspector", "Cloud Key")},
-                "notModeled": (("not yet modeled: improvise (fleet plan, step 3)", ("Inspiring Statuary",)),
-                               (held, ("Clever Concealment",)))},
+                "reducers": {**{name: STEP1[name] for name in ("Foundry Inspector", "Cloud Key")},
+                             "Inspiring Statuary": STEP3["Inspiring Statuary"]},
+                "notModeled": ((held, ("Clever Concealment",)),)},
             "tidal-legion": {
-                "reducers": {"Sapphire Medallion": STEP1["Sapphire Medallion"]},
-                "notModeled": (("not yet modeled: convoke (fleet plan, step 3)",
-                                ("Harmonized Crescendo", "Transcendent Message")),
-                               (held, ("Brush Off",)))},
+                "reducers": {"Sapphire Medallion": STEP1["Sapphire Medallion"],
+                             **{name: STEP3[name] for name in ("Harmonized Crescendo", "Transcendent Message")}},
+                "convokeTokens": {"colour": "U"},
+                "notModeled": ((held, ("Brush Off",)),
+                               ("its waterbend {6}, an optional additional cost that tapped artifacts and creatures "
+                                "can help pay, changes how the spell is paid and is not read: the spell is read with "
+                                "it unpaid (draw two)", ("Spirit Water Revival",)))},
             "titan-convergence": {
                 "reducers": {**{name: STEP1[name] for name in ("Foundry Inspector", "Ugin, the Ineffable",
                                                                "Eye of Ugin", "It That Heralds the End",
                                                                "Urza's Incubator")},
                              **{name: STEP2[name] for name in ("Metalwork Colossus", "Darksteel Monolith")}},
                 "notModeled": ((held, ("Not of This World",)),
-                               ("never cast: kept in the hand for the combo check", ("Conduit of Ruin",)),
+                               (combo, ("Conduit of Ruin",)),
                                ("its reduction counts the card types in the graveyard, which the goldfish does not "
                                 "track", ("Emrakul, the Promised End",)))},
             "zada-hedron-grinder": {
@@ -15928,8 +15969,9 @@ class SpellCostReducerMethodologyTests(unittest.TestCase):
              "Credited: Geist of Saint Thalia (1 less on a noncreature spell)."
              in exporter.spell_cost_reducer_methodology(dict(REDUCERS, reducers={
                  "Geist of Saint Thalia": REDUCERS["reducers"]["Geist of Saint Thalia"]})),
-             "No card in this deck is credited."
-             in exporter.spell_cost_reducer_methodology(dict(REDUCERS, reducers={})),
+             exporter.spell_cost_reducer_methodology(dict(REDUCERS, reducers={})).startswith(
+                 " Spell cost reductions (owner decisions of 2026-12-01 and 2026-12-02): no card in this deck is "
+                 "credited. Not modeled: Artist's Talent"),
              exporter.spell_cost_reducer_methodology(None)),
             (True, True, True, True, True, True, True, ""))
 
@@ -15949,8 +15991,8 @@ class SpellCostReducerMethodologyTests(unittest.TestCase):
                     decklist=decklist, deck_data={"decklist": []}, metadata=REDUCER_METADATA,
                     commander_name="Vivi Ornitier", commander_colors=["U", "R"], deck_id=deck_id)
             texts[deck_id] = goldfish["methodology"]
-        sentences = ("Floors: convoke and improvise are not modeled, and cost reducers only as the spell cost "
-                     "reductions below credit them.",
+        sentences = ("Floors: cost reducers, convoke and improvise only as the spell cost reductions below credit "
+                     "them.",
                      "; cost reducers and commander cost reductions, except the spell cost reductions below;",
                      " Spell cost reductions modeled (owner decision 2026-12-01):",
                      "Floors: convoke, improvise and cost reducers are not modeled.",
@@ -16567,8 +16609,9 @@ class FleetReducerStep1MethodologyTests(unittest.TestCase):
     def test_the_cast_order_sentence_joins_names_as_the_credited_list(self):
         # One card alone (in the singular); three as "A, B and C"; three
         # with a comma in a name one by one, joined by semicolons (as the
-        # Credited list gives them).
-        config = {"reducers": {}, "notModeled": ()}
+        # Credited list gives them). A deck that moves a card credits one (a
+        # deck that credits none has the short sentence, fleet step 3).
+        config = {"reducers": {"Probe Z": {"amount": 1, "spells": "noncreature"}}, "notModeled": ()}
         head = " Reducers are setup (owner decision 2026-12-02): the credited "
         rule = ("cast with the mana sources, by mana value (after a mana source of the same mana value), before "
                 "the commander, even on a turn whose mana pays for only one of the two, except when paying for ")
@@ -17195,7 +17238,8 @@ class FleetReducerStep2MethodologyTests(unittest.TestCase):
             "Metalwork Colossus (on itself, less the total mana value of the noncreature artifacts on the "
             "battlefield)",
             "The Great Henge (on itself, less the greatest power among the creatures on the battlefield: printed "
-            "power plus the X a creature was cast with; counters, Equipment and anthems are not read, nor are "
+            "power (a `*` power reads as 0) plus the X a creature was cast with; counters, Equipment and anthems "
+            "are not read, nor are "
             "creature tokens. Of its other text, its {G}{G} is credited as mana; its card and +1/+1 counter when a "
             "nontoken creature enters are not credited, nor is its 2 life)",
             "Darksteel Monolith (once each turn, a colourless spell cast from the hand for {0}: once nothing else "
@@ -17213,3 +17257,576 @@ class FleetReducerStep2MethodologyTests(unittest.TestCase):
                           "card and +1/+1 counter when a nontoken creature enters are not credited; its 2 life is "
                           "credited by the life-gain engine when its mana pays for a spell)" in with_tokens),
                          ([], True))
+
+
+# Fleet spell cost reducers, step 3 (owner decisions of 2026-12-01 and
+# 2026-12-02): affinity, improvise and convoke. Real cards from
+# data/card-metadata.json; the Probe cards are made up. Boards are built
+# through the game loop's own paths (put_land_onto_battlefield,
+# resolve_cast_effects).
+STEP3_REAL = ("Witherbloom, the Balancer", "Sapling Nursery", "Thrumming Hivepool", "Inspiring Statuary",
+              "Bennie Bracks, Zoologist", "Harmonized Crescendo", "Transcendent Message", "March of the Multitudes",
+              "Selfless Safewright", "Namor the Sub-Mariner", "Llanowar Elves", "Afterlife from the Loam",
+              "Atla Palani, Nest Tender", "Spirit Water Revival")
+STEP3_PROBES = {
+    "Probe Elf Bear": {"type_line": "Creature — Elf", "mana_cost": "{1}{G}", "cmc": 2.0, "oracle_text": "",
+                       "colors": ["G"], "power": "2"},
+    "Probe White Bear": {"type_line": "Creature — Human", "mana_cost": "{1}{W}", "cmc": 2.0, "oracle_text": "",
+                         "colors": ["W"], "power": "2"},
+    # Named to be cast before the other two-drops (the cast order breaks a
+    # tie by name).
+    "Probe Aaa Bear": {"type_line": "Creature — Human", "mana_cost": "{1}{W}", "cmc": 2.0, "oracle_text": "",
+                       "colors": ["W"], "power": "2"},
+    "Probe Three Bear": {"type_line": "Creature — Human", "mana_cost": "{2}{W}", "cmc": 3.0, "oracle_text": "",
+                         "colors": ["W"], "power": "3"},
+    "Probe Black Bear": {"type_line": "Creature — Human", "mana_cost": "{1}{B}", "cmc": 2.0, "oracle_text": "",
+                         "colors": ["B"], "power": "2"},
+    "Probe Green Bear": {"type_line": "Creature — Human", "mana_cost": "{G}", "cmc": 1.0, "oracle_text": "",
+                         "colors": ["G"], "power": "1"},
+    "Probe Green Golem": {"type_line": "Artifact Creature — Golem", "mana_cost": "{G}", "cmc": 1.0,
+                          "oracle_text": "", "colors": ["G"], "power": "1"},
+    "Probe Black God": {"type_line": "Legendary Enchantment Creature — God", "mana_cost": "{1}{B}", "cmc": 2.0,
+                        "oracle_text": "Indestructible\nAs long as your devotion to black is less than five, Probe "
+                                       "Black God isn't a creature.", "colors": ["B"], "power": "4"},
+    "Probe Wall": {"type_line": "Artifact Creature — Wall", "mana_cost": "{1}", "cmc": 1.0, "oracle_text": "",
+                   "colors": [], "power": "0"},
+    "Probe Zero Thopter": {"type_line": "Artifact Creature — Thopter", "mana_cost": "{0}", "cmc": 0.0,
+                           "oracle_text": "", "colors": [], "power": "0"},
+    "Probe Sliver": {"type_line": "Creature — Sliver", "mana_cost": "{1}{G}", "cmc": 2.0, "oracle_text": "",
+                     "colors": ["G"], "power": "1"},
+    "Probe Artifact 2": {"type_line": "Artifact", "mana_cost": "{2}", "cmc": 2.0, "oracle_text": "", "colors": []},
+    # A mana rock whose mana costs {1} to make, so it is offline the turn it
+    # enters (manaSourceDelay): untapped, its mana not in the pool.
+    "Probe Costed Rock": {"type_line": "Artifact", "mana_cost": "{1}", "cmc": 1.0,
+                          "oracle_text": "{1}, {T}: Add {C}{C}.", "colors": []},
+    "Probe Twin Forest": {"type_line": "Land", "mana_cost": "", "cmc": 0.0, "oracle_text": "{T}: Add {G}{G}.",
+                          "colors": []},
+    "Probe Sorcery 2": {"type_line": "Sorcery", "mana_cost": "{1}{B}", "cmc": 2.0, "oracle_text": "",
+                        "colors": ["B"]},
+    "Probe Sorcery 4": {"type_line": "Sorcery", "mana_cost": "{3}{B}", "cmc": 4.0, "oracle_text": "",
+                        "colors": ["B"]},
+    "Probe Sorcery 4b": {"type_line": "Sorcery", "mana_cost": "{3}{B}", "cmc": 4.0, "oracle_text": "",
+                         "colors": ["B"]},
+    "Probe Instant 4": {"type_line": "Instant", "mana_cost": "{3}{B}", "cmc": 4.0, "oracle_text": "",
+                        "colors": ["B"]},
+    "Probe Instant 7": {"type_line": "Instant", "mana_cost": "{6}{B}", "cmc": 7.0, "oracle_text": "",
+                        "colors": ["B"]},
+    "Probe Blue Cantrip": {"type_line": "Instant", "mana_cost": "{U}{U}", "cmc": 2.0, "oracle_text": "Draw a card.",
+                           "colors": ["U"]},
+    "Probe Blue Cantrip 4": {"type_line": "Instant", "mana_cost": "{U}{U}{U}{U}", "cmc": 4.0,
+                             "oracle_text": "Draw a card.", "colors": ["U"]},
+    "Probe Convoke One": {"type_line": "Instant", "mana_cost": "{1}", "cmc": 1.0, "oracle_text": "Convoke",
+                          "colors": []},
+    "Probe Convoke Four": {"type_line": "Instant", "mana_cost": "{4}", "cmc": 4.0, "oracle_text": "Convoke",
+                           "colors": []},
+    "Probe X Sorcery": {"type_line": "Sorcery", "mana_cost": "{X}{B}", "cmc": 1.0, "oracle_text": "",
+                        "colors": ["B"]},
+    "Probe Azorius Thopter": {"type_line": "Artifact Creature — Thopter", "mana_cost": "{0}", "cmc": 0.0,
+                              "oracle_text": "", "colors": ["W", "U"], "power": "1"},
+    "Probe Convoke WU": {"type_line": "Instant", "mana_cost": "{1}{W}{U}", "cmc": 3.0, "oracle_text": "Convoke",
+                         "colors": ["W", "U"]},
+    "Probe Ready Bear": {"type_line": "Creature — Bear", "mana_cost": "{1}{G}", "cmc": 2.0, "oracle_text": "",
+                         "colors": ["G"], "power": "2"},
+    # A {T} the goldfish uses: its land fetch (manaReserve).
+    "Probe Fetch Elf": {"type_line": "Creature — Elf", "mana_cost": "{1}{G}", "cmc": 2.0, "colors": ["G"],
+                        "power": "1",
+                        "oracle_text": "{1}, {T}, Sacrifice this creature: Search your library for a basic land "
+                                       "card, put it onto the battlefield tapped, then shuffle."},
+}
+STEP3_METADATA = {**STEP2_METADATA, **{name: FLEET_METADATA[name] for name in STEP3_REAL}, **STEP3_PROBES}
+# Each entry written from its card's text.
+STEP3 = {
+    # "Affinity for creatures ... Instant and sorcery spells you cast have
+    # affinity for creatures."
+    "Witherbloom, the Balancer": {"amount": "affinity", "count": "creatures", "self": True,
+                                  "spells": "instantSorcery"},
+    # "Affinity for Forests"
+    "Sapling Nursery": {"amount": "affinity", "count": "Forest", "self": True},
+    # "Affinity for Slivers"
+    "Thrumming Hivepool": {"amount": "affinity", "count": "Sliver", "self": True},
+    # "Nonartifact spells you cast have improvise."
+    "Inspiring Statuary": {"amount": "improvise", "spells": "nonartifact"},
+    # "Convoke"
+    "Bennie Bracks, Zoologist": {"amount": "convoke", "self": True},
+    "Harmonized Crescendo": {"amount": "convoke", "self": True},
+    "Transcendent Message": {"amount": "convoke", "self": True},
+    "March of the Multitudes": {"amount": "convoke", "self": True},
+    "Selfless Safewright": {"amount": "convoke", "self": True},
+}
+# Made-up cards' entries, for the cast tests only.
+STEP3_PROBE_ENTRIES = {"Probe Convoke One": {"amount": "convoke", "self": True},
+                       "Probe Convoke Four": {"amount": "convoke", "self": True},
+                       "Probe Convoke WU": {"amount": "convoke", "self": True}}
+
+
+class FleetReducerStep3UnitTests(unittest.TestCase):
+    """The one step 3 case the game loop does not reach, at the helper:
+    tap_eligible leaves out a creature whose own mana is in the pool. In the
+    loop a creature the attack test leaves out has entered this turn, so its
+    {T} mana is not online yet; counted over the 10,000 games of each of the
+    five decks with convoke or improvise (2026-12-02), the exclusion never
+    decided a case. A creature whose mana needs no {T} and is online the turn
+    it enters would reach it; no card in today's fleet does. The board is
+    built through the loop's own path (resolve_cast_effects) on turn 1; the
+    pool's sources are named by hand."""
+
+    def test_a_creature_whose_mana_is_in_the_pool_is_not_tapped(self):
+        names = tuple(STEP3_PROBES) + STEP3_REAL + ("Forest",)
+        config = {"reducers": {"Bennie Bracks, Zoologist": STEP3["Bennie Bracks, Zoologist"]}, "notModeled": ()}
+        decklist = list(names) + ["Forest"] * (99 - len(names))
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-step3": config}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP3_METADATA,
+                                                      "Probe Dragon Commander", ["G"], "synthetic-step3")
+        profiles = context["profiles"]
+        permanents = []
+        for name in ("Llanowar Elves", "Probe Wall"):
+            exporter.resolve_cast_effects(name, profiles[name], 1, mana(), [], [], permanents, [], profiles, ["G"])
+        in_pool = {id(record) for record in permanents if record["name"] == "Llanowar Elves"}
+        left, records, tokens = exporter.tap_payments(config, profiles["Bennie Bracks, Zoologist"],
+                                                      profiles["Bennie Bracks, Zoologist"]["manaCost"], permanents,
+                                                      profiles, 1, in_pool)[0]
+        # {3}{W}: the Wall pays {1}; Llanowar Elves is left out: {2}{W}.
+        self.assertEqual((cost_text(left), [record["name"] for record in records], tokens),
+                         ("{2}{W}", ["Probe Wall"], 0))
+
+
+class FleetReducerStep3CastTests(unittest.TestCase):
+    """Step 3 through the goldfish loop, each with a fixed opening (the
+    library's last card is the first draw)."""
+
+    def _opening(self, hand, library, commander, colours, reducers, deck_id="synthetic-step3", extra=None,
+                 tokens_engine=None, hatch_engine=None, deck_data=None):
+        decklist = hand + library
+        config = {"reducers": {name: {**STEP3, **STEP3_PROBE_ENTRIES}[name] for name in reducers},
+                  "notModeled": (), **(extra or {})}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}), \
+                patch.dict(exporter.COMMANDER_TOKEN_ENGINE, {deck_id: tokens_engine} if tokens_engine else {}), \
+                patch.dict(exporter.COMMANDER_HATCH_ENGINE, {deck_id: hatch_engine} if hatch_engine else {}):
+            context = exporter.build_goldfish_context(decklist, deck_data or {"decklist": []}, STEP3_METADATA,
+                                                      commander, list(colours), deck_id)
+        casts = defaultdict(list)
+        spends = []
+        original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
+
+        def recording_spend(pool, cost, *args, **kwargs):
+            spends.append(cost)
+            return original_spend(pool, cost, *args, **kwargs)
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append((name, cost_text(spends[-1]) if spends else "free"))
+            spends.clear()
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        # The published available mana per turn (metrics_from_board's row).
+        self.available = {}
+        original_metrics = exporter.metrics_from_board
+
+        def recording_metrics(turn, *args, **kwargs):
+            row = original_metrics(turn, *args, **kwargs)
+            self.available[turn] = row["availableMana"]
+            return row
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "spend_mana", recording_spend), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve), \
+                patch.object(exporter, "metrics_from_board", recording_metrics), \
+                patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return dict(casts)
+
+    def test_sapling_nursery_counts_the_forests_only(self):
+        # Three Forests and two Islands. T4, four lands of which at most three
+        # Forests: {6}{G}{G} less 3 or fewer is more than four mana. T5, three
+        # Forests among five lands: {3}{G}{G}.
+        hand = ["Forest"] * 3 + ["Island"] * 2 + ["Sapling Nursery", "Probe Huge"]
+        casts = self._opening(hand, ["Probe Huge"] * 30, "Probe Dragon Commander", ["R"], ["Sapling Nursery"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {5: [("Sapling Nursery", "{3}{G}{G}")]})
+
+    def test_thrumming_hivepool_counts_slivers_and_changelings(self):
+        # Command Towers (green and white). Probe Sliver, Probe Changeling 2W
+        # and Probe Elf Bear by T4. T5, five towers, Thrumming Hivepool drawn:
+        # {6} less 2 (the Sliver and the changeling; the Elf is no Sliver).
+        hand = ["Command Tower"] * 4 + ["Probe Sliver", "Probe Changeling 2W", "Probe Elf Bear"]
+        library = ["Probe Huge"] * 30 + ["Thrumming Hivepool", "Command Tower", "Probe Huge", "Probe Huge",
+                                         "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["G", "W"], ["Thrumming Hivepool"])
+        self.assertEqual((sorted(name for turn in (2, 3, 4) for name, _ in casts.get(turn, [])), casts.get(5)),
+                         (["Probe Changeling 2W", "Probe Elf Bear", "Probe Sliver"], [("Thrumming Hivepool", "{4}")]))
+
+    def test_thrumming_hivepool_under_maskwood_nexus(self):
+        # Forests. Probe Elf Bear T2 and T3; Maskwood Nexus T4 (cast with the
+        # mana sources). T5, five Forests, Thrumming Hivepool drawn: every
+        # creature is a Sliver, so {6} less 2: {4}.
+        hand = ["Forest"] * 4 + ["Probe Elf Bear", "Probe Elf Bear", "Maskwood Nexus"]
+        library = ["Probe Huge"] * 30 + ["Thrumming Hivepool", "Forest", "Probe Huge", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Thrumming Hivepool"],
+                              extra={"allCreatureTypes": ("Maskwood Nexus",)})
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {2: [("Probe Elf Bear", "{1}{G}")], 3: [("Probe Elf Bear", "{1}{G}")],
+                          4: [("Maskwood Nexus", "{4}")], 5: [("Thrumming Hivepool", "{4}")]})
+
+    def test_witherbloom_counts_the_creatures_on_herself_and_her_instants_and_sorceries(self):
+        # Commander Witherbloom ({6}{B}{G}); Command Towers. Three Probe Elf
+        # Bears and Probe Black God (drawn T3; below its devotion: no
+        # creature) by T4, in the cast order's turns. T5, five towers: she
+        # costs {6}{B}{G} less 3: {3}{B}{G}. T6, still five towers: Probe Elf
+        # Bear (drawn T6), a creature spell, pays {1}{G}; then, with five
+        # creatures out (four Elves and her), Probe Sorcery 4 ({3}{B}, drawn
+        # T5) pays {B} and Probe Instant 7 ({6}{B}, drawn T1) pays {1}{B}:
+        # 2 + 1 + 2, the five towers.
+        hand = ["Command Tower"] * 4 + ["Probe Elf Bear"] * 3
+        library = ["Probe Huge"] * 30 + ["Probe Elf Bear", "Probe Sorcery 4", "Command Tower", "Probe Black God",
+                                         "Probe Huge", "Probe Instant 7"]
+        casts = self._opening(hand, library, "Witherbloom, the Balancer", ["B", "G"], ["Witherbloom, the Balancer"])
+        self.assertEqual((sorted(cast for turn in (1, 2, 3, 4) for cast in casts.get(turn, [])), casts.get(5),
+                          sorted(casts.get(6, []))),
+                         ([("Probe Black God", "{1}{B}")] + [("Probe Elf Bear", "{1}{G}")] * 3,
+                          [("Witherbloom, the Balancer", "{3}{B}{G}")],
+                          [("Probe Elf Bear", "{1}{G}"), ("Probe Instant 7", "{1}{B}"), ("Probe Sorcery 4", "{B}")]))
+
+    def test_witherbloom_grants_nothing_from_the_command_zone(self):
+        # Commander Witherbloom, never cast (Swamps make no green). Probe
+        # Black Bear T2 and T3; T4, four Swamps: Probe Instant 4 pays its
+        # printed {3}{B}, two creatures out.
+        hand = ["Swamp"] * 4 + ["Probe Black Bear", "Probe Black Bear", "Probe Instant 4"]
+        casts = self._opening(hand, ["Probe Huge"] * 30, "Witherbloom, the Balancer", ["B", "G"],
+                              ["Witherbloom, the Balancer"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 4},
+                         {2: [("Probe Black Bear", "{1}{B}")], 3: [("Probe Black Bear", "{1}{B}")],
+                          4: [("Probe Instant 4", "{3}{B}")]})
+
+    def test_improvise_in_a_game(self):
+        # Swamps. T2 Probe Artifact 2, T3 Inspiring Statuary. T4, four Swamps:
+        # the second Probe Artifact 2 ({2}, an artifact: no improvise), then
+        # Probe Sorcery 4 ({3}{B}) with three untapped artifacts with no mana
+        # (the Statuary and both Probe Artifact 2): {B}. They are tapped: Probe
+        # Sorcery 4b waits for T5, where the three pay again.
+        hand = ["Swamp"] * 3 + ["Inspiring Statuary", "Probe Artifact 2", "Probe Artifact 2", "Probe Sorcery 4",
+                                "Probe Sorcery 4b"]
+        casts = self._opening(hand, ["Swamp"] * 30, "Probe Dragon Commander", ["R"], ["Inspiring Statuary"])
+        # The published available mana counts the Swamps only: what the
+        # artifacts paid is not mana (T4 4, T5 5).
+        self.assertEqual(({turn: names for turn, names in casts.items() if turn <= 5},
+                          [self.available[turn] for turn in (4, 5)]),
+                         ({2: [("Probe Artifact 2", "{2}")], 3: [("Inspiring Statuary", "{3}")],
+                           4: [("Probe Artifact 2", "{2}"), ("Probe Sorcery 4", "{B}")],
+                           5: [("Probe Sorcery 4b", "{B}")]}, [4, 5]))
+
+    def test_improvise_taps_artifact_creatures_only_while_they_cannot_attack(self):
+        # Three Swamps, Probe Twin Forest ({G}{G}) drawn T4. T3 Inspiring
+        # Statuary. T4: Probe Green Bear and Probe Green Golem ({G} each), then
+        # Probe Sorcery 4 ({3}{B}): the Statuary and the Golem (an artifact that
+        # entered this turn) pay {2}, the Bear (no artifact) nothing: {1}{B}.
+        # T5: Probe Sorcery 4b: the Golem can attack now, so the Statuary
+        # alone pays: {2}{B}.
+        hand = ["Swamp"] * 3 + ["Inspiring Statuary", "Probe Green Golem", "Probe Green Bear", "Probe Sorcery 4"]
+        library = ["Probe Huge"] * 30 + ["Probe Sorcery 4b", "Probe Twin Forest", "Probe Huge", "Probe Huge",
+                                         "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Inspiring Statuary"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {3: [("Inspiring Statuary", "{3}")],
+                          4: [("Probe Green Bear", "{G}"), ("Probe Green Golem", "{G}"), ("Probe Sorcery 4", "{1}{B}")],
+                          5: [("Probe Sorcery 4b", "{2}{B}")]})
+
+    def test_improvise_taps_no_artifact_with_mana_of_its_own(self):
+        # Swamps. T3 Inspiring Statuary. T4, four Swamps, Probe Costed Rock
+        # drawn ({1}, its mana offline this turn): cast with the mana sources,
+        # then Probe Sorcery 4: only the Statuary pays: {2}{B}.
+        hand = ["Swamp"] * 4 + ["Inspiring Statuary", "Probe Sorcery 4", "Probe Huge"]
+        library = ["Probe Huge"] * 30 + ["Probe Costed Rock", "Probe Huge", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Inspiring Statuary"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 4},
+                         {3: [("Inspiring Statuary", "{3}")],
+                          4: [("Probe Costed Rock", "{1}"), ("Probe Sorcery 4", "{2}{B}")]})
+
+    def test_improvise_needs_its_card_on_the_battlefield(self):
+        # The entry credits Inspiring Statuary, which is not in the deck.
+        # Swamps; T2 Probe Artifact 2; T3 Probe Sorcery 2 pays its printed
+        # {1}{B}.
+        hand = ["Swamp"] * 3 + ["Probe Artifact 2", "Probe Sorcery 2", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, ["Probe Huge"] * 30, "Probe Dragon Commander", ["R"], ["Inspiring Statuary"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 3},
+                         {2: [("Probe Artifact 2", "{2}")], 3: [("Probe Sorcery 2", "{1}{B}")]})
+
+    def test_improvise_pays_toward_x(self):
+        # Swamps. T2 Probe Artifact 2, T3 Inspiring Statuary. T4, four
+        # Swamps: Probe X Sorcery ({X}{B}) takes X = 5, the two artifacts
+        # paying {2} of it: {3}{B}.
+        hand = ["Swamp"] * 3 + ["Probe Artifact 2", "Inspiring Statuary", "Probe X Sorcery", "Probe Dragon 3RR"]
+        library = ["Probe Dragon 3RR"] * 30 + ["Swamp", "Probe Dragon 3RR", "Probe Dragon 3RR", "Probe Dragon 3RR"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Inspiring Statuary"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 4},
+                         {2: [("Probe Artifact 2", "{2}")], 3: [("Inspiring Statuary", "{3}")],
+                          4: [("Probe X Sorcery", "{3}{B}")]})
+
+    def test_convoke_in_a_game(self):
+        # Plains. T2 Probe White Bear ({1}{W}), ready to attack from T3. T3,
+        # three Plains, Probe Zero Thopter ({0}) drawn: Bennie Bracks ({3}{W})
+        # is not payable at first; the Thopter is cast, and then Bennie taps
+        # it (it entered this turn) but not the Bear (ready to attack): {2}{W}.
+        hand = ["Plains"] * 4 + ["Probe White Bear", "Bennie Bracks, Zoologist", "Probe Huge"]
+        library = ["Probe Huge"] * 30 + ["Probe Zero Thopter", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Bennie Bracks, Zoologist"])
+        self.assertEqual([(turn, name) for turn in (1, 2, 3) for name, _ in casts.get(turn, [])]
+                         + [casts[3][-1]],
+                         [(2, "Probe White Bear"), (3, "Probe Zero Thopter"), (3, "Bennie Bracks, Zoologist"),
+                          ("Bennie Bracks, Zoologist", "{2}{W}")])
+
+    def test_convoke_leaves_ready_creatures_and_used_taps_alone(self):
+        # Three Plains, a Forest drawn T3. T2 Probe Aaa Bear, T3 Probe Three
+        # Bear (both ready by T4). T4: Probe Fetch Elf ({1}{G}, castable now;
+        # its {1}, {T} land fetch is one the goldfish uses), then Probe Zero
+        # Thopter (drawn T4). Probe Convoke Four ({4}) then has two Plains and
+        # the Thopter: not payable, as neither Bear (ready to attack) nor the
+        # Elf is tapped.
+        hand = ["Plains"] * 3 + ["Probe Aaa Bear", "Probe Three Bear", "Probe Fetch Elf", "Probe Convoke Four"]
+        library = ["Probe Huge"] * 30 + ["Probe Zero Thopter", "Forest", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Probe Convoke Four"])
+        self.assertEqual({turn: [name for name, _ in names] for turn, names in casts.items() if turn <= 4},
+                         {2: ["Probe Aaa Bear"], 3: ["Probe Three Bear"], 4: ["Probe Fetch Elf", "Probe Zero Thopter"]})
+
+    def test_convoke_never_taps_a_combo_lines_ready_piece(self):
+        # A combo line whose ready piece is Probe Ready Bear (the combo check
+        # counts it whether or not it is tapped, from the turn after it
+        # enters; on the turn it enters, as here, keeping it out is a floor).
+        # Three Plains, a Forest drawn T3. T4: the Bear ({1}{G}, castable
+        # now), then Probe Zero Thopter
+        # (drawn T4); Probe Convoke Four ({4}) has two Plains and the Thopter,
+        # the Bear not being tapped: not payable.
+        hand = ["Plains"] * 3 + ["Probe Ready Bear", "Probe Convoke Four", "Probe Huge", "Probe Huge"]
+        library = ["Probe Huge"] * 30 + ["Probe Zero Thopter", "Forest", "Probe Huge", "Probe Huge"]
+        line = {"title": "Probe line", "description": "A probe line.", "cards": ["Probe Ready Bear"],
+                "kind": "combo", "pieces": ["Probe Ready Bear"], "readyPieces": ["Probe Ready Bear"]}
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Probe Convoke Four"],
+                              deck_data={"decklist": [], "winConditions": [line]})
+        self.assertEqual([name for name, _ in casts.get(4, [])], ["Probe Ready Bear", "Probe Zero Thopter"])
+
+    def test_convoke_never_taps_the_hatch_commander(self):
+        # broodfire-hatchery's hatch engine (copied) with its commander, Atla
+        # Palani ({1}{R}{G}{W}; her {2}, {T} makes an Egg). Command Towers.
+        # T4, four towers: Atla, then Probe Convoke One ({1}, drawn T4): she
+        # entered this turn, so her engine cannot use her {T} yet and decision
+        # 3 would let convoke tap her; she is kept out on every turn all the
+        # same (tapUsed), a floor. Nothing pays the {1}, and it waits.
+        hand = ["Command Tower"] * 4 + ["Probe Huge"] * 3
+        library = ["Probe Huge"] * 30 + ["Probe Convoke One", "Probe Huge", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, library, "Atla Palani, Nest Tender", ["R", "G", "W"], ["Probe Convoke One"],
+                              deck_id="synthetic-step3-hatch",
+                              hatch_engine=exporter.COMMANDER_HATCH_ENGINE["broodfire-hatchery"])
+        self.assertEqual(casts.get(4), [("Atla Palani, Nest Tender", "{1}{W}{R}{G}")])
+
+    def test_convoke_taps_the_tokens_made_this_turn(self):
+        # A synthetic deck with tidal-legion's commander token engine (copied):
+        # Namor the Sub-Mariner makes a 1/1 blue Merfolk per blue symbol of a
+        # noncreature spell cast. Islands; Namor T3. T6, six Islands: Probe
+        # Blue Cantrip ({U}{U}, drawn T6) makes two Merfolk; Harmonized
+        # Crescendo ({4}{U}{U}) then taps them for {U}{U}: {4}, which the four
+        # Islands left pay.
+        hand = ["Island"] * 5 + ["Harmonized Crescendo", "Probe Dragon 3RR"]
+        library = ["Probe Dragon 3RR"] * 30 + ["Probe Blue Cantrip", "Probe Dragon 3RR", "Probe Dragon 3RR",
+                                                 "Probe Dragon 3RR", "Probe Dragon 3RR", "Island"]
+        engine = exporter.COMMANDER_TOKEN_ENGINE["tidal-legion"]
+        casts = self._opening(hand, library, "Namor the Sub-Mariner", ["U"], ["Harmonized Crescendo"],
+                              deck_id="synthetic-step3-tokens", extra={"convokeTokens": {"colour": "U"}},
+                              tokens_engine=engine)
+        self.assertEqual({turn: names for turn, names in casts.items() if turn in (3, 6)},
+                         {3: [("Namor the Sub-Mariner", "{1}{U}{U}")],
+                          6: [("Probe Blue Cantrip", "{U}{U}"), ("Harmonized Crescendo", "{4}")]})
+
+    def test_a_token_is_tapped_once_a_turn(self):
+        # The same token engine. Islands (four in the hand, one drawn T4);
+        # Namor T3; three Probe Convoke Four ({4}, no blue symbol: no token).
+        # T4, four Islands: one Four. T5, five Islands: Probe Blue Cantrip 4
+        # ({U}{U}{U}{U}, drawn T5) makes four Merfolk; the second Four taps
+        # them ({0}); the third is not payable (one Island, no untapped
+        # token). T6: another Cantrip 4 (drawn T6) makes four new Merfolk,
+        # and the third Four taps them: the count starts again each turn.
+        hand = ["Island"] * 4 + ["Probe Convoke Four"] * 3
+        library = ["Probe Dragon 3RR"] * 30 + ["Probe Blue Cantrip 4", "Probe Blue Cantrip 4", "Island",
+                                                 "Probe Dragon 3RR", "Probe Dragon 3RR", "Probe Dragon 3RR"]
+        engine = exporter.COMMANDER_TOKEN_ENGINE["tidal-legion"]
+        casts = self._opening(hand, library, "Namor the Sub-Mariner", ["U"], ["Probe Convoke Four"],
+                              deck_id="synthetic-step3-tokens", extra={"convokeTokens": {"colour": "U"}},
+                              tokens_engine=engine)
+        self.assertEqual({turn: names for turn, names in casts.items() if turn in (3, 4, 5, 6)},
+                         {3: [("Namor the Sub-Mariner", "{1}{U}{U}")], 4: [("Probe Convoke Four", "{4}")],
+                          5: [("Probe Blue Cantrip 4", "{U}{U}{U}{U}"), ("Probe Convoke Four", "{0}")],
+                          6: [("Probe Blue Cantrip 4", "{U}{U}{U}{U}"), ("Probe Convoke Four", "{0}")]})
+
+    def test_the_loop_takes_the_way_the_pool_pays(self):
+        # Islands. T3, three Islands, Probe Azorius Thopter ({0}, white and
+        # blue) drawn: it is cast, then Probe Convoke WU ({1}{W}{U}, drawn T2)
+        # taps it for its {W} (its first way, the {U}, leaves a {W} the
+        # Islands cannot pay): {1}{U}.
+        hand = ["Island"] * 4 + ["Probe Dragon 3RR"] * 3
+        library = ["Probe Dragon 3RR"] * 30 + ["Probe Azorius Thopter", "Probe Convoke WU", "Probe Dragon 3RR"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Probe Convoke WU"])
+        self.assertEqual(casts.get(3, [])[-1:], [("Probe Convoke WU", "{1}{U}")])
+
+
+class FleetReducerStep3CheckTests(unittest.TestCase):
+    """check_spell_cost_reducers on step 3's entry shapes."""
+
+    def test_each_malformed_step3_entry_stops_the_export_named(self):
+        nur, stat, bennie = "Sapling Nursery", "Inspiring Statuary", "Bennie Bracks, Zoologist"
+        cases = {
+            "affinity without a count": ({nur: {"amount": "affinity", "self": True}}, {}, nur, "count"),
+            "affinity with an unknown count": ({nur: {"amount": "affinity", "count": "Elves", "self": True}}, {}, nur,
+                                               "count"),
+            "affinity on nothing": ({nur: {"amount": "affinity", "count": "Forest"}}, {}, nur, "self"),
+            "convoke without self": ({bennie: {"amount": "convoke"}}, {}, bennie, "self"),
+            "convoke with a filter": ({bennie: {"amount": "convoke", "self": True, "spells": "creature"}}, {}, bennie,
+                                      "spells"),
+            "improvise without a filter": ({stat: {"amount": "improvise"}}, {}, stat, "filter"),
+            "improvise on itself": ({stat: {"amount": "improvise", "spells": "nonartifact", "self": True}}, {}, stat,
+                                    "self"),
+            "convoke tokens with no token engine": ({bennie: {"amount": "convoke", "self": True}},
+                                                    {"convokeTokens": {"colour": "U"}}, "convokeTokens",
+                                                    "token engine"),
+            "count on an entry that is not affinity": ({bennie: {"amount": "convoke", "self": True,
+                                                                  "count": "creatures"}}, {}, bennie, "count"),
+            "improvise with a creature type": ({stat: {"amount": "improvise", "spells": "nonartifact",
+                                                       "creatureType": "Dragon"}}, {}, stat, "creatureType"),
+        }
+        for label, (reducers, extra, named, wrong) in cases.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError) as raised:
+                    exporter.check_spell_cost_reducers(
+                        "synthetic-step3", {"reducers": reducers, "notModeled": (), **extra}, "Probe Dragon Commander")
+                self.assertIn("synthetic-step3", str(raised.exception))
+                self.assertIn(named, str(raised.exception))
+                self.assertIn(wrong, str(raised.exception))
+
+    def test_each_malformed_convoke_tokens_stops_the_export_named(self):
+        # convokeTokens needs the commander's token engine and a convoke
+        # entry, and is refused beside a TOKEN_MAKER_ENGINE, whose commander
+        # draw counts the same tokens as untapped (owner decision 6's
+        # exception, stampede-acres).
+        crescendo = {"Harmonized Crescendo": STEP3["Harmonized Crescendo"]}
+        engine = {"synthetic-step3": exporter.COMMANDER_TOKEN_ENGINE["tidal-legion"]}
+        makers = {"synthetic-step3": exporter.TOKEN_MAKER_ENGINE["stampede-acres"]}
+        cases = {
+            "not a mapping": (crescendo, ["U"], engine, {}, "{'colour'"),
+            "an unknown colour": (crescendo, {"colour": "X"}, engine, {}, "{'colour'"),
+            "another key": (crescendo, {"colour": "U", "power": 1}, engine, {}, "{'colour'"),
+            "no convoke entry": ({"Inspiring Statuary": STEP3["Inspiring Statuary"]}, {"colour": "U"}, engine, {},
+                                 "no convoke entry"),
+            "a token maker engine": (crescendo, {"colour": "U"}, engine, makers, "TOKEN_MAKER_ENGINE"),
+        }
+        for label, (reducers, tokens, commander_engine, maker_engine, wrong) in cases.items():
+            with self.subTest(label):
+                with patch.dict(exporter.COMMANDER_TOKEN_ENGINE, commander_engine), \
+                        patch.dict(exporter.TOKEN_MAKER_ENGINE, maker_engine), \
+                        self.assertRaises(ValueError) as raised:
+                    exporter.check_spell_cost_reducers(
+                        "synthetic-step3", {"reducers": reducers, "notModeled": (), "convokeTokens": tokens},
+                        "Namor the Sub-Mariner")
+                self.assertIn("synthetic-step3: SPELL_COST_REDUCERS convokeTokens", str(raised.exception))
+                self.assertIn(wrong, str(raised.exception))
+
+    def test_convoke_tokens_on_a_deck_with_a_token_engine_pass(self):
+        with patch.dict(exporter.COMMANDER_TOKEN_ENGINE,
+                        {"synthetic-step3": exporter.COMMANDER_TOKEN_ENGINE["tidal-legion"]}):
+            exporter.check_spell_cost_reducers(
+                "synthetic-step3", {"reducers": {"Harmonized Crescendo": STEP3["Harmonized Crescendo"]},
+                                    "notModeled": (), "convokeTokens": {"colour": "U"}}, "Namor the Sub-Mariner")
+
+    def test_every_deck_has_an_entry(self):
+        root = Path(__file__).resolve().parent.parent
+        decks = sorted(path.name for path in (root / "data" / "commanders").iterdir() if (path / "deck.json").exists())
+        self.assertEqual(sorted(exporter.SPELL_COST_REDUCERS), decks)
+
+
+class FleetReducerStep3GuardTests(unittest.TestCase):
+    """The table guard reads step 3's wordings: affinity, convoke, improvise
+    (a card that grants it too), delve, and waterbend (Spirit Water Revival:
+    tapped artifacts and creatures help pay its optional cost)."""
+
+    def test_each_step3_wording_is_read(self):
+        names = ["Sapling Nursery", "Inspiring Statuary", "Bennie Bracks, Zoologist", "Afterlife from the Loam",
+                 "Witherbloom, the Balancer", "Spirit Water Revival"]
+        deck = {"commander": "Vivi Ornitier", "decklist": [{"name": name} for name in names]
+                + [{"name": "Island", "quantity": 94}]}
+        metadata = {**REDUCER_METADATA, **{name: FLEET_METADATA[name] for name in names}}
+        guard = SpellCostReducerTableGuardTests
+        self.assertEqual(guard.problems(deck, metadata, {"reducers": {}, "notModeled": ()}, "synthetic-step3"),
+                         (sorted(names), [], [], [], []))
+
+
+class FleetReducerStep3MethodologyTests(unittest.TestCase):
+    """The reducers' sentence for step 3's entries."""
+
+    def test_the_sentence_names_each_step3_rule(self):
+        config = {"reducers": dict(STEP3), "notModeled": ()}
+        text = exporter.spell_cost_reducer_methodology(dict(config, allCreatureTypes=("Maskwood Nexus",)))
+        with_tokens = exporter.spell_cost_reducer_methodology(dict(config, convokeTokens={"colour": "U"}),
+                                                              token_power=1)
+        engine_only = exporter.spell_cost_reducer_methodology(config, token_power=1)
+        expected = (
+            "Sapling Nursery (on itself, 1 less per Forest among the lands)",
+            "Thrumming Hivepool (on itself, 1 less per Sliver on the battlefield: a changeling is one, and so is "
+            "every creature while Maskwood Nexus is out; creature tokens are not counted)",
+            "Witherbloom, the Balancer (on itself, and, while it is on the battlefield, on each instant and sorcery "
+            "spell, 1 less per creature on the battlefield; creature tokens are not counted)",
+            "Inspiring Statuary (on each nonartifact spell: each untapped artifact that has no mana of its own and "
+            "could not attack this turn pays {1}, tapped for that spell)",
+            "Bennie Bracks, Zoologist (convoke: each untapped creature that could not attack this turn and whose mana "
+            "is not in the pool pays {1} or one mana of its colour, tapped for that spell; creature cards only: the "
+            "goldfish records no tokens in this deck, a floor)",
+            # Decision 3 as the code reads it: the combat test, which does not
+            # read printed haste.
+            "Convoke and improvise (owner decisions 3 and 6) are read when the goldfish pays for the spell, before "
+            "combat: a creature that could not attack is one the simulator's combat test leaves out at that point "
+            "(it entered this turn and no haste source the simulator models gives it haste; printed haste is read "
+            "only where the deck's haste table lists the card), the commander included; a permanent whose {T} the goldfish uses for something else (a token "
+            "maker, an outlet, a land fetch, the hatch commander's Egg, a combo-line member) is never tapped.",
+            # The cost allocation (accepted 2026-12-02), in words.
+            "What they tap is not mana: the goldfish first takes off the spell's cost what the tapped permanents "
+            "pay (each {1}, or with convoke one mana of the creature's colour; where a creature of two colours "
+            "could pay either, the first choice the pool can complete), then the pool pays the rest, so the mana "
+            "held back for combo lines and paid activations is checked against the pool alone; it is never in the "
+            "available-mana figure, and the permanent stays tapped for the rest of the turn.",
+        )
+        self.assertEqual(([fragment for fragment in expected if fragment not in text],
+                          "pays {1} or one mana of its colour, tapped for that spell; the tokens made this turn too, "
+                          "each a {U} creature)" in with_tokens,
+                          "tapped for that spell; creature cards only: the deck's token engine taps its tokens, a "
+                          "floor)" in engine_only),
+                         ([], True, True))
+
+    def test_halo_fountain_reads_a_creature_tapped_for_convoke(self):
+        # The fleet's mana paragraph: Halo Fountain's "Untap a tapped creature
+        # you control" finds a creature tapped for convoke too.
+        self.assertIn("Halo Fountain's token needs a tapped creature to untap (one that attacked, was tapped for "
+                      "mana or was tapped for convoke, not one only waiting out the turn it entered)",
+                      " ".join(exporter.GOLDFISH_MANA_METHODOLOGY.split()))
+
+    def test_a_grant_alone_and_the_convoke_improvise_floor(self):
+        # An affinity granted to instants and sorceries only (no "self"), in
+        # the words of Witherbloom's grant; a deck crediting both convoke and
+        # improvise states the floor, one crediting one of them does not.
+        grant = {"reducers": {"Probe Grant": {"amount": "affinity", "count": "creatures", "spells": "instantSorcery"}},
+                 "notModeled": ()}
+        both = {"reducers": {name: STEP3[name] for name in ("Bennie Bracks, Zoologist", "Inspiring Statuary")},
+                "notModeled": ()}
+        floor = ("A spell with convoke cast while an improvise card is out taps creatures only, never also "
+                 "artifacts (a floor).")
+        self.assertEqual(("Probe Grant (while it is on the battlefield, on each instant and sorcery spell, 1 less per "
+                          "creature on the battlefield; creature tokens are not counted)"
+                          in exporter.spell_cost_reducer_methodology(grant),
+                          floor in exporter.spell_cost_reducer_methodology(both),
+                          floor in exporter.spell_cost_reducer_methodology(
+                              {"reducers": {"Inspiring Statuary": STEP3["Inspiring Statuary"]}, "notModeled": ()})),
+                         (True, True, False))
+
+    def test_a_deck_with_nothing_to_credit_says_so(self):
+        nothing = exporter.spell_cost_reducer_methodology({"reducers": {}, "notModeled": ()})
+        listed = exporter.spell_cost_reducer_methodology(
+            {"reducers": {}, "notModeled": (("never cast: held back as interaction", ("Blasphemous Act",)),)})
+        self.assertEqual(
+            (nothing, listed),
+            (" Spell cost reductions (owner decisions of 2026-12-01 and 2026-12-02): no card in this deck changes "
+             "what a spell costs.",
+             " Spell cost reductions (owner decisions of 2026-12-01 and 2026-12-02): no card in this deck is "
+             "credited. Not modeled: Blasphemous Act (never cast: held back as interaction)."))
