@@ -3952,6 +3952,9 @@ class TokenMakerGoldfishTests(unittest.TestCase):
                        excluded=(), notCredited=(), notModeled=())
         with patch.dict(exporter.TOKEN_MAKER_ENGINE, {self.DECK_ID: emptied}):
             methodology = self._methodology(self.DECK_ID)
+        # The token paragraph alone: the deck's spell cost reducer paragraph
+        # (SPELL_COST_REDUCERS, fleet step 2) follows it.
+        methodology = methodology.split(" Spell cost reductions modeled")[0]
         self.assertEqual(methodology[methodology.find(" Token makers modeled"):], (
             " Token makers modeled (owner-approved 2026-11-18): this deck's token "
             "makers feed the DEC-404 token ledger, one creation event per "
@@ -4085,15 +4088,24 @@ LIFE_GAIN_PROBES = {
 }
 
 
-def life_gain_context(names, commander="Kwia Vigorbloom", deck_id="perpetual-bloom", deck_data=None):
+def life_gain_context(names, commander="Kwia Vigorbloom", deck_id="perpetual-bloom", deck_data=None,
+                      keep_reducers=False):
     """A goldfish context for ``names`` under ``deck_id`` (perpetual-bloom's
     shipped LIFE_GAIN_ENGINE entry by default), commander colours G and W,
     ``deck_data`` (by default none: no combo lines, so no holds). Card data:
     LIFE_GAIN_PROBES, then CARDS, then the fleet's card data."""
     metadata = {name: LIFE_GAIN_PROBES.get(name) or CARDS.get(name) or FLEET_METADATA[name]
                 for name in set(names) | {commander}}
-    return exporter.build_goldfish_context(list(names), deck_data or {"decklist": []}, metadata, commander,
-                                           ["G", "W"], deck_id)
+    # The Great Henge's own cost reduction (SPELL_COST_REDUCERS, fleet step
+    # 2) is left out unless ``keep_reducers``: these cases were worked with
+    # the Henge at its printed cost; its reduction has its own tests
+    # (FleetReducerStep2RuleTests, FleetReducerStep2CastTests) and one case
+    # here keeps it (test_the_great_henge_at_its_reduced_cost_and_its_tap).
+    entry = exporter.SPELL_COST_REDUCERS.get(deck_id)
+    with patch.dict(exporter.SPELL_COST_REDUCERS,
+                    {deck_id: dict(entry, reducers={})} if entry and not keep_reducers else {}):
+        return exporter.build_goldfish_context(list(names), deck_data or {"decklist": []}, metadata, commander,
+                                               ["G", "W"], deck_id)
 
 
 class LifeGainEventHelperTests(unittest.TestCase):
@@ -4279,13 +4291,14 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
     TOWER = "Command Tower"
 
     def _deal(self, opening, library, commander="Kwia Vigorbloom", deck_data=None, deck_id=DECK_ID,
-              assembly=False):
+              assembly=False, keep_reducers=False):
         """by_turn of one game (with ``assembly``, also the turn each
         KEY_COMBOS line of the deck was assembled, None if never):
         ``opening`` is the seven the mulligan keeps (asserted kept by the keep
         rule), ``library``'s last card the first draw."""
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
-        context = life_gain_context(decklist, commander=commander, deck_id=deck_id, deck_data=deck_data)
+        context = life_gain_context(decklist, commander=commander, deck_id=deck_id, deck_data=deck_data,
+                                    keep_reducers=keep_reducers)
         self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
         with patch.object(exporter.random, "shuffle", shuffle):
             by_turn, assembly_turn = exporter.simulate_goldfish_game(decklist, context, 6)
@@ -4390,8 +4403,9 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
     def test_the_great_henge_gains_once_per_tap(self):
         # The Ur-Dragon. Kept seven: Tigra, Feline Fury ({1}{G}, combat 2 + 1
         # for Trample; "Whenever you gain life, put a +1/+1 counter on
-        # Tigra."), The Great Henge ({7}{G}{G}, its cost reduction not
-        # modelled; "{T}: Add {G}{G}. You gain 2 life.") and five Forests;
+        # Tigra."), The Great Henge ({7}{G}{G}, at its printed cost here:
+        # life_gain_context leaves its reduction out; "{T}: Add {G}{G}. You
+        # gain 2 life.") and five Forests;
         # draws: Forests on turns 1-4, Probe Eight ({8}) on turn 5, Forests on
         # turns 6 and 7, a Probe G Bear ({G}, combat 1) on turns 8 and 9,
         # Forests after. Tigra on turn 2, attacking for 3 from turn 3. Turn 8:
@@ -4407,6 +4421,26 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
         by_turn = self._deal(["Tigra, Feline Fury", "The Great Henge"] + ["Forest"] * 5, library,
                              commander="The Ur-Dragon")
         self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 15, 18, 30, 44])
+
+    def test_the_great_henge_at_its_reduced_cost_and_its_tap(self):
+        # perpetual-bloom as shipped: the Henge's reduction (SPELL_COST_REDUCERS)
+        # and the life-gain engine together. The Ur-Dragon (never cast). Kept
+        # seven: Tigra, Feline Fury ({1}{G}, printed power 2, combat 3), The
+        # Great Henge and five Forests; draws: Probe Twelve Combo ({12}, never
+        # payable) on turns 1, 2, 5 and 6, Forests on turns 3 and 4, a Probe G
+        # Bear ({G}) on turn 7, Probe Twelve Combos after: seven Forests from
+        # turn 7. Tigra on turn 2. The Henge costs {7}{G}{G} less Tigra's 2:
+        # {5}{G}{G}, paid on turn 7 with the seven Forests (at its printed cost
+        # it is never payable here). Its {G}{G} comes in that turn and pays the
+        # Bear: one gain, a counter on Tigra (4). Damage: Tigra 3 a turn on
+        # turns 3-6 (12); turn 7 Tigra 4 (16); turns 8-10 Tigra 4 and the Bear
+        # 1 (21, 26, 31); nothing is cast on turns 8-10, so no other tap gains.
+        library = self._draws("Probe Twelve Combo", "Probe Twelve Combo", "Forest", "Forest",
+                              "Probe Twelve Combo", "Probe Twelve Combo", "Probe G Bear",
+                              filler="Probe Twelve Combo")
+        by_turn = self._deal(["Tigra, Feline Fury", "The Great Henge"] + ["Forest"] * 5, library,
+                             commander="The Ur-Dragon", keep_reducers=True)
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 0, 3, 6, 9, 12, 16, 21, 26, 31])
 
     def test_the_combo_checks_reading_of_the_great_henge_gains_nothing(self):
         # A combo line of one piece, Probe Twelve Combo ({12}, an instant kept
@@ -15670,12 +15704,14 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
     "costs", one or more mana symbols in braces (a number, X or a colour)
     and "less" ("The first noncreature spell you cast each turn costs {1}
     less"; "Creature spells of the chosen type cost {2} less"; "cost
-    {W}{U}{B}{R}{G} less"; "This spell costs {3} less"), or Maskwood Nexus's
+    {W}{U}{B}{R}{G} less"; "This spell costs {3} less"), Maskwood Nexus's
     wording ("are every creature type", then, on the same line, "creature
-    spells"), must be credited by the deck's entry (a reducer, or a card under
-    allCreatureTypes) or listed under notModeled with a reason. Not read:
-    convoke, improvise and delve without such words, free and alternative
-    casts, ability costs. Also reported: a credited (allCreatureTypes too) or
+    spells") or Darksteel Monolith's ("Once each turn, you may pay {0}
+    rather than pay the mana cost for"), must be credited by the deck's
+    entry (a reducer, or a card under allCreatureTypes) or listed under
+    notModeled with a reason. Not read: convoke, improvise and delve without
+    such words, the other free and alternative casts ("without paying", a
+    "rather than pay" of a card's own cost), ability costs. Also reported: a credited (allCreatureTypes too) or
     listed card not in the deck, a card both credited and listed, a blank
     reason, and a card listed under a reason that starts "never cast" which
     the goldfish casts (goldfish_never_casts, through the deck's goldfish
@@ -15684,6 +15720,9 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
 
     TEXT = re.compile(r"\bspells?\b[^.\n]*\bcosts? (?:\{(?:\d+|X|[WUBRG])\})+ less", re.IGNORECASE)
     EVERY_TYPE = re.compile(r"\bare every creature type\b[^\n]*\bcreature spells\b", re.IGNORECASE)
+    # Darksteel Monolith (fleet step 2): a {0} cast in place of the mana cost.
+    FREE_ONCE = re.compile(r"\bonce each turn, you may pay \{0\} rather than pay the mana cost for\b",
+                           re.IGNORECASE)
 
     @classmethod
     def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str) -> tuple:
@@ -15694,7 +15733,8 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
         listed = {name for _, names in config["notModeled"] for name in names}
         matched = {name for name in in_deck
                    if cls.TEXT.search(metadata[name].get("oracle_text", ""))
-                   or cls.EVERY_TYPE.search(metadata[name].get("oracle_text", ""))}
+                   or cls.EVERY_TYPE.search(metadata[name].get("oracle_text", ""))
+                   or cls.FREE_ONCE.search(metadata[name].get("oracle_text", ""))}
         never = {name for reason, names in config["notModeled"] if reason.startswith("never cast")
                  for name in names} & in_deck
         cast = []
@@ -15795,12 +15835,36 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
     chosen types the plan's (Herald's Horn Dwarf, Urza's Incubator Eldrazi,
     Cloud Key artifact, Morophon Dragon); Maskwood Nexus ("creature spells
     you control" are every creature type); the cards the later steps build,
-    and those never cast or not readable, listed."""
+    and those never cast or not readable, listed. Fleet step 2 (2026-12-02):
+    the STEP2 literals below (comments quoting each card) in
+    titan-convergence (Metalwork Colossus, Darksteel Monolith), verdant-tide
+    (Radagast of Rhosgobel, The Great Henge), exponential-growth (Zimone,
+    Infinite Analyst, The Great Henge), broodfire-hatchery, perpetual-bloom
+    and stampede-acres (The Great Henge); each new entry lists its step 3
+    cards, its never-cast cards and, in broodfire-hatchery, Maskwood Nexus,
+    which has no creature-type reducer there to extend."""
 
     def test_the_values_are_the_cards(self):
-        step2 = "not yet modeled: a cost read off the board or the turn (fleet plan, step 2)"
         held = "never cast: held back as interaction"
+        henge = {"The Great Henge": STEP2["The Great Henge"]}
         expected = {
+            "broodfire-hatchery": {
+                "reducers": henge,
+                "notModeled": (("its creatures and creature spells are every creature type, and no reducer "
+                                "in this deck reads a creature type", ("Maskwood Nexus",)),)},
+            "exponential-growth": {
+                "reducers": {"Zimone, Infinite Analyst": STEP2["Zimone, Infinite Analyst"], **henge},
+                "notModeled": ()},
+            "perpetual-bloom": {"reducers": henge, "notModeled": ((held, ("Clever Concealment",)),)},
+            "stampede-acres": {
+                "reducers": henge,
+                "notModeled": (("not yet modeled: convoke (fleet plan, step 3)",
+                                ("Bennie Bracks, Zoologist", "March of the Multitudes")),
+                               (held, ("Clever Concealment", "Hour of Reckoning")))},
+            "verdant-tide": {
+                "reducers": {"Radagast of Rhosgobel": STEP2["Radagast of Rhosgobel"], **henge},
+                "notModeled": (("not yet modeled: affinity (fleet plan, step 3)", ("Sapling Nursery",)),
+                               ("not yet modeled: convoke (fleet plan, step 3)", ("Selfless Safewright",)))},
             "anvil-chorus": {
                 "reducers": {name: STEP1[name] for name in ("Pearl Medallion", "Herald's Horn")},
                 "allCreatureTypes": ("Maskwood Nexus",),
@@ -15830,10 +15894,11 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
                                 ("Harmonized Crescendo", "Transcendent Message")),
                                (held, ("Brush Off",)))},
             "titan-convergence": {
-                "reducers": {name: STEP1[name] for name in ("Foundry Inspector", "Ugin, the Ineffable", "Eye of Ugin",
-                                                            "It That Heralds the End", "Urza's Incubator")},
-                "notModeled": ((step2, ("Metalwork Colossus", "Darksteel Monolith")),
-                               (held, ("Not of This World",)),
+                "reducers": {**{name: STEP1[name] for name in ("Foundry Inspector", "Ugin, the Ineffable",
+                                                               "Eye of Ugin", "It That Heralds the End",
+                                                               "Urza's Incubator")},
+                             **{name: STEP2[name] for name in ("Metalwork Colossus", "Darksteel Monolith")}},
+                "notModeled": ((held, ("Not of This World",)),
                                ("never cast: kept in the hand for the combo check", ("Conduit of Ruin",)),
                                ("its reduction counts the card types in the graveyard, which the goldfish does not "
                                 "track", ("Emrakul, the Promised End",)))},
@@ -16487,6 +16552,18 @@ class FleetReducerStep1MethodologyTests(unittest.TestCase):
         )
         self.assertEqual([fragment for fragment in expected if fragment not in text], [])
 
+    def test_the_not_modeled_sentence_joins_names_as_the_credited_list(self):
+        # Two cards as "A and B" (a comma in a name stays readable); three
+        # with a comma in a name one by one, joined by semicolons.
+        two = {"reducers": {}, "notModeled": (("a reason", ("Bennie Bracks, Zoologist", "March of the Multitudes")),)}
+        three = {"reducers": {}, "notModeled": (("a reason", ("Probe B", "Longshot, Rebel Bowman", "Probe A")),)}
+        self.assertEqual(
+            ("Not modeled: Bennie Bracks, Zoologist and March of the Multitudes (a reason)."
+             in exporter.spell_cost_reducer_methodology(two),
+             "Not modeled: Longshot, Rebel Bowman; Probe A; Probe B (a reason)."
+             in exporter.spell_cost_reducer_methodology(three)),
+            (True, True))
+
     def test_the_cast_order_sentence_joins_names_as_the_credited_list(self):
         # One card alone (in the singular); three as "A, B and C"; three
         # with a comma in a name one by one, joined by semicolons (as the
@@ -16516,3 +16593,623 @@ class FleetReducerStep1MethodologyTests(unittest.TestCase):
              "Credited: Longshot, Rebel Bowman (1 less on a noncreature spell); Probe A (1 less on a noncreature "
              "spell); Probe B (1 less on a noncreature spell)." in exporter.spell_cost_reducer_methodology(comma)),
             (True, True))
+
+
+# Fleet spell cost reducers, step 2 (owner decisions of 2026-12-01 and
+# 2026-12-02): a cost read off the board or the turn. Real cards from
+# data/card-metadata.json; the Probe cards are made up, each with the one
+# property a case needs. Boards are built the way the game loop builds them:
+# lands through put_land_onto_battlefield, permanents through
+# resolve_cast_effects (an X creature through x_cast_profile).
+STEP2_REAL = ("Radagast of Rhosgobel", "Zimone, Infinite Analyst", "Metalwork Colossus", "The Great Henge",
+              "Darksteel Monolith")
+STEP2_PROBES = {
+    "Probe Green 3 A": {"type_line": "Creature — Elf", "mana_cost": "{2}{G}", "cmc": 3.0, "oracle_text": "",
+                        "colors": ["G"], "power": "3"},
+    "Probe Green 3 B": {"type_line": "Creature — Elf", "mana_cost": "{2}{G}", "cmc": 3.0, "oracle_text": "",
+                        "colors": ["G"], "power": "3"},
+    "Probe Green Giant": {"type_line": "Creature — Giant", "mana_cost": "{3}{G}", "cmc": 4.0, "oracle_text": "",
+                          "colors": ["G"], "power": "5"},
+    "Probe X Hydra": {"type_line": "Creature — Hydra", "mana_cost": "{X}{G}", "cmc": 1.0,
+                      "oracle_text": "This creature enters with X +1/+1 counters on it.", "colors": ["G"],
+                      "power": "0"},
+    "Probe X Hydra B": {"type_line": "Creature — Hydra", "mana_cost": "{X}{G}", "cmc": 1.0,
+                        "oracle_text": "This creature enters with X +1/+1 counters on it.", "colors": ["G"],
+                        "power": "0"},
+    "Probe X Artifact": {"type_line": "Artifact", "mana_cost": "{X}{2}", "cmc": 2.0, "oracle_text": "",
+                         "colors": []},
+    "Probe Colourless 9": {"type_line": "Artifact", "mana_cost": "{9}", "cmc": 9.0, "oracle_text": "",
+                           "colors": []},
+    "Probe Colourless 12": {"type_line": "Artifact", "mana_cost": "{12}", "cmc": 12.0, "oracle_text": "",
+                            "colors": []},
+    "Probe Green Commander": {"type_line": "Legendary Creature — Elf", "mana_cost": "{3}{G}{G}", "cmc": 5.0,
+                              "oracle_text": "", "colors": ["G"], "power": "4"},
+    # Four white pips on a permanent, for devotion to white.
+    "Probe WWWW Enchantment": {"type_line": "Enchantment", "mana_cost": "{W}{W}{W}{W}", "cmc": 4.0,
+                               "oracle_text": "", "colors": ["W"]},
+    "Probe Colourless Commander": {"type_line": "Legendary Artifact Creature — Golem", "mana_cost": "{9}",
+                                   "cmc": 9.0, "oracle_text": "", "colors": [], "power": "6"},
+    # An artifact front with a land back (a modal DFC): played as its land
+    # face, it is a land.
+    "Probe Artifact // Probe Land Face": {"type_line": "Artifact // Land", "mana_cost": "{4}", "cmc": 4.0,
+                                          "oracle_text": "", "colors": [], "layout": "modal_dfc",
+                                          "back_face": {"type_line": "Land", "oracle_text": "{T}: Add {C}."}},
+}
+STEP2_METADATA = {**FLEET_REDUCER_METADATA, **{name: FLEET_METADATA[name] for name in STEP2_REAL},
+                  **STEP2_PROBES, "Probe Huge": REDUCER_METADATA["Probe Huge"],
+                  **{name: FLEET_METADATA[name] for name in (
+                      "Staff of the Storyteller", "Witch Enchanter // Witch-Blessed Meadow", "Dryad Arbor",
+                      "Heliod, Sun-Crowned")}}
+# Each entry written from its card's text.
+STEP2 = {
+    # "The first creature spell you cast each turn costs {2} less to cast and
+    # can be cast as though it had flash."
+    "Radagast of Rhosgobel": {"amount": 2, "spells": "creature", "firstEachTurn": True},
+    # "The first spell you cast with {X} in its mana cost each turn costs {1}
+    # less to cast for each +1/+1 counter on Zimone. / Whenever you cast your
+    # first spell with {X} in its mana cost each turn, put two +1/+1 counters
+    # on Zimone."
+    "Zimone, Infinite Analyst": {"amount": "perCounter", "spells": "x", "firstEachTurn": True,
+                                 "countersOnFirst": 2},
+    # "This spell costs {X} less to cast, where X is the total mana value of
+    # noncreature artifacts you control."
+    "Metalwork Colossus": {"amount": "noncreatureArtifactMV", "self": True},
+    # "This spell costs {X} less to cast, where X is the greatest power among
+    # creatures you control."
+    "The Great Henge": {"amount": "greatestPower", "self": True},
+    # "Once each turn, you may pay {0} rather than pay the mana cost for a
+    # colorless spell you cast from your hand."
+    "Darksteel Monolith": {"amount": "free", "spells": "colourless", "onceEachTurn": True},
+}
+
+
+def step2_context(names, reducers, commander="Probe Dragon Commander", colours=("G",), deck_id="synthetic-step2"):
+    config = {"reducers": {name: STEP2[name] for name in reducers}, "notModeled": ()}
+    decklist = list(names) + ["Forest"] * (99 - len(names))
+    with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}):
+        context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA, commander,
+                                                  list(colours), deck_id)
+    return context, config
+
+
+def step2_board(context, names, lands=(), x_paid=None, colours=("G",)):
+    """The permanents the game loop records for these cards: lands played
+    (put_land_onto_battlefield), the rest resolved as cast
+    (resolve_cast_effects; an X creature at its X through x_cast_profile)."""
+    profiles = context["profiles"]
+    permanents, battlefield_lands = [], []
+    for land in lands:
+        exporter.put_land_onto_battlefield(land, 1, False, permanents, battlefield_lands, profiles, list(colours))
+    for name in names:
+        profile = profiles[name]
+        if x_paid and name in x_paid:
+            profile = exporter.x_cast_profile(profile, x_paid[name], 0)
+        exporter.resolve_cast_effects(name, profile, 1, mana(), [], [], permanents, battlefield_lands, profiles,
+                                      list(colours))
+    return permanents
+
+
+def step2_state(marks=(), counters=None, token_power=0):
+    return {"castThisTurn": set(marks), "counters": dict(counters or {}), "tokenPower": token_power}
+
+
+class FleetReducerStep2RuleTests(unittest.TestCase):
+    """Step 2's reductions, each case worked by hand from the card's text."""
+
+    ALL = tuple(STEP2_PROBES) + STEP2_REAL + ("Sol Ring", "Probe Artifact 3", "Probe Golem 4", "Probe Colourless 5",
+                                             "Witch Enchanter // Witch-Blessed Meadow", "Dryad Arbor",
+                                             "Heliod, Sun-Crowned")
+
+    def paid(self, spell, reducers, board=(), state=None, x=None, x_paid=None, commander="Probe Dragon Commander",
+             lands=()):
+        context, config = step2_context(self.ALL, reducers, commander)
+        profile = context["profiles"][spell]
+        permanents = step2_board(context, board, lands=lands, x_paid=x_paid)
+        reduction = exporter.spell_cost_reduction(config, profile, permanents, commander_name=commander,
+                                                  profiles=context["profiles"], state=state or step2_state())
+        cost = profile["manaCost"] if x is None else exporter.x_spell_cost(profile["manaCost"], x)
+        return cost_text(exporter.reduced_cost(cost, reduction))
+
+    def test_radagast_takes_two_off_the_first_creature_spell_each_turn(self):
+        rad = ["Radagast of Rhosgobel"]
+        cases = {
+            "the first creature spell {2}{G}": (("Probe Green 3 A", rad, rad), "{G}"),
+            "a creature spell after the first": (("Probe Green 3 A", rad, rad, step2_state({"creature"})),
+                                                 "{2}{G}"),
+            "a noncreature spell": (("Probe Artifact 3", rad, rad), "{3}"),
+            "Radagast not on the battlefield": (("Probe Green 3 A", rad, ()), "{2}{G}"),
+            # Two copies: each takes {2} off the first creature spell.
+            "two copies on {3}{G}": (("Probe Green Giant", rad, rad * 2), "{G}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+    def test_zimone_takes_one_per_counter_off_the_first_x_spell_each_turn(self):
+        zim = ["Zimone, Infinite Analyst"]
+        cases = {
+            # Probe X Hydra at X = 3: {3}{G}, less 2 (two counters): {1}{G}.
+            "two counters, X = 3": ((("Probe X Hydra", zim, zim, step2_state(counters={zim[0]: 2}))), 3, "{1}{G}"),
+            "no counters yet": ((("Probe X Hydra", zim, zim, step2_state())), 3, "{3}{G}"),
+            "an X spell after the first": ((("Probe X Hydra", zim, zim,
+                                             step2_state({"x"}, counters={zim[0]: 2}))), 3, "{3}{G}"),
+            # In the command zone her abilities do nothing.
+            "Zimone not on the battlefield": ((("Probe X Hydra", zim, (), step2_state(counters={zim[0]: 2}))), 3,
+                                              "{3}{G}"),
+            "a spell without {X}": ((("Probe Green 3 A", zim, zim, step2_state(counters={zim[0]: 2}))), None,
+                                    "{2}{G}"),
+        }
+        for label, (args, x, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args, x=x, commander=zim[0]), expected)
+
+    def test_metalwork_colossus_reads_the_noncreature_artifacts(self):
+        mwc = ["Metalwork Colossus"]
+        cases = {
+            # Sol Ring 1 + Probe Artifact 3 = 4; Probe Golem 4 is an artifact
+            # creature: {11} less 4.
+            "Sol Ring and a {3} artifact": (("Metalwork Colossus", mwc, ["Sol Ring", "Probe Artifact 3",
+                                                                         "Probe Golem 4"]), "{7}"),
+            # Darksteel Monolith (8) too: 12, never below zero.
+            "with Darksteel Monolith": (("Metalwork Colossus", mwc, ["Sol Ring", "Probe Artifact 3",
+                                                                     "Darksteel Monolith"]), "{0}"),
+            "no artifact": (("Metalwork Colossus", mwc, ()), "{11}"),
+            # Its reduction is its own: another colourless spell pays in full.
+            "another spell": (("Probe Colourless 5", mwc, ["Sol Ring", "Probe Artifact 3"]), "{5}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+    def test_the_great_henge_reads_the_greatest_power(self):
+        tgh = ["The Great Henge"]
+        cases = {
+            # Probe Green 3 A (3) and Probe Green Giant (5): {7}{G}{G} less 5.
+            "the greatest printed power": (("The Great Henge", tgh, ["Probe Green 3 A", "Probe Green Giant"]),
+                                           "{2}{G}{G}"),
+            # Probe X Hydra cast at X = 6: printed power 0 plus 6.
+            "an X creature at its X": (("The Great Henge", tgh, ["Probe X Hydra", "Probe Green 3 A"], None, None,
+                                        {"Probe X Hydra": 6}), "{1}{G}{G}"),
+            # A token power the deck's token engine records (7 here) beside
+            # the Giant's 5: the greater.
+            "a token power": (("The Great Henge", tgh, ["Probe Green Giant"], step2_state(token_power=7)),
+                              "{G}{G}"),
+            # The commander on the battlefield counts (Probe Green Commander, 4).
+            "the commander": (("The Great Henge", tgh, ["Probe Green Commander"]), "{3}{G}{G}"),
+            "no creature": (("The Great Henge", tgh, ["Probe Artifact 3"]), "{7}{G}{G}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+    def test_a_card_played_as_its_land_face_is_a_land(self):
+        # Played through the land path (put_land_onto_battlefield), a modal
+        # card with a land back is its land face: Witch Enchanter // Witch-
+        # Blessed Meadow (a 2-power creature front) gives The Great Henge no
+        # power, and Probe Artifact // Probe Land Face (a {4} artifact front)
+        # no mana value to Metalwork Colossus. Dryad Arbor, a land creature
+        # (power 1), is a creature on the battlefield.
+        cases = {
+            "the Henge, a creature-front modal land": (("The Great Henge", ["The Great Henge"], (), None, None, None,
+                                                       "Probe Dragon Commander",
+                                                       ["Witch Enchanter // Witch-Blessed Meadow"]), "{7}{G}{G}"),
+            "the Henge, Dryad Arbor": (("The Great Henge", ["The Great Henge"], (), None, None, None,
+                                        "Probe Dragon Commander", ["Dryad Arbor"]), "{6}{G}{G}"),
+            "the Colossus, an artifact-front modal land": (
+                ("Metalwork Colossus", ["Metalwork Colossus"], (), None, None, None, "Probe Dragon Commander",
+                 ["Probe Artifact // Probe Land Face"]), "{11}"),
+        }
+        for label, (args, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(self.paid(*args), expected)
+
+    def test_a_god_is_a_creature_only_at_its_devotion(self):
+        # Heliod, Sun-Crowned (power 5; "As long as your devotion to white is
+        # less than five, Heliod isn't a creature."), resolved as cast: alone
+        # its devotion to white is 1 (its own {W}), so it gives The Great
+        # Henge no power: {7}{G}{G}. With Probe WWWW Enchantment it is 5: a
+        # 5-power creature, {2}{G}{G}.
+        heliod, tgh = "Heliod, Sun-Crowned", ["The Great Henge"]
+        self.assertEqual([self.paid("The Great Henge", tgh, board) for board in (
+            [heliod], [heliod, "Probe WWWW Enchantment"])], ["{7}{G}{G}", "{2}{G}{G}"])
+
+    def test_darksteel_monolith_takes_nothing_off(self):
+        # Its {0} is a free cast the loop chooses, not a reduction.
+        self.assertEqual(self.paid("Probe Colourless 5", ["Darksteel Monolith"], ["Darksteel Monolith"]), "{5}")
+
+    def test_the_marks_and_counters_are_set_by_the_cast_spell(self):
+        # A creature spell sets the creature mark, Radagast's own cast and the
+        # commander's included; a spell with {X} sets the X mark and, with
+        # Zimone on the battlefield, puts two counters on her, once a turn.
+        context, config = step2_context(self.ALL, ["Radagast of Rhosgobel", "Zimone, Infinite Analyst"],
+                                        "Zimone, Infinite Analyst", ("G", "U"))
+        profiles = context["profiles"]
+        found = []
+        for cast, board in ((["Radagast of Rhosgobel"], ()), (["Zimone, Infinite Analyst"], ()),
+                            (["Probe Artifact 3"], ()), (["Probe X Hydra"], ()),
+                            (["Probe X Hydra", "Probe X Hydra B"], ["Zimone, Infinite Analyst"])):
+            state = step2_state()
+            permanents = step2_board(context, board, colours=("G", "U"))
+            for name in cast:
+                exporter.record_spell_cost_cast(config, profiles[name], permanents, state)
+            found.append((sorted(state["castThisTurn"]), state["counters"]))
+        self.assertEqual(found, [(["creature"], {}), (["creature"], {}), ([], {}), (["creature", "x"], {}),
+                                 (["creature", "x"], {"Zimone, Infinite Analyst": 2})])
+
+    def test_the_monolith_picks_the_most_expensive_colourless_spell_it_may(self):
+        # Not an X spell (its X would be 0), not one the reductions already
+        # make free, not a coloured spell; the most expensive by the cost the
+        # goldfish would pay, then by mana value, then by name.
+        context, _ = step2_context(self.ALL, ["Darksteel Monolith"])
+        profiles = context["profiles"]
+        entry = STEP2["Darksteel Monolith"]
+
+        def option(name, cost=None):
+            return name, profiles[name], cost if cost is not None else profiles[name]["manaCost"]
+
+        free = dict(profiles["Probe Colourless 5"]["manaCost"], generic=0, total=0)
+        cases = {
+            "the dearest": ([option("Probe Colourless 5"), option("Probe Colourless 12"), option("Sol Ring")],
+                            "Probe Colourless 12"),
+            # Probe X Artifact ({X}{2}) would be the dearer at X = 0.
+            "an X spell is never picked": ([option("Probe X Artifact"), option("Sol Ring")], "Sol Ring"),
+            "a spell already free is never picked": ([option("Probe Colourless 5", free)], None),
+            "a coloured spell is never picked": ([option("Probe Green 3 A")], None),
+            "nothing to pick": ([], None),
+        }
+        for label, (options, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(exporter.free_cast_pick(entry, options), expected)
+
+
+class FleetReducerStep2OrderTests(unittest.TestCase):
+    """Decision 7 moves no card that reduces only itself (a "self" entry):
+    Probe Artifact 3, an artifact the order puts after threats and draw
+    spells, credited as a self reducer stays there; credited as an always-on
+    reducer it moves (the step 1 rule)."""
+
+    def test_a_self_entry_is_never_moved(self):
+        moved = []
+        for entry in ({"amount": "noncreatureArtifactMV", "self": True}, {"amount": 1, "spells": "artifact"}):
+            config = {"reducers": {"Probe Artifact 3": entry}, "notModeled": ()}
+            decklist = ["Probe Artifact 3"] + ["Forest"] * 98
+            with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-step2": config}):
+                context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA,
+                                                          "Probe Dragon Commander", ["G"], "synthetic-step2")
+            moved.append(context["earlyMoved"])
+        self.assertEqual(moved, [(), ("Probe Artifact 3",)])
+
+
+class FleetReducerStep2CastTests(unittest.TestCase):
+    """Step 2 through the goldfish loop, each with a fixed opening (the
+    library's last card is the first draw)."""
+
+    DECK_ID = "synthetic-step2"
+
+    def _opening(self, hand, library, commander, colours, reducers):
+        decklist = hand + library
+        config = {"reducers": {name: STEP2[name] for name in reducers}, "notModeled": ()}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA, commander,
+                                                      list(colours), self.DECK_ID)
+        casts = defaultdict(list)
+        spends = []
+        original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
+
+        def recording_spend(pool, cost, *args, **kwargs):
+            spends.append(cost)
+            return original_spend(pool, cost, *args, **kwargs)
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            # The cost paid for this cast, or "free" when no payment preceded
+            # it since the last cast.
+            casts[turn].append((name, cost_text(spends[-1]) if spends else "free"))
+            spends.clear()
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "spend_mana", recording_spend), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        return dict(casts)
+
+    def test_radagast_reduces_only_the_first_creature_spell_of_a_turn(self):
+        # Forests only. T4 Radagast ({2}{G}{G}). The library gives Probe
+        # Green 3 A on T4 and Probe Green 3 B on T5. T5, five Forests: A is
+        # the first creature spell, {2}{G} less 2: {G}; B pays {2}{G}.
+        hand = ["Forest"] * 5 + ["Radagast of Rhosgobel", "Probe Huge"]
+        library = ["Forest"] * 30 + ["Probe Green 3 B", "Probe Green 3 A", "Probe Huge", "Probe Huge",
+                                     "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Radagast of Rhosgobel"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {4: [("Radagast of Rhosgobel", "{2}{G}{G}")],
+                          5: [("Probe Green 3 A", "{G}"), ("Probe Green 3 B", "{2}{G}")]})
+
+    def test_the_commander_takes_radagasts_discount_and_sets_the_mark(self):
+        # Commander Probe Green Commander ({3}{G}{G}). T4 Radagast. T5, five
+        # Forests: the commander is the first creature spell, {1}{G}{G};
+        # Probe Green 3 A (drawn T5) then pays {2}{G}, one mana too many, and
+        # is cast T6 at {G}.
+        hand = ["Forest"] * 6 + ["Radagast of Rhosgobel"]
+        library = ["Forest"] * 30 + ["Probe Green 3 A", "Probe Huge", "Probe Huge", "Probe Huge", "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Green Commander", ["G"], ["Radagast of Rhosgobel"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 6},
+                         {4: [("Radagast of Rhosgobel", "{2}{G}{G}")],
+                          5: [("Probe Green Commander", "{1}{G}{G}")],
+                          6: [("Probe Green 3 A", "{G}")]})
+
+    def test_zimone_counts_her_counters_on_the_first_x_spell(self):
+        # Commander Zimone ({1}{G}{U}); four Command Towers and Sol Ring
+        # (T1). T2 Zimone, one mana left (an X creature needs two). T3, five
+        # mana: Probe X Hydra at X = 4 ({4}{G}: no counters yet); it puts two
+        # counters on her. T4, six mana: Probe X Hydra B, the first X spell
+        # of the turn, {X}{G} less 2: X = 7, {5}{G} paid.
+        hand = ["Command Tower"] * 4 + ["Sol Ring", "Probe X Hydra", "Probe X Hydra B"]
+        library = ["Probe Huge"] * 30
+        casts = self._opening(hand, library, "Zimone, Infinite Analyst", ["G", "U"], ["Zimone, Infinite Analyst"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 4},
+                         {1: [("Sol Ring", "{1}")], 2: [("Zimone, Infinite Analyst", "{1}{U}{G}")],
+                          3: [("Probe X Hydra", "{4}{G}")], 4: [("Probe X Hydra B", "{5}{G}")]})
+
+    def test_metalwork_colossus_is_cast_at_its_reduced_cost(self):
+        # Wastes; Sol Ring T1, Probe Artifact 3 T2 (Wastes, Wastes and Sol
+        # Ring). Metalwork Colossus then costs {11} less 4: {7}, paid T5
+        # (five Wastes and Sol Ring); at its printed cost it waits for T9.
+        hand = ["Wastes"] * 4 + ["Sol Ring", "Probe Artifact 3", "Metalwork Colossus"]
+        library = ["Probe Huge"] * 30 + ["Wastes", "Probe Huge"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Metalwork Colossus"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {1: [("Sol Ring", "{1}")], 2: [("Probe Artifact 3", "{3}")],
+                          5: [("Metalwork Colossus", "{7}")]})
+
+    def test_the_great_henge_is_cast_at_its_reduced_cost(self):
+        # Forests. T4 Probe Green Giant (power 5). T5, five Forests: The Great
+        # Henge costs {7}{G}{G} less 5: {2}{G}{G}.
+        hand = ["Forest"] * 5 + ["Probe Green Giant", "The Great Henge"]
+        library = ["Probe Huge"] * 30
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["The Great Henge"])
+        self.assertEqual({turn: names for turn, names in casts.items() if turn <= 5},
+                         {4: [("Probe Green Giant", "{3}{G}")], 5: [("The Great Henge", "{2}{G}{G}")]})
+
+    def _monolith_game(self):
+        # Wastes and two Sol Rings: T1 Sol Ring, T2 Sol Ring, T4 Darksteel
+        # Monolith ({8}: four Wastes and the two rings; seven mana on T3
+        # pays nothing in the hand). Left in the hand: Probe Colourless 9
+        # and Probe Colourless 12, neither payable after the Monolith: the
+        # dearer, Probe Colourless 12, is cast for {0} that turn. T5 (nine
+        # mana) Probe Colourless 9 is payable and the only colourless spell
+        # left.
+        # Every other card a Probe Dragon 3RR: red, never payable from
+        # Wastes and rings, and not colourless.
+        hand = ["Wastes"] * 2 + ["Sol Ring", "Sol Ring", "Darksteel Monolith", "Probe Colourless 9",
+                                 "Probe Colourless 12"]
+        library = ["Probe Dragon 3RR"] * 30 + ["Wastes", "Wastes", "Wastes"]
+        return self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Darksteel Monolith"])
+
+    def test_darksteel_monolith_frees_the_dearest_spell_the_mana_cannot_pay(self):
+        casts = self._monolith_game()
+        self.assertEqual(casts[4], [("Darksteel Monolith", "{8}"), ("Probe Colourless 12", "free")])
+
+    def test_darksteel_monolith_keeps_its_use_for_a_spell_the_mana_cannot_pay(self):
+        # As above, with Probe Huge ({20}, colourless) in the hand too: T4
+        # the Monolith's {0} goes to it, the dearest. T5, nine mana: Probe
+        # Colourless 9 is payable but Probe Colourless 12 is not, so the
+        # use waits: Probe Colourless 9 is paid, then Probe Colourless 12 is
+        # cast for {0}.
+        hand = ["Wastes"] * 2 + ["Sol Ring", "Sol Ring", "Darksteel Monolith", "Probe Colourless 9",
+                                 "Probe Colourless 12", "Probe Huge"]
+        library = ["Probe Dragon 3RR"] * 30 + ["Wastes", "Wastes", "Wastes"]
+        casts = self._opening(hand, library, "Probe Dragon Commander", ["R"], ["Darksteel Monolith"])
+        self.assertEqual((casts[4], casts[5]), ([("Darksteel Monolith", "{8}"), ("Probe Huge", "free")],
+                                                [("Probe Colourless 9", "{9}"), ("Probe Colourless 12", "free")]))
+
+    def test_the_great_henge_reads_the_token_engines_token_power(self):
+        # stampede-acres' token engine (TOKEN_MAKER_ENGINE: Staff of the
+        # Storyteller makes one creature token as it enters; tokenPower 1).
+        # Plains and Forests, no creature card: T2 the Staff and its token;
+        # The Great Henge then costs {7}{G}{G} less 1: paid T8 at {6}{G}{G}.
+        hand = ["Plains"] + ["Forest"] * 6 + ["Staff of the Storyteller", "The Great Henge"]
+        library = ["Forest"] * 30
+        decklist = hand + library
+        # A synthetic deck with its own entries: stampede-acres' token engine
+        # as shipped today (copied), and The Great Henge alone credited.
+        deck_id = "synthetic-step2-tokens"
+        tokens = dict(exporter.TOKEN_MAKER_ENGINE["stampede-acres"], onResolve={"Staff of the Storyteller": (1, 0)})
+        reducers = {"reducers": {"The Great Henge": STEP2["The Great Henge"]}, "notModeled": ()}
+        with patch.dict(exporter.TOKEN_MAKER_ENGINE, {deck_id: tokens}), \
+                patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: reducers}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA,
+                                                      "Probe Dragon Commander", ["G", "W"], deck_id)
+        paid = []
+        spends = []
+        original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
+
+        def recording_spend(pool, cost, *args, **kwargs):
+            spends.append(cost)
+            return original_spend(pool, cost, *args, **kwargs)
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            if name == "The Great Henge":
+                paid.append((turn, cost_text(spends[-1])))
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "spend_mana", recording_spend), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        self.assertEqual(paid, [(8, "{6}{G}{G}")])
+
+    def test_darksteel_monolith_never_frees_a_spell_the_mana_pays(self):
+        # Decision 5 as written: the {0} goes only to a spell the deck could
+        # not otherwise pay for that turn. T5, nine mana: Probe Colourless 9,
+        # the only colourless spell in the hand, is payable, so it is paid.
+        self.assertEqual(self._monolith_game()[5], [("Probe Colourless 9", "{9}")])
+
+    def test_a_spell_cast_with_the_monolith_still_cascades(self):
+        # A cascade engine as titan-convergence's (COMMANDER_CASCADE, copied:
+        # colourless spells cast from the hand with mana value 7 or more
+        # cascade twice) on a synthetic deck. Commander Probe Colourless
+        # Commander ({9}) is cast T5 (nine mana). The Monolith's {0} goes T4
+        # to Probe Colourless 12, which the mana cannot pay; cast from the
+        # hand that way it still cascades, but only with the commander out,
+        # so the test holds it to a turn the commander is out: Probe
+        # Colourless 12 is drawn on T6, when the commander is out and the
+        # mana (ten) cannot pay it. Its two cascades cast the two Probe
+        # Colourless 5 next in the library.
+        deck_id = "synthetic-step2-cascade"
+        hand = ["Wastes"] * 2 + ["Sol Ring", "Sol Ring", "Darksteel Monolith", "Probe Dragon 3RR",
+                                 "Probe Dragon 3RR"]
+        library = (["Probe Dragon 3RR"] * 20 + ["Probe Colourless 5", "Probe Colourless 5", "Probe Colourless 12",
+                                                "Wastes", "Probe Dragon 3RR", "Wastes", "Wastes", "Wastes"])
+        decklist = hand + library
+        config = {"reducers": {"Darksteel Monolith": STEP2["Darksteel Monolith"]}, "notModeled": ()}
+        with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}), \
+                patch.dict(exporter.COMMANDER_CASCADE, {deck_id: exporter.COMMANDER_CASCADE["titan-convergence"]}):
+            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA,
+                                                      "Probe Colourless Commander", ["C"], deck_id)
+        casts = defaultdict(list)
+        original_resolve = exporter.resolve_cast_effects
+
+        def recording_resolve(name, profile, turn, *args, **kwargs):
+            casts[turn].append(name)
+            return original_resolve(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)), \
+                patch.object(exporter, "resolve_cast_effects", recording_resolve):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        self.assertEqual(casts[6], ["Probe Colourless 12", "Probe Colourless 5", "Probe Colourless 5"])
+
+
+class FleetReducerStep2CheckTests(unittest.TestCase):
+    """check_spell_cost_reducers on step 2's entry shapes: each refusal names
+    the deck and the card."""
+
+    def test_each_malformed_step2_entry_stops_the_export_named(self):
+        rad, zim, tgh, dm = ("Radagast of Rhosgobel", "Zimone, Infinite Analyst", "The Great Henge",
+                             "Darksteel Monolith")
+        cases = {
+            "an unknown amount word": ({rad: {"amount": "lots", "spells": "creature"}}, rad, "amount"),
+            "firstEachTurn not True": ({rad: {"amount": 2, "spells": "creature", "firstEachTurn": 1}}, rad,
+                                       "firstEachTurn"),
+            "firstEachTurn without spells": ({rad: {"amount": 2, "creatureType": "Dragon", "firstEachTurn": True}},
+                                             rad, "firstEachTurn"),
+            "perCounter without countersOnFirst": ({zim: {"amount": "perCounter", "spells": "x",
+                                                          "firstEachTurn": True}}, zim, "countersOnFirst"),
+            "countersOnFirst not a positive integer": ({zim: {"amount": "perCounter", "spells": "x",
+                                                              "firstEachTurn": True, "countersOnFirst": 0}}, zim,
+                                                       "countersOnFirst"),
+            "a self amount without self": ({tgh: {"amount": "greatestPower", "spells": "artifact"}}, tgh, "self"),
+            "self with a filter": ({tgh: {"amount": "greatestPower", "self": True, "spells": "artifact"}}, tgh,
+                                   "self"),
+            "self with a number": ({tgh: {"amount": 2, "self": True}}, tgh, "self"),
+            "free without onceEachTurn": ({dm: {"amount": "free", "spells": "colourless"}}, dm, "onceEachTurn"),
+            "free on coloured spells": ({dm: {"amount": "free", "spells": "red", "onceEachTurn": True}}, dm,
+                                        "free"),
+            "an unhashable amount": ({dm: {"amount": ["free"], "spells": "colourless", "onceEachTurn": True}}, dm,
+                                     "amount"),
+            # Each shape takes only its own keys.
+            "a self entry with another key": ({tgh: {"amount": "greatestPower", "self": True, "other": True}}, tgh,
+                                              "other"),
+            "a free entry with a creature type": ({dm: {"amount": "free", "spells": "colourless",
+                                                        "onceEachTurn": True, "creatureType": "Eldrazi"}}, dm,
+                                                  "creatureType"),
+            "a free entry marked first each turn": ({dm: {"amount": "free", "spells": "colourless",
+                                                          "onceEachTurn": True, "firstEachTurn": True}}, dm,
+                                                    "firstEachTurn"),
+            "a creature type on spells with {X}": ({zim: {"amount": 1, "spells": "x", "creatureType": "Dragon"}},
+                                                   zim, "creatureType"),
+            # On the commander, so the command-zone check itself accepts it.
+            "a first-each-turn entry with commandZone": ({zim: {"amount": 2, "spells": "creature",
+                                                              "firstEachTurn": True, "commandZone": True}}, zim,
+                                                        "commandZone"),
+            "a per-counter entry with other": ({zim: {"amount": "perCounter", "spells": "x", "firstEachTurn": True,
+                                                      "countersOnFirst": 2, "other": True}}, zim, "other"),
+        }
+        for label, (reducers, named, wrong) in cases.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError) as raised:
+                    exporter.check_spell_cost_reducers("synthetic-step2", {"reducers": reducers, "notModeled": ()},
+                                                       zim)
+                self.assertIn("synthetic-step2", str(raised.exception))
+                self.assertIn(named, str(raised.exception))
+                self.assertIn(wrong, str(raised.exception))
+
+    def test_a_first_each_turn_entry_beside_a_cascade_engine_is_refused(self):
+        # A cascade cast is cast outside the cast loop, which sets the marks
+        # and counters, so the two are refused together, named.
+        with patch.dict(exporter.COMMANDER_CASCADE,
+                        {"synthetic-step2": exporter.COMMANDER_CASCADE["titan-convergence"]}), \
+                self.assertRaises(ValueError) as raised:
+            exporter.check_spell_cost_reducers(
+                "synthetic-step2", {"reducers": {"Radagast of Rhosgobel": STEP2["Radagast of Rhosgobel"]},
+                                    "notModeled": ()}, "Zimone, Infinite Analyst")
+        self.assertEqual([word in str(raised.exception) for word in ("synthetic-step2", "Radagast of Rhosgobel",
+                                                                     "cascade")], [True, True, True])
+
+    def test_a_credited_card_played_as_its_land_face_is_refused(self):
+        # A credited reducer (or allCreatureTypes card) the goldfish puts on
+        # the battlefield as its land face reduces nothing there: refused
+        # when the context is built, named.
+        modal = "Witch Enchanter // Witch-Blessed Meadow"
+        found = []
+        for config in ({"reducers": {modal: {"amount": 1, "spells": "creature"}}, "notModeled": ()},
+                       {"reducers": {}, "notModeled": (), "allCreatureTypes": (modal,)}):
+            decklist = [modal] + ["Forest"] * 98
+            with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-step2": config}), \
+                    self.assertRaises(ValueError) as raised:
+                exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA, "Probe Dragon Commander",
+                                                ["G"], "synthetic-step2")
+            found.append([word in str(raised.exception) for word in ("synthetic-step2", modal, "land face")])
+        self.assertEqual(found, [[True, True, True], [True, True, True]])
+
+    def test_step2_entries_pass(self):
+        exporter.check_spell_cost_reducers("synthetic-step2", {"reducers": dict(STEP2), "notModeled": ()},
+                                           "Zimone, Infinite Analyst")
+
+
+class FleetReducerStep2GuardTests(unittest.TestCase):
+    """The table guard reads step 2's wordings: a deck card with one of them
+    that the entry neither credits nor lists is reported."""
+
+    def test_each_step2_wording_is_read(self):
+        deck = {"commander": "Vivi Ornitier", "decklist": [{"name": name} for name in STEP2_REAL]
+                + [{"name": "Island", "quantity": 94}]}
+        metadata = {**REDUCER_METADATA, **{name: FLEET_METADATA[name] for name in STEP2_REAL}}
+        guard = SpellCostReducerTableGuardTests
+        self.assertEqual(guard.problems(deck, metadata, {"reducers": {}, "notModeled": ()}, "synthetic-step2"),
+                         (sorted(STEP2_REAL), [], [], [], []))
+
+
+class FleetReducerStep2MethodologyTests(unittest.TestCase):
+    """The reducers' sentence for step 2's entries."""
+
+    def test_the_sentence_names_each_step2_rule(self):
+        config = {"reducers": dict(STEP2), "notModeled": ()}
+        text = exporter.spell_cost_reducer_methodology(config, early=("Darksteel Monolith",), token_power=None)
+        with_tokens = exporter.spell_cost_reducer_methodology(config, token_power=1,
+                                                              life_gain_names=frozenset({"The Great Henge"}))
+        expected = (
+            "Radagast of Rhosgobel (2 less on the first creature spell each turn)",
+            "Zimone, Infinite Analyst (1 less per +1/+1 counter on it, on the first spell with {X} each turn; that "
+            "spell puts two +1/+1 counters on it, the only counters counted)",
+            "Metalwork Colossus (on itself, less the total mana value of the noncreature artifacts on the "
+            "battlefield)",
+            "The Great Henge (on itself, less the greatest power among the creatures on the battlefield: printed "
+            "power plus the X a creature was cast with; counters, Equipment and anthems are not read, nor are "
+            "creature tokens. Of its other text, its {G}{G} is credited as mana; its card and +1/+1 counter when a "
+            "nontoken creature enters are not credited, nor is its 2 life)",
+            "Darksteel Monolith (once each turn, a colourless spell cast from the hand for {0}: once nothing else "
+            "in the hand can be paid that turn, the dearest one left, unpayable or blocked by the mana held back "
+            "for a combo line or a paid activation; never an X spell, whose X would be 0, nor one the reductions "
+            "already make free)",
+            "A first-each-turn reduction goes to the first spell of its kind cast that turn; any spell of that "
+            "kind cast that turn uses the turn's first, the reducer's own cast and the commander's included.",
+        )
+        # A deck whose life-gain engine credits the Henge's 2 life
+        # (LIFE_GAIN_ENGINE manaGain, perpetual-bloom) says so.
+        self.assertEqual(([fragment for fragment in expected if fragment not in text],
+                          "counters, Equipment and anthems are not read; creature tokens are read at the power the "
+                          "deck's token engine gives them (1). Of its other text, its {G}{G} is credited as mana; its "
+                          "card and +1/+1 counter when a nontoken creature enters are not credited; its 2 life is "
+                          "credited by the life-gain engine when its mana pays for a spell)" in with_tokens),
+                         ([], True))

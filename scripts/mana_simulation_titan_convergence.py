@@ -51,7 +51,6 @@ ROCK_DEFS = {
     "Worn Powerstone": {"cmc": 3, "mana": 2, "burst": False},
     "Thran Dynamo": {"cmc": 4, "mana": 3, "burst": False},
     "Hedron Archive": {"cmc": 4, "mana": 2, "burst": False},
-    "Darksteel Monolith": {"cmc": 4, "mana": 2, "burst": False},
     "Mana Vault": {"cmc": 1, "mana": 3, "burst": True},
     "Basalt Monolith": {"cmc": 3, "mana": 3, "burst": True},
     "Liquimetal Torque": {"cmc": 2, "mana": 1, "burst": False},

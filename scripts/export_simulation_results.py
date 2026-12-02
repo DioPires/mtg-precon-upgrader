@@ -827,7 +827,8 @@ CAST_TURN_ACTIVATION_DRAW = {
 # win). Other token, life-loss, damage, tutor, pump and proliferate X
 # spells are only re-timed. Floors: convoke and improvise are not modelled,
 # and cost reducers only as SPELL_COST_REDUCERS credits them (the X is the
-# one the reduced cost allows); Zimone's discount is not modelled.
+# one the reduced cost allows), Zimone's discount among them (fleet step 2,
+# her own two counters a turn only).
 # Over-credit: a free put (cascade, hatch, deploy) resolves the printed
 # profile, so an X creature scores its printed mana value and an X draw spell
 # its printed-text draw (Kinetic Ooze 1), where by the rules X is 0 there.
@@ -1740,9 +1741,47 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 # and paid activations (DEC-944 holds); when they block it, it waits and
 # the commander, never held back, is cast.
 #
-# Entry per deck: "reducers" ({card: {"amount": N or {colour: N}, "spells":
-# filter, "creatureType": type, "commandZone": True, "other": bool}};
-# "amount" and a filter or a type are required), optional "allCreatureTypes"
+# Step 2 (owner decisions of 2026-12-01 and 2026-12-02): a cost read off the
+# board or the turn. "firstEachTurn": the entry reduces only the first
+# spell its "spells" filter matches each turn (Radagast of Rhosgobel: the
+# first creature spell; Zimone, Infinite Analyst: the first spell with {X});
+# any such spell cast that turn uses the turn's first (the reducer's own cast
+# and the commander's included), and the mark is set only once the spell is
+# paid (record_spell_cost_cast), so reading a cost changes nothing.
+# "perCounter" with "countersOnFirst": 1 less per +1/+1 counter on the
+# card, counting only the counters its own trigger puts on it when the first
+# such spell of a turn is cast with it on the battlefield (a floor: Zimone's
+# other counters are not read); her discount is read before the counters of
+# that cast are added. "self": the card reduces only itself, from the hand
+# (Metalwork Colossus: the total mana value of the noncreature artifacts on
+# the battlefield, lands among them; The Great Henge: the greatest power
+# among the creatures on the battlefield, the commander's included, each
+# read by the face it is on the battlefield as (a modal card played as its
+# land face is a land, typeWords) and a creature only as creature_now says
+# (a Theros god only at its devotion),
+# its printed power plus the X it was cast with (the record's xPaid), and
+# the token power the deck's token engine records, where it has one;
+# counters, Equipment and anthems are not read, a floor). "free" with
+# "onceEachTurn" (Darksteel Monolith, decision 5): once each turn, a
+# colourless spell cast from the hand for {0}, never the commander (cast
+# from the command zone), never an X spell (its X would be 0) and never one
+# the reductions already make free. As decision 5 reads, the cast loop
+# gives it only once nothing else in the hand can be paid that turn, to the
+# dearest such spell left, unpayable or blocked by the mana held back for a
+# combo line or a paid activation (free_cast_pick). A spell cast that way is
+# still cast from the hand (Zhulodok's cascade reads it). The other reducers
+# take nothing off it. The marks and counters see only the cast loop's casts, so
+# a first-each-turn entry is refused in a deck with a cascade engine
+# (COMMANDER_CASCADE), whose free casts would not set them. A credited card
+# the goldfish puts on the battlefield as its land face is refused too
+# (build_goldfish_context): there it reduces nothing.
+#
+# Entry per deck: "reducers" ({card: {"amount": N, {colour: N} or one of
+# SPELL_COST_REDUCER_AMOUNTS, "spells": filter, "creatureType": type,
+# "commandZone": True, "other": bool, "firstEachTurn": True,
+# "countersOnFirst": N, "self": True, "onceEachTurn": True}}; "amount" and
+# a filter or a type are required, except on a "self" entry, which has
+# none), optional "allCreatureTypes"
 # (cards that make creature spells every creature type while out: Maskwood
 # Nexus), and
 # "notModeled" ((reason, cards), ...: the deck's other cards that change what a
@@ -1763,7 +1802,7 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 # Filters, closed sets (check_spell_cost_reducers stops the export on any other
 # value or key): "spells" by the spell's properties (SPELL_COST_REDUCER_FILTERS:
 # noncreature, creature, artifact, a colour, colourless, colourless with mana
-# value 7 or more); "creatureType" (SPELL_COST_REDUCER_CREATURE_TYPES), in the
+# value 7 or more, x: {X} in the mana cost); "creatureType" (SPELL_COST_REDUCER_CREATURE_TYPES), in the
 # two wordings the cards use: alone ("Dragon spells") any spell with the type,
 # a kindred one too; with "spells": "creature" ("creature spells of the chosen
 # type") creature spells only. A changeling is every creature type. Chosen
@@ -1772,13 +1811,19 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 # (titan-convergence's tribe: its commander and 14 Eldrazi creature cards in
 # the 99), Cloud Key artifact (the-white-forge's guide names it a reducer for
 # its artifacts), Morophon Dragon (hidden-legion's guide). Configured: the
-# seven decks below (2026-12-01).
+# seven decks of step 1 (2026-12-01) and five more in step 2 (2026-12-02).
 SPELL_COST_REDUCER_COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
-SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature", "creature", "artifact", "colourless", "colourless7"}
+SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature", "creature", "artifact", "colourless", "colourless7", "x"}
                                        | set(SPELL_COST_REDUCER_COLOURS))
 SPELL_COST_REDUCER_CREATURE_TYPES = frozenset({"Dragon", "Dwarf", "Eldrazi"})
-SPELL_COST_REDUCER_KEYS = frozenset({"amount", "spells", "creatureType", "commandZone", "other"})
-NOT_YET_MODELED_STEP2 = "not yet modeled: a cost read off the board or the turn (fleet plan, step 2)"
+# Amounts read off the board or the turn (fleet step 2): "perCounter" (1
+# less per +1/+1 counter the entry's own countersOnFirst put on the card),
+# "noncreatureArtifactMV" and "greatestPower" (on the card itself, "self"),
+# "free" (Darksteel Monolith's {0}, chosen by the cast loop, not a
+# reduction).
+SPELL_COST_REDUCER_AMOUNTS = frozenset({"perCounter", "noncreatureArtifactMV", "greatestPower", "free"})
+SPELL_COST_REDUCER_KEYS = frozenset({"amount", "spells", "creatureType", "commandZone", "other", "firstEachTurn",
+                                     "countersOnFirst", "self", "onceEachTurn"})
 NOT_YET_MODELED_STEP3 = "not yet modeled: {} (fleet plan, step 3)"
 HELD_AS_INTERACTION = "never cast: held back as interaction"
 SPELL_COST_REDUCERS: dict[str, dict] = {
@@ -1796,6 +1841,17 @@ SPELL_COST_REDUCERS: dict[str, dict] = {
         "notModeled": (
             (NOT_YET_MODELED_STEP3.format("convoke"), ("Bennie Bracks, Zoologist",)),
             (HELD_AS_INTERACTION, ("Clever Concealment",)),
+        ),
+    },
+    "broodfire-hatchery": {
+        "reducers": {
+            # "This spell costs {X} less to cast, where X is the greatest power
+            # among creatures you control."
+            "The Great Henge": {"amount": "greatestPower", "self": True},
+        },
+        "notModeled": (
+            ("its creatures and creature spells are every creature type, and no reducer in this deck reads a "
+             "creature type", ("Maskwood Nexus",)),
         ),
     },
     "chain-ignition": {
@@ -1816,6 +1872,20 @@ SPELL_COST_REDUCERS: dict[str, dict] = {
              ("Spirit Water Revival",)),
         ),
     },
+    "exponential-growth": {
+        "reducers": {
+            # "The first spell you cast with {X} in its mana cost each turn costs
+            # {1} less to cast for each +1/+1 counter on Zimone. / Whenever you
+            # cast your first spell with {X} in its mana cost each turn, put two
+            # +1/+1 counters on Zimone."
+            "Zimone, Infinite Analyst": {"amount": "perCounter", "spells": "x", "firstEachTurn": True,
+                                         "countersOnFirst": 2},
+            # "This spell costs {X} less to cast, where X is the greatest power
+            # among creatures you control."
+            "The Great Henge": {"amount": "greatestPower", "self": True},
+        },
+        "notModeled": (),
+    },
     "hidden-legion": {
         "reducers": {
             # "Dragon spells you cast cost {1} less to cast."
@@ -1835,6 +1905,27 @@ SPELL_COST_REDUCERS: dict[str, dict] = {
         "notModeled": (
             (NOT_YET_MODELED_STEP3.format("affinity"), ("Thrumming Hivepool",)),
             (HELD_AS_INTERACTION, ("Clever Concealment",)),
+        ),
+    },
+    "perpetual-bloom": {
+        "reducers": {
+            # "This spell costs {X} less to cast, where X is the greatest power
+            # among creatures you control."
+            "The Great Henge": {"amount": "greatestPower", "self": True},
+        },
+        "notModeled": (
+            (HELD_AS_INTERACTION, ("Clever Concealment",)),
+        ),
+    },
+    "stampede-acres": {
+        "reducers": {
+            # "This spell costs {X} less to cast, where X is the greatest power
+            # among creatures you control."
+            "The Great Henge": {"amount": "greatestPower", "self": True},
+        },
+        "notModeled": (
+            (NOT_YET_MODELED_STEP3.format("convoke"), ("Bennie Bracks, Zoologist", "March of the Multitudes")),
+            (HELD_AS_INTERACTION, ("Clever Concealment", "Hour of Reckoning")),
         ),
     },
     "the-white-forge": {
@@ -1874,13 +1965,32 @@ SPELL_COST_REDUCERS: dict[str, dict] = {
             # "Creature spells of the chosen type cost {2} less to cast."
             # Chosen: Eldrazi.
             "Urza's Incubator": {"amount": 2, "spells": "creature", "creatureType": "Eldrazi"},
+            # "This spell costs {X} less to cast, where X is the total mana value
+            # of noncreature artifacts you control."
+            "Metalwork Colossus": {"amount": "noncreatureArtifactMV", "self": True},
+            # "Once each turn, you may pay {0} rather than pay the mana cost for a
+            # colorless spell you cast from your hand."
+            "Darksteel Monolith": {"amount": "free", "spells": "colourless", "onceEachTurn": True},
         },
         "notModeled": (
-            (NOT_YET_MODELED_STEP2, ("Metalwork Colossus", "Darksteel Monolith")),
             (HELD_AS_INTERACTION, ("Not of This World",)),
             ("never cast: kept in the hand for the combo check", ("Conduit of Ruin",)),
             ("its reduction counts the card types in the graveyard, which the goldfish does not track",
              ("Emrakul, the Promised End",)),
+        ),
+    },
+    "verdant-tide": {
+        "reducers": {
+            # "The first creature spell you cast each turn costs {2} less to cast
+            # and can be cast as though it had flash."
+            "Radagast of Rhosgobel": {"amount": 2, "spells": "creature", "firstEachTurn": True},
+            # "This spell costs {X} less to cast, where X is the greatest power
+            # among creatures you control."
+            "The Great Henge": {"amount": "greatestPower", "self": True},
+        },
+        "notModeled": (
+            (NOT_YET_MODELED_STEP3.format("affinity"), ("Sapling Nursery",)),
+            (NOT_YET_MODELED_STEP3.format("convoke"), ("Selfless Safewright",)),
         ),
     },
     "zada-hedron-grinder": {
@@ -1900,13 +2010,20 @@ def check_spell_cost_reducers(deck_id: str, config: dict, commander_name: str) -
     entry that is not a mapping, or a key other than reducers, notModeled and
     allCreatureTypes; reducers that is not a mapping of card names; a
     reducer that is not a mapping, has a key outside
-    SPELL_COST_REDUCER_KEYS, an amount that is not a positive integer or a
-    mapping of colours to positive integers, no filter, a filter outside
+    SPELL_COST_REDUCER_KEYS, an amount that is not a positive integer, a
+    mapping of colours to positive integers or one of
+    SPELL_COST_REDUCER_AMOUNTS, no filter (a "self" entry has none), a filter outside
     SPELL_COST_REDUCER_FILTERS, a creature type outside
     SPELL_COST_REDUCER_CREATURE_TYPES, a "commandZone" other than True or on
     a card that is not the deck's commander (``commander_name``), or an
-    "other" that is not a bool; allCreatureTypes that is not a tuple or list
-    of card names;
+    "other" that is not a bool; step 2's shapes: "firstEachTurn",
+    "self" and "onceEachTurn" only True; "firstEachTurn" with a "spells"
+    filter and no creature type; "perCounter" with "firstEachTurn" and
+    "countersOnFirst" (a positive integer), and "countersOnFirst" only with
+    it; "noncreatureArtifactMV" and "greatestPower" only on a "self" entry
+    with no filter, and "self" only with them; "free" with "onceEachTurn" on
+    colourless spells, and "onceEachTurn" only with it; allCreatureTypes that
+    is not a tuple or list of card names;
     notModeled that is not a tuple or list of (reason, cards) pairs, a reason
     a non-blank string and the cards a non-empty tuple or list of card names
     (a bare string in place of the cards is refused). Every refusal is a
@@ -1928,10 +2045,43 @@ def check_spell_cost_reducers(deck_id: str, config: dict, commander_name: str) -
         whole = isinstance(amount, int) and not isinstance(amount, bool) and amount >= 1
         coloured = (isinstance(amount, dict) and amount and set(amount) <= set("WUBRG")
                     and all(isinstance(n, int) and not isinstance(n, bool) and n >= 1 for n in amount.values()))
-        if not (whole or coloured):
+        word = amount if isinstance(amount, str) and amount in SPELL_COST_REDUCER_AMOUNTS else None
+        if not (whole or coloured or word):
             problems.append(f"amount {amount!r}")
-        if "spells" not in entry and "creatureType" not in entry:
+        for flag in ("firstEachTurn", "self", "onceEachTurn"):
+            if flag in entry and entry[flag] is not True:
+                problems.append(f"{flag} {entry[flag]!r} (only True)")
+        own = word in ("noncreatureArtifactMV", "greatestPower")
+        if own != bool(entry.get("self")):
+            problems.append("self: only and always with noncreatureArtifactMV or greatestPower")
+        elif own and ("spells" in entry or "creatureType" in entry):
+            problems.append("self: a self entry reduces only itself and takes no filter")
+        if not own and "spells" not in entry and "creatureType" not in entry:
             problems.append("missing a filter (spells or creatureType)")
+        if entry.get("firstEachTurn") and ("spells" not in entry or "creatureType" in entry):
+            problems.append("firstEachTurn: needs a spells filter and no creatureType")
+        counters = entry.get("countersOnFirst")
+        if (word == "perCounter") != ("countersOnFirst" in entry) or (word == "perCounter" and (
+                not entry.get("firstEachTurn") or not isinstance(counters, int) or isinstance(counters, bool)
+                or counters < 1)):
+            problems.append(f"countersOnFirst {counters!r}: a positive integer, only and always with "
+                            "perCounter and firstEachTurn")
+        if (word == "free") != bool(entry.get("onceEachTurn")):
+            problems.append("onceEachTurn: only and always with the amount free")
+        elif word == "free" and (entry.get("spells") != "colourless" or "creatureType" in entry):
+            problems.append("free: on colourless spells only")
+        # Each shape takes only its own keys.
+        own_keys = ({"amount", "self"} if own else {"amount", "spells", "onceEachTurn"} if word == "free"
+                    else {"amount", "spells", "firstEachTurn", "countersOnFirst"} if entry.get("firstEachTurn")
+                    else None)
+        if own_keys is not None:
+            problems += sorted(f"key {key!r}: not used by this entry's shape" for key in set(entry) - own_keys
+                               if key in SPELL_COST_REDUCER_KEYS)
+        if entry.get("spells") == "x" and "creatureType" in entry:
+            problems.append("creatureType: not with spells x")
+        if entry.get("firstEachTurn") and deck_id in COMMANDER_CASCADE:
+            problems.append("firstEachTurn: this deck has a cascade engine (COMMANDER_CASCADE), whose casts the "
+                            "marks would not see")
         if "spells" in entry and (not isinstance(entry["spells"], str)
                                   or entry["spells"] not in SPELL_COST_REDUCER_FILTERS):
             problems.append(f"filter {entry['spells']!r}")
@@ -4428,6 +4578,8 @@ def spell_matches_reducer(entry: dict, profile: dict, every_type: bool = False) 
             matched = profile["isColorless"]
         elif spells == "colourless7":
             matched = profile["isColorless"] and profile["cmc"] >= 7
+        elif spells == "x":
+            matched = profile["manaCost"]["X"] > 0
         else:
             raise ValueError(f"SPELL_COST_REDUCERS: unknown filter {spells!r}")
         if not matched:
@@ -4437,7 +4589,8 @@ def spell_matches_reducer(entry: dict, profile: dict, every_type: bool = False) 
 
 
 def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[dict],
-                         commander_name: str | None = None) -> dict:
+                         commander_name: str | None = None, profiles: dict | None = None,
+                         state: dict | None = None) -> dict:
     """The mana SPELL_COST_REDUCERS takes off a spell cast now, per kind:
     ``generic`` and each colour (``{}`` for a deck with no entry or nothing
     taken). Each reducer counts once per copy on the battlefield
@@ -4445,13 +4598,33 @@ def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[di
     records a land there and in the lands' list, which is not read, so Eye
     of Ugin counts once); an entry marked "commandZone" counts once while it
     is the commander and not on the battlefield; an entry marked "other"
-    never reduces itself."""
+    never reduces itself. Step 2: a "firstEachTurn" entry takes nothing once
+    a spell of its filter was cast this turn (``state["castThisTurn"]``); a
+    "perCounter" amount is the counters its card holds
+    (``state["counters"]``); a "self" entry reduces only its own card, cast
+    from the hand, by an amount read off ``permanents`` (``profiles`` for
+    their type lines, power and mana value; ``state["tokenPower"]``, the
+    token power the deck's token engine records, for The Great Henge); a
+    "free" entry takes nothing (the cast loop chooses its {0} cast). An
+    entry that reads ``profiles`` or ``state`` stops the call without them."""
     if config is None or not config["reducers"]:
         return {}
     out = Counter(record["name"] for record in permanents)
     every_type = any(out[name] for name in config.get("allCreatureTypes", ()))
     total: dict = {}
     for name, entry in sorted(config["reducers"].items()):
+        amount = entry["amount"]
+        if amount == "free":
+            continue
+        needs = entry.get("self") or entry.get("firstEachTurn") or amount == "perCounter"
+        if needs and (profiles is None or state is None):
+            raise ValueError(f"SPELL_COST_REDUCERS {name}: its amount is read off the board or the turn; "
+                             "pass profiles and state")
+        if entry.get("self"):
+            if profile["name"] != name:
+                continue
+            total["generic"] = total.get("generic", 0) + self_reduction(amount, permanents, profiles, state)
+            continue
         copies = out[name]
         if not copies and name == commander_name and entry.get("commandZone"):
             copies = 1
@@ -4459,10 +4632,76 @@ def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[di
             continue
         if not spell_matches_reducer(entry, profile, every_type):
             continue
-        amount = entry["amount"] if isinstance(entry["amount"], dict) else {"generic": entry["amount"]}
+        if entry.get("firstEachTurn") and entry["spells"] in state["castThisTurn"]:
+            continue
+        if amount == "perCounter":
+            amount = state["counters"].get(name, 0)
+        amount = amount if isinstance(amount, dict) else {"generic": amount}
         for kind, value in amount.items():
             total[kind] = total.get(kind, 0) + value * copies
     return total
+
+
+def self_reduction(amount: str, permanents: list[dict], profiles: dict, state: dict) -> int:
+    """A "self" entry's generic amount, read off the battlefield:
+    "noncreatureArtifactMV" the total mana value of the noncreature
+    artifacts (each read by the face it is on the battlefield as, its
+    typeWords: a modal card played as its land face is a land; a creature
+    only as creature_now says, so a god below its devotion is none; an X
+    card at X = 0, as its printed mana value); "greatestPower" the greatest
+    power among the creatures (creature_now: the battlefield face, a god
+    only at its devotion) among the
+    creatures (printed power, `*` as 0, plus the X the creature was cast with,
+    the record's xPaid) and the token power ``state`` holds (0 with no token
+    engine or no token); counters, Equipment and anthems are not read."""
+    if amount == "noncreatureArtifactMV":
+        return sum(profiles[record["name"]]["cmc"] for record in permanents
+                   if "Artifact" in profiles[record["name"]]["typeWords"]
+                   and not creature_now(profiles[record["name"]], permanents, profiles))
+    return max([state["tokenPower"]] + [
+        profiles[record["name"]]["printedPower"] + record.get("xPaid", 0) for record in permanents
+        if creature_now(profiles[record["name"]], permanents, profiles)])
+
+
+def record_spell_cost_cast(config: dict | None, profile: dict, permanents: list[dict], state: dict) -> None:
+    """After a spell is paid for (or cast for {0}): the "firstEachTurn"
+    marks its filter sets in ``state["castThisTurn"]`` (any spell of that
+    kind, the reducer's own cast and the commander's included), and, when
+    it is the first of its kind this turn, the counters a "countersOnFirst"
+    entry puts on its card if that card is on the battlefield (Zimone's
+    trigger). Reading a cost never changes these."""
+    if config is None:
+        return
+    on_board = {record["name"] for record in permanents}
+    for name, entry in sorted(config["reducers"].items()):
+        if not entry.get("firstEachTurn"):
+            continue
+        kind = entry["spells"]
+        if kind in state["castThisTurn"] or not spell_matches_reducer({"spells": kind}, profile):
+            continue
+        if entry.get("countersOnFirst") and name in on_board:
+            state["counters"][name] = state["counters"].get(name, 0) + entry["countersOnFirst"]
+    for name, entry in sorted(config["reducers"].items()):
+        if entry.get("firstEachTurn") and spell_matches_reducer({"spells": entry["spells"]}, profile):
+            state["castThisTurn"].add(entry["spells"])
+
+
+def free_cast_eligible(entry: dict, profile: dict, cost: dict) -> bool:
+    """Whether Darksteel Monolith's {0} may go to this spell: the entry's
+    filter matches it (colourless), it has no {X} (its X would be 0) and
+    the cost the goldfish would pay is above {0} (one the reductions make
+    free keeps the use)."""
+    return spell_matches_reducer(entry, profile) and not profile["manaCost"]["X"] and cost["total"] > 0
+
+
+def free_cast_pick(entry: dict, options: list[tuple]) -> str | None:
+    """Darksteel Monolith's pick (decision 5): among ``options``, (name,
+    profile, the cost the goldfish would pay now) for spells in the hand
+    the cast loop may cast, the dearest eligible one (free_cast_eligible):
+    by that cost, then mana value, then name. None when there is none."""
+    eligible = [(cost["total"], profile["cmc"], name) for name, profile, cost in options
+                if free_cast_eligible(entry, profile, cost)]
+    return max(eligible)[2] if eligible else None
 
 
 def reduced_cost(cost: dict, reduction: dict) -> dict:
@@ -4498,6 +4737,7 @@ def x_cast_profile(profile: dict, x: int, commander_casts: int) -> dict:
     """
     cast = dict(profile)
     cast["manaCost"] = x_spell_cost(profile["manaCost"], x)
+    cast["xPaid"] = x
     if "Creature" in profile["typeLine"]:
         mana_value = profile["cmc"] + x
         cast["combat"] += (mana_value_combat(mana_value)
@@ -5020,7 +5260,14 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # ``early``);
     # ``earlyMoved`` names the deck's cards that rule moves, for the
     # methodology.
-    early = (frozenset(cost_reducers["reducers"]) | frozenset(cost_reducers.get("allCreatureTypes", ()))
+    if cost_reducers is not None:
+        for name in sorted(set(cost_reducers["reducers"]) | set(cost_reducers.get("allCreatureTypes", ()))):
+            if name in profiles and "Land" in profiles[name]["typeWords"] and \
+                    "Land" not in type_words(profiles[name]["typeLine"].split(" // ")[0]):
+                raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS {name}: the goldfish plays it as its land "
+                                 "face, where it reduces nothing")
+    early = (frozenset(name for name, entry in cost_reducers["reducers"].items() if not entry.get("self"))
+             | frozenset(cost_reducers.get("allCreatureTypes", ()))
              if cost_reducers is not None else frozenset())
     early_moved = tuple(sorted(
         name for name in early & set(profiles) if not profiles[name]["isLand"]
@@ -6263,6 +6510,9 @@ def resolve_cast_effects(name: str, profile: dict, turn: int, pool: "GoldfishMan
             "combat": profile["combat"],
             "isThreat": profile["isThreat"],
             "enteredTurn": turn,
+            # The X it was cast with (x_cast_profile), for The Great Henge's
+            # power (SPELL_COST_REDUCERS); 0 for any other entry.
+            "xPaid": profile.get("xPaid", 0),
             # Tapped until the next untap step: it enters tapped (Nevinyrral's
             # Disk), or its {T} draw is activated the turn it enters (The One
             # Ring, CAST_TURN_ACTIVATION_DRAW).
@@ -7034,6 +7284,13 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     food_tokens = 0
     food_entered_tapped = 0
     attack_maker_counters: dict[str, int] = {}
+    # SPELL_COST_REDUCERS step 2: the turn's first-spell marks, the counters
+    # a countersOnFirst entry has put on its card, the token power for The
+    # Great Henge, and the free-cast entries (Darksteel Monolith) whose use
+    # this turn is spent.
+    reducer_state = {"castThisTurn": set(), "counters": {}, "tokenPower": 0, "freeUsed": set()}
+    free_entries = ({name: entry for name, entry in cost_reducers["reducers"].items() if entry["amount"] == "free"}
+                    if cost_reducers is not None else {})
 
     def make_tokens(creatures: int, food: int, attacking: bool = False) -> None:
         """One TOKEN_MAKER_ENGINE creation event of creature tokens and Food.
@@ -7340,8 +7597,41 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     def reduction(profile: dict) -> dict:
         """SPELL_COST_REDUCERS: the mana taken off this spell, cast now, by
         the reducers on the battlefield (the lands among the permanents) and
-        in the command zone."""
-        return spell_cost_reduction(cost_reducers, profile, permanents, commander_name)
+        in the command zone, the turn's marks and counters, and the token
+        power the deck's token engine records (its tokenPower while any of
+        its creature tokens is on the battlefield, for The Great Henge)."""
+        swarm = token_engine if token_engine is not None else token_makers
+        reducer_state["tokenPower"] = (swarm["tokenPower"] if swarm is not None
+                                       and swarm_tokens_ready + swarm_tokens_new > 0 else 0)
+        return spell_cost_reduction(cost_reducers, profile, permanents, commander_name, profiles, reducer_state)
+
+    def cast_payment(name: str, profile: dict, cost: dict, keep, held) -> "GoldfishManaPool | None":
+        """The payment the cast loop takes for this spell now, or None
+        (DEC-944): the commander, a line piece and a mana source are never
+        held back (they take a payment that keeps the holds when there is
+        one); a line piece keeps the rest of its line (G1); anything else
+        pays only keeping the holds."""
+        never_held = name == commander_name or name in line_members or is_mana_source(profile)
+        return find_payment(pool, cost, holds(pool, held, cast=name) if name in line_members else keep,
+                            strict=not never_held)
+
+    def free_cast_choice(options: list[tuple]) -> str | None:
+        """Darksteel Monolith (decision 5): called once nothing else in the
+        hand can be paid this turn, the spell its once-a-turn {0} goes to,
+        its use then spent, or None: the dearest eligible spell left
+        (unpayable, or blocked by the mana held back). ``options``: (name,
+        profile, the cost the goldfish would pay) for each card in the hand
+        the loop may cast now."""
+        source = next((name for name in sorted(free_entries) if name not in reducer_state["freeUsed"]
+                       and any(permanent["name"] == name for permanent in permanents)), None)
+        if source is None:
+            return None
+        entry = free_entries[source]
+        eligible = [option for option in options if free_cast_eligible(entry, option[1], option[2])]
+        pick = free_cast_pick(entry, eligible)
+        if pick is not None:
+            reducer_state["freeUsed"].add(source)
+        return pick
 
     def cast_cost(profile: dict) -> dict:
         """The cost the goldfish pays to cast this spell now: its printed cost
@@ -7421,6 +7711,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
 
     for turn in range(1, NUM_TURNS + 1):
         copy_gate_uses = 0
+        reducer_state["castThisTurn"] = set()
+        reducer_state["freeUsed"] = set()
         if ping_state is not None:
             ping_state["activated"] = set()  # once each turn (rule A)
         # Untap step (R1): every permanent untaps, except a one-shot source
@@ -7592,6 +7884,9 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                             and spend(cost, holds(pool))):
                         ping_state["equipped"].add(name)
             candidates = []
+            # Every card in the hand the loop may cast now, payable or not,
+            # with its cost: Darksteel Monolith's options.
+            options = []
             for name in ordered_unique(hand):
                 profile = profiles[name]
                 if goldfish_never_casts(name, profile, context) and not ping_finisher_tried(name, profile,
@@ -7623,18 +7918,25 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                         and ("Instant" in profile["typeLine"]
                              or "Sorcery" in profile["typeLine"])):
                     continue
-                if not pool.can_cast(cast_cost(profile)):
+                cost = cast_cost(profile)
+                options.append((name, profile, cost))
+                if not pool.can_cast(cost):
                     continue
                 candidates.append(name)
             if not commander_in_play and pool.can_cast(cast_cost(profiles[commander_name])):
                 candidates.append(commander_name)
 
+            free_pick = None
             if not candidates:
-                # COMMANDER_PING_ENGINE rule A: nothing more is payable, so a
-                # commander activation left this turn adds its mana.
-                if ping_engine is not None and add_commander_mana():
-                    continue
-                break
+                # Darksteel Monolith: nothing is payable, so its {0} goes to
+                # the dearest colourless spell it may take.
+                free_pick = free_cast_choice(options)
+                if free_pick is None:
+                    # COMMANDER_PING_ENGINE rule A: nothing more is payable,
+                    # so a commander activation left this turn adds its mana.
+                    if ping_engine is not None and add_commander_mana():
+                        continue
+                    break
 
             candidates.sort(key=lambda name: proactive_cast_priority(
                 name, profiles[name], commander_name, commander_in_play,
@@ -7688,22 +7990,25 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     chosen_x, paid = found
                     chosen = name
                     break
-                never_held = (name == commander_name or name in line_members
-                              or is_mana_source(profile))
                 # G1: a line piece keeps the rest of its line, priced with the
-                # piece on the battlefield, not the piece's own cost again.
-                paid = find_payment(pool, cast_cost(profile),
-                                    holds(pool, held, cast=name) if name in line_members else keep,
-                                    strict=not never_held)
+                # piece on the battlefield, not the piece's own cost again
+                # (cast_payment).
+                paid = cast_payment(name, profile, cast_cost(profile), keep, held)
                 if paid is None:
                     continue
                 chosen = name
                 break
-            if chosen is None:
-                # COMMANDER_PING_ENGINE rule A, as above.
-                if ping_engine is not None and add_commander_mana():
-                    continue
-                break
+            if chosen is None and free_pick is None:
+                # Darksteel Monolith, as above: nothing is payable keeping the
+                # holds.
+                free_pick = free_cast_choice(options)
+                if free_pick is None:
+                    # COMMANDER_PING_ENGINE rule A, as above.
+                    if ping_engine is not None and add_commander_mana():
+                        continue
+                    break
+            if free_pick is not None:
+                chosen, chosen_x, paid = free_pick, None, None
             chosen_profile = profiles[chosen]
             if chosen_x is not None:
                 chosen_profile = x_cast_profile(
@@ -7713,12 +8018,17 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             # first this turn (The Great Henge's tap, Forbidden Orchard's).
             used_sources = ([permanent["name"] for permanent in permanents
                              if id(permanent) in paid.tapped - pool.tapped]
-                            if life_gain is not None else [])
+                            if life_gain is not None and paid is not None else [])
             # The cost paid (SPELL_COST_REDUCERS taken off: cast_cost, or the X
             # spell's reduced cost at its X); chosen_profile keeps the printed cost.
-            spend(reduced_cost(chosen_profile["manaCost"], reduction(profiles[chosen])), paid=paid)
+            # A Darksteel Monolith cast pays nothing.
+            if free_pick is None:
+                spend(reduced_cost(chosen_profile["manaCost"], reduction(profiles[chosen])), paid=paid)
             if chosen in hand:
                 hand.remove(chosen)
+            # SPELL_COST_REDUCERS step 2: the turn's marks and Zimone's
+            # counters change only now, once the spell is paid for.
+            record_spell_cost_cast(cost_reducers, profiles[chosen], permanents, reducer_state)
             # "Whenever you cast a spell, add ..." (Birgi): each such permanent
             # already out adds its mana as the spell is cast (M2).
             for permanent in permanents:
@@ -8681,9 +8991,44 @@ def reducer_spell_words(entry: dict) -> str:
     words = " ".join(word for word in (adjective, entry.get("creatureType"), noun) if word)
     if spells == "colourless7":
         words += " with mana value 7 or more"
+    if spells == "x":
+        words = "spell with {X}"
+    if entry.get("firstEachTurn"):
+        return f"the first {words} each turn"
     if entry.get("other"):
         return f"another {words}"
     return f"{'an' if words[0].lower() in 'aeiou' else 'a'} {words}"
+
+
+NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four"}
+
+
+def reducer_own_words(name: str, entry: dict, token_power: int | None, life_gain_names=frozenset()) -> str | None:
+    """The credited words of a step 2 entry that reduces only itself or is
+    a free cast (None for any other entry): Metalwork Colossus, The Great
+    Henge (with the deck's token power, None when no token engine records
+    one, and what of its other text is credited: its mana through the
+    goldfish mana table, its life only where the deck's life-gain engine
+    names it, ``life_gain_names``; its card and counter on a creature's
+    entry nowhere), Darksteel Monolith."""
+    amount = entry["amount"]
+    if amount == "noncreatureArtifactMV":
+        return "on itself, less the total mana value of the noncreature artifacts on the battlefield"
+    if amount == "greatestPower":
+        return ("on itself, less the greatest power among the creatures on the battlefield: printed power plus "
+                "the X a creature was cast with; counters, Equipment and anthems are not read"
+                + (", nor are creature tokens" if token_power is None else
+                   f"; creature tokens are read at the power the deck's token engine gives them ({token_power})")
+                + ". Of its other text, its {G}{G} is credited as mana; its card and +1/+1 counter when a nontoken "
+                  "creature enters are not credited"
+                + ("; its 2 life is credited by the life-gain engine when its mana pays for a spell"
+                   if name in life_gain_names else ", nor is its 2 life"))
+    if amount == "free":
+        return ("once each turn, a colourless spell cast from the hand for {0}: once nothing else in the hand can "
+                "be paid that turn, the dearest one left, unpayable or blocked by the mana held back for a combo "
+                "line or a paid activation; never an X spell, whose X would be 0, nor one the reductions already "
+                "make free")
+    return None
 
 
 def card_names_text(cards: list[str]) -> str:
@@ -8691,13 +9036,28 @@ def card_names_text(cards: list[str]) -> str:
     return cards[0] if len(cards) == 1 else ", ".join(cards[:-1]) + " and " + cards[-1]
 
 
-def spell_cost_reducer_methodology(config: dict | None, early=()) -> str:
+def card_list_text(cards) -> str:
+    """A list of cards as the Credited sentence gives them: card_names_text,
+    or, for three or more with a comma in a name (Longshot, Rebel Bowman),
+    one by one in name order, joined by semicolons."""
+    cards = list(cards)
+    if len(cards) >= 3 and any("," in card for card in cards):
+        return "; ".join(sorted(cards))
+    return card_names_text(cards)
+
+
+def spell_cost_reducer_methodology(config: dict | None, early=(), token_power: int | None = None,
+                                   life_gain_names=frozenset()) -> str:
     """The SPELL_COST_REDUCERS sentence of the goldfish methodology, for a
     deck with an entry only ("" otherwise): the rule, the cards credited
     (grouped by amount, spells and source), changelings and Maskwood Nexus,
     the cards cast with the mana sources, before the commander (``early``:
     the context's earlyMoved), the cards not modeled and the combo-gate
-    floor."""
+    floor. Step 2's entries in their own words (reducer_own_words;
+    ``token_power``: the power the deck's token engine gives its creature
+    tokens, None without one; ``life_gain_names``: the cards whose life
+    the deck's life-gain engine credits on a tap) and the first-each-turn
+    rule."""
     if config is None:
         return ""
     text = (" Spell cost reductions modeled (owner decision 2026-12-01): a reducer on the battlefield (a land "
@@ -8707,12 +9067,22 @@ def spell_cost_reducer_methodology(config: dict | None, early=()) -> str:
             "coloured amount off that colour's pips, never below zero; reducers stack; {C} and hybrid pips stay, "
             "and abilities and free casts are not reduced.")
     groups: dict = {}
+    own: dict = {}
     for name, entry in config["reducers"].items():
         amount = entry["amount"]
-        amount_text = (f"{amount} less" if not isinstance(amount, dict) else
-                       "".join(f"{{{colour}}}" * amount.get(colour, 0) for colour in "WUBRG") + " less")
-        suffix = ", from the command zone or the battlefield" if entry.get("commandZone") else ""
-        suffix += ", coloured mana only" if isinstance(amount, dict) else ""
+        words = reducer_own_words(name, entry, token_power, life_gain_names)
+        if words is not None:
+            own[name] = words
+            continue
+        if amount == "perCounter":
+            amount_text = "1 less per +1/+1 counter on it,"
+            suffix = (f"; that spell puts {NUMBER_WORDS.get(entry['countersOnFirst'], entry['countersOnFirst'])} "
+                      "+1/+1 counters on it, the only counters counted")
+        else:
+            amount_text = (f"{amount} less" if not isinstance(amount, dict) else
+                           "".join(f"{{{colour}}}" * amount.get(colour, 0) for colour in "WUBRG") + " less")
+            suffix = ", from the command zone or the battlefield" if entry.get("commandZone") else ""
+            suffix += ", coloured mana only" if isinstance(amount, dict) else ""
         groups.setdefault((amount_text, reducer_spell_words(entry), suffix), []).append(name)
     if groups:
         # The amount in brackets: a card name with a comma (Longshot, Rebel
@@ -8725,12 +9095,17 @@ def spell_cost_reducer_methodology(config: dict | None, early=()) -> str:
                 parts += [(key, [card]) for card in cards]
             else:
                 parts.append((key, cards))
-        text += " Credited: " + "; ".join(
-            f"{card_names_text(cards)} "
-            f"({amount_text} {'each ' if len(cards) > 1 else ''}on {words}{suffix})"
-            for (amount_text, words, suffix), cards in sorted(parts, key=lambda part: (part[0], part[1]))) + "."
+        credited = [f"{card_names_text(cards)} "
+                    f"({amount_text} {'each ' if len(cards) > 1 else ''}on {words}{suffix})"
+                    for (amount_text, words, suffix), cards in sorted(parts, key=lambda part: (part[0], part[1]))]
     else:
-        text += " No card in this deck is credited."
+        credited = []
+    credited += [f"{name} ({words})" for name, words in sorted(own.items())]
+    text += (" Credited: " + "; ".join(credited) + ".") if credited else " No card in this deck is credited."
+    if any(entry.get("firstEachTurn") for entry in config["reducers"].values()):
+        text += (" A first-each-turn reduction goes to the first spell of its kind cast that turn; any spell of "
+                 "that kind cast that turn uses the turn's first, the reducer's own cast and the commander's "
+                 "included.")
     if any("creatureType" in entry for entry in config["reducers"].values()):
         every = config.get("allCreatureTypes", ())
         text += (" A changeling is every creature type"
@@ -8741,14 +9116,13 @@ def spell_cost_reducer_methodology(config: dict | None, early=()) -> str:
         one = len(cards) == 1
         text += (f" Reducers are setup (owner decision 2026-12-02): the credited {'card' if one else 'cards'} "
                  "the cast order would otherwise put after threats and draw spells ("
-                 + ("; ".join(cards) if len(cards) >= 3 and any("," in card for card in cards)
-                    else card_names_text(cards))
+                 + card_list_text(cards)
                  + f") {'is' if one else 'are'} cast with the mana sources, by mana value (after a mana source "
                  "of the same mana value), before the commander, even on a turn whose mana pays for only one of "
                  f"the two, except when paying for {'it' if one else 'one'} would spend mana the goldfish holds "
                  "back for a combo line or a paid activation: then it waits and the commander is cast.")
     if config["notModeled"]:
-        text += " Not modeled: " + "; ".join(f"{', '.join(cards)} ({reason})"
+        text += " Not modeled: " + "; ".join(f"{card_list_text(cards)} ({reason})"
                                               for reason, cards in config["notModeled"]) + "."
     text += (" Floor: combo lines and the mana kept back for them are priced at printed costs, so they read high "
              "where a reducer is out.")
@@ -9638,8 +10012,13 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
         )
     if ping_engine is not None:
         section["methodology"] += ping_engine_methodology(ping_engine, context, decklist)
+    swarm = context.get("tokenEngine") or context.get("tokenMakers")
+    life_gain = context.get("lifeGainEngine")
     section["methodology"] += spell_cost_reducer_methodology(context.get("spellCostReducers"),
-                                                             context.get("earlyMoved", ()))
+                                                             context.get("earlyMoved", ()),
+                                                             None if swarm is None else swarm["tokenPower"],
+                                                             frozenset() if life_gain is None
+                                                             else frozenset(life_gain["manaGain"]))
     return section, combo_assembly
 
 

@@ -2,9 +2,13 @@
 //
 // The mana label is decided on shares of the mana-simulation games, with two
 // in-between states within a point of 50% (near strong, near adequate), and
-// the share that decided it shows under it. titan-convergence's turn-4 share
-// of games with 6 or more mana (its average mana value, 5.5, rounded up) sits
-// in that band on every seed measured: near adequate.
+// the share that decided it shows under it (the page shows the label the
+// export wrote: src/__tests__/components/Performance.test.tsx renders "near
+// adequate", and the bands themselves are tested with the exporter, in
+// tests/test_export_simulation_results_helpers.py). titan-convergence's
+// turn-4 share of games with 6 or more mana (its average mana value, 5.5,
+// rounded up) reads light since its mana simulation stopped counting Darksteel
+// Monolith as a mana rock (owner decision 3, 2026-12-02).
 //
 // The header names both game counts: the goldfish's and the mana
 // simulation's. Like the note it replaced, it is hidden at 768px and below.
@@ -14,13 +18,13 @@ import { expect, test } from './support/test';
 test.describe('Performance: the MANA tile and the game counts', () => {
   test.use({ cards: 'seeded', viewport: { width: 1440, height: 900 } });
 
-  // The line pins the committed simulation.json (50.2% at the committed seed):
+  // The line pins the committed simulation.json (45.9% at the committed seed):
   // a re-export that moves the share moves this line.
   test("titan-convergence's MANA tile shows its label and the share that decided it", async ({ page }) => {
     await page.goto('/deck/titan-convergence');
     const tile = page.locator('.gv1-perf .gv1-kpi').filter({ hasText: /^MANA/ });
-    const line = '50.2% of games have 6 or more mana on turn 4';
-    await expect(tile.locator(':scope > *')).toHaveText(['MANA', 'near adequate', line, /^mulligan · /]);
+    const line = '45.9% of games have 6 or more mana on turn 4';
+    await expect(tile.locator(':scope > *')).toHaveText(['MANA', 'light', line, /^mulligan · /]);
     await expect(tile.getByText(line, { exact: true })).toBeVisible();
   });
 
