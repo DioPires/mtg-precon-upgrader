@@ -747,6 +747,500 @@ class PerArchetypeTypeConstraintTests(unittest.TestCase):
         self.assertEqual(matched, [])
 
 
+class LandsMatterPlaybookTests(unittest.TestCase):
+    """Owner-approved 2026-12-08: the live `lands-matter` entry admits cards that sacrifice
+    your lands, return or put land cards from a graveyard, play lands from your graveyard, or
+    trigger on your lands going to a graveyard. It keeps out land sacrifice that another player
+    makes or chooses, sacrifices inside quotes, exiling a land card from your graveyard, and
+    land-play bans on every player. Each QUALIFY card matches one of the entry's patterns and
+    no other (Long Feng, Grand Secretariat: see its test), so breaking the wording named beside
+    it drops the card from the pool; each STAY_OUT card would enter the pool only if the guard
+    named beside it broke. Oracle text is the Scryfall mirror's of 2026-12-08."""
+
+    DECK_ID = "lands-matter-test-deck"
+    ARCHETYPE = "Lands Matter / Landfall"
+    QUALIFY = {
+        # return ... land cards from your graveyard
+        "Splendid Reclamation": (
+            "Sorcery", 4, ["G"],
+            "Return all land cards from your graveyard to the battlefield tapped.",
+        ),
+        # return target land card (singular)
+        "Cartographer": (
+            "Creature — Human", 3, ["G"],
+            "When this creature enters, you may return target land card from your graveyard to your "
+            "hand.",
+        ),
+        # put ... land card from a graveyard
+        "Restore": (
+            "Sorcery", 2, ["G"],
+            "Put target land card from a graveyard onto the battlefield under your control.",
+        ),
+        # from your hand or graveyard
+        "Dread Tiller": (
+            "Artifact Creature — Scarecrow", 3, ["B", "G"],
+            "When this creature enters, put a -1/-1 counter on target creature.\nWhenever a creature "
+            "with a -1/-1 counter on it dies, you may put a land card from your hand or graveyard "
+            "onto the battlefield tapped.",
+        ),
+        # from your hand and/or graveyard
+        "Worldsoul's Rage": (
+            "Sorcery", 2, ["G", "R"],
+            "Worldsoul's Rage deals X damage to any target. Put up to X land cards from your hand "
+            "and/or graveyard onto the battlefield tapped.",
+        ),
+        # a land card or Elf card
+        "Roots of Wisdom": (
+            "Sorcery", 2, ["G"],
+            "Mill three cards, then return a land card or Elf card from your graveyard to your hand. "
+            "If you can't, draw a card. (To mill a card, put the top card of your library into your "
+            "graveyard.)",
+        ),
+        # play lands from your graveyard
+        "Conduit of Worlds": (
+            "Artifact", 4, ["G"],
+            "You may play lands from your graveyard.\n{T}: Choose target nonland permanent card in "
+            "your graveyard. If you haven't cast a spell this turn, you may cast that card. If you "
+            "do, you can't cast additional spells this turn. Activate only as a sorcery.",
+        ),
+        # play a land from your graveyard
+        "Serra Paragon": (
+            "Creature — Angel", 4, ["W"],
+            "Flying\nOnce during each of your turns, you may play a land from your graveyard or cast a "
+            "permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When "
+            "this permanent is put into a graveyard from the battlefield, exile it and you gain 2 "
+            "life.\"",
+        ),
+        # play Desert lands
+        "Hazezon, Shaper of Sand": (
+            "Legendary Creature — Human Warrior", 3, ["G", "R", "W"],
+            "Desertwalk (This creature can't be blocked as long as defending player controls a "
+            "Desert.)\nYou may play Desert lands from your graveyard.\nWhenever a Desert you control "
+            "enters, create two 1/1 red, green, and white Sand Warrior creature tokens.",
+        ),
+        # play a historic land
+        "The Eighth Doctor": (
+            "Legendary Creature — Time Lord Doctor", 6, ["U", "W"],
+            "When The Eighth Doctor enters, mill three cards.\nOnce during each of your turns, you may "
+            "play a historic land or cast a historic permanent spell from your graveyard. If you do, "
+            "it gains \"If this permanent would leave the battlefield, exile it instead of putting it "
+            "anywhere else.\"",
+        ),
+        # play lands and cast ... spells
+        "Zask, Skittering Swarmlord": (
+            "Legendary Creature — Insect", 5, ["B", "G"],
+            "You may play lands and cast Insect spells from your graveyard.\nWhenever another Insect "
+            "you control dies, put it on the bottom of its owner's library, then mill two cards. (Put "
+            "the top two cards of your library into your graveyard.)\n{1}{B/G}: Target Insect gets "
+            "+1/+0 and gains deathtouch until end of turn. ({B/G} can be paid with either {B} or "
+            "{G}.)",
+        ),
+        # play a land or cast ... from among cards in your graveyard
+        "Kagha, Shadow Archdruid": (
+            "Legendary Creature — Elf Druid", 4, ["B", "G"],
+            "Whenever Kagha attacks, it gains deathtouch until end of turn. Mill two cards. (Put the "
+            "top two cards of your library into your graveyard.)\nOnce during each of your turns, you "
+            "may play a land or cast a permanent spell from among cards in your graveyard that were "
+            "put there from your library this turn.",
+        ),
+        # sacrifice a land
+        "Zuran Orb": ("Artifact", 0, [], "Sacrifice a land: You gain 2 life."),
+        # sacrifice a land; "You can't play lands" bans only you, not all players
+        "Aggressive Mining": (
+            "Enchantment", 4, ["R"],
+            "You can't play lands.\nSacrifice a land: Draw two cards. Activate only once each turn.",
+        ),
+        # an artifact, creature, or land
+        "Greater Gargadon": (
+            "Creature — Beast", 10, ["R"],
+            "Suspend 10—{R}\nSacrifice an artifact, creature, or land: Remove a time counter from this "
+            "card. Activate only if this card is suspended.",
+        ),
+        # another creature or land
+        "Morkrut Necropod": (
+            "Creature — Slug Horror", 6, ["B"],
+            "Menace (This creature can't be blocked except by two or more creatures.)\nWhenever this "
+            "creature attacks or blocks, sacrifice another creature or land.",
+        ),
+        # an artifact or land
+        "Destructive Digger": (
+            "Creature — Goblin", 3, ["R"],
+            "{3}, {T}, Sacrifice an artifact or land: Draw a card.",
+        ),
+        # two untapped lands
+        "Scorched Ruins": (
+            "Land", 0, [],
+            "If this land would enter, sacrifice two untapped lands instead. If you do, put this land "
+            "onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add "
+            "{C}{C}{C}{C}.",
+        ),
+        # three lands
+        "Torpid Moloch": (
+            "Creature — Lizard", 1, ["R"],
+            "Defender (This creature can't attack.)\nSacrifice three lands: This creature loses "
+            "defender until end of turn.",
+        ),
+        # five lands
+        "Jokulmorder": (
+            "Creature — Leviathan", 7, ["U"],
+            "Trample\nThis creature enters tapped.\nWhen this creature enters, sacrifice it unless you "
+            "sacrifice five lands.\nThis creature doesn't untap during your untap step.\nWhenever you "
+            "play an Island, you may untap this creature.",
+        ),
+        # X lands
+        "Copper-Leaf Angel": (
+            "Artifact Creature — Angel", 5, [],
+            "Flying\n{T}, Sacrifice X lands: Put X +1/+1 counters on this creature.",
+        ),
+        # any number of lands
+        "Mana Seism": ("Sorcery", 2, ["R"], "Sacrifice any number of lands, then add that much {C}."),
+        # a basic land
+        "Excavator": (
+            "Artifact", 2, [],
+            "{T}, Sacrifice a basic land: Target creature gains landwalk of each of the land types of "
+            "the sacrificed land until end of turn. (It can't be blocked as long as defending player "
+            "controls a land of any of those types.)",
+        ),
+        # a snow land
+        "Sunstone": (
+            "Artifact", 3, [],
+            "{2}, Sacrifice a snow land: Prevent all combat damage that would be dealt this turn.",
+        ),
+        # a Forest
+        "Dark Heart of the Wood": ("Enchantment", 2, ["B", "G"], "Sacrifice a Forest: You gain 3 life."),
+        # three Forests (plural)
+        "Primeval Force": (
+            "Creature — Elemental", 5, ["G"],
+            "When this creature enters, sacrifice it unless you sacrifice three Forests.",
+        ),
+        # a Mountain
+        "Thunderclap": (
+            "Instant", 3, ["R"],
+            "You may sacrifice a Mountain rather than pay this spell's mana cost.\nThunderclap deals 3 "
+            "damage to target creature.",
+        ),
+        # two Mountains (plural)
+        "Fireblast": (
+            "Instant", 6, ["R"],
+            "You may sacrifice two Mountains rather than pay this spell's mana cost.\nFireblast deals "
+            "4 damage to any target.",
+        ),
+        # a Swamp
+        "Marsh Lurker": (
+            "Creature — Beast", 4, ["B"],
+            "Sacrifice a Swamp: This creature gains fear until end of turn. (It can't be blocked "
+            "except by artifact creatures and/or black creatures.)",
+        ),
+        # two Swamps (plural)
+        "Mold Demon": (
+            "Creature — Fungus Demon", 7, ["B"],
+            "When this creature enters, sacrifice it unless you sacrifice two Swamps.",
+        ),
+        # an Island
+        "Coral Reef": (
+            "Enchantment", 2, ["U"],
+            "This enchantment enters with four polyp counters on it.\nSacrifice an Island: Put two "
+            "polyp counters on this enchantment.\n{U}, Tap an untapped blue creature you control, "
+            "Remove a polyp counter from this enchantment: Put a +0/+1 counter on target creature.",
+        ),
+        # three Islands (plural)
+        "Walk the Aeons": (
+            "Sorcery", 6, ["U"],
+            "Buyback—Sacrifice three Islands. (You may sacrifice three Islands in addition to any "
+            "other costs as you cast this spell. If you do, put this card into your hand as it "
+            "resolves.)\nTarget player takes an extra turn after this one.",
+        ),
+        # a Plains
+        "Kjeldoran Outpost": (
+            "Land", 0, ["W"],
+            "If this land would enter, sacrifice a Plains instead. If you do, put this land onto the "
+            "battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add {W}.\n{1}{W}, {T}: "
+            "Create a 1/1 white Soldier creature token.",
+        ),
+        # sacrifice this land
+        "Strip Mine": ("Land", 0, [], "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target land."),
+        # sacrifice this land, then a quoted token ability
+        "Spawning Bed": (
+            "Land", 0, [],
+            "{T}: Add {C}.\n{6}, {T}, Sacrifice this land: Create three 1/1 colorless Eldrazi Scion "
+            "creature tokens. They have \"Sacrifice this token: Add {C}.\"",
+        ),
+        # this land ... sacrifice it
+        "Riveteers Overlook": (
+            "Land", 0, [],
+            "When this land enters, sacrifice it. When you do, search your library for a basic Swamp, "
+            "Mountain, or Forest card, put it onto the battlefield tapped, then shuffle and you gain "
+            "1 life.",
+        ),
+        # this land ... sacrifice it (no counters left)
+        "Gemstone Mine": (
+            "Land", 0, [],
+            "This land enters with three mining counters on it.\n{T}, Remove a mining counter from "
+            "this land: Add one mana of any color. If there are no mining counters on this land, "
+            "sacrifice it.",
+        ),
+        # this land and sacrifice it (activated cost)
+        "Hellion Crucible": (
+            "Land", 0, ["R"],
+            "{T}: Add {C}.\n{1}{R}, {T}: Put a pressure counter on this land.\n{1}{R}, {T}, Remove two "
+            "pressure counters from this land and sacrifice it: Create a 4/4 red Hellion creature "
+            "token with haste. (It can attack and {T} as soon as it comes under your control.)",
+        ),
+        # whenever you sacrifice a Desert
+        "Desert Warfare": (
+            "Enchantment", 4, ["G"],
+            "Whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard "
+            "from your hand or library, put that card onto the battlefield under your control at the "
+            "beginning of your next end step.\nAt the beginning of combat on your turn, if you control "
+            "five or more Deserts, create that many 1/1 red, green, and white Sand Warrior creature "
+            "tokens. They gain haste.",
+        ),
+        # a land card is put into your graveyard
+        "Skola Grovedancer": (
+            "Enchantment Creature — Satyr Druid", 2, ["G"],
+            "Whenever a land card is put into your graveyard from anywhere, you gain 1 life.\n{2}{G}: "
+            "Mill a card. (Put the top card of your library into your graveyard.)",
+        ),
+        # one or more land cards are put into your graveyard
+        "Crawling Sensation": (
+            "Enchantment", 3, ["G"],
+            "At the beginning of your upkeep, you may mill two cards. (You may put the top two cards "
+            "of your library into your graveyard.)\nWhenever one or more land cards are put into your "
+            "graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature "
+            "token.",
+        ),
+        # a land you control is put into a graveyard (with `lands? you control`)
+        "Long Feng, Grand Secretariat": (
+            "Legendary Creature — Human Advisor", 3, ["B", "G"],
+            "Whenever another creature you control or a land you control is put into a graveyard from "
+            "the battlefield, put a +1/+1 counter on target creature you control.",
+        ),
+        # enchanted land dies
+        "Vastwood Zendikon": (
+            "Enchantment — Aura", 5, ["G"],
+            "Enchant land\nEnchanted land is a 6/4 green Elemental creature. It's still a land.\nWhen "
+            "enchanted land dies, return that card to its owner's hand.",
+        ),
+        # enchanted Island is put into a graveyard
+        "Genju of the Falls": (
+            "Enchantment — Aura", 1, ["U"],
+            "Enchant Island\n{2}: Enchanted Island becomes a 3/2 blue Spirit creature with flying "
+            "until end of turn. It's still a land.\nWhen enchanted Island is put into a graveyard, you "
+            "may return this card from your graveyard to your hand.",
+        ),
+        # enchanted land is put into a graveyard
+        "Genju of the Realm": (
+            "Legendary Enchantment — Aura", 5, ["B", "G", "R", "U", "W"],
+            "Enchant land\n{2}: Enchanted land becomes a legendary 8/12 Spirit creature with trample "
+            "until end of turn. It's still a land.\nWhen enchanted land is put into a graveyard, you "
+            "may return Genju of the Realm from your graveyard to your hand.",
+        ),
+        # enchanted Forest is put into a graveyard
+        "Genju of the Cedars": (
+            "Enchantment — Aura", 1, ["G"],
+            "Enchant Forest\n{2}: Enchanted Forest becomes a 4/4 green Spirit creature until end of "
+            "turn. It's still a land.\nWhen enchanted Forest is put into a graveyard, you may return "
+            "this card from your graveyard to your hand.",
+        ),
+        # enchanted Mountain is put into a graveyard
+        "Genju of the Spires": (
+            "Enchantment — Aura", 1, ["R"],
+            "Enchant Mountain\n{2}: Enchanted Mountain becomes a 6/1 red Spirit creature until end of "
+            "turn. It's still a land.\nWhen enchanted Mountain is put into a graveyard, you may return "
+            "this card from your graveyard to your hand.",
+        ),
+        # enchanted Plains is put into a graveyard
+        "Genju of the Fields": (
+            "Enchantment — Aura", 1, ["W"],
+            "Enchant Plains\n{2}: Until end of turn, enchanted Plains becomes a 2/5 white Spirit "
+            "creature with \"Whenever this creature deals damage, its controller gains that much "
+            "life.\" It's still a land.\nWhen enchanted Plains is put into a graveyard, you may return "
+            "this card from your graveyard to your hand.",
+        ),
+        # enchanted Swamp is put into a graveyard
+        "Genju of the Fens": (
+            "Enchantment — Aura", 1, ["B"],
+            "Enchant Swamp\n{2}: Until end of turn, enchanted Swamp becomes a 2/2 black Spirit "
+            "creature with \"{B}: This creature gets +1/+1 until end of turn.\" It's still a land.\nWhen "
+            "enchanted Swamp is put into a graveyard, you may return this card from your graveyard to "
+            "your hand.",
+        ),
+    }
+    STAY_OUT = {
+        # each player sacrifices
+        "Wildfire": (
+            "Sorcery", 6, ["R"],
+            "Each player sacrifices four lands of their choice. Wildfire deals 4 damage to each "
+            "creature.",
+        ),
+        # each player sacrifices
+        "Akki Blizzard-Herder": (
+            "Creature — Goblin Shaman", 2, ["R"],
+            "When this creature dies, each player sacrifices a land of their choice.",
+        ),
+        # any player may sacrifice
+        "Argothian Wurm": (
+            "Creature — Wurm", 4, ["G"],
+            "Trample\nWhen this creature enters, any player may sacrifice a land of their choice. If a "
+            "player does, put this creature on top of its owner's library.",
+        ),
+        # that permanent's controller may sacrifice
+        "Chain of Vapor": (
+            "Instant", 1, ["U"],
+            "Return target nonland permanent to its owner's hand. Then that permanent's controller "
+            "may sacrifice a land of their choice. If the player does, they may copy this spell and "
+            "may choose a new target for that copy.",
+        ),
+        # sacrifice it, not this land
+        "Kiki-Jiki, Mirror Breaker": (
+            "Legendary Creature — Goblin Shaman", 5, ["R"],
+            "Haste\n{T}: Create a token that's a copy of target nonlegendary creature you control, "
+            "except it has haste. Sacrifice it at the beginning of the next end step.",
+        ),
+        # this creature ... sacrifice it, not this land
+        "War Elemental": (
+            "Creature — Elemental", 3, ["R"],
+            "When this creature enters, sacrifice it unless an opponent was dealt damage this "
+            "turn.\nWhenever an opponent is dealt damage, put that many +1/+1 counters on this "
+            "creature.",
+        ),
+        # this land ... it, no sacrifice
+        "Vivid Marsh": (
+            "Land", 0, ["B"],
+            "This land enters tapped with two charge counters on it.\n{T}: Add {B}.\n{T}, Remove a "
+            "charge counter from this land: Add one mana of any color.",
+        ),
+        # this land ... sacrifice each other permanent, not sacrifice it
+        "Sheltered Valley": (
+            "Land", 0, [],
+            "If this land would enter, instead sacrifice each other permanent named Sheltered Valley "
+            "you control, then put this land onto the battlefield.\nAt the beginning of your upkeep, "
+            "if you control three or fewer lands, you gain 1 life.\n{T}: Add {C}.",
+        ),
+        # a quoted cost
+        "Brutal Suppression": (
+            "Enchantment", 1, ["R"],
+            "Activated abilities of nontoken Rebels cost an additional \"Sacrifice a land\" to "
+            "activate.",
+        ),
+        # a quoted granted ability
+        "Custody Battle": (
+            "Enchantment — Aura", 2, ["R"],
+            "Enchant creature\nEnchanted creature has \"At the beginning of your upkeep, target "
+            "opponent gains control of this creature unless you sacrifice a land.\"",
+        ),
+        # anti-pattern: players can't play lands
+        "Territorial Dispute": (
+            "Enchantment", 6, ["R"],
+            "At the beginning of your upkeep, sacrifice this enchantment unless you sacrifice a "
+            "land.\nPlayers can't play lands.",
+        ),
+        # anti-pattern: each player's upkeep land sacrifice
+        "Mana Vortex": (
+            "Enchantment", 3, ["U"],
+            "When you cast this spell, counter it unless you sacrifice a land.\nAt the beginning of "
+            "each player's upkeep, that player sacrifices a land of their choice.\nWhen there are no "
+            "lands on the battlefield, sacrifice this enchantment.",
+        ),
+        # any player's land goes to a graveyard
+        "Dingus Egg": (
+            "Artifact", 4, [],
+            "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 "
+            "damage to that land's controller.",
+        ),
+        # enchanted land is tapped, not put into a graveyard
+        "Wild Growth": (
+            "Enchantment — Aura", 1, ["G"],
+            "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an "
+            "additional {G}.",
+        ),
+        # a land card goes to any graveyard
+        "Centaur Vinecrasher": (
+            "Creature — Plant Centaur", 4, ["G"],
+            "Trample\nThis creature enters with a number of +1/+1 counters on it equal to the number "
+            "of land cards in all graveyards.\nWhenever a land card is put into a graveyard from "
+            "anywhere, you may pay {G}{G}. If you do, return this card from your graveyard to your "
+            "hand.",
+        ),
+        # exile a land card from your graveyard
+        "Hostile Desert": (
+            "Land — Desert", 0, [],
+            "{T}: Add {C}.\n{2}, Exile a land card from your graveyard: This land becomes a 3/4 "
+            "Elemental creature until end of turn. It's still a land.",
+        ),
+        # a land card from your hand, not a graveyard
+        "Sakura-Tribe Scout": (
+            "Creature — Snake Shaman Scout", 1, ["G"],
+            "{T}: You may put a land card from your hand onto the battlefield.",
+        ),
+        # play lands from the library, or from your hand, not your graveyard
+        "Experimental Frenzy": (
+            "Enchantment", 4, ["R"],
+            "You may look at the top card of your library any time.\nYou may play lands and cast "
+            "spells from the top of your library.\nYou can't play lands or cast spells from your "
+            "hand.\n{3}{R}: Destroy this enchantment.",
+        ),
+        # nonland card from your graveyard
+        "Warden of the Eye": (
+            "Creature — Djinn Wizard", 5, ["R", "U", "W"],
+            "When this creature enters, return target noncreature, nonland card from your graveyard "
+            "to your hand.",
+        ),
+        # off theme
+        "Lightning Bolt": ("Instant", 1, ["R"], "Lightning Bolt deals 3 damage to any target."),
+        # off theme
+        "Mayhem Devil": (
+            "Creature — Devil", 3, ["B", "R"],
+            "Whenever a player sacrifices a permanent, this creature deals 1 damage to any target.",
+        ),
+    }
+
+    def _card(self, name, fields):
+        type_line, cmc, color_identity, oracle_text = fields
+        return {
+            "name": name,
+            "cmc": cmc,
+            "mana_cost": "",
+            "type_line": type_line,
+            "oracle_text": oracle_text,
+            "color_identity": color_identity,
+        }
+
+    def _pool(self):
+        commander = ("Legendary Creature — Elf", 3, ["W", "U", "B", "R", "G"], "Vigilance")
+        cards = [self._card("Test Commander", commander)]
+        cards += [self._card(n, f) for n, f in {**self.QUALIFY, **self.STAY_OUT}.items()]
+        deck = {"commander": "Test Commander", "archetypes": ["lands-matter"], "decklist": []}
+        playbook = json.loads(candidate_pool.PLAYBOOK_FILE.read_text())
+        with contextlib.redirect_stderr(io.StringIO()):
+            out = candidate_pool.generate_for_deck(
+                self.DECK_ID, deck, cards, {c["name"]: c for c in cards}, playbook,
+                owned=None, game_changers=set(), mirror_updated_at="test", limit=len(cards),
+            )
+        return {c["name"]: c for c in out["candidates"]}
+
+    def test_land_sacrifice_land_recursion_and_land_to_graveyard_cards_qualify(self):
+        pool = self._pool()
+        self.assertEqual([n for n in self.QUALIFY if n not in pool], [])
+        for name in self.QUALIFY:
+            self.assertEqual(pool[name]["matched_archetypes"], [self.ARCHETYPE], name)
+
+    def test_other_players_land_sacrifice_quoted_costs_and_land_play_bans_stay_out(self):
+        pool = self._pool()
+        self.assertEqual(sorted(set(pool) & set(self.STAY_OUT)), [])
+
+    def test_one_and_two_pattern_hits_score_the_approved_density(self):
+        """5.7 and 11.4 are one and two pattern hits of the entry as approved on 2026-12-08. A
+        pattern added that these two cards do not match lowers their density, so this test is
+        where a diluted pattern list shows up. Zuran Orb hits one pattern. Long Feng, Grand
+        Secretariat hits two: every text with "a land you control is put into a graveyard" also
+        matches `lands? you control`, so that wording admits no card alone and shows only as a
+        second hit."""
+        pool = self._pool()
+        self.assertEqual(pool["Zuran Orb"]["score_breakdown"]["density"], 5.7)
+        self.assertEqual(pool["Long Feng, Grand Secretariat"]["score_breakdown"]["density"], 11.4)
+
+
 class CandidatePinTests(unittest.TestCase):
     """DEC-992: deck.json candidate_pins seat cards below the cut, flagged pinned."""
 

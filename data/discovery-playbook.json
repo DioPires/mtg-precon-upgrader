@@ -317,15 +317,15 @@
     },
     "lands-matter": {
       "name": "Lands Matter / Landfall",
-      "summary": "Trigger off lands entering or being in your graveyard; recur lands or play extra lands per turn.",
+      "summary": "Trigger off lands entering or going to your graveyard; sacrifice lands for value; recur lands from the graveyard or play extra lands per turn.",
       "oracle_patterns": [
         "landfall",
-        "whenever a land enters[^.]*under your control",
         "play an additional land",
-        "return target land card from your graveyard",
         "search your library for (?:a|any number of)[^.]*land",
-        "(?:you may )?play a land from your graveyard",
-        "lands? you control"
+        "lands? you control",
+        "\\b(?:return|put)[^.]*\\bland cards? (?:or [a-z]+ cards? )?from (?:your|a|any) (?:hand (?:and/)?or )?graveyard|\\bplay (?:a )?(?:[a-z]+ )?lands?\\b(?: (?:and|or) cast [^.]*?)? from (?:among cards in )?your graveyard",
+        "(?:(?<!player may )(?<!controller may )\\bsacrifice (?:a|an|another|this|two|three|four|five|x|any number of|one or more) (?:untapped |basic |snow |nonbasic )?(?:artifact or |creature or |artifact, creature, or )?(?:lands?|forests?|mountains?|swamps?|islands?|plains|deserts?)\\b|\\bthis land\\b[^.]*\\bsacrifice it\\b)(?=(?:[^\"\\n]*\"[^\"\\n]*\")*[^\"\\n]*(?:\\n|\\Z))",
+        "\\blands? (?:you control (?:is|are) put into (?:a|your)|cards? (?:is|are) put into your) graveyard|\\benchanted (?:land dies|(?:land|forest|island|mountain|plains|swamp) is put into a graveyard)"
       ],
       "type_constraints": [],
       "cmc_max": 5,
@@ -338,7 +338,10 @@
         "Wayward Swordtooth",
         "Azusa, Lost but Seeking"
       ],
-      "anti_patterns": []
+      "anti_patterns": [
+        "players can't play lands",
+        "at the beginning of each player's upkeep, that player sacrifices a land"
+      ]
     },
     "etb-flicker": {
       "name": "ETB Value / Flicker",
