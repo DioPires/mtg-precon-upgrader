@@ -2,8 +2,9 @@
 """DEC-426 manabase discovery + audit.
 
 The candidate pipeline (generate_candidate_pool.score_card) disqualifies any
-card with no archetype-pattern match, so fixing lands never reach
-candidates.json (0/200 for every deck). This standalone audit closes that gap:
+card with no archetype-pattern match and has no color-fixing term, so a land
+reaches candidates.json only when its text matches one of the deck's archetype
+patterns, never for its fixing. This standalone audit closes that gap:
 
 1. Audit — Karsten color compliance, pip census, untapped ratio, land count
    fit for the deck's current manabase (reuses compute_deck_metrics math).
