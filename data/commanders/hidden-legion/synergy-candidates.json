@@ -1789,7 +1789,7 @@
     "crowdPriorApplied": true,
     "deckId": "hidden-legion",
     "deepFocused": false,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-08T18:31:30.455797+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -1993,26 +1993,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Springleaf Parade",
-        "Thrumming Hivepool"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Thrumming Hivepool",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Springleaf Parade",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Lathliss, Dragon Queen",
         "Springleaf Parade"
       ],
@@ -2065,6 +2045,26 @@
           "magnitude": 1,
           "to": "Springleaf Parade",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Springleaf Parade",
+        "Thrumming Hivepool"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Thrumming Hivepool",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Springleaf Parade",
+          "toFeature": "etb_trigger"
         }
       ]
     },

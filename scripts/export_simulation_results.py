@@ -507,7 +507,7 @@ KEY_COMBOS = {
                 {
                     "members": [
                         "Soul Warden", "Soul's Attendant", "Essence Warden", "Auriok Champion",
-                        "Prosperous Innkeeper", "Haliya, Guided by Light", "Guide of Souls",
+                        "Prosperous Innkeeper", "Haliya, Guided by Light", "Liliana the Faultless",
                         "Case of the Uneaten Feast",
                     ],
                     "noPriority": True,
@@ -1292,6 +1292,10 @@ TOKEN_MAKER_ENGINE = {
 #       an opponent's
 #   ownCreatureEnters — "Whenever another creature you control enters, you
 #       gain 1 life."
+#   ownCreatureOrPlaneswalkerEnters — "Whenever another creature or
+#       planeswalker you control enters, you gain 1 life.": a creature of ours
+#       as ownCreatureEnters, and a planeswalker of ours (the goldfish casts
+#       them); owner-approved 2026-12-08
 #   creatureOrArtifactEnters — "Whenever <it> or another creature or artifact
 #       you control enters, you gain 1 life.": itself included
 #   opponentCreatureEnters — "Whenever a creature an opponent controls enters,
@@ -1360,16 +1364,16 @@ LIFE_GAIN_ENGINE = {
         "lotusMaker": "Kwia Vigorbloom",
         # Soul's Attendant and Auriok Champion: "you may gain 1 life".
         "anyCreatureEnters": {"Soul Warden", "Soul's Attendant", "Essence Warden", "Auriok Champion"},
-        # Guide of Souls also gets an energy counter (not credited).
-        "ownCreatureEnters": {"Prosperous Innkeeper", "Guide of Souls"},
+        "ownCreatureEnters": {"Prosperous Innkeeper"},
+        "ownCreatureOrPlaneswalkerEnters": {"Liliana the Faultless"},
         "creatureOrArtifactEnters": {"Haliya, Guided by Light"},
         "opponentCreatureEnters": {"Authority of the Consuls"},
         "castGain": {"Aetherflux Reservoir"},
         "manaGain": {"The Great Henge"},
         "manaOpponentCreature": {"Forbidden Orchard"},
         # "Flying, vigilance, lifelink, ward {2}"; "Flying / Lifelink";
-        # "Lifelink" (Serra Ascendant, Enduring Innocence).
-        "lifelinkNames": {"Kwia Vigorbloom", "Archangel of Thune", "Serra Ascendant", "Enduring Innocence"},
+        # "Lifelink" (Serra Ascendant, Enlightened Confidant).
+        "lifelinkNames": {"Kwia Vigorbloom", "Archangel of Thune", "Serra Ascendant", "Enlightened Confidant"},
         "selfCounters": {"Ajani's Pridemate", "Essence Channeler", "Tigra, Feline Fury", "Exemplar of Light",
                          "Dr. Beverly Crusher"},
         "teamCounters": {"Archangel of Thune"},
@@ -1400,21 +1404,17 @@ LIFE_GAIN_ENGINE = {
                 ("Prosperous Innkeeper", "Prosperous Innkeeper's Treasure and Haliya's gain from it",
                  ("create a Treasure token",)),
             )),
-            ("the goldfish tracks no energy", (
-                # Its gain on a creature entering is credited; the energy it
-                # gets there is spent by "Whenever you attack, you may pay
-                # {E}{E}{E}. ..."
-                ("Guide of Souls", "Guide of Souls' energy", ("you may pay {E}{E}{E}",)),
-            )),
             ("the goldfish tracks no life total", (
                 ("Leyline of Hope", "Leyline of Hope's extra life and its +2/+2",
                  ("you gain that much life plus 1", "at least 7 life more than your starting life total")),
                 ("Serra Ascendant", "Serra Ascendant's +5/+5 and flying, so she keeps her combat value",
                  ("30 or more life",)),
             )),
-            ("cards drawn from life gain or from its counters are a later layer", (
+            ("cards drawn or put into the hand from life gain or from its counters are a later layer", (
                 ("Bloombrute", "Bloombrute's draw", ("Whenever you gain life, draw a card.",)),
                 ("Dawn of Hope", "Dawn of Hope's draw", ("Whenever you gain life, you may pay {2}",)),
+                ("Enlightened Confidant", "Enlightened Confidant's surveil and the card it puts into the hand",
+                 ("if you gained life this turn, surveil 1",)),
                 ("Exemplar of Light", "Exemplar of Light's draw", ("counters on this creature, draw a card",)),
                 ("Haliya, Guided by Light", "Haliya's draw", ("draw a card if you've gained 3 or more life",)),
                 ("Kutzil, Malamet Exemplar", "Kutzil, Malamet Exemplar's draw",
@@ -2398,16 +2398,21 @@ def life_gain_entry_events(record: dict, permanents: list[dict], profiles: dict,
     """Gain events (LIFE_GAIN_ENGINE) as ``record``, a permanent of ours on
     ``permanents``, enters: when it is a creature (creature_now: Heliod below
     his devotion is not one), one for each other anyCreatureEnters and
-    ownCreatureEnters card on the battlefield; when it is a creature or an
-    artifact (a Lotus included), one for each creatureOrArtifactEnters card,
-    itself included."""
+    ownCreatureEnters card on the battlefield; when it is a creature or a
+    planeswalker, one for each other ownCreatureOrPlaneswalkerEnters card;
+    when it is a creature or an artifact (a Lotus included), one for each
+    creatureOrArtifactEnters card, itself included."""
     profile = profiles[record["name"]]
     creature = creature_now(profile, permanents, profiles)
+    planeswalker = "Planeswalker" in profile["typeWords"]
     artifact = "Artifact" in profile["typeWords"]
     sees_creature = engine["anyCreatureEnters"] | engine["ownCreatureEnters"]
     events = 0
     for other in permanents:
         if creature and other is not record and other["name"] in sees_creature:
+            events += 1
+        if ((creature or planeswalker) and other is not record
+                and other["name"] in engine["ownCreatureOrPlaneswalkerEnters"]):
             events += 1
         if (creature or artifact) and other["name"] in engine["creatureOrArtifactEnters"]:
             events += 1
@@ -10465,7 +10470,9 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             " Life-gain engine modeled (owner-approved 2026-11-30): the goldfish tracks no life total; it "
             "counts gain events, each one instance of \"you gain life\", and credits what they trigger. Gain "
             "events: a creature of ours entering, one for each other card on the battlefield among "
-            + names("anyCreatureEnters", "ownCreatureEnters") + "; a creature or an artifact of ours "
+            + names("anyCreatureEnters", "ownCreatureEnters", "ownCreatureOrPlaneswalkerEnters")
+            + "; a planeswalker of ours entering, one for each of " + names("ownCreatureOrPlaneswalkerEnters")
+            + " on the battlefield; a creature or an artifact of ours "
             "entering, a Lotus included, one for each of " + names("creatureOrArtifactEnters")
             + " on the battlefield, itself included; a creature entering under an opponent's control (only "
             + names("manaOpponentCreature") + "'s Spirit), one for each of "

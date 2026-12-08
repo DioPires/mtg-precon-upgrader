@@ -4064,8 +4064,8 @@ class TokenMakerTableGuardTests(unittest.TestCase):
 
 
 # Made-up cards for the life-gain engine tests, all with no text: creatures
-# of {2}{W}, {G}{W}, {G} and {8}; artifacts of {G} and {W}; instants of {9}
-# and {12} a combo line names. Where a kept seven needs a spell in place of a
+# of {2}{W}, {G}{W}, {G} and {8}; artifacts of {G} and {W}; a planeswalker
+# of {2}{W}; instants of {9} and {12} a combo line names. Where a kept seven needs a spell in place of a
 # sixth land, the tests use Utopia Sprawl ("Enchant Forest"), never cast
 # with no Forest out: a card no source here can pay instead (a {U} one) is
 # checked against the pool before each cast, and a pool of many Lotuses
@@ -4083,6 +4083,8 @@ LIFE_GAIN_PROBES = {
                       "colors": ["G"]},
     "Probe W Relic": {"type_line": "Artifact", "mana_cost": "{W}", "cmc": 1.0, "oracle_text": "",
                       "colors": ["W"]},
+    "Probe 2W Walker": {"type_line": "Planeswalker — Test", "mana_cost": "{2}{W}", "cmc": 3.0, "oracle_text": "",
+                        "colors": ["W"]},
     "Probe Big Combo": {"type_line": "Instant", "mana_cost": "{9}", "cmc": 9.0, "oracle_text": "", "colors": []},
     "Probe Twelve Combo": {"type_line": "Instant", "mana_cost": "{12}", "cmc": 12.0, "oracle_text": "",
                            "colors": []},
@@ -4116,8 +4118,9 @@ class LifeGainEventHelperTests(unittest.TestCase):
     text: Soul Warden, Essence Warden ("Whenever another creature enters, you
     gain 1 life."), Soul's Attendant and Auriok Champion ("... you may gain 1
     life"), Prosperous Innkeeper ("Whenever another creature you control
-    enters, you gain 1 life."), Guide of Souls (the same, and an energy
-    counter), Haliya, Guided by Light ("Whenever Haliya or another creature
+    enters, you gain 1 life."), Liliana the Faultless ("Whenever another
+    creature or planeswalker you control enters, you gain 1 life."), Haliya,
+    Guided by Light ("Whenever Haliya or another creature
     or artifact you control enters, you gain 1 life."), Authority of the
     Consuls ("Whenever a creature an opponent controls enters, you gain 1
     life."), Aetherflux Reservoir ("Whenever you cast a spell, you gain 1 life
@@ -4130,7 +4133,7 @@ class LifeGainEventHelperTests(unittest.TestCase):
     """
 
     WARDENS = ["Soul Warden", "Soul's Attendant", "Essence Warden", "Auriok Champion"]
-    OWN = ["Prosperous Innkeeper", "Guide of Souls", "Haliya, Guided by Light"]
+    OWN = ["Prosperous Innkeeper", "Liliana the Faultless", "Haliya, Guided by Light"]
 
     def _board(self, names, entering=None):
         context = life_gain_context(names + ([entering] if entering else []))
@@ -4141,10 +4144,16 @@ class LifeGainEventHelperTests(unittest.TestCase):
 
     def test_entry_events_count_each_card_that_sees_the_permanent_enter(self):
         cases = {
-            # Four Wardens, Innkeeper, Guide and Haliya each see a creature.
+            # Four Wardens, Innkeeper, Liliana and Haliya each see a creature.
             "a creature beside all seven": (self.WARDENS + self.OWN, "Probe 2W", 7),
             # Only Haliya sees an artifact.
             "an artifact": (self.WARDENS + self.OWN, "Zero Trinket", 1),
+            # Only Liliana sees a planeswalker ("another creature or
+            # planeswalker you control"): the Wardens, Innkeeper and Haliya
+            # read creatures, and Haliya artifacts.
+            "a planeswalker": (self.WARDENS + self.OWN, "Probe 2W Walker", 1),
+            # Liliana does not see herself enter ("another").
+            "Liliana alone": ([], "Liliana the Faultless", 0),
             "an enchantment": (self.WARDENS + self.OWN, "Authority of the Consuls", 0),
             # A Warden does not see itself enter ("another creature").
             "a Warden beside a Warden": (["Soul Warden"], "Essence Warden", 1),
@@ -4177,7 +4186,7 @@ class LifeGainEventHelperTests(unittest.TestCase):
             "nothing out": ([], [], 0),
             "Henge tapped": (["The Great Henge"], ["The Great Henge"], 1),
             # The Spirit is an opponent's creature: Soul Warden and Authority
-            # see it, Innkeeper, Guide and Haliya do not.
+            # see it, Innkeeper, Liliana and Haliya do not.
             "Orchard tapped": (everyone, ["Forbidden Orchard"], 2),
             # Henge and Orchard out but not used by this payment.
             "neither tapped": (everyone, [], 0),
@@ -4588,20 +4597,36 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
                              self._draws(self.TOWER, self.TOWER, self.TOWER, "Probe 2W"), commander="The Ur-Dragon")
         self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 5, 10, 18, 26, 34, 42, 50, 58])
 
+    def test_liliana_gains_as_a_creature_or_a_planeswalker_of_ours_enters(self):
+        # Liliana the Faultless ({W}, combat 1; "Whenever another creature or
+        # planeswalker you control enters, you gain 1 life."). The Ur-Dragon.
+        # Kept seven: Liliana, Ajani's Pridemate ({1}{W}, combat 2), Probe 2W
+        # Walker ({2}{W}, a planeswalker, combat 0) and four towers; towers
+        # after. Turn 1: Liliana, whose own entry gains nothing ("another").
+        # Turn 2: the Pridemate enters, Liliana gains, and the gain gives it
+        # a counter (3). Turn 3: the Walker enters before combat, Liliana
+        # gains: a second counter (4), which adds to that combat. Damage:
+        # Liliana 1 on turn 2 (1); 1 + 4 on turn 3 (6); then 5 a turn
+        # (11 ... 41). Without the planeswalker gain: 1, 5, 9 ... 33.
+        by_turn = self._deal(["Liliana the Faultless", "Ajani's Pridemate", "Probe 2W Walker"] + [self.TOWER] * 4,
+                             self._draws(), commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 6, 11, 16, 21, 26, 31, 36, 41])
+
     def test_each_lifelink_attacker_is_one_gain_after_its_damage(self):
         # Layer 2, no Warden. The Ur-Dragon. Kept seven: Serra Ascendant ({W},
-        # combat 1, lifelink), Ajani's Pridemate (combat 2), Enduring
-        # Innocence ({1}{W}{W}, combat 3, lifelink) and four towers. Serra on
-        # turn 1, the Pridemate on turn 2, Innocence on turn 3. Each lifelink
-        # attacker's damage is one gain, one counter on the Pridemate, after
-        # the damage: turn 2 Serra (1), Pridemate to 3; turn 3 Serra and the
-        # Pridemate (1 + 3: 5), Pridemate to 4; from turn 4 two lifelink
-        # attackers, two counters a turn after the damage: 1 + 4 + 3 = 8 (13),
-        # Pridemate to 6; 10 (23), to 8; 12 (35), 14 (49), 16 (65), 18 (83),
-        # 20 (103).
-        by_turn = self._deal(["Serra Ascendant", "Ajani's Pridemate", "Enduring Innocence"] + [self.TOWER] * 4,
+        # combat 1, lifelink), Ajani's Pridemate ({1}{W}, combat 2),
+        # Enlightened Confidant ({1}{W}, combat 2, lifelink; a draw card, so
+        # cast before the Pridemate, a plain permanent) and four towers. Serra
+        # on turn 1, the Confidant on turn 2, the Pridemate on turn 3. Each
+        # lifelink attacker's damage is one gain, one counter on the
+        # Pridemate, after the damage: turn 2 Serra (1), no Pridemate yet;
+        # turn 3 Serra and the Confidant (1 + 2: 4), Pridemate to 4; from
+        # turn 4 the Pridemate attacks too, two counters a turn after the
+        # damage: 1 + 2 + 4 = 7 (11), Pridemate to 6; 9 (20), to 8; 11 (31),
+        # 13 (44), 15 (59), 17 (76), 19 (95).
+        by_turn = self._deal(["Serra Ascendant", "Ajani's Pridemate", "Enlightened Confidant"] + [self.TOWER] * 4,
                              self._draws(), commander="The Ur-Dragon")
-        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 5, 13, 23, 35, 49, 65, 83, 103])
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 4, 11, 20, 31, 44, 59, 76, 95])
 
     def test_crusher_doubles_counters_and_makes_no_second_lotus(self):
         # Layer 2. Kept seven: Soul Warden, Dr. Beverly Crusher ({2}{W},
@@ -4719,6 +4744,8 @@ class LifeGainEngineTableGuardTests(unittest.TestCase):
         "lotusMaker": r"^Whenever you gain life, create a colorless artifact token named Lotus",
         "anyCreatureEnters": r"^Whenever another creature enters, you (?:may )?gain 1 life",
         "ownCreatureEnters": r"^Whenever another creature you control enters, you gain 1 life",
+        "ownCreatureOrPlaneswalkerEnters": (r"^Whenever another creature or planeswalker you control enters, you "
+                                            r"gain 1 life"),
         "creatureOrArtifactEnters": r"^Whenever \S.* or another creature or artifact you control enters, you gain",
         "opponentCreatureEnters": r"^Whenever a creature an opponent controls enters, you gain 1 life",
         "castGain": r"^Whenever you cast a spell, you gain",
@@ -4739,7 +4766,9 @@ class LifeGainEngineTableGuardTests(unittest.TestCase):
     # Authority of the Consuls see it); the draws from the counters the
     # engine puts; and the plan's not-credited abilities with no life
     # wording (Innkeeper's Treasure, Guide of Souls' energy, Castle
-    # Ardenvale's token).
+    # Ardenvale's token). A row is read only while its card is in the deck:
+    # Guide of Souls left it in swap round 3 (2026-12-08), and its row stays
+    # so that its energy is listed again if it returns.
     INDIRECT = (
         ("Forbidden Orchard", "target opponent creates a 1/1 colorless Spirit", "manaOpponentCreature"),
         ("Mikey & Leo, Chaos & Order", "Whenever you put a counter on a creature you control, draw a card", None),
@@ -5150,14 +5179,15 @@ class LifeGainMethodologyTests(unittest.TestCase):
         " Life-gain engine modeled (owner-approved 2026-11-30): the goldfish tracks no life total; it counts "
         "gain events, each one instance of \"you gain life\", and credits what they trigger. Gain events: a "
         "creature of ours entering, one for each other card on the battlefield among Auriok Champion, Essence "
-        "Warden, Guide of Souls, Prosperous Innkeeper, Soul Warden, Soul's Attendant; a creature or an "
+        "Warden, Liliana the Faultless, Prosperous Innkeeper, Soul Warden, Soul's Attendant; a planeswalker of "
+        "ours entering, one for each of Liliana the Faultless on the battlefield; a creature or an "
         "artifact of ours entering, a Lotus included, one for each of Haliya, Guided by Light on the "
         "battlefield, itself included; a creature entering under an opponent's control (only Forbidden "
         "Orchard's Spirit), one for each of Auriok Champion, Authority of the Consuls, Essence Warden, Soul "
         "Warden, Soul's Attendant on the battlefield; each spell cast while Aetherflux Reservoir is on the "
         "battlefield, the commander cast from the command zone included; each tap of The Great Henge for a "
-        "cast's mana; each attacking lifelink creature, one per creature (Archangel of Thune, Enduring "
-        "Innocence, Kwia Vigorbloom, Serra Ascendant). Forbidden Orchard and The Great Henge count only when "
+        "cast's mana; each attacking lifelink creature, one per creature (Archangel of Thune, Enlightened "
+        "Confidant, Kwia Vigorbloom, Serra Ascendant). Forbidden Orchard and The Great Henge count only when "
         "their mana is spent on a cast: the goldfish never taps them just to gain life (reads low: a pilot "
         "would tap The Great Henge every turn), and the combo check's trial payment fires neither. A gain made "
         "by casting a spell or paying for it comes before that spell resolves, so the permanent being cast is "
@@ -5197,11 +5227,12 @@ class LifeGainMethodologyTests(unittest.TestCase):
         "Bloombrute's lifelink ability, Dawn of Hope's lifelink Soldier, Aetherflux Reservoir's 50 damage for "
         "50 life (the goldfish activates none); Ajani Resolute's loyalty counter on a gain (the goldfish does "
         "not model loyalty); Prosperous Innkeeper's Treasure and Haliya's gain from it (the goldfish does not "
-        "make the Treasure); Guide of Souls' energy (the goldfish tracks no energy); Leyline of Hope's extra "
+        "make the Treasure); Leyline of Hope's extra "
         "life and its +2/+2, Serra Ascendant's +5/+5 and flying, so she keeps her combat value (the goldfish "
-        "tracks no life total); Bloombrute's draw, Dawn of Hope's draw, Exemplar of Light's draw, Haliya's "
-        "draw, Kutzil, Malamet Exemplar's draw, Mikey & Leo, Chaos & Order's draw, The Gaffer's draw, Well of "
-        "Lost Dreams' draw (cards drawn from life gain or from its counters are a later layer); Akroma's Will, "
+        "tracks no life total); Bloombrute's draw, Dawn of Hope's draw, Enlightened Confidant's surveil and "
+        "the card it puts into the hand, Exemplar of Light's draw, Haliya's draw, Kutzil, Malamet Exemplar's "
+        "draw, Mikey & Leo, Chaos & Order's draw, The Gaffer's draw, Well of Lost Dreams' draw (cards drawn "
+        "or put into the hand from life gain or from its counters are a later layer); Akroma's Will, "
         "Case of the Uneaten Feast, Restoration Magic, Swords to Plowshares, Teferi's Protection, Vigorbloom "
         "Charm (never cast: the goldfish holds them in the hand).")
     # The three fleet-wide sentences, (with the engine, without it).
@@ -18088,7 +18119,7 @@ class GreatHengeMethodologyTests(unittest.TestCase):
         growth_like = {"The Great Henge", "Zimone, Infinite Analyst", "Hardened Scales", "Doubling Season",
                        "Simic Ascendancy", "Kami of Whispered Hopes"}
         # Enduring Innocence draws when other creatures enter; that draw is
-        # credited nowhere (stampede-acres and perpetual-bloom run it).
+        # credited nowhere (stampede-acres runs it).
         stampede_like = {"The Great Henge", "Scurry Oak", "Enduring Innocence"}
         head = (" The Great Henge's entering trigger (owner decisions of 2026-12-02): while it is on the "
                 "battlefield, each creature card that enters under your control (cast from the hand or the command "
