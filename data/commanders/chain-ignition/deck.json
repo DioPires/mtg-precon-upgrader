@@ -40,6 +40,11 @@
     },
     {
       "type": "ai-inferred",
+      "name": "Swap round 3 (approved 2026-12-09)",
+      "detail": "One card swap, approved by the owner in answer to a two-line proposal: Prismari Charm in, Rapid Hybridization out. Reason, from the cards' text: Rapid Hybridization answers a creature only, and the list keeps Snap, Lightning Bolt, Flame of Anor and the cards that answer any permanent for creatures. Prismari Charm ({U}{R} instant, choose one) returns any nonland permanent to its owner's hand, deals 1 damage to each of one or two targets, or surveils 2 and draws a card. It is the seventh card that removes a lock Aura while Vivi stays on the battlefield: Cyclonic Rift, Chain of Vapor, Otawara, Soaring City, Sink into Stupor and Hullbreaker Horror also return it to its owner's hand, and Chaos Warp shuffles it away. Spellseeker, Muddle the Mixture's transmute, Mystical Tutor and Gamble find it, and Isochron Scepter can hold it. Given up: the list's only one-mana instant that destroys a creature of any size. Tagged spot removal with utility as its second role, so the goldfish holds it back as it held Rapid Hybridization, and every goldfish figure is unchanged (a combo line ready by turn 7 / 8 24.8% / 35.4%, first kill 35.8% / 66.8%, table kill by turn 8 19.2%, Vivi cast by turn 3 85.0%, win turns 7/8/9, simulation health 67.0). What moves is what reads the card's cost and text: the mana simulation's castable-by-turn-1 rate 61.3% → 59.4% and its curve-out rate 60.6% → 58.7% (a one-mana card became a two-mana card), the exporter's count of draw cards 17 → 18, average mana value 2.40 → 2.41. Global health 85 → 85, spot removal 7.5 of 8 and the two gaps (sweepers 1.5 of 3, recursion 2 of 3) unchanged. Measured before approval on 10,000 paired goldfish games in scratch copies (the goldfish has no opponents and never casts spot removal), with the Charm under a measurement-only tag that made the goldfish cast it as its draw mode: against Rapid Hybridization it read a combo line ready by turn 7 / 8 +1.5 / +2.0 points, first kill +2.0 / +1.5, table kill +1.2 / +1.7, and Opt in the same slot read +1.5 / +1.8, +2.1 / +1.6 and +1.5 / +1.7. So the test shows only a castable cantrip in a slot the goldfish saw as empty; it is no measure of the Charm against the removal spell, and the swap rests on the cards' text. In Twisted Image's slot the Charm read no detectable difference at turn 8 (−0.04, −0.06, +0.03); at turn 7 first kill and table kill each read −0.25 ±0.18. Not taken: Cryogenic Stasis in, Fiery Inscription out, the one line offered for the tap cantrips the owner asked about (instants that tap an opposing creature before combat and draw a card: a tempo play). A sweep kept 23 blue instants at mana value 3 or less that tap, stun or return a creature and can draw a card, some of them only on our own turn or under a condition; Cryogenic Stasis (tap and a stun counter, so two combats) ranked first from its text. The mana-value cap left out Fire // Ice (mana value 4; Ice, {1}{U}: tap target permanent, draw a card), which was not measured. The goldfish cannot credit the tempo, and it prices a slot only as a cantrip cast on our own turn: mana held for an opponent's combat is a cost it does not see, and Vivi's mana is made on our turn only. On the sum of the three figures at turns 7 and 8, a two-mana cantrip read −0.04 ±0.50 in Twisted Image's slot, +0.34 ±0.55 in Preordain's, +1.32 ±0.84 in Fiery Inscription's, −1.53 ±0.70 in Gitaxian Probe's and −3.70 ±0.80 in Frantic Search's (Expressive Iteration's and Artist's Talent's slots read +2.19 and +5.20 because the goldfish credits neither card's effect). Fiery Inscription stays: one of the three cards the strategy text names for keeping the ping plan alive while Vivi is off the battlefield. Considered and left out with it: Dive Down and Shore Up (hexproof for one turn; the counterspells, Deflecting Swat and Slip Out the Back cover more), Hithlain Knots, Mental Modulation, Repeal, Opt and Consider. EDHREC closing diff on the rates fetched 2026-12-09: the cards at 40% or more that are not in the list are the nine of round 2, with the same calls (Counterspell 59.4%, Opt 54.1%, Reliquary Tower 46.4%, Scalding Tarn 45.5%, Niv-Mizzet, Visionary 44.3%, Consider 42.9%, Izzet Signet 41.0%, Faithless Looting 40.7%, Guttersnipe 40.5%); Prismari Charm is not among the 288 cards the page lists, and Rapid Hybridization is at 18.6%. Combo Lab: the same seven included combos. This round answered a question about named cards: the candidate pool was refreshed after the approval, and the pool's top 50, the archetype recipes, the manabase audit and the other steps of the review checklist were not run for it; they are left to the deck's re-assessment. Round 3 since the list was approved on 2026-11-30."
+    },
+    {
+      "type": "ai-inferred",
       "name": "Considered and left out (2026-11-30)",
       "detail": "Virtue of Courage: the five-mana Curiosity, cut for Torbran. Niv-Mizzet, Visionary: forced draws that scale with damage. Urza's Saga: colourless and sacrifices itself; Trinket Mage does the fetching. Sigil of Sleep: tempo, not a faster win. Spark Double was tested as a cut and kept (about 2.5 mean mana at turn 8 in the simulation). EDHREC closing diff, cards at 40% or more not in the list: Counterspell (replaced by Mana Drain), Lightning Bolt, Opt, Consider and Faithless Looting (deferred), Reliquary Tower, Niv-Mizzet, Visionary and Izzet Signet (rejected)."
     },
@@ -166,7 +171,7 @@
         "Cyclonic Rift",
         "Chain of Vapor",
         "Flame of Anor",
-        "Rapid Hybridization",
+        "Prismari Charm",
         "Chaos Warp",
         "Snap",
         "Lightning Bolt"
@@ -1301,9 +1306,10 @@
       "secondary_role": "card-draw"
     },
     {
-      "name": "Rapid Hybridization",
+      "name": "Prismari Charm",
       "type": "Instant",
-      "primary_role": "removal-spot"
+      "primary_role": "removal-spot",
+      "secondary_role": "utility"
     },
     {
       "name": "Chaos Warp",
@@ -1467,21 +1473,6 @@
       "image_uri": "https://cards.scryfall.io/normal/front/6/6/6674c208-4d8d-4833-bee2-bfc87c93049d.jpg?1783909767",
       "produced_by": [
         "Coruscation Mage"
-      ]
-    },
-    {
-      "name": "Frog Lizard",
-      "type_line": "Token Creature — Frog Lizard",
-      "oracle_text": "",
-      "power": "3",
-      "toughness": "3",
-      "colors": [
-        "G"
-      ],
-      "scryfall_id": "42e98a20-325e-476f-8297-cbe8e09d85b2",
-      "image_uri": "https://cards.scryfall.io/normal/front/4/2/42e98a20-325e-476f-8297-cbe8e09d85b2.jpg?1783903571",
-      "produced_by": [
-        "Rapid Hybridization"
       ]
     },
     {

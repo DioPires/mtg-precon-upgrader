@@ -4,11 +4,11 @@
   ],
   "counts": {
     "cycles": 30,
-    "cyclesTotal": 3085,
+    "cyclesTotal": 3177,
     "pairs": 80,
-    "pairsTotal": 210,
+    "pairsTotal": 201,
     "triples": 40,
-    "triplesTotal": 121,
+    "triplesTotal": 122,
     "uncovered": 0
   },
   "cycles": [
@@ -1058,69 +1058,6 @@
       "band": "strong",
       "cards": [
         "Frantic Search",
-        "Jeska's Will",
-        "Snap",
-        "Training Center"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Jeska's Will",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Jeska's Will",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Snap",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Training Center",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Training Center",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Training Center",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Snap",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Training Center",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Snap",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Frantic Search",
         "Shivan Reef",
         "Snap",
         "Sol Ring"
@@ -1267,6 +1204,69 @@
         },
         {
           "from": "Talisman of Creativity",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Snap",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Frantic Search",
+        "Jeska's Will",
+        "Snap",
+        "Training Center"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Jeska's Will",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Jeska's Will",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Snap",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Training Center",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Training Center",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Training Center",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Snap",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Training Center",
           "fromFeature": "tap_ability",
           "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
           "magnitude": 1,
@@ -2308,7 +2308,7 @@
     "crowdPriorApplied": true,
     "deckId": "chain-ignition",
     "deepFocused": true,
-    "generatedAt": "2026-12-01T18:31:37.317695+00:00",
+    "generatedAt": "2026-12-09T20:07:44.824553+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -2609,35 +2609,6 @@
       "band": "strong",
       "cards": [
         "Frantic Search",
-        "Training Center"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Training Center",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Training Center",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Frantic Search",
         "Talisman of Creativity"
       ],
       "economies": [
@@ -2655,6 +2626,35 @@
         },
         {
           "from": "Talisman of Creativity",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Frantic Search",
+        "Training Center"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Training Center",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Training Center",
           "fromFeature": "tap_ability",
           "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
           "magnitude": 1,
@@ -2898,35 +2898,6 @@
     {
       "band": "strong",
       "cards": [
-        "Mox Amber",
-        "Snap"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Mox Amber",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Snap",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Mox Amber",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Snap",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Fiery Islet",
         "Frantic Search"
       ],
@@ -2974,6 +2945,35 @@
         },
         {
           "from": "Fiery Islet",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Snap",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Mox Amber",
+        "Snap"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Mox Amber",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Snap",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Mox Amber",
           "fromFeature": "tap_ability",
           "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
           "magnitude": 1,
@@ -3275,26 +3275,6 @@
     {
       "band": "strong",
       "cards": [
-        "Jeska's Will",
-        "Snap"
-      ],
-      "economies": [
-        "mana"
-      ],
-      "edges": [
-        {
-          "from": "Jeska's Will",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Snap",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Frantic Search",
         "Jeska's Will"
       ],
@@ -3308,6 +3288,26 @@
           "label": "Adds mana ↔ Untaps a permanent",
           "magnitude": 1,
           "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Jeska's Will",
+        "Snap"
+      ],
+      "economies": [
+        "mana"
+      ],
+      "edges": [
+        {
+          "from": "Jeska's Will",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Snap",
           "toFeature": "untap_permanent"
         }
       ]
@@ -3337,6 +3337,35 @@
           "magnitude": 2,
           "to": "An Offer You Can't Refuse",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Frantic Search",
+        "Otawara, Soaring City"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Otawara, Soaring City",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Otawara, Soaring City",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
         }
       ]
     },
@@ -3547,6 +3576,35 @@
       "band": "strong",
       "cards": [
         "Dramatic Reversal",
+        "Spirebluff Canal"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Spirebluff Canal",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Dramatic Reversal",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Spirebluff Canal",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Dramatic Reversal",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Dramatic Reversal",
         "Stormcarved Coast"
       ],
       "economies": [
@@ -3662,35 +3720,6 @@
     {
       "band": "strong",
       "cards": [
-        "Dramatic Reversal",
-        "Spirebluff Canal"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Spirebluff Canal",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Dramatic Reversal",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Spirebluff Canal",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Dramatic Reversal",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Snap",
         "Spirebluff Canal"
       ],
@@ -3713,35 +3742,6 @@
           "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
           "magnitude": 1,
           "to": "Snap",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Frantic Search",
-        "Otawara, Soaring City"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Otawara, Soaring City",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Otawara, Soaring City",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
           "toFeature": "untap_permanent"
         }
       ]
@@ -3805,7 +3805,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Frantic Search",
         "Spirebluff Canal"
@@ -3894,35 +3894,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Dramatic Reversal",
-        "Mana Confluence"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Mana Confluence",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Dramatic Reversal",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Mana Confluence",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Dramatic Reversal",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "City of Brass",
         "Frantic Search"
       ],
@@ -3952,28 +3923,29 @@
     {
       "band": "speculative",
       "cards": [
-        "Lotus Petal",
-        "Swan Song"
+        "Dramatic Reversal",
+        "Mana Confluence"
       ],
       "economies": [
-        "sacrifice"
+        "mana",
+        "untap"
       ],
       "edges": [
         {
-          "from": "Lotus Petal",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "from": "Mana Confluence",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
           "magnitude": 1,
-          "to": "Swan Song",
-          "toFeature": "sac_fodder"
+          "to": "Dramatic Reversal",
+          "toFeature": "untap_permanent"
         },
         {
-          "from": "Lotus Petal",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
+          "from": "Mana Confluence",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
           "magnitude": 1,
-          "to": "Swan Song",
-          "toFeature": "token_create"
+          "to": "Dramatic Reversal",
+          "toFeature": "untap_permanent"
         }
       ]
     },
@@ -4038,6 +4010,34 @@
     {
       "band": "speculative",
       "cards": [
+        "Lotus Petal",
+        "Swan Song"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Lotus Petal",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Swan Song",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Lotus Petal",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Swan Song",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Dramatic Reversal",
         "Fiery Islet"
       ],
@@ -4061,34 +4061,6 @@
           "magnitude": 1,
           "to": "Dramatic Reversal",
           "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Lotus Petal",
-        "Storm-Kiln Artist"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Lotus Petal",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Storm-Kiln Artist",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Lotus Petal",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Storm-Kiln Artist",
-          "toFeature": "token_create"
         }
       ]
     },
@@ -4182,6 +4154,63 @@
     {
       "band": "speculative",
       "cards": [
+        "Cavern of Souls",
+        "Frantic Search"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Cavern of Souls",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Cavern of Souls",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Frantic Search",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Lotus Petal",
+        "Storm-Kiln Artist"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Lotus Petal",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Storm-Kiln Artist",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Lotus Petal",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Storm-Kiln Artist",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Dramatic Reversal",
         "Reflecting Pool"
       ],
@@ -4233,35 +4262,6 @@
           "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
           "magnitude": 1,
           "to": "Snap",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Cavern of Souls",
-        "Frantic Search"
-      ],
-      "economies": [
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Cavern of Souls",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Cavern of Souls",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Frantic Search",
           "toFeature": "untap_permanent"
         }
       ]
@@ -4664,7 +4664,7 @@
       ]
     },
     {
-      "band": "strong",
+      "band": "speculative",
       "cards": [
         "Harmonic Prodigy",
         "Storm-Kiln Artist",
@@ -4702,7 +4702,7 @@
       ]
     },
     {
-      "band": "strong",
+      "band": "speculative",
       "cards": [
         "Storm-Kiln Artist",
         "Veyran, Voice of Duality",
@@ -5038,6 +5038,112 @@
     {
       "band": "speculative",
       "cards": [
+        "Fiery Inscription",
+        "Harmonic Prodigy",
+        "Veyran, Voice of Duality"
+      ],
+      "economies": [
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Harmonic Prodigy",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "cast_trigger"
+        },
+        {
+          "from": "Harmonic Prodigy",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Harmonic Prodigy",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "cast_trigger"
+        },
+        {
+          "from": "Veyran, Voice of Duality",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "cast_trigger"
+        },
+        {
+          "from": "Veyran, Voice of Duality",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Fiery Inscription",
+        "Veyran, Voice of Duality",
+        "Wizard's Staff"
+      ],
+      "economies": [
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Veyran, Voice of Duality",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "cast_trigger"
+        },
+        {
+          "from": "Veyran, Voice of Duality",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Wizard's Staff",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "cast_trigger"
+        },
+        {
+          "from": "Wizard's Staff",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Fiery Inscription",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Wizard's Staff",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "cast_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Harmonic Prodigy",
         "Hydroelectric Specimen // Hydroelectric Laboratory",
         "Veyran, Voice of Duality"
@@ -5100,112 +5206,6 @@
           "magnitude": 1,
           "to": "Wizard's Staff",
           "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Wizard's Staff",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "cast_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Fiery Inscription",
-        "Harmonic Prodigy",
-        "Veyran, Voice of Duality"
-      ],
-      "economies": [
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Harmonic Prodigy",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "cast_trigger"
-        },
-        {
-          "from": "Harmonic Prodigy",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Harmonic Prodigy",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "cast_trigger"
-        },
-        {
-          "from": "Veyran, Voice of Duality",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "cast_trigger"
-        },
-        {
-          "from": "Veyran, Voice of Duality",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Fiery Inscription",
-        "Veyran, Voice of Duality",
-        "Wizard's Staff"
-      ],
-      "economies": [
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Veyran, Voice of Duality",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "cast_trigger"
-        },
-        {
-          "from": "Veyran, Voice of Duality",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Wizard's Staff",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "cast_trigger"
-        },
-        {
-          "from": "Wizard's Staff",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Fiery Inscription",
-          "toFeature": "etb_trigger"
         },
         {
           "from": "Wizard's Staff",
@@ -5385,6 +5385,119 @@
     {
       "band": "speculative",
       "cards": [
+        "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+        "Harmonic Prodigy",
+        "Veyran, Voice of Duality"
+      ],
+      "economies": [
+        "cast",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Harmonic Prodigy",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Harmonic Prodigy",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "cast_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+        "Veyran, Voice of Duality",
+        "Wizard's Staff"
+      ],
+      "economies": [
+        "cast",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Wizard's Staff",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Wizard's Staff",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "cast_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Brain Freeze",
+        "Pinnacle Monk // Mystic Peak",
+        "Underworld Breach"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Pinnacle Monk // Mystic Peak",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Mill (self or opponent)",
+          "magnitude": 3,
+          "to": "Brain Freeze",
+          "toFeature": "mill"
+        },
+        {
+          "from": "Pinnacle Monk // Mystic Peak",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Underworld Breach",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Underworld Breach",
+          "fromFeature": "graveyard_payoff",
+          "label": "Graveyard-as-resource payoff ↔ Mill (self or opponent)",
+          "magnitude": 3,
+          "to": "Brain Freeze",
+          "toFeature": "mill"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Harmonic Prodigy",
         "Isochron Scepter",
         "Storm-Kiln Artist"
@@ -5496,119 +5609,6 @@
           "magnitude": 1,
           "to": "Isochron Scepter",
           "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
-        "Harmonic Prodigy",
-        "Veyran, Voice of Duality"
-      ],
-      "economies": [
-        "cast",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Harmonic Prodigy",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Harmonic Prodigy",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "cast_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
-        "Veyran, Voice of Duality",
-        "Wizard's Staff"
-      ],
-      "economies": [
-        "cast",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Wizard's Staff",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Wizard's Staff",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Cast payoff (magecraft-style)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "cast_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Brain Freeze",
-        "Pinnacle Monk // Mystic Peak",
-        "Underworld Breach"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Pinnacle Monk // Mystic Peak",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Mill (self or opponent)",
-          "magnitude": 3,
-          "to": "Brain Freeze",
-          "toFeature": "mill"
-        },
-        {
-          "from": "Pinnacle Monk // Mystic Peak",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Underworld Breach",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Underworld Breach",
-          "fromFeature": "graveyard_payoff",
-          "label": "Graveyard-as-resource payoff ↔ Mill (self or opponent)",
-          "magnitude": 3,
-          "to": "Brain Freeze",
-          "toFeature": "mill"
         }
       ]
     },
@@ -5729,123 +5729,6 @@
           "label": "Graveyard recursion ↔ ETB payoff",
           "magnitude": 1,
           "to": "Isochron Scepter",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Harmonic Prodigy",
-        "Storm-Kiln Artist",
-        "The One Ring"
-      ],
-      "economies": [
-        "cast",
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Harmonic Prodigy",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Harmonic Prodigy",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Storm-Kiln Artist",
-        "The One Ring",
-        "Veyran, Voice of Duality"
-      ],
-      "economies": [
-        "cast",
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Veyran, Voice of Duality",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Veyran, Voice of Duality",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Storm-Kiln Artist",
-        "The One Ring",
-        "Wizard's Staff"
-      ],
-      "economies": [
-        "cast",
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Wizard's Staff",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Wizard's Staff",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
           "toFeature": "etb_trigger"
         }
       ]
@@ -6104,6 +5987,45 @@
     {
       "band": "speculative",
       "cards": [
+        "Harmonic Prodigy",
+        "Storm-Kiln Artist",
+        "The One Ring"
+      ],
+      "economies": [
+        "cast",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Harmonic Prodigy",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Harmonic Prodigy",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Isochron Scepter",
         "Pinnacle Monk // Mystic Peak",
         "Snap"
@@ -6145,6 +6067,84 @@
           "magnitude": 1,
           "to": "Snap",
           "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Storm-Kiln Artist",
+        "The One Ring",
+        "Veyran, Voice of Duality"
+      ],
+      "economies": [
+        "cast",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Veyran, Voice of Duality",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Veyran, Voice of Duality",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Storm-Kiln Artist",
+        "The One Ring",
+        "Wizard's Staff"
+      ],
+      "economies": [
+        "cast",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Wizard's Staff",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Wizard's Staff",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
         }
       ]
     },
