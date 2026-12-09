@@ -4204,7 +4204,8 @@ class LifeGainCounterHelperTests(unittest.TestCase):
     turn 5. From the cards' text: Ajani's Pridemate, Essence Channeler,
     Exemplar of Light ("Whenever you gain life, put a +1/+1 counter on this
     creature."), Tigra, Feline Fury and Dr. Beverly Crusher (the same, on
-    themselves); Archangel of Thune ("Whenever you gain life, put a +1/+1
+    themselves); Titanbones, Towering Heart ("Whenever you gain life, put two
+    +1/+1 counters on Titanbones."); Archangel of Thune ("Whenever you gain life, put a +1/+1
     counter on each creature you control."); Heliod, Sun-Crowned ("Whenever
     you gain life, put a +1/+1 counter on target creature or enchantment you
     control.", a creature only at devotion to white 5) on the creature with
@@ -4268,10 +4269,28 @@ class LifeGainCounterHelperTests(unittest.TestCase):
             "Heliod and Crusher": ([("Heliod, Sun-Crowned", True), ("Dr. Beverly Crusher", True),
                                     ("Probe Nine", True)],
                                    {"Heliod, Sun-Crowned": 0, "Dr. Beverly Crusher": 2, "Probe Nine": 2}),
+            # Titanbones puts two on itself, ready or not; under Crusher its
+            # trigger resolves twice: four.
+            "Titanbones": ([("Titanbones, Towering Heart", False)], {"Titanbones, Towering Heart": 2}),
+            "Titanbones and Crusher": ([("Titanbones, Towering Heart", True), ("Dr. Beverly Crusher", True)],
+                                       {"Titanbones, Towering Heart": 4, "Dr. Beverly Crusher": 2}),
         }
         for label, (board, expected) in cases.items():
             with self.subTest(label):
                 self.assertEqual(self.counters(board), expected)
+
+    def test_titanbones_counts_every_gain_event_of_a_turn(self):
+        # "Whenever you gain life, put two +1/+1 counters on Titanbones." has
+        # no once-each-turn limit: two gain events in one turn (two Wardens
+        # seeing one creature enter) put four.
+        name = "Titanbones, Towering Heart"
+        context = life_gain_context([name])
+        profiles = context["profiles"]
+        record = {"name": name, "kind": "spell", "combat": profiles[name]["combat"],
+                  "combatReadyTurn": self.TURN, "tapped": False}
+        for _event in range(2):
+            exporter.life_gain_counters([record], profiles, context["lifeGainEngine"], self.TURN)
+        self.assertEqual(record["combat"] - profiles[name]["combat"], 4)
 
 
 class LifeGainEngineGoldfishTests(unittest.TestCase):
@@ -4612,6 +4631,22 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
                              self._draws(), commander="The Ur-Dragon")
         self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 6, 11, 16, 21, 26, 31, 36, 41])
 
+    def test_titanbones_gets_two_counters_on_each_gain(self):
+        # Titanbones, Towering Heart ({3}{G}, combat 4: Reach is not a listed
+        # keyword; "Whenever you gain life, put two +1/+1 counters on
+        # Titanbones."). The Ur-Dragon. Kept seven: Soul Warden ({W}, combat
+        # 1), Titanbones and five towers; draws: towers on turns 1-4, Probe 2W
+        # ({2}{W}, combat 3) on turn 5, towers after. Turn 1: the Warden.
+        # Turn 4: Titanbones enters, the Warden gains: two counters (6).
+        # Turn 5: Probe 2W enters before combat, the Warden gains: two more
+        # (8), which add to that combat. Damage: the Warden 1 on turns 2-4
+        # (1, 2, 3); 1 + 8 on turn 5 (12); then 1 + 8 + 3 = 12 a turn
+        # (24 ... 72). One counter a gain: 3, 10, 20 ... 60; none: 3, 8,
+        # 16 ... 48.
+        by_turn = self._deal(["Soul Warden", "Titanbones, Towering Heart"] + [self.TOWER] * 5,
+                             self._draws(*[self.TOWER] * 4, "Probe 2W"), commander="The Ur-Dragon")
+        self.assertEqual(self._curves(by_turn, "cumulativeDamage"), [0, 1, 2, 3, 12, 24, 36, 48, 60, 72])
+
     def test_each_lifelink_attacker_is_one_gain_after_its_damage(self):
         # Layer 2, no Warden. The Ur-Dragon. Kept seven: Serra Ascendant ({W},
         # combat 1, lifelink), Ajani's Pridemate ({1}{W}, combat 2),
@@ -4753,6 +4788,7 @@ class LifeGainEngineTableGuardTests(unittest.TestCase):
         "manaOpponentCreature": r"^Whenever you tap this land for mana, target opponent creates",
         "lifelinkNames": r"^(?:[^,:]+, )*lifelink(?:, [^,:]+)*$",
         "selfCounters": r"^Whenever you gain life, put a \+1/\+1 counter on (?!each |target )",
+        "selfTwoCounters": r"^Whenever you gain life, put two \+1/\+1 counters on (?!each |target )",
         "teamCounters": r"^Whenever you gain life, put a \+1/\+1 counter on each creature you control",
         "targetCounters": r"^Whenever you gain life, put a \+1/\+1 counter on target creature",
         "triggerDoubler": r"^If you gaining life causes a triggered ability of a permanent you control to trigger",
@@ -5200,7 +5236,7 @@ class LifeGainMethodologyTests(unittest.TestCase):
         "sacrificed before combat can also pay those checks after combat, as other mana the turn kept does "
         "(this can read high; how often is not measured). Counters: each gain event puts a +1/+1 counter on "
         "each of Ajani's Pridemate, Dr. Beverly Crusher, Essence Channeler, Exemplar of Light, Tigra, Feline "
-        "Fury; one on each creature for Archangel of Thune; and for Heliod, Sun-Crowned one on the creature "
+        "Fury; two on each of Titanbones, Towering Heart; one on each creature for Archangel of Thune; and for Heliod, Sun-Crowned one on the creature "
         "with the highest combat value among the untapped creatures on the battlefield since before this "
         "turn, the first on the battlefield among equals, or on itself when there is none. Before combat "
         "those are the creatures the goldfish could still declare as attackers (the test its attacker "
@@ -5227,9 +5263,9 @@ class LifeGainMethodologyTests(unittest.TestCase):
         "Bloombrute's lifelink ability, Dawn of Hope's lifelink Soldier, Aetherflux Reservoir's 50 damage for "
         "50 life (the goldfish activates none); Ajani Resolute's loyalty counter on a gain (the goldfish does "
         "not model loyalty); Prosperous Innkeeper's Treasure and Haliya's gain from it (the goldfish does not "
-        "make the Treasure); Leyline of Hope's extra "
-        "life and its +2/+2, Serra Ascendant's +5/+5 and flying, so she keeps her combat value (the goldfish "
-        "tracks no life total); Bloombrute's draw, Dawn of Hope's draw, Enlightened Confidant's surveil and "
+        "make the Treasure); Serra Ascendant's +5/+5 and flying, so she keeps her combat value, Storm Herd's "
+        "Pegasus tokens, so it is cast for no effect (the goldfish tracks no life total); Titanbones' gain when "
+        "discarded (the goldfish never discards a card); Bloombrute's draw, Dawn of Hope's draw, Enlightened Confidant's surveil and "
         "the card it puts into the hand, Exemplar of Light's draw, Haliya's draw, Kutzil, Malamet Exemplar's "
         "draw, Mikey & Leo, Chaos & Order's draw, The Gaffer's draw, Well of Lost Dreams' draw (cards drawn "
         "or put into the hand from life gain or from its counters are a later layer); Akroma's Will, "

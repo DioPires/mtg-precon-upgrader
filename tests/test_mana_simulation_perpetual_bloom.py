@@ -150,9 +150,9 @@ class TurnTests(unittest.TestCase):
             ((["Plains"], True, 40), ([WITCH], set(), 37), ([BALA], {0}, 40)))
 
     def test_a_searched_land_is_not_the_land_drop(self):
-        # No land in hand; Nature's Lore puts Canopy Vista (no basic out:
+        # No land in hand; Three Visits puts Canopy Vista (no basic out:
         # tapped) onto the battlefield. No land was played that turn.
-        st = state(["Nature's Lore"], lands=["Temple Garden", "Command Tower"],
+        st = state(["Three Visits"], lands=["Temple Garden", "Command Tower"],
                    library=["Canopy Vista"] + [FILLER] * 5)
         st.play_turn(2)
         self.assertEqual((st.battlefield_lands[-1], 2 in st.tapped_lands, st.land_drop_idx),
@@ -162,9 +162,9 @@ class TurnTests(unittest.TestCase):
         # run_simulation's turn-1/2 figure (etbTapped), one pinned game each:
         # the seven dealt are the deck's last seven, the draws the cards above
         # them, Canopy Vista at the bottom. (A) Turn 1 Temple Garden; turn 2
-        # Forest, untapped, then Nature's Lore puts Canopy Vista tapped (one
+        # Forest, untapped, then Three Visits puts Canopy Vista tapped (one
         # basic out). (B) Turn 1 Temple Garden and Sol Ring; turn 2 no land,
-        # Nature's Lore puts Canopy Vista tapped (no basic out). Neither turn's
+        # Three Visits puts Canopy Vista tapped (no basic out). Neither turn's
         # land drop entered tapped: 0 and 0 in both. (C) The seven hold Canopy
         # Vista and Sol Ring: turn 1's land drop is the Vista, tapped ("unless
         # you control two or more basic lands": none out); turn 2 has no land
@@ -175,8 +175,8 @@ class TurnTests(unittest.TestCase):
                 return sim.run_simulation(list(order), METADATA, 1)["tapped_land_turns"]
 
         self.assertEqual(
-            (figure(["Temple Garden", "Forest", "Nature's Lore"] + [FILLER] * 4),
-             figure(["Temple Garden", "Sol Ring", "Nature's Lore"] + [FILLER] * 4),
+            (figure(["Temple Garden", "Forest", "Three Visits"] + [FILLER] * 4),
+             figure(["Temple Garden", "Sol Ring", "Three Visits"] + [FILLER] * 4),
              figure(["Canopy Vista", "Sol Ring"] + [FILLER] * 5, bottom=())),
             ({1: 0, 2: 0}, {1: 0, 2: 0}, {1: 1, 2: 0}))
 

@@ -16,7 +16,7 @@ lines are out of scope here; the combo lines are read by the shared goldfish in
 `export_simulation_results.py`.
 
 One change from the template's turn loop, needed for a six-mana commander fed
-by seventeen mana cards: the turn's mana cards are cast from one pool in a fixed
+by sixteen mana cards: the turn's mana cards are cast from one pool in a fixed
 order (rocks, land-search sorceries, Utopia Sprawl, mana creatures), each paid
 once, with a rock's or a fetched untapped land's mana added to that pool as it
 resolves (the template refills the pool before each group, so one mana could
@@ -71,12 +71,12 @@ Ramp model:
   that can find a Forest counts); the chosen color is {W}, Kwia's double pip.
   It adds {W} on each turn the enchanted land is untapped, from the turn's
   mana record on; the turn it is cast, its {W} pays for no other mana card.
-- Nature's Lore and Three Visits ({1}{G}) put a Forest card onto the
-  battlefield: Temple Garden, Canopy Vista (tapped unless two basics) or a
-  Forest; one that enters untapped first, then the one that adds a colour the
-  lands lack, then the one with more colours (Temple Garden, while it is in
-  the library, wins every time; putting first a tapped Canopy Vista that adds
-  {W} changed no game by turn 4 in 20,000).
+- Three Visits ({1}{G}) puts a Forest card onto the battlefield: Temple
+  Garden, Canopy Vista (tapped unless two basics) or a Forest; one that
+  enters untapped first, then the one that adds a colour the lands lack, then
+  the one with more colours (Temple Garden, while it is in the library, wins
+  every time; putting first a tapped Canopy Vista that adds {W} changed no
+  game by turn 4 in 20,000).
 - Mana creatures, mana from the turn after they enter: Birds of Paradise (G/W),
   Avacyn's Pilgrim ({W}), Llanowar Elves, Elvish Mystic and Fyndhorn Elves
   ({G}), Delighted Halfling (G/W: any color for a legendary spell),
@@ -111,10 +111,10 @@ Reads high:
 - Fetchlands stay on the battlefield as a land that can stand, on every
   later turn, for any basic they could find (whichever the next condition
   needs), and take nothing from the library.
-- Land searches (Nature's Lore, Three Visits) take their target from the
-  library but do not shuffle it: the remaining cards keep their order, so the
-  cards a paid mulligan put on the bottom stay there (one of them can itself
-  be the search's target).
+- Land searches (Three Visits) take their target from the library but do
+  not shuffle it: the remaining cards keep their order, so the cards a paid
+  mulligan put on the bottom stay there (one of them can itself be the
+  search's target).
 - Life payments are free (only Witch-Blessed Meadow's 3 is tracked, for its
   pay-life rule).
 """
@@ -186,7 +186,6 @@ ROCK_DEFS = {
 # --- Ramp spell definitions ---
 
 RAMP_DEFS = {
-    "Nature's Lore": {"mana_cost": "{1}{G}", "fetch_type": "forest_typed"},
     "Three Visits":  {"mana_cost": "{1}{G}", "fetch_type": "forest_typed"},
 }
 
@@ -691,7 +690,7 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.library.remove(target)
-                # Nature's Lore / Three Visits — the land follows its own rule
+                # Three Visits — the land follows its own rule
                 # (Canopy Vista enters tapped unless two basics).
                 added = self._put_land(target, land_enters_tapped(target, self.battlefield_lands))
                 pool = ManaPool(pool.sources + added)

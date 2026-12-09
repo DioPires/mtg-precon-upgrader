@@ -1320,6 +1320,9 @@ TOKEN_MAKER_ENGINE = {
 # a stated limit, not modelled).
 #   selfCounters — "Whenever you gain life, put a +1/+1 counter on this
 #       creature." (or on <it>)
+#   selfTwoCounters — "Whenever you gain life, put two +1/+1 counters on
+#       <it>.": as selfCounters, two counters a gain event (added 2026-12-09
+#       with Titanbones, Towering Heart; owner approval pending)
 #   teamCounters — "Whenever you gain life, put a +1/+1 counter on each
 #       creature you control."
 #   targetCounters — "Whenever you gain life, put a +1/+1 counter on target
@@ -1376,6 +1379,7 @@ LIFE_GAIN_ENGINE = {
         "lifelinkNames": {"Kwia Vigorbloom", "Archangel of Thune", "Serra Ascendant", "Enlightened Confidant"},
         "selfCounters": {"Ajani's Pridemate", "Essence Channeler", "Tigra, Feline Fury", "Exemplar of Light",
                          "Dr. Beverly Crusher"},
+        "selfTwoCounters": {"Titanbones, Towering Heart"},
         "teamCounters": {"Archangel of Thune"},
         "targetCounters": {"Heliod, Sun-Crowned"},
         "triggerDoubler": "Dr. Beverly Crusher",
@@ -1405,10 +1409,17 @@ LIFE_GAIN_ENGINE = {
                  ("create a Treasure token",)),
             )),
             ("the goldfish tracks no life total", (
-                ("Leyline of Hope", "Leyline of Hope's extra life and its +2/+2",
-                 ("you gain that much life plus 1", "at least 7 life more than your starting life total")),
                 ("Serra Ascendant", "Serra Ascendant's +5/+5 and flying, so she keeps her combat value",
                  ("30 or more life",)),
+                ("Storm Herd", "Storm Herd's Pegasus tokens, so it is cast for no effect",
+                 ("where X is your life total",)),
+            )),
+            # No card in this deck makes the goldfish discard: no tutor or
+            # recursion entry has a discard extra cost, and it never discards
+            # down to seven.
+            ("the goldfish never discards a card", (
+                ("Titanbones, Towering Heart", "Titanbones' gain when discarded",
+                 ("When you discard this card, you gain 3 life.",)),
             )),
             ("cards drawn or put into the hand from life gain or from its counters are a later layer", (
                 ("Bloombrute", "Bloombrute's draw", ("Whenever you gain life, draw a card.",)),
@@ -2440,6 +2451,7 @@ def life_gain_cast_events(used: list[str], permanents: list[dict], engine: dict)
 def life_gain_counters(permanents: list[dict], profiles: dict, engine: dict, turn: int) -> None:
     """The +1/+1 counters one gain event puts (LIFE_GAIN_ENGINE), each one
     added to a creature's combat value: one on each selfCounters creature,
+    two on each selfTwoCounters creature,
     one on each creature (creature_now) for each teamCounters card, and for
     each targetCounters card one on the creature with the highest combat
     value among those the goldfish could declare as attackers now
@@ -2453,6 +2465,8 @@ def life_gain_counters(permanents: list[dict], profiles: dict, engine: dict, tur
         for record in creatures:
             if record["name"] in engine["selfCounters"]:
                 record["combat"] += 1
+            if record["name"] in engine["selfTwoCounters"]:
+                record["combat"] += 2
         for _grower in (permanent for permanent in permanents if permanent["name"] in engine["teamCounters"]):
             for record in creatures:
                 record["combat"] += 1
@@ -10494,7 +10508,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "over from a Lotus sacrificed before combat can also pay those checks after combat, as other "
             "mana the turn kept does (this can read high; how often is not measured). "
             "Counters: each gain event puts a +1/+1 counter on each of " + names("selfCounters")
-            + "; one on each creature for " + names("teamCounters") + "; and for "
+            + "; two on each of " + names("selfTwoCounters") + "; one on each creature for " + names("teamCounters") + "; and for "
             + names("targetCounters") + " one on the creature with the highest combat value among the "
             "untapped creatures on the battlefield since before this turn, the first on the battlefield "
             "among equals, or on itself when there is none. Before combat those are the creatures the "
