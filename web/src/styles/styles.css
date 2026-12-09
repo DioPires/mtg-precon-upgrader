@@ -3166,11 +3166,18 @@ em { font-style: italic; color: var(--gv1-gold); }
      769px, narrower than one word of a deck name ("Witherbloom", 145px). */
   .gv1-codex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Codex stats: the phone's 16px side padding, and the bracket counts wrap.
-     Five even cells on one row; a cell never shrinks below its value ("3.16"
-     is 73px in the web font, 97px in Georgia), and a cell that does not fit
-     moves to a second row. */
+     Five even cells on one row with the web fonts; a cell never shrinks below
+     its value, and a cell that does not fit moves to a second row. With a
+     wide fallback face a cell may grow past an even share (the spec's
+     wide-face case checks only that every cell and value stays inside the
+     strip). The
+     values are 40px here:
+     at 56px an average such as "3.07" (82px) or "4.40" (92px) is wider than
+     an even cell's content box (69px at 769px, 80px at 824px). At 40px the
+     widest average from 2.00 to 5.99, "4.40", is 65px in the web font. */
   .gv1-codex-stats { display: flex; flex-wrap: wrap; }
   .gv1-codex-stat { flex: 1 1 0; padding-inline: 16px; }
+  .gv1-codex-stat .gv1-serif-xxl { font-size: 40px; }
   .gv1-codex-stat-brackets { flex-wrap: wrap; row-gap: 8px; }
   /* Performance: the note keeps its narrowest width, and the title wraps
      only where it cannot sit beside it. Known limit (option A, ruling

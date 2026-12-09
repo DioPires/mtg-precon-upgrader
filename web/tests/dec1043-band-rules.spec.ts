@@ -176,7 +176,9 @@ test.describe('DEC-1101 kill cases, web fonts', () => {
         }
       }
       // At 824px five even cells fit on one row with room to spare (112px
-      // each; the widest value needs 105px with the web fonts).
+      // each; with the band's 40px values the widest cell, AVG CMC at "3.07",
+      // needs 91px with the web fonts, and "4.40", the widest average from
+      // 2.00 to 5.99, would need 97px).
       if (width === 824) {
         const widths = strip.cells.map((c) => c.right - c.left);
         if (rowsOf(strip.cells).length !== 1 || Math.max(...widths) - Math.min(...widths) > 0.5) {

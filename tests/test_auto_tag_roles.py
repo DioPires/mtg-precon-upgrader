@@ -234,6 +234,34 @@ class LandTargetTests(unittest.TestCase):
                 self.assertEqual(atr.classify(card), ("removal-spot", 0.85))
 
 
+class BlockerDamageTests(unittest.TestCase):
+    """Damage to each creature in one combat only (the creatures blocking a
+    creature, or those a creature blocked) is no sweeper."""
+
+    def test_damage_to_each_creature_blocking_it_is_not_removal_board(self):
+        # Ib Halfheart, Goblin Tactician's and Cathedral Membrane's forms.
+        for name, type_line, oracle_text in (
+            ("Ambush Tactician", "Legendary Creature — Goblin Advisor",
+             "Whenever another Goblin you control becomes blocked, sacrifice it. If you do, it deals 4 damage to "
+             "each creature blocking it."),
+            ("Chapel Wall", "Artifact Creature — Phyrexian Wall",
+             "Defender\nWhen this creature dies during combat, it deals 6 damage to each creature it blocked "
+             "this combat."),
+        ):
+            with self.subTest(oracle_text=oracle_text):
+                self.assertNotEqual(atr.classify(_card(name, type_line, oracle_text))[0], "removal-board")
+
+    def test_damage_to_each_creature_stays_removal_board(self):
+        # Boiling Earth's (each creature your opponents control) and
+        # Pyroclasm's (each creature) forms.
+        for name, oracle_text in (
+            ("Simmering Ground", "Simmering Ground deals 1 damage to each creature your opponents control."),
+            ("Flame Wash", "Flame Wash deals 2 damage to each creature."),
+        ):
+            with self.subTest(oracle_text=oracle_text):
+                self.assertEqual(atr.classify(_card(name, "Sorcery", oracle_text)), ("removal-board", 0.85))
+
+
 class BlinkTests(unittest.TestCase):
     """A target that its own sentence returns to the battlefield is not removed."""
 

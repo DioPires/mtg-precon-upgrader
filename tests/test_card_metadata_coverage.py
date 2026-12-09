@@ -57,12 +57,19 @@ class CardMetadataCoverageTests(unittest.TestCase):
              "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",
              "Westvale Abbey",
              "Westvale Abbey // Ormendahl, Profane Prince"])
+        # The one non-creature with a printed value: Hearthhull, the Worldseed
+        # (Legendary Artifact — Spacecraft) prints 6/7, which it has only as
+        # a creature ("It's an artifact creature at 8+."), checked by name
+        # first, so a type line that gains "Creature" fails here. Every other
+        # non-creature carries None.
+        hull = metadata["Hearthhull, the Worldseed"]
+        self.assertEqual((hull["type_line"], hull["power"], hull["toughness"]),
+                         ("Legendary Artifact — Spacecraft", "6", "7"))
         for name, entry in metadata.items():
-            if "Creature" in entry.get("type_line", ""):
+            if "Creature" in entry.get("type_line", "") or name == "Hearthhull, the Worldseed":
                 continue
             with self.subTest(card=name):
-                self.assertIsNone(entry["power"])
-                self.assertIsNone(entry["toughness"])
+                self.assertEqual((entry["power"], entry["toughness"]), (None, None))
 
     def test_every_deck_card_has_an_image(self):
         """DEC-1075 — the app builds a card's image addresses from ``image``."""

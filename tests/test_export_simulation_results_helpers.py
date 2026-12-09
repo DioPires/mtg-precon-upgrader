@@ -2352,6 +2352,15 @@ class DrawEngineGoldfishTests(unittest.TestCase):
             self._engine_card_sizes("The One Ring", "gathering-shadow"),
             [91, 90, 89, 88, 84, 80, 75, 74, 73, 72, 72])
 
+    def test_scorched_orbit_reads_the_one_ring_as_gathering_shadow_does(self):
+        # The owner-approved plan's part 6 (2026-12-09): scorched-orbit's
+        # One Ring at maxActivations 4, the sequence above. Without it, the
+        # Ring draws once, on its cast turn, and turns 5 to 10 draw only
+        # their draw step.
+        self.assertEqual(
+            self._engine_card_sizes("The One Ring", "scorched-orbit"),
+            [91, 90, 89, 88, 84, 80, 75, 74, 73, 72, 72])
+
     def test_jace_cards_arrive_before_the_upkeep_tempt(self):
         # gathering-shadow: Call of the Ring tempts at upkeep while the
         # commander is out, and the tempt converts to discard-hand-draw-four
@@ -2528,10 +2537,11 @@ class TurnOneDrawTests(unittest.TestCase):
         # sources: the hand is kept) and five fillers, no land. On top of the
         # library: the deck's first-colour basic. The turn-1 draw takes it,
         # the land drop plays it, and a rock of mana value 2 or more cannot be
-        # cast from one land: one mana on turn 1. zada-hedron-grinder's only
-        # rock is Sol Ring ({1}): the land casts one (its rock loop tries each
-        # rock once) and that simulation counts untapped lands and rocks on
-        # the battlefield: 1 + 2 = 3. With a filler on top and the basic under
+        # cast from one land: one mana on turn 1. zada-hedron-grinder's and
+        # scorched-orbit's only rock is Sol Ring ({1}: "{T}: Add {C}{C}."): the
+        # land casts one (each module's rock loop tries each rock once) and
+        # each simulation counts untapped lands and rocks on the battlefield:
+        # 1 + 2 = 3. With a filler on top and the basic under
         # it (the control), the one turn-1 draw takes the filler and turn 1
         # has no land: 0. Skipping the turn-1 draw, drawing it after the land
         # drop or drawing two on turn 2 would leave turn 1 at 0 too; drawing
@@ -2563,7 +2573,7 @@ class TurnOneDrawTests(unittest.TestCase):
                     with patch("random.shuffle"):
                         stats = module.run_simulation(*args, num_games=1)
                     turn_one[top] = stats["mana_by_turn"][1]
-                expected = [3] if deck_id == "zada-hedron-grinder" else [1]
+                expected = [3] if deck_id in ("zada-hedron-grinder", "scorched-orbit") else [1]
                 self.assertEqual(turn_one, {land: expected, self.FILLER: [0]})
 
 
@@ -8581,8 +8591,6 @@ class ManaRoundFourParserTests(unittest.TestCase):
         ("Gaea's Balance", "Sorcery", "As an additional cost to cast this spell, sacrifice five lands.\nSearch "
          "your library for a land card of each basic land type, put those cards onto the battlefield, then "
          "shuffle.", "{3}{G}", "its land search"),
-        ("Genesis Device", "Legendary Artifact", "When Genesis Device enters, search your library for a basic land "
-         "card or Planet card, put it onto the battlefield tapped, then shuffle.", "{2}{G}", "its land search"),
         # Made up: a plain search behind a cost of five lands.
         ("Probe Five Land Ramp", "Sorcery", "As an additional cost to cast this spell, sacrifice five lands.\n"
          "Search your library for a basic land card, put it onto the battlefield, then shuffle.", "{1}{G}",
@@ -9106,12 +9114,8 @@ class ManaRoundTwoParserTests(unittest.TestCase):
     Scryfall mirror (2026-11-20)."""
 
     REFUSED = [
-        ("Harrow", "Instant", "As an additional cost to cast this spell, sacrifice a land.\nSearch your "
-         "library for up to two basic land cards, put them onto the battlefield, then shuffle."),
         ("Roiling Regrowth", "Instant", "Sacrifice a land. Search your library for up to two basic land "
          "cards, put them onto the battlefield tapped, then shuffle."),
-        ("Crop Rotation", "Instant", "As an additional cost to cast this spell, sacrifice a land.\nSearch "
-         "your library for a land card, put that card onto the battlefield, then shuffle."),
         ("Mox Diamond", "Artifact", "If this artifact would enter, you may discard a land card instead. If "
          "you do, put this artifact onto the battlefield. If you don't, put it into its owner's "
          "graveyard.\n{T}: Add one mana of any color."),
@@ -9119,9 +9123,6 @@ class ManaRoundTwoParserTests(unittest.TestCase):
          "return an untapped Island you control to its owner's hand.\n{T}: Add {C}{U}."),
         ("Dormant Volcano", "Land", "This land enters tapped.\nWhen this land enters, sacrifice it unless "
          "you return an untapped Mountain you control to its owner's hand.\n{T}: Add {C}{R}."),
-        ("Brokers Hideout", "Land", "When this land enters, sacrifice it. When you do, search your library "
-         "for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle "
-         "and you gain 1 life."),
         ("Grasslands", "Land", "This land enters tapped.\n{T}, Sacrifice this land: Search your library "
          "for a Forest or Plains card, put it onto the battlefield, then shuffle."),
         ("Multiversal Passage", "Land", "As this land enters, choose a basic land type. Then you may pay 2 "
@@ -9130,11 +9131,6 @@ class ManaRoundTwoParserTests(unittest.TestCase):
          "lands.\nAs this land enters, choose a basic land type.\nThis land is the chosen type in addition "
          "to its other types.\nMana abilities of this land cost an additional 1 life to activate."),
         ("Vesuva", "Land", "You may have this land enter tapped as a copy of any land on the battlefield."),
-        ("Prismatic Omen", "Enchantment", "Lands you control are every basic land type in addition to their "
-         "other types."),
-        ("Dryad of the Ilysian Grove", "Enchantment Creature — Nymph Dryad", "You may play an additional "
-         "land on each of your turns.\nLands you control are every basic land type in addition to their "
-         "other types."),
         ("Crystal Vein", "Land", "{T}: Add {C}.\n{T}, Sacrifice this land: Add {C}{C}."),
         ("Rose, Cutthroat Raider", "Legendary Artifact Creature — Robot", "First strike\nRaid — At end of "
          "combat on your turn, if you attacked this turn, create a Junk token for each opponent you "
@@ -9167,7 +9163,7 @@ class ManaRoundTwoParserTests(unittest.TestCase):
 
     # The reason each refusal names (review round 4: the refusal, not only
     # that it raised).
-    REASONS = {'Harrow': 'the land it gives up', 'Roiling Regrowth': 'the land it gives up', 'Crop Rotation': 'the land it gives up', 'Mox Diamond': 'gives up a land', 'Coral Atoll': 'lands taken as it enters', 'Dormant Volcano': 'lands taken as it enters', 'Brokers Hideout': 'lands taken as it enters', 'Grasslands': "a fetch land's own entry rule", 'Multiversal Passage': 'a type or copy chosen as it enters', 'Thran Portal': 'a type or copy chosen as it enters', 'Vesuva': 'a type or copy chosen as it enters', 'Prismatic Omen': 'Lands you control are every basic land type', 'Dryad of the Ilysian Grove': 'Lands you control are every basic land type', 'Crystal Vein': 'lasting mana or sacrificing it for more', 'Rose, Cutthroat Raider': 'Whenever you sacrifice a Junk, add {R}.', 'Resonating Lute': '{T}: Add two mana of any one color. Spend this mana only', 'Probe Exhaust Rock': 'Exhaust — {T}: Add {C}{C}{C}.', 'Probe Double Grant': '{T}: Add {C}{C}.', 'Probe Restricted Grant': 'Spend this mana only to cast creature spells.', 'Probe Conditional Grant': '{T}: Add {G}.', 'Probe Costed Grant': '{1}, {T}: Add {G}.', 'Probe Search Lead': 'its land search', 'Probe Entry Rule': 'how it enters', 'Probe Land Search': "'search'", 'Probe Lands Taken': 'lands taken as it enters'}
+    REASONS = {'Roiling Regrowth': 'the land it gives up', 'Mox Diamond': 'gives up a land', 'Coral Atoll': 'lands taken as it enters', 'Dormant Volcano': 'lands taken as it enters', 'Grasslands': "a fetch land's own entry rule", 'Multiversal Passage': 'a type or copy chosen as it enters', 'Thran Portal': 'a type or copy chosen as it enters', 'Vesuva': 'a type or copy chosen as it enters', 'Crystal Vein': 'lasting mana or sacrificing it for more', 'Rose, Cutthroat Raider': 'Whenever you sacrifice a Junk, add {R}.', 'Resonating Lute': '{T}: Add two mana of any one color. Spend this mana only', 'Probe Exhaust Rock': 'Exhaust — {T}: Add {C}{C}{C}.', 'Probe Double Grant': '{T}: Add {C}{C}.', 'Probe Restricted Grant': 'Spend this mana only to cast creature spells.', 'Probe Conditional Grant': '{T}: Add {G}.', 'Probe Costed Grant': '{1}, {T}: Add {G}.', 'Probe Search Lead': 'its land search', 'Probe Entry Rule': 'how it enters', 'Probe Land Search': "'search'", 'Probe Lands Taken': 'lands taken as it enters'}
 
     def test_wordings_no_rule_reads_stop_the_export(self):
         self.assertEqual(sorted(self.REASONS), sorted(name for name, _, _ in self.REFUSED))
@@ -9233,8 +9229,6 @@ class ManaRoundThreeParserTests(unittest.TestCase):
          "number of lands you control, put them onto the battlefield tapped, then shuffle.", "{6}{G}"),
         ("Probe Four Lands", "Sorcery", "Search your library for four basic land cards, put them onto the "
          "battlefield tapped, then shuffle.", "{4}"),
-        ("Scapeshift", "Sorcery", "Sacrifice any number of lands. Search your library for up to that many land "
-         "cards, put them onto the battlefield tapped, then shuffle.", "{2}{G}{G}"),
         ("Into the North", "Sorcery", "Search your library for a snow land card, put it onto the battlefield "
          "tapped, then shuffle.", "{1}{G}"),
         # A land search behind a cost that keeps the land.
@@ -9254,7 +9248,7 @@ class ManaRoundThreeParserTests(unittest.TestCase):
         return dict(cls.meta(type_line, text), mana_cost=cost)
 
     # The reason each refusal names (review round 4).
-    REASONS = {'Ancestral Vision': 'how it is cast (no mana cost)', 'City of Traitors': 'When you play another land, sacrifice this land.', 'Boundless Realms': 'its land search', 'Probe Four Lands': 'its land search', 'Scapeshift': 'its land search', 'Into the North': 'its land search', 'Thawing Glaciers': '{1}, {T}: Search your library', 'Realmwright': 'Lands you control are the chosen type', 'Blood Moon': 'Nonbasic lands are Mountains.', 'Magus of the Moon': 'Nonbasic lands are Mountains.'}
+    REASONS = {'Ancestral Vision': 'how it is cast (no mana cost)', 'City of Traitors': 'When you play another land, sacrifice this land.', 'Boundless Realms': 'its land search', 'Probe Four Lands': 'its land search', 'Into the North': 'its land search', 'Thawing Glaciers': '{1}, {T}: Search your library', 'Realmwright': 'Lands you control are the chosen type', 'Blood Moon': 'Nonbasic lands are Mountains.', 'Magus of the Moon': 'Nonbasic lands are Mountains.'}
 
     def test_wordings_no_rule_reads_stop_the_export(self):
         self.assertEqual(sorted(self.REASONS), sorted(name for name, _, _, _ in self.REFUSED))
@@ -9265,10 +9259,12 @@ class ManaRoundThreeParserTests(unittest.TestCase):
                                                     ["R", "G", "W"], "Other")
 
     def test_a_card_that_gives_up_a_land_is_named_in_the_refusal(self):
+        # Roiling Regrowth: its sacrifice is no additional cost (Harrow's is
+        # read, LandEntryReadingsGoldfishTests).
         with self.assertRaisesRegex(ValueError, "the land it gives up"):
-            exporter.build_goldfish_profile("Harrow", self.card(
-                "Instant", "As an additional cost to cast this spell, sacrifice a land.\nSearch your library "
-                "for up to two basic land cards, put them onto the battlefield, then shuffle.", "{2}{G}"),
+            exporter.build_goldfish_profile("Roiling Regrowth", self.card(
+                "Instant", "Sacrifice a land. Search your library for up to two basic land cards, put them onto "
+                "the battlefield tapped, then shuffle.", "{2}{G}"),
                 set(), None, ["G"], "Other")
 
     def test_readings_that_replaced_a_refusal(self):
@@ -9304,6 +9300,1897 @@ class ManaRoundThreeParserTests(unittest.TestCase):
             "your graveyard.\n{2}, {T}, Sacrifice a land: Search your library for a land card, put it onto the "
             "battlefield tapped, then shuffle.", "{G}"), set(), None, ["G"], "Other")
         self.assertIsNone(profile["landFetch"])
+
+
+# The local Scryfall mirror (read 2026-12-09), two cards in no deck: Brokers
+# Hideout, the wording Riveteers Overlook shares, and Prismatic Omen, the
+# land types Dryad of the Ilysian Grove grants.
+BROKERS_HIDEOUT = {"type_line": "Land", "mana_cost": "", "cmc": 0.0, "colors": [], "oracle_text": (
+    "When this land enters, sacrifice it. When you do, search your library for a basic Forest, Plains, or Island "
+    "card, put it onto the battlefield tapped, then shuffle and you gain 1 life.")}
+PRISMATIC_OMEN = {"type_line": "Enchantment", "mana_cost": "{1}{G}", "cmc": 2.0, "colors": ["G"], "oracle_text": (
+    "Lands you control are every basic land type in addition to their other types.")}
+
+
+class LandEntryReadingsGoldfishTests(unittest.TestCase):
+    """The readings scorched-orbit's ten refused cards needed (owner-approved
+    plan, 2026-12-09, section 4), through the goldfish turn loop with the
+    opening fixed (the mulligan's shuffle replaced by a given hand and
+    library, as in ManaModelGoldfishTests). The ten cards, Verdant Catacombs
+    and Nature's Lore are the fleet's own text (data/card-metadata.json);
+    the basics and probes come from CARDS. Expected values are read off the
+    cards' text. The commander is The Ur-Dragon, never cast with these lands;
+    library.pop() draws from the end, and turn 1 draws too (CR 103.8c)."""
+
+    REAL = ("Lotus Cobra", "Nissa, Resurgent Animist", "Riveteers Overlook", "Harrow", "Genesis Device",
+            "Scapeshift", "Crop Rotation", "Glacial Chasm", "Deathrite Shaman", "Dryad of the Ilysian Grove",
+            "Verdant Catacombs", "Nature's Lore")
+    # Made up: a {4} creature, and a {0} artifact that taps for {G}{G}{G}.
+    PROBES = {
+        "Probe Four": {"type_line": "Creature — Test", "mana_cost": "{4}", "cmc": 4.0, "oracle_text": "",
+                       "colors": []},
+        "Probe Free Rock": {"type_line": "Artifact", "mana_cost": "{0}", "cmc": 0.0,
+                            "oracle_text": "{T}: Add {G}{G}{G}.", "colors": []},
+        "Brokers Hideout": BROKERS_HIDEOUT,
+        "Prismatic Omen": PRISMATIC_OMEN,
+    }
+
+    @classmethod
+    def cards(cls) -> dict:
+        return dict(CARDS, **cls.PROBES, **{name: FLEET_METADATA[name] for name in cls.REAL})
+
+    def _context(self, decklist, colors=("B", "R", "G")):
+        return exporter.build_goldfish_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
+                                               list(colors), "synthetic-land-entry")
+
+    def _run(self, hand, library, colors=("B", "R", "G")):
+        decklist = hand + library
+        context = self._context(decklist, colors)
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(list(library), list(hand))):
+            by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
+        return by_turn
+
+    @staticmethod
+    def _series(by_turn, key, turns=6):
+        return [by_turn[turn][key] for turn in range(1, turns + 1)]
+
+    def test_a_landfall_creature_adds_one_mana_for_the_land_drop(self):
+        # "Landfall — Whenever a land you control enters, add one mana of any
+        # color." Lotus Cobra ({1}{G}) is cast on turn 2; Nissa ({2}{G}) on
+        # turn 3. Each later Forest played adds one more mana that turn:
+        # turn 4 has four Forests and one landfall mana, which pay Probe
+        # Five ({5}). Turn 5 plays no land: four mana. Cobra attacks for 2
+        # from turn 3, Nissa for 3 from turn 4, Probe Five for 5 from turn 5.
+        cases = {
+            "Lotus Cobra": ([1, 2, 4, 5, 4, 4], [0, 0, 2, 4, 11, 18]),
+            "Nissa, Resurgent Animist": ([1, 2, 3, 5, 4, 4], [0, 0, 0, 3, 11, 19]),
+        }
+        for creature, (mana, damage) in cases.items():
+            with self.subTest(card=creature):
+                by_turn = self._run([creature, "Forest", "Forest", "Forest", "Forest", "Probe Five", "Probe Nine"],
+                                    ["Probe Nine"] * 92)
+                self.assertEqual((self._series(by_turn, "availableMana"),
+                                  self._series(by_turn, "cumulativeDamage")), (mana, damage))
+
+    def test_a_cracked_fetch_land_and_the_land_it_finds_are_two_entries(self):
+        # Turn 3 draws Verdant Catacombs, cracked as it is played for the
+        # Forest at the bottom of the library (untapped: "put it onto the
+        # battlefield"). Lotus Cobra adds one mana as the Catacombs enters and
+        # one as the Forest does: three Forests and two mana pay Probe Five.
+        library = ["Forest"] + ["Probe Nine"] * 89 + ["Verdant Catacombs", "Probe Nine", "Probe Nine"]
+        by_turn = self._run(["Lotus Cobra", "Forest", "Forest", "Probe Five"] + ["Probe Nine"] * 3, library)
+        self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "lands"),
+                          self._series(by_turn, "cumulativeDamage")),
+                         ([1, 2, 5, 3, 3, 3], [1, 2, 3, 3, 3, 3], [0, 0, 2, 9, 16, 23]))
+
+    def test_a_land_a_spell_puts_onto_the_battlefield_is_an_entry(self):
+        # Turn 3 draws Nature's Lore ("Search your library for a Forest card,
+        # put that card onto the battlefield"). The Forest played adds one
+        # mana with Lotus Cobra out (four); Nature's Lore ({1}{G}) puts the
+        # library's Forest onto the battlefield untapped, which adds its own
+        # mana and Cobra's: four mana left pay Probe Four ({4}).
+        library = ["Forest"] + ["Probe Nine"] * 88 + ["Nature's Lore", "Probe Nine", "Probe Nine"]
+        by_turn = self._run(["Lotus Cobra", "Forest", "Forest", "Forest", "Probe Four", "Probe Nine", "Probe Nine"],
+                            library)
+        self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "lands"),
+                          self._series(by_turn, "cumulativeDamage")),
+                         ([1, 2, 6, 4, 4, 4], [1, 2, 4, 4, 4, 4], [0, 0, 2, 8, 14, 20]))
+
+    def test_riveteers_overlook_is_sacrificed_as_it_enters(self):
+        # "When this land enters, sacrifice it. When you do, search your
+        # library for a basic Swamp, Mountain, or Forest card, put it onto the
+        # battlefield tapped": played on turn 1, the Mountain enters tapped
+        # (no mana that turn). With no basic it can find, the Overlook is
+        # sacrificed all the same: no land. Brokers Hideout, the same wording
+        # for a basic Forest, Plains or Island, finds no Mountain.
+        cases = [("Riveteers Overlook", ["Mountain"], [1] * 6, [0, 1, 1, 1, 1, 1]),
+                 ("Riveteers Overlook", ["Probe Nine"], [0] * 6, [0] * 6),
+                 ("Brokers Hideout", ["Mountain"], [0] * 6, [0] * 6),
+                 ("Brokers Hideout", ["Forest"], [1] * 6, [0, 1, 1, 1, 1, 1])]
+        for land, bottom, lands, mana in cases:
+            with self.subTest(land=land, library=bottom):
+                by_turn = self._run([land] + ["Probe Nine"] * 6, bottom + ["Probe Nine"] * 91,
+                                    colors=("R", "G", "W"))
+                self.assertEqual((self._series(by_turn, "lands"), self._series(by_turn, "availableMana")),
+                                 (lands, mana))
+
+    def test_riveteers_overlook_with_lotus_cobra_is_two_entries_or_one(self):
+        # The Forests go first (they enter untapped; the Overlook's basic
+        # enters tapped). Turn 3: the Overlook enters (one mana from Lotus
+        # Cobra) and the Mountain it finds enters tapped (one more): two
+        # Forests and two mana pay Probe Four. With no basic to find, the
+        # Overlook alone enters: three mana, and Probe Four waits.
+        hand = ["Lotus Cobra", "Forest", "Forest", "Riveteers Overlook", "Probe Four", "Probe Nine", "Probe Nine"]
+        found = self._run(list(hand), ["Mountain"] + ["Probe Nine"] * 91)
+        none = self._run(list(hand), ["Probe Nine"] * 92)
+        self.assertEqual((self._series(found, "availableMana"), self._series(found, "lands"),
+                          self._series(found, "cumulativeDamage")),
+                         ([1, 2, 4, 3, 3, 3], [1, 2, 3, 3, 3, 3], [0, 0, 2, 8, 14, 20]))
+        self.assertEqual((self._series(none, "availableMana"), self._series(none, "lands"),
+                          self._series(none, "cumulativeDamage")),
+                         ([1, 2, 3, 2, 2, 2], [1, 2, 2, 2, 2, 2], [0, 0, 2, 4, 6, 8]))
+
+    def test_harrow_gives_up_a_land_and_puts_two_basics_untapped(self):
+        # "As an additional cost to cast this spell, sacrifice a land. Search
+        # your library for up to two basic land cards, put them onto the
+        # battlefield": turn 3's three Forests pay {2}{G}, one of them is
+        # given up, and the two Forests at the bottom of the library enter
+        # untapped (two more mana that turn): four lands. With no land to give
+        # up it is not cast, even when Probe Free Rock's {G}{G}{G} pays it.
+        by_turn = self._run(["Harrow", "Forest", "Forest", "Forest"] + ["Probe Nine"] * 3,
+                            ["Forest", "Forest"] + ["Probe Nine"] * 90)
+        self.assertEqual((self._series(by_turn, "lands"), self._series(by_turn, "availableMana")),
+                         ([1, 2, 4, 4, 4, 4], [1, 2, 5, 4, 4, 4]))
+        no_land = self._run(["Harrow", "Probe Free Rock"] + ["Probe Nine"] * 5,
+                            ["Forest", "Forest"] + ["Probe Nine"] * 90)
+        self.assertEqual((self._series(no_land, "lands"), self._series(no_land, "availableMana")),
+                         ([0] * 6, [3] * 6))
+
+    def test_a_cascade_pays_harrows_land_and_declines_a_land_swap(self):
+        # A cascade engine, made up (COMMANDER_CASCADE: one trigger off each
+        # spell of mana value 4 or more cast from the hand). Probe Cascade
+        # Commander ({1}) is cast on turn 1; turn 4's Probe Four cascades
+        # into the next card of the library. Harrow, cast free, still gives
+        # up a land and puts the two bottom Forests onto the battlefield: 4 -
+        # 1 + 2 lands. Crop Rotation nets no land: declined (bottomed).
+        commander = "Probe Cascade Commander"
+        cards = dict(self.cards(), **{commander: {"type_line": "Legendary Creature — Human", "mana_cost": "{1}",
+                                                  "cmc": 1.0, "oracle_text": "", "colors": []}})
+        cascade = {"minValue": 4, "triggers": 1, "colorlessOnly": False, "fromHandOnly": True}
+        for revealed, cast, lands in (("Harrow", [commander, "Probe Four", "Harrow"], [1, 2, 3, 5, 5, 5]),
+                                      ("Crop Rotation", [commander, "Probe Four"], [1, 2, 3, 4, 4, 4])):
+            with self.subTest(revealed=revealed):
+                hand = ["Forest"] * 4 + ["Probe Four", "Probe Nine", "Probe Nine"]
+                library = ["Forest", "Forest"] + ["Probe Nine"] * 80 + [revealed] + ["Probe Nine"] * 4
+                with patch.dict(exporter.COMMANDER_CASCADE, {"synthetic-land-cascade": cascade}):
+                    context = exporter.build_goldfish_context(hand + library, {"decklist": []}, cards, commander,
+                                                              ["G"], "synthetic-land-cascade")
+                seen = []
+                original = exporter.resolve_cast_effects
+
+                def recording(name, *args, **kwargs):  # call-through spy
+                    seen.append(name)
+                    return original(name, *args, **kwargs)
+
+                with patch.object(exporter, "resolve_cast_effects", recording), \
+                        patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)):
+                    by_turn, _ = exporter.simulate_goldfish_game(hand + library, context, 6)
+                self.assertEqual((seen, self._series(by_turn, "lands")), (cast, lands))
+        # With no land to give up, a cascaded Harrow is declined: two Probe
+        # Free Rocks ({G}{G}{G} each) pay for the commander and Probe Four on
+        # turn 1, and no land ever enters.
+        hand = ["Probe Free Rock", "Probe Free Rock", "Probe Four"] + ["Probe Nine"] * 4
+        library = ["Forest", "Forest"] + ["Probe Nine"] * 80 + ["Harrow", "Probe Nine"]
+        with patch.dict(exporter.COMMANDER_CASCADE, {"synthetic-land-cascade": cascade}):
+            context = exporter.build_goldfish_context(hand + library, {"decklist": []}, cards, commander,
+                                                      ["G"], "synthetic-land-cascade")
+        seen = []
+        original = exporter.resolve_cast_effects
+
+        def spy(name, *args, **kwargs):  # call-through spy
+            seen.append(name)
+            return original(name, *args, **kwargs)
+
+        with patch.object(exporter, "resolve_cast_effects", spy), \
+                patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)):
+            by_turn, _ = exporter.simulate_goldfish_game(hand + library, context, 6)
+        self.assertEqual(("Probe Four" in seen, "Harrow" in seen, self._series(by_turn, "lands")),
+                         (True, False, [0] * 6))
+
+    def test_genesis_device_puts_one_basic_tapped_as_it_enters(self):
+        # "When Genesis Device enters, search your library for a basic land
+        # card or Planet card, put it onto the battlefield tapped": cast on
+        # turn 3 ({2}{G}), the Mountain enters tapped (no mana that turn).
+        # Its activated ability is never used: four lands from turn 3 on.
+        by_turn = self._run(["Genesis Device", "Forest", "Forest", "Forest"] + ["Probe Nine"] * 3,
+                            ["Mountain"] + ["Probe Nine"] * 91)
+        self.assertEqual((self._series(by_turn, "lands"), self._series(by_turn, "availableMana")),
+                         ([1, 2, 4, 4, 4, 4], [1, 2, 3, 4, 4, 4]))
+
+    def test_scapeshift_and_crop_rotation_are_never_cast(self):
+        # Both put no more lands onto the battlefield than they give up: held
+        # in the hand all game, though five Forests pay either from turn 1
+        # (Crop Rotation, {G}) or 4 (Scapeshift, {2}{G}{G}). Probe Two is cast
+        # on turn 2: the payable filler is.
+        cast = []
+        original = exporter.resolve_cast_effects
+
+        def recording(name, *args, **kwargs):  # call-through spy
+            cast.append(name)
+            return original(name, *args, **kwargs)
+
+        with patch.object(exporter, "resolve_cast_effects", recording):
+            self._run(["Scapeshift", "Crop Rotation", "Probe Two", "Forest", "Forest", "Forest", "Forest"],
+                      ["Forest", "Forest"] + ["Probe Nine"] * 90)
+        self.assertEqual(cast, ["Probe Two"])
+
+    def test_glacial_chasm_is_never_played(self):
+        # The Forest is played on turn 1; Glacial Chasm, the only land left,
+        # is never played ("When this land enters, sacrifice a land."
+        # "Creatures you control can't attack.").
+        by_turn = self._run(["Glacial Chasm", "Forest"] + ["Probe Nine"] * 5, ["Probe Nine"] * 92)
+        self.assertEqual(self._series(by_turn, "lands"), [1] * 6)
+
+    def test_the_mulligan_does_not_count_glacial_chasm_as_a_land(self):
+        # The real mulligan with the shuffle pinned: every seven is Glacial
+        # Chasm, two Forests and four Probe Nines. Two lands and no cheap
+        # ramp: a mulligan, twice (the first free); the third seven is kept
+        # and one card is bottomed, the Chasm, never used, first. Counted as
+        # a land, three lands would keep the first seven.
+        seven = ["Glacial Chasm", "Forest", "Forest"] + ["Probe Nine"] * 4
+        library = ["Probe Nine"] * 20
+        decklist = library + seven
+        context = self._context(decklist)
+        order = library + list(reversed(seven))
+        with patch.object(exporter.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            library_left, hand = exporter.commander_mulligan_goldfish(
+                decklist, context["profiles"], ["B", "R", "G"], context["mulliganKeep"], context["handOnlyPieces"])
+        self.assertEqual((sorted(hand), library_left[0]),
+                         (sorted(["Forest", "Forest"] + ["Probe Nine"] * 4), "Glacial Chasm"))
+
+    def test_deathrite_shaman_is_cast_and_makes_no_mana(self):
+        # "{T}: Exile target land card from a graveyard. Add one mana of any
+        # color.": the goldfish puts no land card in a graveyard, so no mana.
+        # Cast on turn 1 off a Forest ({B/G}); Probe Two on turn 2. Deathrite
+        # attacks for 1 from turn 2, Probe Two for 2 from turn 3.
+        by_turn = self._run(["Deathrite Shaman", "Forest", "Forest", "Probe Two"] + ["Probe Nine"] * 3,
+                            ["Probe Nine"] * 92)
+        self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "cumulativeDamage")),
+                         ([1, 2, 2, 2, 2, 2], [0, 1, 4, 7, 10, 13]))
+
+    def test_every_basic_land_type_is_not_applied(self):
+        # "Lands you control are every basic land type in addition to their
+        # other types.": not credited, so four Forests never pay Probe BB
+        # ({B}{B}). Dryad of the Ilysian Grove ({2}{G}) is cast on turn 3 and
+        # attacks for 3 from turn 4; Prismatic Omen ({1}{G}) on turn 2.
+        for card, damage in (("Dryad of the Ilysian Grove", [0, 0, 0, 3, 6, 9]), ("Prismatic Omen", [0] * 6)):
+            with self.subTest(card=card):
+                cast = []
+                original = exporter.resolve_cast_effects
+
+                def recording(name, *args, **kwargs):  # call-through spy
+                    cast.append(name)
+                    return original(name, *args, **kwargs)
+
+                with patch.object(exporter, "resolve_cast_effects", recording):
+                    by_turn = self._run([card, "Forest", "Forest", "Forest", "Forest", "Probe BB", "Probe Nine"],
+                                        ["Probe Nine"] * 92)
+                self.assertEqual((cast, self._series(by_turn, "cumulativeDamage")), ([card], damage))
+
+    def test_the_methodology_names_each_reading_s_cards(self):
+        # The deck's own cards in each class the readings add, and the two
+        # named floors, as the exported goldfish section states them.
+        decklist = list(self.REAL) + ["Prismatic Omen"] + ["Forest"] * 86
+        deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], "winConditions": []}
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data=deck_data, metadata=self.cards(), commander_name="The Ur-Dragon",
+                commander_colors=["B", "R", "G"], deck_id="synthetic-land-entry")
+        methodology = goldfish["methodology"]
+        for part in ("fetch lands, cracked as they are played: Verdant Catacombs;",
+                     "lands sacrificed by their own entering trigger for a land of the library, even with none "
+                     "left: Riveteers Overlook;",
+                     "lands never played: Glacial Chasm;",
+                     "mana as each land of ours enters: Lotus Cobra, Nissa, Resurgent Animist;",
+                     "land-ramp spells that sacrifice a land as they are cast: Harrow;",
+                     "spells that put no more lands onto the battlefield than they give up, never cast: Crop "
+                     "Rotation, Scapeshift;",
+                     "Deathrite Shaman (graveyard floor)",
+                     "Dryad of the Ilysian Grove (land types granted, not applied)",
+                     "Prismatic Omen (land types granted, not applied)"):
+            with self.subTest(part=part[:40]):
+                self.assertIn(part, methodology)
+        # Glacial Chasm's entering sacrifice is read (the mana table's
+        # entryCost) but never used: it is listed as never played only.
+        self.assertNotIn("lands that take lands as they enter", methodology)
+
+
+class LandEntryReadingsParserTests(unittest.TestCase):
+    """The wordings next to the ten readings that stay refused, and the
+    fleet facts the readings rest on. Not end to end: a refused card stops
+    the export before any game is played, and the fleet facts are data."""
+
+    card = staticmethod(ManaRoundThreeParserTests.card)
+
+    REFUSED = [
+        # A landfall trigger that adds anything but one mana of any color, or
+        # adds it for any land, or with another rider than Nissa's.
+        ("Probe Landfall G", "Creature — Snake", "Landfall — Whenever a land you control enters, add {G}.", "{1}{G}",
+         "Whenever a land you control enters, add {G}."),
+        ("Probe Any Landfall", "Creature — Snake", "Whenever a land enters, add one mana of any color.", "{1}{G}",
+         "Whenever a land enters, add one mana of any color."),
+        ("Probe Landfall Rider", "Creature — Snake", "Landfall — Whenever a land you control enters, add one mana "
+         "of any color. Then draw a card.", "{1}{G}", "Then draw a card."),
+        # Riveteers Overlook's wording with the land put into the hand.
+        ("Probe Overlook Hand", "Land", "When this land enters, sacrifice it. When you do, search your library for "
+         "a basic Swamp, Mountain, or Forest card, put it into your hand, then shuffle and you gain 1 life.", "",
+         "lands taken as it enters"),
+        # Harrow's cost before a search to the hand, a cost of two lands.
+        ("Probe Harrow Hand", "Instant", "As an additional cost to cast this spell, sacrifice a land.\nSearch your "
+         "library for up to two basic land cards, put them into your hand, then shuffle.", "{2}{G}",
+         "the land it gives up"),
+        ("Probe Two Land Cost", "Instant", "As an additional cost to cast this spell, sacrifice two lands.\nSearch "
+         "your library for up to two basic land cards, put them onto the battlefield, then shuffle.", "{2}{G}",
+         "the land it gives up"),
+        # A permanent's entering search beside a sacrifice of a land that is
+        # not behind {T} (Genesis Device's own is: never activated, not read).
+        ("Probe Ramp Outlet", "Artifact", "When this artifact enters, search your library for a basic land card, "
+         "put it onto the battlefield tapped, then shuffle.\n{1}, Sacrifice a land: Draw a card.", "{2}",
+         "the land it gives up"),
+        # Scapeshift's search behind any other cost.
+        ("Probe Scapeshift Tapped", "Sorcery", "Sacrifice any number of lands. Search your library for up to that "
+         "many land cards, put them onto the battlefield, then shuffle.", "{2}{G}{G}", "its land search"),
+        # Glacial Chasm's entering sacrifice with mana, or without its
+        # attack restriction.
+        ("Probe Chasm Mana", "Land", "When this land enters, sacrifice a land.\nCreatures you control can't "
+         "attack.\n{T}: Add {G}.", "", "lands taken as it enters"),
+        ("Probe Chasm Attacks", "Land", "When this land enters, sacrifice a land.", "", "lands taken as it enters"),
+        # Deathrite Shaman's exile of another card type.
+        ("Probe Graveyard Shaman", "Creature — Elf Shaman", "{T}: Exile target creature card from a graveyard. Add "
+         "one mana of any color.", "{G}", "Exile target creature card from a graveyard."),
+        # "or Planet card" after another filter.
+        ("Probe Planet Forest", "Sorcery", "Search your library for a Forest card or Planet card, put it onto the "
+         "battlefield, then shuffle.", "{1}{G}", "its land search"),
+    ]
+
+    def test_neighbouring_wordings_stay_refused(self):
+        for name, type_line, text, cost, reason in self.REFUSED:
+            with self.subTest(card=name):
+                with self.assertRaisesRegex(ValueError, re.escape(reason)):
+                    exporter.build_goldfish_profile(name, self.card(type_line, text, cost), set(), None,
+                                                    ["B", "R", "G"], "Other")
+
+    @staticmethod
+    def searched_planets(decks, metadata) -> list:
+        """(deck, card) for each card of a deck's decklist whose face a
+        library search sees (its front) is a Planet, in a deck whose
+        commander or decklist holds "basic land card or Planet card"."""
+        found = []
+        for deck_id, deck in decks:
+            names = [card["name"] for card in deck["decklist"]]
+            if any("basic land card or Planet card" in (metadata[name].get("oracle_text") or "")
+                   for name in [deck["commander"]] + names):
+                found += [(deck_id, name) for name in names
+                          if "Planet" in metadata[name]["type_line"].split(" // ")[0]]
+        return sorted(found)
+
+    def test_no_planet_in_a_deck_that_searches_for_one(self):
+        # Genesis Device's "basic land card or Planet card" is read as a basic
+        # land search: no deck that holds that search holds a Planet it could
+        # find. Fixture decks: a front-face Planet beside the search is
+        # found; one in a deck with no such search, and a Planet back face
+        # (the library shows the front), are not.
+        root = Path(__file__).resolve().parent.parent / "data" / "commanders"
+        decks = [(path.parent.name, json.loads(path.read_text())) for path in sorted(root.glob("*/deck.json"))]
+        self.assertEqual(self.searched_planets(decks, FLEET_METADATA), [])
+        metadata = {"Genesis Device": FLEET_METADATA["Genesis Device"], "Forest": CARDS["Forest"],
+                    "Probe Planet": {"type_line": "Land — Planet", "oracle_text": ""},
+                    "Probe Back Planet": {"type_line": "Sorcery // Land — Planet", "oracle_text": ""}}
+        fixture = [("searching", {"commander": "Forest", "decklist": [
+                       {"name": "Genesis Device"}, {"name": "Probe Planet"}, {"name": "Probe Back Planet"}]}),
+                   ("not searching", {"commander": "Forest", "decklist": [{"name": "Probe Planet"}]})]
+        self.assertEqual(self.searched_planets(fixture, metadata), [("searching", "Probe Planet")])
+
+
+class LandSacrificeEngineGoldfishTests(unittest.TestCase):
+    """scorched-orbit's land-sacrifice engine (LAND_SACRIFICE_ENGINE; the
+    owner-approved plan of 2026-12-09, section 2, rules 1 to 6) through the
+    goldfish turn loop with the opening fixed: the mulligan is replaced by a
+    given hand and library (as in LandEntryReadingsGoldfishTests), with the
+    deck's own deck.json (its roles: its removal and protection spells are
+    held back) and the fleet's card text. ``top`` is the library from the
+    top: turn 1 draws its first card (CR 103.8c), and a mill takes the next
+    ones; ``bottom`` lies under it. The lands come one a turn from the top,
+    so the land drop has one choice. Expected values are the plan's
+    arithmetic on the board each turn, read off the cards: L our lands, g our
+    land cards in the graveyard, F the land cards in the library (at most
+    L), d the drain; line A (a free outlet and a mass return) 4L + 2g, line
+    B (a mass sacrifice and a free outlet or the other mass sacrifice)
+    2L + 2F, line A+B 4L + 4F + 2g, each against 40 - d once Hearthhull has
+    8 charge counters."""
+
+    DECK_ID = "scorched-orbit"
+    COMMANDER = "Hearthhull, the Worldseed"
+    DECK = json.loads((Path(__file__).resolve().parent.parent / "data" / "commanders" / "scorched-orbit"
+                       / "deck.json").read_text())
+    # Basic lands for the fetch lands, three of each: every fetch land of a
+    # game finds one, whatever the earlier ones took.
+    BASICS = ["Forest"] * 3 + ["Swamp"] * 3 + ["Mountain"] * 3
+    # The deck's removal and protection instants and sorceries (held back by
+    # their roles), the hand's and the draws' filler.
+    HELD = ["Assassin's Trophy", "Beast Within", "Force of Vigor", "Tear Asunder", "Deadly Rollick",
+            "Toxic Deluge", "Veil of Summer", "Deflecting Swat", "Heroic Intervention"]
+    # Made up: an {8} creature with no text, filler the turn-8 pool pays.
+    PROBES = {"Probe Eight": {"type_line": "Creature — Test", "mana_cost": "{8}", "cmc": 8.0, "oracle_text": "",
+                              "colors": []}}
+    # The no-drain line A game (worked examples "eight lands and four in the
+    # graveyard ... 40, ready" and "seven and four: 36, not ready"): Command
+    # Tower on turn 1, four fetch lands on turns 2 to 5 (each cracked before
+    # Hearthhull has counters: g = 4, d = 0), then three lands. Hearthhull
+    # ({1}{B}{R}{G}) is cast on turn 4 off the Tower and three basics: every
+    # basic the first three fetch lands can find leaves at least two colours
+    # among them, and the Tower makes the third. Phyrexian Soulgorger ({3},
+    # power 8) is cast for station on turn 5. L by turn: 1 to 8, then 8.
+    # Turn 7: 4 x 7 + 2 x 4 = 36 < 40; turn 8: 4 x 8 + 2 x 4 = 40.
+    LINE_A_TOP = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "Bloodstained Mire", "Prismatic Vista",
+                  "City of Brass", "Spire Garden", "Undergrowth Stadium", "Toxic Deluge", "Deadly Rollick"]
+    LINE_A_HAND = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Assassin's Trophy", "Beast Within",
+                   "Force of Vigor", "Tear Asunder"]
+    READY_TURN_8 = [0] * 7 + [1] * 3
+
+    def _run(self, hand, top, bottom=()):
+        """(comboLethal by turn 1 to 10, the casts as (turn, card), the game
+        context)."""
+        by_turn, casts, context = self._game(hand, top, bottom)
+        return [by_turn[turn]["comboLethal"] for turn in range(1, 11)], casts, context
+
+    def _game(self, hand, top, bottom=()):
+        """(the game's per-turn record, the casts as (turn, card), the game
+        context); a card the goldfish puts onto the battlefield through the
+        cast path (resolve_cast_effects) is among the casts."""
+        library = list(bottom) + list(reversed(top))
+        decklist = list(hand) + library
+        metadata = dict(CARDS, **FLEET_METADATA, **self.PROBES)
+        context = exporter.build_goldfish_context(decklist, self.DECK, metadata, self.COMMANDER, ["B", "R", "G"],
+                                                  self.DECK_ID)
+        casts = []
+        original = exporter.resolve_cast_effects
+
+        def recording(name, profile, turn, *args, **kwargs):  # call-through spy
+            casts.append((turn, name))
+            return original(name, profile, turn, *args, **kwargs)
+
+        with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, list(hand))), \
+                patch.object(exporter, "resolve_cast_effects", recording):
+            by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
+        return by_turn, casts, context
+
+    @staticmethod
+    def _turns(casts, card):
+        return [turn for turn, name in casts if name == card]
+
+    def test_line_a_is_ready_on_the_turn_four_l_plus_two_g_reaches_forty(self):
+        # LINE_A: ready on turn 8, not on turn 7. Probe Eight ({8}) is
+        # payable filler on turn 8 only: the check comes before it is cast
+        # (checked after it, the eight lands it spends would leave nothing
+        # for Splendid Reclamation's {3}{G}, and turn 9 would be the first).
+        # Splendid Reclamation is held (rule 6): never cast.
+        hand = self.LINE_A_HAND[:-1] + ["Probe Eight"]
+        lethal, casts, _ = self._run(hand, self.LINE_A_TOP, self.BASICS)
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Phyrexian Soulgorger"),
+                          self._turns(casts, "Probe Eight"), self._turns(casts, "Splendid Reclamation")),
+                         (self.READY_TURN_8, [4], [5], [8], []))
+
+    def test_the_line_totals_follow_drain_per_land(self):
+        # Each land a line sacrifices drains drainPerLand: line A sacrifices
+        # 2L + g lands. LINE_A with 3 a land: turn 5 (five lands, g = 4,
+        # 3 x 14 = 42 >= 40) leaves two mana after the Soulgorger, short of
+        # Splendid Reclamation's {3}{G}; turn 6 (3 x 16 = 48) pays it: ready
+        # on turn 6 (turn 8 at 2 a land, as above).
+        hand = self.LINE_A_HAND[:-1] + ["Probe Eight"]
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID], {"drainPerLand": 3}):
+            lethal, _, _ = self._run(hand, self.LINE_A_TOP, self.BASICS)
+        self.assertEqual(lethal, [0] * 5 + [1] * 5)
+
+    def test_the_drain_lowers_the_target(self):
+        # Worked example "seven and four with drain 4: ready". Turns 2 and 3
+        # crack Verdant Catacombs and Wooded Foothills before Hearthhull is
+        # cast (turn 4, off the Tower, City of Brass and two basics); turn 5
+        # stations it with the Soulgorger. Turns 6 and 7 crack Bloodstained
+        # Mire and Prismatic Vista with 8 counters: drain 2, then 4. Turn 6:
+        # 4 x 6 + 2 x 3 = 30 < 38; turn 7: 4 x 7 + 2 x 4 = 36 = 40 - 4.
+        # Counted with no drain, 36 < 40 on turn 7 and no land comes after.
+        top = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "City of Brass", "Spire Garden",
+               "Bloodstained Mire", "Prismatic Vista", "Toxic Deluge", "Deadly Rollick", "Veil of Summer"]
+        lethal, casts, _ = self._run(self.LINE_A_HAND, top, self.BASICS)
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER)), ([0] * 6 + [1] * 4, [4]))
+
+    # The drain game above (ready on turn 7, seven lands from turn 7 on, no
+    # land after): the tutor games' board. Its turn-7 pool is the seven
+    # lands, so a line costing seven is ready on turn 7 and one costing
+    # eight never is.
+    DRAIN_TOP = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "City of Brass", "Spire Garden",
+                 "Bloodstained Mire", "Prismatic Vista", "Toxic Deluge", "Deadly Rollick", "Veil of Summer"]
+    READY_TURN_7 = [0] * 6 + [1] * 4
+
+    def test_a_tutor_supplies_a_missing_return_or_outlet(self):
+        # Part 1, the drain game with one piece of line A replaced by a
+        # tutor and that piece's card in the library. Each line's cost on
+        # turn 7 (seven lands): Green Sun's Zenith ({X}{G}) and Finale of
+        # Devastation ({X}{G}{G}) put the card onto the battlefield at X =
+        # its mana value: Lumra (6) 7 and 8; Aftermath Analyst (2), then its
+        # {3}{G}: 7 and 8; Sylvan Safekeeper (1), with Splendid
+        # Reclamation's {3}{G}: 6 and 7. Summoner's Pact ({0}) puts a green
+        # creature card into the hand, then its cost: Lumra ({4}{G}{G}) 6,
+        # the Analyst ({1}{G}, then {3}{G}) 6, the Safekeeper ({G}) with
+        # Splendid Reclamation 5. Gamble ({R}) puts any card into the hand:
+        # Splendid Reclamation 5, Zuran Orb ({0}) with it 5. What a tutor
+        # cannot find (a sorcery or an artifact for a green creature card)
+        # and Worldly Tutor (the card goes on top of the library) supply
+        # nothing: never.
+        never = [0] * 10
+        cases = [("Green Sun's Zenith", "Lumra, Bellow of the Woods", "return", self.READY_TURN_7),
+                 ("Green Sun's Zenith", "Aftermath Analyst", "return", self.READY_TURN_7),
+                 ("Green Sun's Zenith", "Sylvan Safekeeper", "outlet", self.READY_TURN_7),
+                 ("Finale of Devastation", "Lumra, Bellow of the Woods", "return", never),
+                 ("Finale of Devastation", "Aftermath Analyst", "return", never),
+                 ("Finale of Devastation", "Sylvan Safekeeper", "outlet", self.READY_TURN_7),
+                 ("Summoner's Pact", "Lumra, Bellow of the Woods", "return", self.READY_TURN_7),
+                 ("Summoner's Pact", "Aftermath Analyst", "return", self.READY_TURN_7),
+                 ("Summoner's Pact", "Sylvan Safekeeper", "outlet", self.READY_TURN_7),
+                 ("Gamble", "Splendid Reclamation", "return", self.READY_TURN_7),
+                 ("Gamble", "Zuran Orb", "outlet", self.READY_TURN_7),
+                 ("Green Sun's Zenith", "Splendid Reclamation", "return", never),
+                 ("Summoner's Pact", "Zuran Orb", "outlet", never),
+                 ("Worldly Tutor", "Lumra, Bellow of the Woods", "return", never)]
+        for tutor, target, kind, expected in cases:
+            with self.subTest(tutor=tutor, target=target):
+                hand = ["Zuran Orb", "Splendid Reclamation"] + self.LINE_A_HAND[2:]
+                hand[0 if kind == "outlet" else 1] = tutor
+                lethal, casts, _ = self._run(hand, self.DRAIN_TOP, self.BASICS + [target])
+                self.assertEqual((lethal, self._turns(casts, tutor), self._turns(casts, target)), (expected, [], []))
+
+    def test_diabolic_intent_needs_a_creature_the_line_does_not_use(self):
+        # Diabolic Intent ({1}{B}, "As an additional cost to cast this
+        # spell, sacrifice a creature.") puts any card into the hand. The
+        # drain game: Splendid Reclamation from the library for Zuran Orb's
+        # line, {1}{B} and {3}{G}: 6; Zuran Orb for the Reclamation's line:
+        # 6. Elvish Reclaimer ({G}, cast on turn 1) is the creature: ready on
+        # turn 7. Lumra, then its {4}{G}{G}: 8, never. With no creature, or
+        # with Sylvan Safekeeper as the only creature and the line's only
+        # outlet: never.
+        cases = [(["Zuran Orb", "Elvish Reclaimer"], "Splendid Reclamation", self.READY_TURN_7),
+                 (["Splendid Reclamation", "Elvish Reclaimer"], "Zuran Orb", self.READY_TURN_7),
+                 (["Zuran Orb", "Elvish Reclaimer"], "Lumra, Bellow of the Woods", [0] * 10),
+                 (["Zuran Orb", "Veil of Summer"], "Splendid Reclamation", [0] * 10),
+                 (["Sylvan Safekeeper", "Veil of Summer"], "Splendid Reclamation", [0] * 10)]
+        for cards, target, expected in cases:
+            with self.subTest(cards=cards, target=target):
+                hand = cards + ["Diabolic Intent", "Phyrexian Soulgorger"] + self.LINE_A_HAND[3:6]
+                lethal, casts, _ = self._run(hand, self.DRAIN_TOP, self.BASICS + [target])
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER)), (expected, [4]))
+
+    def test_diabolic_intent_never_sacrifices_the_commander(self):
+        # Not end to end with the real card: Hearthhull's type line
+        # ("Legendary Artifact — Spacecraft") is no creature's, so the rule
+        # that the creature Diabolic Intent sacrifices is not the commander
+        # needs a fixture: Hearthhull's metadata with "Creature" on its type
+        # line. The drain game with Diabolic Intent for Splendid Reclamation
+        # and no other creature: from turn 6 (the Soulgorger left at that
+        # upkeep) the commander is our only creature, and the line would
+        # sacrifice it: never.
+        hull = dict(FLEET_METADATA[self.COMMANDER], type_line="Legendary Artifact Creature — Spacecraft")
+        hand = ["Zuran Orb", "Veil of Summer", "Diabolic Intent", "Phyrexian Soulgorger"] + self.LINE_A_HAND[3:6]
+        with patch.dict(FLEET_METADATA, {self.COMMANDER: hull}):
+            lethal, casts, context = self._run(hand, self.DRAIN_TOP, self.BASICS + ["Splendid Reclamation"])
+        self.assertEqual((exporter.creature_now(context["profiles"][self.COMMANDER], [], context["profiles"]),
+                          lethal, self._turns(casts, self.COMMANDER)), (True, [0] * 10, [4]))
+
+    def test_two_tutors_supply_two_pieces(self):
+        # Gamble for Zuran Orb ({R}) and Summoner's Pact for Lumra
+        # ({4}{G}{G}): 7, ready on turn 7 of the drain game. One tutor
+        # supplies one piece: either alone, never (Gamble for both Zuran Orb
+        # and Splendid Reclamation would cost {R}, {R} and {3}{G}: 6).
+        for tutors, expected in ((["Gamble", "Summoner's Pact"], self.READY_TURN_7),
+                                 (["Gamble", "Veil of Summer"], [0] * 10),
+                                 (["Summoner's Pact", "Veil of Summer"], [0] * 10)):
+            with self.subTest(tutors=tutors):
+                hand = tutors + self.LINE_A_HAND[2:]
+                lethal, _, _ = self._run(hand, self.DRAIN_TOP, self.BASICS + [
+                    "Zuran Orb", "Splendid Reclamation", "Lumra, Bellow of the Woods"])
+                self.assertEqual(lethal, expected)
+
+    def test_a_tutor_supplies_a_missing_mass_sacrifice(self):
+        # The line B game (ready on turn 10: L = 10, F = 10) with Scapeshift
+        # in the library: Gamble ({R}) then Scapeshift ({2}{G}{G}): 5;
+        # Diabolic Intent ({1}{B}) then Scapeshift, Elvish Reclaimer the
+        # creature: 6. Ten lands pay either. Diabolic Intent with no
+        # creature: never.
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
+               "Swamp", "Mountain", "Forest", "Swamp"]
+        for tutor, other, expected in (("Gamble", "Veil of Summer", [0] * 9 + [1]),
+                                       ("Diabolic Intent", "Elvish Reclaimer", [0] * 9 + [1]),
+                                       ("Diabolic Intent", "Veil of Summer", [0] * 10)):
+            with self.subTest(tutor=tutor, other=other):
+                hand = ["Zuran Orb", tutor, "Phyrexian Soulgorger", other] + self.HELD[:3]
+                lethal, casts, _ = self._run(hand, top, ["Forest"] * 10 + ["Scapeshift"])
+                self.assertEqual((lethal, self._turns(casts, "Scapeshift")), (expected, []))
+
+    def test_a_tutor_supplies_a_piece_of_line_a_plus_b(self):
+        # The line A+B game (ready on turn 6: five lands, five land cards in
+        # the library) with Gamble for Scapeshift: Gamble ({R}) and
+        # Scapeshift ({2}{G}{G}) take the five lands' mana before any land
+        # is sacrificed (a Mountain, two Forests, two Swamps); the five lands
+        # fetched (three Swamps, a Mountain, a Forest), sacrificed to
+        # Squandered Resources, pay Splendid Reclamation's {3}{G}. Gamble for
+        # Splendid Reclamation, Scapeshift in the hand: the same, the pool
+        # paying Gamble and Squandered Resources the Reclamation (rule 5: its
+        # mana goes toward the line's last spell, never a tutor that puts a
+        # card into the hand). Gamble alone for both
+        # Scapeshift and the Reclamation: never.
+        top = ["Forest", "Swamp", "Mountain", "Forest", "Swamp"] + self.HELD[3:8]
+        lands = ["Swamp"] * 3 + ["Mountain", "Forest"]
+        for fourth, bottom, expected in (("Splendid Reclamation", lands + ["Scapeshift"], [0] * 5 + [1] * 5),
+                                         ("Scapeshift", lands + ["Splendid Reclamation"], [0] * 5 + [1] * 5),
+                                         ("Heroic Intervention", lands + ["Scapeshift", "Splendid Reclamation"],
+                                          [0] * 10)):
+            with self.subTest(hand=fourth):
+                hand = ["Squandered Resources", "Gamble", fourth, "Phyrexian Soulgorger"] + self.HELD[:3]
+                lethal, casts, _ = self._run(hand, top, bottom)
+                self.assertEqual((lethal, self._turns(casts, "Squandered Resources"),
+                                  self._turns(casts, "Phyrexian Soulgorger")), (expected, [2], [5]))
+
+    def test_a_tutor_does_not_find_a_milled_piece(self):
+        # The Aftermath Analyst game (the Analyst, cast on turn 2, mills the
+        # library's next three cards; Hearthhull on turn 9) with Gamble drawn
+        # on turn 3 and Zuran Orb in the library: Gamble ({R}) for the Orb
+        # and the Analyst's {3}{G} need 5, which turn 10's lands pay. With
+        # the Orb milled on turn 2 in place of Heroic Intervention (g stays
+        # 2), Gamble finds nothing: never.
+        hand = ["Aftermath Analyst", "Phyrexian Soulgorger", "Forest", "Swamp", "Undergrowth Stadium", "Bojuka Bog",
+                "Field of the Dead"]
+        for fourth, bottom, expected in (("Heroic Intervention", ["Toxic Deluge", "Zuran Orb"], [0] * 9 + [1]),
+                                         ("Zuran Orb", ["Toxic Deluge", "Heroic Intervention"], [0] * 10)):
+            top = ["Veil of Summer", "Deflecting Swat", "Strip Mine", "Command Beacon", fourth, "Gamble",
+                   "Assassin's Trophy", "Beast Within", "Nurturing Peatland", "Boseiju, Who Endures",
+                   "Shifting Woodland", "Spire Garden", "Tear Asunder"]
+            with self.subTest(milled=fourth):
+                lethal, casts, _ = self._run(hand, top, bottom)
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER)), (expected, [9]))
+
+    def test_a_paid_mulligan_keeps_the_kill_cards_and_tutors_and_bottoms_a_held_card(self):
+        # Rule 6 through the real mulligan (commander_mulligan_goldfish) and
+        # the game that calls it, the shuffle pinned: the first two sevens
+        # have no land (a free mulligan, then a paid one); the third, three
+        # basics, Scapeshift and Splendid Reclamation (kill cards), Diabolic
+        # Intent (a tutor, {1}{B}) and Crop Rotation ({G}, held, neither), is
+        # kept and bottoms one card: Crop Rotation, first of the held cards
+        # outside the keep list, though Scapeshift, the Reclamation and the
+        # Intent cost more (outside the list, the Intent would go first).
+        third = ["Forest", "Swamp", "Mountain", "Scapeshift", "Splendid Reclamation", "Diabolic Intent",
+                 "Crop Rotation"]
+        deals = [self.HELD[:7], self.HELD[2:9], third]
+        decklist = self.HELD + third + self.BASICS
+        context = exporter.build_goldfish_context(decklist, self.DECK, dict(CARDS, **FLEET_METADATA), self.COMMANDER,
+                                                  ["B", "R", "G"], self.DECK_ID)
+
+        def dealing(library):  # the next deal's seven drawn first (draws pop the end)
+            hand = deals.pop(0)
+            rest = list(library)
+            for card in hand:
+                rest.remove(card)
+            library[:] = rest + list(reversed(hand))
+
+        dealt = []
+        original = exporter.commander_mulligan_goldfish
+
+        def recording(*args, **kwargs):  # call-through spy
+            result = original(*args, **kwargs)
+            dealt.append((list(result[0]), list(result[1])))
+            return result
+
+        with patch.object(exporter.random, "shuffle", dealing), \
+                patch.object(exporter, "commander_mulligan_goldfish", recording):
+            exporter.simulate_goldfish_game(decklist, context, 6)
+        (library, hand), = dealt
+        self.assertEqual((sorted(hand), library[0], deals),
+                         (sorted(set(third) - {"Crop Rotation"}), "Crop Rotation", []))
+
+    def test_squandered_resources_mana_pays_a_tutor_that_puts_the_return_onto_the_battlefield(self):
+        # Rule 5: Squandered Resources' mana goes toward the line's last
+        # spell. Green Sun's Zenith putting Lumra onto the battlefield is that
+        # spell: {6}{G} (X = Lumra's mana value). The Aftermath Analyst game
+        # below with the Zenith drawn on turn 1 and Lumra in the library: on
+        # turn 9 (nine lands, g = 2) the pool holds two mana after Hearthhull
+        # and the Soulgorger, short of {6}{G}; the nine lands, sacrificed to
+        # Squandered Resources, pay it (Forests among them make {G}): ready
+        # on turn 9. With Zuran Orb as the outlet, only the pool: turn 10.
+        for outlet, expected in (("Squandered Resources", [0] * 8 + [1] * 2), ("Zuran Orb", [0] * 9 + [1])):
+            top = ["Green Sun's Zenith", "Deflecting Swat", "Strip Mine", "Command Beacon", "Heroic Intervention",
+                   outlet, "Assassin's Trophy", "Beast Within", "Nurturing Peatland", "Boseiju, Who Endures",
+                   "Shifting Woodland", "Spire Garden", "Tear Asunder"]
+            with self.subTest(outlet=outlet):
+                lethal, casts, _ = self._run(self.ANALYST_HAND, top,
+                                             ["Lumra, Bellow of the Woods", "Toxic Deluge", "Deadly Rollick"])
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Green Sun's Zenith")),
+                                 (expected, [9], []))
+
+    def test_squandered_resources_mana_pays_aftermath_analysts_cast_not_its_activation(self):
+        # Rule 5: Aftermath Analyst cast from the hand in the line is its last
+        # spell: the lands sacrificed to Squandered Resources pay its {1}{G},
+        # and the pool its "{3}{G}, Sacrifice this creature". The station game
+        # below on turn 8 (eight lands, g = 4: 4 x 8 + 2 x 4 = 40; four lands
+        # left after Hearthhull, making {B}, {B} or {G}, {B} and {C}) with
+        # Summoner's Pact ({0}) for the Analyst: the pool pays {3}{G}, ready on
+        # turn 8; with Zuran Orb as the outlet the pool must pay {1}{G} too:
+        # turn 9. With Diabolic Intent ({1}{B}, a station creature sacrificed),
+        # the pool pays the Intent and is left two mana, short of {3}{G}:
+        # turn 9.
+        for outlet, tutor, expected in (("Squandered Resources", "Summoner's Pact", [0] * 7 + [1] * 3),
+                                        ("Zuran Orb", "Summoner's Pact", [0] * 8 + [1] * 2),
+                                        ("Squandered Resources", "Diabolic Intent", [0] * 8 + [1] * 2)):
+            with self.subTest(outlet=outlet, tutor=tutor):
+                hand = [outlet, tutor] + self.STATION_CREATURES + ["Assassin's Trophy", "Beast Within"]
+                lethal, casts, _ = self._run(hand, self.STATION_TOP,
+                                             ["Forest"] * 4 + ["Swamp"] * 4 + ["Aftermath Analyst"])
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, tutor)),
+                                 (expected, [8], []))
+
+    def test_green_suns_zenith_for_aftermath_analyst_leaves_its_activation_to_the_pool(self):
+        # Rule 5: Green Sun's Zenith putting Aftermath Analyst onto the
+        # battlefield is the line's last spell ({2}{G}, X = 2): Squandered
+        # Resources' lands may pay it, never the Analyst's "{3}{G}, Sacrifice
+        # this creature", which the pool pays. The station game (turn 8:
+        # eight lands, g = 4, four lands left after Hearthhull, one making
+        # {G}): the pool pays {3}{G}, ready on turn 8; with Zuran Orb the pool
+        # owes {2}{G} too (7 > 4): turn 9. The line A game at 3 a land (turn
+        # 5: five lands, g = 4, 3 x 14 = 42; Hearthhull on turn 4, the
+        # Soulgorger cast on turn 5 leaves two mana): the lands pay the Zenith
+        # and the two mana do not pay {3}{G}: not ready on turn 5; turn 6's
+        # six lands pay it.
+        held = ["Assassin's Trophy", "Beast Within"]
+        cases = [("station", "Squandered Resources", self.STATION_CREATURES + held, self.STATION_TOP,
+                  ["Forest"] * 4 + ["Swamp"] * 4, None, [0] * 7 + [1] * 3),
+                 ("station", "Zuran Orb", self.STATION_CREATURES + held, self.STATION_TOP,
+                  ["Forest"] * 4 + ["Swamp"] * 4, None, [0] * 8 + [1] * 2),
+                 ("line A at 3 a land", "Squandered Resources", ["Phyrexian Soulgorger"] + self.HELD[:4],
+                  self.LINE_A_TOP, self.BASICS, 3, [0] * 5 + [1] * 5)]
+        for game, outlet, rest, top, bottom, drain, expected in cases:
+            with self.subTest(game=game, outlet=outlet), \
+                    patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID], {"drainPerLand": drain or 2}):
+                lethal, casts, _ = self._run([outlet, "Green Sun's Zenith"] + rest, top,
+                                             bottom + ["Aftermath Analyst"])
+                self.assertEqual((lethal, self._turns(casts, "Green Sun's Zenith"),
+                                  self._turns(casts, "Aftermath Analyst")), (expected, [], []))
+
+    def test_aftermath_analyst_drawn_is_cast_with_squandered_resources_mana(self):
+        # Rule 5: Aftermath Analyst in the hand with no tutor is the line's
+        # last spell: Squandered Resources' lands pay its {1}{G}, the pool
+        # its {3}{G}. The station game with Sol Ring (cast on turn 1) and
+        # Field of the Dead held (it enters tapped: every drawn land is played
+        # first): on turn 8 Hearthhull is cast and stationed, its 2+ ability
+        # ({1}, a land sacrificed: g = 5) draws the Analyst and plays Field
+        # of the Dead, and the pool holds five mana, {G} among them. With
+        # Squandered Resources ready on turn 8 (4 x 8 + 2 x 5 = 42 >= 38);
+        # with Zuran Orb the pool owes {1}{G} and {3}{G} (6 > 5): turn 9,
+        # the Analyst (cast on turn 8) then on the battlefield.
+        top = self.STATION_TOP[:8] + ["Aftermath Analyst", "Toxic Deluge"]
+        for outlet, expected in (("Squandered Resources", [0] * 7 + [1] * 3), ("Zuran Orb", [0] * 8 + [1] * 2)):
+            with self.subTest(outlet=outlet):
+                hand = [outlet, "Field of the Dead", "Sol Ring"] + self.STATION_CREATURES + ["Assassin's Trophy"]
+                lethal, casts, _ = self._run(hand, top, ["Forest"] * 4 + ["Swamp"] * 4)
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER),
+                                  self._turns(casts, "Aftermath Analyst")), (expected, [8], [8]))
+
+    # The station game:Hearthhull cast on turn 8 off City of Brass, the only
+    # land making {R}; Elvish Reclaimer (1), Mole Man (1) and The Gitrog
+    # Monster (6) tapped for station at once: 8 counters.
+    STATION_CREATURES = ["Elvish Reclaimer", "Mole Man, Moloid Master", "The Gitrog Monster"]
+    STATION_TOP = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
+                   "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
+    # The Aftermath Analyst game: the Analyst cast on turn 2 mills two lands
+    # and a held card (g = 2); Hearthhull and the Soulgorger on turn 9.
+    ANALYST_HAND = ["Aftermath Analyst", "Phyrexian Soulgorger", "Forest", "Swamp", "Undergrowth Stadium",
+                    "Bojuka Bog", "Field of the Dead"]
+
+    def test_squandered_resources_mana_pays_no_tutor(self):
+        # Rule 5: a tutor that puts a card into the hand is never the line's
+        # last spell: the pool pays it (the positive neighbour, the pool paying
+        # Gamble: test_a_tutor_supplies_a_piece_of_line_a_plus_b). The station
+        # game (Hearthhull cast on turn 8 off City of Brass, the only land
+        # making {R}; four lands left, none making {R}). Squandered Resources
+        # on the battlefield and Gamble for Splendid Reclamation: the mana
+        # City of Brass would give as it is sacrificed does not pay Gamble's
+        # {R}, and the four lands do not: not ready on turn 8. Gamble for
+        # Squandered Resources itself, Splendid Reclamation in the hand: the
+        # same. Turn 9's eight lands pay {R}, {B}{G} and {3}{G}.
+        creatures = ["Elvish Reclaimer", "Mole Man, Moloid Master", "The Gitrog Monster"]
+        top = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
+               "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
+        for pieces, target, expected in ((["Squandered Resources", "Gamble"], "Splendid Reclamation",
+                                          [0] * 8 + [1] * 2),
+                                         (["Gamble", "Splendid Reclamation"], "Squandered Resources", [0] * 8 + [1] * 2)):
+            with self.subTest(found=target):
+                hand = pieces + creatures + ["Assassin's Trophy", "Beast Within"]
+                lethal, casts, _ = self._run(hand, top, ["Forest"] * 4 + ["Swamp"] * 4 + [target])
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER)), (expected, [8]))
+
+    def test_no_drain_while_hearthhull_is_under_eight_counters(self):
+        # Hearthhull is cast on turn 4 and has no counters until turn 8,
+        # when the Soulgorger is drawn and cast for station. The fetch lands
+        # of turns 5 to 7 are sacrificed while it is out under 8: no drain.
+        # Turn 8 plays no land: 4 x 7 + 2 x 3 = 34 < 40; turn 9:
+        # 4 x 8 + 6 = 38; turn 10: 4 x 9 + 6 = 42. With those three counted
+        # (d = 6), turn 8 would be ready (34 = 40 - 6).
+        hand = ["Zuran Orb", "Splendid Reclamation"] + self.HELD[:5]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Verdant Catacombs",
+               "Wooded Foothills", "Bloodstained Mire", "Phyrexian Soulgorger", "Luxury Suite", "Command Beacon"]
+        lethal, casts, _ = self._run(hand, top, self.BASICS)
+        self.assertEqual((lethal, self._turns(casts, "Phyrexian Soulgorger")), ([0] * 9 + [1], [8]))
+
+    def test_line_b_needs_ten_land_cards_in_the_library(self):
+        # Worked examples "ten lands, an outlet, Scapeshift, ten land cards in
+        # the library: 40; nine in the library: 38". A land a turn; Hearthhull
+        # on turn 4, the Soulgorger on turn 5. Turn 10: L = 10, F = 10:
+        # 2 x 10 + 2 x 10 = 40; with nine land cards left, F = 9: 38. Turn 9
+        # (L = 9): 36 at most. Scapeshift ({2}{G}{G}) is never cast.
+        hand = ["Zuran Orb", "Scapeshift", "Phyrexian Soulgorger"] + self.HELD[:4]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
+               "Swamp", "Mountain", "Forest", "Swamp"]
+        for left, expected in ((10, [0] * 9 + [1]), (9, [0] * 10)):
+            with self.subTest(library_lands=left):
+                lethal, casts, _ = self._run(hand, top, ["Forest"] * left)
+                self.assertEqual((lethal, self._turns(casts, "Scapeshift")), (expected, []))
+
+    def test_a_mass_sacrifice_alone_is_no_line(self):
+        # Line B needs a free outlet or the other mass sacrifice: Scapeshift
+        # cannot be its own partner. The line B game above with no outlet:
+        # turn 10, L = 10 and F = 10 (2 x 10 + 2 x 10 = 40), and the ten
+        # lands, six of which make {G} (Command Tower, City of Brass, Spire
+        # Garden, Undergrowth Stadium, two Forests), would pay {2}{G}{G}
+        # twice:
+        # never ready.
+        hand = ["Scapeshift", "Phyrexian Soulgorger"] + self.HELD[:5]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
+               "Swamp", "Mountain", "Forest", "Swamp"]
+        lethal, casts, _ = self._run(hand, top, ["Forest"] * 10)
+        self.assertEqual((lethal, self._turns(casts, "Phyrexian Soulgorger"), self._turns(casts, "Scapeshift")),
+                         ([0] * 10, [5], []))
+
+    def test_genesis_device_and_scapeshift_need_four_green_mana(self):
+        # Worked example "Scapeshift in the hand and Genesis Device on the
+        # battlefield, no outlet, ten lands, ten land cards in the library,
+        # nine mana of which four green: 40, ready". Genesis Device ({2}{G})
+        # is cast on turn 3 and puts a basic Swamp or Mountain (the only
+        # basics) onto the battlefield tapped; with a land a turn, turn 9
+        # has ten lands and ten basics left: 2 x 10 + 2 x 10 = 40. Field of
+        # the Dead enters tapped on turn 9: nine mana, which pay {3}{G}{G}
+        # and {2}{G}{G} only with four that make {G}: Command Tower, City of
+        # Brass, Spire Garden, Undergrowth Stadium. With Dakmor Salvage ({B})
+        # in place of the Stadium, three: never ready. Turn 8 (nine lands):
+        # 2 x 9 + 2 x 9 = 36.
+        hand = ["Genesis Device", "Scapeshift", "Phyrexian Soulgorger"] + self.HELD[:4]
+        bottom = ["Swamp"] * 6 + ["Mountain"] * 5
+        for seventh, expected in (("Undergrowth Stadium", [0] * 8 + [1] * 2), ("Dakmor Salvage", [0] * 10)):
+            top = ["Command Tower", "City of Brass", "Command Beacon", "Luxury Suite", "Strip Mine", "Spire Garden",
+                   seventh, "Bojuka Bog", "Field of the Dead", "Deadly Rollick"]
+            with self.subTest(seventh_land=seventh):
+                lethal, casts, _ = self._run(hand, top, bottom)
+                self.assertEqual((lethal, self._turns(casts, "Genesis Device")), (expected, [3]))
+
+    def test_line_a_plus_b_with_squandered_resources(self):
+        # Worked example "five lands, Squandered Resources, Scapeshift,
+        # Splendid Reclamation, five mana and five land cards in the library:
+        # 40, ready". Lands on turns 1 to 5 (Forest, Swamp, Mountain, Forest,
+        # Swamp); Squandered Resources ({B}{G}) on turn 2, Hearthhull on turn
+        # 4, the Soulgorger on turn 5 (which leaves two mana: Scapeshift's
+        # {2}{G}{G} waits). Turn 6 plays no land: 4 x 5 + 4 x 5 = 40. The
+        # five lands pay Scapeshift with both Forests and leave a Swamp or a
+        # Mountain; the five lands Scapeshift fetches, sacrificed to
+        # Squandered Resources, pay Splendid Reclamation's {3}{G} only if one
+        # of them makes {G}: with a Forest among them, ready; with five
+        # Swamps, never. Lines A (20) and B (20) fall short.
+        hand = ["Squandered Resources", "Scapeshift", "Splendid Reclamation", "Phyrexian Soulgorger"] + self.HELD[:3]
+        top = ["Forest", "Swamp", "Mountain", "Forest", "Swamp"] + self.HELD[3:8]
+        for bottom, expected in ((["Swamp"] * 4 + ["Forest"], [0] * 5 + [1] * 5), (["Swamp"] * 5, [0] * 10)):
+            with self.subTest(library=bottom):
+                lethal, casts, _ = self._run(hand, top, bottom)
+                self.assertEqual((lethal, self._turns(casts, "Squandered Resources"),
+                                  self._turns(casts, "Phyrexian Soulgorger")), (expected, [2], [5]))
+
+    def test_squandered_resources_mana_does_not_pay_aftermath_analysts_activation(self):
+        # Rule 5: with Aftermath Analyst on the battlefield the line casts no
+        # spell after the sacrifice, so Squandered Resources' mana pays
+        # nothing: the pool pays the Analyst's "{3}{G}, Sacrifice this
+        # creature". The Analyst is cast on turn 2 (the only spell the
+        # goldfish casts that turn) and mills two lands and a held card:
+        # g = 2. Turns 1 to 8 play lands with no {R} (Undergrowth Stadium
+        # first, then the hand's and the draws'); Spire Garden on turn 9 makes
+        # {R}: Hearthhull ({1}{B}{R}{G}) is cast, the Analyst (power 1) is
+        # tapped for station and the Soulgorger ({3}, power 8) cast: 9 counters,
+        # nine lands, two mana left. 4 x 9 + 2 x 2 = 40, and two mana do not
+        # pay {3}{G}, with Squandered Resources as with Zuran Orb: ready on
+        # turn 10 with the turn's nine.
+        hand = ["Aftermath Analyst", "Phyrexian Soulgorger", "Forest", "Swamp", "Undergrowth Stadium", "Bojuka Bog",
+                "Field of the Dead"]
+        for outlet, expected in (("Squandered Resources", [0] * 9 + [1]), ("Zuran Orb", [0] * 9 + [1])):
+            top = ["Veil of Summer", "Deflecting Swat", "Strip Mine", "Command Beacon", "Heroic Intervention", outlet,
+                   "Assassin's Trophy", "Beast Within", "Nurturing Peatland", "Boseiju, Who Endures",
+                   "Shifting Woodland", "Spire Garden", "Tear Asunder"]
+            with self.subTest(outlet=outlet):
+                lethal, casts, _ = self._run(hand, top, ["Toxic Deluge", "Deadly Rollick"])
+                self.assertEqual((lethal, self._turns(casts, "Aftermath Analyst"), self._turns(casts, self.COMMANDER),
+                                  self._turns(casts, outlet)), (expected, [2], [9], [3]))
+
+    def test_readiness_stays_true_once_the_line_is_gone(self):
+        # The line A+B game above, ready on turn 6; turn 6 then draws
+        # Aftermath Analyst ({1}{G}), cast after the check: it mills three
+        # cards, the library's top three of its five land cards. From turn 7
+        # F = 2 and g = 3: 4 x 5 + 4 x 2 + 2 x 3 = 34, line A 26, line B 14,
+        # none ready; readiness stays true.
+        hand = ["Squandered Resources", "Scapeshift", "Splendid Reclamation", "Phyrexian Soulgorger"] + self.HELD[:3]
+        top = (["Forest", "Swamp", "Mountain", "Forest", "Swamp", "Aftermath Analyst", "Forest", "Swamp", "Swamp"]
+               + self.HELD[3:7])
+        lethal, casts, _ = self._run(hand, top, ["Swamp", "Swamp"])
+        self.assertEqual((lethal, self._turns(casts, "Aftermath Analyst")), ([0] * 5 + [1] * 5, [6]))
+
+    def test_station_reaches_eight_the_turn_hearthhull_is_cast(self):
+        # No land makes {R} until City of Brass on turn 8: Hearthhull is cast
+        # then. The Gitrog Monster (6), Elvish Reclaimer (1) and Mole Man (1),
+        # out since earlier turns, are tapped for station at once: 8. The
+        # four fetch lands (turns 1 to 4; only Forests and Swamps to find)
+        # give g = 4 before Hearthhull: 4 x 8 + 2 x 4 = 40 on turn 8, with
+        # the four lands Hearthhull leaves paying {3}{G}. Station on a later
+        # turn only would make turn 9 the first. The three creatures, tapped
+        # for station, do not attack on turn 8: its combat is 0 (Hearthhull
+        # never attacks); on turns 7 and 9 the same three attack.
+        hand = ["Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", "Mole Man, Moloid Master",
+                "The Gitrog Monster", "Assassin's Trophy", "Beast Within"]
+        top = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
+               "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
+        by_turn, casts, _ = self._game(hand, top, ["Forest"] * 4 + ["Swamp"] * 4)
+        lethal = [by_turn[turn]["comboLethal"] for turn in range(1, 11)]
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER)), (self.READY_TURN_8, [8]))
+        self.assertGreater(by_turn[7]["combat"], 0)
+        self.assertEqual((by_turn[8]["combat"], by_turn[9]["combat"]), (0, by_turn[7]["combat"]))
+
+    def test_which_station_body_is_cast(self):
+        # Rule 3 on turn 5 of the line A game (five mana after the land
+        # drop): the cheapest body that reaches 8; at one cost the one with
+        # more power; if none reaches 8, the one with the most power. Bygone
+        # Colossus (warp {3}, 9) over Anticausal Vestige (warp {4}, 7) and
+        # over the Soulgorger ({3}, 8); the Soulgorger over the Vestige. The
+        # Vestige alone gives 7 counters: never ready.
+        cases = [(("Bygone Colossus", "Anticausal Vestige"), "Bygone Colossus", self.READY_TURN_8),
+                 (("Bygone Colossus", "Phyrexian Soulgorger"), "Bygone Colossus", self.READY_TURN_8),
+                 (("Phyrexian Soulgorger", "Anticausal Vestige"), "Phyrexian Soulgorger", self.READY_TURN_8),
+                 (("Anticausal Vestige",), "Anticausal Vestige", [0] * 10)]
+        for bodies, cast, expected in cases:
+            with self.subTest(bodies=bodies):
+                hand = ["Zuran Orb", "Splendid Reclamation"] + list(bodies) + self.HELD[:5 - len(bodies)]
+                lethal, casts, _ = self._run(hand, self.LINE_A_TOP, self.BASICS)
+                self.assertEqual((lethal, [(turn, name) for turn, name in casts if name in bodies]),
+                                 (expected, [(5, cast)]))
+
+    def test_each_sacrifice_of_ordinary_play_joins_the_graveyard(self):
+        # Rule 4 on the line A game: with the sacrifice counted, ready on the
+        # turn given; not counted, never (no land after turn 8).
+        # - Riveteers Overlook for Prismatic Vista on turn 5: sacrificed as it
+        #   enters for a tapped basic; g = 4, as with the Vista: turn 8.
+        # - Lotus Field for City of Brass on turn 6: it sacrifices two lands
+        #   with 8 counters (g = 6, d = 4, L = 4): turn 8 has L = 6:
+        #   4 x 6 + 2 x 6 = 36 = 40 - 4.
+        # - Urza's Saga for City of Brass on turn 6: sacrificed after its
+        #   third chapter, on turn 8 before the land drop (g = 5, d = 2):
+        #   4 x 7 + 2 x 5 = 38 = 40 - 2.
+        # - Harrow ({2}{G}) in the hand for a held card, City of Brass on
+        #   turn 5 and turn 8 no land: Harrow is cast on turn 3, giving up a
+        #   land for two basics (L = 4, g = 3); the Mire on turn 4 (g = 4):
+        #   turn 7 has L = 8: 4 x 8 + 2 x 4 = 40.
+        line_a = self.LINE_A_TOP
+        harrow_top = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "Bloodstained Mire", "City of Brass",
+                      "Spire Garden", "Undergrowth Stadium", "Toxic Deluge", "Deadly Rollick", "Veil of Summer"]
+        cases = [("Riveteers Overlook", self.LINE_A_HAND, line_a[:4] + ["Riveteers Overlook"] + line_a[5:],
+                  self.READY_TURN_8),
+                 ("Lotus Field", self.LINE_A_HAND, line_a[:5] + ["Lotus Field"] + line_a[6:], self.READY_TURN_8),
+                 ("Urza's Saga", self.LINE_A_HAND, line_a[:5] + ["Urza's Saga"] + line_a[6:], self.READY_TURN_8),
+                 ("Harrow", self.LINE_A_HAND[:-1] + ["Harrow"], harrow_top, [0] * 6 + [1] * 4)]
+        for card, hand, top, expected in cases:
+            with self.subTest(card=card):
+                lethal, _, _ = self._run(hand, top, self.BASICS)
+                self.assertEqual(lethal, expected)
+
+    def test_urzas_saga_third_chapter_finds_zuran_orb_else_sol_ring(self):
+        # Part 2: "III — Search your library for an artifact card with mana
+        # cost {0} or {1}, put it onto the battlefield": Zuran Orb if the
+        # library holds it, else Sol Ring, as the chapter resolves (turn 8,
+        # before the land drop and the Saga's sacrifice). The line A game
+        # with Urza's Saga on turn 6 and no outlet in the hand: with Zuran Orb
+        # found, ready on turn 8 as the game with the Orb in the hand
+        # (4 x 7 + 2 x 5 = 38 = 40 - 2); with only Sol Ring to find, no
+        # outlet: never. Not read, nothing is found.
+        hand = self.LINE_A_HAND[1:] + ["Heroic Intervention"]
+        top = self.LINE_A_TOP[:5] + ["Urza's Saga"] + self.LINE_A_TOP[6:]
+        for artifacts, found, expected in ((["Zuran Orb", "Sol Ring"], [(8, "Zuran Orb")], self.READY_TURN_8),
+                                           (["Sol Ring"], [(8, "Sol Ring")], [0] * 10),
+                                           ([], [], [0] * 10)):
+            with self.subTest(library=artifacts):
+                lethal, casts, _ = self._run(hand, top, self.BASICS + artifacts)
+                self.assertEqual((lethal, [(turn, name) for turn, name in casts
+                                           if name in ("Zuran Orb", "Sol Ring")]), (expected, found))
+
+    def test_an_extra_land_drop_gives_up_the_lands_its_land_takes(self):
+        # Lotus Field ("When this land enters, sacrifice two lands.") is
+        # played only with two other lands out. Turn 1: the Forest, then
+        # Exploration ({G}); Lotus Field has one land beside it, so no extra
+        # land. Turn 2: the Swamp drawn is the land drop, and Lotus Field the
+        # extra one: it takes the Forest and the Swamp, and one land is
+        # left (three if it took none).
+        hand = ["Exploration", "Forest", "Lotus Field"] + self.HELD[:4]
+        by_turn, casts, _ = self._game(hand, ["Veil of Summer", "Swamp", "Deflecting Swat"], ["Toxic Deluge"] * 10)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 4)], self._turns(casts, "Exploration")),
+                         ([1, 1, 1], [1]))
+
+    def _game_sacrificing(self, hand, top, bottom=()):
+        """_game, with our land cards in the graveyard at the game's end (the
+        game's LandLedger), in order."""
+        ledgers = []
+        original = exporter.LandLedger.__init__
+
+        def recording(ledger, *args, **kwargs):  # call-through spy
+            original(ledger, *args, **kwargs)
+            ledgers.append(ledger)
+
+        with patch.object(exporter.LandLedger, "__init__", recording):
+            by_turn, casts, _ = self._game(hand, top, bottom)
+        (ledger,) = ledgers
+        return by_turn, casts, list(ledger.graveyard)
+
+    def test_a_land_that_entered_tapped_this_turn_can_be_given_up(self):
+        # "When this land enters, sacrifice two lands.": any two lands of
+        # ours, tapped or not. Turn 1: the Forest, then Exploration ({G}).
+        # Turn 2: Bojuka Bog, drawn, is the land drop (it enters tapped;
+        # Lotus Field has one land beside it), and Lotus Field the extra
+        # one: it takes the Forest and the Bog. One land is left, and two
+        # land cards are in the graveyard (two lands and one if only the
+        # Forest could go).
+        hand = ["Exploration", "Forest", "Lotus Field"] + self.HELD[:4]
+        by_turn, casts, gone = self._game_sacrificing(
+            hand, ["Veil of Summer", "Bojuka Bog", "Deflecting Swat"], ["Toxic Deluge"] * 10)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 4)], sorted(gone)),
+                         ([1, 1, 1], ["Bojuka Bog", "Forest"]))
+
+    def test_scorched_ruins_takes_only_untapped_lands(self):
+        # "If this land would enter, sacrifice two untapped lands instead"
+        # (not in this deck; the only kind of land given up that keeps the
+        # restriction). The Bog game above with Scorched Ruins for Lotus
+        # Field: on turn 2 the Bog entered tapped, so the Ruins, the extra
+        # drop's only land, waits: two lands. Turn 3 plays it and it takes
+        # the Forest and the Bog: one land.
+        hand = ["Exploration", "Forest", "Scorched Ruins"] + self.HELD[:4]
+        by_turn, _, gone = self._game_sacrificing(
+            hand, ["Veil of Summer", "Bojuka Bog", "Deflecting Swat"], ["Toxic Deluge"] * 10)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 4)], sorted(gone)),
+                         ([1, 2, 1], ["Bojuka Bog", "Forest"]))
+
+    def test_harrow_can_sacrifice_a_land_that_entered_tapped_this_turn(self):
+        # Harrow ({2}{G}; "As an additional cost to cast this spell,
+        # sacrifice a land.") with no land but Lotus Field, which entered
+        # tapped this turn. Turn 1: the Forest, then Sol Ring ({1}). Turn 2:
+        # the Swamp. Turn 3: Harrow is drawn; Lotus Field is the land drop
+        # and takes the Forest and the Swamp, whose {G} and {B} float; with
+        # Sol Ring's {C}{C} they pay Harrow, which sacrifices Lotus Field
+        # and puts two basics onto the battlefield: two lands on turn 3 (one,
+        # and Harrow cast on turn 4, if Lotus Field could not be given up).
+        hand = ["Forest", "Swamp", "Lotus Field", "Sol Ring", "Assassin's Trophy", "Beast Within",
+                "Force of Vigor"]
+        top = ["Veil of Summer", "Deflecting Swat", "Harrow", "Heroic Intervention", "Tear Asunder",
+               "Deadly Rollick", "Toxic Deluge"]
+        by_turn, casts, gone = self._game_sacrificing(hand, top, self.BASICS)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 5)], self._turns(casts, "Harrow"),
+                          self._turns(casts, "Sol Ring"), sorted(gone)),
+                         ([1, 2, 2, 2], [3], [1], ["Forest", "Lotus Field", "Swamp"]))
+
+    def test_exploration_plays_a_second_land_each_turn(self):
+        # Part 3: "You may play an additional land on each of your turns",
+        # from the turn Exploration ({G}) is cast: the Tower on turn 1 pays
+        # it, and a second land follows that turn. Six lands in the hand,
+        # one drawn each turn from turn 4: lands 2, 4, 6, then one more a
+        # turn. Hearthhull is cast on turn 2 (four lands), the Soulgorger on
+        # turn 3. With no graveyard, line A needs L = 10: 4 x 10 = 40 on
+        # turn 7 (one land a turn: turn 10).
+        hand = ["Exploration", "Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite",
+                "Forest"]
+        top = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Swamp", "Mountain", "Forest", "Swamp",
+               "Mountain", "Forest", "Swamp"]
+        by_turn, casts, _ = self._game(hand, top, ["Toxic Deluge"] * 3)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 11)],
+                          [by_turn[turn]["comboLethal"] for turn in range(1, 11)],
+                          self._turns(casts, "Exploration"), self._turns(casts, self.COMMANDER)),
+                         ([2, 4, 6, 7, 8, 9, 10, 11, 12, 13], [0] * 6 + [1] * 4, [1], [2]))
+
+    def test_azusa_plays_two_more_lands_each_turn(self):
+        # Part 3: Azusa, "You may play two additional lands on each of your
+        # turns." Basics only, one drawn each turn. Azusa ({2}{G}) is cast
+        # on turn 3, the turn's first land paying it, and two more lands
+        # follow: 5; turn 4 plays three: 8. (Counted as one: 4, then 6.)
+        hand = ["Azusa, Lost but Seeking", "Forest", "Swamp", "Mountain", "Forest", "Swamp", "Mountain"]
+        top = ["Forest", "Swamp", "Mountain", "Forest", "Swamp", "Mountain", "Forest", "Swamp", "Mountain", "Forest"]
+        by_turn, casts, _ = self._game(hand, top, ["Toxic Deluge"] * 3)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 5)],
+                          self._turns(casts, "Azusa, Lost but Seeking")), ([1, 2, 5, 8], [3]))
+
+    def test_hearthhulls_ability_sacrifices_a_land_draws_two_and_plays_one(self):
+        # Part 4: "2+ | {1}, {T}, Sacrifice a land: Draw two cards. You may
+        # play an additional land this turn." Once a turn, with no land drop
+        # left and a land in the hand to play after the sacrifice: the land
+        # making the least mana goes (a basic; Forest first by name), two
+        # cards are drawn, a land is played. Basics only: the hand holds
+        # spare lands every turn. Swamp, Mountain, Forest, Forest on turns 1
+        # to 4 (Zuran Orb on turn 1); Hearthhull on turn 4; turn 5 the
+        # Soulgorger (8 counters), then the ability: each land it takes
+        # adds 1 to g and 2 to the drain, and L stays. Turn 5: L 5, g 1, d 2
+        # (22 < 38); turn 6: L 6, g 2, d 4 (28 < 36); turn 7: L 7, g 3,
+        # d 6: 4 x 7 + 2 x 3 = 34 = 40 - 6, ready. With no drain: turn 8
+        # (4 x 8 + 2 x 4 = 40); with no ability: turn 10. The library: 2 on
+        # turn 5, 6 and 7, and one each turn: 20 cards by turn 10.
+        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Forest", "Swamp", "Mountain", "Forest"]
+        by_turn, casts, _ = self._game(hand, ["Forest"] * 10, ["Forest"] * 15)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 8)],
+                          [by_turn[turn]["comboLethal"] for turn in range(1, 11)],
+                          self._turns(casts, self.COMMANDER), self._turns(casts, "Phyrexian Soulgorger")),
+                         ([1, 2, 3, 4, 5, 6, 7], [0] * 6 + [1] * 4, [4], [5]))
+
+    def test_hearthhulls_ability_from_two_counters(self):
+        # The "2+" band: Elvish Reclaimer (power 1, cast on turn 3) is
+        # tapped for station each turn from turn 4, Hearthhull's cast turn:
+        # 1 counter, then 2 on turn 5, when the ability starts (no drain
+        # under 8): g 1, 2, 3 by turn 7. Turn 8 draws the Soulgorger (the
+        # library's 14th card: a draw a turn and two on turns 5 to 7): 13
+        # counters; before the ability 4 x 8 + 2 x 3 = 38 < 40; after it
+        # g 4, d 2: 40 >= 38, ready. Read from 8 counters only: turn 9.
+        hand = ["Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", "Forest", "Swamp", "Mountain", "Forest"]
+        top = ["Forest"] * 13 + ["Phyrexian Soulgorger"] + ["Forest"] * 6
+        by_turn, casts, _ = self._game(hand, top, ["Forest"] * 10)
+        self.assertEqual(([by_turn[turn]["comboLethal"] for turn in range(1, 11)],
+                          self._turns(casts, "Elvish Reclaimer"), self._turns(casts, self.COMMANDER),
+                          self._turns(casts, "Phyrexian Soulgorger")), ([0] * 7 + [1] * 3, [3], [4], [8]))
+
+    def test_lotus_cobra_adds_mana_for_each_land_drop(self):
+        # Part 5: "Whenever a land you control enters, add one mana of any
+        # color", for the extra land drop too. Exploration on turn 1 (a
+        # second land that turn), Lotus Cobra ({1}{G}) on turn 2 after both
+        # drops. The turn's mana (availableMana), every land making one:
+        # turn 1 two lands; turn 2 four (the Cobra came after them); turn 3
+        # six lands and two from the Cobra, one for each drop: 8 (counted on
+        # the first drop only: 7); turn 4 seven lands and one: 8.
+        hand = ["Exploration", "Lotus Cobra", "Probe Eight", "Forest", "Swamp", "Undergrowth Stadium",
+                "Boseiju, Who Endures"]
+        top = ["Veil of Summer", "Shifting Woodland", "Nurturing Peatland", "Forest", "Toxic Deluge", "Deadly Rollick",
+               "Beast Within", "Tear Asunder", "Force of Vigor", "Assassin's Trophy"]
+        by_turn, casts, _ = self._game(hand, top, ["Heroic Intervention"] * 3)
+        self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 5)],
+                          [by_turn[turn]["availableMana"] for turn in range(1, 5)], self._turns(casts, "Lotus Cobra")),
+                         ([2, 4, 6, 7], [2, 4, 8, 8], [2]))
+
+    def test_aftermath_analyst_mills_three_as_it_enters(self):
+        # Aftermath Analyst ({1}{G}) is cast on turn 2 and mills the three
+        # lands under Verdant Catacombs (none a basic type a fetch land
+        # finds): g = 4 on turn 2, 7 by turn 5. Turn 5 taps the Analyst (1)
+        # and casts the Soulgorger. Turn 6: 4 x 6 + 2 x 7 = 38 < 40; turn 7:
+        # 4 x 7 + 14 = 42. Not milled, g = 4: never (no land after turn 7).
+        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Aftermath Analyst"] + self.HELD[:3]
+        top = ["Command Tower", "Verdant Catacombs", "Luxury Suite", "Spire Garden", "Undergrowth Stadium",
+               "Wooded Foothills", "Bloodstained Mire", "Prismatic Vista", "City of Brass", "Command Beacon"] \
+            + self.HELD[3:6]
+        lethal, casts, _ = self._run(hand, top, self.BASICS)
+        self.assertEqual((lethal, self._turns(casts, "Aftermath Analyst")), ([0] * 6 + [1] * 4, [2]))
+
+    def test_icetill_explorer_mills_one_for_each_land_that_enters(self):
+        # "Whenever a land you control enters, mill a card." Hearthhull on
+        # turn 4, the Soulgorger on turn 5, Icetill Explorer ({2}{G}{G}) on
+        # turn 6. Each land played from turn 7 mills the next card, a Swamp:
+        # g = 1, 2, 3 on turns 7 to 9. Turn 8: 4 x 8 + 4 = 36; turn 9:
+        # 4 x 9 + 6 = 42. Not milled: turn 10 (4 x 10 = 40).
+        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Icetill Explorer"] + self.HELD[:3]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite",
+               "Command Beacon", "Forest", "Swamp", "Forest", "Swamp", "Mountain", "Swamp", "Mountain", "Swamp"]
+        lethal, casts, _ = self._run(hand, top)
+        self.assertEqual((lethal, self._turns(casts, "Icetill Explorer")), ([0] * 8 + [1] * 2, [6]))
+
+    def test_a_paid_mulligan_bottoms_held_cards_first_and_the_kill_cards_last(self):
+        # The real mulligan with the shuffle pinned: every seven has two
+        # lands and no cheap ramp, so the third is kept and one card is
+        # bottomed. Worldly Tutor ({G}, a held tutor that supplies nothing)
+        # goes first, as held interaction does: before Genesis Device
+        # ({2}{G}, cast as an ordinary spell, which by mana value would go)
+        # and before the kill cards and the five tutors that supply a piece
+        # (by mana value Will of the Sultai, {4}{G}). Gamble ({R}) is one of
+        # those five (part 1): Genesis Device goes, not Gamble. With no held
+        # card outside them, Zuran Orb ({0}) goes, not Lumra ({4}{G}{G}).
+        cases = [(["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Worldly Tutor", "Genesis Device",
+                   "Will of the Sultai"], "Worldly Tutor"),
+                 (["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Gamble", "Genesis Device",
+                   "Will of the Sultai"], "Genesis Device"),
+                 (["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Zuran Orb", "Will of the Sultai",
+                   "Lumra, Bellow of the Woods"], "Zuran Orb")]
+        metadata = dict(CARDS, **FLEET_METADATA)
+        for seven, bottomed in cases:
+            with self.subTest(bottomed=bottomed):
+                library = ["Toxic Deluge"] * 20
+                decklist = library + seven
+                context = exporter.build_goldfish_context(decklist, self.DECK, metadata, self.COMMANDER,
+                                                          ["B", "R", "G"], self.DECK_ID)
+                order = library + list(reversed(seven))
+                with patch.object(exporter.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    library_left, hand = exporter.commander_mulligan_goldfish(
+                        decklist, context["profiles"], ["B", "R", "G"], context["mulliganKeep"],
+                        context["handOnlyPieces"])
+                self.assertEqual((library_left[0], len(hand)), (bottomed, 6))
+
+    def test_the_curve_and_both_readers_show_the_turn_seven_line(self):
+        # The drain game in every one of the 16 games: comboLethal is 0
+        # through turn 6 and 100 from turn 7. The ceiling check's payoff for
+        # a combo deck is comboLethal at turn 7 (validate_strategy_ceiling),
+        # and the metrics' win turn reads comboLethal (compute_deck_metrics):
+        # best and typical turn 7 (thresholds 15 and 50).
+        top = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "City of Brass", "Spire Garden",
+               "Bloodstained Mire", "Prismatic Vista", "Toxic Deluge", "Deadly Rollick", "Veil of Summer"]
+        library = list(self.BASICS) + list(reversed(top))
+        decklist = list(self.LINE_A_HAND) + library
+        metadata = dict(CARDS, **FLEET_METADATA)
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool), \
+                patch.object(exporter, "commander_mulligan_goldfish",
+                             side_effect=lambda *args: (list(library), list(self.LINE_A_HAND))):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data=self.DECK, metadata=metadata, commander_name=self.COMMANDER,
+                commander_colors=["B", "R", "G"], deck_id=self.DECK_ID)
+        curve = [goldfish["byTurn"][str(turn)]["comboLethal"] for turn in range(1, 11)]
+        ceiling = importlib.import_module("scripts.validate_strategy_ceiling")
+        metrics = importlib.import_module("scripts.compute_deck_metrics")
+        with tempfile.TemporaryDirectory() as directory:
+            deck_dir = Path(directory) / self.DECK_ID
+            deck_dir.mkdir()
+            (deck_dir / "deck.json").write_text(json.dumps(self.DECK))
+            (deck_dir / "metrics.json").write_text(
+                (Path(__file__).resolve().parent.parent / "data" / "commanders" / self.DECK_ID
+                 / "metrics.json").read_text())
+            (deck_dir / "simulation.json").write_text(json.dumps({"goldfish": goldfish}))
+            payoff = ceiling.load_snapshot(deck_dir).payoff
+        with patch.object(metrics, "_read_simulation", return_value={"goldfish": goldfish}):
+            triple = metrics.win_turn_triple(self.DECK, self.DECK_ID, 4)
+        self.assertEqual((curve, payoff, triple["source"], triple["best"], triple["typical"]),
+                         ([0.0] * 6 + [100.0] * 4, (100.0, "CL@T7"), "comboLethal", 7, 7))
+
+    def test_the_methodology_states_the_engine_only_in_this_deck(self):
+        # The deck's own methodology (16 games) against a deck of Forests
+        # under another id: the engine's paragraph (the plan's lines and
+        # costs, the drain, the reading left open, the optional parts) and
+        # the five stock sentences it qualifies, once each in the first and
+        # never in the second.
+        def methodology(decklist, deck, deck_id):
+            with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+                goldfish, _ = exporter.compute_goldfish_section(
+                    decklist, deck, dict(CARDS, **FLEET_METADATA), self.COMMANDER, ["B", "R", "G"], deck_id)
+            return goldfish["methodology"]
+
+        phrases = ("In this deck Combo lethal is the land-sacrifice engine's readiness (below)",
+                   "In this deck the land-sacrifice engine holds its own cards instead (below).",
+                   "from the hand, and the land-sacrifice engine's kill cards and tutors (below).",
+                   "a tutor's target in the library (the land-sacrifice engine's tutors, below, find only a piece "
+                   "still in the library).",
+                   "Urza's Saga's chapter III search, except in this deck's land-sacrifice engine (below);",
+                   "Line A, a free outlet and a mass return: 4L + 2g.",
+                   "Line B, a mass sacrifice and a free outlet or the other mass sacrifice: 2L + 2F.",
+                   "Line A+B, an outlet, a mass sacrifice and a mass return, in that order: 4L + 4F + 2g (2 for "
+                   "each land the line sacrifices).",
+                   "adds 2 to the drain, which is life loss, not damage",
+                   "Squandered Resources as the outlet: each land sacrificed to it before the line's last spell "
+                   "gives one mana toward that spell, of a colour that land makes (a land that makes no mana gives "
+                   "none). The line's last spell is the last spell cast in the line's order (an activation is not "
+                   "a spell): a mass return cast from the hand, also after a tutor put it there (Aftermath "
+                   "Analyst; Lumra, Bellow of the Woods; Splendid Reclamation; Will of the Sultai); the tutor that "
+                   "puts the mass return onto the battlefield (Finale of Devastation and Green Sun's Zenith), {X} at "
+                   "the return's mana value; none when the mass return is already on the battlefield.",
+                   "The pool pays the rest: the outlet, the mass sacrifice and the tutors that find them, a tutor "
+                   "that puts a card into the hand, and every activation (Aftermath Analyst {3}{G}).",
+                   "A tutor in the hand supplies one piece of a line still in the library",
+                   "from the pool before any land is sacrificed; then the mass return (or the tutor that puts it "
+                   "onto the battlefield), its activation after it.",
+                   "Squandered Resources' mana toward an activation, toward a tutor that puts a card into the "
+                   "hand, toward the outlet or the mass sacrifice, and outside a line",
+                   "then, while a land drop is left (one a turn, and 2 more while Azusa, Lost but Seeking",
+                   "sacrifice a land: draw 2 cards, and one more land drop), once a turn with 2 or more counters",
+                   "Urza's Saga's last chapter puts onto the battlefield the first of Zuran Orb and Sol Ring the "
+                   "library holds",
+                   "(a * power is 0), the highest first, then by name, until 8 counters",
+                   "else the one with the most power, ties going by name;",
+                   "Tannuk's draw on a later turn's second landfall",
+                   "Urza's Saga given up before its third chapter (the land given up is the one that makes the "
+                   "least mana, then the fewest colours: the Saga's one {C} goes before any land of two colours)",
+                   "Wayward Swordtooth attacks without the city's blessing",
+                   "a land played as the turn's first land drop that sacrifices lands as it enters (a fetch land "
+                   "cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the turn "
+                   "Hearthhull reaches 8 counters those sacrifices drain nothing",
+                   "Not credited (the check assumes the card Gamble finds is not the one discarded, which reads "
+                   "high): Gamble's random discard.",
+                   "The tutors' other effects are not read: the check assumes the card Gamble finds is not the one "
+                   "discarded at random (reads high), and Summoner's Pact's upkeep cost is not paid (the line wins "
+                   "that turn).",
+                   "Not credited (the graveyard is not searched: no piece in the graveyard is tracked, which "
+                   "reads low): Finale of Devastation's graveyard search.",
+                   "are not read (Genesis Device's, except in this deck's land-sacrifice engine, below);")
+        decklist = [card["name"] for card in self.DECK["decklist"] for _ in range(card.get("quantity", 1))]
+        this_deck = methodology(decklist, self.DECK, self.DECK_ID)
+        forests = methodology(["Forest"] * 99, {"decklist": []}, "synthetic-no-land-engine")
+        self.assertEqual([(this_deck.count(phrase), forests.count(phrase)) for phrase in phrases],
+                         [(1, 0)] * len(phrases))
+
+
+class LandSacrificeEngineTableGuardTests(unittest.TestCase):
+    """LAND_SACRIFICE_ENGINE["scorched-orbit"] against the deck as it stands.
+
+    The guard (problems) reads each deck card's text as
+    data/card-metadata.json holds it, the commander's and the lands'
+    included, reminder text included, one sentence at a time (each line
+    split after ".", "!" or "?"). A card with a face or half the metadata
+    does not hold (a "//" in its mana cost; a transform or modal card, or a
+    name with " // ", with no back_face) fails, naming it, until that face
+    is read by hand onto REVIEWED (faceLines, a non-empty tuple of non-blank
+    lines, on a card the face check refuses; a face line identical to a
+    metadata line is that line). A sentence has the engine's wording
+    (WORDING) when it sacrifices anything; says landfall; has a land entering
+    after "when" or "whenever", or "lands you control enter"; puts a land
+    onto the battlefield; plays a land; mills or dredges; returns a land or
+    puts one in a graveyard; says station, charge counters or a "N+ |"
+    band; or searches a library (a tutor, Urza's Saga's third chapter).
+    Each such sentence holds a fragment of its card from the table:
+    credited (credited) or listed with a reason (notCredited). Each fragment
+    occurs in exactly one sentence of its card, once, and a listed one
+    overlaps no credited fragment of its sentence (a listed fragment may
+    share a credited sentence when they do not overlap). A line of two
+    sentences, one credited and one not, needs both entries; within one
+    sentence a single fragment covers it, so the known two-entry sentences
+    are pinned (PINNED_PAIRS: either entry missing fails). Every card the
+    table names (credited, listed, held, a station body, an outlet, a
+    return, a mass sacrifice, a mill card, a pinned card) is in the deck, and a listed card whose reason starts "never cast"
+    is one the goldfish never casts. A blank reason stops the export
+    (check_land_sacrifice_engine).
+
+    The live deck is the positive check; the negative cases run on
+    FIXTURE_CARDS and FIXTURE_TABLE, so a swap cannot change them.
+    """
+
+    DECK_ID = "scorched-orbit"
+    LAND = r"\b(?:lands?|forests?|swamps?|mountains?|plains|islands?)\b"
+    WORDING = re.compile(
+        r"\bsacrific|\blandfall\b|\b(?:when|whenever)\b[^.]*" + LAND + r"[^.]*\benters?\b|\blands? you control enter"
+        r"|" + LAND + r".*\bonto the battlefield\b|\bonto the battlefield\b.*" + LAND
+        + r"|\bplay\b[^.]*" + LAND + r"|\bmills?\b|\bdredge\b"
+        r"|" + LAND + r".*\b(?:return|graveyard)\b|\b(?:return|graveyard)\b.*" + LAND
+        + r"|\bstation\b|\bcharge counters?\b|^\d+\+ \||\bsearch\b[^.]*\blibrary\b", re.IGNORECASE)
+    # Faces data/card-metadata.json does not hold, read by hand from the
+    # printed card: Forgotten Cellar, the Room's second door (its reminder
+    # line is the metadata's own).
+    REVIEWED = {"Walk-In Closet // Forgotten Cellar": {"faceLines": (
+        "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put "
+        "into your graveyard from anywhere this turn, exile it instead.",
+        "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost "
+        "of a locked door to unlock it.)")}}
+
+    # The live sentences that hold two entries, one credited and one listed
+    # (plan section 5: such a line needs both), as (card, credited fragment,
+    # listed fragment), read off the cards: Gamble's search and its random
+    # discard, Finale of Devastation's search and its graveyard; and Nissa's
+    # landfall line, two sentences, whose listed second ("Then if this is the
+    # second time ...") has none of the guard's wording, so no sentence scan
+    # would miss its entry.
+    PINNED_PAIRS = (
+        ("Finale of Devastation", "for a creature card with mana value X or less and put it onto the battlefield.",
+         "and/or graveyard"),
+        ("Gamble", "Search your library for a card, put that card into your hand", "discard a card at random"),
+        ("Nissa, Resurgent Animist", "Whenever a land you control enters, add one mana of any color.",
+         "reveal cards from the top of your library until you reveal an Elf or Elemental card"))
+
+    # The negative cases' cards, made up for this guard (texts after real
+    # cards: Hearthhull, Zuran Orb, Verdant Catacombs, Splendid Reclamation,
+    # Crop Rotation, Lumra).
+    FIXTURE_CARDS = {
+        "Fixture Hull": {"type_line": "Legendary Artifact — Spacecraft", "mana_cost": "{1}{B}{R}{G}", "cmc": 4.0,
+                         "colors": ["B", "G", "R"], "power": "6", "oracle_text": (
+            "Station (Tap another creature you control: Put charge counters equal to its power on this "
+            "Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.)\n2+ | {1}, {T}, Sacrifice a "
+            "land: Draw two cards. You may play an additional land this turn.\n8+ | Flying, vigilance, "
+            "haste\nWhenever you sacrifice a land, each opponent loses 2 life.")},
+        "Fixture Orb": {"type_line": "Artifact", "mana_cost": "{0}", "cmc": 0.0, "colors": [],
+                        "oracle_text": "Sacrifice a land: You gain 2 life."},
+        "Fixture Fetch": {"type_line": "Land", "mana_cost": "", "cmc": 0.0, "colors": [], "oracle_text": (
+            "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto "
+            "the battlefield, then shuffle.")},
+        "Fixture Reclamation": {"type_line": "Sorcery", "mana_cost": "{3}{G}", "cmc": 4.0, "colors": ["G"],
+                                "oracle_text": "Return all land cards from your graveyard to the battlefield tapped."},
+        "Fixture Rotation": {"type_line": "Instant", "mana_cost": "{G}", "cmc": 1.0, "colors": ["G"],
+                             "oracle_text": ("As an additional cost to cast this spell, sacrifice a land.\nSearch "
+                                             "your library for a land card, put that card onto the battlefield, "
+                                             "then shuffle.")},
+        "Fixture Bear": {"type_line": "Legendary Creature — Elemental Bear", "mana_cost": "{4}{G}{G}", "cmc": 6.0,
+                         "colors": ["G"], "power": "*", "oracle_text": (
+            "Reach, vigilance\nLumra's power and toughness are each equal to the number of lands you control.\n"
+            "When Lumra enters, mill four cards. Then return all land cards from your graveyard to the "
+            "battlefield tapped.")},
+        "Forest": CARDS["Forest"],
+    }
+    FIXTURE_TABLE = {
+        "stationTarget": 8, "drainPerLand": 2, "stationBodies": {}, "outlets": ("Fixture Orb",), "manaOutlet": None,
+        "massReturns": {"Fixture Reclamation": None, "Fixture Bear": None}, "massSacrifices": {},
+        "entryMills": {}, "landfallMills": {}, "landDrops": {},
+        "commanderAbility": {"counters": 2, "cost": "{1}", "draws": 2}, "sagaFinds": {}, "tutors": {},
+        "held": ("Fixture Bear", "Fixture Reclamation", "Fixture Rotation"),
+        "mulliganKeep": ("Fixture Bear", "Fixture Reclamation"),
+        "credited": (
+            ("Fixture Hull", "station", ("Put charge counters equal to its power on this Spacecraft.",
+                                         "Station only as a sorcery.")),
+            ("Fixture Hull", "the drain", ("Whenever you sacrifice a land, each opponent loses 2 life.",)),
+            ("Fixture Orb", "a free outlet", ("Sacrifice a land: You gain 2 life.",)),
+            ("Fixture Fetch", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Fixture Reclamation", "a mass return", ("Return all land cards from your graveyard",)),
+            ("Fixture Bear", "a mass return", ("Then return all land cards from your graveyard",)),
+        ),
+        "notCredited": (
+            ("never cast: held", (
+                ("Fixture Rotation", "Fixture Rotation", ("sacrifice a land.", "Search your library for a land card")),
+            )),
+            ("not modelled", (
+                ("Fixture Hull", "the 2+ ability", ("Sacrifice a land: Draw two cards.",)),
+                ("Fixture Hull", "the 2+ land drop", ("You may play an additional land this turn.",)),
+                ("Fixture Hull", "the 8+ keywords", ("8+ | Flying, vigilance, haste",)),
+                ("Fixture Bear", "its mill", ("When Lumra enters, mill four cards.",)),
+            )),
+        ),
+        "notModelled": (("reads low", ("a fixture line",)),),
+    }
+
+    @classmethod
+    def problems(cls, deck: dict, metadata: dict, deck_id: str, config: dict, reviewed: dict,
+                 pairs: tuple = ()) -> dict:
+        """What the guard finds, by kind; every list empty when the table
+        covers the deck. The goldfish context is built with ``config`` as
+        ``deck_id``'s entry; ``pairs`` are the pinned two-entry sentences
+        (PINNED_PAIRS)."""
+        in_deck = {deck["commander"]} | {card["name"] for card in deck["decklist"]}
+
+        def face_refused(name):
+            meta = metadata[name]
+            return ("//" in (meta.get("mana_cost") or "")
+                    or ((meta.get("layout") in ("transform", "modal_dfc") or " // " in name)
+                        and not meta.get("back_face")))
+
+        refused_entries, accepted = [], {}
+        for name, entry in sorted(reviewed.items()):
+            face = entry.get("faceLines")
+            if name not in in_deck:
+                refused_entries.append(f"{name}: not in the deck")
+            elif set(entry) != {"faceLines"} or not (
+                    isinstance(face, tuple) and face and all(isinstance(line, str) and line.strip() for line in face)):
+                refused_entries.append(f"{name}: expected faceLines, a non-empty tuple of non-blank lines")
+            elif not face_refused(name):
+                refused_entries.append(f"{name}: faceLines on a card the face check does not refuse")
+            else:
+                accepted[name] = face
+
+        def sentences(name):
+            meta = metadata[name]
+            text = (meta.get("oracle_text") or "") + "\n" + ((meta.get("back_face") or {}).get("oracle_text") or "")
+            own = [line.strip() for line in text.split("\n") if line.strip()]
+            lines = own + [line.strip() for line in accepted.get(name, ()) if line.strip() not in own]
+            return [part.strip() for line in lines for part in re.split(r"(?<=[.!?])\s+(?=\S)", line)
+                    if part.strip()]
+
+        credited = [(name, fragment) for name, _, fragments in config["credited"] for fragment in fragments]
+        listed = [(reason, name, fragment) for reason, group in config["notCredited"]
+                  for name, _, fragments in group for fragment in fragments]
+        # The credited fragments' spans, by card and sentence: a listed
+        # fragment may share a credited sentence only outside them.
+        covered, credited_spans, fragments = defaultdict(set), defaultdict(list), []
+        for name, fragment in credited:
+            if name not in in_deck:
+                continue
+            found = [sentence for sentence in sentences(name) if fragment in sentence]
+            if len(found) == 1 and found[0].count(fragment) > 1:
+                fragments.append(f"{name}: {fragment} (twice in one sentence)")
+            elif len(found) == 1:
+                start = found[0].index(fragment)
+                credited_spans[name, found[0]].append((start, start + len(fragment)))
+                covered[name].add(found[0])
+            else:
+                fragments.append(f"{name}: {fragment} ({len(found)} sentences)")
+        for _, name, fragment in listed:
+            if name not in in_deck:
+                continue
+            found = [sentence for sentence in sentences(name) if fragment in sentence]
+            start = found[0].index(fragment) if len(found) == 1 else 0
+            overlaps = len(found) == 1 and any(start < end and begin < start + len(fragment)
+                                               for begin, end in credited_spans[name, found[0]])
+            if len(found) == 1 and found[0].count(fragment) > 1:
+                fragments.append(f"{name}: {fragment} (twice in one sentence)")
+            elif len(found) == 1 and not overlaps:
+                covered[name].add(found[0])
+            else:
+                fragments.append(f"{name}: {fragment} ({len(found)} sentences"
+                                 + (", overlaps a credited fragment" if overlaps else "") + ")")
+        uncovered = sorted(f"{name}: {sentence}" for name in in_deck for sentence in sentences(name)
+                           if cls.WORDING.search(sentence) and sentence not in covered[name])
+        pinned = sorted(f"{name}: {fragment} (one of a pinned sentence's two entries, not in the table)"
+                        for name, credited_fragment, listed_fragment in pairs if name in in_deck
+                        for fragment, entries in ((credited_fragment, credited),
+                                                  (listed_fragment, [(n, f) for _, n, f in listed]))
+                        if (name, fragment) not in entries)
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        # The table check (check_land_sacrifice_engine) runs here, before any
+        # key is read below.
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE, {deck_id: config}):
+            context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
+                                                      metadata[deck["commander"]]["colors"], deck_id)
+        profiles = context["profiles"]
+        named = ({name for name, _ in credited} | {name for _, name, _ in listed} | {name for name, _, _ in pairs}
+                 | set(config["held"])
+                 | set(config["stationBodies"]) | set(config["outlets"]) | set(config["massReturns"])
+                 | set(config["massSacrifices"]) | set(config["entryMills"]) | set(config["landfallMills"])
+                 | set(config["landDrops"]) | set(config["sagaFinds"])
+                 | {card for cards in config["sagaFinds"].values() for card in cards} | set(config["tutors"])
+                 | {card for entry in config["tutors"].values() if entry["finds"] != "any"
+                    for card in entry["finds"]})
+        never_cast = {name for reason, name, _ in listed if reason.startswith("never cast")} & in_deck
+        return {
+            "uncovered": uncovered,
+            "fragments": fragments,
+            "pinned": pinned,
+            "not in the deck": sorted(named - in_deck),
+            "never cast, but cast": sorted(name for name in never_cast
+                                           if not exporter.goldfish_never_casts(name, profiles[name], context)),
+            "faces": sorted(name for name in in_deck if face_refused(name) and name not in accepted),
+            "reviewed": refused_entries,
+        }
+
+    @staticmethod
+    def found(problems: dict) -> dict:
+        return {kind: found for kind, found in problems.items() if found}
+
+    def test_every_land_ability_in_the_deck_is_credited_or_listed(self):
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / self.DECK_ID / "deck.json").read_text())
+        metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
+        self.assertEqual(self.found(self.problems(deck, metadata, self.DECK_ID,
+                                                  exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID], self.REVIEWED,
+                                                  self.PINNED_PAIRS)), {})
+
+    def fixture(self, table=None, decklist=None, cards=None, reviewed=None, pairs=()):
+        """The guard's findings on the fixture deck (FIXTURE_CARDS but its
+        commander Fixture Hull), with ``table`` in place of FIXTURE_TABLE,
+        ``decklist`` (names) in place of the fixture's, ``cards`` added and
+        ``pairs`` pinned."""
+        metadata = dict(self.FIXTURE_CARDS, **(cards or {}))
+        names = decklist if decklist is not None else [name for name in metadata if name != "Fixture Hull"]
+        deck = {"commander": "Fixture Hull",
+                "decklist": [{"name": name, **({} if "Land" in metadata[name]["type_line"] else FIXTURE_ROLE)}
+                             for name in names]}
+        return self.found(self.problems(deck, metadata, "fixture-land-engine", table or self.FIXTURE_TABLE,
+                                        reviewed or {}, pairs))
+
+    def table_without(self, ability: str, **keys) -> dict:
+        """FIXTURE_TABLE with the notCredited entry ``ability`` removed and
+        ``keys`` replaced."""
+        return dict(self.FIXTURE_TABLE, **keys, notCredited=tuple(
+            (reason, tuple(entry for entry in group if entry[1] != ability))
+            for reason, group in self.FIXTURE_TABLE["notCredited"]))
+
+    def test_the_fixture_table_covers_the_fixture_deck(self):
+        self.assertEqual(self.fixture(), {})
+
+    def test_a_card_whose_wording_the_table_does_not_hold(self):
+        # A made-up land with a landfall mill, added to the deck with no
+        # entry (Icetill Explorer's wording).
+        card = {"type_line": "Land", "mana_cost": "", "cmc": 0.0, "colors": [],
+                "oracle_text": "{T}: Add {G}.\nLandfall — Whenever a land you control enters, mill a card."}
+        self.assertEqual(
+            self.fixture(cards={"Fixture Explorer": card}),
+            {"uncovered": ["Fixture Explorer: Landfall — Whenever a land you control enters, mill a card."]})
+        # A made-up tutor with no entry (Gamble's search, which names no
+        # land): the search wording.
+        tutor = {"type_line": "Sorcery", "mana_cost": "{R}", "cmc": 1.0, "colors": ["R"],
+                 "oracle_text": "Search your library for a card, put that card into your hand, then shuffle."}
+        self.assertEqual(
+            self.fixture(cards={"Fixture Tutor": tutor}),
+            {"uncovered": ["Fixture Tutor: Search your library for a card, put that card into your hand, then "
+                           "shuffle."]})
+
+    def test_a_line_that_lost_one_of_its_two_clauses(self):
+        # Fixture Bear's last line: its return credited, its mill listed.
+        # With the mill's entry gone, the line's first sentence is uncovered.
+        self.assertEqual(self.fixture(table=self.table_without("its mill")),
+                         {"uncovered": ["Fixture Bear: When Lumra enters, mill four cards."]})
+
+    def test_a_credited_and_a_listed_clause_in_one_sentence(self):
+        # Fixture Orb's one sentence, its sacrifice credited ("Sacrifice a
+        # land:") and its life gain listed ("You gain 2 life."): the two
+        # fragments do not overlap, so both stand. A listed fragment that
+        # overlaps the credited one ("land: You gain") is refused.
+        credited = tuple(("Fixture Orb", ability, ("Sacrifice a land:",)) if name == "Fixture Orb"
+                         else (name, ability, fragments)
+                         for name, ability, fragments in self.FIXTURE_TABLE["credited"])
+        for fragment, expected in (("You gain 2 life.", {}),
+                                   ("land: You gain", {"fragments": [
+                                       "Fixture Orb: land: You gain (1 sentences, overlaps a credited fragment)"]})):
+            with self.subTest(listed=fragment):
+                table = dict(self.FIXTURE_TABLE, credited=credited, notCredited=self.FIXTURE_TABLE["notCredited"] + (
+                    ("no life total is tracked", (("Fixture Orb", "its life", (fragment,)),)),))
+                self.assertEqual(self.fixture(table=table), expected)
+
+    def test_a_pinned_line_that_lost_either_entry(self):
+        # Fixture Orb's one sentence split as in the test above, its sacrifice
+        # credited and its life gain listed, and pinned: with either entry
+        # gone the sentence is still covered by the other, and the pinned
+        # list alone fails.
+        credited = tuple(("Fixture Orb", ability, ("Sacrifice a land:",)) if name == "Fixture Orb"
+                         else (name, ability, fragments)
+                         for name, ability, fragments in self.FIXTURE_TABLE["credited"])
+        life = ("no life total is tracked", (("Fixture Orb", "its life", ("You gain 2 life.",)),))
+        pairs = (("Fixture Orb", "Sacrifice a land:", "You gain 2 life."),)
+        both = dict(self.FIXTURE_TABLE, credited=credited, notCredited=self.FIXTURE_TABLE["notCredited"] + (life,))
+        no_credit = dict(both, credited=tuple(entry for entry in credited if entry[0] != "Fixture Orb"))
+        missing = "(one of a pinned sentence's two entries, not in the table)"
+        for table, expected in ((both, {}),
+                                (both, {"not in the deck": ["Fixture Ghost"]}),
+                                (no_credit, {"pinned": [f"Fixture Orb: Sacrifice a land: {missing}"]}),
+                                (self.table_without("its life", credited=credited),
+                                 {"pinned": [f"Fixture Orb: You gain 2 life. {missing}"]})):
+            with self.subTest(expected=expected):
+                stale = (("Fixture Ghost", "Sacrifice a land:", "You gain 2 life."),) if "not in the deck" in expected \
+                    else ()
+                self.assertEqual(self.fixture(table=table, pairs=pairs + stale), expected)
+
+    def test_the_live_pinned_lines_lose_either_entry(self):
+        # Each pinned sentence of the live table with one of its two
+        # fragments taken out: the pinned list fails, naming it; the sentence
+        # scan alone, every sentence still covered by the other fragment
+        # (Nissa's credited one aside: her landfall sentence then has no
+        # entry and the scan names it too).
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / self.DECK_ID / "deck.json").read_text())
+        metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
+        live = exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID]
+        missing = "(one of a pinned sentence's two entries, not in the table)"
+
+        def without(card, fragment):
+            def drop(entries):
+                return tuple((name, ability, kept) for name, ability, fragments in entries
+                             for kept in [tuple(f for f in fragments if (name, f) != (card, fragment))] if kept)
+            return dict(live, credited=drop(live["credited"]),
+                        notCredited=tuple((reason, drop(group)) for reason, group in live["notCredited"]
+                                          if drop(group)))
+
+        nissa = "Nissa, Resurgent Animist"
+        for name, credited, listed in self.PINNED_PAIRS:
+            for fragment in (credited, listed):
+                expected = {"pinned": [f"{name}: {fragment} {missing}"]}
+                if (name, fragment) == (nissa, credited):
+                    expected["uncovered"] = [f"{nissa}: Landfall — {credited}"]
+                with self.subTest(card=name, fragment=fragment):
+                    self.assertEqual(self.found(self.problems(deck, metadata, self.DECK_ID, without(name, fragment),
+                                                              self.REVIEWED, self.PINNED_PAIRS)), expected)
+
+    def test_a_fragment_twice_in_one_sentence(self):
+        # "card" occurs twice in Fixture Rotation's search sentence ("a land
+        # card, put that card"): ambiguous, refused credited or listed.
+        for kind in ("credited", "notCredited"):
+            entry = ("Fixture Rotation", "a stray entry", ("card",))
+            table = dict(self.FIXTURE_TABLE, **{kind: self.FIXTURE_TABLE[kind] + (
+                (entry,) if kind == "credited" else (("not modelled", (entry,)),))})
+            with self.subTest(kind=kind):
+                self.assertEqual(self.fixture(table=table),
+                                 {"fragments": ["Fixture Rotation: card (twice in one sentence)"]})
+
+    def test_a_stale_name(self):
+        # Fixture Fetch cut from the deck: its credit is stale.
+        names = [name for name in self.FIXTURE_CARDS if name not in ("Fixture Hull", "Fixture Fetch")]
+        self.assertEqual(self.fixture(decklist=names), {"not in the deck": ["Fixture Fetch"]})
+
+    def test_the_method_text_joins_only_the_mill_lists_it_has(self):
+        # Not end to end (one function's text): the mill sentence on the
+        # live table with both lists, one, or none.
+        mill = "the cards leave the library and the land cards among them join g."
+        analyst = "Aftermath Analyst mills 3 as it enters"
+        explorer = "Icetill Explorer mills 1 for each land of ours that enters"
+        cases = (({}, f"; {analyst}; {explorer}: {mill}"),
+                 ({"landfallMills": {}}, f"; {analyst}: {mill}"),
+                 ({"entryMills": {}}, f"; {explorer}: {mill}"),
+                 ({"entryMills": {}, "landfallMills": {}}, "."))
+        for keys, expected in cases:
+            with self.subTest(keys=keys):
+                text = exporter.land_engine_methodology(
+                    dict(exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"], **keys), "Hearthhull, the Worldseed")
+                start = text.index("(its front face a land)") + len("(its front face a land)")
+                self.assertEqual(text[start:text.index(" Each land sacrificed while")], expected)
+
+    def test_a_stale_land_drop_card_or_saga_target(self):
+        # Every card name the table uses: a landDrops card, and a Saga and
+        # the card its last chapter finds, none of them in the deck. (A
+        # tutor and the pieces it finds are held and pieces of a line, which
+        # the table check requires, so they are named there already.)
+        for keys, stale in (({"landDrops": {"Fixture Explorer": 1}}, ["Fixture Explorer"]),
+                            ({"sagaFinds": {"Fixture Saga": ("Fixture Ring",)}}, ["Fixture Ring", "Fixture Saga"])):
+            with self.subTest(keys=keys):
+                self.assertEqual(self.fixture(table=dict(self.FIXTURE_TABLE, **keys)), {"not in the deck": stale})
+
+    def test_a_blank_reason_stops_the_export(self):
+        # Not end to end: a game cannot reach a table the export refuses
+        # before any game is played.
+        table = dict(self.FIXTURE_TABLE, notCredited=(("  ", self.FIXTURE_TABLE["notCredited"][1][1]),))
+        with self.assertRaisesRegex(ValueError, "fixture-land-engine: LAND_SACRIFICE_ENGINE notCredited"):
+            self.fixture(table=table)
+
+    def test_each_value_the_engine_cannot_read_stops_the_export(self):
+        # Not end to end, as above: one refused value per check of
+        # check_land_sacrifice_engine, named in the message. "{2/W}" is a
+        # cost symbol the cost reader refuses; "{3}{GG}" (no such symbol) and
+        # "" (no cost at all) are not mana costs (the check extraCost uses).
+        table = self.FIXTURE_TABLE
+        cases = [("keys", {key: value for key, value in table.items() if key != "tutors"}),
+                 ("stationTarget", dict(table, stationTarget=0)),
+                 ("drainPerLand", dict(table, drainPerLand=True)),
+                 ("stationBodies", dict(table, stationBodies={"Fixture Bear": {"leaves": "never"}})),
+                 ("stationBodies", dict(table, stationBodies={"Fixture Bear": {"warp": "{X}", "leaves": "end"}})),
+                 ("stationBodies", dict(table, stationBodies={"Fixture Bear": {"warp": "{3}{GG}", "leaves": "end"}})),
+                 ("stationBodies", dict(table, stationBodies={"Fixture Bear": {"warp": "", "leaves": "end"}})),
+                 ("outlets", dict(table, manaOutlet="Fixture Fetch")),
+                 ("massReturns", dict(table, massReturns={"Fixture Reclamation": "{X}{G}"})),
+                 ("massReturns", dict(table, massReturns={"Fixture Reclamation": "{2/W}"})),
+                 ("massReturns", dict(table, massReturns={"Fixture Reclamation": "{3}{GG}"})),
+                 ("massSacrifices", dict(table, massSacrifices={"Fixture Reclamation": ""})),
+                 ("commanderAbility", dict(table, commanderAbility={"counters": 2, "cost": "{3}{GG}", "draws": 2})),
+                 ("commanderAbility", dict(table, commanderAbility={"counters": 2, "cost": "", "draws": 2})),
+                 ("entryMills", dict(table, entryMills={"Fixture Bear": 0})),
+                 ("sagaFinds", dict(table, sagaFinds={"Fixture Fetch": ()})),
+                 ("held and mulliganKeep", dict(table, mulliganKeep=("Fixture Orb",))),
+                 ("credited", dict(table, credited=(("Fixture Hull", " ", ("station",)),))),
+                 ("notModelled", dict(table, notModelled=(("reads low", ("",)),)))]
+        for key, refused in cases:
+            with self.subTest(key=key, value=str(refused.get(key.split()[0], ""))[:60]):
+                with self.assertRaisesRegex(ValueError, f"fixture-land-engine: LAND_SACRIFICE_ENGINE {key}"):
+                    self.fixture(table=refused)
+
+    def test_a_tutor_or_ability_the_engine_cannot_read_stops_the_export(self):
+        # Not end to end, as above. Fixture Rotation is held; a tutor that
+        # is not held would be cast as an ordinary spell; Fixture Fetch is
+        # no piece of a line.
+        held = "Fixture Rotation"
+        cases = [("tutors", {"tutors": {"Fixture Fetch": {"to": "hand", "finds": "any"}}}),
+                 ("tutors", {"tutors": {held: {"to": "graveyard", "finds": "any"}}}),
+                 ("tutors", {"tutors": {held: {"to": "hand", "finds": ("Fixture Fetch",)}}}),
+                 ("tutors", {"tutors": {held: {"to": "hand", "finds": ()}}}),
+                 ("tutors", {"tutors": {held: {"to": "hand", "finds": "any", "sacrificesCreature": False}}}),
+                 ("commanderAbility", {"commanderAbility": {"counters": 0, "cost": "{1}", "draws": 2}}),
+                 ("commanderAbility", {"commanderAbility": {"counters": 2, "cost": "{X}", "draws": 2}}),
+                 ("commanderAbility", {"commanderAbility": {"counters": 2, "cost": "{1}"}})]
+        self.assertEqual(self.fixture(table=dict(self.FIXTURE_TABLE, tutors={held: {
+            "to": "battlefield", "finds": ("Fixture Orb",), "sacrificesCreature": True}})), {})
+        for key, keys in cases:
+            with self.subTest(keys=keys):
+                with self.assertRaisesRegex(ValueError, f"fixture-land-engine: LAND_SACRIFICE_ENGINE {key}"):
+                    self.fixture(table=dict(self.FIXTURE_TABLE, **keys))
+
+    def test_a_fragment_in_two_sentences_or_a_credited_one(self):
+        # A listed fragment of Fixture Hull: "land" is in three of its
+        # sentences (the 2+ line's two and the drain); "each opponent loses"
+        # in the drain sentence alone, inside its credited fragment.
+        for fragment, found in (("land", "Fixture Hull: land (3 sentences)"),
+                                ("each opponent loses",
+                                 "Fixture Hull: each opponent loses (1 sentences, overlaps a credited fragment)")):
+            with self.subTest(fragment):
+                table = dict(self.FIXTURE_TABLE, notCredited=self.FIXTURE_TABLE["notCredited"] + (
+                    ("not modelled", (("Fixture Hull", "a stray entry", (fragment,)),)),))
+                self.assertEqual(self.fixture(table=table), {"fragments": [found]})
+
+    def test_a_never_cast_reason_on_a_card_the_goldfish_casts(self):
+        # Fixture Orb listed under "never cast" too: the goldfish casts it
+        # (an artifact, {0}), and its listed fragment lies inside its
+        # credited one.
+        table = dict(self.FIXTURE_TABLE, notCredited=self.FIXTURE_TABLE["notCredited"] + (
+            ("never cast: an error", (("Fixture Orb", "Fixture Orb", ("You gain 2 life.",)),)),))
+        self.assertEqual(self.fixture(table=table),
+                         {"fragments": ["Fixture Orb: You gain 2 life. (1 sentences, overlaps a credited fragment)"],
+                          "never cast, but cast": ["Fixture Orb"]})
+
+    def test_a_face_the_metadata_does_not_hold(self):
+        # A Room (a "//" in its mana cost) with land wording on its first
+        # door, listed: refused until its second door is on REVIEWED.
+        room = {"type_line": "Enchantment — Room // Enchantment — Room", "mana_cost": "{2}{G} // {3}{G}{G}",
+                "cmc": 8.0, "colors": ["G"], "oracle_text": "You may play lands from your graveyard."}
+        table = dict(self.FIXTURE_TABLE, notCredited=self.FIXTURE_TABLE["notCredited"] + (
+            ("not modelled", (("Fixture Room // Fixture Cellar", "the first door",
+                               ("You may play lands from your graveyard.",)),)),))
+        reviewed = {"Fixture Room // Fixture Cellar": {"faceLines": ("When you unlock this door, draw a card.",)}}
+        self.assertEqual((self.fixture(table=table, cards={"Fixture Room // Fixture Cellar": room}),
+                          self.fixture(table=table, cards={"Fixture Room // Fixture Cellar": room},
+                                       reviewed=reviewed)),
+                         ({"faces": ["Fixture Room // Fixture Cellar"]}, {}))
+
+
+class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
+    """LAND_SACRIFICE_ENGINE["scorched-orbit"]'s engine keys against its
+    cards' text, with the expected values written from that text
+    (data/card-metadata.json), so a wrong live value fails: Hearthhull's 8+
+    band and "each opponent loses 2 life"; Phyrexian Soulgorger ({3}, 8,
+    "Cumulative upkeep—Sacrifice a creature."), Bygone Colossus ("Warp {3}",
+    9) and Anticausal Vestige ("Warp {4}", 7), a warp card exiled "at the
+    beginning of the next end step"; the four cards whose "Sacrifice a land:"
+    has no other cost, Squandered Resources' adding mana; the mass returns
+    ("Return all land cards from your graveyard to the battlefield tapped",
+    Aftermath Analyst's behind "{3}{G}, Sacrifice this creature"); the mass
+    sacrifices (Scapeshift's spell, Genesis Device's "{3}{G}{G}, {T},
+    Sacrifice Genesis Device"); Aftermath Analyst's "mill three cards" and
+    Icetill Explorer's "mill a card" for each land; the extra land drops
+    ("an additional land", Azusa's "two additional lands"); Hearthhull's
+    "2+ | {1}, {T}, Sacrifice a land: Draw two cards."; Urza's Saga's "an
+    artifact card with mana cost {0} or {1}" (Zuran Orb {0}, Sol Ring {1});
+    the five tutors' searches (Green Sun's Zenith "a green creature card
+    with mana value X or less, put it onto the battlefield", Finale "a
+    creature card with mana value X or less and put it onto the
+    battlefield", Summoner's Pact "a green creature card ... put it into
+    your hand", Diabolic Intent's "sacrifice a creature" and "a card, put
+    that card into your hand", Gamble's "a card, put that card into your
+    hand"; the creature pieces: Sylvan Safekeeper, Aftermath Analyst,
+    Lumra); and rule 6's held cards (the plan's list) and the cards a paid
+    mulligan keeps (the four kill cards and, with part 1, the five
+    tutors)."""
+
+    def test_the_values_are_the_cards(self):
+        c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        creatures = ("Sylvan Safekeeper", "Aftermath Analyst", "Lumra, Bellow of the Woods")
+        self.assertEqual(
+            {key: c[key] for key in ("landDrops", "commanderAbility", "sagaFinds", "tutors")},
+            {"landDrops": {"Exploration": 1, "Azusa, Lost but Seeking": 2, "Dryad of the Ilysian Grove": 1,
+                           "Wayward Swordtooth": 1, "Icetill Explorer": 1},
+             "commanderAbility": {"counters": 2, "cost": "{1}", "draws": 2},
+             "sagaFinds": {"Urza's Saga": ("Zuran Orb", "Sol Ring")},
+             "tutors": {"Green Sun's Zenith": {"to": "battlefield", "finds": creatures},
+                        "Finale of Devastation": {"to": "battlefield", "finds": creatures},
+                        "Summoner's Pact": {"to": "hand", "finds": creatures},
+                        "Diabolic Intent": {"to": "hand", "finds": "any", "sacrificesCreature": True},
+                        "Gamble": {"to": "hand", "finds": "any"}}})
+        self.assertEqual(
+            {key: c[key] for key in ("stationTarget", "drainPerLand", "stationBodies", "outlets", "manaOutlet",
+                                     "massReturns", "massSacrifices", "entryMills", "landfallMills", "held",
+                                     "mulliganKeep")},
+            {"stationTarget": 8, "drainPerLand": 2,
+             "stationBodies": {"Phyrexian Soulgorger": {"leaves": "upkeep"},
+                               "Bygone Colossus": {"warp": "{3}", "leaves": "end"},
+                               "Anticausal Vestige": {"warp": "{4}", "leaves": "end"}},
+             "outlets": ("Need for Speed", "Squandered Resources", "Sylvan Safekeeper", "Zuran Orb"),
+             "manaOutlet": "Squandered Resources",
+             "massReturns": {"Splendid Reclamation": None, "Will of the Sultai": None,
+                             "Lumra, Bellow of the Woods": None, "Aftermath Analyst": "{3}{G}"},
+             "massSacrifices": {"Scapeshift": None, "Genesis Device": "{3}{G}{G}"},
+             "entryMills": {"Aftermath Analyst": 3}, "landfallMills": {"Icetill Explorer": 1},
+             "held": ("Crop Rotation", "Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
+                      "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
+                      "Will of the Sultai", "Worldly Tutor"),
+             "mulliganKeep": ("Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
+                              "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
+                              "Will of the Sultai")})
+
+    def test_the_station_bodies_are_read_as_their_cards(self):
+        # Through the deck's goldfish context: each body's cost in the
+        # engine and its printed power.
+        root = Path(__file__).resolve().parent.parent
+        deck = json.loads((root / "data" / "commanders" / "scorched-orbit" / "deck.json").read_text())
+        decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
+        engine = exporter.build_goldfish_context(decklist, deck, FLEET_METADATA, deck["commander"],
+                                                 ["B", "R", "G"], "scorched-orbit")["landEngine"]
+        self.assertEqual({name: (body["cost"]["total"], body["cost"]["generic"], body["power"], body["leaves"])
+                          for name, body in engine["bodies"].items()},
+                         {"Phyrexian Soulgorger": (3, 3, 8, "upkeep"), "Bygone Colossus": (3, 3, 9, "end"),
+                          "Anticausal Vestige": (4, 4, 7, "end")})
 
 
 class ManaPilotHelperTests(unittest.TestCase):
@@ -9881,7 +11768,7 @@ class GoldfishMulliganTests(unittest.TestCase):
 class GoldfishManaTableGuardTests(unittest.TestCase):
     """Every fleet card's goldfish mana against a reviewed table.
 
-    tests/fixtures/goldfish_mana.json holds, for every card in the 18 decks
+    tests/fixtures/goldfish_mana.json holds, for every card in the 19 decks
     that is a land or has mana text ("add", "adds", "produces", a land
     search), the mana read off its text by hand (owner-approved mana model,
     2026-11-19). The test reads the live decks (data/commanders/*/deck.json,
@@ -9960,6 +11847,12 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
         out = {"mana": atoms(profile["manaAtoms"]), "once": atoms(profile["manaOnce"]),
                "board": sorted(cls.sorted_bars(term_text(t)) for t in profile["manaBoard"]),
                "onCast": atoms(profile["manaOnCast"])}
+        if profile["manaLandfall"]:
+            out["landfall"] = atoms(profile["manaLandfall"])
+        if profile["neverPlayed"]:
+            out["neverPlayed"] = True
+        if profile["landSwap"]:
+            out["landSwap"] = True
         if profile["manaOnce"]:
             out["leaves"] = profile["onceLeaves"]
         if profile["onceRearm"]:
@@ -9990,6 +11883,8 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
             out["faces"] = [atoms(face) for face in profile["landFaces"]]
         if profile["landRamp"]:
             out["ramp"] = search(profile["landRamp"])
+            if profile["landRamp"].get("givesUp"):
+                out["ramp"]["givesUp"] = profile["landRamp"]["givesUp"]
         if profile["landFetch"]:
             out["fetch"] = dict(search(profile["landFetch"], profile["landFetch"]["cost"]),
                                 tapsSelf=profile["landFetch"]["tapsSelf"])
@@ -9998,6 +11893,8 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
             out["crack"] = {"types": "|".join(sorted(crack["allowedSubtypes"])), "basic": crack["basicOnly"],
                             "tapped": crack["entersTapped"],
                             "untapIf": ":".join(map(str, crack["untapIf"])) if crack["untapIf"] else None}
+            if crack.get("onEntry"):
+                out["crack"]["onEntry"] = True
         if profile["landTypes"] == exporter.NONBASIC_LAND_TYPES:
             out["everyNonbasicType"] = True
         return out
@@ -10012,6 +11909,8 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
         out = {"mana": atoms(spec.get("mana", [])), "once": atoms(spec.get("once", [])),
                "board": sorted(cls.sorted_bars(term) for term in board),
                "onCast": atoms(spec.get("onCast", []))}
+        if "landfall" in spec:
+            out["landfall"] = atoms(spec["landfall"])
         if spec.get("once"):
             out["leaves"] = spec["leaves"]
         for key in ("rearm", "oneColour"):
@@ -10028,7 +11927,7 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
         elif "from" in spec:
             out["from"] = spec["from"]
             out["taps"] = spec["taps"]
-        for key in ("entryCost", "turns", "eachLandIs", "everyNonbasicType", "crack"):
+        for key in ("entryCost", "turns", "eachLandIs", "everyNonbasicType", "crack", "neverPlayed", "landSwap"):
             if key in spec:
                 out[key] = spec[key]
         if "crack" in spec:
@@ -13073,7 +14972,7 @@ class SubstituteFleetTests(unittest.TestCase):
     """The fleet's deck files after the step-1 tags (owner-accepted 2026-11-24;
     21 decks then, 16 since five were removed on 2026-11-27, 17 with
     perpetual-bloom, added the same day, 18 since chain-ignition was added on
-    2026-11-30):
+    2026-11-30, 19 since scorched-orbit was added on 2026-12-09):
     every one loads through the tag vocabulary, and what the combo checks let
     each tutor and recursion entry supply is what the accepted checklist says
     (tests/fixtures/gate_substitutes.json, written by hand from its "Step 1"
@@ -13095,7 +14994,7 @@ class SubstituteFleetTests(unittest.TestCase):
     def test_every_deck_file_loads_through_the_vocabulary(self):
         gate_tags_lib = importlib.import_module("scripts.gate_tags_lib")
         deck_ids = sorted(path.name for path in (self.ROOT / "data" / "commanders").iterdir() if path.is_dir())
-        self.assertEqual(len(deck_ids), 18)
+        self.assertEqual(len(deck_ids), 19)
         for deck_id in deck_ids:
             with self.subTest(deck=deck_id):
                 # Building the context raises on a vocabulary error or a
@@ -13870,8 +15769,9 @@ class EngineTableCastGuardTests(unittest.TestCase):
     data/commanders/{id}/deck.json and data/card-metadata.json, read through
     each deck's goldfish context): every card a table credits only while it
     is on the battlefield (SPELL_COST_REDUCERS' reducers and allCreatureTypes
-    cards included; a land, played, and the commander, cast from the command
-    zone, are left out), and every
+    cards included, and LAND_SACRIFICE_ENGINE's outlets, mill cards and the
+    mass returns and sacrifices it counts by an activation; a land, played,
+    and the commander, cast from the command zone, are left out), and every
     KEY_COMBOS or combo-line member that is a
     permanent with no {X}, neither a tutor nor a recursion card, and not a
     line's castFromHand piece (kept in the hand all game: owner decision 27,
@@ -13922,6 +15822,10 @@ class EngineTableCastGuardTests(unittest.TestCase):
                                | set(cfg["spellDrawers"]) | {cfg["drawPingName"]})
         for deck_id, cfg in exporter.SPELL_COST_REDUCERS.items():
             names[deck_id] |= set(cfg["reducers"]) | set(cfg.get("allCreatureTypes", ()))
+        for deck_id, cfg in exporter.LAND_SACRIFICE_ENGINE.items():
+            names[deck_id] |= (set(cfg["outlets"]) | set(cfg["landfallMills"]) | set(cfg["entryMills"])
+                               | {name for key in ("massReturns", "massSacrifices")
+                                  for name, cost in cfg[key].items() if cost is not None})
         return names
 
     def never_cast(self, only: str | None = None) -> dict[str, list[str]]:
@@ -13970,6 +15874,15 @@ class EngineTableCastGuardTests(unittest.TestCase):
         entry = dict(exporter.SPELL_COST_REDUCERS["chain-ignition"], allCreatureTypes=("Swan Song",))
         with patch.dict(exporter.SPELL_COST_REDUCERS, {"chain-ignition": entry}):
             self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Swan Song"]})
+
+    def test_a_land_engine_outlet_the_goldfish_never_casts_is_reported(self):
+        # Crop Rotation, a held tutor in scorched-orbit (never cast), listed
+        # as an outlet: an outlet counts on the battlefield, which it never
+        # reaches.
+        entry = dict(exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"],
+                     outlets=exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]["outlets"] + ("Crop Rotation",))
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE, {"scorched-orbit": entry}):
+            self.assertEqual(self.never_cast("scorched-orbit"), {"scorched-orbit": ["Crop Rotation"]})
 
     def test_a_deploy_engines_mjolnir_waits_for_the_free_deploy(self):
         # Mjölnir, Hammer of Thor (Legendary Artifact — Equipment, {3}{R};
@@ -15937,7 +17850,10 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
     level 3); Hagra Mauling
     ("costs {1} less ... if an opponent controls no basic lands"), played as
     its land face; Sprout Swarm ("Convoke") and Afterlife from the Loam
-    ("Delve"), kept for the combo check."""
+    ("Delve"), kept for the combo check. scorched-orbit (added 2026-12-09):
+    an empty entry, no card of the deck having one of the guard's wordings
+    (its warp, "without paying" and "rather than pay" casts are alternative
+    casts, out of the table)."""
 
     def test_the_values_are_the_cards(self):
         held = "never cast: held back as interaction"
@@ -15974,6 +17890,7 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
             "eternal-harvest": {"reducers": {}, "notModeled": ((land_face, ("Hagra Mauling // Hagra Broodpit",)),)},
             "gathering-shadow": {"reducers": {}, "notModeled": ()},
             "hoard-and-bleed": {"reducers": {}, "notModeled": ((held, ("Blasphemous Act",)),)},
+            "scorched-orbit": {"reducers": {}, "notModeled": ()},
             "anvil-chorus": {
                 "reducers": {**{name: STEP1[name] for name in ("Pearl Medallion", "Herald's Horn")},
                              "Bennie Bracks, Zoologist": STEP3["Bennie Bracks, Zoologist"]},

@@ -42,6 +42,7 @@ import mana_simulation_broodfire_hatchery as sim_broodfire_hatchery
 import mana_simulation_anvil_chorus as sim_anvil_chorus
 import mana_simulation_perpetual_bloom as sim_perpetual_bloom
 import mana_simulation_chain_ignition as sim_chain_ignition
+import mana_simulation_scorched_orbit as sim_scorched_orbit
 import gate_tags_lib
 
 PROJECT_ROOT = SCRIPTS_DIR.parent
@@ -790,6 +791,10 @@ PERMANENT_DRAW_ENGINE = {
     },
     # chain-ignition: the One Ring stopping rule of DEC-472, as gathering-shadow has it.
     "chain-ignition": {
+        "The One Ring": {"maxActivations": 4},
+    },
+    # scorched-orbit: the same, the owner-approved plan's part 6 (2026-12-09).
+    "scorched-orbit": {
         "The One Ring": {"maxActivations": 4},
     },
 }
@@ -1763,6 +1768,405 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
     },
 }
 
+# Land-sacrifice engine (owner-approved plan of 2026-12-09, rules 1 to 6;
+# built for Hearthhull, the Worldseed: "Station (Tap another creature you
+# control: Put charge counters equal to its power on this Spacecraft. Station
+# only as a sorcery. It's an artifact creature at 8+.)" and, in its 8+ band,
+# "Whenever you sacrifice a land, each opponent loses 2 life."). The deck's
+# comboLethal is this engine's readiness, not the winConditions[] check: the
+# deck has no kind "combo" entry, and none is written (the generic rules
+# would keep every tutor and recursion card in the hand all game). Model:
+#  1. Our main phase, in order (simulate_goldfish_game): the land drop and
+#     what follows from it; then the engine's own actions, repeated until
+#     none applies: station (2), then a station body (3), then an extra land
+#     drop (part 3), then the commander's ability (part 4); then the
+#     ordinary casts, one at a time, the engine's actions again after each.
+#     Readiness (5) is checked after every step and before each ordinary
+#     cast, on the mana not yet spent. It casts, sacrifices, mills and draws
+#     nothing, holds no mana (no DEC-944 hold, no reservedPieces), and once
+#     true it stays true for the rest of the game.
+#  2. Station (land_engine_station): with the commander on the battlefield
+#     under stationTarget charge counters, our untapped creature cards with
+#     printed power 1 or more (a "*" power reads as 0) are tapped, the
+#     highest power first (then by name), each adding its printed power,
+#     until the counters reach stationTarget or none is left. One that
+#     entered this turn can be tapped, and a tapped creature does not attack
+#     that turn; the commander never attacks (its combat value is 0).
+#     Counters stay.
+#  3. Station bodies (stationBodies; land_engine_body): never cast as
+#     ordinary spells (goldfish_never_casts). With the commander still under
+#     stationTarget after station, one the pool pays (its "warp" cost, else
+#     its mana cost) is cast and tapped for station at once: the cheapest
+#     that reaches stationTarget, of two at one cost the one with more power;
+#     if none reaches it, the one with the most power. It then leaves the
+#     model ("leaves"): at the end step ("end": a warp card is exiled) or at
+#     our next upkeep ("upkeep": Phyrexian Soulgorger, its cumulative upkeep
+#     unpaid).
+#  4. The land graveyard (LandLedger): each land of ours sacrificed (a fetch
+#     land cracked, Riveteers Overlook as it enters, Lotus Field's trigger,
+#     Harrow's cost, a Saga after its last chapter, the commander's ability:
+#     every land that leaves the battlefield except one returned to the
+#     hand) joins our land cards
+#     in the graveyard, g; entryMills (as the card enters from a cast) and
+#     landfallMills (for each land of ours that enters while the card is
+#     out) mill that many cards: they leave the library, and the land cards
+#     among them join g. Each land sacrificed while the commander has
+#     stationTarget or more counters adds drainPerLand to the drain d.
+#     Nothing takes a card off g. A land card is one whose front face is a
+#     land (libraryLand).
+#  5. Readiness (land_engine_ready): the commander on the battlefield with
+#     stationTarget or more counters, and one line whose pieces are in reach,
+#     whose costs the unspent pool pays together (each once, colours
+#     respected), and whose arithmetic reaches 40 - d. L: our lands on the
+#     battlefield, tapped or not; F: the land cards in the library, at most
+#     L. Each land a line sacrifices drains drainPerLand (2 here). Line A,
+#     an outlet and a mass return, sacrifices 2L + g lands: 4L + 2g. Line B,
+#     a mass sacrifice and an outlet or the other mass sacrifice, L + F:
+#     2L + 2F. Line A+B, an outlet, a mass sacrifice and a mass return, in
+#     that order, 2L + 2F + g: 4L + 4F + 2g. A piece (land_engine_pieces) costs, on the battlefield,
+#     its activation (an outlet's is free; a return or a mass sacrifice with
+#     none, None, does not count there), and from the hand its mana cost and
+#     its activation. manaOutlet as the outlet: rule 5 of the approved plan,
+#     "each land sacrificed to it before the line's last spell gives one
+#     mana toward that spell, of a colour that land makes" (a land that
+#     makes no mana gives none; land_line_payable). The line's last spell
+#     is the last spell cast in the line's order, an activation not being a
+#     spell (return_costs): a return cast from the hand, also after a tutor
+#     put it there (Splendid Reclamation, Will of the Sultai, Lumra,
+#     Aftermath Analyst's {1}{G} cast); the tutor that puts the return onto
+#     the battlefield (Green Sun's Zenith, Finale of Devastation, {X} at the
+#     return's mana value); none when the return is already on the
+#     battlefield. The lands: in line A those on the battlefield, in line
+#     A+B the F lands fetched (land cards that make mana first, a {G} maker
+#     first, which suffices because every cost that mana may pay has only
+#     green coloured pips: {3}{G}, {4}{G}, {4}{G}{G}, {1}{G}, {X}{G},
+#     {X}{G}{G}); nothing in line B. The pool pays the rest: the outlet, the
+#     mass sacrifice and the tutors that find them, a tutor that puts a card
+#     into the hand, and every activation (Aftermath Analyst's {3}{G}). The
+#     check plays nothing:
+#     the cards a return in the line would mill and the basic a Genesis
+#     Device cast in the line would fetch are not counted.
+#  6. held: never cast (goldfish_never_casts); a paid mulligan bottoms them
+#     first, as held interaction, except mulliganKeep, bottomed last of the
+#     spells as a combo line's pieces are (goldfish_bottom_cards).
+# Optional parts (the same plan, section 2; all six built):
+#  1. Tutors (tutors; land_engine_pieces): a tutor in the hand supplies a
+#     piece of a line still in the library (a milled piece is not there)
+#     that its "finds" hold ("any": every piece), at the tutor's mana cost
+#     with {X} paid at the piece's mana value; to "battlefield" (Green Sun's
+#     Zenith, Finale of Devastation) the piece is on the battlefield and
+#     costs its activation (Lumra's return is its entering); to "hand"
+#     (Summoner's Pact, Diabolic Intent, Gamble) it then costs as from the
+#     hand. A line's tutors are different cards; "sacrificesCreature"
+#     (Diabolic Intent) needs a creature of ours on the battlefield that is
+#     neither the commander nor a piece of the line. The tutors are held and
+#     kept by the mulligan.
+#  2. A Saga's last chapter (sagaFinds; land_engine_saga): the first of its
+#     cards the library holds is put onto the battlefield as the chapter
+#     resolves, before the Saga is sacrificed.
+#  3. Land drops (landDrops; land_engine_drops): one a turn, and the count
+#     of each such card on the battlefield, from the moment it is there; an
+#     extra drop plays the land the ordinary choice picks from the hand,
+#     through the land drop's own path (play_land: landfall mana, mills).
+#  4. The commander's ability (commanderAbility; land_engine_ability): once
+#     a turn with its counters or more, when the pool pays its cost, no land
+#     drop is left and the hand holds a land the land choice would play
+#     after the sacrifice: the land of ours that makes the least mana
+#     (least_mana_first; tapped or not) is sacrificed (its unused mana
+#     floats), the cards are drawn, and that land is played.
+#  5. Landfall mana (the mana parser's manaLandfall): one mana of any colour
+#     for each land of ours that enters on our turn, every entry included.
+#  6. The One Ring's draw: PERMANENT_DRAW_ENGINE's entry for this deck.
+# Config keys: stationTarget, drainPerLand, stationBodies ({name: {"warp":
+# cost, "leaves": "end" | "upkeep"}}), outlets, manaOutlet, massReturns and
+# massSacrifices ({name: activation cost or None}), entryMills and
+# landfallMills ({name: cards}), landDrops ({name: extra drops}),
+# commanderAbility ({"counters", "cost", "draws"}), sagaFinds ({Saga: (card,
+# ...)}), tutors ({name: {"to": "battlefield" | "hand", "finds": "any" |
+# (piece, ...), optional "sacrificesCreature": True}}), held, mulliganKeep;
+# and, for the guard, credited and notCredited (fragments of the cards'
+# text, as LIFE_GAIN_ENGINE's notCredited) and notModelled ((reason, items),
+# ...: what stays out that is no one card's ability).
+# check_land_sacrifice_engine refuses a value the engine cannot read. Guard:
+# LandSacrificeEngineTableGuardTests (every sentence of a deck card's text
+# with land-sacrifice, land-entry or landfall, land-drop, mill, land-return,
+# station or library-search wording holds a credited or a listed fragment);
+# method text: land_engine_methodology. Configured: scorched-orbit
+# (2026-12-09).
+LAND_ENGINE_LEAVES = frozenset({"end", "upkeep"})
+LAND_SACRIFICE_ENGINE: dict[str, dict] = {
+    # scorched-orbit as of gate 3 (2026-12-09). Oracle text from
+    # data/card-metadata.json.
+    "scorched-orbit": {
+        # "Put charge counters equal to its power on this Spacecraft."; the
+        # drain is in the 8+ band.
+        "stationTarget": 8,
+        # "Whenever you sacrifice a land, each opponent loses 2 life."
+        "drainPerLand": 2,
+        "stationBodies": {
+            # 8/8 for {3}; "Cumulative upkeep—Sacrifice a creature."
+            "Phyrexian Soulgorger": {"leaves": "upkeep"},
+            # 9/9, "Warp {3}"; 7/5, "Warp {4}": "Exile this creature at the
+            # beginning of the next end step".
+            "Bygone Colossus": {"warp": "{3}", "leaves": "end"},
+            "Anticausal Vestige": {"warp": "{4}", "leaves": "end"},
+        },
+        # "Sacrifice a land: ..." with no other cost.
+        "outlets": ("Need for Speed", "Squandered Resources", "Sylvan Safekeeper", "Zuran Orb"),
+        # "Sacrifice a land: Add one mana of any type the sacrificed land
+        # could produce."
+        "manaOutlet": "Squandered Resources",
+        # "Return all land cards from your graveyard to the battlefield
+        # tapped." Lumra's is its entering trigger: from the hand only.
+        # Aftermath Analyst's is "{3}{G}, Sacrifice this creature: ...".
+        "massReturns": {"Splendid Reclamation": None, "Will of the Sultai": None,
+                        "Lumra, Bellow of the Woods": None, "Aftermath Analyst": "{3}{G}"},
+        # Scapeshift: "Sacrifice any number of lands. Search your library for
+        # up to that many land cards"; Genesis Device: "{3}{G}{G}, {T},
+        # Sacrifice Genesis Device: Sacrifice any number of lands you
+        # control, then search your library for up to that many land cards".
+        "massSacrifices": {"Scapeshift": None, "Genesis Device": "{3}{G}{G}"},
+        # "When this creature enters, mill three cards."
+        "entryMills": {"Aftermath Analyst": 3},
+        # "Landfall — Whenever a land you control enters, mill a card."
+        "landfallMills": {"Icetill Explorer": 1},
+        # "You may play an additional land on each of your turns." (Azusa:
+        # "two additional lands"), while the card is on the battlefield
+        # (part 3).
+        "landDrops": {"Exploration": 1, "Azusa, Lost but Seeking": 2, "Dryad of the Ilysian Grove": 1,
+                      "Wayward Swordtooth": 1, "Icetill Explorer": 1},
+        # Hearthhull: "2+ | {1}, {T}, Sacrifice a land: Draw two cards. You
+        # may play an additional land this turn." (part 4).
+        "commanderAbility": {"counters": 2, "cost": "{1}", "draws": 2},
+        # Urza's Saga: "III — Search your library for an artifact card with
+        # mana cost {0} or {1}, put it onto the battlefield": the first of
+        # these the library holds (part 2).
+        "sagaFinds": {"Urza's Saga": ("Zuran Orb", "Sol Ring")},
+        # The tutors that supply a piece of a line (part 1), each with the
+        # pieces its search can find ("any": every piece).
+        "tutors": {
+            # "Search your library for a green creature card with mana value
+            # X or less, put it onto the battlefield"; Finale: "for a
+            # creature card with mana value X or less and put it onto the
+            # battlefield" (its graveyard search is not read).
+            "Green Sun's Zenith": {"to": "battlefield", "finds": (
+                "Sylvan Safekeeper", "Aftermath Analyst", "Lumra, Bellow of the Woods")},
+            "Finale of Devastation": {"to": "battlefield", "finds": (
+                "Sylvan Safekeeper", "Aftermath Analyst", "Lumra, Bellow of the Woods")},
+            # "Search your library for a green creature card, reveal it, put
+            # it into your hand".
+            "Summoner's Pact": {"to": "hand", "finds": (
+                "Sylvan Safekeeper", "Aftermath Analyst", "Lumra, Bellow of the Woods")},
+            # "As an additional cost to cast this spell, sacrifice a
+            # creature. Search your library for a card, put that card into
+            # your hand".
+            "Diabolic Intent": {"to": "hand", "finds": "any", "sacrificesCreature": True},
+            # "Search your library for a card, put that card into your hand,
+            # discard a card at random" (the discard is not read).
+            "Gamble": {"to": "hand", "finds": "any"},
+        },
+        "held": ("Crop Rotation", "Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
+                 "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
+                 "Will of the Sultai", "Worldly Tutor"),
+        "mulliganKeep": ("Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
+                         "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
+                         "Will of the Sultai"),
+        "credited": (
+            ("Hearthhull, the Worldseed", "station", ("Put charge counters equal to its power on this Spacecraft.",
+                                                       "Station only as a sorcery.")),
+            ("Hearthhull, the Worldseed", "the drain", ("Whenever you sacrifice a land, each opponent loses 2 life.",)),
+            ("Hearthhull, the Worldseed", "its 2+ ability and the land it plays",
+             ("Sacrifice a land: Draw two cards.", "You may play an additional land this turn.")),
+            ("Exploration", "an extra land drop", ("You may play an additional land",)),
+            ("Azusa, Lost but Seeking", "two extra land drops", ("You may play two additional lands",)),
+            ("Dryad of the Ilysian Grove", "an extra land drop", ("You may play an additional land",)),
+            ("Wayward Swordtooth", "an extra land drop", ("You may play an additional land",)),
+            ("Icetill Explorer", "an extra land drop", ("You may play an additional land",)),
+            ("Urza's Saga", "its third chapter, which finds Zuran Orb, else Sol Ring",
+             ("Search your library for an artifact card with mana cost {0} or {1}",)),
+            ("Green Sun's Zenith", "a tutor for a creature piece of a line",
+             ("Search your library for a green creature card with mana value X or less",)),
+            ("Finale of Devastation", "a tutor for a creature piece of a line",
+             ("for a creature card with mana value X or less and put it onto the battlefield.",
+              "If you search your library this way, shuffle.")),
+            ("Summoner's Pact", "a tutor for a creature piece of a line",
+             ("Search your library for a green creature card, reveal it, put it into your hand",)),
+            ("Diabolic Intent", "a tutor for any piece of a line, with a creature the line does not use",
+             ("sacrifice a creature.", "Search your library for a card, put that card into your hand")),
+            ("Gamble", "a tutor for any piece of a line",
+             ("Search your library for a card, put that card into your hand",)),
+            ("Verdant Catacombs", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Wooded Foothills", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Bloodstained Mire", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Prismatic Vista", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Fabled Passage", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Marsh Flats", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Windswept Heath", "its crack", ("Sacrifice this land: Search your library",)),
+            ("Riveteers Overlook", "its sacrifice as it enters and the land it finds",
+             ("When this land enters, sacrifice it.", "When you do, search your library for a basic")),
+            ("Lotus Field", "the two lands it takes", ("When this land enters, sacrifice two lands.",)),
+            ("Urza's Saga", "its sacrifice after its last chapter", ("Sacrifice after III.",)),
+            ("Harrow", "the land it gives up and the two it finds",
+             ("As an additional cost to cast this spell, sacrifice a land.",
+              "Search your library for up to two basic land cards")),
+            ("Nature's Lore", "the Forest it finds", ("Search your library for a Forest card",)),
+            ("Three Visits", "the Forest it finds", ("Search your library for a Forest card",)),
+            ("Farseek", "the land it finds", ("Search your library for a Plains, Island, Swamp, or Mountain card",)),
+            ("Lotus Cobra", "its landfall mana", ("Whenever a land you control enters, add one mana of any color.",)),
+            ("Nissa, Resurgent Animist", "its landfall mana",
+             ("Whenever a land you control enters, add one mana of any color.",)),
+            ("Zuran Orb", "a free outlet", ("Sacrifice a land: You gain 2 life.",)),
+            ("Sylvan Safekeeper", "a free outlet", ("Sacrifice a land: Target creature you control gains shroud",)),
+            ("Squandered Resources", "a free outlet and its mana inside a line",
+             ("Sacrifice a land: Add one mana of any type the sacrificed land could produce.",)),
+            ("Need for Speed", "a free outlet", ("Sacrifice a land: Target creature gains haste",)),
+            ("Scapeshift", "a mass sacrifice", ("Sacrifice any number of lands.",
+                                                "Search your library for up to that many land cards")),
+            ("Genesis Device", "its entering search and its mass sacrifice",
+             ("When Genesis Device enters, search your library for a basic land card",
+              "Sacrifice any number of lands you control")),
+            ("Splendid Reclamation", "a mass return",
+             ("Return all land cards from your graveyard to the battlefield tapped.",)),
+            ("Will of the Sultai", "a mass return",
+             ("Return all land cards from your graveyard to the battlefield tapped.",)),
+            ("Lumra, Bellow of the Woods", "a mass return from the hand",
+             ("Then return all land cards from your graveyard",)),
+            ("Aftermath Analyst", "its entering mill and its mass return",
+             ("When this creature enters, mill three cards.", "Sacrifice this creature: Return all land cards")),
+            ("Icetill Explorer", "its landfall mill", ("Whenever a land you control enters, mill a card.",)),
+            ("Phyrexian Soulgorger", "a station body that leaves at the next upkeep",
+             ("Cumulative upkeep—Sacrifice a creature.", "then sacrifice it unless you pay its upkeep cost")),
+            ("Bygone Colossus", "a station body cast for its warp cost", ("Warp {3}",)),
+            ("Anticausal Vestige", "a station body cast for its warp cost", ("Warp {4}",)),
+        ),
+        "notCredited": (
+            ("never cast: held in the hand, and it supplies no piece of a line (Crop Rotation gives up a land for "
+             "one land; Worldly Tutor puts the card on top of the library)", (
+                ("Crop Rotation", "Crop Rotation", ("As an additional cost to cast this spell, sacrifice a land.",
+                                                    "Search your library for a land card")),
+                ("Worldly Tutor", "Worldly Tutor", ("Search your library for a creature card, reveal it",)),
+            )),
+            ("never cast: held back as interaction", (
+                ("Assassin's Trophy", "Assassin's Trophy's land for the opponent",
+                 ("Its controller may search their library for a basic land card",)),
+            )),
+            ("never played: the lock it makes, line D, is not modelled", (
+                ("Glacial Chasm", "Glacial Chasm", ("When this land enters, sacrifice a land.",
+                                                    "then sacrifice it unless you pay its upkeep cost")),
+            )),
+            ("Hearthhull never attacks", (
+                ("Hearthhull, the Worldseed", "Hearthhull's 8+ keywords", ("8+ | Flying, vigilance, haste",)),
+            )),
+            ("no land is played from the graveyard or returned to the hand", (
+                ("Icetill Explorer", "Icetill Explorer's lands from the graveyard",
+                 ("You may play lands from your graveyard.",)),
+                ("Crucible of Worlds", "Crucible of Worlds", ("You may play lands from your graveyard.",)),
+                ("Mole Man, Moloid Master", "Mole Man's lands from the graveyard",
+                 ("You may play lands from your graveyard.",)),
+                ("Walk-In Closet // Forgotten Cellar", "Walk-In Closet", ("You may play lands from your graveyard.",)),
+                ("Life from the Loam", "Life from the Loam's return", ("Return up to three target land cards",)),
+                ("Titania, Protector of Argoth", "Titania's return", ("return target land card from your graveyard",)),
+            )),
+            ("dredge is not modelled, line E included: The Gitrog Monster with Dakmor Salvage", (
+                ("Dakmor Salvage", "Dakmor Salvage's dredge", ("Dredge 2",)),
+                ("Life from the Loam", "Life from the Loam's dredge", ("Dredge 3",)),
+            )),
+            ("the Shifting Woodland loop, line C, is not modelled", (
+                ("Shifting Woodland", "Shifting Woodland's copy", ("This land becomes a copy of target permanent card",)),
+            )),
+            ("lands are not sacrificed for mana or value outside a line", (
+                ("Orcish Lumberjack", "Orcish Lumberjack's mana", ("Sacrifice a Forest: Add three mana",)),
+                ("Evendo Brushrazer", "Evendo Brushrazer's mana", ("Sacrifice a land: Add {R}{R}.",)),
+                ("Strip Mine", "Strip Mine's sacrifice", ("Sacrifice this land: Destroy target land.",)),
+                ("Command Beacon", "Command Beacon's sacrifice", ("Sacrifice this land: Put your commander",)),
+                ("Nurturing Peatland", "Nurturing Peatland's sacrifice", ("Sacrifice this land: Draw a card.",)),
+                ("Elvish Reclaimer", "Elvish Reclaimer's search", ("Sacrifice a land: Search your library",)),
+            )),
+            ("what reacts to a sacrifice or a land going to the graveyard is not modelled, and a sacrifice it "
+             "asks for is not charged, which reads high", (
+                ("Evendo Brushrazer", "Evendo Brushrazer's exiled cards",
+                 ("Whenever you sacrifice a nontoken permanent, exile the top card",
+                  "as long as you've sacrificed a nontoken permanent this turn")),
+                ("The Gitrog Monster", "The Gitrog Monster's upkeep sacrifice and its draws",
+                 ("sacrifice The Gitrog Monster unless you sacrifice a land.",
+                  "Whenever one or more land cards are put into your graveyard")),
+                ("The Gitrog Monster", "The Gitrog Monster's land drop", ("You may play an additional land",)),
+                ("Korvold, Fae-Cursed King", "Korvold's sacrifices, counters and draws",
+                 ("Whenever Korvold enters or attacks, sacrifice another permanent.",
+                  "Whenever you sacrifice a permanent, put a +1/+1 counter on Korvold")),
+                ("Mayhem Devil", "Mayhem Devil's damage", ("Whenever a player sacrifices a permanent",)),
+                ("Titania, Protector of Argoth", "Titania's Elementals",
+                 ("Whenever a land you control is put into a graveyard from the battlefield",)),
+            )),
+            ("landfall and land-entry effects other than the mana and the mill credited are not modelled", (
+                ("Tannuk, Memorial Ensign", "Tannuk's damage", ("Tannuk deals 1 damage to each opponent.",)),
+                ("Field of the Dead", "Field of the Dead's Zombies", ("create a 2/2 black Zombie creature token",)),
+                ("Mole Man, Moloid Master", "Mole Man's Moloids", ("create a 1/1 green Minion creature token",)),
+                ("Valakut Exploration", "Valakut Exploration's exiled cards (they stay in the library: reads "
+                 "high)", ("exile the top card of your library.",)),
+                ("Will Riker, First in the Field", "Will Riker's lands",
+                 ("Put those land cards onto the battlefield", "Sacrifice those lands at the beginning")),
+                ("Spelunking", "Spelunking's land from the hand and its untapped lands",
+                 ("put a land card from your hand onto the battlefield", "Lands you control enter untapped.")),
+                ("Horizon Explorer", "Horizon Explorer's untapped lands and its Lander",
+                 ("Lands you control enter untapped.", "Sacrifice this token: Search your library")),
+                ("Nissa, Resurgent Animist", "Nissa's second sentence",
+                 ("reveal cards from the top of your library until you reveal an Elf or Elemental card",)),
+            )),
+            ("no opponent: the goldfish has no opponent's graveyard or land", (
+                ("Bojuka Bog", "Bojuka Bog's exile", ("exile target player's graveyard.",)),
+                ("Boseiju, Who Endures", "Boseiju's land for the opponent", ("That player may search their library",)),
+                ("Deathrite Shaman", "Deathrite Shaman's exile", ("Exile target land card from a graveyard.",)),
+            )),
+            ("station reads printed power only", (
+                ("Elvish Reclaimer", "Elvish Reclaimer's +2/+2", ("This creature gets +2/+2",)),
+            )),
+            ("the check plays nothing: the cards a return in the line would mill are not counted", (
+                ("Will of the Sultai", "Will of the Sultai's mill", ("Target player mills three cards.",)),
+                ("Lumra, Bellow of the Woods", "Lumra's mill", ("When Lumra enters, mill four cards.",)),
+            )),
+            ("a station body's own abilities are not modelled", (
+                ("Anticausal Vestige", "Anticausal Vestige's trigger as it leaves",
+                 ("When this creature leaves the battlefield, draw a card",)),
+            )),
+            ("the goldfish never unlocks a Room's second door", (
+                ("Walk-In Closet // Forgotten Cellar", "Forgotten Cellar",
+                 ("When you unlock this door, you may cast spells from your graveyard",)),
+            )),
+            ("the check assumes the card Gamble finds is not the one discarded, which reads high", (
+                ("Gamble", "Gamble's random discard", ("discard a card at random",)),
+            )),
+            ("the graveyard is not searched: no piece in the graveyard is tracked, which reads low", (
+                ("Finale of Devastation", "Finale of Devastation's graveyard search", ("and/or graveyard",)),
+            )),
+        ),
+        "notModelled": (
+            ("reads low", (
+                "a third wave from a second mass return",
+                "a line whose pieces are Scapeshift, Genesis Device and a mass return with no outlet",
+                "Squandered Resources' mana toward an activation, toward a tutor that puts a card into the "
+                "hand, toward the outlet or the mass sacrifice, and outside a line",
+                "Tannuk's draw on a later turn's second landfall",
+                "Urza's Saga given up before its third chapter (the land given up is the one that makes the least "
+                "mana, then the fewest colours: the Saga's one {C} goes before any land of two colours)",
+                "landfall mana inside a line",
+                "a fetch land cracked again after a return",
+                "a station body found by a tutor, and a warp card cast again from exile",
+                "Lumra's power for station (a * power reads as 0)",
+                "the drain as damage in the lethal proxy",
+                "a land played as the turn's first land drop that sacrifices lands as it enters (a fetch land "
+                "cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the turn "
+                "Hearthhull reaches 8 counters those sacrifices drain nothing",
+            )),
+            ("reads high", (
+                "no opponent: no removal on Hearthhull, no graveyard hate, no counterspell",
+                "Tannuk's card as it enters (the general parser credits its draw)",
+                "Wayward Swordtooth attacks without the city's blessing",
+            )),
+        ),
+    },
+}
+
 # Spell cost reducers (owner decisions of 2026-12-01; fleet step 1, always-on
 # reducers): a card whose static ability makes the spells you cast cost less.
 # Every place the goldfish pays for a spell it casts from the hand or the
@@ -1913,7 +2317,8 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 # the 99), Cloud Key artifact (the-white-forge's guide names it a reducer for
 # its artifacts), Morophon Dragon (hidden-legion's guide). Configured: the
 # seven decks of step 1 (2026-12-01), five more in step 2 (2026-12-02) and
-# the other six in step 3 (2026-12-02): every deck. "instantSorcery" and
+# the other six in step 3 (2026-12-02): every deck; scorched-orbit, added on
+# 2026-12-09, has an entry that credits nothing. "instantSorcery" and
 # "nonartifact" (step 3) read the front face's card types.
 SPELL_COST_REDUCER_COLOURS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 SPELL_COST_REDUCER_FILTERS = frozenset({"noncreature", "creature", "artifact", "colourless", "colourless7", "x",
@@ -2064,6 +2469,10 @@ SPELL_COST_REDUCERS: dict[str, dict] = {
             (HELD_AS_INTERACTION, ("Clever Concealment",)),
         ),
     },
+    # No card in this deck changes what a spell costs (its warp, "without
+    # paying" and "rather than pay" casts are alternative casts, out of the
+    # table).
+    "scorched-orbit": {"reducers": {}, "notModeled": ()},
     "stampede-acres": {
         "reducers": {
             # "This spell costs {X} less to cast, where X is the greatest power
@@ -2342,6 +2751,99 @@ def check_ping_spell_drawers(deck_id: str, config: dict) -> None:
             raise ValueError(f"{deck_id}: COMMANDER_PING_ENGINE spellDrawers {name}: {entry!r} (expected types "
                              "a set of type words, spells 'instantSorcery' or 'noncreature', noCardTriggers an "
                              "integer >= 0)")
+
+
+LAND_ENGINE_KEYS = frozenset({
+    "stationTarget", "drainPerLand", "stationBodies", "outlets", "manaOutlet", "massReturns", "massSacrifices",
+    "entryMills", "landfallMills", "landDrops", "commanderAbility", "sagaFinds", "tutors", "held",
+    "mulliganKeep", "credited", "notCredited", "notModelled"})
+LAND_ENGINE_TUTOR_ZONES = frozenset({"battlefield", "hand"})
+
+
+def check_land_sacrifice_engine(deck_id: str, config: dict) -> None:
+    """Stop on a LAND_SACRIFICE_ENGINE entry the goldfish cannot read: a key
+    outside LAND_ENGINE_KEYS or a missing one, a count that is not a
+    positive integer, a body whose ``leaves`` is not in LAND_ENGINE_LEAVES or
+    whose warp cost is not a mana cost (gate_tags_lib's check of a combo
+    line's extraCost: "" and "{3}{GG}" fail), has {X} or a symbol the cost
+    reader refuses, an activation cost likewise, a manaOutlet that is not
+    an outlet, a commanderAbility that is not counters, a cost (likewise)
+    and draws, sagaFinds
+    that are not Saga: (card names), a mulliganKeep card that is not held,
+    a tutor that is not held or whose entry is not a zone of
+    LAND_ENGINE_TUTOR_ZONES and "any" or pieces of a line (with
+    ``sacrificesCreature`` True or absent),
+    and credited, notCredited or
+    notModelled lines that are not (card, ability, fragments) and (reason,
+    entries) with non-blank strings. The message names the deck."""
+    def fail(what: str) -> None:
+        raise ValueError(f"{deck_id}: LAND_SACRIFICE_ENGINE {what}")
+
+    def names(value) -> bool:
+        return isinstance(value, tuple) and all(isinstance(name, str) and name.strip() for name in value)
+
+    def cost_ok(cost) -> bool:
+        """A mana cost with no {X}, by the check a combo line's extraCost
+        passes (symbols as cards print them; "" and "{3}{GG}" are not
+        costs; it refuses every symbol the cost reader refuses)."""
+        return gate_tags_lib._fixed_cost(cost) is None
+
+    def counts(value) -> bool:
+        return isinstance(value, dict) and all(
+            isinstance(count, int) and not isinstance(count, bool) and count > 0 for count in value.values())
+
+    def lines(value) -> bool:
+        return isinstance(value, tuple) and all(
+            isinstance(line, tuple) and len(line) == 3 and isinstance(line[0], str) and line[0].strip()
+            and isinstance(line[1], str) and line[1].strip() and names(line[2]) and line[2] for line in value)
+
+    if set(config) != LAND_ENGINE_KEYS:
+        fail(f"keys {sorted(set(config) ^ LAND_ENGINE_KEYS)}: expected exactly {sorted(LAND_ENGINE_KEYS)}")
+    for key in ("stationTarget", "drainPerLand"):
+        if not counts({key: config[key]}):
+            fail(f"{key} {config[key]!r} is not a positive integer")
+    bodies = config["stationBodies"]
+    if not isinstance(bodies, dict) or not all(
+            isinstance(entry, dict) and set(entry) <= {"warp", "leaves"} and entry.get("leaves") in LAND_ENGINE_LEAVES
+            and ("warp" not in entry or cost_ok(entry["warp"])) for name, entry in bodies.items()):
+        fail(f"stationBodies {bodies!r} (expected name: {{'leaves': 'end' or 'upkeep', optional 'warp' cost}})")
+    if not names(config["outlets"]) or config["manaOutlet"] not in config["outlets"] + (None,):
+        fail(f"outlets {config['outlets']!r} or manaOutlet {config['manaOutlet']!r}")
+    for key in ("massReturns", "massSacrifices"):
+        if not isinstance(config[key], dict) or not all(
+                cost is None or cost_ok(cost) for name, cost in config[key].items()):
+            fail(f"{key} {config[key]!r} (expected name: an activation cost with no {{X}}, or None)")
+    for key in ("entryMills", "landfallMills", "landDrops"):
+        if not counts(config[key]):
+            fail(f"{key} {config[key]!r} (expected name: a positive count)")
+    ability = config["commanderAbility"]
+    if not isinstance(ability, dict) or set(ability) != {"counters", "cost", "draws"} \
+            or not counts({"counters": ability["counters"], "draws": ability["draws"]}) \
+            or not cost_ok(ability["cost"]):
+        fail(f"commanderAbility {ability!r} (expected counters and draws, positive, and a cost with no {{X}})")
+    if not isinstance(config["sagaFinds"], dict) or not all(
+            names(finds) and finds for finds in config["sagaFinds"].values()):
+        fail(f"sagaFinds {config['sagaFinds']!r} (expected Saga: a tuple of card names)")
+    if not names(config["held"]) or not names(config["mulliganKeep"]) \
+            or not set(config["mulliganKeep"]) <= set(config["held"]):
+        fail("held and mulliganKeep must be tuples of names, mulliganKeep among held")
+    pieces = set(config["outlets"]) | set(config["massReturns"]) | set(config["massSacrifices"])
+    tutors = config["tutors"]
+    if not isinstance(tutors, dict) or not set(tutors) <= set(config["held"]) or not all(
+            isinstance(entry, dict) and set(entry) <= {"to", "finds", "sacrificesCreature"}
+            and entry.get("to") in LAND_ENGINE_TUTOR_ZONES
+            and (entry.get("finds") == "any" or names(entry.get("finds")) and entry["finds"]
+                 and set(entry["finds"]) <= pieces)
+            and entry.get("sacrificesCreature", True) is True for entry in tutors.values()):
+        fail(f"tutors {tutors!r} (expected held tutor: {{'to': 'battlefield' or 'hand', 'finds': 'any' or "
+             f"pieces of a line, optional 'sacrificesCreature': True}})")
+    if not lines(config["credited"]):
+        fail("credited: expected (card, ability, fragments) lines")
+    for key, entry_ok in (("notCredited", lines), ("notModelled", names)):
+        if not isinstance(config[key], tuple) or not all(
+                isinstance(group, tuple) and len(group) == 2 and isinstance(group[0], str) and group[0].strip()
+                and entry_ok(group[1]) and group[1] for group in config[key]):
+            fail(f"{key}: expected (reason, entries) groups with a non-blank reason")
 
 
 def ready_attackers(permanents: list[dict], turn: int) -> list[dict]:
@@ -3048,7 +3550,12 @@ def parse_mana_effect(effect: str, own_colors: frozenset, power: int,
         if sentence is main or any(re.search(rider, lower) for rider in MANA_RIDERS):
             continue
         conditional = re.fullmatch(r"if (.*?), (?:instead )?add (.*?)(?: instead)?\.", sentence, re.I)
-        if lower.startswith("spend this mana only"):
+        if lower == "exile target land card from a graveyard.":
+            # Deathrite Shaman (owner-approved 2026-12-09): the mana needs a
+            # land card in a graveyard, which the goldfish does not track.
+            if out["verdict"] == "credited":
+                out["verdict"] = "graveyard floor"
+        elif lower.startswith("spend this mana only"):
             out["restricted"] = True
         elif lower.startswith("activate only if"):
             out["gate"] = mana_condition(lower[len("activate only if "):])
@@ -3157,9 +3664,17 @@ TRIGGER_FLOORS = (
     r"whenever a land with the same name as the exiled card is tapped for mana, its controller adds "
     r"one mana of any type that land produced\.",
 )
+# Landfall mana (owner-approved 2026-12-09), matched in full: one mana of any
+# colour per land of ours that enters (Lotus Cobra); Nissa, Resurgent
+# Animist's second sentence follows it, not credited. Any other landfall
+# trigger is not read.
+LANDFALL_MANA = (r"whenever a land you control enters, add one mana of any color\."
+                 r"(?: then if this is the second time this ability has resolved this turn, reveal cards from the "
+                 r"top of your library until you reveal an elf or elemental card\. put that card into your hand "
+                 r"and the rest on the bottom of your library in a random order\.)?")
 # A card that gives up one of its controller's lands as part of what it does
-# (Harrow, Crop Rotation, Roiling Regrowth, Mox Diamond's discard): no rule
-# reads what that costs the goldfish.
+# (Roiling Regrowth, Mox Diamond's discard): no rule reads what that costs
+# the goldfish, except the readings below (owner-approved 2026-12-09).
 GIVES_UP_LAND = (r"\b(?:sacrifice|sacrifices|discard|discards|return|returns) "
                  r"(?:an?|one|two|three|four|five|six|seven|x|another|any number of|up to \w+)? ?"
                  r"(?:untapped |tapped |basic |nonbasic |snow )*"
@@ -3176,6 +3691,30 @@ def gives_up_land(text: str) -> bool:
                if not re.match(r"(Whenever|At the beginning) ", line.strip()))
 
 
+# Owner-approved 2026-12-09. A land-ramp spell whose additional cost is this
+# line, and which gives up no other land (Harrow), gives up one land of ours
+# as it is cast (``givesUp``). A spell that puts no more lands onto the
+# battlefield than it gives up (``landSwap``) is never cast: that cost before
+# a one-land search (Crop Rotation), or Scapeshift's text, matched in full.
+ADDITIONAL_LAND_COST = "As an additional cost to cast this spell, sacrifice a land."
+LAND_SWAP_TEXTS = (
+    r"Sacrifice any number of lands\. Search your library for up to that many land cards, put them onto the "
+    r"battlefield tapped, then shuffle\.",
+)
+
+
+def land_cost_ramp(text: str, found: dict) -> dict | str:
+    """A land search behind a land given up (parse_land_ramp_profile): the
+    search with ``givesUp`` (Harrow), "land swap" (Crop Rotation), or "gives
+    up a land" for any other wording: another cost or sacrifice, or a land
+    put into the hand."""
+    lines = strip_reminder_text(text).split("\n")
+    rest = [line for line in lines if line != ADDITIONAL_LAND_COST]
+    if len(rest) != len(lines) - 1 or gives_up_land("\n".join(rest)) or found["toHand"]:
+        return "gives up a land"
+    return dict(found, givesUp=1) if found["count"] > 1 else "land swap"
+
+
 # A permanent that changes the land types of lands: granting types (Prismatic
 # Omen, Dryad of the Ilysian Grove; Urborg's "Each land is a Swamp" on a land
 # is read, eachLandIs) or setting them ("Nonbasic lands are Islands").
@@ -3185,14 +3724,17 @@ LAND_TYPE_CHANGE = (r"\b(?:each land|lands you control|all lands|nonbasic lands|
 
 def mana_trigger(line: str):
     """A triggered "add" ability the goldfish evaluates (M2): an on-cast term,
-    a board term, lasting mana ("lasting": a first-main-phase trigger, at its
-    floor) or an Aura's extra mana ("enchantedLand": the land type it
-    enchants); None for a named floor (TRIGGER_FLOORS); "unread" for any
-    other trigger (a landfall "add" included)."""
+    landfall mana ("landfall": LANDFALL_MANA), a board term, lasting mana
+    ("lasting": a first-main-phase trigger, at its floor) or an Aura's extra
+    mana ("enchantedLand": the land type it enchants); None for a named floor
+    (TRIGGER_FLOORS); "unread" for any other trigger (any other landfall "add"
+    included)."""
     lower = line.lower()
     cast = re.match(r"whenever you cast a spell, add \{([wubrgc])\}\.", lower)
     if cast:
         return ("onCast", frozenset({cast.group(1).upper()}))
+    if re.fullmatch(LANDFALL_MANA, lower):
+        return ("landfall",)
     tapped = re.fullmatch(r"whenever you tap an? (swamp|creature|permanent) for (mana|\{c\}), "
                           r"add an additional \{([wubrgc])\}\.", lower)
     if tapped:
@@ -3227,7 +3769,9 @@ def parse_land_search(text: str) -> dict | None:
     for a land search whose count or filter no rule places ("up to X",
     "four", "that many", "a snow land card", a qualification after "card":
     "with different names", "that each have a basic land type", "of each
-    basic land type", "or Planet card").
+    basic land type"). "a basic land card or Planet card" (Genesis Device)
+    is read as a basic land search (owner-approved 2026-12-09: no deck has a
+    Planet).
     """
     lower = text.lower()
     found = re.search(r"search your library for (up to )?(a|an|one|two|three) "
@@ -3259,7 +3803,9 @@ def parse_land_search(text: str) -> dict | None:
     allowed = {t for t in LAND_SUBTYPE_COLORS if t.lower() in kinds} | set(per_type)
     if not allowed and "land" not in kinds:
         return None  # not a land search (Ringsight's "a card that shares a color")
-    if not second and tail and tail != "that share a land type" and not re.match(r"and (?:put|reveal)\b", tail):
+    planet = tail == "or planet card" and kinds == "basic land"
+    if (not second and tail and tail != "that share a land type" and not planet
+            and not re.match(r"and (?:put|reveal)\b", tail)):
         return "unread"
     if not second and re.match(r",? (?:and )?an? \w+ card", lower[found.end():]):
         return "unread"  # a list of cards, one clause each (Shard Convergence)
@@ -3381,7 +3927,8 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
        counts in full; variable amounts count what the card alone guarantees.
        An imprint from the hand is made as the card enters (``imprint``).
     M6 land faces, fetch lands (cracked for a land of the library as they
-       are played, ``landCrack``), entry rules, lands given up as it enters
+       are played, ``landCrack``; a land its own entering trigger sacrifices
+       for one, ``onEntry``), entry rules, lands given up as it enters
        (``landEntryCost``).
     M7 a creature whose mana ability uses {T}, or a permanent that enters
        tapped, makes mana from the next turn; a costed non-land ability
@@ -3391,7 +3938,9 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
     Returns ``manaAtoms`` (one mana a turn per atom, the floor with the card
     alone), ``manaOnce`` (one-shot atoms) and ``onceLeaves`` (spending them
     sacrifices it), ``manaBoard`` (terms evaluated each turn), ``manaOnCast``
-    (atoms per spell cast while it is out), ``manaSourceDelay`` (0 this turn,
+    (atoms per spell cast while it is out), ``manaLandfall`` (atoms per land
+    of ours that enters while it is out), ``neverPlayed`` (a land the
+    goldfish never plays), ``manaSourceDelay`` (0 this turn,
     1 from the next, None when it gives nothing), ``manaTapsSelf`` (an
     ability it is tapped for mana by has {T}: a creature then does not
     attack), ``manaOneColour`` (all of one activation's mana is one colour),
@@ -3404,11 +3953,12 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
     is_land = "Land" in words
     model = {"isLand": is_land, "manaAtoms": [], "manaOnce": [], "onceLeaves": False,
              "onceRearm": None, "manaOneColour": False,
-             "manaBoard": [], "manaOnCast": [], "manaSourceDelay": None, "manaTapsSelf": False,
+             "manaBoard": [], "manaOnCast": [], "manaLandfall": [], "manaSourceDelay": None,
+             "manaTapsSelf": False,
              "manaTurns": None, "imprint": None, "landEntry": None, "landEntryCost": None,
              "landFaces": None, "landFetch": None, "landCrack": None, "landTypes": frozenset(),
              "eachLandIs": None, "landGrant": None, "landOutputs": [], "entersTapped": False,
-             "enchantsLandType": None, "verdicts": []}
+             "enchantsLandType": None, "neverPlayed": False, "verdicts": []}
     if not is_land and not ({"Artifact", "Creature", "Enchantment", "Planeswalker"} & words):
         return model  # an instant or sorcery: not a permanent's mana (floor)
     try:
@@ -3468,6 +4018,11 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             elif term[0] == "onCast":
                 model["manaOnCast"].append(term[1])
                 model["verdicts"].append((line, "on cast"))
+            elif term[0] == "landfall":
+                # One mana of a commander colour for each land of ours that
+                # enters while it is out (landfall_mana).
+                model["manaLandfall"].append(frozenset(commander_colors))
+                model["verdicts"].append((line, "landfall"))
             elif term[0] == "lasting":
                 trigger_lasting.append(term[1])
                 model["verdicts"].append((line, "counter floor"))
@@ -3588,8 +4143,17 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
                               else frozenset(w for w in words if w not in CARD_TYPE_WORDS))
         fetch_cost = re.search(r"^(.*?): Search your library", stripped, re.M)
         search = parse_land_search(stripped)
+        # A land sacrificed by its own entering trigger for one land of the
+        # library (Riveteers Overlook, Brokers Hideout; owner-approved
+        # 2026-12-09), matched in full: cracked as it is played, as a fetch
+        # land is, but sacrificed even with nothing to find (``onEntry``).
+        on_entry = re.fullmatch(r"When this land enters, sacrifice it\. When you do, search your library for "
+                                r"[^.\n]*, then shuffle and you gain 1 life\.", stripped)
         if search == "unread":
             model["verdicts"].append(("search", "unread"))
+        elif search and on_entry and search["count"] == 1 and not search["toHand"]:
+            model["landCrack"] = dict(search, untapIf=None, onEntry=True)
+            model["verdicts"].append((on_entry.group(0), "crack"))
         elif search and fetch_cost and "Sacrifice this land" not in fetch_cost.group(1):
             # A search behind a cost that keeps the land (Thawing Glaciers,
             # back to the hand at the cleanup step): not read.
@@ -3629,6 +4193,13 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             model["verdicts"].append(("a type or copy chosen as it enters", "unread"))
         given_up = re.search(r"(if this land would enter, )?sacrifice (two)(?: untapped)? lands"
                              r"|return (a) land you control to its owner's hand", stripped.lower())
+        # A land with no mana whose entering trigger sacrifices a land and
+        # which stops our creatures attacking (Glacial Chasm; owner-approved
+        # 2026-12-09): never played (choose_land_to_play), and not a land for
+        # the mulligan (should_goldfish_mulligan).
+        never_played = (not (lasting or once or model["manaBoard"])
+                        and re.search(r"^When this land enters, sacrifice a land\.$", stripped, re.M)
+                        and re.search(r"^Creatures you control can't attack\.$", stripped, re.M))
         if given_up:
             # Lands it takes as it enters (M6): sacrificed "instead" of entering
             # (gone before they are tapped), or by an entering trigger (tapped
@@ -3636,6 +4207,14 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             model["landEntryCost"] = {
                 "count": COUNT_WORDS[given_up.group(2) or given_up.group(3)],
                 "now": bool(given_up.group(1)), "toHand": bool(given_up.group(3))}
+        elif model["landCrack"] and model["landCrack"].get("onEntry"):
+            pass  # its own sacrifice is its crack (above)
+        elif never_played:
+            model["neverPlayed"] = True
+            # Its entering sacrifice, by its trigger, as the card reads; never
+            # used, since the land is never played.
+            model["landEntryCost"] = {"count": 1, "now": False, "toHand": False}
+            model["verdicts"].append(("When this land enters, sacrifice a land.", "never played"))
         elif re.search(r"(?:enters|would enter)[^.]*\b(?:sacrifice|return)\b", stripped.lower()):
             # Any other sacrifice or return as it enters: of lands in other
             # words (Coral Atoll's "an untapped Island"), or of itself (Brokers
@@ -3682,9 +4261,14 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
             # (owner-accepted, review round 3). In any other deck (Blood Moon,
             # Magus of the Moon beside other colours) it is not read.
             model["verdicts"].append((line, "land types set, not applied"))
+        elif line == "Lands you control are every basic land type in addition to their other types.":
+            # Granting every basic land type (Dryad of the Ilysian Grove,
+            # Prismatic Omen): not applied to the goldfish's own lands, a
+            # named floor matched on this wording (owner-approved 2026-12-09).
+            model["verdicts"].append((line, "land types granted, not applied"))
         else:
-            # Granting land types (Prismatic Omen, Dryad of the Ilysian
-            # Grove): every land's mana changes; no rule reads it.
+            # Granting other land types (Realmwright's chosen type): every
+            # land's mana changes; no rule reads it.
             model["verdicts"].append((line, "unread"))
     # M4: one activation a turn, its best free ability; at one mana the union
     # of the colours of the abilities it could use instead.
@@ -3715,7 +4299,7 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
         model["manaOnce"] = max(once, key=len)
     if (not is_land and gives_up_land(stripped)
             and (model["manaAtoms"] or model["manaOnce"] or model["manaBoard"] or model["manaOnCast"]
-                 or model["landFetch"] or model["imprint"])):
+                 or model["manaLandfall"] or model["landFetch"] or model["imprint"])):
         # Mana from a card that gives up a land to enter or as it acts (Mox
         # Diamond's discard): what that costs the goldfish is not read.
         model["verdicts"].append(("gives up a land", "unread"))
@@ -3768,15 +4352,20 @@ def is_mana_source(profile: dict) -> bool:
 def parse_land_ramp_profile(meta: dict, name: str = "") -> dict | str | None:
     """Lands a spell, or a permanent's entering trigger ("When this creature
     enters" or "When <its short name> enters"), moves as it resolves (M8).
-    Refused, as the reason no rule reads it: "unread" for a search no rule
-    places (a condition before it, its count or filter: parse_land_search),
-    "gives up a land" for a card that sacrifices, discards or returns a land
-    as it resolves or as a cost (Harrow, Crop Rotation, Roiling Regrowth)."""
+    A spell whose additional cost gives up one land (Harrow) carries
+    ``givesUp``; "land swap" for a spell that puts no more lands onto the
+    battlefield than it gives up (LAND_SWAP_TEXTS, land_cost_ramp). Refused,
+    as the reason no rule reads it: "unread" for a search no rule places (a
+    condition before it, its count or filter: parse_land_search), "gives up
+    a land" for any other card that sacrifices, discards or returns a land as
+    it resolves or as a cost (Roiling Regrowth)."""
     type_line, text = battlefield_face(meta)
     words = type_words(type_line)
     if "Land" in words:
         return None
     spell = bool({"Instant", "Sorcery"} & words)
+    if spell and any(re.fullmatch(swap, strip_reminder_text(text)) for swap in LAND_SWAP_TEXTS):
+        return "land swap"
     short = re.escape(name.split(" // ")[0].split(",")[0]) if name else r"this \w+"
     for line in own_ability_lines(text, words):
         if spell or re.match(rf"When (?:this \w+|{short}) enters, ", line):
@@ -3784,8 +4373,14 @@ def parse_land_ramp_profile(meta: dict, name: str = "") -> dict | str | None:
             if found == "unread":
                 return found
             if found and (found["count"] or found["toHand"]):
-                if gives_up_land(text):
-                    return "gives up a land"
+                # A permanent's {T} abilities are not what its entering trigger
+                # does: one that gives up lands is never activated (Genesis
+                # Device's, owner-approved 2026-12-09: not read).
+                kept = text if spell else "\n".join(
+                    part for part in strip_reminder_text(text).split("\n")
+                    if not re.match(r"[^:.]*\{T\}[^:.]*: ", part))
+                if gives_up_land(kept):
+                    return land_cost_ramp(text, found) if spell else "gives up a land"
                 return found
     return None
 
@@ -4178,6 +4773,11 @@ def build_goldfish_profile(name: str, meta: dict, category_names: set[str], prim
     is_draw = is_draw_card(meta)
     is_interaction = name != commander_name and goldfish_holds_back(primary_role, meta)
     land_ramp = None if is_land else parse_land_ramp_profile(meta, name)
+    # A spell that puts no more lands onto the battlefield than it gives up
+    # (Scapeshift, Crop Rotation): never cast (goldfish_never_casts).
+    land_swap = land_ramp == "land swap"
+    if land_swap:
+        land_ramp = None
     unread = [line for line, verdict in mana["verdicts"] if verdict == "unread"]
     if mana["landEntry"] == "unread":
         unread.append("how it enters")
@@ -4202,7 +4802,7 @@ def build_goldfish_profile(name: str, meta: dict, category_names: set[str], prim
     # goldfish keeps in the hand (handOnlyPieces).
     if mana_cost["X"] and not is_land:
         land_ramp = None
-        mana = dict(mana, manaAtoms=[], manaOnce=[], manaBoard=[], manaOnCast=[],
+        mana = dict(mana, manaAtoms=[], manaOnce=[], manaBoard=[], manaOnCast=[], manaLandfall=[],
                     manaSourceDelay=None, landFetch=None)
 
     impact = 0
@@ -4247,10 +4847,11 @@ def build_goldfish_profile(name: str, meta: dict, category_names: set[str], prim
         "isDraw": is_draw,
         "isInteraction": is_interaction,
         **{key: mana[key] for key in (
-            "manaAtoms", "manaOnce", "onceLeaves", "onceRearm", "manaBoard", "manaOnCast",
+            "manaAtoms", "manaOnce", "onceLeaves", "onceRearm", "manaBoard", "manaOnCast", "manaLandfall",
             "manaSourceDelay", "manaTapsSelf", "manaOneColour", "manaTurns", "imprint",
             "landEntry", "landEntryCost", "landFaces", "landFetch", "landCrack", "landTypes",
-            "eachLandIs", "landGrant", "landOutputs", "entersTapped", "enchantsLandType")},
+            "eachLandIs", "landGrant", "landOutputs", "entersTapped", "enchantsLandType", "neverPlayed")},
+        "landSwap": land_swap,
         # An activated ability of its own with {T} in its cost (Isochron
         # Scepter): a line that names it needs it untapped (urzaKeep).
         "tapAbility": any("{T}" in line.partition(":")[0]
@@ -5565,6 +6166,20 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     mulligan_keep = line_members | gate_substitutes
     if deploy_engine is not None:
         mulligan_keep |= frozenset(deploy_engine["equipmentPower"]) | deploy_engine["doubleStrikeNames"]
+    # LAND_SACRIFICE_ENGINE rules 3 and 6: its held cards and station bodies
+    # are never cast as ordinary spells (goldfish_never_casts); a paid
+    # mulligan bottoms the held ones first, as held interaction, except its
+    # kill cards (mulliganKeep), kept as a combo line's pieces are
+    # (goldfish_bottom_cards). A value it cannot read stops the export.
+    land_engine = LAND_SACRIFICE_ENGINE.get(deck_id)
+    if land_engine is not None:
+        check_land_sacrifice_engine(deck_id, land_engine)
+        for name in set(land_engine["held"]) & set(profiles):
+            profiles[name] = dict(profiles[name], landEngineHeld=True)
+        for name in set(land_engine["stationBodies"]) & set(profiles):
+            profiles[name] = dict(profiles[name], stationBody=True)
+        mulligan_keep |= frozenset(land_engine["mulliganKeep"])
+        land_engine = land_engine_context(land_engine, profiles)
     # Permanents with a {T} ability the turn uses after its casts: an
     # activated token maker (Castle Ardenvale), a once-per-untap hatch outlet
     # (High Market), a land fetch with {T} (Myriad Landscape) whose search can
@@ -5673,6 +6288,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "spellCostReducers": cost_reducers,
         "earlyCasts": early,
         "earlyMoved": early_moved,
+        "landEngine": land_engine,
     }
 
 
@@ -5683,15 +6299,21 @@ def goldfish_never_casts(name: str, profile: dict, context: dict) -> bool:
     a line piece kept in the hand, which is neither cast nor played),
     interaction (goldfish_holds_back: a removal,
     counterspell or protection instant or sorcery, which has nothing to answer
-    or save), the reserved cards (reservedPieces, only in a deck with a combo
+    or save), a spell that puts no more lands onto the battlefield than it
+    gives up (``landSwap``: Scapeshift, Crop Rotation, owner-approved
+    2026-12-09), the reserved cards (reservedPieces, only in a deck with a combo
     or KEY_COMBOS line: the line pieces kept in the hand, an X piece among
-    them, decision C, and the tutor and recursion cards), and the DEC-405
+    them, decision C, and the tutor and recursion cards), the DEC-405
     deploy engine's configured Equipment: the sim has no equip-cost path, so a
     hard-cast copy would sit on the battlefield unattached forever, and a real
-    pilot holds them for the back face's free attach. The cast loop and the
-    X-spell methodology read this one rule.
+    pilot holds them for the back face's free attach; and a land-sacrifice
+    engine's held cards and station bodies (LAND_SACRIFICE_ENGINE rules 3
+    and 6: a body is cast only by rule 3). The cast loop and the X-spell
+    methodology read this one rule.
     """
-    if profile["isLand"] or profile["isInteraction"]:
+    if profile["isLand"] or profile["isInteraction"] or profile.get("landSwap"):
+        return True
+    if profile.get("landEngineHeld") or profile.get("stationBody"):
         return True
     if name in context["reservedPieces"]:
         return True
@@ -5717,8 +6339,10 @@ def should_goldfish_mulligan(hand: list[str], profiles: dict, hand_only: frozens
     """Simple Commander goldfish mulligan heuristic. A card in ``hand_only``
     (the deck's handOnlyPieces, the combo-line and assembly pieces the
     goldfish keeps in the hand: one with a land face, Agadeem's Awakening, is
-    never played as a land) is not a land here."""
-    lands = sum(1 for name in hand if profiles[name]["isLand"] and name not in hand_only)
+    never played as a land) is not a land here, nor is a land the goldfish
+    never plays (``neverPlayed``: Glacial Chasm)."""
+    lands = sum(1 for name in hand if profiles[name]["isLand"] and name not in hand_only
+                and not profiles[name].get("neverPlayed"))
     cheap_ramp = sum(
         1 for name in hand
         if not profiles[name]["isLand"]
@@ -5760,11 +6384,17 @@ def goldfish_bottom_cards(hand: list[str], count: int, profiles: dict,
 
     A card in ``hand_only`` (handOnlyPieces, the combo-line and assembly
     pieces kept in the hand: one with a land face is never played as a land)
-    is a kept spell here, not a land.
+    is a kept spell here, not a land. A land the goldfish never plays
+    (``neverPlayed``: Glacial Chasm) is no land here either: never used, it
+    goes first with the held interaction, as do a land-sacrifice engine's
+    held cards (``landEngineHeld``) outside ``keep``.
     """
-    land_names = [name for name in hand if profiles[name]["isLand"] and name not in hand_only]
+    land_names = [name for name in hand if profiles[name]["isLand"] and name not in hand_only
+                  and not profiles[name].get("neverPlayed")]
     spells = sorted((name for name in hand if name not in land_names),
-                    key=lambda name: (name in keep, name in keep or not profiles[name]["isInteraction"],
+                    key=lambda name: (name in keep, name in keep or not (profiles[name]["isInteraction"]
+                                                                        or profiles[name].get("neverPlayed")
+                                                                        or profiles[name].get("landEngineHeld")),
                                       -profiles[name]["cmc"], name))
     lands = sorted(land_names,
                    key=lambda name: land_play_score(name, hand, profiles, [], [],
@@ -5839,19 +6469,24 @@ def crack_target(name: str, library: list[str], profiles: dict, commander_colors
 
 
 def choose_land_to_play(hand: list[str], profiles: dict, battlefield_lands: list[dict],
-                        permanents: list[dict], commander_colors: list[str],
+                        permanents: list[dict], commander_colors: list[str], turn: int,
                         library: list[str] = (), keep: frozenset = frozenset()) -> str | None:
     """Pick the land in hand that land_play_score ranks highest on this board.
 
     A land that sacrifices or returns N lands as it enters (Scorched Ruins,
-    Lotus Field, Simic Growth Chamber) is played only with N other lands out.
+    Lotus Field, Simic Growth Chamber) is played only with N lands out that
+    it may take (lands_to_give_up, the selection that pays it).
     A card in ``keep`` (the deck's handOnlyPieces: a combo-line or assembly
     piece with a land face, Agadeem's Awakening) stays in the hand for the
-    combo checks.
+    combo checks; a land the goldfish never plays (``neverPlayed``: Glacial
+    Chasm) stays there too.
     """
+    def takes_enough(name: str) -> bool:
+        cost = profiles[name]["landEntryCost"]
+        return not cost or cost["count"] <= len(lands_to_give_up(cost, turn, permanents))
+
     land_names = [name for name in hand if profiles[name]["isLand"] and name not in keep
-                  and (profiles[name]["landEntryCost"] or {"count": 0})["count"]
-                  <= len(battlefield_lands)]
+                  and not profiles[name].get("neverPlayed") and takes_enough(name)]
     if not land_names:
         return None
 
@@ -6774,6 +7409,7 @@ def put_land_onto_battlefield(land_name: str, turn: int, tapped: bool, permanent
         "manaOnce": profile["manaOnce"],
         "manaBoard": profile["manaBoard"],
         "manaOnCast": profile["manaOnCast"],
+        "manaLandfall": profile.get("manaLandfall", []),
         # A land creature (Dryad Arbor) is summoning sick: untapped, but its
         # {T} mana comes from the next turn.
         "manaActiveTurn": turn + (1 if tapped or "Creature" in profile["typeWords"] else 0),
@@ -6791,17 +7427,330 @@ def put_land_onto_battlefield(land_name: str, turn: int, tapped: bool, permanent
         "colors": set().union(*atoms) if profile["landFaces"] else land_colors(profile),
         "isBasic": profile["isBasic"],
     })
+    if isinstance(battlefield_lands, LandLedger):
+        battlefield_lands.entered()
     return record
 
 
-def leave_battlefield(record: dict, permanents: list[dict], battlefield_lands: list[dict]) -> None:
+def leave_battlefield(record: dict, permanents: list[dict], battlefield_lands: list[dict],
+                      sacrificed: bool = True) -> None:
     """A permanent leaves the battlefield: its record and, for a land, its
     entry in ``battlefield_lands``, so every later reading of the turn (land
-    counts, conditions, board terms) no longer sees it."""
+    counts, conditions, board terms) no longer sees it. A land leaves only
+    by a sacrifice, except one returned to the hand (``sacrificed`` False:
+    Simic Growth Chamber's return); in a game with a land-sacrifice engine
+    the sacrifice goes to its ledger (LandLedger.sacrificed)."""
     permanents[:] = [p for p in permanents if p is not record]
     if record["kind"] == "land":
         battlefield_lands.pop(next(i for i, land in enumerate(battlefield_lands)
                                    if land["name"] == record["name"]))
+        if sacrificed and isinstance(battlefield_lands, LandLedger):
+            battlefield_lands.sacrificed(record)
+
+
+class LandLedger(list):
+    """``battlefield_lands`` in a game of a deck with a LAND_SACRIFICE_ENGINE
+    entry (rule 4): the same list of our lands, which also keeps our land
+    cards in the graveyard (``graveyard``) and the drain (``drain``). Every
+    land that enters passes put_land_onto_battlefield and every land that
+    leaves passes leave_battlefield, which report here; a mill takes cards
+    off the end of the library (the top) as a draw does."""
+
+    def __init__(self, engine: dict, library: list[str], permanents: list[dict], profiles: dict,
+                 commander_name: str) -> None:
+        super().__init__()
+        self.engine = engine
+        self.library = library
+        self.permanents = permanents
+        self.profiles = profiles
+        self.commander_name = commander_name
+        self.graveyard: list[str] = []
+        self.drain = 0
+
+    def mill(self, count: int) -> None:
+        """Mill ``count`` cards: the land cards among them (front face a
+        land) join the graveyard."""
+        for _ in range(count):
+            if not self.library:
+                return
+            card = self.library.pop()
+            if self.profiles[card]["libraryLand"]:
+                self.graveyard.append(card)
+
+    def entered(self) -> None:
+        """A land of ours entered: each landfallMills card out mills."""
+        for permanent in list(self.permanents):
+            self.mill(self.engine["landfallMills"].get(permanent["name"], 0))
+
+    def cast_entered(self, name: str) -> None:
+        """A card cast from the hand resolved: an entryMills card mills."""
+        self.mill(self.engine["entryMills"].get(name, 0))
+
+    def sacrificed(self, record: dict) -> None:
+        """A land of ours was sacrificed: a land card joins the graveyard,
+        and with the commander at stationTarget counters or more the drain
+        rises by drainPerLand."""
+        if self.profiles[record["name"]]["libraryLand"]:
+            self.graveyard.append(record["name"])
+        if land_engine_counters(self.permanents, self.commander_name) >= self.engine["stationTarget"]:
+            self.drain += self.engine["drainPerLand"]
+
+
+def land_engine_context(config: dict, profiles: dict) -> dict:
+    """The LAND_SACRIFICE_ENGINE entry with its costs read once: each
+    station body's cost (its warp cost, else its mana cost) and power, each
+    mass return's and mass sacrifice's activation (None: it counts from the
+    hand only), and the commander's ability cost."""
+    activations = {name: None if cost is None else parse_generic_mana_cost(cost, name)
+                   for key in ("massReturns", "massSacrifices") for name, cost in config[key].items()}
+    bodies = {name: {"cost": parse_generic_mana_cost(entry["warp"], name) if "warp" in entry
+                     else profiles[name]["manaCost"],
+                     "power": profiles[name]["printedPower"], "leaves": entry["leaves"]}
+              for name, entry in config["stationBodies"].items() if name in profiles}
+    return dict(config, bodies=bodies, activations=activations,
+                abilityCost=parse_generic_mana_cost(config["commanderAbility"]["cost"], "commanderAbility"))
+
+
+def land_engine_counters(permanents: list[dict], commander_name: str) -> int:
+    """The charge counters on the commander (0 when it is not out)."""
+    hull = next((p for p in permanents if p["name"] == commander_name), None)
+    return 0 if hull is None else hull.get("chargeCounters", 0)
+
+
+def land_engine_station(engine: dict, permanents: list[dict], profiles: dict, commander_name: str) -> bool:
+    """Rule 2: with the commander out under stationTarget counters, tap our
+    untapped creature cards with printed power 1 or more, the highest power
+    first (then by name), each adding its printed power, until the counters
+    reach stationTarget or none is left. Returns whether any was tapped."""
+    hull = next((p for p in permanents if p["name"] == commander_name), None)
+    if hull is None or hull.get("chargeCounters", 0) >= engine["stationTarget"]:
+        return False
+    tapped = False
+    for record in sorted((p for p in permanents if p is not hull and not p.get("tapped")
+                          and profiles[p["name"]]["printedPower"] >= 1
+                          and creature_now(profiles[p["name"]], permanents, profiles)),
+                         key=lambda p: (-profiles[p["name"]]["printedPower"], p["name"])):
+        if hull.get("chargeCounters", 0) >= engine["stationTarget"]:
+            break
+        record["tapped"] = True
+        hull["chargeCounters"] = hull.get("chargeCounters", 0) + profiles[record["name"]]["printedPower"]
+        tapped = True
+    return tapped
+
+
+def land_engine_drops(engine: dict, permanents: list[dict]) -> int:
+    """Part 3: the land drops this turn allows now: one, and landDrops'
+    count for each such card on the battlefield."""
+    return 1 + sum(engine["landDrops"].get(p["name"], 0) for p in permanents)
+
+
+def land_engine_body(engine: dict, hand: list[str], counters: int, pool: "GoldfishManaPool") -> str | None:
+    """Rule 3: the station body in the hand to cast now, or None. Of those
+    the pool pays, the cheapest that brings the counters to stationTarget
+    (of two at one cost, the one with more power); if none does, the one
+    with the most power. Ties go by name."""
+    bodies = engine["bodies"]
+    payable = [name for name in sorted(set(hand) & set(bodies)) if pool.can_cast(bodies[name]["cost"])]
+    reaching = [name for name in payable if counters + bodies[name]["power"] >= engine["stationTarget"]]
+    if reaching:
+        return min(reaching, key=lambda name: (bodies[name]["cost"]["total"], -bodies[name]["power"], name))
+    return min(payable, key=lambda name: (-bodies[name]["power"], name)) if payable else None
+
+
+def land_engine_leave(when: str, permanents: list[dict], battlefield_lands: list[dict]) -> None:
+    """Rule 3: the station bodies that leave the model now, at the end step
+    ("end": a warp card exiled) or at our upkeep ("upkeep": Phyrexian
+    Soulgorger, its cumulative upkeep unpaid)."""
+    for record in [p for p in permanents if p.get("landEngineLeaves") == when]:
+        leave_battlefield(record, permanents, battlefield_lands)
+
+
+def land_engine_saga(engine: dict, saga: str, turn: int, library: list[str], hand: list[str],
+                     permanents: list[dict], battlefield_lands: list[dict], profiles: dict,
+                     commander_colors: list[str]) -> None:
+    """Part 2: as a Saga's last chapter resolves (before it is sacrificed),
+    sagaFinds puts the first of its cards the library holds onto the
+    battlefield (Urza's Saga: "Search your library for an artifact card with
+    mana cost {0} or {1}, put it onto the battlefield"; Zuran Orb, else Sol
+    Ring). The card is not cast: its board record is the cast path's
+    (resolve_cast_effects), read against a pool of its own, since the turn's
+    pool is built after the land drop and reads the card from the board."""
+    found = next((card for card in engine["sagaFinds"].get(saga, ()) if card in library), None)
+    if found is None:
+        return
+    library.remove(found)
+    resolve_cast_effects(found, profiles[found], turn, GoldfishManaPool([], turn=turn), library, hand, permanents,
+                         battlefield_lands, profiles, commander_colors)
+
+
+def land_engine_pieces(engine: dict, names, hand: list[str], on_board: set[str], library: list[str],
+                       profiles: dict, activations: bool) -> list[tuple[str, dict, str | None]]:
+    """The pieces of one kind within reach, as (card, its cost in the line,
+    the tutor that supplies it or None): on the battlefield its activation
+    (with ``activations`` False, an outlet, free; a return or a mass
+    sacrifice with none does not count there), in the hand its mana cost
+    and its activation. Part 1: a piece still in the library, once for each
+    tutor in the hand whose ``finds`` hold it: the tutor's mana cost (an {X}
+    paid at the piece's mana value), then, put into the hand, the piece's
+    mana cost; then its activation (put onto the battlefield, a return with
+    none counts: Lumra's return is its entering)."""
+    pieces = []
+    for name in names:
+        activation = engine["activations"].get(name) if activations else None
+        if name in on_board:
+            if not activations or activation is not None:
+                pieces.append((name, activation or {}, None))
+        elif name in hand:
+            pieces.append((name, combine_mana_costs([profiles[name]["manaCost"]]
+                                                    + ([activation] if activation else [])), None))
+        elif name in library:
+            for tutor, entry in engine["tutors"].items():
+                if tutor in hand and (entry["finds"] == "any" or name in entry["finds"]):
+                    cost = x_spell_cost(profiles[tutor]["manaCost"], profiles[name]["cmc"])
+                    pieces.append((name, combine_mana_costs(
+                        [cost] + ([profiles[name]["manaCost"]] if entry["to"] == "hand" else [])
+                        + ([activation] if activation else [])), tutor))
+    return pieces
+
+
+def land_line_payable(pool: "GoldfishManaPool", costs: list[dict], last: dict | None = None,
+                      sacrificed: list = ()) -> bool:
+    """Rule 5, condition 3: whether the unspent pool pays every cost of the
+    line together, each once, colours respected. ``last`` (one of ``costs``,
+    the cost of the line's last spell, return_costs) may also take,
+    for each land ``sacrificed`` to Squandered Resources before it, one mana
+    of a colour that land makes (their colour sets; a land with none gives
+    nothing): every split of its one-colour pips between those mana and the
+    pool is tried, those mana paying what generic they can after their pips
+    (a hybrid pip is left to the pool: no cost it may pay has one)."""
+    if pool.can_cast(combine_mana_costs(costs)):
+        return True
+    mana = [colours for colours in sacrificed if colours]
+    if last is None or not mana:
+        return False
+    others = list(costs)
+    others.remove(last)
+    pips = [colour for colour in COLOR_SYMBOLS for _ in range(last.get(colour, 0))]
+    for size in range(min(len(pips), len(mana)), -1, -1):
+        for chosen in itertools.combinations(range(len(pips)), size):
+            taken = [pips[i] for i in chosen]
+            if not _plain_payable(mana, taken):
+                continue
+            rest = dict(last)
+            for pip in taken:
+                rest[pip] -= 1
+            generic = min(len(mana) - size, rest["generic"])
+            rest["generic"] -= generic
+            rest["total"] -= size + generic
+            if pool.can_cast(combine_mana_costs(others + [rest])):
+                return True
+    return False
+
+
+def land_engine_ready(engine: dict, pool: "GoldfishManaPool", hand: list[str], permanents: list[dict],
+                      ledger: "LandLedger", library: list[str], profiles: dict, commander_name: str) -> bool:
+    """Rule 5: whether a line is ready now: the commander out with
+    stationTarget counters or more, and a line whose lands sacrificed,
+    each draining drainPerLand (d), total (A: an outlet and a mass return,
+    2L + g lands, 4L + 2g at d = 2; B: a mass sacrifice and an outlet or the
+    other mass sacrifice, L + F, 2L + 2F; A+B: an outlet, a mass sacrifice
+    and a mass return, 2L + 2F + g, 4L + 4F + 2g) whose pieces are in reach (land_engine_pieces), whose
+    arithmetic reaches 40 - drain and whose costs the unspent pool pays
+    together (land_line_payable). manaOutlet as the outlet adds the mana of
+    the lands sacrificed to it before the line's last spell toward that
+    spell (return_costs: the return cast from the hand, also after a tutor
+    put it there; the tutor that puts it onto the battlefield; none when it
+    is already there): in line A the lands on the battlefield, in A+B the F
+    land cards fetched, those that make mana first and a {G} maker first,
+    which suffices because every cost that mana may pay has only green
+    coloured pips (Splendid Reclamation {3}{G}, Will of the Sultai {4}{G},
+    Lumra {4}{G}{G}, Aftermath Analyst {1}{G}, Green Sun's Zenith {X}{G},
+    Finale of Devastation {X}{G}{G}). A line's tutors are different cards, and one whose entry
+    has ``sacrificesCreature`` needs a creature of ours on the battlefield
+    that is not the commander and not one of the line's pieces, one for
+    each such tutor. It changes nothing."""
+    if land_engine_counters(permanents, commander_name) < engine["stationTarget"]:
+        return False
+    lands = len(ledger)
+    graveyard = len(ledger.graveyard)
+    library_lands = [card for card in library if profiles[card]["libraryLand"]]
+    fetched = min(lands, len(library_lands))
+    need = GOLDFISH_LETHAL_DAMAGE_PROXY - ledger.drain
+    per_land = engine["drainPerLand"]
+    line_a = per_land * (2 * lands + graveyard)
+    line_b = per_land * (lands + fetched)
+    line_ab = per_land * (2 * lands + 2 * fetched + graveyard)
+    # Line A+B's total is the largest of the three: below the target, no
+    # line is ready.
+    if line_ab < need:
+        return False
+    on_board = {p["name"] for p in permanents}
+    outlets = land_engine_pieces(engine, engine["outlets"], hand, on_board, library, profiles, False)
+    returns = land_engine_pieces(engine, sorted(engine["massReturns"]), hand, on_board, library, profiles, True)
+    sacrifices = land_engine_pieces(engine, sorted(engine["massSacrifices"]), hand, on_board, library, profiles,
+                                    True)
+
+    def squandered(outlet: str, lands_sacrificed) -> list:
+        """The lands whose mana Squandered Resources gives toward the
+        return, when it is the outlet."""
+        return list(lands_sacrificed) if outlet == engine["manaOutlet"] else []
+
+    def return_costs(ret) -> tuple[list, dict | None]:
+        """The mass return's costs in the line, and the line's last spell
+        among them, the one Squandered Resources' mana may pay (rule 5): the
+        return's mana cost when it is cast from the hand, also after a tutor
+        put it there (whose cost the pool pays); the tutor's cost when the
+        tutor puts it onto the battlefield; None for a return already on the
+        battlefield (the line casts no spell after the sacrifice). An
+        activation (Aftermath Analyst's) comes after the spell: the pool
+        pays it."""
+        name, _, tutor = ret
+        activation = engine["activations"].get(name)
+        after = [activation] if activation else []
+        if name in on_board:
+            return after, None
+        spell = profiles[name]["manaCost"]
+        if tutor is None:
+            return [spell] + after, spell
+        tutor_cost = x_spell_cost(profiles[tutor]["manaCost"], profiles[name]["cmc"])
+        if engine["tutors"][tutor]["to"] == "hand":
+            return [tutor_cost, spell] + after, spell
+        return [tutor_cost] + after, tutor_cost
+
+    def tutors_ok(*chosen) -> bool:
+        """Whether the line's tutors are different cards and each that
+        sacrifices a creature has one the line does not use."""
+        tutors = [tutor for _, _, tutor in chosen if tutor is not None]
+        if len(tutors) != len(set(tutors)):
+            return False
+        sacrificed = sum(1 for tutor in tutors if engine["tutors"][tutor].get("sacrificesCreature"))
+        if not sacrificed:
+            return True
+        used = {name for name, _, _ in chosen}
+        return sacrificed <= sum(1 for p in permanents if p["name"] != commander_name and p["name"] not in used
+                                 and creature_now(profiles[p["name"]], permanents, profiles))
+
+    if outlets and returns and line_a >= need:
+        on_battlefield = [land["colors"] for land in ledger]
+        for outlet, ret in itertools.product(outlets, returns):
+            costs, spell = return_costs(ret)
+            if tutors_ok(outlet, ret) and land_line_payable(pool, [outlet[1]] + costs, spell,
+                                                            squandered(outlet[0], on_battlefield)):
+                return True
+    if sacrifices and line_b >= need:
+        for sacrifice, partner in itertools.product(sacrifices, outlets + sacrifices):
+            if partner[0] != sacrifice[0] and tutors_ok(sacrifice, partner) \
+                    and land_line_payable(pool, [sacrifice[1], partner[1]]):
+                return True
+    if outlets and sacrifices and returns:
+        found = sorted((land_colors(profiles[card], played=False) for card in library_lands),
+                       key=lambda colours: (not colours, "G" not in colours))[:fetched]
+        for outlet, sacrifice, ret in itertools.product(outlets, sacrifices, returns):
+            costs, spell = return_costs(ret)
+            if tutors_ok(outlet, sacrifice, ret) and land_line_payable(
+                    pool, [outlet[1], sacrifice[1]] + costs, spell, squandered(outlet[0], found)):
+                return True
+    return False
 
 
 def fetch_lands(search: dict, count: int, turn: int, pool: "GoldfishManaPool",
@@ -6825,32 +7774,88 @@ def fetch_lands(search: dict, count: int, turn: int, pool: "GoldfishManaPool",
                                   permanents, search, count, tapped_test=enters_tapped, to_hand=False)
     for land_name in fetched:
         if profiles[land_name]["landEntryCost"]:
-            # Their unused mana is already in the pool (and in availableMana):
-            # it stays, floating, as they leave.
-            pool.sources.extend(floated(atom) for atom in give_up_lands(
-                profiles[land_name]["landEntryCost"], turn, hand, permanents, battlefield_lands, profiles)
-                if atom_source_id(atom) not in pool.tapped)
+            give_up_into_pool(profiles[land_name]["landEntryCost"], turn, pool, hand, permanents,
+                              battlefield_lands, profiles)
         put_land_onto_battlefield(land_name, turn, enters_tapped(land_name), permanents, battlefield_lands,
                                   profiles, commander_colors, played=False)
+        # Each land that enters adds the landfall mana out (Lotus Cobra).
+        pool.add(landfall_mana(permanents))
     refresh_pool(pool, permanents, profiles, turn)
     return len(fetched)
 
 
+def give_up_into_pool(cost: dict, turn: int, pool: "GoldfishManaPool", hand: list[str],
+                      permanents: list[dict], battlefield_lands: list[dict], profiles: dict) -> None:
+    """Give up lands during the turn (give_up_lands): a land a search puts
+    onto the battlefield takes them as it enters, or a spell's additional
+    cost does (Harrow). Their unused mana is already in the pool (and in
+    availableMana): it stays, floating, as they leave."""
+    pool.sources.extend(floated(atom) for atom in give_up_lands(
+        cost, turn, hand, permanents, battlefield_lands, profiles)
+        if atom_source_id(atom) not in pool.tapped)
+
+
+def landfall_mana(permanents: list[dict]) -> list:
+    """The mana the landfall triggers out add as one land of ours enters
+    (``manaLandfall``: Lotus Cobra, Nissa, Resurgent Animist), floating: a
+    trigger taps nothing. Every land entry passes put_land_onto_battlefield;
+    its callers add this for it (the land drop, crack_fetch_land,
+    fetch_lands)."""
+    return tag_atoms([atom for permanent in permanents for atom in permanent.get("manaLandfall", ())], None, 0)
+
+
+def land_cost_payable(profile: dict, turn: int, permanents: list[dict]) -> bool:
+    """Whether a spell whose additional cost gives up a land (``givesUp``:
+    Harrow) has one to give up: any land of ours, tapped or not, the turn it
+    entered included (lands_to_give_up, the selection give_up_lands pays
+    from). Any other spell needs none, and the lands are not read."""
+    need = (profile.get("landRamp") or {}).get("givesUp", 0)
+    return not need or need <= len(lands_to_give_up({"count": need, "now": False, "toHand": False}, turn,
+                                                    permanents))
+
+
+def pay_land_cost(profile: dict, turn: int, pool: "GoldfishManaPool", hand: list[str],
+                  permanents: list[dict], battlefield_lands: list[dict], profiles: dict) -> None:
+    """Give up the lands a spell's additional cost takes as it is cast
+    (``givesUp``: Harrow), with its mana: the ones that make the least mana,
+    tapped for mana first, so what they did not pay floats (give_up_into_pool).
+    A copy pays no cost: resolve_cast_effects never calls this."""
+    need = (profile.get("landRamp") or {}).get("givesUp", 0)
+    if need:
+        give_up_into_pool({"count": need, "now": False, "toHand": False}, turn, pool, hand, permanents,
+                          battlefield_lands, profiles)
+        refresh_pool(pool, permanents, profiles, turn)
+
+
 def crack_fetch_land(name: str, turn: int, library: list[str], hand: list[str],
                      permanents: list[dict], battlefield_lands: list[dict], profiles: dict,
-                     commander_colors: list[str]) -> dict:
-    """Play a fetch land and crack it at once (M6): the legal land it finds
-    leaves the library and enters with its own types, colours and entry rule
-    (crack_target_tapped); the fetch land is sacrificed. With nothing legal
-    left in the library the fetch land stays on the battlefield and makes
-    nothing. Returns the record of the land now on the battlefield."""
+                     commander_colors: list[str], landfall: list | None = None) -> dict | None:
+    """Play a fetch land and crack it at once (M6): the fetch land enters,
+    the legal land it finds leaves the library, the fetch land is sacrificed
+    (leave_battlefield) and the land found enters with its own types,
+    colours and entry rule (crack_target_tapped, read on the battlefield
+    without the fetch land). With nothing legal left in the library the
+    fetch land stays on the battlefield and makes nothing, unless its own
+    entering trigger sacrifices it (``onEntry``: Riveteers Overlook), which
+    leaves no land. ``landfall``: the turn's floating mana, to which each of
+    the two entries adds the landfall mana out (landfall_mana). Returns the
+    record of the land now on the battlefield, or None."""
     target, tapped = crack_target(name, library, profiles, commander_colors, battlefield_lands,
                                   permanents, hand, take=True)
+    record = put_land_onto_battlefield(name, turn, False, permanents, battlefield_lands, profiles,
+                                       commander_colors)
+    if landfall is not None:
+        landfall += landfall_mana(permanents)
+    if target is None and not profiles[name]["landCrack"].get("onEntry"):
+        return record
+    leave_battlefield(record, permanents, battlefield_lands)
     if target is None:
-        return put_land_onto_battlefield(name, turn, False, permanents, battlefield_lands, profiles,
-                                         commander_colors)
-    return put_land_onto_battlefield(target, turn, tapped, permanents, battlefield_lands, profiles,
-                                     commander_colors, played=False)
+        return None
+    record = put_land_onto_battlefield(target, turn, tapped, permanents, battlefield_lands, profiles,
+                                       commander_colors, played=False)
+    if landfall is not None:
+        landfall += landfall_mana(permanents)
+    return record
 
 
 def resolve_cast_effects(name: str, profile: dict, turn: int, pool: "GoldfishManaPool",
@@ -6878,6 +7883,7 @@ def resolve_cast_effects(name: str, profile: dict, turn: int, pool: "GoldfishMan
             "manaOnce": profile["manaOnce"],
             "manaBoard": profile["manaBoard"],
             "manaOnCast": profile["manaOnCast"],
+            "manaLandfall": profile.get("manaLandfall", []),
             "manaActiveTurn": turn + (profile["manaSourceDelay"] or 0),
             "combatReadyTurn": turn + (1 if profile["combat"] > 0 else 99),
             "impact": profile["impact"],
@@ -7205,10 +8211,13 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
     in its cost, decision C: a free cast pays X = 0), for a reserved tutor or
     recursion card whose front face is not a permanent, for a card the
     goldfish plays as its land face (it does not cast the spell face) and for
-    a Chrome Mox with no card in hand to imprint (can_imprint_from_hand), and
-    for a mana Aura with no land of its type out (aura_land_out) —
-    those are bottomed instead; a cascaded Mox imprints as a paid one does
-    (imprint_on_entry).
+    a Chrome Mox with no card in hand to imprint (can_imprint_from_hand), for
+    a mana Aura with no land of its type out (aura_land_out), for a spell the
+    goldfish never casts because it nets no land (``landSwap``) and for one
+    whose additional cost gives up a land with none to give up
+    (land_cost_payable) — those are bottomed instead; a cascaded Mox imprints
+    as a paid one does (imprint_on_entry), and a cascaded Harrow gives up its
+    land (pay_land_cost).
     With ``fromHandOnly`` (Zhulodok-style grants) free-casts never re-trigger;
     without it, qualifying free-casts recurse, bounded because every hit costs
     strictly less than its parent.
@@ -7229,12 +8238,16 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
         imprints = context is not None and hit_profile["imprint"] and not hit_profile["isLand"]
         hand_only = context["handOnlyPieces"] if context is not None else frozenset()
         if (hit_profile["isInteraction"] or hit in hand_only or hit_profile["isLand"]
+                or hit_profile.get("landSwap")
                 or (hit in reserved_pieces and not is_front_permanent(hit_profile))
                 or (imprints and not can_imprint_from_hand(hit, hit_profile, hand, profiles, context,
                                                            commander_in_play))
-                or not aura_land_out(hit_profile, permanents, profiles)):
+                or not aura_land_out(hit_profile, permanents, profiles)
+                or not land_cost_payable(hit_profile, turn, permanents)):
             library.insert(0, hit)
             continue
+        # A free cast still pays an additional cost (Harrow's land).
+        pay_land_cost(hit_profile, turn, pool, hand, permanents, battlefield_lands, profiles)
         resolve_cast_effects(hit, hit_profile, turn, pool, library, hand, permanents,
                              battlefield_lands, profiles, commander_colors)
         if imprints:
@@ -7481,25 +8494,47 @@ def rearm_once_sources(permanents: list[dict], pool: "GoldfishManaPool", battlef
     return pool
 
 
+def least_mana_first(record: dict) -> tuple:
+    """The order lands are given up in (give_up_lands): the least mana a
+    turn first, then the fewest colours, then by name."""
+    return (len(record["manaAtoms"]) + len(record.get("manaBoard", ())),
+            len(frozenset().union(*record["manaAtoms"])) if record["manaAtoms"] else 0, record["name"])
+
+
+def lands_to_give_up(cost: dict, turn: int, permanents: list[dict]) -> list[dict]:
+    """The lands of ours a cost that gives up lands may take, in the order
+    they are given up (least_mana_first): the one selection that says
+    whether the cost can be paid (choose_land_to_play, land_cost_payable,
+    the land-sacrifice engine's commander ability) and pays it
+    (give_up_lands). "Sacrifice a land" or "two lands" (Lotus Field's and
+    Glacial Chasm's entering triggers, Harrow's additional cost, Hearthhull's
+    ability) and Simic Growth Chamber's "return a land you control" take
+    any land of ours, tapped or not, the turn it entered included; lands
+    sacrificed "instead" of entering (``now``: Scorched Ruins' "two untapped
+    lands") only lands whose mana is on this turn."""
+    return sorted((p for p in permanents
+                   if p["kind"] == "land" and (not cost["now"] or p["manaActiveTurn"] <= turn)),
+                  key=least_mana_first)
+
+
 def give_up_lands(cost: dict, turn: int, hand: list[str], permanents: list[dict],
                   battlefield_lands: list[dict], profiles: dict) -> list:
-    """Give up the lands a land takes as it enters (``landEntryCost``, M6):
-    the least mana first. They leave at once, so every condition the land
+    """Give up the lands a land takes as it enters (``landEntryCost``, M6),
+    or a spell's or an ability's cost takes: the first ``count`` of
+    lands_to_give_up. They leave at once, so every condition the land
     reads as it enters, and every later one, counts fewer lands. Lands
     sacrificed "instead" of entering (Scorched Ruins) go untapped; lands an
     entering trigger takes (Lotus Field, Simic Growth Chamber) are tapped in
-    response first, and that mana is returned for this turn's pool. A land
-    returned to the hand (Growth Chamber) can be played again."""
-    lands = [p for p in permanents if p["kind"] == "land" and p["manaActiveTurn"] <= turn]
-    chosen = sorted(lands, key=lambda p: (
-        len(p["manaAtoms"]) + len(p.get("manaBoard", ())),
-        len(frozenset().union(*p["manaAtoms"])) if p["manaAtoms"] else 0, p["name"]))[:cost["count"]]
+    response first, and that mana is returned for this turn's pool: only a
+    land whose mana is on this turn and not yet used has mana to return. A
+    land returned to the hand (Growth Chamber) can be played again."""
+    chosen = lands_to_give_up(cost, turn, permanents)[:cost["count"]]
     gone = {id(p) for p in chosen}
     floating = [] if cost["now"] else [
         atom for atom in board_mana(permanents, turn, profiles)
         if id(atom.source) in gone and not atom.once]
     for record in chosen:
-        leave_battlefield(record, permanents, battlefield_lands)
+        leave_battlefield(record, permanents, battlefield_lands, sacrificed=not cost["toHand"])
         if cost["toHand"]:
             hand.append(record["name"])
     return floating
@@ -7674,13 +8709,18 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     ping_state = new_ping_state() if ping_engine is not None else None
     # SPELL_COST_REDUCERS: None for a deck with no entry (printed costs).
     cost_reducers = context.get("spellCostReducers")
+    # LAND_SACRIFICE_ENGINE: None for a deck with no entry. With one, the
+    # lands are kept in a LandLedger (rule 4: the land graveyard and the
+    # drain).
+    land_engine = context.get("landEngine")
     # DEC-472 activated-draw bookkeeping: activations so far per engine name.
     # The cast-turn activation is credited by immediateDraw, so it seeds at 1.
     draw_engine_activations: dict[str, int] = {}
     library, hand = commander_mulligan_goldfish(decklist, profiles, commander_colors, context["mulliganKeep"],
                                                 context["handOnlyPieces"])
     permanents = []
-    battlefield_lands = []
+    battlefield_lands = ([] if land_engine is None
+                         else LandLedger(land_engine, library, permanents, profiles, commander_name))
     commander_in_play = False
     commander_play_turn = None
     cumulative_damage = 0.0
@@ -8003,6 +9043,147 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         refresh()
         return True
 
+    def play_land(land_name: str, floating: list | None) -> None:
+        """Play ``land_name`` from the hand as a land drop. ``floating`` is
+        the list the turn's pool is built from, for the turn's first drop
+        (the pool does not exist yet); None for a land drop once the pool
+        exists (LAND_SACRIFICE_ENGINE parts 3 and 4), whose mana then joins
+        that pool as it does for a land a spell puts onto the battlefield:
+        the mana of lands given up as give_up_into_pool adds it, landfall
+        mana as fetch_lands adds it, the land's own on the next refresh."""
+        nonlocal tough_eggs_on_board
+        hand.remove(land_name)
+        if profiles[land_name]["landEntryCost"]:
+            # Mana of lands given up that was tapped first (a Lotus Field
+            # or Growth Chamber trigger) joins this turn's pool only.
+            if floating is None:
+                give_up_into_pool(profiles[land_name]["landEntryCost"], turn, pool, hand, permanents,
+                                  battlefield_lands, profiles)
+            else:
+                floating += give_up_lands(profiles[land_name]["landEntryCost"], turn, hand,
+                                          permanents, battlefield_lands, profiles)
+        # Each land that enters adds the landfall mana out (Lotus Cobra)
+        # to this turn's pool: a cracked fetch land enters, then the land
+        # it finds.
+        landfall = [] if floating is None else floating
+        if profiles[land_name]["landCrack"]:
+            land_record = crack_fetch_land(land_name, turn, library, hand, permanents,
+                                           battlefield_lands, profiles, commander_colors, landfall)
+        else:
+            land_record = put_land_onto_battlefield(
+                land_name, turn,
+                land_enters_tapped(profiles[land_name]["landEntry"], battlefield_lands,
+                                   permanents, profiles, hand),
+                permanents, battlefield_lands, profiles, commander_colors)
+            landfall += landfall_mana(permanents)
+        if floating is None:
+            pool.add(landfall)
+            refresh()
+        if profiles[land_name]["imprint"]:
+            imprint_from_hand(land_record, profiles[land_name], hand, profiles, context,
+                              commander_in_play)
+        # TOKEN_MAKER_ENGINE landfall makers: one token per natural land
+        # drop (one creation event each); lands a fetch land or a ramp
+        # spell puts onto the battlefield are a floor.
+        if token_makers is not None:
+            for maker in sorted(token_makers["landfallMakers"]):
+                if any(permanent["name"] == maker for permanent in permanents):
+                    make_tokens(1, 0)
+        # DEC-938 — landfall Egg makers (Nesting Dragon) mint one Egg per
+        # land drop, from the turn after the maker landed. Only the natural
+        # land drop counts; lands fetched by ramp spells are a floor. These
+        # Eggs are 0/2, so they go to the Skullclamp-proof counter.
+        if hatch_engine is not None:
+            for maker, entry_turn in landfall_entry.items():
+                if turn > entry_turn and any(
+                        permanent["name"] == maker for permanent in permanents):
+                    tough_eggs_on_board += hatch_egg_multiplier(
+                        hatch_engine, permanents)
+
+    def land_engine_check() -> None:
+        """LAND_SACRIFICE_ENGINE rule 5 on the board and the unspent pool
+        now: once a line is ready, comboLethal stays true for the game."""
+        nonlocal combo_ready_ever
+        if not combo_ready_ever and land_engine_ready(land_engine, pool, hand, permanents, battlefield_lands,
+                                                      library, profiles, commander_name):
+            combo_ready_ever = True
+
+    def land_engine_step() -> None:
+        """LAND_SACRIFICE_ENGINE rule 1, step 2, with readiness checked first
+        and after each action, in this order, repeated until none applies:
+        station (rule 2); a station body while the commander is under
+        stationTarget (rule 3), paid from the pool, tapped for station at
+        once and leaving the model later (land_engine_leave); a land drop
+        the turn has left (part 3: one a turn and one more for each landDrops
+        count on the battlefield, a permanent cast this turn counting from
+        then; the land is choose_land_to_play's on the board as it is, played
+        as the turn's first drop is, play_land)."""
+        nonlocal land_drops_used
+        land_engine_check()
+        while True:
+            if land_engine_station(land_engine, permanents, profiles, commander_name):
+                refresh()
+                land_engine_check()
+            hull = next((p for p in permanents if p["name"] == commander_name), None)
+            if hull is not None and hull.get("chargeCounters", 0) < land_engine["stationTarget"]:
+                body = land_engine_body(land_engine, hand, hull.get("chargeCounters", 0), pool)
+                if body is not None and spend(land_engine["bodies"][body]["cost"]):
+                    hand.remove(body)
+                    resolve_cast_effects(body, profiles[body], turn, pool, library, hand, permanents,
+                                         battlefield_lands, profiles, commander_colors)
+                    record = next(p for p in reversed(permanents) if p["name"] == body)
+                    record["tapped"] = True
+                    record["landEngineLeaves"] = land_engine["bodies"][body]["leaves"]
+                    hull["chargeCounters"] = hull.get("chargeCounters", 0) + land_engine["bodies"][body]["power"]
+                    refresh()
+                    land_engine_check()
+                    continue
+            if land_drops_used < land_engine_drops(land_engine, permanents):
+                land_name = choose_land_to_play(hand, profiles, battlefield_lands, permanents,
+                                                commander_colors, turn, library, context["handOnlyPieces"])
+                if land_name:
+                    land_drops_used += 1
+                    play_land(land_name, None)
+                    land_engine_check()
+                    continue
+            if hull is not None and land_engine_ability(hull):
+                land_engine_check()
+                continue
+            return
+
+    def land_engine_ability(hull: dict) -> bool:
+        """LAND_SACRIFICE_ENGINE part 4, the commander's ability ("2+ | {1},
+        {T}, Sacrifice a land: Draw two cards. You may play an additional
+        land this turn."): once a turn, with commanderAbility's counters or
+        more, when the pool pays its cost, no land drop is left, and the
+        hand holds a land choose_land_to_play would play on the board as it
+        will be without the land sacrificed. The cost is paid; the first land
+        of lands_to_give_up (the least mana first; tapped or not, the turn it
+        entered included) is sacrificed, its unused mana floating
+        (give_up_into_pool); the cards are drawn; that land is played with
+        the extra drop (play_land). Returns whether it was used."""
+        ability = land_engine["commanderAbility"]
+        cost = {"count": 1, "now": False, "toHand": False}
+        lands = lands_to_give_up(cost, turn, permanents)
+        if (hull.get("chargeCounters", 0) < ability["counters"] or hull.get("landEngineAbilityTurn") == turn
+                or land_drops_used < land_engine_drops(land_engine, permanents) or not lands
+                or not pool.can_cast(land_engine["abilityCost"])):
+            return False
+        gone = lands[0]
+        lands_after = list(battlefield_lands)
+        lands_after.pop(next(i for i, land in enumerate(lands_after) if land["name"] == gone["name"]))
+        land_name = choose_land_to_play(hand, profiles, lands_after, [p for p in permanents if p is not gone],
+                                        commander_colors, turn, library, context["handOnlyPieces"])
+        if land_name is None or not spend(land_engine["abilityCost"]):
+            return False
+        hull["landEngineAbilityTurn"] = turn
+        give_up_into_pool(cost, turn, pool, hand, permanents, battlefield_lands, profiles)
+        for _ in range(ability["draws"]):
+            if library:
+                hand.append(library.pop())
+        play_land(land_name, None)
+        return True
+
     def x_payment(profile: dict, keep) -> tuple | None:
         """(X, the payment, the tap way) for an X spell: the largest X >=
         X_SPELL_MIN_X the pool pays while keeping the DEC-944 holds, the
@@ -8229,6 +9410,11 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     if library:
                         hand.append(library.pop())
 
+        # LAND_SACRIFICE_ENGINE rule 3: Phyrexian Soulgorger leaves at our
+        # upkeep, its cumulative upkeep unpaid.
+        if land_engine is not None:
+            land_engine_leave("upkeep", permanents, battlefield_lands)
+
         # Draw step: after the upkeep tempt, before the main-phase activations.
         # Turn 1 draws too: the goldfish models a four-player free-for-all
         # Commander game, in which no player skips the draw step of their
@@ -8264,45 +9450,19 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 # Its mana and the extras the triggers out add for it.
                 floating_mana += [atom for atom in board_mana(permanents, turn, profiles)
                                   if atom.source is permanent]
+                # LAND_SACRIFICE_ENGINE part 2: what the chapter finds.
+                if land_engine is not None:
+                    land_engine_saga(land_engine, permanent["name"], turn, library, hand, permanents,
+                                     battlefield_lands, profiles, commander_colors)
                 leave_battlefield(permanent, permanents, battlefield_lands)
+        # The turn's land drops played so far (LAND_SACRIFICE_ENGINE part 3
+        # plays more than one).
+        land_drops_used = 0
         land_name = choose_land_to_play(hand, profiles, battlefield_lands, permanents,
-                                        commander_colors, library, context["handOnlyPieces"])
+                                        commander_colors, turn, library, context["handOnlyPieces"])
         if land_name:
-            hand.remove(land_name)
-            if profiles[land_name]["landEntryCost"]:
-                # Mana of lands given up that was tapped first (a Lotus Field
-                # or Growth Chamber trigger) joins this turn's pool only.
-                floating_mana += give_up_lands(profiles[land_name]["landEntryCost"], turn, hand,
-                                               permanents, battlefield_lands, profiles)
-            if profiles[land_name]["landCrack"]:
-                land_record = crack_fetch_land(land_name, turn, library, hand, permanents,
-                                               battlefield_lands, profiles, commander_colors)
-            else:
-                land_record = put_land_onto_battlefield(
-                    land_name, turn,
-                    land_enters_tapped(profiles[land_name]["landEntry"], battlefield_lands,
-                                       permanents, profiles, hand),
-                    permanents, battlefield_lands, profiles, commander_colors)
-            if profiles[land_name]["imprint"]:
-                imprint_from_hand(land_record, profiles[land_name], hand, profiles, context,
-                                  commander_in_play)
-            # TOKEN_MAKER_ENGINE landfall makers: one token per natural land
-            # drop (one creation event each); lands a fetch land or a ramp
-            # spell puts onto the battlefield are a floor.
-            if token_makers is not None:
-                for maker in sorted(token_makers["landfallMakers"]):
-                    if any(permanent["name"] == maker for permanent in permanents):
-                        make_tokens(1, 0)
-            # DEC-938 — landfall Egg makers (Nesting Dragon) mint one Egg per
-            # land drop, from the turn after the maker landed. Only the natural
-            # land drop counts; lands fetched by ramp spells are a floor. These
-            # Eggs are 0/2, so they go to the Skullclamp-proof counter.
-            if hatch_engine is not None:
-                for maker, entry_turn in landfall_entry.items():
-                    if turn > entry_turn and any(
-                            permanent["name"] == maker for permanent in permanents):
-                        tough_eggs_on_board += hatch_egg_multiplier(
-                            hatch_engine, permanents)
+            land_drops_used = 1
+            play_land(land_name, floating_mana)
 
         # DEC-937 — one pool per turn. It is built once, after the land drop,
         # and carried through every cast: each payment (spend, spend_mana)
@@ -8318,6 +9478,11 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
 
         while True:
             refresh()
+            # LAND_SACRIFICE_ENGINE rule 1: after the land drop, and after
+            # each ordinary cast, the engine's own actions, with readiness
+            # checked before the next cast.
+            if land_engine is not None:
+                land_engine_step()
             # COMMANDER_PING_ENGINE rule B: an Equipment that doubles the
             # commander's trigger is attached once, the first time both are
             # out and the pool pays its equip keeping the holds.
@@ -8342,6 +9507,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 # A mana Aura on a land type (Utopia Sprawl) is not cast while
                 # no land of that type is out: it would enchant nothing.
                 if not aura_land_out(profile, permanents, profiles):
+                    continue
+                # A spell whose additional cost gives up a land (Harrow) is
+                # not cast with no land of ours to give up.
+                if not land_cost_payable(profile, turn, permanents):
                     continue
                 # COMMANDER_PING_ENGINE: a copy of the commander, an Aura
                 # counted attached to it and a finisher that needs it wait
@@ -8474,6 +9643,9 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 spend(tapped[2], paid=paid)
             if chosen in hand:
                 hand.remove(chosen)
+            # An additional cost that gives up a land (Harrow) is paid with
+            # the mana, before the cast triggers.
+            pay_land_cost(profiles[chosen], turn, pool, hand, permanents, battlefield_lands, profiles)
             # SPELL_COST_REDUCERS steps 2 and 3: the turn's marks, Zimone's
             # counters and the permanents convoke or improvise tapped change
             # only now, once the spell is paid for.
@@ -8525,6 +9697,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             resolve_cast_effects(chosen, chosen_profile, turn, pool, library, hand,
                                  permanents, battlefield_lands, profiles,
                                  commander_colors)
+            # LAND_SACRIFICE_ENGINE rule 4: a card that mills as it enters
+            # (Aftermath Analyst).
+            if land_engine is not None:
+                battlefield_lands.cast_entered(chosen)
             imprint_on_entry(chosen, chosen_profile, turn, pool, hand, permanents, profiles, context,
                              commander_in_play)
             # LIFE_GAIN_ENGINE: the gains of a permanent entering come after
@@ -9079,6 +10255,9 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         lasting_left = rearm_once_sources(permanents, pool.lasting(), battlefield_lands, profiles)
         available_mana = activate_land_fetches(turn, lasting_left, library, hand, permanents, battlefield_lands,
                                                profiles, commander_colors).added
+        # LAND_SACRIFICE_ENGINE rule 3: a warp body is exiled at the end step.
+        if land_engine is not None:
+            land_engine_leave("end", permanents, battlefield_lands)
         # `metrics_from_board` re-sums one unmodified combat from the board, so
         # hand it the difference the extra phases, the multipliers and the
         # creatures that did not attack made — exactly 0.0 for a deck with no
@@ -9263,7 +10442,12 @@ GOLDFISH_MANA_METHODOLOGY = (
     "tapped creature does not attack, and one that attacked pays for nothing afterwards with mana its"
     " own {T} makes. An extra combat follows an effect that untaps the creatures, so creatures tapped"
     " for mana attack in it too; the mana they would make after that untap is not credited. \"Whenever"
-    " you cast a spell, add\" (Birgi) adds as each spell is cast and taps nothing; \"add an additional\""
+    " you cast a spell, add\" (Birgi) adds as each spell is cast and taps nothing; \"Whenever a land "
+    "you control enters, add one mana of any color\" (Lotus Cobra, Nissa, Resurgent Animist, whose "
+    "second sentence is not credited) adds one mana of the commander's colours for each land of ours "
+    "that enters while it is out, in the main phase the land enters in, and taps nothing: the land "
+    "drop, a fetch land and then the land it finds (two entries), and each land a spell, an entering "
+    "trigger or a land-fetching permanent puts onto the battlefield; \"add an additional\""
     " triggers (Crypt Ghast, Badgermole Cub, Forsaken Monument) add one per permanent tapped that "
     "fires them, also for mana that comes online during the turn (a source entering, a Saga's last "
     "chapter); Forsaken Monument's extra belongs to the colourless choice of an activation: a "
@@ -9278,11 +10462,17 @@ GOLDFISH_MANA_METHODOLOGY = (
     "the fourth land drop, DEC-688 / DEC-929); a fetch land is cracked as it is played for the best "
     "legal land left in the library, which enters with its own types, colours and entry rule (tapped "
     "when the search says so, untapped by the search's own condition), and the fetch land leaves; "
-    "with nothing to find it stays and makes no mana of its own. A land that sacrifices or returns "
-    "lands as it enters waits for them, and they leave at once (the fewest mana first), so later land"
+    "with nothing to find it stays and makes no mana of its own. A land whose own entering trigger "
+    "sacrifices it for one land of the library (Riveteers Overlook) is cracked as it is played in the "
+    "same way, but leaves even with nothing to find. A land that sacrifices or returns "
+    "lands as it enters waits for them, and they leave at once (the fewest mana first; any land of ours, "
+    "tapped or not, the turn it entered included, but Scorched Ruins, which sacrifices two untapped lands "
+    "instead of entering, only lands whose mana is on that turn), so later land"
     " counts fall: sacrificed instead of entering (Scorched Ruins) they are lost untapped, taken by "
     "its entering trigger (Lotus Field, Simic Growth Chamber) they are tapped first and that mana, "
-    "floating, is spent first that turn, and a returned land goes back to the hand. A Saga makes its "
+    "floating, is spent first that turn, and a returned land goes back to the hand. A land with no "
+    "mana whose entering trigger sacrifices a land and which stops our creatures attacking (Glacial "
+    "Chasm) is never played, and the mulligan does not count it as a land. A Saga makes its "
     "mana for as many turns as it has chapters, is tapped as its last chapter resolves (that mana "
     "floats) and leaves. Imprint (owner-approved): Ugin's Labyrinth exiles a colourless card of mana "
     "value 7 or more from the hand and makes {C}{C}, else {C}; Chrome Mox exiles a coloured "
@@ -9302,7 +10492,15 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
     "card with a spell front and a land back (played as its land, or kept in the hand as a line "
     "piece); a transforming card with a land back (Growing Rites of Itlimoc, an enchantment on its "
     "front) can be exiled. Land-ramp spells move the lands their text says, each destination "
-    "as written (an untapped land's mana joins the turn); a search looks at a card as it is in the "
+    "as written (an untapped land's mana joins the turn); one whose additional cost sacrifices a land "
+    "(Harrow) is cast only with a land of ours to give up (tapped or not, the turn it entered included), "
+    "and gives up the one that makes the least mana, tapped for mana first (the unused mana of a land "
+    "whose mana is on that turn floats); a spell that puts no more lands "
+    "onto the battlefield than it gives up (Scapeshift, Crop Rotation) is never cast; \"a basic land "
+    "card or Planet card\" (Genesis Device) is read as a basic land card (no deck that holds it has a Planet "
+    "card), and a "
+    "permanent's {T} abilities beside its entering search are not read (Genesis Device's); a search "
+    "looks at a card as it is in the "
     "library, its front face (a modal DFC whose front is a spell is not a land card there); a land a "
     "search puts onto the battlefield gives up the lands its entry takes, as one that is played does "
     "(Simic Growth Chamber), and a search chooses its land as a land drop does (a land creature is "
@@ -9312,21 +10510,24 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
     "sources for the cast order, the mulligan and the holds: a permanent with mana every turn, a "
     "land-ramp spell, a land-fetching permanent, an imprint permanent. availableMana is the mana the "
     "pilot could have spent that turn: the turn's pool plus every mana added during the turn (cast "
-    "triggers, sources and lands that came online untapped, the end of the turn's land fetches "
+    "triggers, landfall triggers, sources and lands that came online untapped, the end of the turn's land fetches "
     "included, mana of lands given up or of a Saga leaving after it was tapped). The other per-turn "
     "counts (lands, ramp, threats, pressure) are read after the end-of-turn actions. Not read (the "
     "export stops): a nonland card with no mana cost (suspend), a card that gives up a land as it "
-    "acts or enters (Harrow, Mox Diamond, Coral Atoll, Brokers Hideout), a land that sacrifices, "
-    "returns or exiles itself in a trigger (City of Traitors), a land search whose count or filter no"
-    " rule places (\"up to X\", \"four\", \"that many\", a snow land, a qualification after \"card\": \"with "
-    "different names\", \"that each have a basic land type\", \"or Planet card\"; a list of cards; a "
+    "acts or enters other than as read above (Mox Diamond, Coral Atoll, Roiling Regrowth), a land that "
+    "sacrifices, returns or exiles itself in a trigger other than as read above (City of Traitors), a "
+    "land search whose count or filter no rule places (\"up to X\", \"four\", \"that many\" other than "
+    "Scapeshift's, a snow land, a qualification after \"card\": \"with "
+    "different names\", \"that each have a basic land type\", \"or Planet card\" after anything but \"a "
+    "basic land card\"; a list of cards; a "
     "destination other than the battlefield, the hand, or the two split as written; a later "
     "\"instead\") or behind a cost that keeps the permanent (Thawing Glaciers), lasting mana beside an "
     "ability that sacrifices the permanent for more (Crystal Vein), exhaust abilities, a land whose "
     "type or copy is chosen as it enters, a fetch land with its own entry rule, a non-land permanent "
-    "that grants or sets land types (Prismatic Omen, Realmwright's chosen type, Blood Moon beside "
-    "other colours), a grant to every land of anything but \"{T}: Add\" one mana, and triggered mana "
-    "other than the named floors below. Convention: Exotic Orchard and Fellwar Stone make the "
+    "that grants or sets land types (Realmwright's chosen type, Blood Moon beside other colours) other "
+    "than the named floors below, a grant to every land of anything but \"{T}: Add\" one mana, and "
+    "triggered mana other than the landfall mana above and the named floors below. Convention: Exotic "
+    "Orchard and Fellwar Stone make the "
     "commander's colours (opponents' lands are not modelled). Named floors (not credited): Treasure "
     "and other mana tokens"
 )
@@ -9344,7 +10545,9 @@ GOLDFISH_MANA_METHODOLOGY_END = (
     "it and exiles no land to it, so it adds no mana); Emrakul, the Exigent Doom's untap and hand "
     "ability; Growing Rites of Itlimoc's transformation (cast as its front); Urza's Saga's chapter "
     "III search; \"Nonbasic lands are\" a type in a deck of that type's one colour (Harbinger of the "
-    "Seas' Islands in a mono-blue deck), not applied to the goldfish's own lands; an Aura that makes "
+    "Seas' Islands in a mono-blue deck), not applied to the goldfish's own lands; \"Lands you control "
+    "are every basic land type in addition to their other types\" (Prismatic Omen, Dryad of the "
+    "Ilysian Grove), not applied to the goldfish's own lands; an Aura that makes "
     "another permanent a colourless land (Imprisoned in the Moon). Dryad Arbor is a land and never "
     "attacks. Restricted mana (\"Spend this mana only ...\") counts in full, an over-credit."
 )
@@ -9354,7 +10557,7 @@ GOLDFISH_MANA_METHODOLOGY_END = (
 # its growth not credited).
 MANA_FLOOR_VERDICTS = MANA_FLOORS + ("trigger floor", "needs another resource", "minus loyalty",
                                      "grant floor", "printed power", "land types set, not applied",
-                                     "counter floor")
+                                     "counter floor", "land types granted, not applied")
 
 
 def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
@@ -9370,11 +10573,20 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
         return ", ".join(name for name in names if test(profiles[name]))
 
     classes = [
-        ("fetch lands, cracked as they are played", having(lambda p: p["landCrack"])),
+        ("fetch lands, cracked as they are played",
+         having(lambda p: p["landCrack"] and not p["landCrack"].get("onEntry"))),
+        ("lands sacrificed by their own entering trigger for a land of the library, even with none left",
+         having(lambda p: p["landCrack"] and p["landCrack"].get("onEntry"))),
+        ("lands never played", having(lambda p: p.get("neverPlayed"))),
+        ("mana as each land of ours enters", having(lambda p: p.get("manaLandfall"))),
+        ("land-ramp spells that sacrifice a land as they are cast",
+         having(lambda p: (p["landRamp"] or {}).get("givesUp"))),
+        ("spells that put no more lands onto the battlefield than they give up, never cast",
+         having(lambda p: p.get("landSwap"))),
         ("one-shot mana", having(lambda p: p["manaOnce"])),
         ("untapped with mana left", having(lambda p: p["onceRearm"])),
         ("imprint", having(lambda p: p["imprint"])),
-        ("lands that take lands as they enter", having(lambda p: p["landEntryCost"])),
+        ("lands that take lands as they enter", having(lambda p: p["landEntryCost"] and not p.get("neverPlayed"))),
         ("land-fetching permanents", having(lambda p: p["landFetch"])),
         ("mana read on the battlefield", having(lambda p: p["manaBoard"])),
         ("all of one activation's mana one colour", having(lambda p: p["manaOneColour"])),
@@ -9416,13 +10628,22 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
     parts = [f"{label}: {cards}" for label, cards in classes if cards]
     if floors:
         parts.append("abilities not credited: " + ", ".join(floors))
+    end = GOLDFISH_MANA_METHODOLOGY_END
+    if (context.get("spellCostReducers") or {}).get("reducers"):
+        end = end.replace("; cost reducers and commander cost reductions;",
+                          "; cost reducers and commander cost reductions, except the spell cost reductions below;", 1)
+    # LAND_SACRIFICE_ENGINE part 2 reads the chapter in its deck.
+    rest = GOLDFISH_MANA_METHODOLOGY_REST
+    if "Urza's Saga" in (context.get("landEngine") or {}).get("sagaFinds", {}):
+        end = end.replace("Urza's Saga's chapter III search;",
+                          "Urza's Saga's chapter III search, except in this deck's land-sacrifice engine (below);", 1)
+    if (context.get("landEngine") or {}).get("massSacrifices", {}).get("Genesis Device") is not None:
+        rest = rest.replace("are not read (Genesis Device's);",
+                            "are not read (Genesis Device's, except in this deck's land-sacrifice engine, below);", 1)
     return (GOLDFISH_MANA_METHODOLOGY + ("deploy-engine Equipment, " if context.get("deployEngine") else "")
-            + GOLDFISH_MANA_METHODOLOGY_REST
+            + rest
             + (" (the life-gain engine's Lotus is credited, below)" if life_gain else "")
-            + (GOLDFISH_MANA_METHODOLOGY_END if not (context.get("spellCostReducers") or {}).get("reducers")
-               else GOLDFISH_MANA_METHODOLOGY_END.replace(
-                   "; cost reducers and commander cost reductions;",
-                   "; cost reducers and commander cost reductions, except the spell cost reductions below;", 1))
+            + end
             + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
 
 
@@ -9698,6 +10919,117 @@ def spell_cost_reducer_methodology(config: dict | None, early=(), token_power: i
     return text
 
 
+def land_engine_methodology(config: dict, commander_name: str) -> str:
+    """The LAND_SACRIFICE_ENGINE paragraph of the goldfish methodology: rules
+    1 to 6 and the optional parts in plain words from the deck's entry, then
+    what it credits, does not credit and does not model, as the table lists
+    them."""
+    target = config["stationTarget"]
+    per_land = config["drainPerLand"]
+    ability = config["commanderAbility"]
+
+    def costs(entries: dict) -> str:
+        return "; ".join(f"{name} {cost}" for name, cost in sorted(entries.items()) if cost is not None)
+
+    bodies = "; ".join(f"{name} ({'warp ' + entry['warp'] if 'warp' in entry else 'its mana cost'})"
+                       for name, entry in sorted(config["stationBodies"].items()))
+    drops = "; ".join(f"{count} more while {name} is on the battlefield"
+                      for name, count in sorted(config["landDrops"].items()))
+    sagas = "".join(f" {saga}'s last chapter puts onto the battlefield the first of {card_list_text(cards)} the "
+                    "library holds, as the chapter resolves and before the Saga is sacrificed."
+                    for saga, cards in sorted(config["sagaFinds"].items()))
+    tutors = "; ".join(
+        f"{name} ({'onto the battlefield' if entry['to'] == 'battlefield' else 'into the hand'}: "
+        + ("any piece" if entry["finds"] == "any" else card_list_text(entry["finds"]))
+        + (", with a creature of ours on the battlefield sacrificed that is neither "
+           f"{commander_name} nor a piece of the line" if entry.get("sacrificesCreature") else "") + ")"
+        for name, entry in sorted(config["tutors"].items()))
+    tutor_text = (
+        f" A tutor in the hand supplies one piece of a line still in the library (a milled piece is not there), "
+        f"each tutor once, so two tutors can supply two pieces: {tutors}. It costs its mana cost, {{X}} paid at "
+        "the piece's mana value; a piece put onto the battlefield then costs its activation (a mass return "
+        "whose return is its entering counts there), one put into the hand its mana cost and its activation. "
+        "Costs are paid in the line's order: the outlet, the mass sacrifice and the tutors that find them "
+        "from the pool before any land is sacrificed; then the mass return (or the tutor that puts it onto "
+        "the battlefield), its activation after it. The tutors' other effects are not read: the check assumes "
+        "the card Gamble finds is not the one discarded at random (reads high), and Summoner's Pact's upkeep "
+        "cost is not paid (the line wins that turn)." if config["tutors"] else "")
+    return_spells = card_list_text(sorted(config["massReturns"]))
+    placing_tutors = card_list_text(sorted(name for name, entry in config["tutors"].items()
+                                           if entry["to"] == "battlefield"))
+    activations = costs(config["massReturns"])
+    mills = ([f"{name} mills {count} as it enters" for name, count in sorted(config["entryMills"].items())]
+             + [f"{name} mills {count} for each land of ours that enters"
+                for name, count in sorted(config["landfallMills"].items())])
+    credited = "; ".join(f"{name}: {ability}" for name, ability, _ in config["credited"])
+    not_credited = " ".join(f"Not credited ({reason}): " + "; ".join(ability for _, ability, _ in group) + "."
+                            for reason, group in config["notCredited"])
+    not_modelled = " ".join(f"Not modelled ({reason}): " + "; ".join(items) + "."
+                            for reason, items in config["notModelled"])
+    return (
+        " Land-sacrifice engine (owner-approved plan of 2026-12-09, rules 1 to 6 and optional parts 1 to 6): in "
+        "this deck Combo lethal "
+        f"is true from the first turn on which, at a check, {commander_name} is on the battlefield with "
+        f"{target} or more charge counters and a line is ready: its pieces in reach, their costs paid "
+        "together from the mana not yet spent (each once, colours respected), and its total reaching "
+        f"{GOLDFISH_LETHAL_DAMAGE_PROXY} minus the drain. L is our lands on the battlefield, tapped or not; g "
+        "our land cards in the graveyard; F the land cards in the library, at most L. Line A, a free outlet "
+        f"and a mass return: {2 * per_land}L + {per_land}g. Line B, a mass sacrifice and a free outlet or the "
+        f"other mass sacrifice: {per_land}L + {per_land}F. Line A+B, an outlet, a mass sacrifice and a mass "
+        f"return, in that order: {2 * per_land}L + {2 * per_land}F + {per_land}g ({per_land} for each land the "
+        "line sacrifices). "
+        f"Outlets: {card_list_text(config['outlets'])}; mass returns: "
+        f"{card_list_text(sorted(config['massReturns']))}; mass sacrifices: "
+        f"{card_list_text(sorted(config['massSacrifices']))}. A piece on the battlefield costs its "
+        f"activation (an outlet nothing; {costs(dict(config['massReturns'], **config['massSacrifices']))}; "
+        "any other return or mass sacrifice on the battlefield does not count), and from the hand its mana "
+        "cost and "
+        f"that activation. {config['manaOutlet']} as the outlet: each land sacrificed to it before the line's "
+        "last spell gives one mana toward that spell, of a colour that land makes (a land that makes no mana "
+        "gives none). The line's last spell is the last spell cast in the line's order (an activation is not a "
+        f"spell): a mass return cast from the hand, also after a tutor put it there ({return_spells}); the "
+        f"tutor that puts the mass return onto the battlefield ({placing_tutors}), {{X}} at the return's mana "
+        "value; none when the mass return is already on the battlefield. The lands: in line A those on the "
+        "battlefield, in line A+B those the mass sacrifice fetched (land cards that make mana first, one that "
+        "makes {G} first). The pool pays the rest: the outlet, the mass sacrifice and the tutors that find "
+        f"them, a tutor that puts a card into the hand, and every activation ({activations}). The mana model "
+        "above does not credit that mana anywhere else."
+        f"{tutor_text} The check plays nothing: the cards a return in "
+        "the line would mill, the basic a Genesis Device cast in the line would fetch and the landfall mana of "
+        "the lands it returns are not counted. It runs in our main phase, "
+        "after the land drop, after each of the engine's actions and before each ordinary cast, on the "
+        "mana not yet spent; it holds no mana back and keeps nothing for a later turn, and once true it "
+        "stays true. The engine's actions, repeated until none applies, come after the land drop and after "
+        f"each ordinary cast: station, which taps our untapped creature cards with printed power 1 or more "
+        f"(a * power is 0), the highest first, then by name, until {target} counters (a creature that entered "
+        "this turn "
+        f"can be tapped; a tapped creature does not attack; {commander_name} never attacks); then, still "
+        f"under {target}, one station body the pool pays, tapped for station at once: the cheapest that "
+        f"reaches {target} (of two at one cost, the one with more power), else the one with the most power, "
+        "ties going by name; "
+        f"then, while a land drop is left (one a turn, and {drops}, from the moment it is there), the land "
+        "the land choice picks from the hand, played as the turn's land drop is (its landfall mana and mills "
+        f"included); then {commander_name}'s ability ({ability['cost']}, {{T}}, sacrifice a land: draw "
+        f"{ability['draws']} cards, and one more land drop), once a turn with {ability['counters']} or more "
+        f"counters, when the pool pays {ability['cost']}, no land drop is left and the hand holds a land the "
+        "land choice would play once the land is sacrificed: the land of ours that makes the least mana goes "
+        "(tapped or not; its unused mana floats), the cards are drawn and that land is played. "
+        f"The station bodies, never cast otherwise: {bodies}; a warp body leaves at the end step, "
+        f"one with cumulative upkeep at our next upkeep.{sagas} Each land of ours sacrificed (a fetch land "
+        "cracked, a land's own entering trigger, Lotus Field's, Harrow's cost, Urza's Saga after its last "
+        f"chapter, {commander_name}'s ability) joins g if it is a land card (its front face a land)"
+        + (f"; {'; '.join(mills)}: the cards leave the library and the land cards among them join g." if mills
+           else ".")
+        + " Each land sacrificed while "
+        f"{commander_name} has {target} or more counters adds {config['drainPerLand']} to the drain, which is "
+        "life loss, not damage: the lethal proxy does not count it. Never cast: "
+        f"{card_list_text(config['held'])}; a paid mulligan bottoms them first, as held interaction, except "
+        f"the kill cards{' and the tutors' if config['tutors'] else ''}, {card_list_text(config['mulliganKeep'])}, "
+        f"bottomed last of the spells as a combo line's pieces are. Credited: {credited}. {not_credited} "
+        f"{not_modelled}"
+    )
+
+
 def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) -> str:
     """The COMMANDER_PING_ENGINE paragraph of the goldfish methodology,
     rules A-G in plain words from the deck's config, and what it leaves
@@ -9858,6 +11190,9 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
     # opponent) has reached 40 by each turn.
     ping_engine = context.get("pingEngine")
     table_curve = {}
+    # LAND_SACRIFICE_ENGINE: the deck's comboLethal is its readiness (rule
+    # 5); the stock sentences that say otherwise are qualified for it alone.
+    land_engine = context.get("landEngine")
 
     for turn in range(1, NUM_TURNS + 1):
         commander_curve[str(turn)] = pct(stats["commander_cast"][turn], GOLDFISH_GAMES)
@@ -9978,6 +11313,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ("In this deck the commander ping engine also adds its noncombat damage to the "
                "cumulative total (below), so the lethal proxy is not combat-only. "
                if ping_engine is not None else "")
+            + ("In this deck Combo lethal is the land-sacrifice engine's readiness (below), not the check "
+               "this sentence describes; the deck has no kind:'combo' entry. " if land_engine is not None else "")
             + "Combo lethal = at least one winConditions[] entry tagged kind:'combo' has all pieces "
             "present (hand, battlefield, or supplied by a substitute) and the combined mana cost "
             "payable. A substitute is a tutor or recursion card in hand (decklist[] role tutor or "
@@ -10021,7 +11358,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "as one (Agadeem's Awakening, Victimize), a restriction read wider than the text "
             "(Elena, Turk Recruit's historic card). Not tracked: the graveyard (a piece a recursion "
             "card could return is assumed to be in it, an over-read) and a tutor's target in the "
-            "library. Not counted: life paid, cards exiled from the graveyard, a random discard, "
+            "library"
+            + (" (the land-sacrifice engine's tutors, below, find only a piece still in the library)"
+               if land_engine is not None and land_engine["tutors"] else "")
+            + ". Not counted: life paid, cards exiled from the graveyard, a random discard, "
             "equip (but a combo line's listed haste Equipment, winConditions[].readyHaste, pays its "
             "equip), improvise; a card that finds or returns several counts one, and a piece put onto "
             "the battlefield does not then supply another piece with its own ability. A split card "
@@ -10039,7 +11379,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "is a line piece kept in the hand (below; a Pathway, a land on both faces, enters as "
             "either), and a transforming card is cast as its front (verdant-tide's Growing Rites of "
             "Itlimoc). A paid mulligan bottoms from a seven with fewer than five lands it can play "
-            "the spells it does not keep first (a held card before the others, then the dearest), "
+            "the spells it does not keep first (a held card or a land the goldfish never plays before "
+            "the others, then the dearest), "
             "then the spells it keeps (the combo checks' cards"
             + (" and a deploy engine's configured Equipment" if deploy else "")
             + ", the dearest first, a held card among them too), then lands; from five or "
@@ -10080,7 +11421,9 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "casting from the hand; in a deck with neither, the reservation of tutor and recursion "
             "cards is lifted, and the other rules still apply (a held instant or sorcery stays "
             "held; a modal card with a spell front and a land back is still played as its land). "
-            "Those line pieces kept in the hand are also never played as a land, counted as a land "
+            + ("In this deck the land-sacrifice engine holds its own cards instead (below). "
+               if land_engine is not None else "")
+            + "Those line pieces kept in the hand are also never played as a land, counted as a land "
             "by the mulligan, " + ("deployed free " if deploy else "") + "or cast from a cascade. "
             "A reserved tutor or recursion card is "
             + ("neither cast from the hand nor deployed free" if deploy else "not cast from the hand")
@@ -10095,6 +11438,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "or in a slot flagged noPriority), the tutor and recursion cards whose tags can supply one "
             "of the deck's line pieces from the hand"
             + (", and a deploy engine's configured Equipment" if deploy else "")
+            + ((", and the land-sacrifice engine's kill cards" + (" and tutors" if land_engine["tutors"] else "")
+                + " (below)") if land_engine is not None else "")
             + ". Other limitations: "
             "lines that do not win with the pieces they list still count, no opponent interaction, "
             "no multi-turn assembly tracking, no stack-trigger ordering."
@@ -10592,6 +11937,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
         )
     if ping_engine is not None:
         section["methodology"] += ping_engine_methodology(ping_engine, context, decklist)
+    if land_engine is not None:
+        section["methodology"] += land_engine_methodology(land_engine, commander_name)
     swarm = context.get("tokenEngine") or context.get("tokenMakers")
     life_gain = context.get("lifeGainEngine")
     section["methodology"] += creature_entry_methodology(set(decklist) | {commander_name},
@@ -11541,6 +12888,19 @@ def export_chain_ignition(metadata: dict) -> dict:
     )
 
 
+def export_scorched_orbit(metadata: dict) -> dict:
+    """Export Scorched Orbit (Jund lands-matter — Hearthhull, the Worldseed) simulation."""
+    return _export_colored(
+        sim_module=sim_scorched_orbit,
+        deck_id="scorched-orbit",
+        deck_name="Scorched Orbit",
+        commander_name="Hearthhull, the Worldseed",
+        commander_cmc=4,
+        colors=["B", "R", "G"],
+        metadata=metadata,
+    )
+
+
 def export_hoard_and_bleed(metadata: dict) -> dict:
     """Export Hoard and Bleed (Rakdos Smaug Treasure-aristocrats) simulation."""
     return _export_colored(
@@ -11689,6 +13049,7 @@ DECKS = [
     ("anvil-chorus", "Anvil Chorus", export_anvil_chorus),
     ("perpetual-bloom", "Perpetual Bloom", export_perpetual_bloom),
     ("chain-ignition", "Chain Ignition", export_chain_ignition),
+    ("scorched-orbit", "Scorched Orbit", export_scorched_orbit),
 ]
 
 

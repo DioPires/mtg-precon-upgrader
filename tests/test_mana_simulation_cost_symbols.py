@@ -2,11 +2,11 @@
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
 one mana that either of its colours pays in gathering-shadow,
-broodfire-hatchery, eternal-harvest, creeping-corruption and perpetual-bloom;
-a Phyrexian symbol is paid with 2 life, so it adds no mana; any other symbol
-({C}, a colour outside the parser's colours, a two-colour hybrid symbol in
-the twelve modules other than those five, a generic hybrid, colourless
-hybrid, hybrid Phyrexian or snow symbol) stops the module. The mana
+broodfire-hatchery, eternal-harvest, creeping-corruption, perpetual-bloom and
+scorched-orbit; a Phyrexian symbol is paid with 2 life, so it adds no mana;
+any other symbol ({C}, a colour outside the parser's colours, a two-colour
+hybrid symbol in the twelve modules other than those six, a generic hybrid,
+colourless hybrid, hybrid Phyrexian or snow symbol) stops the module. The mana
 simulations do not import gate_tags_lib: each has its own parser.
 titan-convergence's module has no cost parser: it prices a spell by its mana
 value.
@@ -28,9 +28,11 @@ MODULE_COLOURS = {
     "verdant_tide": "G", "witherbloom_the_balancer": "BG", "zada_hedron_grinder": "R",
     "gathering_shadow": "UBR", "broodfire_hatchery": "WUBRG", "eternal_harvest": "BG",
     "creeping_corruption": "WUBG", "perpetual_bloom": "WUBRG", "chain_ignition": "UR",
+    "scorched_orbit": "BRG",
 }
 # The modules that price a two-colour hybrid symbol.
-HYBRID = {"gathering_shadow", "broodfire_hatchery", "eternal_harvest", "creeping_corruption", "perpetual_bloom"}
+HYBRID = {"gathering_shadow", "broodfire_hatchery", "eternal_harvest", "creeping_corruption", "perpetual_bloom",
+          "scorched_orbit"}
 NO_PARSER = "titan_convergence"
 
 
@@ -110,13 +112,18 @@ class FleetCostTests(unittest.TestCase):
     total each reads is the card's mana value less its Phyrexian symbols
     (paid with life), and its X flag says whether the front half holds {X}.
     An {X} counts 0 in both totals. A two-part cost is read by its
-    front half, whose mana value is the card's, but for eternal-agony's two
-    Rooms, whose mana value is both doors': their front doors are pinned
-    (FRONT_TOTAL)."""
+    front half, whose mana value is the card's, but for the Rooms
+    (eternal-agony's two, scorched-orbit's one), whose mana value is both
+    doors': their front doors are pinned (FRONT_TOTAL), each in its deck
+    (ROOMS)."""
 
     # Unholy Annex {2}{B} // Ritual Chamber {3}{B}{B} and Spiked Corridor
-    # {3}{R} // Torture Pit {3}{R} (data/card-metadata.json, mana value 8 each).
-    FRONT_TOTAL = {"Unholy Annex // Ritual Chamber": 3, "Spiked Corridor // Torture Pit": 4}
+    # {3}{R} // Torture Pit {3}{R} in eternal-agony, Walk-In Closet {2}{G} //
+    # Forgotten Cellar {3}{G}{G} in scorched-orbit (data/card-metadata.json,
+    # mana value 8 each).
+    ROOMS = {"eternal-agony": {"Unholy Annex // Ritual Chamber": 3, "Spiked Corridor // Torture Pit": 4},
+             "scorched-orbit": {"Walk-In Closet // Forgotten Cellar": 3}}
+    FRONT_TOTAL = {card: total for rooms in ROOMS.values() for card, total in rooms.items()}
 
     def decks(self):
         return sorted(path.name for path in (ROOT / "data" / "commanders").iterdir() if path.is_dir())
@@ -160,7 +167,10 @@ class FleetCostTests(unittest.TestCase):
 
     def test_every_deck_card_cost_is_read_by_its_deck_module(self):
         fleet = self.fleet_costs()
-        self.assertTrue(all(card in fleet["eternal-agony"] for card in self.FRONT_TOTAL))
+        # Each pinned Room is in the deck it is pinned for.
+        self.assertEqual({deck_id: sorted(card for card in rooms if card in fleet[deck_id])
+                          for deck_id, rooms in self.ROOMS.items()},
+                         {deck_id: sorted(rooms) for deck_id, rooms in self.ROOMS.items()})
         self.check_fleet(fleet)
 
     def test_the_ramp_spell_costs_a_module_holds_are_read(self):

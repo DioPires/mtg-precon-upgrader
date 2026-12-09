@@ -46,7 +46,7 @@ When auditing or adding a deck:
 | `artifacts-matter` | the-white-forge, genesis-protocol | Artifact density + flicker engines |
 | `ramp-big-mana` | titan-convergence, verdant-tide | Cheat oversized threats into play early |
 | `elf-tribal` | verdant-tide | Tribal anthems + mana dorks |
-| `lands-matter` | (latent) | Landfall + extra lands; sacrifice lands, land-to-graveyard triggers, recur lands from the graveyard |
+| `lands-matter` | scorched-orbit | Landfall + extra lands; sacrifice lands, land-to-graveyard triggers, recur lands from the graveyard |
 | `etb-flicker` | the-white-forge | Re-fire ETB triggers via flicker |
 
 Multiple tags per deck are expected — most decks lean on 2–3 archetypes.

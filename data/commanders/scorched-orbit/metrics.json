@@ -1,0 +1,253 @@
+{
+  "version": 2,
+  "methodology": "deck-metrics-v2",
+  "deck_id": "scorched-orbit",
+  "commander": "Hearthhull, the Worldseed",
+  "bracket": "4",
+  "bracket_effective": 4,
+  "color_identity": [
+    "B",
+    "G",
+    "R"
+  ],
+  "generated_at": "2026-12-09T18:21:41+00:00",
+  "scryfall_mirror_updated_at": "2026-12-09T10:02:04.263+00:00",
+  "weight_option": "A",
+  "weights": {
+    "manabase": 0.25,
+    "role": 0.25,
+    "curve": 0.15,
+    "interaction": 0.15,
+    "cohesion": 0.1,
+    "resilience": 0.1
+  },
+  "metrics": {
+    "manabase_health": {
+      "score": 97,
+      "components": {
+        "karsten": 40.0,
+        "untapped": 26.9,
+        "fetch": 15.0,
+        "land_count": 15.0
+      },
+      "inputs": {
+        "total_lands": 39.0,
+        "untapped_lands": 35.0,
+        "fetch_lands": 8.0,
+        "avg_nonland_cmc": 2.8,
+        "target_lands": 39.2,
+        "color_sources": {
+          "B": 21.0,
+          "R": 19.0,
+          "G": 25.0
+        },
+        "color_requirements": {
+          "B": {
+            "required": 13,
+            "actual": 21.0,
+            "ratio": 1.0
+          },
+          "R": {
+            "required": 14,
+            "actual": 19.0,
+            "ratio": 1.0
+          },
+          "G": {
+            "required": 18,
+            "actual": 25.0,
+            "ratio": 1.0
+          }
+        }
+      }
+    },
+    "role_coverage_health": {
+      "score": 86,
+      "by_role": {
+        "ramp": 120,
+        "card-draw": 40,
+        "removal-spot": 69,
+        "removal-board": 33,
+        "protection": 100,
+        "tutor": 120,
+        "wincon": 120
+      },
+      "details": {
+        "ramp": {
+          "actual": 18.5,
+          "target": 10,
+          "score": 120
+        },
+        "card-draw": {
+          "actual": 4.0,
+          "target": 10,
+          "score": 40
+        },
+        "removal-spot": {
+          "actual": 5.5,
+          "target": 8,
+          "score": 69
+        },
+        "removal-board": {
+          "actual": 1.0,
+          "target": 3,
+          "score": 33
+        },
+        "protection": {
+          "actual": 4.0,
+          "target": 4,
+          "score": 100
+        },
+        "tutor": {
+          "actual": 8.0,
+          "target": 4,
+          "score": 120
+        },
+        "wincon": {
+          "actual": 3.0,
+          "target": 1,
+          "score": 120
+        }
+      }
+    },
+    "curve_health": {
+      "score": 90,
+      "actual_avg_cmc": 2.8,
+      "target_avg_cmc": 3.2,
+      "matched_archetype_targets": [],
+      "high_curve_count": 4.0,
+      "topcurve_penalty": 0.0,
+      "cmc_distribution": {
+        "0": 2.0,
+        "1": 13.0,
+        "2": 12.0,
+        "3": 18.0,
+        "4": 7.0,
+        "5": 4.0,
+        "6": 2.0,
+        "7": 2.0
+      }
+    },
+    "interaction_density": {
+      "score": 82,
+      "weighted": 11.5,
+      "target": 14,
+      "components": {
+        "removal_spot": 5.5,
+        "removal_board": 1.0,
+        "counterspell": 0.0,
+        "protection": 4.0,
+        "commander_bonus": 0.0
+      }
+    },
+    "gameplan_cohesion": {
+      "score": 48,
+      "in_set_pct": 0.58,
+      "archetype_extensions": [
+        "ramp",
+        "tutor"
+      ],
+      "combo_wincons": 5,
+      "has_wincon": true,
+      "tutor_count": 8.0,
+      "penalty": 10.0
+    },
+    "resilience_health": {
+      "score": 106,
+      "components": {
+        "recursion": {
+          "score": 36.0,
+          "actual": 9.0,
+          "target": 2,
+          "max": 30
+        },
+        "redundancy": {
+          "score": 25.0,
+          "lines": 3,
+          "floor": 1,
+          "target": 3,
+          "max": 25
+        },
+        "protection": {
+          "score": 25.0,
+          "actual": 4.0,
+          "target": 4,
+          "max": 25
+        },
+        "gy_second_hand": {
+          "score": 20.0,
+          "actual": 17.0,
+          "target": 6,
+          "max": 20
+        }
+      },
+      "inputs": {
+        "wincon_style": "combo",
+        "bracket_effective": 4
+      }
+    }
+  },
+  "global_health": 87,
+  "global_health_normalized": 95,
+  "normalized": {
+    "reference_bracket": 3,
+    "components": {
+      "manabase": 97,
+      "role": 96,
+      "curve": 90,
+      "interaction": 115,
+      "cohesion": 58,
+      "resilience": 106
+    }
+  },
+  "confidence_margin": 5,
+  "confidence_inputs": {
+    "default": 5,
+    "penalties": {
+      "role_unset_cards": 0,
+      "role_unset_applied": 0,
+      "wincon_style_unset": false,
+      "archetypes_unset": false,
+      "simulation_missing": false,
+      "candidates_missing": false,
+      "candidates_age_days": 0.2,
+      "candidates_stale": false,
+      "resilience_signal_components": 4,
+      "resilience_signal_low": false,
+      "total": 0
+    },
+    "bonus_floor_eligible": false,
+    "role_coverage_score": 86
+  },
+  "win_turn": {
+    "best": 8,
+    "typical": null,
+    "contested": null,
+    "source": "comboLethal",
+    "bracket_drag": 1,
+    "thresholds": {
+      "best": 15.0,
+      "typical": 50.0
+    },
+    "window_last_turn": 10
+  },
+  "gaps": [
+    {
+      "role": "card-draw",
+      "actual": 4.0,
+      "target": 10,
+      "score": 40
+    },
+    {
+      "role": "removal-spot",
+      "actual": 5.5,
+      "target": 8,
+      "score": 69
+    },
+    {
+      "role": "removal-board",
+      "actual": 1.0,
+      "target": 3,
+      "score": 33
+    }
+  ]
+}

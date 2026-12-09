@@ -178,8 +178,13 @@ def _detect_removal_board(oracle: str, type_line: str) -> tuple[str, float] | No
         oracle,
     ):
         return ("removal-board", 0.9)
+    # Not the creatures of one combat only: "each creature blocking it" (Ib
+    # Halfheart, Goblin Tactician), "each creature it blocked this combat"
+    # (Cathedral Membrane), "blocking or blocked by".
     if re.search(
-        r"deals \d+ damage to each (?:creature|opponent and each creature|other creature)", oracle
+        r"deals \d+ damage to each (?:creature|opponent and each creature|other creature)"
+        r"(?! (?:blocking|blocked by|it blocked)\b)",
+        oracle,
     ):
         return ("removal-board", 0.85)
     if "each player sacrifices" in oracle:
