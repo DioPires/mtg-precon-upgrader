@@ -1322,7 +1322,7 @@ TOKEN_MAKER_ENGINE = {
 #       creature." (or on <it>)
 #   selfTwoCounters — "Whenever you gain life, put two +1/+1 counters on
 #       <it>.": as selfCounters, two counters a gain event (added 2026-12-09
-#       with Titanbones, Towering Heart; owner approval pending)
+#       with Titanbones, Towering Heart; owner-approved 2026-12-09)
 #   teamCounters — "Whenever you gain life, put a +1/+1 counter on each
 #       creature you control."
 #   targetCounters — "Whenever you gain life, put a +1/+1 counter on target
