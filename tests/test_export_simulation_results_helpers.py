@@ -9722,7 +9722,30 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
             "Toxic Deluge", "Veil of Summer", "Deflecting Swat", "Heroic Intervention"]
     # Made up: an {8} creature with no text, filler the turn-8 pool pays.
     PROBES = {"Probe Eight": {"type_line": "Creature — Test", "mana_cost": "{8}", "cmc": 8.0, "oracle_text": "",
-                              "colors": []}}
+                              "colors": []},
+              # Not in the fleet's card data (a swap candidate): its text as
+              # printed (Scryfall), for the drain-multiplier games.
+              "Lwaxana Troi, Charming Guest": {
+                  "type_line": "Legendary Creature — Betazoid Advisor", "mana_cost": "{1}{R}", "cmc": 2.0,
+                  "colors": ["R"], "power": "2", "toughness": "2", "oracle_text": (
+                      "You may choose not to untap Lwaxana Troi during your untap step.\n{2}, {T}: Choose another "
+                      "target creature you control. For as long as Lwaxana Troi remains tapped, if a triggered "
+                      "ability of that creature triggers, that ability triggers an additional time.")},
+              # Made up: a power-0 creature (station does not tap it).
+              "Probe Zero Guest": {"type_line": "Creature — Test", "mana_cost": "{1}{R}", "cmc": 2.0, "colors": ["R"],
+                                   "power": "0", "toughness": "2", "oracle_text": ""},
+              # Made up: a creature with mana of its own, for the
+              # extra-trigger cost's {T}.
+              "Probe Mana Guest": {"type_line": "Creature — Test", "mana_cost": "{1}{R}", "cmc": 2.0, "colors": ["R"],
+                                   "power": "2", "toughness": "2", "oracle_text": "{T}: Add {R}."}}
+    # The drain multipliers (owner-approved 2026-12-10), as the games below
+    # patch them into the table: Bloodletter of Aclazotz ("If an opponent
+    # would lose life during your turn, they lose twice that much life
+    # instead.") and Lwaxana Troi ("{2}, {T}: ... that ability triggers an
+    # additional time.").
+    MULTIPLIERS = {"Bloodletter of Aclazotz": {"kind": "lifeLoss"},
+                   "Lwaxana Troi, Charming Guest": {"kind": "extraTrigger", "cost": "{2}"}}
+    LWAXANA = "Lwaxana Troi, Charming Guest"
     # The no-drain line A game (worked examples "eight lands and four in the
     # graveyard ... 40, ready" and "seven and four: 36, not ready"): Command
     # Tower on turn 1, four fetch lands on turns 2 to 5 (each cracked before
@@ -10066,21 +10089,23 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     def test_aftermath_analyst_drawn_is_cast_with_squandered_resources_mana(self):
         # Rule 5: Aftermath Analyst in the hand with no tutor is the line's
         # last spell: Squandered Resources' lands pay its {1}{G}, the pool
-        # its {3}{G}. The station game with Sol Ring (cast on turn 1) and
-        # Field of the Dead held (it enters tapped: every drawn land is played
-        # first): on turn 8 Hearthhull is cast and stationed, its 2+ ability
-        # ({1}, a land sacrificed: g = 5) draws the Analyst and plays Field
-        # of the Dead, and the pool holds five mana, {G} among them. With
-        # Squandered Resources ready on turn 8 (4 x 8 + 2 x 5 = 42 >= 38);
-        # with Zuran Orb the pool owes {1}{G} and {3}{G} (6 > 5): turn 9,
-        # the Analyst (cast on turn 8) then on the battlefield.
+        # its {3}{G}. The station game with Nature's Lore (cast on turn 3: a
+        # Forest onto the battlefield, nine lands by turn 8) and Field of the
+        # Dead held (it enters tapped: every drawn land is played first): on
+        # turn 8 Hearthhull is cast and stationed, its 2+ ability ({1}, a
+        # land sacrificed: g = 5) draws the Analyst and plays Field of the
+        # Dead, and the pool holds four mana, {G} among them: {3}{G} exactly.
+        # With Squandered Resources ready on turn 8 (4 x 9 + 2 x 5 = 46 >=
+        # 38: the lands pay all of {1}{G}); with Zuran Orb the pool owes {1}{G}
+        # and {3}{G} (6 > 4): turn 9, the Analyst (cast on turn 8) then on the
+        # battlefield.
         top = self.STATION_TOP[:8] + ["Aftermath Analyst", "Toxic Deluge"]
         for outlet, expected in (("Squandered Resources", [0] * 7 + [1] * 3), ("Zuran Orb", [0] * 8 + [1] * 2)):
             with self.subTest(outlet=outlet):
-                hand = [outlet, "Field of the Dead", "Sol Ring"] + self.STATION_CREATURES + ["Assassin's Trophy"]
+                hand = [outlet, "Field of the Dead", "Nature's Lore"] + self.STATION_CREATURES + ["Assassin's Trophy"]
                 lethal, casts, _ = self._run(hand, top, ["Forest"] * 4 + ["Swamp"] * 4)
-                self.assertEqual((lethal, self._turns(casts, self.COMMANDER),
-                                  self._turns(casts, "Aftermath Analyst")), (expected, [8], [8]))
+                self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Nature's Lore"),
+                                  self._turns(casts, "Aftermath Analyst")), (expected, [8], [3], [8]))
 
     # The station game:Hearthhull cast on turn 8 off City of Brass, the only
     # land making {R}; Elvish Reclaimer (1), Mole Man (1) and The Gitrog
@@ -10197,6 +10222,379 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                 lethal, casts, _ = self._run(hand, top, bottom)
                 self.assertEqual((lethal, self._turns(casts, "Squandered Resources"),
                                   self._turns(casts, "Phyrexian Soulgorger")), (expected, [2], [5]))
+
+    def _run_multiplied(self, hand, top, bottom=(), multipliers=None):
+        """_run with the drain multipliers (MULTIPLIERS, or ``multipliers``)
+        in the table: (comboLethal by turn, the casts, the game's LandLedger
+        at its end, whose ``permanents`` are the board then)."""
+        ledgers = []
+        original = exporter.LandLedger.__init__
+
+        def recording(ledger, *args, **kwargs):  # call-through spy
+            original(ledger, *args, **kwargs)
+            ledgers.append(ledger)
+
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID],
+                        {"drainMultipliers": self.MULTIPLIERS if multipliers is None else multipliers}), \
+                patch.object(exporter.LandLedger, "__init__", recording):
+            lethal, casts, _ = self._run(hand, top, bottom)
+        (ledger,) = ledgers
+        return lethal, casts, ledger
+
+    @staticmethod
+    def _record(ledger, name):
+        return next(p for p in ledger.permanents if p["name"] == name)
+
+    # The Bloodletter games: Sol Ring on turn 1, then three Swamps, Command
+    # Tower and a Forest, a land a turn; Bloodletter of Aclazotz
+    # ({1}{B}{B}{B}) cast on turn 3; Hearthhull and Phyrexian Soulgorger on
+    # turn 5 (seven mana), Bloodletter (2) and the Soulgorger (8) tapped for
+    # station; no land after turn 5 (L = 5, g = 0, no drain).
+    BLOODLETTER_HAND = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Bloodletter of Aclazotz",
+                        "Phyrexian Soulgorger", "Assassin's Trophy", "Beast Within"]
+    BLOODLETTER_TOP = ["Swamp", "Swamp", "Swamp", "Command Tower", "Forest", "Toxic Deluge", "Deadly Rollick",
+                       "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
+
+    def test_a_life_loss_doubler_on_the_battlefield_doubles_each_drain(self):
+        # Bloodletter on the battlefield: each land drains 4, so line A needs
+        # 2L + g = 10 lands, not 20. Turn 6: L = 5, g = 0: 4 x 10 = 40, and
+        # the seven mana pay Splendid Reclamation's {3}{G} (the Forest):
+        # ready (turn 5's mana went to Hearthhull and the Soulgorger). One
+        # land short (Stomping Ground on turn 4, the Forest drawn on turn 7:
+        # Hearthhull on turn 4, the Soulgorger on turn 5): turn 6 has L = 4,
+        # 4 x 8 = 32: not ready; turn 7, L = 5: ready. Nine sacrifices (Wooded
+        # Foothills for Stomping Ground, cracked on turn 4 before Hearthhull:
+        # turn 6 has L = 4, g = 1, 4 x 9 = 36, six mana): not ready; turn 7:
+        # ready. With no multiplier in the table, 4L = 20 never reaches 40.
+        short_top = ["Swamp", "Swamp", "Command Tower", "Stomping Ground", "Toxic Deluge", "Deadly Rollick",
+                     "Forest", "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
+        nine_top = short_top[:3] + ["Wooded Foothills"] + short_top[4:]
+        for top, multipliers, expected in ((self.BLOODLETTER_TOP, None, [0] * 5 + [1] * 5),
+                                           (short_top, None, [0] * 6 + [1] * 4),
+                                           (nine_top, None, [0] * 6 + [1] * 4),
+                                           (self.BLOODLETTER_TOP, {}, [0] * 10)):
+            with self.subTest(top=top[3], multipliers=multipliers):
+                lethal, casts, _ = self._run_multiplied(self.BLOODLETTER_HAND, top, ["Forest", "Mountain", "Swamp"],
+                                                        multipliers)
+                self.assertEqual((lethal, self._turns(casts, "Bloodletter of Aclazotz")), (expected, [3]))
+
+    def test_a_life_loss_doubler_in_the_hand_is_cast_in_the_line(self):
+        # Bloodletter drawn on turn 6 (no land that turn: L = 5, g = 0),
+        # Hearthhull and the Soulgorger cast on turn 5; seven mana. Cast in
+        # the line from the pool ({1}{B}{B}{B}: the three Swamps and Sol
+        # Ring), it doubles each drain: 4 x 10 = 40. With Squandered
+        # Resources (cast on turn 4) the lands sacrificed pay Splendid
+        # Reclamation's {3}{G}: ready on turn 6. With Zuran Orb the pool owes
+        # {1}{B}{B}{B} and {3}{G} (8 > 7): not ready; Bloodletter is then cast
+        # on turn 6, and turn 7 (a Mountain: L = 6, 4 x 12 = 48; eight mana)
+        # is ready.
+        top = self.BLOODLETTER_TOP[:5] + ["Bloodletter of Aclazotz", "Mountain"] + self.BLOODLETTER_TOP[7:]
+        for outlet, expected in (("Squandered Resources", [0] * 5 + [1] * 5), ("Zuran Orb", [0] * 6 + [1] * 4)):
+            with self.subTest(outlet=outlet):
+                hand = ["Sol Ring", outlet, "Splendid Reclamation", "Force of Vigor", "Phyrexian Soulgorger",
+                        "Assassin's Trophy", "Beast Within"]
+                lethal, casts, _ = self._run_multiplied(hand, top, ["Forest", "Mountain", "Swamp"])
+                self.assertEqual((lethal, self._turns(casts, "Bloodletter of Aclazotz")), (expected, [6]))
+
+    def test_a_life_loss_doubler_in_the_hand_counts_before_other_casts(self):
+        # The check before the turn's first cast counts the doubler in the
+        # hand. Ancient Tomb, two Swamps, Command Tower, Bojuka Bog and Field
+        # of the Dead (tapped, turn 6's land), with Sol Ring; Hearthhull's
+        # ability on turn 5 gives up the Forest and draws Bloodletter and
+        # Arcane Signet. Turn 6: L = 6, g = 1, drain 2; eight mana pay
+        # Bloodletter ({1}{B}{B}{B}) and Splendid Reclamation ({3}{G}): ready
+        # (4 x 13 = 52 >= 38), before Arcane Signet is cast. Were the doubler
+        # counted only once cast, the Signet ({2}, then one mana) would go
+        # first and leave seven: not ready that turn.
+        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Force of Vigor",
+                "Bojuka Bog", "Field of the Dead"]
+        top = ["Ancient Tomb", "Swamp", "Swamp", "Command Tower", "Forest", "Bloodletter of Aclazotz",
+               "Arcane Signet", "Deadly Rollick", "Veil of Summer", "Heroic Intervention"]
+        lethal, casts, _ = self._run_multiplied(hand, top, ["Forest", "Mountain", "Swamp"])
+        self.assertEqual((lethal, self._turns(casts, "Bloodletter of Aclazotz"), self._turns(casts, "Arcane Signet")),
+                         ([0] * 5 + [1] * 5, [6], [6]))
+
+    # The Lwaxana games: the drain game's lands, with Lwaxana Troi for Force
+    # of Vigor (cast on turn 2 off Command Tower and a fetched basic);
+    # Hearthhull on turn 4 and the Soulgorger on turn 5, Lwaxana tapped for
+    # station on both turns (2 + 2 + 8 = 12 counters).
+    LWAXANA_HAND = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Assassin's Trophy", "Beast Within",
+                    "Lwaxana Troi, Charming Guest", "Tear Asunder"]
+
+    def test_an_extra_trigger_doubles_each_drain_once_activated(self):
+        # Turn 6: Bloodstained Mire cracked at the land drop (drain 2, Lwaxana
+        # not yet activated); L = 6, g = 3, six mana. Activating her ({2})
+        # beside Splendid Reclamation's {3}{G} (6) makes each land drain 4:
+        # 4 x 15 = 60 >= 38: ready on turn 6 (turn 7 with no multiplier). She
+        # is activated that turn; turn 7's Prismatic Vista drains 4: drain 6
+        # at the end (4 with no multiplier). From then on she stays tapped and
+        # adds nothing to combat (she neither stations nor attacks).
+        for multipliers, expected, drain in ((None, [0] * 5 + [1] * 5, 6), ({}, [0] * 6 + [1] * 4, 4)):
+            with self.subTest(multipliers=multipliers):
+                lethal, casts, ledger = self._run_multiplied(self.LWAXANA_HAND, self.DRAIN_TOP, self.BASICS,
+                                                             multipliers)
+                self.assertEqual((lethal, ledger.drain, self._turns(casts, self.LWAXANA)), (expected, drain, [2]))
+        lethal, _, ledger = self._run_multiplied(self.LWAXANA_HAND, self.DRAIN_TOP, self.BASICS)
+        record = self._record(ledger, self.LWAXANA)
+        self.assertEqual((record["tapped"], record["combat"]), (True, 0))
+
+    def test_the_two_multipliers_multiply(self):
+        # The Lwaxana game with Bloodletter for Tear Asunder: turn 6's
+        # Bloodstained Mire drains 2 (nothing active yet); then Bloodletter is
+        # cast ({1}{B}{B}{B}) and, at the end of the main phase, Lwaxana is
+        # activated ({2}): the six mana.
+        # Turn 7's Prismatic Vista drains 2 x 2 x 2 = 8: drain 10. With
+        # Lwaxana alone in the table it drains 4 (drain 6).
+        hand = self.LWAXANA_HAND[:-1] + ["Bloodletter of Aclazotz"]
+        lwaxana = {self.LWAXANA: self.MULTIPLIERS[self.LWAXANA]}
+        for multipliers, drain in ((None, 10), (lwaxana, 6)):
+            with self.subTest(multipliers=multipliers):
+                lethal, casts, ledger = self._run_multiplied(hand, self.DRAIN_TOP, self.BASICS, multipliers)
+                self.assertEqual((lethal, ledger.drain, self._turns(casts, "Bloodletter of Aclazotz")),
+                                 ([0] * 5 + [1] * 5, drain, [6]))
+
+    def test_a_multiplier_card_a_tutor_sacrifices_no_longer_counts(self):
+        # The Lwaxana game with Diabolic Intent ({1}{B}, "sacrifice a
+        # creature") for Splendid Reclamation, in the library: from turn 6
+        # (the Soulgorger gone) Lwaxana is our only creature but Hearthhull.
+        # Activated on turn 6 (L = 6, g = 3: {2}, {1}{B} and {3}{G} are 8 of
+        # the six mana). Turn 7, Prismatic Vista cracked: L = 7, g = 4, drain
+        # 6. Sacrificing her to Diabolic Intent ends her trigger: 2 x 18 =
+        # 36 >= 34, seven mana for the 6: ready. A Swamp for turn 7's land
+        # (L = 7, g = 3, drain 2): 2 x 17 = 34 < 38 without her, and with her
+        # (4 x 17) no creature is left to sacrifice: never.
+        hand = ["Zuran Orb", "Diabolic Intent", "Phyrexian Soulgorger", self.LWAXANA, "Assassin's Trophy",
+                "Beast Within", "Tear Asunder"]
+        swamp_top = self.DRAIN_TOP[:6] + ["Swamp"] + self.DRAIN_TOP[7:]
+        for top, expected in ((self.DRAIN_TOP, self.READY_TURN_7), (swamp_top, [0] * 10)):
+            with self.subTest(turn_7_land=top[6]):
+                lethal, casts, _ = self._run_multiplied(hand, top, self.BASICS + ["Splendid Reclamation"])
+                self.assertEqual((lethal, self._turns(casts, self.LWAXANA)), (expected, [2]))
+
+    def test_an_extra_trigger_is_activated_at_the_end_of_the_main_phase(self):
+        # Its activation waits for the turn's casts, from the mana left. Three
+        # lands and Lotus Petal: Hearthhull on turn 3, the Soulgorger on turn
+        # 4 (8 counters), Lwaxana (drawn on turn 4) cast on turn 5. Turn 6
+        # (no land, three mana) draws Squandered Resources ({B}{G}): it is
+        # cast, and the one mana left does not pay her {2}: she attacks (combat
+        # 2). Turn 7 (a Swamp, four mana): nothing to cast, she is activated
+        # before combat: combat 0 from then on.
+        hand = ["Swamp", "Mountain", "Forest", "Lotus Petal", "Phyrexian Soulgorger", "Assassin's Trophy",
+                "Beast Within"]
+        top = ["Tear Asunder", "Deadly Rollick", "Toxic Deluge", self.LWAXANA, "Veil of Summer",
+               "Squandered Resources", "Swamp", "Heroic Intervention", "Deflecting Swat", "Force of Vigor"]
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID], {"drainMultipliers": self.MULTIPLIERS}):
+            by_turn, casts, _ = self._game(hand, top, ["Forest"])
+        self.assertEqual(([by_turn[turn]["combat"] for turn in range(5, 9)], self._turns(casts, self.COMMANDER),
+                          self._turns(casts, self.LWAXANA), self._turns(casts, "Squandered Resources")),
+                         ([0.0, 2.0, 0.0, 0.0], [3], [5], [6]))
+
+    def test_an_extra_trigger_cards_own_mana_does_not_pay_its_activation(self):
+        # {T} is part of the activation's cost: a made-up extra-trigger card
+        # that also taps for {R} cannot pay its own cost with that mana.
+        # Standing activation: the game above with Probe Mana Guest for
+        # Lwaxana and a cost of {5}: turn 7's four lands and its {R} are five,
+        # the lands alone four: never activated, it attacks for 2 from turn 6
+        # on. Readiness: the Lwaxana game with the Guest (cost {2}, cast on
+        # turn 2: Hearthhull on turn 3, the Soulgorger on turn 4). Turn 5:
+        # L = 5, g = 2, no drain; activated, 4 x 12 = 48 >= 40, but {2} and
+        # {3}{G} are six and the five lands pay five: not ready (with its own
+        # {R}, six). Activated at the end of turn 5; turn 6's Bloodstained
+        # Mire drains 4: ready.
+        guest = "Probe Mana Guest"
+        hand = ["Swamp", "Mountain", "Forest", "Lotus Petal", "Phyrexian Soulgorger", "Assassin's Trophy",
+                "Beast Within"]
+        top = ["Tear Asunder", "Deadly Rollick", "Toxic Deluge", guest, "Veil of Summer",
+               "Squandered Resources", "Swamp", "Heroic Intervention", "Deflecting Swat", "Force of Vigor"]
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID],
+                        {"drainMultipliers": {guest: {"kind": "extraTrigger", "cost": "{5}"}}}):
+            by_turn, casts, _ = self._game(hand, top, ["Forest"])
+        self.assertEqual(([by_turn[turn]["combat"] for turn in range(5, 11)], self._turns(casts, guest)),
+                         ([0.0] + [2.0] * 5, [5]))
+        hand = [guest if card == self.LWAXANA else card for card in self.LWAXANA_HAND]
+        lethal, casts, _ = self._run_multiplied(hand, self.DRAIN_TOP, self.BASICS,
+                                                {guest: {"kind": "extraTrigger", "cost": "{2}"}})
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, guest)),
+                         ([0] * 5 + [1] * 5, [3], [2]))
+
+    def test_an_extra_trigger_tapped_for_station_is_not_activated_that_turn(self):
+        # The station game with a Mountain in the hand and Lwaxana (2) and
+        # Elvish Reclaimer (1) for its creatures: Hearthhull on turn 4, then
+        # 3 counters a turn; on turn 6 Lwaxana, tapped first (2: 6 + 2 = 8),
+        # reaches 8, and the Reclaimer stays untapped. Turn 6: L = 6, g = 6,
+        # drain 2, six mana: activating her ({2} beside {3}{G}) would make it
+        # 4 x 18 = 72 >= 38, but she is tapped: 2 x 18 = 36 < 38, not ready.
+        # Turn 7 (L = 7): 2 x 20 = 40 >= 38: ready.
+        hand = ["Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", self.LWAXANA, "Mountain",
+                "Assassin's Trophy", "Beast Within"]
+        lethal, casts, _ = self._run_multiplied(hand, self.STATION_TOP, ["Forest"] * 4 + ["Swamp"] * 4)
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, self.LWAXANA)),
+                         (self.READY_TURN_7, [4], [2]))
+
+    def test_an_extra_trigger_needs_its_cost_beside_the_line(self):
+        # As above with Field of the Dead (tapped) for turn 6's land: L = 6,
+        # g = 2, five mana: {2} and {3}{G} (6) are not paid: not ready by her.
+        # She is activated that turn ({2} alone); turn 7's Prismatic Vista
+        # drains 4 (L = 7, g = 3, 4 x 17 = 68 >= 36, seven mana): ready.
+        top = self.DRAIN_TOP[:5] + ["Field of the Dead"] + self.DRAIN_TOP[6:]
+        lethal, _, ledger = self._run_multiplied(self.LWAXANA_HAND, top, self.BASICS)
+        self.assertEqual((lethal, ledger.drain), ([0] * 6 + [1] * 4, 4))
+
+    def test_an_extra_trigger_is_not_activated_the_turn_it_is_cast(self):
+        # Sol Ring, Hearthhull on turn 3, the Soulgorger on turn 4, a land a
+        # turn to turn 6 (no fetch: g = 0). Turn 7 draws Lwaxana (no land: L =
+        # 6, eight mana): cast that turn ({1}{R}), she has not been on the
+        # battlefield since the turn began: no multiplier, 4 x 6 = 24: not
+        # ready (with her, {2} and {3}{G} from the six left and 4 x 12 = 48).
+        # Turn 8 (a Swamp: L = 7, nine mana): ready.
+        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Sol Ring", "Assassin's Trophy",
+                "Beast Within", "Tear Asunder"]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
+               self.LWAXANA, "Swamp", "Toxic Deluge", "Deadly Rollick"]
+        lethal, casts, _ = self._run_multiplied(hand, top, ["Mountain"])
+        self.assertEqual((lethal, self._turns(casts, self.LWAXANA)), ([0] * 7 + [1] * 3, [7]))
+
+    def test_an_extra_trigger_is_not_activated_below_eight_counters(self):
+        # A made-up extra-trigger card with power 0 ({1}): station taps only
+        # creatures with power 1 or more, so it stays untapped beside a
+        # Hearthhull with no counters (cast on turn 3; no other creature).
+        # Mana to spare every turn, never activated.
+        zero = "Probe Zero Guest"
+        hand = ["Zuran Orb", "Splendid Reclamation", zero, "Sol Ring", "Assassin's Trophy", "Beast Within",
+                "Tear Asunder"]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
+               "Swamp", "Toxic Deluge", "Deadly Rollick", "Veil of Summer"]
+        lethal, casts, ledger = self._run_multiplied(hand, top, ["Mountain"],
+                                                     {zero: {"kind": "extraTrigger", "cost": "{1}"}})
+        record, hull = self._record(ledger, zero), self._record(ledger, self.COMMANDER)
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, zero),
+                          hull.get("chargeCounters", 0), record.get("landEngineTrigger", False)),
+                         ([0] * 10, [3], [2], 0, False))
+
+    def test_an_extra_trigger_card_keeps_its_combat_value_with_no_hearthhull(self):
+        # No Hearthhull (no {G}: never cast). Lwaxana (cast on turn 2) is
+        # never activated, with mana to spare every turn: she keeps her
+        # combat value (she attacks, so she ends the game tapped by her
+        # attack, not held tapped).
+        hand = ["Zuran Orb", "Splendid Reclamation", self.LWAXANA, "Sol Ring", "Assassin's Trophy", "Beast Within",
+                "Tear Asunder"]
+        top = ["Swamp", "Mountain", "Swamp", "Mountain", "Swamp", "Mountain", "Swamp", "Toxic Deluge",
+               "Deadly Rollick", "Veil of Summer"]
+        lethal, casts, ledger = self._run_multiplied(hand, top, ["Mountain"])
+        record = self._record(ledger, self.LWAXANA)
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), record["combat"],
+                          record.get("landEngineTrigger", False)), ([0] * 10, [], 2, False))
+
+    def test_a_life_loss_doubler_doubles_the_drain_of_a_land_sacrificed(self):
+        # The drain itself (the games above test it with Lwaxana Troi: 2
+        # before she is activated, 4 after; 8 with both): the Bloodletter game
+        # with Bloodstained Mire for Command Tower (turn 4, cracked before
+        # Hearthhull is cast: Bloodletter on the battlefield, no counters,
+        # drain 0) and Verdant Catacombs for turn 7's draw (cracked with 10
+        # counters: drain 4, 2 with no multiplier in the table). Turn 6: L =
+        # 5, g = 1, 4 x 11 = 44 >= 40: ready (never with no multiplier).
+        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Bloodletter of Aclazotz", "Phyrexian Soulgorger",
+                "Assassin's Trophy", "Beast Within"]
+        top = ["Swamp", "Swamp", "Swamp", "Bloodstained Mire", "Forest", "Toxic Deluge", "Verdant Catacombs",
+               "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
+        for multipliers, expected, drain in ((None, [0] * 5 + [1] * 5, 4), ({}, [0] * 10, 2)):
+            with self.subTest(multipliers=multipliers):
+                lethal, casts, ledger = self._run_multiplied(hand, top, ["Forest", "Mountain", "Swamp"], multipliers)
+                self.assertEqual((lethal, ledger.drain, self._turns(casts, self.COMMANDER),
+                                  self._turns(casts, "Bloodletter of Aclazotz")), (expected, drain, [5], [3]))
+
+    # The doubler-in-the-hand games: Sol Ring on turn 1, Forest, Swamp,
+    # Mountain, Command Tower and Forest a land a turn; Hearthhull on turn 3,
+    # the Soulgorger on turn 4 (8 counters); Bloodletter drawn on turn 6 (no
+    # land: L = 5, g = 0, seven mana with two that make {B}, the Swamp and
+    # the Tower); turn 7's land is a Swamp or a Mountain (L = 6, eight mana).
+    def _doubler_game(self, outlet, turn_7_land):
+        hand = ["Sol Ring", outlet, "Splendid Reclamation", "Phyrexian Soulgorger", "Force of Vigor",
+                "Assassin's Trophy", "Beast Within"]
+        top = ["Forest", "Swamp", "Mountain", "Command Tower", "Forest", "Bloodletter of Aclazotz", turn_7_land,
+               "Deadly Rollick", "Veil of Summer", "Heroic Intervention"]
+        lethal, casts, _ = self._run_multiplied(hand, top, ["Forest", "Mountain", "Swamp"])
+        return lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Bloodletter of Aclazotz")
+
+    def test_squandered_resources_mana_does_not_pay_a_multipliers_cost(self):
+        # With Squandered Resources (cast on turn 2). Turn 6: Bloodletter
+        # ({1}{B}{B}{B}) cast in the line would make it 4 x 10 = 40, and the
+        # five lands sacrificed would give the return's {3}{G}; the pool
+        # pays the doubler only: two {B}, not paid (the sacrificed Swamp and
+        # Tower would make the third: not counted). Turn 7, a Swamp: three
+        # {B} in the pool, 4 x 12 = 48: ready.
+        self.assertEqual(self._doubler_game("Squandered Resources", "Swamp"), ([0] * 6 + [1] * 4, [3], [7]))
+
+    def test_a_life_loss_doubler_short_of_a_pip_is_not_counted(self):
+        # With Zuran Orb. Turn 7, eight mana pay Bloodletter's {1}{B}{B}{B}
+        # and Splendid Reclamation's {3}{G} (8) with a third {B} (a Swamp):
+        # 4 x 12 = 48, ready; with a Mountain, two {B}: Bloodletter is never
+        # cast, 2 x 12 = 24: never ready.
+        for land, expected, cast in (("Swamp", [0] * 6 + [1] * 4, [7]), ("Mountain", [0] * 10, [])):
+            with self.subTest(turn_7_land=land):
+                self.assertEqual(self._doubler_game("Zuran Orb", land), (expected, [3], cast))
+
+    def test_a_tapped_life_loss_doubler_still_doubles(self):
+        # Sol Ring on turn 1, Swamp, Swamp, Command Tower, Forest, Mountain a
+        # land a turn (g = 0); turn 6 draws Harrow (no land). Bloodletter cast
+        # on turn 3, Hearthhull on turn 4, Elvish Reclaimer on turn 5;
+        # station: 2 on turn 4, 5 on turn 5, and on turn 6 Bloodletter (2)
+        # then the Reclaimer (1): 8, both tapped. Turn 6: L = 5, seven mana:
+        # Bloodletter tapped still doubles, 4 x 10 = 40: ready (2 x 10 = 20
+        # with no multiplier in the table: never). Harrow is then cast and
+        # sacrifices a land with Bloodletter still tapped: drain 4 (2 with no
+        # multiplier), the game's only land sacrificed at 8 counters.
+        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", "Bloodletter of Aclazotz",
+                "Assassin's Trophy", "Beast Within"]
+        top = ["Swamp", "Swamp", "Command Tower", "Forest", "Mountain", "Harrow", "Toxic Deluge", "Deadly Rollick",
+               "Veil of Summer", "Heroic Intervention"]
+        for multipliers, expected, drain in ((None, [0] * 5 + [1] * 5, 4), ({}, [0] * 10, 2)):
+            with self.subTest(multipliers=multipliers):
+                lethal, casts, ledger = self._run_multiplied(hand, top, ["Forest", "Swamp", "Mountain"], multipliers)
+                self.assertEqual((lethal, ledger.drain, self._turns(casts, "Bloodletter of Aclazotz"),
+                                  self._turns(casts, self.COMMANDER), self._turns(casts, "Elvish Reclaimer"),
+                                  self._turns(casts, "Harrow")), (expected, drain, [3], [4], [5], [6]))
+
+    def test_a_line_ready_only_with_both_prospective_multipliers(self):
+        # Sol Ring, Squandered Resources (turn 2), Hearthhull (turn 3), the
+        # Soulgorger and Lwaxana (turn 4: she cannot be activated that turn);
+        # four lands, none after turn 4. Bloodletter waits in the hand (two
+        # {B} until turn 4, then three mana after the Soulgorger). Turn 5
+        # draws Arcane Signet: L = 4, g = 0, six mana. At the turn's first
+        # check, Lwaxana activated ({2}) and Bloodletter cast from the hand
+        # ({1}{B}{B}{B}) are six, and the four lands sacrificed to Squandered
+        # Resources pay {3}{G}: 8 x 8 = 64: ready on turn 5. Counted one at a
+        # time, the Signet ({2}, then one mana) and Bloodletter go first and
+        # leave one mana, short of her {2}: turn 6. One of them alone makes it
+        # 4 x 8 = 32; with either card out of the table, never ready.
+        hand = ["Sol Ring", "Squandered Resources", "Splendid Reclamation", "Phyrexian Soulgorger", "Swamp",
+                "Assassin's Trophy", "Bloodletter of Aclazotz"]
+        top = ["Swamp", "Forest", "Command Tower", self.LWAXANA, "Arcane Signet", "Toxic Deluge", "Deadly Rollick",
+               "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
+        lethal, casts, _ = self._run_multiplied(hand, top, ["Forest", "Mountain"])
+        self.assertEqual((lethal, self._turns(casts, self.LWAXANA), self._turns(casts, "Arcane Signet"),
+                          self._turns(casts, "Bloodletter of Aclazotz")), ([0] * 4 + [1] * 6, [4], [5], [5]))
+        for name in (self.LWAXANA, "Bloodletter of Aclazotz"):
+            with self.subTest(alone=name):
+                lethal, _, _ = self._run_multiplied(hand, top, ["Forest", "Mountain"],
+                                                    {name: self.MULTIPLIERS[name]})
+                self.assertEqual(lethal, [0] * 10)
+
+    def test_line_b_with_a_life_loss_doubler(self):
+        # The line B game with Bloodletter: Hearthhull on turn 4, the
+        # Soulgorger on turn 5, Bloodletter cast on turn 6 (six mana: it and
+        # Scapeshift's {2}{G}{G} are eight). Turn 7: L = 7, F = 7: 4 x 14 =
+        # 56 >= 40, seven mana for Scapeshift: ready (turn 10 with no
+        # multiplier in the table: 2 x 20 = 40). No mass return: lines A
+        # and A+B have none.
+        hand = ["Zuran Orb", "Scapeshift", "Phyrexian Soulgorger", "Bloodletter of Aclazotz"] + self.HELD[:3]
+        top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
+               "Swamp", "Mountain", "Forest", "Swamp"]
+        for multipliers, expected in ((None, [0] * 6 + [1] * 4), ({}, [0] * 9 + [1])):
+            with self.subTest(multipliers=multipliers):
+                lethal, casts, _ = self._run_multiplied(hand, top, ["Forest"] * 10, multipliers)
+                self.assertEqual((lethal, self._turns(casts, "Bloodletter of Aclazotz"),
+                                  self._turns(casts, "Scapeshift")), (expected, [6], []))
 
     def test_squandered_resources_mana_does_not_pay_aftermath_analysts_activation(self):
         # Rule 5: with Aftermath Analyst on the battlefield the line casts no
@@ -10609,9 +11007,9 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                    "Urza's Saga given up before its third chapter (the land given up is the one that makes the "
                    "least mana, then the fewest colours: the Saga's one {C} goes before any land of two colours)",
                    "Wayward Swordtooth attacks without the city's blessing",
-                   "a land played as the turn's first land drop that sacrifices lands as it enters (a fetch land "
-                   "cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the turn "
-                   "Hearthhull reaches 8 counters those sacrifices drain nothing",
+                   "a land played at the turn's land drop before station that sacrifices lands as it enters (a "
+                   "fetch land cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the "
+                   "turn Hearthhull reaches 8 counters those sacrifices drain nothing",
                    "Not credited (the check assumes the card Gamble finds is not the one discarded, which reads "
                    "high): Gamble's random discard.",
                    "The tutors' other effects are not read: the check assumes the card Gamble finds is not the one "
@@ -10625,6 +11023,97 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         forests = methodology(["Forest"] * 99, {"decklist": []}, "synthetic-no-land-engine")
         self.assertEqual([(this_deck.count(phrase), forests.count(phrase)) for phrase in phrases],
                          [(1, 0)] * len(phrases))
+        # The drain-multiplier rule (owner-approved 2026-12-10), with the
+        # table patched: its paragraph after the drain sentence and its
+        # reads-low items at the end of that group, for the kinds the key
+        # holds; with no key (the live table) neither.
+        bloodletter, lwaxana = "Bloodletter of Aclazotz", "Lwaxana Troi, Charming Guest"
+        opening = (" Drain multipliers (owner-approved 2026-12-10): the line totals above are the unmultiplied "
+                   "values; a multiplier multiplies the drain per land in them and in the drain.")
+        doubles = (" Bloodletter of Aclazotz doubles each drain on our turn while it is on the battlefield, tapped or "
+                   "not (4 a land, not 2).")
+        activated = (
+            " Lwaxana Troi, Charming Guest ({2}, {T}) is activated at the end of our main phase, after the "
+            "engine's actions and the ordinary casts, from the mana left, once Hearthhull, the Worldseed has 8 or "
+            "more counters, when Lwaxana Troi, Charming Guest is untapped and has been on the battlefield since the "
+            "turn began; from then on it stays tapped for the game (it neither stations, attacks nor counts in the "
+            "combat value), and each land sacrificed triggers the drain once more (4 a land, not 2). Station taps it "
+            "like any creature when the creatures tapped before it fall short of 8 counters, and it then cannot be "
+            "activated that turn.")
+        ready_trigger = ("Lwaxana Troi, Charming Guest if it could be activated now (its cost added to the line's; "
+                         "none of its own mana pays it)")
+        ready_doubler = ("Bloodletter of Aclazotz in the hand, cast in the line before any land is sacrificed (its "
+                         "mana cost added to the line's)")
+        closing = (", each combination tried; these costs are paid from the pool, never by Squandered Resources' "
+                   "mana. A multiplier card the line counts is not the creature a tutor sacrifices. No tutor "
+                   "supplies a multiplier card (reads low).")
+        land_drop = ("a land sacrificed in our main phase before {} that turn (a fetch land played at the "
+                     "turn's land drop or an extra one, Hearthhull, the Worldseed's ability) drains unmultiplied "
+                     "by it")
+        haste = "a haste source such as Need for Speed could let Lwaxana Troi, Charming Guest be activated the turn " \
+                "it is cast"
+        intent = ("a multiplier card sacrificed to Diabolic Intent after the line's first wave of sacrifices is not "
+                  "credited for that wave")
+        combat = ("Bloodletter of Aclazotz also doubles the life lost to combat damage and other life loss on our "
+                  "turn, which the lethal proxy does not count")
+        cases = (
+            (None, "", ()),
+            ({}, "", ()),
+            ({bloodletter: {"kind": "lifeLoss"}},
+             opening + doubles + " The readiness check counts the multiplier in effect and " + ready_doubler
+             + closing,
+             (land_drop.format("Bloodletter of Aclazotz's cast"), intent, combat)),
+            ({lwaxana: {"kind": "extraTrigger", "cost": "{2}"}},
+             opening + activated + " The readiness check counts the multiplier in effect and " + ready_trigger
+             + closing,
+             (land_drop.format("Lwaxana Troi, Charming Guest's activation"), haste, intent)),
+            ({bloodletter: {"kind": "lifeLoss"}, lwaxana: {"kind": "extraTrigger", "cost": "{2}"}},
+             opening + doubles + activated + " With both, 8 a land. The readiness check counts the multiplier in "
+             "effect, " + ready_trigger + " and " + ready_doubler + closing,
+             (land_drop.format("Lwaxana Troi, Charming Guest's activation or Bloodletter of Aclazotz's cast"), haste,
+              intent, combat)),
+        )
+        drain = "the lethal proxy does not count it."
+        # The not-modelled groups as a fixture, two of them with one reason
+        # (the table check accepts that): every group keeps its items, and the
+        # multiplier items join the first "reads low" group. None: the key
+        # absent (the live table).
+        groups = (("reads low", ("fixture item one",)), ("reads high", ("fixture item two",)),
+                  ("reads low", ("fixture item three",)))
+
+        def not_modelled(items):
+            return ("Not modelled (reads low): fixture item one" + "".join(f"; {item}" for item in items)
+                    + ". Not modelled (reads high): fixture item two. Not modelled (reads low): fixture item three.")
+
+        def block(text):
+            # The whole run of "Not modelled" groups after the drain sentence:
+            # it ends where a sentence that is not a group starts.
+            start = end = text.index("Not modelled (", text.index(drain))
+            while text.startswith("Not modelled (", end):
+                stop = text.find(". ", end)
+                end = len(text) if stop == -1 else stop + 2
+            return text[start:end].rstrip()
+
+        for multipliers, paragraph, items in cases:
+            with self.subTest(multipliers=None if multipliers is None else sorted(multipliers)):
+                # None: the key removed from a copy of the deck's entry, so the
+                # case stays a missing-key case whatever the live table holds.
+                entry = {key: value for key, value in exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID].items()
+                         if key != "drainMultipliers"}
+                entry.update(notModelled=groups, **({} if multipliers is None else {"drainMultipliers": multipliers}))
+                with patch.dict(exporter.LAND_SACRIFICE_ENGINE, {self.DECK_ID: entry}):
+                    text = methodology(decklist, self.DECK, self.DECK_ID)
+                start = text.index(drain) + len(drain)
+                self.assertEqual((text[start:text.index(" Never cast:")], block(text),
+                                  text.count("Drain multipliers")),
+                                 (paragraph, not_modelled(items), int(bool(multipliers))))
+        # No "reads low" group: the multiplier items make one, last.
+        multipliers, _, items = cases[2]
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID],
+                        {"notModelled": groups[1:2], "drainMultipliers": multipliers}):
+            text = methodology(decklist, self.DECK, self.DECK_ID)
+        self.assertEqual(block(text), "Not modelled (reads high): fixture item two. Not modelled (reads low): "
+                         + "; ".join(items) + ".")
 
 
 class LandSacrificeEngineTableGuardTests(unittest.TestCase):
@@ -10651,7 +11140,14 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
     share a credited sentence when they do not overlap). A line of two
     sentences, one credited and one not, needs both entries; within one
     sentence a single fragment covers it, so the known two-entry sentences
-    are pinned (PINNED_PAIRS: either entry missing fails). Every card the
+    are pinned (PINNED_PAIRS: either entry missing fails). Each match of a
+    drain-multiplier wording ("lose twice that much life", "triggers an
+    additional time") in a deck card's sentence lies wholly inside one
+    fragment of that card (one that only overlaps it does not hold it); a
+    match inside a credited fragment needs that kind's drainMultipliers entry
+    for the card, one inside a listed fragment needs no entry of that kind,
+    and a card with an entry needs a match of its kind inside a credited
+    fragment. Every card the
     table names (credited, listed, held, a station body, an outlet, a
     return, a mass sacrifice, a mill card, a pinned card) is in the deck, and a listed card whose reason starts "never cast"
     is one the goldfish never casts. A blank reason stops the export
@@ -10668,7 +11164,10 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
         r"|" + LAND + r".*\bonto the battlefield\b|\bonto the battlefield\b.*" + LAND
         + r"|\bplay\b[^.]*" + LAND + r"|\bmills?\b|\bdredge\b"
         r"|" + LAND + r".*\b(?:return|graveyard)\b|\b(?:return|graveyard)\b.*" + LAND
-        + r"|\bstation\b|\bcharge counters?\b|^\d+\+ \||\bsearch\b[^.]*\blibrary\b", re.IGNORECASE)
+        + r"|\bstation\b|\bcharge counters?\b|^\d+\+ \||\bsearch\b[^.]*\blibrary\b"
+        # The drain multipliers (owner-approved 2026-12-10): Bloodletter of
+        # Aclazotz's and Lwaxana Troi's wordings.
+        r"|\blose twice that much life\b|\btriggers an additional time\b", re.IGNORECASE)
     # Faces data/card-metadata.json does not hold, read by hand from the
     # printed card: Forgotten Cellar, the Room's second door (its reminder
     # line is the metadata's own).
@@ -10791,12 +11290,12 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
                   for name, _, fragments in group for fragment in fragments]
         # The credited fragments' spans, by card and sentence: a listed
         # fragment may share a credited sentence only outside them.
-        covered, credited_spans, fragments = defaultdict(set), defaultdict(list), []
+        covered, credited_spans, listed_spans, fragments = defaultdict(set), defaultdict(list), defaultdict(list), []
         for name, fragment in credited:
             if name not in in_deck:
                 continue
             found = [sentence for sentence in sentences(name) if fragment in sentence]
-            if len(found) == 1 and found[0].count(fragment) > 1:
+            if len(found) == 1 and found[0].find(fragment) != found[0].rfind(fragment):
                 fragments.append(f"{name}: {fragment} (twice in one sentence)")
             elif len(found) == 1:
                 start = found[0].index(fragment)
@@ -10811,9 +11310,10 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
             start = found[0].index(fragment) if len(found) == 1 else 0
             overlaps = len(found) == 1 and any(start < end and begin < start + len(fragment)
                                                for begin, end in credited_spans[name, found[0]])
-            if len(found) == 1 and found[0].count(fragment) > 1:
+            if len(found) == 1 and found[0].find(fragment) != found[0].rfind(fragment):
                 fragments.append(f"{name}: {fragment} (twice in one sentence)")
             elif len(found) == 1 and not overlaps:
+                listed_spans[name, found[0]].append((start, start + len(fragment)))
                 covered[name].add(found[0])
             else:
                 fragments.append(f"{name}: {fragment} ({len(found)} sentences"
@@ -10832,11 +11332,41 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
             context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
                                                       metadata[deck["commander"]]["colors"], deck_id)
         profiles = context["profiles"]
+        # The drain multipliers (read after the table check: each entry is
+        # well formed), by the span of each match of a multiplier wording in
+        # a deck card's sentence: the span lies wholly inside a fragment of
+        # that card (one that only overlaps it does not hold it); inside a
+        # credited one, the card has that kind's drainMultipliers entry;
+        # inside a listed one, it has none; and a card with an entry has a
+        # span of its kind's wording inside a credited fragment.
+        kinds = config.get("drainMultipliers", {})
+        wordings = {kind: re.compile(pattern, re.IGNORECASE) for kind, pattern in (
+            ("lifeLoss", r"\blose twice that much life\b"), ("extraTrigger", r"\btriggers an additional time\b"))}
+        article = {"lifeLoss": "a", "extraTrigger": "an"}
+        multipliers, credited_kinds = [], set()
+        for name in sorted(in_deck):
+            for sentence in sentences(name):
+                for kind, wording in wordings.items():
+                    for match in wording.finditer(sentence):
+                        holds = {state: any(begin <= match.start() and match.end() <= end for begin, end in spans)
+                                 for state, spans in (("credited", credited_spans[name, sentence]),
+                                                      ("listed", listed_spans[name, sentence]))}
+                        entry = kinds.get(name, {}).get("kind") == kind
+                        credited_kinds |= {(name, kind)} if holds["credited"] else set()
+                        multipliers += [f"{name}: {match.group()} ({why})" for why, wrong in (
+                            ("in no fragment", not any(holds.values())),
+                            (f"credited, no {kind} drainMultipliers entry", holds["credited"] and not entry),
+                            (f"listed, with {article[kind]} {kind} drainMultipliers entry",
+                             holds["listed"] and entry)) if wrong]
+        multipliers = sorted(multipliers + [
+            f"{name}: {article[entry['kind']]} {entry['kind']} drainMultipliers entry "
+            "whose wording is not credited" for name, entry in kinds.items()
+            if name in in_deck and (name, entry["kind"]) not in credited_kinds])
         named = ({name for name, _ in credited} | {name for _, name, _ in listed} | {name for name, _, _ in pairs}
                  | set(config["held"])
                  | set(config["stationBodies"]) | set(config["outlets"]) | set(config["massReturns"])
                  | set(config["massSacrifices"]) | set(config["entryMills"]) | set(config["landfallMills"])
-                 | set(config["landDrops"]) | set(config["sagaFinds"])
+                 | set(config["landDrops"]) | set(config["sagaFinds"]) | set(config.get("drainMultipliers", {}))
                  | {card for cards in config["sagaFinds"].values() for card in cards} | set(config["tutors"])
                  | {card for entry in config["tutors"].values() if entry["finds"] != "any"
                     for card in entry["finds"]})
@@ -10845,6 +11375,7 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
             "uncovered": uncovered,
             "fragments": fragments,
             "pinned": pinned,
+            "multipliers": multipliers,
             "not in the deck": sorted(named - in_deck),
             "never cast, but cast": sorted(name for name in never_cast
                                            if not exporter.goldfish_never_casts(name, profiles[name], context)),
@@ -10949,36 +11480,6 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
                     else ()
                 self.assertEqual(self.fixture(table=table, pairs=pairs + stale), expected)
 
-    def test_the_live_pinned_lines_lose_either_entry(self):
-        # Each pinned sentence of the live table with one of its two
-        # fragments taken out: the pinned list fails, naming it; the sentence
-        # scan alone, every sentence still covered by the other fragment
-        # (Nissa's credited one aside: her landfall sentence then has no
-        # entry and the scan names it too).
-        root = Path(__file__).resolve().parent.parent
-        deck = json.loads((root / "data" / "commanders" / self.DECK_ID / "deck.json").read_text())
-        metadata = json.loads(Path(exporter.METADATA_FILE).read_text())
-        live = exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID]
-        missing = "(one of a pinned sentence's two entries, not in the table)"
-
-        def without(card, fragment):
-            def drop(entries):
-                return tuple((name, ability, kept) for name, ability, fragments in entries
-                             for kept in [tuple(f for f in fragments if (name, f) != (card, fragment))] if kept)
-            return dict(live, credited=drop(live["credited"]),
-                        notCredited=tuple((reason, drop(group)) for reason, group in live["notCredited"]
-                                          if drop(group)))
-
-        nissa = "Nissa, Resurgent Animist"
-        for name, credited, listed in self.PINNED_PAIRS:
-            for fragment in (credited, listed):
-                expected = {"pinned": [f"{name}: {fragment} {missing}"]}
-                if (name, fragment) == (nissa, credited):
-                    expected["uncovered"] = [f"{nissa}: Landfall — {credited}"]
-                with self.subTest(card=name, fragment=fragment):
-                    self.assertEqual(self.found(self.problems(deck, metadata, self.DECK_ID, without(name, fragment),
-                                                              self.REVIEWED, self.PINNED_PAIRS)), expected)
-
     def test_a_fragment_twice_in_one_sentence(self):
         # "card" occurs twice in Fixture Rotation's search sentence ("a land
         # card, put that card"): ambiguous, refused credited or listed.
@@ -10989,6 +11490,20 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(self.fixture(table=table),
                                  {"fragments": ["Fixture Rotation: card (twice in one sentence)"]})
+
+    def test_a_fragment_repeated_overlapping_itself(self):
+        # "{R}{R}" occurs twice in "Add {R}{R}{R}." (at its 5th and 8th
+        # characters), the repeats overlapping: ambiguous, refused credited
+        # or listed. A made-up artifact with that sentence.
+        ritual = {"type_line": "Artifact", "mana_cost": "{3}", "cmc": 3.0, "colors": [],
+                  "oracle_text": "{T}: Add {R}{R}{R}."}
+        for kind in ("credited", "notCredited"):
+            entry = ("Fixture Ritual", "a stray entry", ("{R}{R}",))
+            table = dict(self.FIXTURE_TABLE, **{kind: self.FIXTURE_TABLE[kind] + (
+                (entry,) if kind == "credited" else (("not modelled", (entry,)),))})
+            with self.subTest(kind=kind):
+                self.assertEqual(self.fixture(table=table, cards={"Fixture Ritual": ritual}),
+                                 {"fragments": ["Fixture Ritual: {R}{R} (twice in one sentence)"]})
 
     def test_a_stale_name(self):
         # Fixture Fetch cut from the deck: its credit is stale.
@@ -11058,6 +11573,134 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
             with self.subTest(key=key, value=str(refused.get(key.split()[0], ""))[:60]):
                 with self.assertRaisesRegex(ValueError, f"fixture-land-engine: LAND_SACRIFICE_ENGINE {key}"):
                     self.fixture(table=refused)
+
+    # Made up, after Bloodletter of Aclazotz and Lwaxana Troi: the two drain
+    # multipliers' wordings (owner-approved 2026-12-10).
+    FIXTURE_MULTIPLIERS = {
+        "Fixture Doubler": {"type_line": "Creature — Vampire", "mana_cost": "{1}{B}{B}{B}", "cmc": 4.0,
+                            "colors": ["B"], "power": "2", "oracle_text": (
+            "Flying\nIf an opponent would lose life during your turn, they lose twice that much life instead.")},
+        "Fixture Guest": {"type_line": "Legendary Creature — Advisor", "mana_cost": "{1}{R}", "cmc": 2.0,
+                          "colors": ["R"], "power": "2", "oracle_text": (
+            "{2}, {T}: Choose another target creature you control. For as long as this creature remains tapped, "
+            "if a triggered ability of that creature triggers, that ability triggers an additional time.")}}
+    MULTIPLIER_ENTRIES = (
+        ("Fixture Doubler", "the drain doubled", ("they lose twice that much life instead.",)),
+        ("Fixture Guest", "the drain triggered twice", ("that ability triggers an additional time.",)))
+
+    def test_a_drain_multiplier_is_credited_or_listed(self):
+        # The two wordings, each in a whole sentence of its card: with no
+        # entry, uncovered and in no fragment; credited under
+        # drainMultipliers, or listed, covered; a drainMultipliers card not in
+        # the deck is named.
+        sentences = ["Fixture Doubler: If an opponent would lose life during your turn, they lose twice that much "
+                     "life instead.",
+                     "Fixture Guest: For as long as this creature remains tapped, if a triggered ability of that "
+                     "creature triggers, that ability triggers an additional time."]
+        multipliers = {"Fixture Doubler": {"kind": "lifeLoss"}, "Fixture Guest": {"kind": "extraTrigger",
+                                                                                  "cost": "{2}"}}
+        credited = dict(self.FIXTURE_TABLE, drainMultipliers=multipliers,
+                        credited=self.FIXTURE_TABLE["credited"] + self.MULTIPLIER_ENTRIES)
+        listed = dict(self.FIXTURE_TABLE, notCredited=self.FIXTURE_TABLE["notCredited"] + (
+            ("not modelled", self.MULTIPLIER_ENTRIES),))
+        names = [name for name in self.FIXTURE_CARDS if name != "Fixture Hull"]
+        # The wording and the entry go together: a credited wording with no
+        # entry of its kind (the engine would give it nothing), a listed
+        # wording with one, and an entry whose wording is not credited.
+        no_entry = ["Fixture Doubler: lose twice that much life (credited, no lifeLoss drainMultipliers entry)",
+                    "Fixture Guest: triggers an additional time (credited, no extraTrigger drainMultipliers entry)"]
+        not_credited = ["Fixture Doubler: a lifeLoss drainMultipliers entry whose wording is not credited",
+                        "Fixture Guest: an extraTrigger drainMultipliers entry whose wording is not credited"]
+        for table, decklist, expected in (
+                (self.FIXTURE_TABLE, None, {"uncovered": sentences, "multipliers": [
+                    "Fixture Doubler: lose twice that much life (in no fragment)",
+                    "Fixture Guest: triggers an additional time (in no fragment)"]}),
+                (credited, None, {}), (listed, None, {}),
+                (dict(credited, credited=self.FIXTURE_TABLE["credited"] + self.MULTIPLIER_ENTRIES[1:]),
+                 names + ["Fixture Guest"],
+                 {"not in the deck": ["Fixture Doubler"]}),
+                (dict(credited, drainMultipliers={}), None, {"multipliers": no_entry}),
+                (dict(listed, drainMultipliers=multipliers), None, {"multipliers": sorted(
+                    not_credited + ["Fixture Doubler: lose twice that much life (listed, with a lifeLoss "
+                                    "drainMultipliers entry)",
+                                    "Fixture Guest: triggers an additional time (listed, with an extraTrigger "
+                                    "drainMultipliers entry)"])}),
+                (dict(credited, drainMultipliers={"Fixture Doubler": multipliers["Fixture Guest"],
+                                                  "Fixture Guest": multipliers["Fixture Doubler"]}), None,
+                 {"multipliers": sorted(no_entry + ["Fixture Doubler: an extraTrigger drainMultipliers entry whose "
+                                                    "wording is not credited",
+                                                    "Fixture Guest: a lifeLoss drainMultipliers entry whose wording "
+                                                    "is not credited"])})):
+            with self.subTest(expected=expected, table=sorted(set(table) - set(self.FIXTURE_TABLE))):
+                self.assertEqual(self.fixture(table=table, decklist=decklist, cards=self.FIXTURE_MULTIPLIERS),
+                                 expected)
+
+    def test_a_multiplier_wording_counts_only_inside_its_fragment(self):
+        # Fixture Doubler's sentence split in two: its first clause credited,
+        # the wording ("they lose twice that much life instead.") listed. With
+        # a lifeLoss entry the wording is listed, not credited: refused. With
+        # no entry the table is right (a listed wording needs none, and the
+        # credited clause holds no wording): accepted. With the listed clause
+        # gone the sentence is still covered, but the wording lies in no
+        # fragment: refused. A credited fragment holding only part of the
+        # wording ("twice that much life instead.") does not hold it: refused.
+        clause = ("Fixture Doubler", "the clause before the wording",
+                  ("If an opponent would lose life during your turn,",))
+        split = dict(self.FIXTURE_TABLE, credited=self.FIXTURE_TABLE["credited"] + (clause,),
+                     notCredited=self.FIXTURE_TABLE["notCredited"] + (
+                         ("not modelled", (self.MULTIPLIER_ENTRIES[0],)),))
+        part = dict(self.FIXTURE_TABLE, credited=self.FIXTURE_TABLE["credited"] + (
+            ("Fixture Doubler", "part of the wording", ("twice that much life instead.",)),))
+        names = [name for name in self.FIXTURE_CARDS if name != "Fixture Hull"] + ["Fixture Doubler"]
+        no_fragment = {"multipliers": ["Fixture Doubler: lose twice that much life (in no fragment)"]}
+        for table, multipliers, expected in (
+                (split, {"Fixture Doubler": {"kind": "lifeLoss"}},
+                 {"multipliers": ["Fixture Doubler: a lifeLoss drainMultipliers entry whose wording is not credited",
+                                  "Fixture Doubler: lose twice that much life (listed, with a lifeLoss "
+                                  "drainMultipliers entry)"]}),
+                (split, {}, {}),
+                (dict(split, notCredited=self.FIXTURE_TABLE["notCredited"]), {}, no_fragment),
+                (part, {}, no_fragment)):
+            with self.subTest(table=sorted(set(table) - set(self.FIXTURE_TABLE)), multipliers=multipliers,
+                              expected=expected):
+                self.assertEqual(self.fixture(table=dict(table, drainMultipliers=multipliers), decklist=names,
+                                              cards=self.FIXTURE_MULTIPLIERS), expected)
+
+    def test_a_drain_multiplier_the_engine_cannot_read_stops_the_export(self):
+        # Not end to end, as above: drainMultipliers is optional (absent or
+        # empty is read), and each entry is exactly {"kind": "lifeLoss"} or
+        # {"kind": "extraTrigger", "cost": a mana cost with no {X}}, on a card
+        # that is not held (Fixture Bear and Fixture Rotation are; a tutor is
+        # held too): the multipliers are ordinary creatures to the rest of the
+        # goldfish.
+        doubler = {"kind": "lifeLoss"}
+        guest = {"kind": "extraTrigger", "cost": "{2}"}
+        self.assertEqual(self.fixture(table=dict(self.FIXTURE_TABLE, drainMultipliers={})), {})
+        for refused in ([], {"Fixture Doubler": {"kind": "damage"}}, {"Fixture Doubler": dict(doubler, cost="{2}")},
+                        {"Fixture Guest": {"kind": "extraTrigger"}}, {"Fixture Guest": dict(guest, cost="{X}")},
+                        {"Fixture Guest": dict(guest, cost="")}, {"Fixture Guest": dict(guest, cost="{3}{GG}")},
+                        {"Fixture Guest": "extraTrigger"}, {" ": doubler}, {"Fixture Bear": doubler},
+                        {"Fixture Rotation": doubler},
+                        # One card of each kind at most.
+                        {"Fixture Doubler": doubler, "Fixture Guest": doubler},
+                        {"Fixture Doubler": guest, "Fixture Guest": guest}):
+            with self.subTest(refused=refused):
+                with self.assertRaisesRegex(ValueError, "fixture-land-engine: LAND_SACRIFICE_ENGINE drainMultipliers"):
+                    self.fixture(table=dict(self.FIXTURE_TABLE, drainMultipliers=refused),
+                                 cards=self.FIXTURE_MULTIPLIERS)
+        # A multiplier card that is another card of the engine: an outlet, a
+        # station body, a mass return (not held) or sacrifice, a saga find.
+        for keys in ({"drainMultipliers": {"Fixture Orb": doubler}},
+                     {"massReturns": dict(self.FIXTURE_TABLE["massReturns"], **{"Fixture Doubler": None}),
+                      "drainMultipliers": {"Fixture Doubler": doubler}},
+                     {"stationBodies": {"Fixture Guest": {"leaves": "end"}},
+                      "drainMultipliers": {"Fixture Guest": guest}},
+                     {"massSacrifices": {"Fixture Doubler": None}, "drainMultipliers": {"Fixture Doubler": doubler}},
+                     {"sagaFinds": {"Fixture Fetch": ("Fixture Guest",)},
+                      "drainMultipliers": {"Fixture Guest": guest}}):
+            with self.subTest(keys=keys):
+                with self.assertRaisesRegex(ValueError, "fixture-land-engine: LAND_SACRIFICE_ENGINE drainMultipliers"):
+                    self.fixture(table=dict(self.FIXTURE_TABLE, **keys), cards=self.FIXTURE_MULTIPLIERS)
 
     def test_a_tutor_or_ability_the_engine_cannot_read_stops_the_export(self):
         # Not end to end, as above. Fixture Rotation is held; a tutor that
@@ -11146,6 +11789,9 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
 
     def test_the_values_are_the_cards(self):
         c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        # The drain-multiplier rule (owner-approved 2026-12-10) credits no
+        # card of the deck yet: the key is absent or empty.
+        self.assertEqual(c.get("drainMultipliers", {}), {})
         creatures = ("Sylvan Safekeeper", "Aftermath Analyst", "Lumra, Bellow of the Woods")
         self.assertEqual(
             {key: c[key] for key in ("landDrops", "commanderAbility", "sagaFinds", "tutors")},

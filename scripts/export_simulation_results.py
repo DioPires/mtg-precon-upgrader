@@ -2154,9 +2154,9 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 "a station body found by a tutor, and a warp card cast again from exile",
                 "Lumra's power for station (a * power reads as 0)",
                 "the drain as damage in the lethal proxy",
-                "a land played as the turn's first land drop that sacrifices lands as it enters (a fetch land "
-                "cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the turn "
-                "Hearthhull reaches 8 counters those sacrifices drain nothing",
+                "a land played at the turn's land drop before station that sacrifices lands as it enters (a "
+                "fetch land cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the "
+                "turn Hearthhull reaches 8 counters those sacrifices drain nothing",
             )),
             ("reads high", (
                 "no opponent: no removal on Hearthhull, no graveyard hate, no counterspell",
@@ -2757,12 +2757,21 @@ LAND_ENGINE_KEYS = frozenset({
     "stationTarget", "drainPerLand", "stationBodies", "outlets", "manaOutlet", "massReturns", "massSacrifices",
     "entryMills", "landfallMills", "landDrops", "commanderAbility", "sagaFinds", "tutors", "held",
     "mulliganKeep", "credited", "notCredited", "notModelled"})
+# The drain-multiplier rule (owner-approved 2026-12-10): card name ->
+# {"kind": "lifeLoss"} (Bloodletter of Aclazotz) or {"kind": "extraTrigger",
+# "cost": its activation} (Lwaxana Troi, Charming Guest).
+LAND_ENGINE_OPTIONAL_KEYS = frozenset({"drainMultipliers"})
 LAND_ENGINE_TUTOR_ZONES = frozenset({"battlefield", "hand"})
 
 
 def check_land_sacrifice_engine(deck_id: str, config: dict) -> None:
     """Stop on a LAND_SACRIFICE_ENGINE entry the goldfish cannot read: a key
-    outside LAND_ENGINE_KEYS or a missing one, a count that is not a
+    outside LAND_ENGINE_KEYS and LAND_ENGINE_OPTIONAL_KEYS or a missing one
+    of the first, a drainMultipliers entry that is not a card outside held
+    and the engine's other cards (station bodies, outlets, mass returns and
+    sacrifices, saga finds; a tutor is held) mapped to exactly {"kind":
+    "lifeLoss"} or {"kind": "extraTrigger", "cost": a cost with no {X}}, or
+    two cards of one kind, a count that is not a
     positive integer, a body whose ``leaves`` is not in LAND_ENGINE_LEAVES or
     whose warp cost is not a mana cost (gate_tags_lib's check of a combo
     line's extraCost: "" and "{3}{GG}" fail), has {X} or a symbol the cost
@@ -2797,8 +2806,9 @@ def check_land_sacrifice_engine(deck_id: str, config: dict) -> None:
             isinstance(line, tuple) and len(line) == 3 and isinstance(line[0], str) and line[0].strip()
             and isinstance(line[1], str) and line[1].strip() and names(line[2]) and line[2] for line in value)
 
-    if set(config) != LAND_ENGINE_KEYS:
-        fail(f"keys {sorted(set(config) ^ LAND_ENGINE_KEYS)}: expected exactly {sorted(LAND_ENGINE_KEYS)}")
+    if not LAND_ENGINE_KEYS <= set(config) <= LAND_ENGINE_KEYS | LAND_ENGINE_OPTIONAL_KEYS:
+        fail(f"keys {sorted((set(config) ^ LAND_ENGINE_KEYS) - LAND_ENGINE_OPTIONAL_KEYS)}: expected exactly "
+             f"{sorted(LAND_ENGINE_KEYS)} and optionally {sorted(LAND_ENGINE_OPTIONAL_KEYS)}")
     for key in ("stationTarget", "drainPerLand"):
         if not counts({key: config[key]}):
             fail(f"{key} {config[key]!r} is not a positive integer")
@@ -2844,6 +2854,26 @@ def check_land_sacrifice_engine(deck_id: str, config: dict) -> None:
                 isinstance(group, tuple) and len(group) == 2 and isinstance(group[0], str) and group[0].strip()
                 and entry_ok(group[1]) and group[1] for group in config[key]):
             fail(f"{key}: expected (reason, entries) groups with a non-blank reason")
+
+    def multiplier_ok(entry) -> bool:
+        if entry == {"kind": "lifeLoss"}:
+            return True
+        return (isinstance(entry, dict) and set(entry) == {"kind", "cost"} and entry["kind"] == "extraTrigger"
+                and isinstance(entry["cost"], str) and cost_ok(entry["cost"]))
+
+    # The engine's other cards (a tutor is held): a multiplier card is an
+    # ordinary creature to the goldfish, never one of them.
+    engine_cards = (set(config["held"]) | set(bodies) | pieces
+                    | {card for cards in config["sagaFinds"].values() for card in cards})
+    multipliers = config.get("drainMultipliers", {})
+    if not isinstance(multipliers, dict) or not all(
+            isinstance(name, str) and name.strip() and name not in engine_cards and multiplier_ok(entry)
+            for name, entry in multipliers.items()) or any(
+            sum(1 for entry in multipliers.values() if entry["kind"] == kind) > 1
+            for kind in ("lifeLoss", "extraTrigger")):
+        fail(f"drainMultipliers {multipliers!r} (expected at most one card of each kind, none of them held or "
+             "another card of the engine: {'kind': 'lifeLoss'} or {'kind': 'extraTrigger', 'cost': a cost with "
+             "no {X}})")
 
 
 def ready_attackers(permanents: list[dict], turn: int) -> list[dict]:
@@ -7489,11 +7519,12 @@ class LandLedger(list):
     def sacrificed(self, record: dict) -> None:
         """A land of ours was sacrificed: a land card joins the graveyard,
         and with the commander at stationTarget counters or more the drain
-        rises by drainPerLand."""
+        rises by drainPerLand times the drain multiplier in effect
+        (land_engine_multiplier)."""
         if self.profiles[record["name"]]["libraryLand"]:
             self.graveyard.append(record["name"])
         if land_engine_counters(self.permanents, self.commander_name) >= self.engine["stationTarget"]:
-            self.drain += self.engine["drainPerLand"]
+            self.drain += self.engine["drainPerLand"] * land_engine_multiplier(self.engine, self.permanents)
 
 
 def land_engine_context(config: dict, profiles: dict) -> dict:
@@ -7507,8 +7538,25 @@ def land_engine_context(config: dict, profiles: dict) -> dict:
                      else profiles[name]["manaCost"],
                      "power": profiles[name]["printedPower"], "leaves": entry["leaves"]}
               for name, entry in config["stationBodies"].items() if name in profiles}
-    return dict(config, bodies=bodies, activations=activations,
+    triggers = {name: parse_generic_mana_cost(entry["cost"], name)
+                for name, entry in config.get("drainMultipliers", {}).items() if entry["kind"] == "extraTrigger"}
+    return dict(config, bodies=bodies, activations=activations, triggerCosts=triggers,
                 abilityCost=parse_generic_mana_cost(config["commanderAbility"]["cost"], "commanderAbility"))
+
+
+def land_engine_multiplier(engine: dict, permanents: list[dict]) -> int:
+    """The drain-multiplier rule (owner-approved 2026-12-10): how many times
+    each land sacrificed now drains drainPerLand. One trigger, and one more
+    once the extraTrigger card is activated (``landEngineTrigger``: Lwaxana
+    Troi, tapped for the game, "that ability triggers an additional time");
+    each trigger doubled while the lifeLoss card is on the battlefield,
+    tapped or not (Bloodletter of Aclazotz, "they lose twice that much life
+    instead": the goldfish sacrifices lands only on our turn).
+    check_land_sacrifice_engine allows one card of each kind."""
+    kinds = engine.get("drainMultipliers", {})
+    triggers = 1 + sum(1 for p in permanents if p.get("landEngineTrigger"))
+    doublers = sum(1 for p in permanents if kinds.get(p["name"], {}).get("kind") == "lifeLoss")
+    return triggers * 2 ** doublers
 
 
 def land_engine_counters(permanents: list[dict], commander_name: str) -> int:
@@ -7668,7 +7716,13 @@ def land_engine_ready(engine: dict, pool: "GoldfishManaPool", hand: list[str], p
     Finale of Devastation {X}{G}{G}). A line's tutors are different cards, and one whose entry
     has ``sacrificesCreature`` needs a creature of ours on the battlefield
     that is not the commander and not one of the line's pieces, one for
-    each such tutor. It changes nothing."""
+    each such tutor. With drainMultipliers, d is drainPerLand times the
+    multiplier in effect (land_engine_multiplier), doubled again by an
+    extraTrigger card that could be activated now and by a lifeLoss card in
+    the hand cast in the line, each tried with and without, their costs paid
+    by the pool beside the line's (never by manaOutlet's mana); a tutor's
+    creature is not a multiplier card the option counts. It changes
+    nothing."""
     if land_engine_counters(permanents, commander_name) < engine["stationTarget"]:
         return False
     lands = len(ledger)
@@ -7676,13 +7730,40 @@ def land_engine_ready(engine: dict, pool: "GoldfishManaPool", hand: list[str], p
     library_lands = [card for card in library if profiles[card]["libraryLand"]]
     fetched = min(lands, len(library_lands))
     need = GOLDFISH_LETHAL_DAMAGE_PROXY - ledger.drain
-    per_land = engine["drainPerLand"]
-    line_a = per_land * (2 * lands + graveyard)
-    line_b = per_land * (lands + fetched)
-    line_ab = per_land * (2 * lands + 2 * fetched + graveyard)
-    # Line A+B's total is the largest of the three: below the target, no
-    # line is ready.
-    if line_ab < need:
+    # The drain-multiplier rule: the multiplier cards in effect (an
+    # activated extraTrigger card, a lifeLoss card on the battlefield), and
+    # the cards the line may add: an extraTrigger card untapped on the
+    # battlefield since the turn began (its activation added to the costs
+    # the pool pays), a lifeLoss card in the hand (cast in the line before
+    # any land is sacrificed: its mana cost, likewise). Each combination is
+    # tried, every card in effect counted or not (one not counted may be
+    # the creature a tutor sacrifices). Each option is (drain per land, its
+    # costs, the multiplier cards it counts, which a tutor does not
+    # sacrifice, the pool that pays: without the extraTrigger card's own
+    # mana when it is activated, {T} being in its cost, as find_payment's
+    # ``taps``). check_land_sacrifice_engine allows one card of each kind.
+    kinds = engine.get("drainMultipliers", {})
+    in_effect = sorted(p["name"] for p in permanents if p.get("landEngineTrigger")
+                       or kinds.get(p["name"], {}).get("kind") == "lifeLoss")
+    triggers = [None] + [p for p in permanents if p["name"] in engine["triggerCosts"]
+                         and not p.get("tapped") and not p.get("landEngineTrigger")
+                         and p.get("enteredTurn", pool.turn) < pool.turn]
+    cast = [None] + sorted({name for name in hand if kinds.get(name, {}).get("kind") == "lifeLoss"})
+    options = []
+    for size in range(len(in_effect) + 1):
+        for counted in itertools.combinations(in_effect, size):
+            for trigger, doubler in itertools.product(triggers, cast):
+                kept = set(counted) | {trigger and trigger["name"], doubler} - {None}
+                extra_triggers = sum(1 for name in kept if kinds[name]["kind"] == "extraTrigger")
+                doublers = sum(1 for name in kept if kinds[name]["kind"] == "lifeLoss")
+                options.append((engine["drainPerLand"] * (1 + extra_triggers) * 2 ** doublers,
+                                ([engine["triggerCosts"][trigger["name"]]] if trigger else [])
+                                + ([profiles[doubler]["manaCost"]] if doubler else []), kept,
+                                pool if trigger is None
+                                else pool.without(lambda atom, t=trigger: getattr(atom, "source", None) is not t)))
+    # Line A+B's total is the largest of the three: below the target at the
+    # largest drain per land, no line is ready.
+    if max(option[0] for option in options) * (2 * lands + 2 * fetched + graveyard) < need:
         return False
     on_board = {p["name"] for p in permanents}
     outlets = land_engine_pieces(engine, engine["outlets"], hand, on_board, library, profiles, False)
@@ -7717,39 +7798,41 @@ def land_engine_ready(engine: dict, pool: "GoldfishManaPool", hand: list[str], p
             return [tutor_cost, spell] + after, spell
         return [tutor_cost] + after, tutor_cost
 
-    def tutors_ok(*chosen) -> bool:
+    def tutors_ok(kept: set, *chosen) -> bool:
         """Whether the line's tutors are different cards and each that
-        sacrifices a creature has one the line does not use."""
+        sacrifices a creature has one the line does not use and that is not
+        one of the multiplier cards ``kept``."""
         tutors = [tutor for _, _, tutor in chosen if tutor is not None]
         if len(tutors) != len(set(tutors)):
             return False
         sacrificed = sum(1 for tutor in tutors if engine["tutors"][tutor].get("sacrificesCreature"))
         if not sacrificed:
             return True
-        used = {name for name, _, _ in chosen}
+        used = {name for name, _, _ in chosen} | kept
         return sacrificed <= sum(1 for p in permanents if p["name"] != commander_name and p["name"] not in used
                                  and creature_now(profiles[p["name"]], permanents, profiles))
 
-    if outlets and returns and line_a >= need:
-        on_battlefield = [land["colors"] for land in ledger]
-        for outlet, ret in itertools.product(outlets, returns):
-            costs, spell = return_costs(ret)
-            if tutors_ok(outlet, ret) and land_line_payable(pool, [outlet[1]] + costs, spell,
-                                                            squandered(outlet[0], on_battlefield)):
-                return True
-    if sacrifices and line_b >= need:
-        for sacrifice, partner in itertools.product(sacrifices, outlets + sacrifices):
-            if partner[0] != sacrifice[0] and tutors_ok(sacrifice, partner) \
-                    and land_line_payable(pool, [sacrifice[1], partner[1]]):
-                return True
-    if outlets and sacrifices and returns:
-        found = sorted((land_colors(profiles[card], played=False) for card in library_lands),
-                       key=lambda colours: (not colours, "G" not in colours))[:fetched]
-        for outlet, sacrifice, ret in itertools.product(outlets, sacrifices, returns):
-            costs, spell = return_costs(ret)
-            if tutors_ok(outlet, sacrifice, ret) and land_line_payable(
-                    pool, [outlet[1], sacrifice[1]] + costs, spell, squandered(outlet[0], found)):
-                return True
+    for per_land, extra, kept, payer in options:
+        if outlets and returns and per_land * (2 * lands + graveyard) >= need:
+            on_battlefield = [land["colors"] for land in ledger]
+            for outlet, ret in itertools.product(outlets, returns):
+                costs, spell = return_costs(ret)
+                if tutors_ok(kept, outlet, ret) and land_line_payable(
+                        payer, [outlet[1]] + costs + extra, spell, squandered(outlet[0], on_battlefield)):
+                    return True
+        if sacrifices and per_land * (lands + fetched) >= need:
+            for sacrifice, partner in itertools.product(sacrifices, outlets + sacrifices):
+                if partner[0] != sacrifice[0] and tutors_ok(kept, sacrifice, partner) \
+                        and land_line_payable(payer, [sacrifice[1], partner[1]] + extra):
+                    return True
+        if outlets and sacrifices and returns and per_land * (2 * lands + 2 * fetched + graveyard) >= need:
+            found = sorted((land_colors(profiles[card], played=False) for card in library_lands),
+                           key=lambda colours: (not colours, "G" not in colours))[:fetched]
+            for outlet, sacrifice, ret in itertools.product(outlets, sacrifices, returns):
+                costs, spell = return_costs(ret)
+                if tutors_ok(kept, outlet, sacrifice, ret) and land_line_payable(
+                        payer, [outlet[1], sacrifice[1]] + costs + extra, spell, squandered(outlet[0], found)):
+                    return True
     return False
 
 
@@ -9151,6 +9234,27 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 continue
             return
 
+    def land_engine_trigger(hull: dict) -> None:
+        """The drain-multiplier rule, at the end of the main phase (after the
+        engine's actions and the ordinary casts, before combat): with the
+        commander at stationTarget counters or more, the drainMultipliers
+        extraTrigger card, untapped, not yet activated and on the battlefield
+        since the turn began, is activated when the mana left pays its cost
+        ({T} in it: spend's ``taps``, so its own mana cannot pay). It stays
+        tapped for the game (``landEngineTrigger``: Lwaxana Troi is not
+        untapped), so it no longer stations or attacks, and its combat value
+        is 0; each land sacrificed from then on drains once more
+        (land_engine_multiplier)."""
+        if hull.get("chargeCounters", 0) < land_engine["stationTarget"]:
+            return
+        for record in permanents:
+            if (record["name"] in land_engine["triggerCosts"] and not record.get("landEngineTrigger")
+                    and record.get("enteredTurn", turn) < turn
+                    and spend(land_engine["triggerCosts"][record["name"]], taps=record)):
+                record.update(landEngineTrigger=True, combat=0)
+                land_engine_check()
+                return
+
     def land_engine_ability(hull: dict) -> bool:
         """LAND_SACRIFICE_ENGINE part 4, the commander's ability ("2+ | {1},
         {T}, Sacrifice a land: Draw two cards. You may play an additional
@@ -9341,9 +9445,12 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         if ping_state is not None:
             ping_state["activated"] = set()  # once each turn (rule A)
         # Untap step (R1): every permanent untaps, except a one-shot source
-        # that does not untap (its ``onceSpent`` stays until it re-arms).
+        # that does not untap (its ``onceSpent`` stays until it re-arms) and
+        # a LAND_SACRIFICE_ENGINE extraTrigger card once activated
+        # (``landEngineTrigger``: "You may choose not to untap").
         for permanent in permanents:
-            permanent["tapped"] = bool(permanent.get("onceSpent")) and not permanent["manaAtoms"]
+            permanent["tapped"] = (bool(permanent.get("onceSpent")) and not permanent["manaAtoms"]) \
+                or bool(permanent.get("landEngineTrigger"))
         # TOKEN_MAKER_ENGINE commander draw: the tokens untapped at the last
         # opponent's end step are every Food except any that entered tapped on
         # your last turn, and the creature tokens made then, which could not
@@ -9788,6 +9895,13 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                                      permanents, battlefield_lands, profiles,
                                      commander_colors)
                 token_creatures += chosen_profile["tokenCreatures"]
+
+        # LAND_SACRIFICE_ENGINE drain-multiplier rule: the extraTrigger card's
+        # standing activation, from the mana the main phase left.
+        if land_engine is not None:
+            hull = next((p for p in permanents if p["name"] == commander_name), None)
+            if hull is not None:
+                land_engine_trigger(hull)
 
         # DEC-405 — transform, then free-deploy at the beginning of combat.
         # The activation ({4}{U}{R}, no {T}) is sorcery-speed and paid out of
@@ -10964,8 +11078,58 @@ def land_engine_methodology(config: dict, commander_name: str) -> str:
     credited = "; ".join(f"{name}: {ability}" for name, ability, _ in config["credited"])
     not_credited = " ".join(f"Not credited ({reason}): " + "; ".join(ability for _, ability, _ in group) + "."
                             for reason, group in config["notCredited"])
-    not_modelled = " ".join(f"Not modelled ({reason}): " + "; ".join(items) + "."
-                            for reason, items in config["notModelled"])
+    # The drain-multiplier rule (owner-approved 2026-12-10), for the kinds the
+    # key holds (check_land_sacrifice_engine: one card of each at most).
+    kinds = config.get("drainMultipliers") or {}
+    doubler = next((name for name, entry in kinds.items() if entry["kind"] == "lifeLoss"), None)
+    trigger = next((name for name, entry in kinds.items() if entry["kind"] == "extraTrigger"), None)
+    outlet = config["manaOutlet"]
+    outlet_mana = f"{outlet}' mana" if outlet and outlet.endswith("s") else f"{outlet}'s mana"
+    doubled = f"({2 * per_land} a land, not {per_land})"
+    readiness = ([f"{trigger} if it could be activated now (its cost added to the line's; none of its own mana "
+                  "pays it)"] if trigger else []) + (
+        [f"{doubler} in the hand, cast in the line before any land is sacrificed (its mana cost added to the "
+         "line's)"] if doubler else [])
+    multipliers = "" if not kinds else (
+        " Drain multipliers (owner-approved 2026-12-10): the line totals above are the unmultiplied values; a "
+        "multiplier multiplies the drain per land in them and in the drain."
+        + (f" {doubler} doubles each drain on our turn while it is on the battlefield, tapped or not {doubled}."
+           if doubler else "")
+        + (f" {trigger} ({kinds[trigger]['cost']}, {{T}}) is activated at the end of our main phase, after the "
+           "engine's actions and the ordinary casts, from the mana left, once "
+           f"{commander_name} has {target} or more counters, when {trigger} is untapped and has been on the "
+           "battlefield since the turn began; from then on it stays tapped for the game (it neither stations, "
+           "attacks nor counts in the combat value), and each land sacrificed triggers the drain once more "
+           f"{doubled}. Station taps it like any creature when the creatures tapped before it fall short of "
+           f"{target} counters, and it then cannot be activated that turn." if trigger else "")
+        + (f" With both, {4 * per_land} a land." if doubler and trigger else "")
+        + " The readiness check counts the multiplier in effect" + ("," if len(readiness) > 1 else " and")
+        + f" {' and '.join(readiness)}, each combination tried; these costs are paid from the pool"
+        + (f", never by {outlet_mana}" if outlet else "")
+        + ". A multiplier card the line counts is not the creature a tutor sacrifices. No tutor supplies a "
+        "multiplier card (reads low).")
+    sacrificing = sorted(name for name, entry in config["tutors"].items() if entry.get("sacrificesCreature"))
+    reads_low = [] if not kinds else (
+        ["a land sacrificed in our main phase before "
+         + " or ".join([f"{trigger}'s activation"] * bool(trigger) + [f"{doubler}'s cast"] * bool(doubler))
+         + " that turn (a fetch land played at the turn's land drop or an extra one, "
+         f"{commander_name}'s ability) drains unmultiplied by it"]
+        + [f"a haste source such as Need for Speed could let {trigger} be activated the turn it is "
+           "cast"] * bool(trigger)
+        + [f"a multiplier card sacrificed to {card_list_text(sacrificing)} after the line's first wave of "
+           "sacrifices is not credited for that wave"] * bool(sacrificing)
+        + [f"{doubler} also doubles the life lost to combat damage and other life loss on our turn, which the "
+           "lethal proxy does not count"] * bool(doubler))
+    # The multiplier items join the first "reads low" group (a group of its
+    # own when there is none); every group keeps its place and its items.
+    groups = list(config["notModelled"])
+    if reads_low:
+        first = next((index for index, (reason, _) in enumerate(groups) if reason == "reads low"), None)
+        if first is None:
+            groups.append(("reads low", tuple(reads_low)))
+        else:
+            groups[first] = ("reads low", tuple(groups[first][1]) + tuple(reads_low))
+    not_modelled = " ".join(f"Not modelled ({reason}): " + "; ".join(items) + "." for reason, items in groups)
     return (
         " Land-sacrifice engine (owner-approved plan of 2026-12-09, rules 1 to 6 and optional parts 1 to 6): in "
         "this deck Combo lethal "
@@ -11022,7 +11186,7 @@ def land_engine_methodology(config: dict, commander_name: str) -> str:
            else ".")
         + " Each land sacrificed while "
         f"{commander_name} has {target} or more counters adds {config['drainPerLand']} to the drain, which is "
-        "life loss, not damage: the lethal proxy does not count it. Never cast: "
+        f"life loss, not damage: the lethal proxy does not count it.{multipliers} Never cast: "
         f"{card_list_text(config['held'])}; a paid mulligan bottoms them first, as held interaction, except "
         f"the kill cards{' and the tutors' if config['tutors'] else ''}, {card_list_text(config['mulliganKeep'])}, "
         f"bottomed last of the spells as a combo line's pieces are. Credited: {credited}. {not_credited} "
