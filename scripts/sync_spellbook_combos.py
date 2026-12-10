@@ -397,9 +397,6 @@ def extract_variant(v: dict) -> dict | None:
         "identity", "bracketTag", "manaNeeded", "easyPrerequisites", "notablePrerequisites",
         "description", "notes")}
     mana_value = need(v, "manaValueNeeded", _is_int, "has no integer 'manaValueNeeded'")
-    prices = need(v, "prices",
-                  lambda x: _is_dict(x) and all(_is_str(k) and _is_str(p) for k, p in x.items()),
-                  "has no 'prices' object of strings")
     # Null on 36 variants of the real export.
     popularity = need(v, "popularity", lambda x: x is None or _is_int(x),
                       "has no integer or null 'popularity'")
@@ -453,7 +450,6 @@ def extract_variant(v: dict) -> dict | None:
         "produces": produces,
         **texts,
         "manaValueNeeded": mana_value,
-        "prices": prices,
         "popularity": popularity or 0,
     }
 
@@ -465,17 +461,14 @@ def _is_str(value: object) -> bool:
 
 
 def _unwritable(value: object) -> bool:
-    """True when ``value`` is a string, a list of strings or an object of string keys and
-    values, the shapes of the strings the run reads, and one of those strings cannot be encoded
-    as UTF-8: a lone surrogate, which a JSON escape such as \\ud800 gives. Any other value is
-    False, so need() gives its shape message; nothing nested is searched, so no depth makes
-    this check raise RecursionError."""
+    """True when ``value`` is a string or a list of strings, the shapes of the strings the run
+    reads, and one of those strings cannot be encoded as UTF-8: a lone surrogate, which a JSON
+    escape such as \\ud800 gives. Any other value is False, so need() gives its shape message;
+    nothing nested is searched, so no depth makes this check raise RecursionError."""
     if isinstance(value, str):
         strings = [value]
     elif isinstance(value, list):
         strings = value
-    elif isinstance(value, dict):
-        strings = [*value, *value.values()]
     else:
         return False
     if not all(isinstance(text, str) for text in strings):
@@ -584,7 +577,6 @@ def build_detail(x: dict) -> dict:
         "prerequisites": {"easy": x["easyPrerequisites"], "notable": x["notablePrerequisites"]},
         "steps": x["description"],
         "notes": x["notes"],
-        "prices": x["prices"],
         "popularity": x["popularity"],
     }
 

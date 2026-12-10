@@ -1516,7 +1516,7 @@ class SyncSpellbookCombosTests(unittest.TestCase):
             return mutate
 
         name = "variant '500-501'"
-        deep = "1.00"  # a price nested 550 objects deep
+        deep = "B"  # a zone nested 550 objects deep
         for _ in range(550):
             deep = {"x": deep}
         use, card = ("uses", 0), ("uses", 0, "card")
@@ -1544,6 +1544,7 @@ class SyncSpellbookCombosTests(unittest.TestCase):
             ((*use, "quantity"), 1.5, f"{name} has a use with no whole-number 'quantity'"),
             ((*use, "zoneLocations"), "B", f"{name} has a use with no 'zoneLocations' list of strings"),
             ((*use, "zoneLocations"), ["B", 5], f"{name} has a use with no 'zoneLocations' list of strings"),
+            ((*use, "zoneLocations"), ["B", deep], f"{name} has a use with no 'zoneLocations' list of strings"),
             (("requires",), DROP, f"{name} has no 'requires' list of objects"),
             (("requires",), ["a sacrifice outlet"], f"{name} has no 'requires' list of objects"),
             (("requires", 0, "template"), "a sacrifice outlet",
@@ -1569,10 +1570,6 @@ class SyncSpellbookCombosTests(unittest.TestCase):
             (("bracketTag",), ["C"], f"{name} has no string 'bracketTag'"),
             (("manaValueNeeded",), "2", f"{name} has no integer 'manaValueNeeded'"),
             (("manaValueNeeded",), DROP, f"{name} has no integer 'manaValueNeeded'"),
-            (("prices",), "cheap", f"{name} has no 'prices' object of strings"),
-            (("prices",), {"cardkingdom": 1.5}, f"{name} has no 'prices' object of strings"),
-            (("prices",), {"tcg": deep}, f"{name} has no 'prices' object of strings"),
-            (("prices",), DROP, f"{name} has no 'prices' object of strings"),
             (("popularity",), "high", f"{name} has no integer or null 'popularity'"),
             (("popularity",), True, f"{name} has no integer or null 'popularity'"),
             (("popularity",), DROP, f"{name} has no integer or null 'popularity'"),
@@ -1628,8 +1625,8 @@ class SyncSpellbookCombosTests(unittest.TestCase):
 
     def test_text_that_cannot_be_written(self):
         """A string the run reads holding a lone surrogate (the JSON escape \\ud800, or the low
-        half \\udc00) cannot be written as UTF-8: the export's version, a card name, a zone and a
-        price's key are each refused in the scan of a download newer than the cache, before the
+        half \\udc00) cannot be written as UTF-8: the export's version, a card name and a zone
+        are each refused in the scan of a download newer than the cache, before the
         meta file is removed or the cache replaced; under --emit-details the detail shard already
         written stays in place."""
         def broken(mutate) -> bytes:
@@ -1651,9 +1648,7 @@ class SyncSpellbookCombosTests(unittest.TestCase):
             ("card name, --emit-details", broken(lambda v: v["uses"][0]["card"].update(name="Card \ud800")),
              card_name, ("--emit-details",)),
             ("zone", broken(lambda v: v["uses"][0].update(zoneLocations=["B", "\ud800"])),
-             f"{in_variant} 'zoneLocations' (position 501 in the variants list).", ()),
-            ("price key", broken(lambda v: v.update(prices={"tcg\ud800": "1.00"})),
-             f"{in_variant} 'prices' (position 501 in the variants list).", ()))
+             f"{in_variant} 'zoneLocations' (position 501 in the variants list).", ()))
         for label, body, problem, argv in cases:
             with self.subTest(label):
                 self.reset_derivatives()
@@ -1771,6 +1766,71 @@ class SyncSpellbookCombosTests(unittest.TestCase):
         self.assertIn("the export is cut off", out)
         self.assertIn("Corpus left unchanged (degrade to 'corpus stale').\n", out)
         self.assertEqual(self.snapshot(), before)
+
+    # ------------------------------------------------------------------ no vendor prices
+
+    def test_written_files_hold_no_prices(self):
+        """No file the run writes holds Commander Spellbook's vendor price fields (PRICE_KEYS) at
+        any depth (owner decision 2026-12-10: the published data holds no vendor prices), and the
+        run does not need them: every variant of the export carries a "prices" object, as the real
+        export does, except two kept ones, bare-1 with no "prices" and odd-1 whose "prices" is not
+        an object of strings. Both decks run Card 1, so each gets the priced included combo 1-2,
+        bare-1 and odd-1 as included combos and the priced near-miss near-1; 1-2 and near-1 carry
+        all three vendor members, so a writer that copied any one of them under its own name fails.
+        Checked: the decks' files, the matcher index, its sidecar and the detail shards, which must
+        hold bare-1 and odd-1."""
+        def uses_card_1(variant_id: str) -> dict:
+            v = variant(0)
+            v["id"] = variant_id
+            v["uses"][0]["card"].update(id=1, name="Card 1", oracleId="oracle-1")
+            return v
+
+        near = uses_card_1("near-1")
+        near["popularity"] = 5
+        near["uses"].append({"card": {"id": 2001, "name": "Card 2001", "oracleId": "oracle-2001"},
+                             "mustBeCommander": False, "quantity": 1, "zoneLocations": ["B"]})
+        bare = uses_card_1("bare-1")
+        del bare["prices"]
+        odd = uses_card_1("odd-1")
+        odd["prices"] = "x"
+        variants = [variant(n) for n in range(1000)] + [near, bare, odd]
+        for priced in (variants[1], near):
+            priced["prices"].update(cardkingdom="x", cardmarket="x")
+            self.assertEqual(sorted(priced["prices"]), ["cardkingdom", "cardmarket", "tcgplayer"])
+        self.write_cache()
+
+        code, out = self.run_script(export(NEW_TIMESTAMP, variants), "--emit-details")
+
+        self.assertEqual(code, 0, out[-400:])
+        for deck_id, deck_file in self.deck_combos.items():
+            written = json.loads(deck_file.read_text(encoding="utf-8"))
+            with self.subTest(deck_id):
+                self.assertLessEqual({"1-2", "bare-1", "odd-1"}, {c["id"] for c in written["included"]})
+                self.assertEqual([c["id"] for c in written["nearMisses"]], ["near-1"])
+                self.assertEqual(paths_of_keys(written, PRICE_KEYS), [])
+        shards = sorted((self.root / "data" / "spellbook" / "details").glob("*.json"))
+        self.assertTrue(shards)
+        shard_ids = {row["id"] for path in shards
+                     for row in json.loads(path.read_text(encoding="utf-8"))["variants"]}
+        self.assertLessEqual({"bare-1", "odd-1"}, shard_ids)
+        for path in [self.matcher_index, self.sidecar, *shards]:
+            with self.subTest(path.name):
+                self.assertEqual(paths_of_keys(json.loads(path.read_text(encoding="utf-8")), PRICE_KEYS), [])
+
+
+# Commander Spellbook's vendor price fields: the "prices" object of a variant and the vendor
+# names its members had.
+PRICE_KEYS = ("prices", "cardkingdom", "cardmarket", "tcgplayer")
+
+
+def paths_of_keys(value: object, keys: tuple[str, ...], path: str = "$") -> list[str]:
+    """The path of every object member named one of ``keys`` in ``value``, at any depth."""
+    if isinstance(value, dict):
+        found = [f"{path}.{k}" for k in value if k in keys]
+        return found + [p for k, v in value.items() for p in paths_of_keys(v, keys, f"{path}.{k}")]
+    if isinstance(value, list):
+        return [p for i, v in enumerate(value) for p in paths_of_keys(v, keys, f"{path}[{i}]")]
+    return []
 
 
 if __name__ == "__main__":

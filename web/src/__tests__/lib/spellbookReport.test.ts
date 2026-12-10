@@ -27,7 +27,6 @@ function combo(over: Partial<SpellbookCombo>): SpellbookCombo {
     prerequisites: { easy: '', notable: '' },
     steps: '',
     notes: '',
-    prices: {},
     popularity: 0,
     distance: 0,
     ...over,

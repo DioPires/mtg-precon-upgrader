@@ -37,12 +37,6 @@ export interface SpellbookComboTemplate {
   quantity?: number;
 }
 
-export interface SpellbookPrices {
-  tcgplayer?: string;
-  cardkingdom?: string;
-  cardmarket?: string;
-}
-
 /** One curated combo, self-contained (embedded in per-deck files + emitted by paste-mode matching). */
 export interface SpellbookCombo {
   id: string;
@@ -57,7 +51,6 @@ export interface SpellbookCombo {
   prerequisites: { easy: string; notable: string };
   steps: string;
   notes: string;
-  prices: SpellbookPrices;
   popularity: number;
   /** 0 for included; 1-2 for near-misses (count of unmet elements). */
   distance: number;

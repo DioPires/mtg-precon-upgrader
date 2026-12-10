@@ -112,7 +112,6 @@ function resolveCombo(
     prerequisites: { easy: '', notable: '' },
     steps: '',
     notes: '',
-    prices: {},
     popularity: v.pop,
     distance,
     ...(missing ? { missing } : {}),
