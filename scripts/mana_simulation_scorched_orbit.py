@@ -20,8 +20,8 @@ sacrifice, no graveyard, warp not read. The turn's mana cards are cast from one
 pool in a fixed order (Sol Ring, land searches, Birds of Paradise), each paid
 once, with a rock's or a searched untapped land's mana added to that pool as it
 resolves. Generic costs are paid with colourless mana first, then the narrowest
-colours. A hybrid symbol (Deathrite Shaman's {B/G}) is one mana that either of
-its colours pays (the fleet's other mana simulations with a cost parser read it
+colours. A two-colour hybrid symbol ({B/G}) is one mana that either of its
+colours pays (the fleet's other mana simulations with a cost parser read it
 the same way or stop on it; titan-convergence's has none). Any symbol this
 parser does not price stops it. As in every fleet sim, the turn's mana record
 is the board's mana at the end of the turn: mana spent on that turn's mana
@@ -91,11 +91,8 @@ Not modeled (the numbers read low for these):
   and are not cast by this module.
 - Mana from sacrificing a land: Orcish Lumberjack, Squandered Resources and
   Evendo Brushrazer make no mana here and are not cast by this module.
-- Deathrite Shaman's mana needs a land card in a graveyard, which this sim does
-  not track: it makes no mana and is not cast by this module (its {B/G} is
-  priced in the castable-spell check).
-- Extra land drops (Exploration, Azusa, Lost but Seeking, Wayward Swordtooth,
-  Dryad of the Ilysian Grove, Icetill Explorer, The Gitrog Monster, Hearthhull's
+- Extra land drops (Exploration, Azusa, Lost but Seeking, Dryad of the Ilysian
+  Grove, Icetill Explorer, The Gitrog Monster, Hearthhull's
   station ability, Spelunking's entering trigger): one land a turn.
 - Dryad of the Ilysian Grove's "Lands you control are every basic land type":
   it is not cast here, so lands keep their own colours.
@@ -153,7 +150,7 @@ NUM_TURNS = 10
 def parse_mana_cost(mana_cost: str) -> dict:
     """Pips of a front face's cost: the deck's colours (B, R, G) only, as in
     the fleet's other mana simulations; a symbol of another colour stops it.
-    A two-colour hybrid symbol (Deathrite Shaman's {B/G}) is one mana that
+    A two-colour hybrid symbol ({B/G}) is one mana that
     either of its colours pays, listed in "hybrid" as the set of its
     colours."""
     result = {"generic": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 0, "X": False}
@@ -411,8 +408,9 @@ class ManaPool:
 
         # Hybrid symbols after the coloured pips: each takes the narrowest
         # source that makes one of its colours.
-        # Greedy, but it cannot refuse a payable cost of this deck's cards: the only hybrid cost the
-        # deck holds is Deathrite Shaman's {B/G}, one symbol with no other pip, where greedy is exact.
+        # Greedy, which is exact for a cost whose only symbol is one hybrid symbol (Deathrite Shaman's
+        # {B/G}, the tests' case); no card of the deck has a hybrid symbol since swap round 1
+        # (2026-12-10).
         for colours in hybrid:
             fits = [i for i, s in enumerate(available) if s & colours]
             if not fits:

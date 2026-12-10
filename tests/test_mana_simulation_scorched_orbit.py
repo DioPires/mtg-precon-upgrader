@@ -5,7 +5,8 @@ Expected values are read off the card texts (data/card-metadata.json,
 readings (its docstring): the enters-tapped conditions of the lands, Yavimaya,
 Cradle of Growth's Forest grant, Urza's Saga's two turns of {C}, the land
 searches, Harrow read net of its sacrifice, the lands never played, the mana
-creatures whose mana is not read, and Deathrite Shaman's {B/G}.
+creatures whose mana is not read, and a hybrid cost (Deathrite Shaman's {B/G}, a card the
+deck held until swap round 1 of 2026-12-10, its text still in the card data).
 """
 
 import importlib
@@ -183,12 +184,11 @@ class CreatureManaTests(unittest.TestCase):
         self.assertEqual([stats["mana_by_turn"][t] for t in (1, 2, 3, 4)], [[1], [2], [3], [3]])
 
     def test_mana_this_module_does_not_read_is_not_cast(self):
-        # Landfall (Lotus Cobra, Nissa), a land in a graveyard (Deathrite
-        # Shaman) and a sacrificed land (Orcish Lumberjack, Evendo
-        # Brushrazer): with six lands to pay for all of them, none is cast as
-        # a mana creature (the hand also holds the turn's draw).
-        creatures = ["Lotus Cobra", "Nissa, Resurgent Animist", "Deathrite Shaman", "Orcish Lumberjack",
-                     "Evendo Brushrazer"]
+        # Landfall (Lotus Cobra, Nissa) and a sacrificed land (Orcish
+        # Lumberjack, Evendo Brushrazer): with six lands to pay for all of
+        # them, none is cast as a mana creature (the hand also holds the
+        # turn's draw).
+        creatures = ["Lotus Cobra", "Nissa, Resurgent Animist", "Orcish Lumberjack", "Evendo Brushrazer"]
         st = state(creatures, lands=["Forest", "Forest", "Swamp", "Mountain", "Command Tower", "City of Brass"])
         st.play_turn(5)
         self.assertEqual((st.battlefield_dorks, [c for c in creatures if c in st.hand]), ([], creatures))

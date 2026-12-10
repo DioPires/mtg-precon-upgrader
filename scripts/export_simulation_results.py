@@ -1934,7 +1934,7 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
         # "two additional lands"), while the card is on the battlefield
         # (part 3).
         "landDrops": {"Exploration": 1, "Azusa, Lost but Seeking": 2, "Dryad of the Ilysian Grove": 1,
-                      "Wayward Swordtooth": 1, "Icetill Explorer": 1},
+                      "Icetill Explorer": 1},
         # Hearthhull: "2+ | {1}, {T}, Sacrifice a land: Draw two cards. You
         # may play an additional land this turn." (part 4).
         "commanderAbility": {"counters": 2, "cost": "{1}", "draws": 2},
@@ -1965,6 +1965,15 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             # discard a card at random" (the discard is not read).
             "Gamble": {"to": "hand", "finds": "any"},
         },
+        # The drain multipliers (owner-approved 2026-12-10; in the deck since
+        # swap round 1 of 2026-12-10). Bloodletter of Aclazotz: "If an
+        # opponent would lose life during your turn, they lose twice that
+        # much life instead." Lwaxana Troi: "{2}, {T}: Choose another target
+        # creature you control. For as long as Lwaxana Troi remains tapped, if
+        # a triggered ability of that creature triggers, that ability
+        # triggers an additional time."
+        "drainMultipliers": {"Bloodletter of Aclazotz": {"kind": "lifeLoss"},
+                             "Lwaxana Troi, Charming Guest": {"kind": "extraTrigger", "cost": "{2}"}},
         "held": ("Crop Rotation", "Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
                  "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
                  "Will of the Sultai", "Worldly Tutor"),
@@ -1980,8 +1989,12 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             ("Exploration", "an extra land drop", ("You may play an additional land",)),
             ("Azusa, Lost but Seeking", "two extra land drops", ("You may play two additional lands",)),
             ("Dryad of the Ilysian Grove", "an extra land drop", ("You may play an additional land",)),
-            ("Wayward Swordtooth", "an extra land drop", ("You may play an additional land",)),
             ("Icetill Explorer", "an extra land drop", ("You may play an additional land",)),
+            ("Bloodletter of Aclazotz", "the drain doubled on our turn",
+             ("If an opponent would lose life during your turn, they lose twice that much life instead.",)),
+            ("Lwaxana Troi, Charming Guest", "the drain triggered an additional time while she stays tapped",
+             ("For as long as Lwaxana Troi remains tapped, if a triggered ability of that creature triggers, that "
+              "ability triggers an additional time.",)),
             ("Urza's Saga", "its third chapter, which finds Zuran Orb, else Sol Ring",
              ("Search your library for an artifact card with mana cost {0} or {1}",)),
             ("Green Sun's Zenith", "a tutor for a creature piece of a line",
@@ -2116,7 +2129,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             ("no opponent: the goldfish has no opponent's graveyard or land", (
                 ("Bojuka Bog", "Bojuka Bog's exile", ("exile target player's graveyard.",)),
                 ("Boseiju, Who Endures", "Boseiju's land for the opponent", ("That player may search their library",)),
-                ("Deathrite Shaman", "Deathrite Shaman's exile", ("Exile target land card from a graveyard.",)),
             )),
             ("station reads printed power only", (
                 ("Elvish Reclaimer", "Elvish Reclaimer's +2/+2", ("This creature gets +2/+2",)),
@@ -2161,7 +2173,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             ("reads high", (
                 "no opponent: no removal on Hearthhull, no graveyard hate, no counterspell",
                 "Tannuk's card as it enters (the general parser credits its draw)",
-                "Wayward Swordtooth attacks without the city's blessing",
             )),
         ),
     },
@@ -3580,12 +3591,7 @@ def parse_mana_effect(effect: str, own_colors: frozenset, power: int,
         if sentence is main or any(re.search(rider, lower) for rider in MANA_RIDERS):
             continue
         conditional = re.fullmatch(r"if (.*?), (?:instead )?add (.*?)(?: instead)?\.", sentence, re.I)
-        if lower == "exile target land card from a graveyard.":
-            # Deathrite Shaman (owner-approved 2026-12-09): the mana needs a
-            # land card in a graveyard, which the goldfish does not track.
-            if out["verdict"] == "credited":
-                out["verdict"] = "graveyard floor"
-        elif lower.startswith("spend this mana only"):
+        if lower.startswith("spend this mana only"):
             out["restricted"] = True
         elif lower.startswith("activate only if"):
             out["gate"] = mana_condition(lower[len("activate only if "):])

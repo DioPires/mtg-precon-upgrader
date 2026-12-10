@@ -9314,16 +9314,17 @@ PRISMATIC_OMEN = {"type_line": "Enchantment", "mana_cost": "{1}{G}", "cmc": 2.0,
 
 class LandEntryReadingsGoldfishTests(unittest.TestCase):
     """The readings scorched-orbit's ten refused cards needed (owner-approved
-    plan, 2026-12-09, section 4), through the goldfish turn loop with the
-    opening fixed (the mulligan's shuffle replaced by a given hand and
-    library, as in ManaModelGoldfishTests). The ten cards, Verdant Catacombs
+    plan, 2026-12-09, section 4; Deathrite Shaman's left the exporter with
+    the card in swap round 1 of 2026-12-10), through the goldfish turn loop
+    with the opening fixed (the mulligan's shuffle replaced by a given hand
+    and library, as in ManaModelGoldfishTests). The other nine, Verdant Catacombs
     and Nature's Lore are the fleet's own text (data/card-metadata.json);
     the basics and probes come from CARDS. Expected values are read off the
     cards' text. The commander is The Ur-Dragon, never cast with these lands;
     library.pop() draws from the end, and turn 1 draws too (CR 103.8c)."""
 
     REAL = ("Lotus Cobra", "Nissa, Resurgent Animist", "Riveteers Overlook", "Harrow", "Genesis Device",
-            "Scapeshift", "Crop Rotation", "Glacial Chasm", "Deathrite Shaman", "Dryad of the Ilysian Grove",
+            "Scapeshift", "Crop Rotation", "Glacial Chasm", "Dryad of the Ilysian Grove",
             "Verdant Catacombs", "Nature's Lore")
     # Made up: a {4} creature, and a {0} artifact that taps for {G}{G}{G}.
     PROBES = {
@@ -9548,16 +9549,6 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
         self.assertEqual((sorted(hand), library_left[0]),
                          (sorted(["Forest", "Forest"] + ["Probe Nine"] * 4), "Glacial Chasm"))
 
-    def test_deathrite_shaman_is_cast_and_makes_no_mana(self):
-        # "{T}: Exile target land card from a graveyard. Add one mana of any
-        # color.": the goldfish puts no land card in a graveyard, so no mana.
-        # Cast on turn 1 off a Forest ({B/G}); Probe Two on turn 2. Deathrite
-        # attacks for 1 from turn 2, Probe Two for 2 from turn 3.
-        by_turn = self._run(["Deathrite Shaman", "Forest", "Forest", "Probe Two"] + ["Probe Nine"] * 3,
-                            ["Probe Nine"] * 92)
-        self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "cumulativeDamage")),
-                         ([1, 2, 2, 2, 2, 2], [0, 1, 4, 7, 10, 13]))
-
     def test_every_basic_land_type_is_not_applied(self):
         # "Lands you control are every basic land type in addition to their
         # other types.": not credited, so four Forests never pay Probe BB
@@ -9578,9 +9569,9 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
                 self.assertEqual((cast, self._series(by_turn, "cumulativeDamage")), ([card], damage))
 
     def test_the_methodology_names_each_reading_s_cards(self):
-        # The deck's own cards in each class the readings add, and the two
-        # named floors, as the exported goldfish section states them.
-        decklist = list(self.REAL) + ["Prismatic Omen"] + ["Forest"] * 86
+        # The deck's own cards in each class the readings add, and the named
+        # floor, as the exported goldfish section states them.
+        decklist = list(self.REAL) + ["Prismatic Omen"] + ["Forest"] * 87
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], "winConditions": []}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
             goldfish, _ = exporter.compute_goldfish_section(
@@ -9595,7 +9586,6 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
                      "land-ramp spells that sacrifice a land as they are cast: Harrow;",
                      "spells that put no more lands onto the battlefield than they give up, never cast: Crop "
                      "Rotation, Scapeshift;",
-                     "Deathrite Shaman (graveyard floor)",
                      "Dryad of the Ilysian Grove (land types granted, not applied)",
                      "Prismatic Omen (land types granted, not applied)"):
             with self.subTest(part=part[:40]):
@@ -9606,7 +9596,8 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
 
 
 class LandEntryReadingsParserTests(unittest.TestCase):
-    """The wordings next to the ten readings that stay refused, and the
+    """The wordings next to the land-entry readings that stay refused (and
+    Deathrite Shaman's, whose reading was removed on 2026-12-10), and the
     fleet facts the readings rest on. Not end to end: a refused card stops
     the export before any game is played, and the fleet facts are data."""
 
@@ -9645,9 +9636,13 @@ class LandEntryReadingsParserTests(unittest.TestCase):
         ("Probe Chasm Mana", "Land", "When this land enters, sacrifice a land.\nCreatures you control can't "
          "attack.\n{T}: Add {G}.", "", "lands taken as it enters"),
         ("Probe Chasm Attacks", "Land", "When this land enters, sacrifice a land.", "", "lands taken as it enters"),
-        # Deathrite Shaman's exile of another card type.
-        ("Probe Graveyard Shaman", "Creature — Elf Shaman", "{T}: Exile target creature card from a graveyard. Add "
-         "one mana of any color.", "{G}", "Exile target creature card from a graveyard."),
+        # Deathrite Shaman's mana (its reading left with the card, swap round
+        # 1 of 2026-12-10), and the same exile of another card type: an exile
+        # from a graveyard beside the mana is not read.
+        ("Probe Graveyard Shaman", "Creature — Elf Shaman", "{T}: Exile target land card from a graveyard. Add "
+         "one mana of any color.", "{G}", "Exile target land card from a graveyard."),
+        ("Probe Creature Graveyard Shaman", "Creature — Elf Shaman", "{T}: Exile target creature card from a "
+         "graveyard. Add one mana of any color.", "{G}", "Exile target creature card from a graveyard."),
         # "or Planet card" after another filter.
         ("Probe Planet Forest", "Sorcery", "Search your library for a Forest card or Planet card, put it onto the "
          "battlefield, then shuffle.", "{1}{G}", "its land search"),
@@ -9723,14 +9718,6 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     # Made up: an {8} creature with no text, filler the turn-8 pool pays.
     PROBES = {"Probe Eight": {"type_line": "Creature — Test", "mana_cost": "{8}", "cmc": 8.0, "oracle_text": "",
                               "colors": []},
-              # Not in the fleet's card data (a swap candidate): its text as
-              # printed (Scryfall), for the drain-multiplier games.
-              "Lwaxana Troi, Charming Guest": {
-                  "type_line": "Legendary Creature — Betazoid Advisor", "mana_cost": "{1}{R}", "cmc": 2.0,
-                  "colors": ["R"], "power": "2", "toughness": "2", "oracle_text": (
-                      "You may choose not to untap Lwaxana Troi during your untap step.\n{2}, {T}: Choose another "
-                      "target creature you control. For as long as Lwaxana Troi remains tapped, if a triggered "
-                      "ability of that creature triggers, that ability triggers an additional time.")},
               # Made up: a power-0 creature (station does not tap it).
               "Probe Zero Guest": {"type_line": "Creature — Test", "mana_cost": "{1}{R}", "cmc": 2.0, "colors": ["R"],
                                    "power": "0", "toughness": "2", "oracle_text": ""},
@@ -11006,7 +10993,6 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                    "Tannuk's draw on a later turn's second landfall",
                    "Urza's Saga given up before its third chapter (the land given up is the one that makes the "
                    "least mana, then the fewest colours: the Saga's one {C} goes before any land of two colours)",
-                   "Wayward Swordtooth attacks without the city's blessing",
                    "a land played at the turn's land drop before station that sacrifices lands as it enters (a "
                    "fetch land cracked, Riveteers Overlook, Lotus Field's trigger) does so before station, so on the "
                    "turn Hearthhull reaches 8 counters those sacrifices drain nothing",
@@ -11026,7 +11012,8 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # The drain-multiplier rule (owner-approved 2026-12-10), with the
         # table patched: its paragraph after the drain sentence and its
         # reads-low items at the end of that group, for the kinds the key
-        # holds; with no key (the live table) neither.
+        # holds; with no key neither. The live table holds both kinds (swap
+        # round 1 of 2026-12-10): checked after the cases.
         bloodletter, lwaxana = "Bloodletter of Aclazotz", "Lwaxana Troi, Charming Guest"
         opening = (" Drain multipliers (owner-approved 2026-12-10): the line totals above are the unmultiplied "
                    "values; a multiplier multiplies the drain per land in them and in the drain.")
@@ -11077,7 +11064,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # The not-modelled groups as a fixture, two of them with one reason
         # (the table check accepts that): every group keeps its items, and the
         # multiplier items join the first "reads low" group. None: the key
-        # absent (the live table).
+        # removed from the deck's entry (the live table holds it).
         groups = (("reads low", ("fixture item one",)), ("reads high", ("fixture item two",)),
                   ("reads low", ("fixture item three",)))
 
@@ -11086,13 +11073,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                     + ". Not modelled (reads high): fixture item two. Not modelled (reads low): fixture item three.")
 
         def block(text):
-            # The whole run of "Not modelled" groups after the drain sentence:
-            # it ends where a sentence that is not a group starts.
-            start = end = text.index("Not modelled (", text.index(drain))
-            while text.startswith("Not modelled (", end):
-                stop = text.find(". ", end)
-                end = len(text) if stop == -1 else stop + 2
-            return text[start:end].rstrip()
+            # Everything from the first "Not modelled" group after the drain
+            # sentence to the next section (" Spell cost reductions"), so an
+            # extra or repeated group fails the comparison.
+            start = text.index("Not modelled (", text.index(drain))
+            return text[start:text.index(" Spell cost reductions", start)]
 
         for multipliers, paragraph, items in cases:
             with self.subTest(multipliers=None if multipliers is None else sorted(multipliers)):
@@ -11114,6 +11099,18 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
             text = methodology(decklist, self.DECK, self.DECK_ID)
         self.assertEqual(block(text), "Not modelled (reads high): fixture item two. Not modelled (reads low): "
                          + "; ".join(items) + ".")
+        # The live table: both cards' paragraph, their reads-low items at the
+        # end of the first "reads low" group, and each reads-low item of the
+        # live table and of the multipliers once in the text (a repeated
+        # item fails).
+        _, paragraph, items = cases[4]
+        start = this_deck.index(drain) + len(drain)
+        first_low = this_deck[this_deck.index("Not modelled (reads low): "):]
+        live_low = [item for reason, group in exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID]["notModelled"]
+                    if reason == "reads low" for item in group] + list(items)
+        self.assertEqual((this_deck[start:this_deck.index(" Never cast:")],
+                          first_low[:first_low.index(". Not modelled (")].endswith("; " + "; ".join(items)),
+                          [this_deck.count(item) for item in live_low]), (paragraph, True, [1] * len(live_low)))
 
 
 class LandSacrificeEngineTableGuardTests(unittest.TestCase):
@@ -11584,9 +11581,13 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
                           "colors": ["R"], "power": "2", "oracle_text": (
             "{2}, {T}: Choose another target creature you control. For as long as this creature remains tapped, "
             "if a triggered ability of that creature triggers, that ability triggers an additional time.")}}
+    # Each wording's complete sentence.
     MULTIPLIER_ENTRIES = (
-        ("Fixture Doubler", "the drain doubled", ("they lose twice that much life instead.",)),
-        ("Fixture Guest", "the drain triggered twice", ("that ability triggers an additional time.",)))
+        ("Fixture Doubler", "the drain doubled",
+         ("If an opponent would lose life during your turn, they lose twice that much life instead.",)),
+        ("Fixture Guest", "the drain triggered twice",
+         ("For as long as this creature remains tapped, if a triggered ability of that creature triggers, that "
+          "ability triggers an additional time.",)))
 
     def test_a_drain_multiplier_is_credited_or_listed(self):
         # The two wordings, each in a whole sentence of its card: with no
@@ -11648,9 +11649,14 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
                   ("If an opponent would lose life during your turn,",))
         split = dict(self.FIXTURE_TABLE, credited=self.FIXTURE_TABLE["credited"] + (clause,),
                      notCredited=self.FIXTURE_TABLE["notCredited"] + (
-                         ("not modelled", (self.MULTIPLIER_ENTRIES[0],)),))
+                         ("not modelled", (("Fixture Doubler", "the wording",
+                                            ("they lose twice that much life instead.",)),)),))
         part = dict(self.FIXTURE_TABLE, credited=self.FIXTURE_TABLE["credited"] + (
             ("Fixture Doubler", "part of the wording", ("twice that much life instead.",)),))
+        # A credited fragment that starts mid-sentence and holds the whole
+        # wording, with its entry: accepted.
+        mid = dict(self.FIXTURE_TABLE, credited=self.FIXTURE_TABLE["credited"] + (
+            ("Fixture Doubler", "the wording", ("they lose twice that much life instead.",)),))
         names = [name for name in self.FIXTURE_CARDS if name != "Fixture Hull"] + ["Fixture Doubler"]
         no_fragment = {"multipliers": ["Fixture Doubler: lose twice that much life (in no fragment)"]}
         for table, multipliers, expected in (
@@ -11660,7 +11666,8 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
                                   "drainMultipliers entry)"]}),
                 (split, {}, {}),
                 (dict(split, notCredited=self.FIXTURE_TABLE["notCredited"]), {}, no_fragment),
-                (part, {}, no_fragment)):
+                (part, {}, no_fragment),
+                (mid, {"Fixture Doubler": {"kind": "lifeLoss"}}, {})):
             with self.subTest(table=sorted(set(table) - set(self.FIXTURE_TABLE)), multipliers=multipliers,
                               expected=expected):
                 self.assertEqual(self.fixture(table=dict(table, drainMultipliers=multipliers), decklist=names,
@@ -11785,18 +11792,24 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
     hand"; the creature pieces: Sylvan Safekeeper, Aftermath Analyst,
     Lumra); and rule 6's held cards (the plan's list) and the cards a paid
     mulligan keeps (the four kill cards and, with part 1, the five
-    tutors)."""
+    tutors); the drain multipliers (Bloodletter of Aclazotz's "lose twice
+    that much life", Lwaxana Troi's "{2}, {T}" and "triggers an additional
+    time")."""
 
     def test_the_values_are_the_cards(self):
         c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
-        # The drain-multiplier rule (owner-approved 2026-12-10) credits no
-        # card of the deck yet: the key is absent or empty.
-        self.assertEqual(c.get("drainMultipliers", {}), {})
+        # The drain multipliers (owner-approved 2026-12-10; in the deck since
+        # swap round 1 of 2026-12-10): Bloodletter of Aclazotz, "they lose
+        # twice that much life instead", and Lwaxana Troi, "{2}, {T}: ...
+        # that ability triggers an additional time".
+        self.assertEqual(c["drainMultipliers"], {"Bloodletter of Aclazotz": {"kind": "lifeLoss"},
+                                                 "Lwaxana Troi, Charming Guest": {"kind": "extraTrigger",
+                                                                                  "cost": "{2}"}})
         creatures = ("Sylvan Safekeeper", "Aftermath Analyst", "Lumra, Bellow of the Woods")
         self.assertEqual(
             {key: c[key] for key in ("landDrops", "commanderAbility", "sagaFinds", "tutors")},
             {"landDrops": {"Exploration": 1, "Azusa, Lost but Seeking": 2, "Dryad of the Ilysian Grove": 1,
-                           "Wayward Swordtooth": 1, "Icetill Explorer": 1},
+                           "Icetill Explorer": 1},
              "commanderAbility": {"counters": 2, "cost": "{1}", "draws": 2},
              "sagaFinds": {"Urza's Saga": ("Zuran Orb", "Sol Ring")},
              "tutors": {"Green Sun's Zenith": {"to": "battlefield", "finds": creatures},
