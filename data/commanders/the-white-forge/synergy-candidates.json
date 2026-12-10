@@ -622,101 +622,6 @@
     {
       "band": "strong",
       "cards": [
-        "Generous Gift",
-        "Krark-Clan Ironworks",
-        "Lembas",
-        "Myr Battlesphere"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Generous Gift",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Generous Gift",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Generous Gift",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Krark-Clan Ironworks",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Generous Gift",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Krark-Clan Ironworks",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Generous Gift",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Myr Battlesphere",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Krark-Clan Ironworks",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Myr Battlesphere",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 4,
-          "to": "Krark-Clan Ironworks",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Myr Battlesphere",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Myr Battlesphere",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 4,
-          "to": "Lembas",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Myr Battlesphere",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 4,
-          "to": "Lembas",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Junk Diver",
         "Krark-Clan Ironworks",
         "Lembas",
@@ -805,6 +710,101 @@
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Generous Gift",
+        "Krark-Clan Ironworks",
+        "Lembas",
+        "Myr Battlesphere"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Generous Gift",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Generous Gift",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Generous Gift",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Krark-Clan Ironworks",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Generous Gift",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Krark-Clan Ironworks",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Generous Gift",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Myr Battlesphere",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Krark-Clan Ironworks",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Myr Battlesphere",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 4,
+          "to": "Krark-Clan Ironworks",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Myr Battlesphere",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Myr Battlesphere",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 4,
+          "to": "Lembas",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Myr Battlesphere",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 4,
           "to": "Lembas",
           "toFeature": "sac_outlet"
         }
@@ -2761,7 +2761,7 @@
     "crowdPriorApplied": true,
     "deckId": "the-white-forge",
     "deepFocused": true,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -2990,6 +2990,26 @@
     {
       "band": "strong",
       "cards": [
+        "Oswald Fiddlebender",
+        "Solemn Simulacrum"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Oswald Fiddlebender",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Solemn Simulacrum",
+          "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Myr Retriever",
         "Solemn Simulacrum"
       ],
@@ -3010,26 +3030,6 @@
           "from": "Myr Retriever",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Solemn Simulacrum",
-          "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Oswald Fiddlebender",
-        "Solemn Simulacrum"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Oswald Fiddlebender",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
           "magnitude": 1,
           "to": "Solemn Simulacrum",
           "toFeature": "dies_trigger"
@@ -3891,26 +3891,6 @@
     {
       "band": "strong",
       "cards": [
-        "Buried Ruin",
-        "Lembas"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Buried Ruin",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Lembas",
         "Smothering Tithe"
       ],
@@ -3942,6 +3922,26 @@
           "magnitude": 1,
           "to": "Lembas",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Buried Ruin",
+        "Lembas"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Buried Ruin",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4566,43 +4566,6 @@
     {
       "band": "strong",
       "cards": [
-        "Lembas",
-        "Threefold Thunderhulk"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Threefold Thunderhulk",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Threefold Thunderhulk",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Threefold Thunderhulk",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Junk Diver",
         "Krark-Clan Ironworks"
       ],
@@ -4661,6 +4624,43 @@
     {
       "band": "strong",
       "cards": [
+        "Lembas",
+        "Threefold Thunderhulk"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Threefold Thunderhulk",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Threefold Thunderhulk",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Threefold Thunderhulk",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Buried Ruin",
         "Generous Gift"
       ],
@@ -4675,6 +4675,34 @@
           "magnitude": 1,
           "to": "Buried Ruin",
           "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Oswald Fiddlebender",
+        "Smothering Tithe"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Oswald Fiddlebender",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Smothering Tithe",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Oswald Fiddlebender",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Smothering Tithe",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4710,8 +4738,8 @@
     {
       "band": "strong",
       "cards": [
-        "Oswald Fiddlebender",
-        "Smothering Tithe"
+        "Circuit Mender",
+        "Oswald Fiddlebender"
       ],
       "economies": [
         "sacrifice"
@@ -4720,18 +4748,10 @@
         {
           "from": "Oswald Fiddlebender",
           "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "label": "Sacrifice outlet ↔ Leaves-the-battlefield payoff",
           "magnitude": 1,
-          "to": "Smothering Tithe",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Oswald Fiddlebender",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Smothering Tithe",
-          "toFeature": "token_create"
+          "to": "Circuit Mender",
+          "toFeature": "ltb_trigger"
         }
       ]
     },
@@ -4786,20 +4806,20 @@
     {
       "band": "strong",
       "cards": [
-        "Circuit Mender",
-        "Oswald Fiddlebender"
+        "Lembas",
+        "Teleportation Circle"
       ],
       "economies": [
-        "sacrifice"
+        "blink"
       ],
       "edges": [
         {
-          "from": "Oswald Fiddlebender",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Leaves-the-battlefield payoff",
+          "from": "Teleportation Circle",
+          "fromFeature": "blink",
+          "label": "Blink / flicker (re-triggers ETB) ↔ ETB payoff",
           "magnitude": 1,
-          "to": "Circuit Mender",
-          "toFeature": "ltb_trigger"
+          "to": "Lembas",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4819,26 +4839,6 @@
           "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 4,
           "to": "White Auracite",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Lembas",
-        "Teleportation Circle"
-      ],
-      "economies": [
-        "blink"
-      ],
-      "edges": [
-        {
-          "from": "Teleportation Circle",
-          "fromFeature": "blink",
-          "label": "Blink / flicker (re-triggers ETB) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lembas",
           "toFeature": "etb_trigger"
         }
       ]
@@ -4952,26 +4952,6 @@
     {
       "band": "strong",
       "cards": [
-        "Elesh Norn, Mother of Machines",
-        "Lembas"
-      ],
-      "economies": [
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Elesh Norn, Mother of Machines",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lembas",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Oswald Fiddlebender",
         "Threefold Thunderhulk"
       ],
@@ -4994,6 +4974,26 @@
           "magnitude": 1,
           "to": "Threefold Thunderhulk",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Elesh Norn, Mother of Machines",
+        "Lembas"
+      ],
+      "economies": [
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Elesh Norn, Mother of Machines",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lembas",
+          "toFeature": "etb_trigger"
         }
       ]
     }

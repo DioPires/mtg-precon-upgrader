@@ -72,19 +72,31 @@ describe('buildNameToOid — full name beats face alias (DEC-553)', () => {
     expect(resolve('Grave Researcher // Reanimate')).toBe('o_mdfc');
   });
 
-  it('keeps first-wins within a pass', () => {
+  it('keeps first-wins for a shared full name', () => {
     expect(
       buildNameToOid([
         ['a', 'Reanimate'],
         ['b', 'Reanimate'],
       ]).get('reanimate'),
     ).toBe('a');
-    expect(
-      buildNameToOid([
-        ['a', 'Front A // Shared Face'],
-        ['b', 'Front B // Shared Face'],
-      ]).get('shared face'),
-    ).toBe('a');
+  });
+});
+
+// A card's front-face name always identifies it; any other face name alone
+// identifies a card only when exactly one KB card has that face. Mirror of the
+// Python test. The shared-face cases are e2e tests in web/tests/combo-lab.spec.ts.
+describe("buildNameToOid — a front face beats another card's back face", () => {
+  // Case the e2e suite cannot reach: a synthetic collision (no real card's front
+  // face is another card's back face), in both load orders.
+  it("gives a front face to its card over another card's back face", () => {
+    const a: [string, string] = ['o_a', 'Alpha // Beta'];
+    const b: [string, string] = ['o_b', 'Beta // Gamma'];
+    for (const order of [
+      [a, b],
+      [b, a],
+    ]) {
+      expect(buildNameToOid(order).get('beta')).toBe('o_b');
+    }
   });
 });
 

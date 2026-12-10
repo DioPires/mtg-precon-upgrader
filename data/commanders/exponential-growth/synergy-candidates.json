@@ -1493,7 +1493,7 @@
     "crowdPriorApplied": true,
     "deckId": "exponential-growth",
     "deepFocused": false,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -2931,6 +2931,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Inspiring Call",
+        "Simic Ascendancy"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Simic Ascendancy",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Inspiring Call",
+          "toFeature": "counter_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Doubling Season",
         "Simic Growth Chamber"
       ],
@@ -2959,15 +2979,15 @@
     {
       "band": "speculative",
       "cards": [
-        "Inspiring Call",
-        "Simic Ascendancy"
+        "Innkeeper's Talent",
+        "Inspiring Call"
       ],
       "economies": [
         "counters"
       ],
       "edges": [
         {
-          "from": "Simic Ascendancy",
+          "from": "Innkeeper's Talent",
           "fromFeature": "counter_add",
           "label": "Adds counters ↔ Counter payoff",
           "magnitude": 1,
@@ -2999,26 +3019,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Innkeeper's Talent",
-        "Inspiring Call"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Innkeeper's Talent",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "Inspiring Call",
-          "toFeature": "counter_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Lifeblood Hydra",
         "Oversimplify"
       ],
@@ -3033,6 +3033,43 @@
           "magnitude": 1,
           "to": "Oversimplify",
           "toFeature": "sac_fodder"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Fountainport",
+        "Lattice Library"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Fountainport",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Fountainport",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Fountainport",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Lattice Library",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -3092,43 +3129,6 @@
           "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 1,
           "to": "Wan Shi Tong, Librarian",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Fountainport",
-        "Lattice Library"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Fountainport",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Fountainport",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lattice Library",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Fountainport",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Lattice Library",
           "toFeature": "etb_trigger"
         }
       ]

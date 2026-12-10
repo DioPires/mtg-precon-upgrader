@@ -2928,6 +2928,75 @@
   },
   {
     "ambient": [],
+    "cmc": 5.0,
+    "color_identity": [
+      "G",
+      "U",
+      "W"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{2}{G}{W}{U}",
+      "mana_value": 5.0
+    },
+    "events_emitted": [
+      "attack",
+      "draw",
+      "etb",
+      "tap"
+    ],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic",
+      "events_emitted": "deterministic",
+      "guards": "deterministic",
+      "provides": "deterministic",
+      "triggers": "deterministic"
+    },
+    "guards": [
+      {
+        "guard": "control_requirement",
+        "provenance": "deterministic"
+      }
+    ],
+    "is_dfc": false,
+    "mana_cost": "{2}{G}{W}{U}",
+    "name": "Commander Spock",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "60644afe-9645-45a1-9eac-70f327daa6a7",
+    "provenance_summary": {
+      "deterministic": 4
+    },
+    "provides": [
+      {
+        "economy": "etb",
+        "evidence": "Whenever Commander Spock enters",
+        "feature": "etb_trigger",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      },
+      {
+        "economy": "draw",
+        "evidence": "draw a card",
+        "feature": "draw",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      }
+    ],
+    "triggers": [
+      {
+        "guarded": false,
+        "provenance": "deterministic",
+        "trigger": "Whenever Commander Spock enters or attacks"
+      }
+    ],
+    "type_line": "Legendary Creature — Vulcan Human Scientist",
+    "wants": []
+  },
+  {
+    "ambient": [],
     "classifier_version": "llm-classifier-v1",
     "cmc": 3.0,
     "color_identity": [
@@ -3091,6 +3160,74 @@
         "provenance": "deterministic"
       }
     ]
+  },
+  {
+    "ambient": [],
+    "cmc": 7.0,
+    "color_identity": [
+      "B",
+      "R",
+      "U",
+      "W"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{3}{W}{U}{B}{R}",
+      "mana_value": 7.0
+    },
+    "events_emitted": [
+      "draw",
+      "etb"
+    ],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic",
+      "events_emitted": "deterministic",
+      "guards": "deterministic",
+      "provides": "deterministic",
+      "triggers": "deterministic"
+    },
+    "guards": [
+      {
+        "guard": "control_requirement",
+        "provenance": "deterministic"
+      }
+    ],
+    "is_dfc": false,
+    "mana_cost": "{3}{W}{U}{B}{R}",
+    "name": "Nissa, Leyline Tamer",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "6067b8d0-5b00-402c-967d-e35a1304fafc",
+    "provenance_summary": {
+      "deterministic": 4
+    },
+    "provides": [
+      {
+        "economy": "etb",
+        "evidence": "Whenever a land you control enters",
+        "feature": "etb_trigger",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      },
+      {
+        "economy": "draw",
+        "evidence": "draw a card",
+        "feature": "draw",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      }
+    ],
+    "triggers": [
+      {
+        "guarded": false,
+        "provenance": "deterministic",
+        "trigger": "Whenever a land you control enters"
+      }
+    ],
+    "type_line": "Legendary Creature — Elf Wizard",
+    "wants": []
   },
   {
     "ambient": [],
@@ -6625,6 +6762,62 @@
   },
   {
     "ambient": [],
+    "cmc": 4.0,
+    "color_identity": [
+      "B",
+      "R",
+      "U"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{1}{U}{B}{R}",
+      "mana_value": 4.0
+    },
+    "events_emitted": [
+      "attack",
+      "exile"
+    ],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic",
+      "events_emitted": "deterministic",
+      "guards": "deterministic",
+      "triggers": "deterministic"
+    },
+    "guards": [
+      {
+        "guard": "control_requirement",
+        "provenance": "deterministic"
+      }
+    ],
+    "is_dfc": false,
+    "mana_cost": "{1}{U}{B}{R}",
+    "name": "The Madcap Jester",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "60f3857d-2dcd-427e-aa0f-e2028bbc5acc",
+    "provenance_summary": {
+      "deterministic": 3
+    },
+    "provides": [],
+    "triggers": [
+      {
+        "guarded": false,
+        "provenance": "deterministic",
+        "trigger": "Whenever The Madcap Jester attacks"
+      },
+      {
+        "guarded": false,
+        "provenance": "deterministic",
+        "trigger": "Whenever a spell or ability you control causes one or more cards to be exiled from an opponent's li…"
+      }
+    ],
+    "type_line": "Legendary Creature — Clown Wizard",
+    "wants": []
+  },
+  {
+    "ambient": [],
     "cmc": 2.0,
     "color_identity": [
       "B"
@@ -6917,6 +7110,36 @@
         "provenance": "deterministic"
       }
     ]
+  },
+  {
+    "ambient": [],
+    "cmc": 4.0,
+    "color_identity": [
+      "G"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{3}{G}",
+      "mana_value": 4.0
+    },
+    "events_emitted": [],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic"
+    },
+    "guards": [],
+    "is_dfc": false,
+    "mana_cost": "{3}{G}",
+    "name": "Gorn Captain",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "60ff591d-170d-410a-9710-510e811f9827",
+    "provenance_summary": {},
+    "provides": [],
+    "triggers": [],
+    "type_line": "Creature — Gorn Soldier",
+    "wants": []
   },
   {
     "ambient": [],

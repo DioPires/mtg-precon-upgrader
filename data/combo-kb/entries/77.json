@@ -1274,6 +1274,60 @@
   },
   {
     "ambient": [],
+    "cmc": 1.0,
+    "color_identity": [
+      "G",
+      "W"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{G/W} // {G/W}",
+      "mana_value": 1.0
+    },
+    "events_emitted": [
+      "counter_add",
+      "etb",
+      "lifegain"
+    ],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic",
+      "events_emitted": "deterministic",
+      "provides": "deterministic"
+    },
+    "guards": [],
+    "is_dfc": true,
+    "mana_cost": "{G/W} // {G/W}",
+    "name": "Emergency Phytomedic // Seed Suture",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "7737ccdc-49f2-463e-8ffd-43ab98d11f45",
+    "provenance_summary": {
+      "deterministic": 2
+    },
+    "provides": [
+      {
+        "economy": "lifegain",
+        "evidence": "You gain 1 life",
+        "feature": "lifegain",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      },
+      {
+        "economy": "counters",
+        "evidence": "Put a +1/+1 counter",
+        "feature": "counter_add",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      }
+    ],
+    "triggers": [],
+    "type_line": "Creature — Dryad Cleric // Sorcery",
+    "wants": []
+  },
+  {
+    "ambient": [],
     "cmc": 5.0,
     "color_identity": [
       "B",
@@ -3309,6 +3363,36 @@
   },
   {
     "ambient": [],
+    "cmc": 2.0,
+    "color_identity": [
+      "B"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{B}{B}",
+      "mana_value": 2.0
+    },
+    "events_emitted": [],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic"
+    },
+    "guards": [],
+    "is_dfc": false,
+    "mana_cost": "{B}{B}",
+    "name": "Vraska's Final Mercy",
+    "needs_llm": true,
+    "ontology_version": "1.1.0",
+    "oracle_id": "7799413d-e313-4a05-ad28-f4c926c26d28",
+    "provenance_summary": {},
+    "provides": [],
+    "triggers": [],
+    "type_line": "Sorcery",
+    "wants": []
+  },
+  {
+    "ambient": [],
     "cmc": 6.0,
     "color_identity": [
       "U",
@@ -3810,6 +3894,71 @@
     "wants": []
   },
   {
+    "ambient": [],
+    "cmc": 2.0,
+    "color_identity": [
+      "W"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [],
+      "mana_cost": "{1}{W}",
+      "mana_value": 2.0
+    },
+    "events_emitted": [
+      "counter_add",
+      "etb"
+    ],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic",
+      "events_emitted": "deterministic",
+      "guards": "deterministic",
+      "provides": "deterministic",
+      "triggers": "deterministic"
+    },
+    "guards": [
+      {
+        "guard": "control_requirement",
+        "provenance": "deterministic"
+      }
+    ],
+    "is_dfc": false,
+    "mana_cost": "{1}{W}",
+    "name": "Teyo, Lightshield Expert",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "77a9fac6-3c26-4456-9e0b-f5839a3dcae2",
+    "provenance_summary": {
+      "deterministic": 4
+    },
+    "provides": [
+      {
+        "economy": "etb",
+        "evidence": "When Teyo enters",
+        "feature": "etb_trigger",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      },
+      {
+        "economy": "counters",
+        "evidence": "Put a +1/+1 counter",
+        "feature": "counter_add",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      }
+    ],
+    "triggers": [
+      {
+        "guarded": false,
+        "provenance": "deterministic",
+        "trigger": "When Teyo enters"
+      }
+    ],
+    "type_line": "Legendary Creature — Human Cleric",
+    "wants": []
+  },
+  {
     "ambient": [
       {
         "economy": "token",
@@ -4219,6 +4368,52 @@
       {
         "economy": "mana",
         "evidence": "{2} {3}{G}:",
+        "feature": "mana_sink",
+        "magnitude": 1,
+        "provenance": "deterministic"
+      }
+    ]
+  },
+  {
+    "ambient": [],
+    "cmc": 5.0,
+    "color_identity": [
+      "U"
+    ],
+    "corpus_version": "2026-08-15T09:01:55.591+00:00",
+    "costs": {
+      "activated": [
+        {
+          "cost": "{2}",
+          "provenance": "deterministic"
+        }
+      ],
+      "mana_cost": "{4}{U}",
+      "mana_value": 5.0
+    },
+    "events_emitted": [],
+    "extractor_version": "det-1.0.1",
+    "field_provenance": {
+      "costs": "deterministic",
+      "wants": "deterministic"
+    },
+    "guards": [],
+    "is_dfc": false,
+    "mana_cost": "{4}{U}",
+    "name": "Undulating Witness",
+    "needs_llm": false,
+    "ontology_version": "1.1.0",
+    "oracle_id": "77b684b8-227b-40de-80b4-15d0e70914f4",
+    "provenance_summary": {
+      "deterministic": 2
+    },
+    "provides": [],
+    "triggers": [],
+    "type_line": "Creature — Serpent",
+    "wants": [
+      {
+        "economy": "mana",
+        "evidence": "{2}:",
         "feature": "mana_sink",
         "magnitude": 1,
         "provenance": "deterministic"

@@ -117,11 +117,98 @@ def test_colliding_names_resolve_to_distinct_oids():
     assert resolve("Grave Researcher // Reanimate") == "o_mdfc"
 
 
-def test_first_wins_still_holds_within_a_pass():
-    """Genuine same-full-name and same-face-alias collisions keep first-wins."""
+def test_first_wins_still_holds_for_a_shared_full_name():
+    """A genuine same-full-name collision keeps first-wins."""
     assert L.build_name_to_oid([("a", "Reanimate"), ("b", "Reanimate")])["reanimate"] == "a"
-    n2o = L.build_name_to_oid([("a", "Front A // Shared Face"), ("b", "Front B // Shared Face")])
-    assert n2o["shared face"] == "a"
+
+
+# A back face that several cards share: "Omit Variables" is the back face of three
+# KB cards. A non-front face name alone identifies a card only when exactly one KB
+# card has that face; a card's full name and front-face name always identify it.
+_SHARED_FACE_CARDS = [
+    ("o_ps", "Paradox Shaper // Omit Variables"),
+    ("o_tm", "Theorix Metamage // Omit Variables"),
+    ("o_ve", "Void Extrapolator // Omit Variables"),
+    ("o_tony", "Tony Stark // The Invincible Iron Man"),
+]
+
+
+def test_shared_back_face_identifies_no_card():
+    """Case the e2e suite cannot reach: the Python engine, which builds fleet mode's
+    committed synergy files and paste mode's Tier-B index offline and which the
+    browser e2e never runs, in both load orders."""
+    for order in (_SHARED_FACE_CARDS, list(reversed(_SHARED_FACE_CARDS))):
+        n2o = L.build_name_to_oid(order)
+        assert "omit variables" not in n2o
+        assert n2o["paradox shaper omit variables"] == "o_ps"
+        assert n2o["theorix metamage"] == "o_tm"
+        assert n2o["void extrapolator"] == "o_ve"
+        # A back face only one card has still identifies that card.
+        assert n2o["the invincible iron man"] == "o_tony"
+
+
+def test_front_face_beats_another_cards_back_face():
+    """"Beta" is the front face of one card and the back face of another: it names
+    the card whose front face it is, whichever card comes first. Case the e2e suite
+    cannot reach: a synthetic collision, as no real card's front face is another
+    card's back face, in the Python engine, which the browser e2e never runs."""
+    a, b = ("o_a", "Alpha // Beta"), ("o_b", "Beta // Gamma")
+    for order in ((a, b), (b, a)):
+        assert L.build_name_to_oid(order)["beta"] == "o_b"
+
+
+def test_shared_back_face_line_is_uncovered():
+    """A decklist line naming only a shared back face resolves to no card and is
+    disclosed as uncovered; the full, front-face and unique back-face lines resolve.
+    Case the e2e suite cannot reach: the Python engine's disclosure, which builds
+    fleet mode's committed files and which the browser e2e never runs (no fleet deck
+    names a shared face)."""
+    by_oid = {oid: _entry(oid, name) for oid, name in _SHARED_FACE_CARDS}
+    n2o = L.build_name_to_oid(_SHARED_FACE_CARDS)
+    cards, uncovered = L.resolve_deck(
+        ["Omit Variables", "Paradox Shaper // Omit Variables", "Void Extrapolator",
+         "The Invincible Iron Man"],
+        by_oid, n2o,
+    )
+    assert uncovered == ["Omit Variables"]
+    assert sorted(c["name"] for c in cards) == [
+        "Paradox Shaper // Omit Variables",
+        "Tony Stark // The Invincible Iron Man",
+        "Void Extrapolator // Omit Variables",
+    ]
+
+
+def test_tier_b_index_names_follow_the_kb_wide_face_rule():
+    """Case the e2e suite cannot reach: a wrong name-map entry shows on the page only
+    through a loop a pasted list happens to form; this test checks every colliding
+    key of the committed index at once. The committed index holds only loop-relevant
+    cards, so its name map must apply the face rule over the whole KB, not over the
+    cards it holds."""
+    idx = json.load(open(ROOT / "data" / "combo-kb" / "tier-b-index.json"))
+    names, cards = idx["names"], idx["cards"]
+    # Back faces of three KB cards each (only Paradox Shaper of the "Omit Variables"
+    # three is in the index): no card.
+    for face in ("omit variables", "peer review", "seed suture", "soul tether", "vicious verse"):
+        assert face not in names, face
+    # A back face that is also a standalone card's full name ("Rampant Growth", the
+    # back of "Studious First-Year // Rampant Growth") names only the standalone card:
+    # the key maps to that card's oracle id, read here from the KB entries by exact
+    # full name, when the index holds a record for it, and is absent otherwise.
+    oid_by_full, back_faces = {}, set()
+    for shard in sorted((ROOT / "data" / "combo-kb" / "entries").glob("*.json")):
+        for e in json.load(open(shard)):
+            oid_by_full[L.normalize_name(e["name"])] = e["oracle_id"]
+            for face in e["name"].split("//")[1:]:
+                back_faces.add(L.normalize_name(face))
+    standalone = sorted(back_faces & oid_by_full.keys())
+    assert "rampant growth" in standalone
+    for key in standalone:
+        expected = oid_by_full[key] if oid_by_full[key] in cards else None
+        assert names.get(key) == expected, key
+    assert cards[names["paradox shaper"]]["n"] == "Paradox Shaper // Omit Variables"
+    assert cards[names["jace telepath unbound"]]["n"] == (
+        "Jace, Vryn's Prodigy // Jace, Telepath Unbound"
+    )
 
 
 # --------------------------------------------------------------------------- #

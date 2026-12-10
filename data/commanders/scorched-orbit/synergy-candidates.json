@@ -2238,68 +2238,6 @@
     {
       "band": "strong",
       "cards": [
-        "Aftermath Analyst",
-        "Bojuka Bog",
-        "Riveteers Overlook",
-        "Titania, Protector of Argoth"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Aftermath Analyst",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Riveteers Overlook",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Aftermath Analyst",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Riveteers Overlook",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Riveteers Overlook",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Beast Within",
         "Evendo Brushrazer",
         "Sylvan Safekeeper",
@@ -2527,6 +2465,68 @@
           "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 1,
           "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Aftermath Analyst",
+        "Bojuka Bog",
+        "Riveteers Overlook",
+        "Titania, Protector of Argoth"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Aftermath Analyst",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Riveteers Overlook",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Aftermath Analyst",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Riveteers Overlook",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Riveteers Overlook",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
           "toFeature": "token_create"
         }
       ]
@@ -2805,7 +2805,7 @@
     "crowdPriorApplied": true,
     "deckId": "scorched-orbit",
     "deepFocused": true,
-    "generatedAt": "2026-12-10T18:04:17.900089+00:00",
+    "generatedAt": "2026-12-10T19:08:29.529587+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3881,46 +3881,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Horizon Explorer",
-        "Korvold, Fae-Cursed King"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Korvold, Fae-Cursed King",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Horizon Explorer",
-        "Splendid Reclamation"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Splendid Reclamation",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Aftermath Analyst",
         "Field of the Dead"
       ],
@@ -3969,6 +3929,46 @@
           "magnitude": 1,
           "to": "Aftermath Analyst",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Horizon Explorer",
+        "Splendid Reclamation"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Horizon Explorer",
+        "Korvold, Fae-Cursed King"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Korvold, Fae-Cursed King",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4210,6 +4210,43 @@
     {
       "band": "speculative",
       "cards": [
+        "Aftermath Analyst",
+        "Elvish Reclaimer"
+      ],
+      "economies": [
+        "mill",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Elvish Reclaimer",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Elvish Reclaimer",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Elvish Reclaimer",
+          "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Beast Within",
         "Lotus Cobra"
       ],
@@ -4244,43 +4281,6 @@
           "magnitude": 1,
           "to": "Horizon Explorer",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Aftermath Analyst",
-        "Elvish Reclaimer"
-      ],
-      "economies": [
-        "mill",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Elvish Reclaimer",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Elvish Reclaimer",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Elvish Reclaimer",
-          "toFeature": "graveyard_payoff"
         }
       ]
     },
@@ -4704,26 +4704,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Aftermath Analyst",
-        "Tannuk, Memorial Ensign"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Tannuk, Memorial Ensign",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Field of the Dead",
         "Orcish Lumberjack"
       ],
@@ -4753,20 +4733,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Beast Within",
-        "Korvold, Fae-Cursed King"
+        "Aftermath Analyst",
+        "Tannuk, Memorial Ensign"
       ],
       "economies": [
-        "etb"
+        "recursion"
       ],
       "edges": [
         {
-          "from": "Korvold, Fae-Cursed King",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
+          "from": "Aftermath Analyst",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
           "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
+          "to": "Tannuk, Memorial Ensign",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4793,6 +4773,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Beast Within",
+        "Korvold, Fae-Cursed King"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Korvold, Fae-Cursed King",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Horizon Explorer",
         "Riveteers Overlook"
       ],
@@ -4806,26 +4806,6 @@
           "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 1,
           "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Beast Within",
-        "Riveteers Overlook"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Riveteers Overlook",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
           "toFeature": "token_create"
         }
       ]
@@ -4876,6 +4856,26 @@
           "magnitude": 1,
           "to": "Tannuk, Memorial Ensign",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Beast Within",
+        "Riveteers Overlook"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Riveteers Overlook",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
         }
       ]
     },

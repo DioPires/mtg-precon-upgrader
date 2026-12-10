@@ -63,8 +63,8 @@ def load_raw_kb_index(entries_dir: str = ENTRIES_DIR) -> tuple[dict[str, dict], 
     """Load the FULL raw KB entries the verifier needs (events_emitted, costs,
     per-item provenance — none of which survive the synergy layer's lean
     projection). Returns (oracle_id → raw entry, normalized name key → oracle_id),
-    aliasing every DFC/split face via ``combo_synergy_lib.name_keys`` with exact
-    full names taking precedence over face aliases (DEC-553)."""
+    keyed by ``combo_synergy_lib.build_name_to_oid``: full names first (DEC-553),
+    then front faces, then each other DFC/split face only one KB card has."""
     by_oid: dict[str, dict] = {}
     ordered: list[tuple[str, str]] = []
     for shard in sorted(glob.glob(os.path.join(entries_dir, "*.json"))):

@@ -161,10 +161,15 @@ Phase 3 record the entry versions they consumed (DB-6 provenance chain: verdict
   the top-2,000 cards by Spellbook variant-membership count (computed from
   `data/spellbook/matcher-index.json`).
 - **Stage full (Phase-4 entry gate):** every Commander-legal card in the mirror
-  (31,830).
+  (32,652 in the mirror of 2026-12-09).
 
 The check aliases every DFC face, so a decklist line naming either face (e.g.
 "The Invincible Iron Man" for `Tony Stark // The Invincible Iron Man`) resolves.
+Coverage is existence only: a face several cards share (`Omit Variables`, the
+back face of three) counts as covered as soon as one KB entry carries it, though
+the Combo Lab engines resolve that face alone to no card (`docs/combo-synergy.md`
+§2). The full stage also requires each card's full name, so every card with the
+face needs its own entry there.
 
 ## 7. Extending per set release (QE-3 / RSK-3)
 

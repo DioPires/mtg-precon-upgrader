@@ -1102,52 +1102,6 @@
       "band": "strong",
       "cards": [
         "Deeproot Pilgrimage",
-        "Lord of Atlantis",
-        "Lullmage Mentor",
-        "Master of the Pearl Trident"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Deeproot Pilgrimage",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Lord of Atlantis",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Deeproot Pilgrimage",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
-          "magnitude": 1,
-          "to": "Master of the Pearl Trident",
-          "toFeature": "anthem"
-        },
-        {
-          "from": "Lord of Atlantis",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lullmage Mentor",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Master of the Pearl Trident",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Lullmage Mentor",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Deeproot Pilgrimage",
         "Lullmage Mentor",
         "Mystic Sanctuary",
         "Vodalian Hexcatcher"
@@ -1218,6 +1172,52 @@
           "from": "Vodalian Hexcatcher",
           "fromFeature": "sac_outlet",
           "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Deeproot Pilgrimage",
+        "Lord of Atlantis",
+        "Lullmage Mentor",
+        "Master of the Pearl Trident"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Lord of Atlantis",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 1,
+          "to": "Master of the Pearl Trident",
+          "toFeature": "anthem"
+        },
+        {
+          "from": "Lord of Atlantis",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Lullmage Mentor",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Master of the Pearl Trident",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
           "magnitude": 1,
           "to": "Lullmage Mentor",
           "toFeature": "token_create"
@@ -1981,45 +1981,79 @@
       "band": "strong",
       "cards": [
         "Deeproot Pilgrimage",
-        "Lord of Atlantis",
-        "Master of the Pearl Trident",
-        "Rapid Hybridization"
+        "Mystic Sanctuary",
+        "Rapid Hybridization",
+        "Vodalian Hexcatcher"
       ],
       "economies": [
+        "etb",
+        "sacrifice",
         "token"
       ],
       "edges": [
         {
           "from": "Deeproot Pilgrimage",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Lord of Atlantis",
-          "toFeature": "anthem"
+          "to": "Vodalian Hexcatcher",
+          "toFeature": "sac_outlet"
         },
         {
           "from": "Deeproot Pilgrimage",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Anthem / static buff (ambient)",
           "magnitude": 1,
-          "to": "Master of the Pearl Trident",
+          "to": "Vodalian Hexcatcher",
           "toFeature": "anthem"
+        },
+        {
+          "from": "Deeproot Pilgrimage",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Vodalian Hexcatcher",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Deeproot Pilgrimage",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Mystic Sanctuary",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Rapid Hybridization",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Rapid Hybridization",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Vodalian Hexcatcher",
+          "toFeature": "sac_outlet"
         },
         {
           "from": "Rapid Hybridization",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Anthem / static buff (ambient)",
           "magnitude": 1,
-          "to": "Lord of Atlantis",
+          "to": "Vodalian Hexcatcher",
           "toFeature": "anthem"
         },
         {
           "from": "Rapid Hybridization",
           "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "label": "Creates tokens ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Master of the Pearl Trident",
-          "toFeature": "anthem"
+          "to": "Vodalian Hexcatcher",
+          "toFeature": "sac_outlet"
         }
       ]
     }
@@ -2029,7 +2063,7 @@
     "crowdPriorApplied": true,
     "deckId": "tidal-legion",
     "deepFocused": false,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",

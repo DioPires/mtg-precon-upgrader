@@ -90,11 +90,13 @@ def normalize_name(name: str) -> str:
 
 
 def name_keys(name: str) -> list[str]:
-    """Normalized full name plus every face key for split/DFC/adventure cards.
+    """Normalized full name, then the front-face key, then every other face key, for
+    split/DFC/adventure cards.
 
-    The schema aliases every face so a decklist naming either face resolves (e.g.
-    "The Invincible Iron Man" for `Tony Stark // The Invincible Iron Man`). Mirror
-    of nameKeys() in web/src/lib/synergyMatch.ts."""
+    Every face is a key so a decklist naming either face can resolve (e.g. "The
+    Invincible Iron Man" for `Tony Stark // The Invincible Iron Man`); which card a
+    face key names is decided by ``build_name_to_oid``. Mirror of nameKeys() in
+    web/src/lib/synergyMatch.ts."""
     keys: list[str] = []
     full = normalize_name(name)
     if full:
@@ -110,26 +112,43 @@ def name_keys(name: str) -> list[str]:
 def build_name_to_oid(items: Iterable[tuple[str, str]]) -> dict[str, str]:
     """(oracle_id, name) pairs → normalized name key → oracle_id.
 
-    Two passes, because a face alias and a full name are NOT equal-priority: an
-    MDFC back face can carry the exact name of a standalone card (`Grave
-    Researcher // Reanimate` vs the sorcery `Reanimate`). Registering both in one
-    shard-ordered pass let whichever loaded first win the key, so a deck naming
-    the standalone resolved to the MDFC and was scored on the wrong card's
-    features (DEC-553). Full names are claimed first and are never overwritten;
-    face aliases only fill keys no full name took. Within each pass it is still
-    first-wins, so genuine same-name collisions keep their previous behaviour.
-    Mirror of buildNameToOid() in web/src/lib/synergyMatch.ts."""
+    A card's full name and its front-face name always identify it; any other face
+    name alone identifies a card only when exactly one of the given cards has that
+    face. Three passes, each filling only keys an earlier one left free:
+
+    1. Full names. An MDFC back face can carry the exact name of a standalone card
+       (`Grave Researcher // Reanimate` vs the sorcery `Reanimate`); registering
+       both in one shard-ordered pass let whichever loaded first win the key, so a
+       deck naming the standalone resolved to the MDFC and was scored on the wrong
+       card's features (DEC-553). A genuine same-full-name collision stays
+       first-wins.
+    2. Front-face names.
+    3. Other face names, each only when one card has it. Five back faces sit on
+       three cards each (`Paradox Shaper // Omit Variables` and two more):
+       "Omit Variables" alone names none of them, so a line naming only that face
+       resolves to no card instead of to whichever card loaded first.
+
+    Pass the whole KB: uniqueness is judged over the given cards. Mirror of
+    buildNameToOid() in web/src/lib/synergyMatch.ts."""
     name_to_oid: dict[str, str] = {}
-    pending: list[tuple[str, str]] = []
+    fronts: list[tuple[str, str]] = []
+    faces: dict[str, set[str]] = {}
     for oid, name in items:
         keys = name_keys(name)
         if not keys:
             continue
         name_to_oid.setdefault(keys[0], oid)
+        front = normalize_name(name.split("//", 1)[0]) if "//" in name else ""
         for k in keys[1:]:
-            pending.append((k, oid))
-    for k, oid in pending:
+            if k == front:
+                fronts.append((k, oid))
+            else:
+                faces.setdefault(k, set()).add(oid)
+    for k, oid in fronts:
         name_to_oid.setdefault(k, oid)
+    for k, oids in faces.items():
+        if len(oids) == 1:
+            name_to_oid.setdefault(k, next(iter(oids)))
     return name_to_oid
 
 
@@ -238,9 +257,9 @@ def load_index_from_feature_index(
 def load_kb_index(entries_dir: str = ENTRIES_DIR) -> tuple[dict[str, dict], dict[str, str]]:
     """Load the full KB into (oracle_id → lean entry, normalized name key → oracle_id).
 
-    The name map aliases every DFC/split face so a decklist naming either face
-    resolves, with exact full names taking precedence over face aliases
-    (``build_name_to_oid``). Featureless cards are still indexed (they are *covered* — they just
+    The name map keys every full name and front-face name, and every other DFC/split
+    face that only one KB card has (``build_name_to_oid``), so a decklist naming
+    such a face resolves and a face several cards share resolves to none. Featureless cards are still indexed (they are *covered* — they just
     contribute no edges), so callers can distinguish covered-but-featureless from
     genuinely uncovered (KB-gap caveat, DC-6)."""
     by_oid: dict[str, dict] = {}

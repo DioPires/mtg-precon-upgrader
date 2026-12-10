@@ -9,7 +9,7 @@ Deterministic coverage check for the two-stage Phase-1 gate:
         computed from the local corpus (data/spellbook/matcher-index.json).
 
   Stage full (Phase-4 entry gate): the KB must cover every Commander-legal card
-    in the local Scryfall mirror (31,830).
+    in the local Scryfall mirror (32,652 in the mirror of 2026-12-09).
 
 "Cover" = a KB entry exists for the card (existence, not LLM completeness).
 Exit 0 iff the requested stage is fully covered; 1 otherwise, listing misses.

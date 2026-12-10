@@ -2383,7 +2383,7 @@
     "crowdPriorApplied": true,
     "deckId": "stampede-acres",
     "deepFocused": true,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3319,43 +3319,6 @@
     {
       "band": "strong",
       "cards": [
-        "Anointed Procession",
-        "Rosie Cotton of South Lane"
-      ],
-      "economies": [
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Rosie Cotton of South Lane",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "token_doubler",
-          "label": "Token doubler (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Rosie Cotton of South Lane",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Rosie Cotton of South Lane",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Drumbellower",
         "Rockfall Vale"
       ],
@@ -3406,6 +3369,43 @@
           "magnitude": 1,
           "to": "Rockfall Vale",
           "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Anointed Procession",
+        "Rosie Cotton of South Lane"
+      ],
+      "economies": [
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Anointed Procession",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Rosie Cotton of South Lane",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Anointed Procession",
+          "fromFeature": "token_doubler",
+          "label": "Token doubler (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Rosie Cotton of South Lane",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Anointed Procession",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Rosie Cotton of South Lane",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -3678,6 +3678,62 @@
     {
       "band": "strong",
       "cards": [
+        "Castle Ardenvale",
+        "Drumbellower"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Drumbellower",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 1,
+          "to": "Castle Ardenvale",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Drumbellower",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Castle Ardenvale",
+          "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Castle Ardenvale",
+        "Seedborn Muse"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Seedborn Muse",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 1,
+          "to": "Castle Ardenvale",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Seedborn Muse",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Castle Ardenvale",
+          "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Anointed Procession",
         "Caretaker's Talent"
       ],
@@ -3729,62 +3785,6 @@
           "magnitude": 1,
           "to": "Caretaker's Talent",
           "toFeature": "anthem"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Castle Ardenvale",
-        "Drumbellower"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Drumbellower",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Castle Ardenvale",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Drumbellower",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Castle Ardenvale",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Castle Ardenvale",
-        "Seedborn Muse"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Castle Ardenvale",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Castle Ardenvale",
-          "toFeature": "tap_ability"
         }
       ]
     },
@@ -3924,26 +3924,6 @@
     {
       "band": "strong",
       "cards": [
-        "Anointed Procession",
-        "Artifact Mutation"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "token_doubler",
-          "label": "Token doubler (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Artifact Mutation",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Idol of Oblivion",
         "Skullclamp"
       ],
@@ -4027,22 +4007,22 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Anointed Procession",
-        "March of the Multitudes"
+        "Artifact Mutation"
       ],
       "economies": [
         "token"
       ],
       "edges": [
         {
-          "from": "March of the Multitudes",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Token doubler (ambient)",
+          "from": "Anointed Procession",
+          "fromFeature": "token_doubler",
+          "label": "Token doubler (ambient) ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Anointed Procession",
-          "toFeature": "token_doubler"
+          "to": "Artifact Mutation",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4106,6 +4086,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Anointed Procession",
+        "March of the Multitudes"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "March of the Multitudes",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Token doubler (ambient)",
+          "magnitude": 1,
+          "to": "Anointed Procession",
+          "toFeature": "token_doubler"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Caretaker's Talent",
         "Warleader's Call"
       ],
@@ -4163,62 +4163,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Brushland",
-        "Drumbellower"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Drumbellower",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Brushland",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Drumbellower",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Brushland",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Brushland",
-        "Seedborn Muse"
-      ],
-      "economies": [
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Brushland",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Brushland",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Delighted Halfling",
         "Drumbellower"
       ],
@@ -4277,20 +4221,56 @@
     {
       "band": "speculative",
       "cards": [
-        "Artifact Mutation",
-        "Caretaker's Talent"
+        "Brushland",
+        "Drumbellower"
       ],
       "economies": [
-        "token"
+        "untap"
       ],
       "edges": [
         {
-          "from": "Caretaker's Talent",
-          "fromFeature": "anthem",
-          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "from": "Drumbellower",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
           "magnitude": 1,
-          "to": "Artifact Mutation",
-          "toFeature": "token_create"
+          "to": "Brushland",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Drumbellower",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Brushland",
+          "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Brushland",
+        "Seedborn Muse"
+      ],
+      "economies": [
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Seedborn Muse",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 1,
+          "to": "Brushland",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Seedborn Muse",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Brushland",
+          "toFeature": "tap_ability"
         }
       ]
     },
@@ -4318,6 +4298,26 @@
           "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 1,
           "to": "Caretaker's Talent",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Artifact Mutation",
+        "Caretaker's Talent"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Caretaker's Talent",
+          "fromFeature": "anthem",
+          "label": "Anthem / static buff (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Artifact Mutation",
           "toFeature": "token_create"
         }
       ]
@@ -4353,26 +4353,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Anointed Procession",
-        "Secure the Wastes"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Secure the Wastes",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Token doubler (ambient)",
-          "magnitude": 1,
-          "to": "Anointed Procession",
-          "toFeature": "token_doubler"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Secure the Wastes",
         "Warleader's Call"
       ],
@@ -4395,6 +4375,26 @@
           "magnitude": 1,
           "to": "Warleader's Call",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Anointed Procession",
+        "Secure the Wastes"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Secure the Wastes",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Token doubler (ambient)",
+          "magnitude": 1,
+          "to": "Anointed Procession",
+          "toFeature": "token_doubler"
         }
       ]
     },
@@ -6450,6 +6450,60 @@
     {
       "band": "strong",
       "cards": [
+        "Anointed Procession",
+        "Artifact Mutation",
+        "Mondrak, Glory Dominus"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Anointed Procession",
+          "fromFeature": "token_doubler",
+          "label": "Token doubler (ambient) ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Artifact Mutation",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Anointed Procession",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Anointed Procession",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Artifact Mutation",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Artifact Mutation",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Anim Pakal, Thousandth Moon",
         "Anointed Procession",
         "Idol of Oblivion"
@@ -6505,60 +6559,6 @@
           "label": "Token doubler (ambient) ↔ Creates tokens",
           "magnitude": 1,
           "to": "Idol of Oblivion",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Anointed Procession",
-        "Artifact Mutation",
-        "Mondrak, Glory Dominus"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "token_doubler",
-          "label": "Token doubler (ambient) ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Artifact Mutation",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Anointed Procession",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Artifact Mutation",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Artifact Mutation",
           "toFeature": "token_create"
         }
       ]

@@ -17,7 +17,7 @@ provenance gate (gate=True, exactly as `enumerate_verification_candidates` gates
 is one of: a self-untapping mana rock, a per-tap mana amplifier, a blinker, an ETB
 source, a sac outlet, sac fodder, or a death payoff (dies_trigger / drain). Plain mana
 rocks, vanilla creatures, etc. can never seed a loop and are omitted — that trims
-31,830 cards to ~10 k.
+32,652 cards to ~10 k.
 
 Per card we store every loop-relevant item WITH its provenance (so the TS mirror can
 reconstruct both the gated and un-gated MemberModel views the cap logic needs), the
@@ -235,13 +235,14 @@ def main(argv: list[str]) -> int:
     combo_oids = load_combo_oids()
     cards: dict[str, dict] = {}
     member_count = 0
-    indexed_names: list[tuple[str, str]] = []
+    kb_names: list[tuple[str, str]] = []
     versions: dict[str, set] = {"ov": set(), "xv": set(), "cv": set()}
     for shard in sorted(glob.glob(os.path.join(ENTRIES_DIR, "*.json"))):
         for entry in json.load(open(shard)):
             oid = entry.get("oracle_id")
             if not oid:
                 continue
+            kb_names.append((oid, entry.get("name", "")))
             m = V.MemberModel(entry, gate=True)
             is_member = is_candidate_member(m)
             if not is_member and oid not in combo_oids:
@@ -253,7 +254,6 @@ def main(argv: list[str]) -> int:
             cards[oid] = build_record(entry)
             if is_member:
                 member_count += 1
-            indexed_names.append((oid, entry.get("name", "")))
             versions["ov"].add(entry.get("ontology_version"))
             versions["xv"].add(entry.get("extractor_version"))
             versions["cv"].add(entry.get("corpus_version"))
@@ -270,9 +270,13 @@ def main(argv: list[str]) -> int:
             return 1
 
     corpus_version = next(iter(versions["cv"]))
-    # Exact full names claim their key before any face alias — an MDFC back face
-    # otherwise hijacks a standalone card's name (DEC-553).
-    names = SYN.build_name_to_oid(indexed_names)
+    # Keyed over the WHOLE KB, then kept for the indexed cards: a name identifies the
+    # card the KB says it does, or none. Keyed over the indexed cards alone, an MDFC
+    # back face took the name of a standalone card the index lacks (`Studious
+    # First-Year // Rampant Growth` took "rampant growth", DEC-553), and a back face
+    # three KB cards share looked unique when the index holds one of them
+    # ("omit variables").
+    names = {k: o for k, o in SYN.build_name_to_oid(kb_names).items() if o in cards}
     out = {
         "meta": {
             "schema": "combo-lab-tier-b-index",

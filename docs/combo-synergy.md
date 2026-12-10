@@ -29,7 +29,11 @@ Python output) asserted from both `tests/test_combo_synergy.py` and
 ## 2. Provides/wants graph (DC-1, DC-3)
 
 - **Nodes:** deck cards with at least one modelled feature (provides ∪ wants ∪
-  ambient), resolved by oracle identity with every DFC face aliased.
+  ambient), resolved by oracle identity. A card's full name and its front-face
+  name always name it; any other DFC/split face names it only when exactly one KB
+  card has that face (`build_name_to_oid`). A face several cards share (`Omit
+  Variables` is the back face of three) names no card on its own, and a line
+  naming only that face is disclosed as `uncovered` (§5).
 - **Edges:** two cards are connected when a feature of one is compatible with a
   feature of the other under the ontology's `pairs_with` relation (symmetric
   closure). Each edge records its matched feature pairs with magnitudes and a
@@ -101,7 +105,9 @@ A card that resolves by name but has **no KB / feature-index entry** is marked
 resolves to no card at all, handled by the parser). The feature-index includes
 every covered card (featureless ones carry no features), so a covered-but-
 featureless card (no combo economy) is correctly *not* flagged uncovered — it
-simply contributes no edges. An uncovered card is disclosed, never guessed.
+simply contributes no edges. A line naming only a face that several KB cards share
+(`Peer Review`, `Omit Variables`) names no card and is marked `uncovered` the same
+way. An uncovered card is disclosed, never guessed.
 
 ## 6. Build pipeline
 

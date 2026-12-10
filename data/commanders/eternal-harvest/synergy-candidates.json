@@ -2929,7 +2929,7 @@
     "crowdPriorApplied": true,
     "deckId": "eternal-harvest",
     "deepFocused": true,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3088,26 +3088,6 @@
     {
       "band": "strong",
       "cards": [
-        "Buried Alive",
-        "Reanimate"
-      ],
-      "economies": [
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Buried Alive",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard recursion",
-          "magnitude": 3,
-          "to": "Reanimate",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Massacre Wurm",
         "Phyrexian Tower"
       ],
@@ -3122,6 +3102,26 @@
           "magnitude": 1,
           "to": "Massacre Wurm",
           "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Buried Alive",
+        "Reanimate"
+      ],
+      "economies": [
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Reanimate",
+          "toFeature": "recursion"
         }
       ]
     },
@@ -3297,20 +3297,20 @@
     {
       "band": "strong",
       "cards": [
-        "Bojuka Bog",
-        "Living Death"
+        "Blood Artist",
+        "High Market"
       ],
       "economies": [
-        "etb"
+        "sacrifice"
       ],
       "edges": [
         {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
           "magnitude": 1,
-          "to": "Living Death",
-          "toFeature": "recursion"
+          "to": "Blood Artist",
+          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -3346,20 +3346,20 @@
     {
       "band": "strong",
       "cards": [
-        "Blood Artist",
-        "High Market"
+        "Bojuka Bog",
+        "Living Death"
       ],
       "economies": [
-        "sacrifice"
+        "etb"
       ],
       "edges": [
         {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
           "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "dies_trigger"
+          "to": "Living Death",
+          "toFeature": "recursion"
         }
       ]
     },
@@ -3426,6 +3426,26 @@
     {
       "band": "strong",
       "cards": [
+        "Ashnod's Altar",
+        "Haywire Mite"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Haywire Mite",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Phyrexian Tower",
         "Warren Soultrader"
       ],
@@ -3448,26 +3468,6 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Ashnod's Altar",
-        "Haywire Mite"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Haywire Mite",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -3758,6 +3758,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Blood Artist",
+        "Phyrexian Tower"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Phyrexian Tower",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Blood Artist",
+          "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "High Market",
         "Warren Soultrader"
       ],
@@ -3780,26 +3800,6 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Blood Artist",
-        "Phyrexian Tower"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Phyrexian Tower",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "dies_trigger"
         }
       ]
     },
@@ -3899,6 +3899,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Ashnod's Altar",
+        "Grave Pact"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Takenuma, Abandoned Mire",
         "Victimize"
       ],
@@ -3930,26 +3950,6 @@
           "magnitude": 1,
           "to": "Victimize",
           "toFeature": "graveyard_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Ashnod's Altar",
-        "Grave Pact"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Grave Pact",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Ashnod's Altar",
-          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -4005,26 +4005,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Buried Alive",
-        "Crypt of Agadeem"
-      ],
-      "economies": [
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Buried Alive",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Crypt of Agadeem",
-          "toFeature": "graveyard_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Grave Pact",
         "High Market"
       ],
@@ -4039,6 +4019,26 @@
           "magnitude": 1,
           "to": "Grave Pact",
           "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Buried Alive",
+        "Crypt of Agadeem"
+      ],
+      "economies": [
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Buried Alive",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Crypt of Agadeem",
+          "toFeature": "graveyard_payoff"
         }
       ]
     },
@@ -4094,6 +4094,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Animate Dead",
+        "High Market"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Leaves-the-battlefield payoff",
+          "magnitude": 1,
+          "to": "Animate Dead",
+          "toFeature": "ltb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Eternal Witness",
         "Kokusho, the Evening Star"
       ],
@@ -4136,26 +4156,6 @@
           "magnitude": 1,
           "to": "Warren Soultrader",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Animate Dead",
-        "High Market"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Leaves-the-battlefield payoff",
-          "magnitude": 1,
-          "to": "Animate Dead",
-          "toFeature": "ltb_trigger"
         }
       ]
     },
@@ -4594,6 +4594,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Grave Pact",
+        "Kokusho, the Evening Star"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 5,
+          "to": "Kokusho, the Evening Star",
+          "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Eternal Witness",
         "Reanimate"
       ],
@@ -4628,26 +4648,6 @@
           "magnitude": 1,
           "to": "Plaguecrafter",
           "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Grave Pact",
-        "Kokusho, the Evening Star"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Grave Pact",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 5,
-          "to": "Kokusho, the Evening Star",
-          "toFeature": "drain"
         }
       ]
     },
@@ -4748,26 +4748,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Skullclamp",
-        "Zulaport Cutthroat"
-      ],
-      "economies": [
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Skullclamp",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "Zulaport Cutthroat",
-          "toFeature": "drain"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "High Market",
         "Liliana, Dreadhorde General"
       ],
@@ -4804,6 +4784,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Skullclamp",
+        "Zulaport Cutthroat"
+      ],
+      "economies": [
+        "dies"
+      ],
+      "edges": [
+        {
+          "from": "Skullclamp",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Zulaport Cutthroat",
+          "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Haywire Mite",
         "Skullclamp"
       ],
@@ -4824,20 +4824,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Blood Artist",
-        "Eternal Witness"
+        "Grave Pact",
+        "Phyrexian Altar"
       ],
       "economies": [
-        "etb"
+        "dies"
       ],
       "edges": [
         {
-          "from": "Eternal Witness",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
+          "from": "Grave Pact",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "drain"
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
         }
       ]
     }

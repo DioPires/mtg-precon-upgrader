@@ -1,9 +1,10 @@
 // DEC-534 — Combo Lab redesign smoke (control rail + report column).
 // Covers: fleet report render, paste-mode full pipeline, unresolved-lines
 // warning, copy text/markdown exports, completions, Tier-B region in paste
-// mode, deck-URL loader message.
+// mode, deck-URL loader message, and the shared-face rule (a face several cards
+// share names none of them, in a pasted list and in the owned collection).
 
-import { expect, test } from './support/test';
+import { expect, test, type Page } from './support/test';
 
 test('Combos nav link reaches the route with the lab shell', async ({ page }) => {
   await page.goto('/codex');
@@ -153,4 +154,79 @@ test('deck-URL input degrades with an actionable message when blocked (IN-2)', a
   // headless browser. The page shows that status and the paste fallback.
   await expect(page.locator('.gv1-lab-url-msg')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.gv1-lab-url-msg')).toContainText('moxfield returned HTTP 403');
+});
+
+// A face name that several cards share (the five Strixhaven back faces such as
+// "Peer Review" and "Omit Variables", each on three cards) names none of them:
+// a pasted line naming only that face is disclosed as skipped, and an owned
+// collection line identifies only the card it names. A full name, a front-face
+// name and a back-face name only one card has still name their card.
+test('paste mode skips a face name that several cards share (shared-face rule)', async ({ page }) => {
+  await page.goto('/combos?mode=paste');
+  await page
+    .locator('.gv1-lab-textarea')
+    .fill(
+      [
+        '1 Peer Review',
+        '1 Jace, Telepath Unbound',
+        '1 Paradox Shaper // Omit Variables',
+        '1 Semester Foreseer',
+        '1 Qwxz Unprinted Card',
+      ].join('\n'),
+    );
+  await page.getByRole('button', { name: /analyze/i }).click();
+  // The KB-gap caveat (DC-6) names the shared face and the unknown name, and
+  // none of the names that identify one card.
+  const gap = page.locator('.gv1-lab-warn', { hasText: /no\s+knowledge-base entry/i });
+  await expect(gap).toBeVisible();
+  await expect(gap).toContainText('2 cards have no');
+  await expect(gap).toContainText('Peer Review');
+  await expect(gap).toContainText('Qwxz Unprinted Card');
+  await expect(gap).not.toContainText('Jace');
+  await expect(gap).not.toContainText('Paradox Shaper');
+  await expect(gap).not.toContainText('Semester Foreseer');
+});
+
+async function ownedOnlyRows(page: Page, owned: string[]): Promise<string[]> {
+  await page.addInitScript((entries) => {
+    localStorage.setItem('grimoire-owned-cards', JSON.stringify(entries));
+  }, owned.map((n) => [n, 1]));
+  await page.goto('/combos?mode=fleet&deck=creeping-corruption');
+  const panel = page.getByRole('region', { name: /complete a near-miss/i });
+  await expect(
+    panel.locator('.gv1-lab-note', { hasText: /searched .* pool cards in/i }),
+  ).toBeVisible({ timeout: 30000 });
+  await panel.getByRole('button', { name: /owned only/i }).click();
+  await expect(panel.locator('.gv1-lab-note', { hasText: /unowned/i })).toBeVisible();
+  const names = await panel.locator('.gv1-lab-comp-name > span[data-card-name]').allTextContents();
+  return names.sort();
+}
+
+test('owned only: owning one card with a shared back face owns no other (shared-face rule)', async ({
+  page,
+}) => {
+  expect(await ownedOnlyRows(page, ['Paradox Shaper // Omit Variables'])).toEqual([
+    'Paradox Shaper // Omit Variables',
+  ]);
+});
+
+test('owned only: a shared face name alone owns nothing; front and unique back faces own their card', async ({
+  page,
+}) => {
+  expect(
+    await ownedOnlyRows(page, ['Omit Variables', 'Void Extrapolator', 'Jace, Telepath Unbound']),
+  ).toEqual(["Jace, Vryn's Prodigy // Jace, Telepath Unbound", 'Void Extrapolator // Omit Variables']);
+});
+
+test('owned only: a collection of only a shared face name owns none of its cards (shared-face rule)', async ({
+  page,
+}) => {
+  // "Omit Variables" is the back face of Paradox Shaper, Theorix Metamage and Void
+  // Extrapolator: owning that name alone owns none of them, so no row is left.
+  expect(await ownedOnlyRows(page, ['Omit Variables'])).toEqual([]);
+  const panel = page.getByRole('region', { name: /complete a near-miss/i });
+  await expect(
+    panel.getByText('No computed loop deficits to complete under the current filters.'),
+  ).toBeVisible();
+  await expect(panel.getByText('No half-edge completions under the current filters.')).toBeVisible();
 });

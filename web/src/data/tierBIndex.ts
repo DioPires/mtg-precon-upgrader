@@ -87,7 +87,9 @@ export interface TierBIndex {
    * piece — a bystander's activated costs + guards feed the prerequisite math). The
    * enumerator gates seeds by feature, so bystanders only ever join a curated group. */
   cards: Record<string, TBRecord>;
-  /** name key (normalizeName-folded, //-faces aliased) → oracle_id (first-wins). */
+  /** name key (normalizeName-folded) → oracle_id, keyed over the whole KB by
+   * combo_synergy_lib.build_name_to_oid (full names, front faces, and each other
+   * face only one KB card has), then kept for the cards in this index. */
   names: Record<string, string>;
 }
 

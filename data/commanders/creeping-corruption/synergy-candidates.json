@@ -1736,6 +1736,52 @@
     {
       "band": "speculative",
       "cards": [
+        "Bloated Contaminator",
+        "Karn's Bastion",
+        "Phyresis Outbreak",
+        "Phyrexian Swarmlord"
+      ],
+      "economies": [
+        "counters"
+      ],
+      "edges": [
+        {
+          "from": "Bloated Contaminator",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Phyresis Outbreak",
+          "toFeature": "counter_payoff"
+        },
+        {
+          "from": "Bloated Contaminator",
+          "fromFeature": "counter_add",
+          "label": "Adds counters ↔ Counter payoff",
+          "magnitude": 1,
+          "to": "Phyrexian Swarmlord",
+          "toFeature": "counter_payoff"
+        },
+        {
+          "from": "Phyresis Outbreak",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Karn's Bastion",
+          "toFeature": "counter_add"
+        },
+        {
+          "from": "Phyrexian Swarmlord",
+          "fromFeature": "counter_payoff",
+          "label": "Counter payoff ↔ Adds counters",
+          "magnitude": 1,
+          "to": "Karn's Bastion",
+          "toFeature": "counter_add"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Contagion Engine",
         "Glistening Sphere",
         "Phyresis Outbreak",
@@ -1799,52 +1845,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Bloated Contaminator",
-        "Karn's Bastion",
-        "Phyresis Outbreak",
-        "Phyrexian Swarmlord"
-      ],
-      "economies": [
-        "counters"
-      ],
-      "edges": [
-        {
-          "from": "Bloated Contaminator",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "Phyresis Outbreak",
-          "toFeature": "counter_payoff"
-        },
-        {
-          "from": "Bloated Contaminator",
-          "fromFeature": "counter_add",
-          "label": "Adds counters ↔ Counter payoff",
-          "magnitude": 1,
-          "to": "Phyrexian Swarmlord",
-          "toFeature": "counter_payoff"
-        },
-        {
-          "from": "Phyresis Outbreak",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Karn's Bastion",
-          "toFeature": "counter_add"
-        },
-        {
-          "from": "Phyrexian Swarmlord",
-          "fromFeature": "counter_payoff",
-          "label": "Counter payoff ↔ Adds counters",
-          "magnitude": 1,
-          "to": "Karn's Bastion",
-          "toFeature": "counter_add"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Experimental Augury",
         "Karn's Bastion",
         "Phyresis Outbreak",
@@ -1894,7 +1894,7 @@
     "crowdPriorApplied": true,
     "deckId": "creeping-corruption",
     "deepFocused": false,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",

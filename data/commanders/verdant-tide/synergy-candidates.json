@@ -2388,7 +2388,7 @@
     "crowdPriorApplied": true,
     "deckId": "verdant-tide",
     "deepFocused": true,
-    "generatedAt": "2026-12-01T19:02:02.963340+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -4304,26 +4304,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Beast Within",
-        "Reclamation Sage"
-      ],
-      "economies": [
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Beast Within",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Reclamation Sage",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Elven Chorus",
         "Quirion Ranger"
       ],
@@ -4382,20 +4362,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Craterhoof Behemoth",
-        "Worldspine Wurm"
+        "Beast Within",
+        "Reclamation Sage"
       ],
       "economies": [
-        "etb"
+        "token"
       ],
       "edges": [
         {
-          "from": "Craterhoof Behemoth",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
+          "from": "Beast Within",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Reclamation Sage",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4436,6 +4416,26 @@
           "magnitude": 1,
           "to": "Wirewood Symbiote",
           "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Craterhoof Behemoth",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Craterhoof Behemoth",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
         }
       ]
     },

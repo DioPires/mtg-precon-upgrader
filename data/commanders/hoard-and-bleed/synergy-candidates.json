@@ -2473,7 +2473,7 @@
     "crowdPriorApplied": true,
     "deckId": "hoard-and-bleed",
     "deepFocused": true,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3546,6 +3546,26 @@
     {
       "band": "strong",
       "cards": [
+        "Abrade",
+        "Mount Doom"
+      ],
+      "economies": [
+        "damage"
+      ],
+      "edges": [
+        {
+          "from": "Abrade",
+          "fromFeature": "damage",
+          "label": "Deals damage ↔ Repeatable damage outlet",
+          "magnitude": 3,
+          "to": "Mount Doom",
+          "toFeature": "ping_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Mines of Moria",
         "Reckless Fireweaver"
       ],
@@ -3580,26 +3600,6 @@
           "magnitude": 2,
           "to": "Mines of Moria",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Abrade",
-        "Mount Doom"
-      ],
-      "economies": [
-        "damage"
-      ],
-      "edges": [
-        {
-          "from": "Abrade",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 3,
-          "to": "Mount Doom",
-          "toFeature": "ping_outlet"
         }
       ]
     },
@@ -3991,26 +3991,6 @@
     {
       "band": "strong",
       "cards": [
-        "Bojuka Bog",
-        "Treasure Vault"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Treasure Vault",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Bolas's Citadel",
         "Fake Your Own Death"
       ],
@@ -4045,6 +4025,26 @@
           "magnitude": 10,
           "to": "Bolas's Citadel",
           "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Bojuka Bog",
+        "Treasure Vault"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Treasure Vault",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4097,7 +4097,7 @@
       ]
     },
     {
-      "band": "strong",
+      "band": "speculative",
       "cards": [
         "Mines of Moria",
         "Spiteful Banditry"
@@ -4177,26 +4177,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Bojuka Bog",
-        "Dragon-Cursed Halls"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Dragon-Cursed Halls",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Bolas's Citadel",
         "Spiteful Banditry"
       ],
@@ -4211,6 +4191,26 @@
           "magnitude": 10,
           "to": "Spiteful Banditry",
           "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Bojuka Bog",
+        "Dragon-Cursed Halls"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Dragon-Cursed Halls",
+          "toFeature": "token_create"
         }
       ]
     },

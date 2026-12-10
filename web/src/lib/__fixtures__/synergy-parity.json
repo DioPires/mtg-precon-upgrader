@@ -5367,17 +5367,25 @@
       "band": "strong",
       "cards": [
         "Blood Artist",
-        "Genesis Chamber",
-        "Impact Tremors"
+        "Grave Pact",
+        "Rose Room Treasurer"
       ],
       "economies": [
+        "drain",
         "etb",
-        "sacrifice",
-        "token"
+        "sacrifice"
       ],
       "edges": [
         {
-          "from": "Genesis Chamber",
+          "from": "Blood Artist",
+          "fromFeature": "drain",
+          "label": "Life drain to opponents \u2194 Death payoff",
+          "magnitude": 1,
+          "to": "Grave Pact",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Rose Room Treasurer",
           "fromFeature": "etb_trigger",
           "label": "ETB payoff \u2194 Life drain to opponents",
           "magnitude": 1,
@@ -5385,7 +5393,7 @@
           "toFeature": "drain"
         },
         {
-          "from": "Genesis Chamber",
+          "from": "Rose Room Treasurer",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder \u2194 Death payoff",
           "magnitude": 1,
@@ -5393,20 +5401,12 @@
           "toFeature": "dies_trigger"
         },
         {
-          "from": "Genesis Chamber",
-          "fromFeature": "token_create",
-          "label": "Creates tokens \u2194 ETB payoff",
+          "from": "Rose Room Treasurer",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder \u2194 Death payoff",
           "magnitude": 1,
-          "to": "Impact Tremors",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Impact Tremors",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff \u2194 Life drain to opponents",
-          "magnitude": 1,
-          "to": "Blood Artist",
-          "toFeature": "drain"
+          "to": "Grave Pact",
+          "toFeature": "dies_trigger"
         }
       ]
     }

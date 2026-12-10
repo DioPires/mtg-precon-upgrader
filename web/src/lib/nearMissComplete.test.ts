@@ -177,19 +177,18 @@ describe('analyzeCompletions — Tier B deficit cover', () => {
 
 describe('parseOwnedCollection (OQ-1)', () => {
   it('parses plain and quantity-prefixed lines', () => {
-    const owned = parseOwnedCollection('1 Sol Ring\n3x Blood Artist\nGrave Pact');
-    expect(owned).not.toBeNull();
-    expect(owned!.has('sol ring')).toBe(true);
-    expect(owned!.has('blood artist')).toBe(true);
-    expect(owned!.has('grave pact')).toBe(true);
+    expect(parseOwnedCollection('1 Sol Ring\n3x Blood Artist\nGrave Pact')).toEqual([
+      'Sol Ring',
+      'Blood Artist',
+      'Grave Pact',
+    ]);
   });
 
   it('parses CSV export rows (Owned.csv shape)', () => {
-    const owned = parseOwnedCollection('Count,Name,Edition\n1,"Ashnod\'s Altar",FEM\n2,Sol Ring,C21');
-    expect(owned!.has('ashnod s altar')).toBe(true);
-    expect(owned!.has('sol ring')).toBe(true);
-    // Header row should not produce a spurious "name" key mapping to a real card.
-    expect(owned!.has('count')).toBe(false);
+    // The header row yields no name.
+    expect(
+      parseOwnedCollection('Count,Name,Edition\n1,"Ashnod\'s Altar",FEM\n2,Sol Ring,C21'),
+    ).toEqual(["Ashnod's Altar", 'Sol Ring']);
   });
 
   it('returns null for empty input', () => {
@@ -197,9 +196,9 @@ describe('parseOwnedCollection (OQ-1)', () => {
   });
 
   it('drives the ownedOnly filter', () => {
-    const ownedKeys = parseOwnedCollection('Blood Artist\nGrave Pact\nMidnight Reaper')!;
+    const ownedNames = parseOwnedCollection('Blood Artist\nGrave Pact\nMidnight Reaper')!;
     const r = analyzeCompletions(ARISTOCRATS, featureIndex, config, {
-      filters: { ...baseFilters('BG'), ownedOnly: true, ownedKeys },
+      filters: { ...baseFilters('BG'), ownedOnly: true, ownedNames },
       prices,
     });
     // Everything surfaced must be owned; drops counted.

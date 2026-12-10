@@ -2308,7 +2308,7 @@
     "crowdPriorApplied": true,
     "deckId": "chain-ignition",
     "deepFocused": true,
-    "generatedAt": "2026-12-09T20:07:44.824553+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -5987,45 +5987,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Harmonic Prodigy",
-        "Storm-Kiln Artist",
-        "The One Ring"
-      ],
-      "economies": [
-        "cast",
-        "token",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Harmonic Prodigy",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "cast_trigger",
-          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Harmonic Prodigy",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Storm-Kiln Artist",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "The One Ring",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Isochron Scepter",
         "Pinnacle Monk // Mystic Peak",
         "Snap"
@@ -6067,6 +6028,45 @@
           "magnitude": 1,
           "to": "Snap",
           "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Harmonic Prodigy",
+        "Storm-Kiln Artist",
+        "The One Ring"
+      ],
+      "economies": [
+        "cast",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Harmonic Prodigy",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "cast_trigger",
+          "label": "Cast payoff (magecraft-style) ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Harmonic Prodigy",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Storm-Kiln Artist",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "The One Ring",
+          "toFeature": "etb_trigger"
         }
       ]
     },

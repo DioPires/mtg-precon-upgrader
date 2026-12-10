@@ -2738,7 +2738,7 @@
     "crowdPriorApplied": true,
     "deckId": "witherbloom-the-balancer",
     "deepFocused": true,
-    "generatedAt": "2026-11-29T14:48:08.765368+00:00",
+    "generatedAt": "2026-12-10T17:39:32.278973+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.1.0",
@@ -3005,26 +3005,6 @@
     {
       "band": "strong",
       "cards": [
-        "Bojuka Bog",
-        "Exsanguinate"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
-          "magnitude": 1,
-          "to": "Exsanguinate",
-          "toFeature": "drain"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Cauldron of Essence",
         "Enduring Vitality"
       ],
@@ -3072,6 +3052,26 @@
           "magnitude": 1,
           "to": "Cauldron of Essence",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Bojuka Bog",
+        "Exsanguinate"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 1,
+          "to": "Exsanguinate",
+          "toFeature": "drain"
         }
       ]
     },
@@ -3576,34 +3576,6 @@
     {
       "band": "strong",
       "cards": [
-        "Phyrexian Tower",
-        "Sprout Swarm"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Phyrexian Tower",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Sprout Swarm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Phyrexian Tower",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Sprout Swarm",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Bolas's Citadel",
         "Grave Pact"
       ],
@@ -3638,6 +3610,34 @@
           "magnitude": 10,
           "to": "Bolas's Citadel",
           "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Phyrexian Tower",
+        "Sprout Swarm"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Phyrexian Tower",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Sprout Swarm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Phyrexian Tower",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Sprout Swarm",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -3825,26 +3825,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Bojuka Bog",
-        "Sprout Swarm"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Sprout Swarm",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Exsanguinate",
         "Sedgemoor Witch"
       ],
@@ -3859,6 +3839,26 @@
           "magnitude": 1,
           "to": "Sedgemoor Witch",
           "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Bojuka Bog",
+        "Sprout Swarm"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Sprout Swarm",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4804,6 +4804,34 @@
     {
       "band": "speculative",
       "cards": [
+        "Phyrexian Tower",
+        "Tendershoot Dryad"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Phyrexian Tower",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Tendershoot Dryad",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Phyrexian Tower",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Tendershoot Dryad",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Badgermole Cub",
         "Springleaf Parade"
       ],
@@ -4864,54 +4892,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Springleaf Parade",
-        "Sprout Swarm"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Springleaf Parade",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Sprout Swarm",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Phyrexian Tower",
-        "Tendershoot Dryad"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Phyrexian Tower",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Tendershoot Dryad",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Phyrexian Tower",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Tendershoot Dryad",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Bolas's Citadel",
         "Skullclamp"
       ],
@@ -4926,6 +4906,26 @@
           "magnitude": 10,
           "to": "Bolas's Citadel",
           "toFeature": "drain"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Springleaf Parade",
+        "Sprout Swarm"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Springleaf Parade",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Sprout Swarm",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4972,26 +4972,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Bloodghast",
-        "Bolas's Citadel"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bloodghast",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Life drain to opponents",
-          "magnitude": 10,
-          "to": "Bolas's Citadel",
-          "toFeature": "drain"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Bolas's Citadel",
         "Sedgemoor Witch"
       ],
@@ -5006,6 +4986,26 @@
           "magnitude": 10,
           "to": "Sedgemoor Witch",
           "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Bloodghast",
+        "Bolas's Citadel"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bloodghast",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Life drain to opponents",
+          "magnitude": 10,
+          "to": "Bolas's Citadel",
+          "toFeature": "drain"
         }
       ]
     }

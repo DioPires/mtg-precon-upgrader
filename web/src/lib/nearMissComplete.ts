@@ -62,6 +62,7 @@ const RESOURCE_CLOSERS: Record<string, string[]> = {
 const ALL_CLOSER_FEATURES = new Set<string>(Object.values(RESOURCE_CLOSERS).flat());
 
 interface TierBPoolCard {
+  oid: string;
   name: string;
   ci: string;
   /** Features this card SUPPLIES (provides ∪ ambient), intersected to closers. */
@@ -79,7 +80,7 @@ function buildTierBPool(index: FeatureIndex, deckOids: Set<string>): TierBPoolCa
       if (!field) continue;
       for (const [f] of field) if (ALL_CLOSER_FEATURES.has(f)) supplies.add(f);
     }
-    if (supplies.size > 0) pool.push({ name: row.n, ci: row.ci, supplies });
+    if (supplies.size > 0) pool.push({ oid, name: row.n, ci: row.ci, supplies });
   }
   return pool;
 }
@@ -92,10 +93,12 @@ export interface CompletionFilters {
   currency: Currency;
   /** Max price in the selected currency; null = no cap. Unpriced cards pass. */
   maxPrice: number | null;
-  /** OQ-1: restrict to owned cards. Requires `ownedKeys`. */
+  /** OQ-1: restrict to owned cards. Requires `ownedNames`. */
   ownedOnly: boolean;
-  /** Normalized name-keys of the owned collection (OQ-1). */
-  ownedKeys?: Set<string> | null;
+  /** Card names of the owned collection, one per entry (OQ-1). Each names the card
+   * a decklist line with that name would (buildNameToOid's rule), so a face several
+   * cards share owns none of them and an owned card never makes another owned. */
+  ownedNames?: string[] | null;
 }
 
 export interface CompletionCard {
@@ -223,13 +226,8 @@ export function deriveColorIdentity(names: string[], index: FeatureIndex): strin
   const nameToOid = buildNameToOid(index);
   const deck = new Set<string>();
   for (const raw of names) {
-    for (const k of nameKeys(raw)) {
-      const oid = nameToOid.get(k);
-      if (oid) {
-        for (const ch of ciLetters(index.cards[oid]?.ci ?? '')) deck.add(ch);
-        break;
-      }
-    }
+    const oid = resolveOid(raw, nameToOid);
+    if (oid) for (const ch of ciLetters(index.cards[oid]?.ci ?? '')) deck.add(ch);
   }
   return [...'WUBRG'].filter((c) => deck.has(c)).join('') || 'C';
 }
@@ -238,6 +236,15 @@ function buildNameToOid(index: FeatureIndex): Map<string, string> {
   return buildNameToOidKeys(
     Object.entries(index.cards).map(([oid, row]) => [oid, row.n] as [string, string]),
   );
+}
+
+/** The card a name identifies: its first key that the map holds. */
+function resolveOid(raw: string, nameToOid: Map<string, string>): string | undefined {
+  for (const k of nameKeys(raw)) {
+    const hit = nameToOid.get(k);
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
 // ─── Price / owned annotation ────────────────────────────────────────────────────
@@ -273,20 +280,23 @@ export function analyzeCompletions(
   const deckFeatureCount = new Map<string, number>(); // feature → # deck cards carrying it
   const deckFeatureMag = new Map<string, number>(); // feature → max magnitude in deck
   for (const raw of deckNames) {
-    let oid: string | undefined;
-    for (const k of nameKeys(raw)) {
-      const hit = nameToOid.get(k);
-      if (hit) {
-        oid = hit;
-        break;
-      }
-    }
+    const oid = resolveOid(raw, nameToOid);
     if (!oid || deckOids.has(oid)) continue;
     deckOids.add(oid);
     const feats = toFeatureMap(index.cards[oid]);
     for (const [f, m] of feats) {
       deckFeatureCount.set(f, (deckFeatureCount.get(f) ?? 0) + 1);
       deckFeatureMag.set(f, Math.max(deckFeatureMag.get(f) ?? 0, m));
+    }
+  }
+
+  // The owned cards (OQ-1): each collection entry resolved like a decklist line.
+  let ownedOids: Set<string> | null = null;
+  if (filters.ownedNames) {
+    ownedOids = new Set();
+    for (const raw of filters.ownedNames) {
+      const oid = resolveOid(raw, nameToOid);
+      if (oid) ownedOids.add(oid);
     }
   }
 
@@ -363,7 +373,7 @@ export function analyzeCompletions(
       droppedByPrice += 1;
       continue;
     }
-    const owned = ownedFlag(row.n, filters);
+    const owned = ownedOids ? ownedOids.has(oid) : null;
     if (filters.ownedOnly && owned === false) {
       droppedByOwned += 1;
       continue;
@@ -413,8 +423,11 @@ export function analyzeCompletions(
         if (d.shortfall == null || d.shortfall <= 0) continue; // KB-gap abstentions skipped
         const closerFeatures = RESOURCE_CLOSERS[d.resource];
         if (!closerFeatures) continue;
-        const loopKeys = new Set<string>();
-        for (const cn of eng.cards) for (const k of nameKeys(cn)) loopKeys.add(k);
+        const loopOids = new Set<string>();
+        for (const cn of eng.cards) {
+          const oid = resolveOid(cn, nameToOid);
+          if (oid) loopOids.add(oid);
+        }
         const dist = distanceToClosure(0, d.shortfall);
         const seen = new Set<string>();
         for (const pc of tierBPool) {
@@ -425,10 +438,10 @@ export function analyzeCompletions(
           if (!ciWithin(pc.ci, deckCi)) continue;
           const price = priceFromRow(prices?.[normalizeName(pc.name)], currency);
           if (!passesPrice(price, filters.maxPrice)) continue;
-          const owned = ownedFlag(pc.name, filters);
+          const owned = ownedOids ? ownedOids.has(pc.oid) : null;
           if (filters.ownedOnly && owned === false) continue;
           const key = normalizeName(pc.name);
-          if (loopKeys.has(key) || seen.has(key)) continue;
+          if (loopOids.has(pc.oid) || seen.has(key)) continue;
           seen.add(key);
           tierBAll.push({
             sort: dist,
@@ -479,12 +492,6 @@ export function analyzeCompletions(
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────
 
-function ownedFlag(name: string, filters: CompletionFilters): boolean | null {
-  if (!filters.ownedKeys) return null;
-  for (const k of nameKeys(name)) if (filters.ownedKeys.has(k)) return true;
-  return false;
-}
-
 function buildCompat(config: SynergyConfig): Map<string, Set<string>> {
   const compat = new Map<string, Set<string>>();
   for (const [k, vs] of Object.entries(config.compat)) compat.set(k, new Set(vs));
@@ -530,11 +537,11 @@ function csvCardName(line: string): string {
   return first;
 }
 
-/** Parse a pasted collection into normalized name-keys (OQ-1). Accepts decklist
- * lines (quantities, set/collector suffixes) and CSV exports (ManaBox / deckbox).
- * Returns null when the text has no usable names. */
-export function parseOwnedCollection(text: string): Set<string> | null {
-  const keys = new Set<string>();
+/** Parse a pasted collection into card names (OQ-1), for `ownedNames`. Accepts
+ * decklist lines (quantities, set/collector suffixes) and CSV exports (ManaBox /
+ * deckbox). Returns null when the text has no usable names. */
+export function parseOwnedCollection(text: string): string[] | null {
+  const names: string[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
     let line = rawLine.trim();
     if (!line || line.startsWith('#') || line.startsWith('//')) continue;
@@ -545,7 +552,7 @@ export function parseOwnedCollection(text: string): Set<string> | null {
     line = line.replace(/^(\d+)\s*[xX]?\s+/, '');
     line = line.replace(/\s+\([0-9A-Za-z]{2,6}\)(\s+[0-9A-Za-z-]+)?\s*(\*[^*]+\*)?\s*$/, '').trim();
     if (!line || !/[a-zA-Z]/.test(line)) continue;
-    for (const k of nameKeys(line)) keys.add(k);
+    names.push(line);
   }
-  return keys.size > 0 ? keys : null;
+  return names.length > 0 ? names : null;
 }

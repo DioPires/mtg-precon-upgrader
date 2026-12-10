@@ -26,7 +26,7 @@ import type { SpellbookCombo, SpellbookComboTemplate } from '../data/spellbook';
 import { loadFeatureIndex, loadSynergyConfig } from '../data/synergy';
 import type { FeatureIndex, SynergyCandidate, SynergyConfig } from '../data/synergy';
 import type { RawDeckIndex, RawDeckBundle, RawDeckIndexEntry } from '../data/types';
-import { analyze as analyzeSynergy, nameKeys } from '../lib/synergyMatch';
+import { analyze as analyzeSynergy } from '../lib/synergyMatch';
 import { matchDecklist, parseDecklist } from '../lib/spellbookMatch';
 import {
   bracketLabel,
@@ -118,21 +118,21 @@ async function fetchRailCounts(ids: string[]): Promise<Map<string, number | null
 // Ownership flags here read the store that § IX Shopping writes, never write it.
 
 // `count` is the number of cards: the sum of the kept quantities, the same
-// number as the owned bar of § IX Shopping (DEC-1150). A stored double-faced
-// name keeps both of its keys (full and front face).
-function loadOwnedCollection(): { keys: Set<string>; count: number } {
+// number as the owned bar of § IX Shopping (DEC-1150). `names` are the stored
+// names as written; the completion search resolves each to the card it names.
+function loadOwnedCollection(): { names: string[]; count: number } {
   try {
-    const keys = new Set<string>();
+    const names: string[] = [];
     let count = 0;
     for (const [n, q] of readOwnedEntries()) {
-      for (const k of nameKeys(n)) keys.add(k);
+      names.push(n);
       count += q;
     }
-    return { keys, count };
+    return { names, count };
   } catch {
     // ignore — treated as "no collection on file"
   }
-  return { keys: new Set(), count: 0 };
+  return { names: [], count: 0 };
 }
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
@@ -972,7 +972,7 @@ interface CompletionInputs {
 }
 
 interface OwnedCollection {
-  keys: Set<string>;
+  names: string[];
   count: number;
 }
 
@@ -1724,15 +1724,15 @@ function CompletionSec({
   const compute = (a: { fi: FeatureIndex; cfg: SynergyConfig; px: PriceIndex | null }) => {
     const parsedMax = maxPriceStr.trim() ? Number(maxPriceStr) : NaN;
     const maxPrice = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : null;
-    const ownedKeys = owned.keys.size > 0 ? owned.keys : null;
+    const ownedNames = owned.names.length > 0 ? owned.names : null;
     const ci = inputs.colorIdentity ?? deriveColorIdentity(inputs.names, a.fi);
     const rep = analyzeCompletions(inputs.names, a.fi, a.cfg, {
       filters: {
         deckColorIdentity: ci,
         currency,
         maxPrice,
-        ownedOnly: ownedOnly && !!ownedKeys,
-        ownedKeys,
+        ownedOnly: ownedOnly && !!ownedNames,
+        ownedNames,
       },
       prices: a.px,
       engines: inputs.engines,
