@@ -113,16 +113,14 @@ class FleetCostTests(unittest.TestCase):
     (paid with life), and its X flag says whether the front half holds {X}.
     An {X} counts 0 in both totals. A two-part cost is read by its
     front half, whose mana value is the card's, but for the Rooms
-    (eternal-agony's two, scorched-orbit's one), whose mana value is both
-    doors': their front doors are pinned (FRONT_TOTAL), each in its deck
-    (ROOMS)."""
+    (eternal-agony's two; scorched-orbit's one left the deck in swap round 2
+    of 2026-12-10), whose mana value is both doors': their front doors are
+    pinned (FRONT_TOTAL), each in its deck (ROOMS)."""
 
-    # Unholy Annex {2}{B} // Ritual Chamber {3}{B}{B} and Spiked Corridor
-    # {3}{R} // Torture Pit {3}{R} in eternal-agony, Walk-In Closet {2}{G} //
-    # Forgotten Cellar {3}{G}{G} in scorched-orbit (data/card-metadata.json,
-    # mana value 8 each).
-    ROOMS = {"eternal-agony": {"Unholy Annex // Ritual Chamber": 3, "Spiked Corridor // Torture Pit": 4},
-             "scorched-orbit": {"Walk-In Closet // Forgotten Cellar": 3}}
+    # Unholy Annex {2}{B} // Ritual Chamber {3}{B}{B} (mana value 8) and
+    # Spiked Corridor {3}{R} // Torture Pit {3}{R} (mana value 8) in
+    # eternal-agony (data/card-metadata.json).
+    ROOMS = {"eternal-agony": {"Unholy Annex // Ritual Chamber": 3, "Spiked Corridor // Torture Pit": 4}}
     FRONT_TOTAL = {card: total for rooms in ROOMS.values() for card, total in rooms.items()}
 
     def decks(self):

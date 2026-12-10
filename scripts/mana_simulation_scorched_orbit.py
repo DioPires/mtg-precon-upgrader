@@ -100,9 +100,9 @@ Not modeled (the numbers read low for these):
   cast here, so the tapped lands above stay tapped; Horizon Explorer's Lander
   tokens are not read.
 - Lands from the graveyard (Crucible of Worlds, Mole Man, Moloid Master,
-  Walk-In Closet, Icetill Explorer, Life from the Loam, Splendid Reclamation,
-  Aftermath Analyst, Lumra, Bellow of the Woods, Will of the Sultai, Titania,
-  Protector of Argoth) and Will Riker, First in the Field's lands.
+  Icetill Explorer, Life from the Loam, Splendid Reclamation, Aftermath
+  Analyst, Lumra, Bellow of the Woods, Will of the Sultai, Titania, Protector
+  of Argoth) and Will Riker, First in the Field's lands.
 - Land swaps that sacrifice a land (Scapeshift, Crop Rotation, Elvish
   Reclaimer, Genesis Device's activated ability), tutors and draw.
 - Warp (Bygone Colossus, Anticausal Vestige) and the alternative costs (Force

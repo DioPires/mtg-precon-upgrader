@@ -2063,6 +2063,18 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 ("Assassin's Trophy", "Assassin's Trophy's land for the opponent",
                  ("Its controller may search their library for a basic land card",)),
             )),
+            # Fraying Omnipotence (swap round 2 of 2026-12-10): "Each player
+            # loses half their life, then discards half the cards in their
+            # hand, then sacrifices half the creatures they control of their
+            # choice. Round up each time." Tagged removal-board, so
+            # goldfish_holds_back holds it as interaction; it is not one of
+            # the engine's held kill cards.
+            ("never cast: held back as interaction (its role); its kill beside Bloodletter of Aclazotz (every "
+             "opponent loses the game) and its halving of every opponent's life are not credited, so the curve reads "
+             "low (owner decision 2026-12-10: no rule is built for it)", (
+                ("Fraying Omnipotence", "Fraying Omnipotence",
+                 ("then sacrifices half the creatures they control of their choice.",)),
+            )),
             ("never played: the lock it makes, line D, is not modelled", (
                 ("Glacial Chasm", "Glacial Chasm", ("When this land enters, sacrifice a land.",
                                                     "then sacrifice it unless you pay its upkeep cost")),
@@ -2076,7 +2088,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 ("Crucible of Worlds", "Crucible of Worlds", ("You may play lands from your graveyard.",)),
                 ("Mole Man, Moloid Master", "Mole Man's lands from the graveyard",
                  ("You may play lands from your graveyard.",)),
-                ("Walk-In Closet // Forgotten Cellar", "Walk-In Closet", ("You may play lands from your graveyard.",)),
                 ("Life from the Loam", "Life from the Loam's return", ("Return up to three target land cards",)),
                 ("Titania, Protector of Argoth", "Titania's return", ("return target land card from your graveyard",)),
             )),
@@ -2140,10 +2151,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             ("a station body's own abilities are not modelled", (
                 ("Anticausal Vestige", "Anticausal Vestige's trigger as it leaves",
                  ("When this creature leaves the battlefield, draw a card",)),
-            )),
-            ("the goldfish never unlocks a Room's second door", (
-                ("Walk-In Closet // Forgotten Cellar", "Forgotten Cellar",
-                 ("When you unlock this door, you may cast spells from your graveyard",)),
             )),
             ("the check assumes the card Gamble finds is not the one discarded, which reads high", (
                 ("Gamble", "Gamble's random discard", ("discard a card at random",)),

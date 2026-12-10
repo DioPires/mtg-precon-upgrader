@@ -9713,8 +9713,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     BASICS = ["Forest"] * 3 + ["Swamp"] * 3 + ["Mountain"] * 3
     # The deck's removal and protection instants and sorceries (held back by
     # their roles), the hand's and the draws' filler.
+    # Fraying Omnipotence (removal-board since swap round 2 of 2026-12-10)
+    # goes last, so the slices below (none past the ninth card) are as
+    # before.
     HELD = ["Assassin's Trophy", "Beast Within", "Force of Vigor", "Tear Asunder", "Deadly Rollick",
-            "Toxic Deluge", "Veil of Summer", "Deflecting Swat", "Heroic Intervention"]
+            "Toxic Deluge", "Veil of Summer", "Deflecting Swat", "Heroic Intervention", "Fraying Omnipotence"]
     # Made up: an {8} creature with no text, filler the turn-8 pool pays.
     PROBES = {"Probe Eight": {"type_line": "Creature — Test", "mana_cost": "{8}", "cmc": 8.0, "oracle_text": "",
                               "colors": []},
@@ -9790,6 +9793,20 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Phyrexian Soulgorger"),
                           self._turns(casts, "Probe Eight"), self._turns(casts, "Splendid Reclamation")),
                          (self.READY_TURN_8, [4], [5], [8], []))
+
+    def test_fraying_omnipotence_is_held_all_game(self):
+        # Fraying Omnipotence ({3}{B}{B}, a sorcery) is tagged removal-board
+        # in the deck (swap round 2 of 2026-12-10), so the goldfish holds it
+        # back as interaction (goldfish_holds_back) and never casts it: the
+        # owner chose no rule for it. Swamps only, one a turn: from turn 5
+        # the five Swamps pay {3}{B}{B} every turn, and it is never cast
+        # (Hearthhull, {1}{B}{R}{G}, never is either).
+        # A Swamp is played each turn (six in the hand, then the draws), so
+        # turn T has T untapped Swamps.
+        by_turn, casts, _ = self._game(["Fraying Omnipotence"] + ["Swamp"] * 6, ["Swamp"] * 10)
+        self.assertEqual(([by_turn[turn]["availableMana"] for turn in range(5, 11)],
+                          self._turns(casts, "Fraying Omnipotence"), self._turns(casts, self.COMMANDER)),
+                         ([5, 6, 7, 8, 9, 10], [], []))
 
     def test_the_line_totals_follow_drain_per_land(self):
         # Each land a line sacrifices drains drainPerLand: line A sacrifices
@@ -11166,13 +11183,10 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
         # Aclazotz's and Lwaxana Troi's wordings.
         r"|\blose twice that much life\b|\btriggers an additional time\b", re.IGNORECASE)
     # Faces data/card-metadata.json does not hold, read by hand from the
-    # printed card: Forgotten Cellar, the Room's second door (its reminder
-    # line is the metadata's own).
-    REVIEWED = {"Walk-In Closet // Forgotten Cellar": {"faceLines": (
-        "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put "
-        "into your graveyard from anywhere this turn, exile it instead.",
-        "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost "
-        "of a locked door to unlock it.)")}}
+    # printed card. Empty since swap round 2 of 2026-12-10, when the deck's
+    # one Room (Walk-In Closet // Forgotten Cellar, whose second door was
+    # read here) left it.
+    REVIEWED: dict = {}
 
     # The live sentences that hold two entries, one credited and one listed
     # (plan section 5: such a line needs both), as (card, credited fragment,
@@ -11837,6 +11851,28 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
              "mulliganKeep": ("Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
                               "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
                               "Will of the Sultai")})
+
+    def test_fraying_omnipotence_is_listed_as_held_interaction(self):
+        # Swap round 2 of 2026-12-10. Its text: "Each player loses half their
+        # life, then discards half the cards in their hand, then sacrifices
+        # half the creatures they control of their choice. Round up each
+        # time." Its sacrifice clause is the guard's wording; it is tagged
+        # removal-board, so goldfish_holds_back holds it as interaction (not
+        # one of the engine's held kill cards), and by the owner's decision
+        # (2026-12-10) no rule credits its kill beside Bloodletter of
+        # Aclazotz or its halving: one group of its own, this reason.
+        fragment = "then sacrifices half the creatures they control of their choice."
+        reason = ("never cast: held back as interaction (its role); its kill beside Bloodletter of Aclazotz (every "
+                  "opponent loses the game) and its halving of every opponent's life are not credited, so the curve "
+                  "reads low (owner decision 2026-12-10: no rule is built for it)")
+        c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        self.assertEqual(
+            ([(group_reason, group) for group_reason, group in c["notCredited"]
+              if any(name == "Fraying Omnipotence" for name, _, _ in group)],
+             fragment in FLEET_METADATA["Fraying Omnipotence"]["oracle_text"],
+             "Fraying Omnipotence" in c["held"] + c["mulliganKeep"],
+             [name for name, _, _ in c["credited"] if name == "Fraying Omnipotence"]),
+            ([(reason, (("Fraying Omnipotence", "Fraying Omnipotence", (fragment,)),))], True, False, []))
 
     def test_the_station_bodies_are_read_as_their_cards(self):
         # Through the deck's goldfish context: each body's cost in the
