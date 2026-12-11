@@ -188,6 +188,27 @@ def _free_outlet_cost_rejected(cost: str) -> bool:
     )
 
 
+def _outlet_qualifiers_pass(rec: dict) -> bool:
+    """Plan step 2, row 4: the qualifier checks on top of step 1's cost checks."""
+    q = rec.get("qualifiers") or {}
+    return (
+        q.get("activation_condition") in ("none", "timing")
+        and q.get("transfers_control") is False
+        and q.get("needs_untapped") in (True, False)
+        and q.get("face") in ("front", "back_modal")
+    )
+
+
+# The graveyard-return qualifier roles and the features whose gated items carry
+# each (plan step 2, row 1): what MemberModel reads, and what the fixture check
+# in tests/test_combo_verifier.py compares.
+QUALIFIER_ROLE_FEATURES = {
+    "reanimator": ("etb_reanimate", "aura_fetch"),
+    "death_return": ("death_return",),
+    "exile_until_leaves": ("exile_until_leaves",),
+}
+
+
 # ─── Feature model over a tier_b_view'd entry ────────────────────────────────────
 class MemberModel:
     """The loop-relevant projection of one KB entry, AFTER the provenance gate.
@@ -242,7 +263,30 @@ class MemberModel:
         costs = view.get("costs") or {}
         self.mana_cost = costs.get("mana_cost")
         self.mana_value = costs.get("mana_value")
-        self.activated = [c.get("cost") for c in (costs.get("activated") or [])]
+        # One record per activated ability (KB det-1.1.0): two abilities with the
+        # same cost prefix are two records, read separately by the outlet rule.
+        self.activated_records: list[dict] = list(costs.get("activated") or [])
+        # The cost strings, each distinct cost once in KB order: what every reader
+        # that prices costs reads (untap_cost, blink cost, prerequisites), as before.
+        self.activated: list = []
+        seen_costs: set = set()
+        for rec in self.activated_records:
+            cost = rec.get("cost")
+            key = cost.lower() if isinstance(cost, str) else cost
+            if key not in seen_costs:
+                seen_costs.add(key)
+                self.activated.append(cost)
+        # Loop qualifiers (plan step 2, row 1) of the gated graveyard-return items;
+        # None when the card has no such item or the item carries none.
+        self.reanimator_q = self._role_qualifiers(QUALIFIER_ROLE_FEATURES["reanimator"])
+        self.death_return_q = self._role_qualifiers(QUALIFIER_ROLE_FEATURES["death_return"])
+        self.exile_q = self._role_qualifiers(QUALIFIER_ROLE_FEATURES["exile_until_leaves"])
+
+    def _role_qualifiers(self, features: tuple) -> Optional[dict]:
+        for it in self.provides + self.wants + self.ambient:
+            if it.get("feature") in features:
+                return it.get("qualifiers")
+        return None
 
     # -- feature helpers -----------------------------------------------------------
     def has_feature(self, fid: str) -> bool:
@@ -328,8 +372,15 @@ class MemberModel:
         return best
 
     def free_creature_sac(self) -> bool:
-        """A repeatable, mana-free sacrifice outlet that can sacrifice a CREATURE — the
-        loop's per-iteration kill. Soundness (QE-4): the sac cost must contain no
+        """Step 1's free-outlet rule (plan step 1, row 4): true when
+        ``free_sac_records`` names at least one ability. The fixture guard (plan
+        step 2, row 9) selects its cards with this function, before any qualifier is
+        read; the loop reads ``is_loop_outlet``, which adds the qualifier checks."""
+        return bool(self.free_sac_records())
+
+    def free_sac_records(self) -> list[dict]:
+        """The activated records step 1's rule accepts: each a repeatable, mana-free
+        sacrifice outlet that can sacrifice a CREATURE — the loop's per-iteration kill. Soundness (QE-4): the sac cost must contain no
         ``{…}`` token at all, which excludes both a mana cost (would leak mana) AND a
         ``{T}`` tap (would cap the outlet at once per turn → k>0, not infinite). It must
         reference a creature/permanent (not an artifact-only outlet like Krark-Clan
@@ -350,11 +401,13 @@ class MemberModel:
         than one creature; and a cost that pays life. Each test reads the sacrifice
         activation's own cost string, never effect text."""
         if not self.has_feature("sac_outlet"):
-            return False
+            return []
         if "once_per_turn" in self.raw_guards:
-            return False  # at most one sacrifice a turn: k>0, not a loop outlet
+            return []  # at most one sacrifice a turn: k>0, not a loop outlet
         own_name = (self.name or "").lower()
-        for c in self.activated:
+        out: list[dict] = []
+        for rec in self.activated_records:
+            c = rec.get("cost")
             if not c:
                 continue
             cl = c.lower()
@@ -375,8 +428,25 @@ class MemberModel:
                 r"[^:]*?\b(?:creature|permanent)",
                 cl,
             ):
-                return True
-        return False
+                out.append(rec)
+        return out
+
+    def loop_outlet_records(self) -> list[dict]:
+        """The records of ``free_sac_records`` whose qualifiers also pass (plan step
+        2, row 4): the ability can be activated with no game-state condition
+        (a timing restriction alone is accepted), it does not give this permanent to
+        another player, and it is not on a transformed back face. A qualifier read
+        as unknown, or missing, refuses the record. An Aura (its front type line) has
+        none (review round 1, 2026-12-11): it leaves with the creature it is attached
+        to, the one the loop sacrifices or exiles each cycle; nor has a card with no
+        front type line, which cannot show it is not an Aura (review round 2)."""
+        types, _ = _front_types(self.type_line)
+        if not types or "aura" in types:
+            return []  # an Aura, or no type line to show it is not one
+        return [rec for rec in self.free_sac_records() if _outlet_qualifiers_pass(rec)]
+
+    def is_loop_outlet(self) -> bool:
+        return bool(self.loop_outlet_records())
 
 
 # ─── Verdict container ───────────────────────────────────────────────────────────
@@ -719,13 +789,122 @@ def template_sac_recursion(members: list[MemberModel]) -> Optional[Verdict]:
     return v
 
 
-def _gr_pick_pair(members: list[MemberModel]):
-    """Find a closing graveyard-return (reanimator R, partner P) pair among the
-    members, preferring an unconditional reanimator over a coven-gated one. Returns
-    ``(R, P, guarded)`` or None. Deterministic: members arrive sorted by oracle_id, so
-    the first qualifying pair is stable.
+_UNKNOWN = KB.UNKNOWN
 
-    Closure families (docs/combo-verifier.md §2):
+
+def _has_unknown(q: Optional[dict]) -> bool:
+    """True when the qualifiers are missing or any field holds unknown."""
+    if not isinstance(q, dict):
+        return True
+    for v in q.values():
+        if v == _UNKNOWN or (isinstance(v, list) and _UNKNOWN in v):
+            return True
+    return False
+
+
+def _front_types(type_line: str) -> tuple[set, list]:
+    """(lower-case card types and subtypes, subtypes as printed) of the front face."""
+    front = (type_line or "").split("//")[0]
+    main, _, sub = front.partition("—")
+    subtypes = sub.split()
+    return {w.lower() for w in main.split()} | {w.lower() for w in subtypes}, subtypes
+
+
+def _fits_returns(returns: list, type_line: str) -> bool:
+    """P fits R's ``returns``: one of P's front-face card types or subtypes is
+    listed, or the list has permanent, or nonland_permanent and P is no land."""
+    types, _ = _front_types(type_line)
+    if "permanent" in returns:
+        return True
+    if "nonland_permanent" in returns and "land" not in types:
+        return True
+    return any(r in types for r in returns if r not in ("permanent", "nonland_permanent"))
+
+
+def gr_zone(R: MemberModel, P: MemberModel) -> Optional[str]:
+    """The zone R's enters trigger takes P from: for a death-return partner, the
+    first of R's ``from_zones`` that P can be in when the trigger resolves; for an
+    entry-exile partner, the graveyard (P was sacrificed). None when none fits."""
+    from_zones = (R.reanimator_q or {}).get("from_zones") or []
+    if P.has_feature("death_return"):
+        reachable = (P.death_return_q or {}).get("reachable_zones") or []
+        return next((z for z in from_zones if z in reachable and z != _UNKNOWN), None)
+    return "graveyard" if "graveyard" in from_zones else None
+
+
+def gr_compatible(R: MemberModel, P: MemberModel) -> str:
+    """Pair compatibility of a reanimator R and a partner P (plan step 2, row 3):
+    ``closes``, ``guarded`` or ``no``.
+
+    Today's checks: P's mana value is within R's bound; an aura_fetch reanimator
+    takes only a death-return Aura; P is a death-return card or an entry-exile
+    creature; a coven guard makes the pair ``guarded``. On top, from the loop
+    qualifiers: R costs no life; P fits R's ``returns``; no field read is unknown;
+    a death-return P returns the creature to the battlefield when it dies and is in
+    a zone R takes from; an entry-exile P exiles on entering, returns on leaving and
+    may exile R (any creature, a creature you control, or one not of an excluded
+    subtype). Such a pair is ``closes`` when R's condition is none or revolt (the
+    loop's own sacrifice meets revolt), ``guarded`` when it is coven, and ``no``
+    for any other condition."""
+    if P is R:
+        return "no"
+    bound = R.reanimate_bound()
+    rq = R.reanimator_q
+    if bound is None or not R.is_creature() or int(P.mana_value or 0) > bound:
+        return "no"
+    p_attach = P.has_feature("death_return")
+    p_exile = P.has_feature("exile_until_leaves") and P.is_creature()
+    if R.has_feature("aura_fetch"):
+        # Brotherhood Outcast (both features) is aura-restricted too (DEC-526).
+        if not (p_attach and P.is_aura()):
+            return "no"
+    elif not (p_attach or p_exile):
+        return "no"
+    if _has_unknown(rq) or rq["life_cost"] != "none" or not _fits_returns(rq["returns"], P.type_line):
+        return "no"
+    if p_attach:
+        dq = P.death_return_q
+        if _has_unknown(dq) or dq["return_on"] != "dies" or dq["creature_returns_to"] != "battlefield":
+            return "no"
+    else:
+        xq = P.exile_q
+        if _has_unknown(xq) or xq["exile_on"] != "enters" or xq["return_on"] != "leaves":
+            return "no"
+        subject = xq["exile_subject"]
+        if subject == "restricted":
+            _, r_subtypes = _front_types(R.type_line)
+            if any(s in r_subtypes for s in xq["exile_excludes"]):
+                return "no"
+        elif subject not in ("any_creature", "own_creature"):
+            return "no"
+    if gr_zone(R, P) is None:
+        return "no"
+    condition = rq["condition"]
+    if condition == "coven" or (condition in ("none", "revolt") and R.has_coven_guard()):
+        return "guarded"
+    return "closes" if condition in ("none", "revolt") else "no"
+
+
+def outlet_fits(S: MemberModel, R: MemberModel, P: MemberModel) -> bool:
+    """S has a loop outlet (``loop_outlet_records``) that can sacrifice the creature
+    this core sacrifices each cycle (plan step 2, row 4): an outlet that asks for an
+    untapped creature does not fit a death-return partner that returns it tapped."""
+    tapped = P.has_feature("death_return") and (P.death_return_q or {}).get("returns_tapped") is True
+    return any(
+        not (tapped and (rec.get("qualifiers") or {}).get("needs_untapped") is True)
+        for rec in S.loop_outlet_records()
+    )
+
+
+def _gr_pick_pair(members: list[MemberModel]):
+    """Find a closing graveyard-return core (reanimator R, partner P) among the
+    members with its outlet S, preferring a ``closes`` pair over a ``guarded``
+    (coven) one. Returns ``(R, P, guarded, S)`` or None. Deterministic: members
+    arrive sorted by oracle_id, so the first qualifying pair is stable, and S is
+    the first member other than R and P whose loop outlet fits that core (plan step
+    2, row 4; as in the enumerators), not the first outlet of the group.
+
+    Closure families (docs/combo-verifier.md §2), decided by ``gr_compatible``:
       • generic reanimator (etb_reanimate, NOT aura-restricted) + death_return
         attachment OR exile_until_leaves creature, partner mv ≤ bound;
       • aura-fetch reanimator (aura_fetch) + death_return **Aura**, partner mv ≤ bound.
@@ -743,36 +922,22 @@ def _gr_pick_pair(members: list[MemberModel]):
         m for m in members if m.is_creature() and m.has_feature("exile_until_leaves")
     ]
     partners = death_attach + exile_creatures
-    if not reanimators or not partners:
+    outlets = [m for m in members if m.is_loop_outlet()]
+    if not reanimators or not partners or not outlets:
         return None
-    fallback = None  # a guarded (coven) pair, used only if no unguarded pair exists
+    fallback = None  # a guarded (coven) core, used only if no closing core exists
     for R in reanimators:
-        aura_restricted = R.has_feature("aura_fetch")
-        bound = R.reanimate_bound()
-        if bound is None:
-            continue
-        guarded = R.has_coven_guard()
         for P in partners:
-            if P is R:
+            verdict = gr_compatible(R, P)
+            if verdict == "no":
                 continue
-            pmv = int(P.mana_value or 0)
-            if pmv > bound:
+            S = next((s for s in outlets if s is not R and s is not P and outlet_fits(s, R, P)), None)
+            if S is None:
                 continue
-            p_attach = P.has_feature("death_return")
-            p_exile = P.has_feature("exile_until_leaves") and P.is_creature()
-            if aura_restricted:
-                # aura-fetch reanimator can only re-fetch an Aura death-return partner.
-                if not (p_attach and P.is_aura()):
-                    continue
-            else:
-                # generic reanimator returns any permanent ≤ bound: a death-return
-                # attachment or an exile-until-leaves creature.
-                if not (p_attach or p_exile):
-                    continue
-            if not guarded:
-                return (R, P, False)
+            if verdict == "closes":
+                return (R, P, False, S)
             if fallback is None:
-                fallback = (R, P, True)
+                fallback = (R, P, True, S)
     return fallback
 
 
@@ -788,7 +953,10 @@ def template_graveyard_return(members: list[MemberModel]) -> Optional[Verdict]:
       • **P** — a compatible partner: a ``death_return`` attachment (an Aura/Enchantment
         that returns the dead creature and self-buries) OR an ``exile_until_leaves``
         creature, with ``P.mv ≤ b_R``;
-      • **S** — a free creature sacrifice outlet (``free_creature_sac``: no mana, no tap).
+      • **S** — a free creature sacrifice outlet (``free_creature_sac``: no mana, no tap;
+        and ``is_loop_outlet``: no activation condition, not given away, not on a
+        transformed back face, not an Aura), the first one other than R and P that
+        fits the core (``outlet_fits``).
 
     Loop (aura case): S sacrifices R → R dies → P returns R and P falls to the graveyard
     → R's ETB re-fetches P (``mv ≤ b_R``) and re-attaches → repeat. Exile case: P exiles
@@ -800,27 +968,26 @@ def template_graveyard_return(members: list[MemberModel]) -> Optional[Verdict]:
     Remembrance converts it to a win — surfaced separately as the finisher).
 
     Soundness (QE-4): every closure input is deterministic — the reanimation bound
-    (feature magnitude), the partner mana value, the aura type, and the free-outlet cost
-    (no ``{…}`` token). A coven-/condition-gated reanimator (Redemption Choir) cannot be
-    guaranteed under the goldfish model, so it ABSTAINS (k>0 engine + guard note) rather
-    than close.
+    (feature magnitude), the partner mana value, the aura type, the free-outlet cost
+    (no ``{…}`` token) and the loop qualifiers (``gr_compatible``, plan step 2). A
+    coven-gated reanimator (Redemption Choir) cannot be guaranteed under the goldfish
+    model, so it ABSTAINS (k>0 engine + guard note) rather than close; a pair the
+    qualifiers refuse yields no verdict from this template. The trace names the zone R
+    takes P from (``gr_zone``).
     """
-    free_sacs = [m for m in members if m.free_creature_sac()]
-    if not free_sacs:
-        return None
     picked = _gr_pick_pair(members)
     if picked is None:
         return None
-    R, P, guarded = picked
-    S = min(free_sacs, key=lambda m: m.oracle_id)
+    R, P, guarded, S = picked
+    zone = gr_zone(R, P)
     v = Verdict()
     v.template = "graveyard_return"
     aura_restricted = R.has_feature("aura_fetch")
     p_exile = P.has_feature("exile_until_leaves") and not P.has_feature("death_return")
     if aura_restricted:
-        r_line = f"{R.name}: ETB → fetch + attach {P.name} (Aura) from graveyard"
+        r_line = f"{R.name}: ETB → fetch + attach {P.name} (Aura) from {zone}"
     else:
-        r_line = f"{R.name}: ETB → return {P.name} (mv ≤ {R.reanimate_bound()}) from graveyard"
+        r_line = f"{R.name}: ETB → return {P.name} (mv ≤ {R.reanimate_bound()}) from {zone}"
     if p_exile:
         v.trace = [
             f"{P.name}: ETB → exile {R.name} until {P.name} leaves",
@@ -1226,7 +1393,7 @@ def enumerate_verification_candidates(
         lambda m: m.has_feature("death_return")
         or (m.is_creature() and m.has_feature("exile_until_leaves"))
     )
-    gr_free_sacs = gated(lambda m: m.free_creature_sac())
+    gr_free_sacs = gated(lambda m: m.is_loop_outlet())
 
     seen: set[frozenset] = set()
     out: list[list[dict]] = []
@@ -1279,35 +1446,27 @@ def enumerate_verification_candidates(
                     continue
                 if not add([o, f, p]):
                     return out
-    # graveyard-return triples [R, P, S_repr] (DEC-526). One triple per compatible
-    # (reanimator, partner): any free creature-sac completes every core, so we pair
-    # each core with a single representative free sac (smallest oracle_id) to keep the
-    # output one-finding-per-core. template_graveyard_return re-derives the same S.
+    # graveyard-return triples [R, P, S] (DEC-526). One triple per (reanimator,
+    # partner) pair gr_compatible does not refuse, with the first free loop outlet
+    # (smallest oracle_id, neither R nor P) that fits that core (plan step 2, row 4):
+    # one finding per core. template_graveyard_return re-derives the same S.
     if gr_reanimators and gr_partners and gr_free_sacs:
-        rep_sac = min(gr_free_sacs, key=lambda e: e.get("oracle_id", ""))
         for re_e in gr_reanimators:
-            if re_e is rep_sac:
-                continue
             R = model_of[id(re_e)]
-            aura_restricted = R.has_feature("aura_fetch")
-            bound = R.reanimate_bound()
-            if bound is None:
-                continue
             for p_e in gr_partners:
-                if p_e is re_e or p_e is rep_sac:
+                if p_e is re_e:
                     continue
                 P = model_of[id(p_e)]
-                if int(P.mana_value or 0) > bound:
+                if gr_compatible(R, P) == "no":
                     continue
-                p_attach = P.has_feature("death_return")
-                p_exile = P.has_feature("exile_until_leaves") and P.is_creature()
-                if aura_restricted:
-                    if not (p_attach and P.is_aura()):
-                        continue
-                else:
-                    if not (p_attach or p_exile):
-                        continue
-                if not add([re_e, p_e, rep_sac]):
+                s_e = next(
+                    (s for s in gr_free_sacs
+                     if s is not re_e and s is not p_e and outlet_fits(model_of[id(s)], R, P)),
+                    None,
+                )
+                if s_e is None:
+                    continue
+                if not add([re_e, p_e, s_e]):
                     return out
     return out
 

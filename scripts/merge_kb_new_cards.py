@@ -7,7 +7,7 @@ enrichment and moving the corpus version), and its ``--names-file`` mode
 overwrites each whole shard with only the named entries. This pass instead builds
 each named card's entry from the current mirror with the real extractor
 (``build_combo_kb.build_entry``), inserts it into its ``oracle_id[:2]`` shard, and
-leaves every existing entry untouched. Same method as merge_dec526_features.py.
+leaves every existing entry untouched.
 
 The new entry is stamped with the KB's ``corpus_version`` (``meta.json``), not the
 mirror's: the KB carries one corpus version (build_tier_b_index.py refuses a
@@ -18,13 +18,36 @@ a card's full name or, for a two-faced card, its front-face name; any other name
 (a back-face name included) is an error and nothing is written. ``meta.json``
 keeps its versions and LLM counts; its card, shard and signal counts and its
 provenance/feature histograms are recomputed over every entry on every run, as
-merge_dec526_features.py does, and the file is written only when that changes
+merge_loop_qualifiers.py does, and the file is written only when that changes
 one of its values. So a run with no new card writes nothing to a consistent KB and repairs the
 counts left by a run interrupted after its shard writes.
 
-Then rebuild the KB derivatives (docs/combo-synergy.md §6, docs/combo-verifier.md
-§10): build_synergy_index.py, build_synergy_parity_fixture.py,
-build_tier_b_index.py, and each affected deck's Combo Lab files.
+After this merge, first run the loop-qualifier fixture guard, the fixture check and the
+extractor's property tests, none of which reads a file the rebuild below writes:
+``uv run --with pytest python -m pytest -q tests/test_combo_kb.py
+tests/test_combo_verifier.py -k "TestLoopFixtureGuard or
+test_kb_qualifiers_equal_the_hand_read_fixture or
+test_the_texts_fixture_holds_every_fixture_card or
+test_an_unlisted_sentence_in_any_real_card_s_ability_reads_unknown or
+test_an_unlisted_activation_sentence_in_any_real_outlet_reads_unknown"``. For a
+card the KB no longer holds, delete its entry in both
+tests/fixtures/loop_qualifiers.json and tests/fixtures/loop_qualifier_texts.json.
+For a missing entry or role block, read the card's oracle text and write the
+block by hand in tests/fixtures/loop_qualifiers.json (its _about defines each
+field and value and lists what the hand reader must check beyond the fields),
+never from the extractor's output; for a new entry, also copy the card's text
+from priv_data/scryfall-oracle.json into tests/fixtures/loop_qualifier_texts.json
+(its _about lists the fields each entry holds). Once they pass, rebuild the KB's
+derived files: build_tier_b_index.py, build_synergy_index.py,
+build_synergy_parity_fixture.py, build_tier_b_parity_fixture.py, and each
+affected deck's Combo Lab files (docs/combo-synergy.md §6, docs/combo-verifier.md
+§10); only then run both files whole (``uv run --with pytest python -m pytest -q
+tests/test_combo_kb.py tests/test_combo_verifier.py``) before pushing, since
+test_tier_b_parity_fixture_matches_verifier compares a derived file with a fresh
+build. If test_every_baseline_closing_variant_still_closes_and_none_is_gained
+fails, explain each lost or gained closing variant from the cards and fix its
+cause; re-record tests/fixtures/combo_closing_variants.json only for a variant
+the card text shows to be a real change.
 
 Usage: uv run python scripts/merge_kb_new_cards.py 'FULL CARD NAME' [...]
 """

@@ -1,6 +1,6 @@
 {
   "schema": "combo-kb-ontology",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "comment": "Combo Lab knowledge-base ontology (DEC-476 Phase 1 / DEC-488). Source of truth for deterministic feature extraction. Patterns are case-insensitive Python regex matched against oracle_text (per face for DFCs), after word-number normalisation. See docs/combo-kb-schema.md.",
   "resources": [
     {
@@ -710,7 +710,175 @@
       ]
     }
   ],
+  "qualifiers": {
+    "comment": "Loop qualifiers (plan mtg-combo-lab-verifier-step-2, rows 1 and 2). Closed fields the deterministic extractor (build_combo_kb.extract_qualifiers) writes as `qualifiers` on each item whose feature a role names and, for the outlet role, on each costs.activated[] record (beside `cost` and the ability's `line`). Every value set includes unknown: the text does not decide the value; a field read as unknown never closes a loop. Field types: enum = one of values; list = a non-empty list of values in the order given, with unknown only alone; bool = true, false or \"unknown\"; subtypes = a list (possibly empty) of creature subtypes capitalised as printed, or [\"unknown\"]. Definitions of each value: tests/fixtures/loop_qualifiers.json `_about`. combo_kb_lib.qualifier_errors checks them; build_tier_b_index.py refuses a value outside its set.",
+    "reanimator": {
+      "applies_to": [
+        "etb_reanimate",
+        "aura_fetch"
+      ],
+      "fields": {
+        "returns": {
+          "type": "list",
+          "values": [
+            "artifact",
+            "battle",
+            "creature",
+            "enchantment",
+            "land",
+            "planeswalker",
+            "permanent",
+            "nonland_permanent",
+            "aura",
+            "equipment",
+            "unknown"
+          ]
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "none",
+            "revolt",
+            "coven",
+            "kicked",
+            "mana_spent",
+            "raid",
+            "other",
+            "unknown"
+          ]
+        },
+        "from_zones": {
+          "type": "list",
+          "values": [
+            "graveyard",
+            "hand",
+            "unknown"
+          ]
+        },
+        "life_cost": {
+          "type": "enum",
+          "values": [
+            "none",
+            "payment",
+            "loss",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "death_return": {
+      "applies_to": [
+        "death_return"
+      ],
+      "fields": {
+        "return_on": {
+          "type": "enum",
+          "values": [
+            "dies",
+            "other",
+            "unknown"
+          ]
+        },
+        "creature_returns_to": {
+          "type": "enum",
+          "values": [
+            "battlefield",
+            "hand",
+            "other",
+            "unknown"
+          ]
+        },
+        "reachable_zones": {
+          "type": "list",
+          "values": [
+            "battlefield",
+            "exile",
+            "graveyard",
+            "hand",
+            "library",
+            "unknown"
+          ]
+        },
+        "returns_tapped": {
+          "type": "bool"
+        }
+      }
+    },
+    "exile_until_leaves": {
+      "applies_to": [
+        "exile_until_leaves"
+      ],
+      "fields": {
+        "exile_on": {
+          "type": "enum",
+          "values": [
+            "enters",
+            "other",
+            "unknown"
+          ]
+        },
+        "exile_subject": {
+          "type": "enum",
+          "values": [
+            "any_creature",
+            "own_creature",
+            "opponent_creature",
+            "restricted",
+            "other",
+            "unknown"
+          ]
+        },
+        "exile_excludes": {
+          "type": "subtypes"
+        },
+        "return_on": {
+          "type": "enum",
+          "values": [
+            "leaves",
+            "other",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "outlet": {
+      "applies_to": [
+        "costs.activated"
+      ],
+      "fields": {
+        "activation_condition": {
+          "type": "enum",
+          "values": [
+            "none",
+            "timing",
+            "condition",
+            "unknown"
+          ]
+        },
+        "transfers_control": {
+          "type": "bool"
+        },
+        "needs_untapped": {
+          "type": "bool"
+        },
+        "face": {
+          "type": "enum",
+          "values": [
+            "front",
+            "back_transformed",
+            "back_modal",
+            "unknown"
+          ]
+        }
+      }
+    }
+  },
   "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-11",
+      "note": "MINOR (Combo Lab verifier step 2, plan mtg-combo-lab-verifier-step-2): loop qualifiers. Adds the `qualifiers` block: closed fields, each value set with unknown, that the deterministic extractor writes on the graveyard-return items (reanimator: returns, condition, from_zones, life_cost; death_return: return_on, creature_returns_to, reachable_zones, returns_tapped; exile_until_leaves: exile_on, exile_subject, exile_excludes, return_on) and on every costs.activated[] record, which also gains `line` (the ability's text) and keeps `cost` as before (outlet: activation_condition, transfers_control, needs_untapped, face). Two abilities with one cost prefix are now two activated records; readers that price costs count each distinct cost once. combo_verifier_lib.gr_compatible reads them (a pair closes only where the qualifiers fit) and the free-outlet rule refuses an outlet whose activation is conditional, gives the permanent away or sits on a transformed back face. Extractor det-1.1.0. No feature, guard, resource or event changes. scripts/gen_combo_kb_ontology.py is removed: this file is the source."
+    },
     {
       "version": "1.1.0",
       "date": "2026-08-16",

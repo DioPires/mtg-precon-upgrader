@@ -15,7 +15,7 @@
       "counter_add",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -28,7 +28,7 @@
     "mana_cost": "{2}{U}",
     "name": "Homarid",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d02b0d9-cc53-4967-84bb-8b7f5c489b5c",
     "provenance_summary": {
       "deterministic": 4
@@ -80,7 +80,7 @@
     "events_emitted": [
       "cast"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -91,7 +91,7 @@
     "mana_cost": "{3}{G}{G}{G}",
     "name": "Storm the Festival",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d03188b-fbc4-4e16-9fe6-db98dbdb7f68",
     "provenance_summary": {
       "deterministic": 1
@@ -122,7 +122,7 @@
       "mana_value": 2.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "triggers": "deterministic",
@@ -133,7 +133,7 @@
     "mana_cost": "{B}{B}",
     "name": "Sangrophage",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d03e6a7-81ea-47d3-add7-8dfdbbfec6d3",
     "provenance_summary": {
       "deterministic": 2
@@ -170,14 +170,21 @@
       "activated": [
         {
           "cost": "{1}, {T}",
-          "provenance": "deterministic"
+          "line": "{1}, {T}: Add {R}{G}{W}.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{R}{G}{W}",
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic",
@@ -194,7 +201,7 @@
     "mana_cost": "{R}{G}{W}",
     "name": "Knotvine Mystic",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d045695-e4b3-4daa-bfab-d77640fedfd6",
     "provenance_summary": {
       "deterministic": 5
@@ -243,7 +250,7 @@
       "etb",
       "exile"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -255,7 +262,7 @@
     "mana_cost": null,
     "name": "Covert Cutpurse // Covetous Geist",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d0b8dc6-f4b6-4650-805d-4240d4a4ab82",
     "provenance_summary": {
       "deterministic": 2
@@ -291,7 +298,7 @@
       "mana_value": 2.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -300,7 +307,7 @@
     "mana_cost": "{2}",
     "name": "Marauder's Axe",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d0e49fa-5dfb-48c2-af97-fdfb788d5f40",
     "provenance_summary": {},
     "provides": [],
@@ -317,7 +324,14 @@
       "activated": [
         {
           "cost": "Tap two untapped artifacts you control",
-          "provenance": "deterministic"
+          "line": "Tap two untapped artifacts you control: Untap target artifact.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{4}",
@@ -326,7 +340,7 @@
     "events_emitted": [
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -347,7 +361,7 @@
     "mana_cost": "{4}",
     "name": "Clock of Omens",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d0f4665-aa10-4251-b590-129b59274fb3",
     "provenance_summary": {
       "deterministic": 4
@@ -379,7 +393,7 @@
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "provides": "deterministic"
@@ -389,7 +403,7 @@
     "mana_cost": "{2}{B}",
     "name": "Sewer Shambler",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d111adc-a91a-437d-8aac-3b246e980bd8",
     "provenance_summary": {
       "llm": 1
@@ -424,7 +438,7 @@
       "exile",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -435,7 +449,7 @@
     "mana_cost": "{2}{W/U}",
     "name": "Mistmeadow Vanisher",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d11ada1-6459-4a91-bd10-66673dc1ad3c",
     "provenance_summary": {
       "deterministic": 2
@@ -472,7 +486,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -483,7 +497,7 @@
     "mana_cost": "{3}{U}{R}",
     "name": "Skyclaw Thrash",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d11cdb2-5a44-4e0e-b357-bb1be59f68fb",
     "provenance_summary": {
       "deterministic": 1
@@ -513,7 +527,7 @@
       "mana_value": 1.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -522,7 +536,7 @@
     "mana_cost": "{G}",
     "name": "Street Savvy",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d13386e-faac-4440-96c3-11c60872ceec",
     "provenance_summary": {},
     "provides": [],
@@ -546,7 +560,7 @@
       "attack",
       "draw"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -565,7 +579,7 @@
     "mana_cost": "{4}{G}",
     "name": "Gaea's Courser",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d13aa6a-5a04-45e0-bb33-daa707ffaf9f",
     "provenance_summary": {
       "deterministic": 4
@@ -613,7 +627,7 @@
       "etb",
       "sacrifice"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -625,7 +639,7 @@
     "mana_cost": "{1}{U}",
     "name": "Drake Familiar",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d144825-594a-454b-9276-fe92e87c19c0",
     "provenance_summary": {
       "deterministic": 2
@@ -660,18 +674,32 @@
       "activated": [
         {
           "cost": "{T}",
-          "provenance": "deterministic"
+          "line": "{T}: Add {G}.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         },
         {
           "cost": "{2}{G}{G}{G}",
-          "provenance": "deterministic"
+          "line": "{2}{G}{G}{G}: This artifact becomes a 5/3 green Treefolk artifact creature with trample until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{3}",
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic",
@@ -689,7 +717,7 @@
     "mana_cost": "{3}",
     "name": "Weatherseed Totem",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d19c68d-6eb8-4b34-9f31-c26931e59670",
     "provenance_summary": {
       "deterministic": 7
@@ -740,7 +768,14 @@
       "activated": [
         {
           "cost": "{T}",
-          "provenance": "deterministic"
+          "line": "{T}: Add {R} or {G}.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{R}{G}",
@@ -749,7 +784,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -772,7 +807,7 @@
     "mana_cost": "{R}{G}",
     "name": "Ruby, Daring Tracker",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d1b0eee-3a7a-4f22-a40d-7658a368962a",
     "provenance_summary": {
       "deterministic": 6
@@ -819,7 +854,7 @@
     "events_emitted": [
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -836,7 +871,7 @@
     "mana_cost": "{2}{U} // {3}{U}",
     "name": "Said // Done",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d1d76e0-049c-4a33-96ec-8e60deed16d5",
     "provenance_summary": {
       "deterministic": 2
@@ -872,7 +907,7 @@
       "sacrifice",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -890,7 +925,7 @@
     "mana_cost": "{W}{B}",
     "name": "Tolls of War",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d1d9914-3ef2-45c5-b1cb-cb85d2f7394c",
     "provenance_summary": {
       "deterministic": 6
@@ -949,7 +984,7 @@
       "draw",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -961,7 +996,7 @@
     "mana_cost": "{2}{U}",
     "name": "Suurok-Class Science Vessel",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d2016ed-3ea0-4938-b95e-ee582307e475",
     "provenance_summary": {
       "deterministic": 3
@@ -1015,7 +1050,7 @@
     "events_emitted": [
       "exile"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -1037,7 +1072,7 @@
     "mana_cost": "{7}{U}{U}",
     "name": "Sailors' Bane",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d22ab00-b454-4407-93d7-65b47f56cbaa",
     "provenance_summary": {
       "deterministic": 4
@@ -1071,7 +1106,7 @@
       "etb",
       "sacrifice"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1089,7 +1124,7 @@
     "mana_cost": "{W}",
     "name": "Glint Hawk",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d24525f-dbac-434b-bda7-ff8af55245ff",
     "provenance_summary": {
       "deterministic": 3
@@ -1129,7 +1164,7 @@
       "dies",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1156,7 +1191,7 @@
     "mana_cost": "{B}",
     "name": "Nezumi Linkbreaker",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d24fb6b-7176-407c-b917-6c88a6da40df",
     "provenance_summary": {
       "deterministic": 8
@@ -1218,7 +1253,7 @@
       "attack",
       "discard"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1235,7 +1270,7 @@
     "mana_cost": "{1}{B}",
     "name": "Cloak of Confusion",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d258409-28d3-4eac-9f1a-3e494db818bf",
     "provenance_summary": {
       "deterministic": 2
@@ -1272,7 +1307,7 @@
       "mana_value": 6.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -1289,7 +1324,7 @@
     "mana_cost": "{3}{B}{B}{B}",
     "name": "Mikaeus, the Unhallowed",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d27c63e-d1ef-48af-b51d-01ebc6daeac9",
     "provenance_summary": {
       "deterministic": 3
@@ -1321,7 +1356,7 @@
       "damage",
       "sacrifice"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1332,7 +1367,7 @@
     "mana_cost": "{R}",
     "name": "Thud",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d2a9859-1353-4431-9343-f5999450acd1",
     "provenance_summary": {
       "deterministic": 1
@@ -1361,7 +1396,14 @@
       "activated": [
         {
           "cost": "{2}{G}",
-          "provenance": "deterministic"
+          "line": "{2}{G}: Another target creature gets +2/+0 and gains trample until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{2}{G}",
@@ -1370,7 +1412,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1387,7 +1429,7 @@
     "mana_cost": "{2}{G}",
     "name": "Rhonas the Indomitable",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d2acd3e-4782-42e3-bcd5-80f8b439cc28",
     "provenance_summary": {
       "deterministic": 3
@@ -1417,7 +1459,14 @@
       "activated": [
         {
           "cost": "{3}{G}{U}",
-          "provenance": "deterministic"
+          "line": "{3}{G}{U}: Proliferate.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{G}{U}",
@@ -1427,7 +1476,7 @@
       "counter_add",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1446,7 +1495,7 @@
     "mana_cost": "{G}{U}",
     "name": "Merfolk Skydiver",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d2ccaa4-4815-4987-889f-d08c4d1e7a8e",
     "provenance_summary": {
       "deterministic": 6
@@ -1500,7 +1549,7 @@
     "events_emitted": [
       "sacrifice"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1511,7 +1560,7 @@
     "mana_cost": "{2}{B}",
     "name": "Hellish Rebuke",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d307515-6ea1-4b1f-8e4b-49bfebfbdfcc",
     "provenance_summary": {
       "deterministic": 1
@@ -1545,7 +1594,7 @@
       "discard",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1561,7 +1610,7 @@
     "mana_cost": "{1}{B}{G}",
     "name": "Mind Roots",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d32dbf3-c157-4543-8813-da88f463de0e",
     "provenance_summary": {
       "deterministic": 1
@@ -1589,7 +1638,7 @@
       "etb",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic"
@@ -1599,7 +1648,7 @@
     "mana_cost": "",
     "name": "Glacial Floodplain",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d3563dd-a2c1-463c-a0ed-5ac22388bdbe",
     "provenance_summary": {},
     "provides": [],
@@ -1621,7 +1670,7 @@
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic",
@@ -1637,7 +1686,7 @@
     "mana_cost": "{2}{G}",
     "name": "Crash Landing",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d36e5ee-1e23-48fe-ad13-081cc153342b",
     "provenance_summary": {
       "deterministic": 1,
@@ -1673,7 +1722,7 @@
       "extra_turn",
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1690,7 +1739,7 @@
     "mana_cost": "{2}{R}{W}",
     "name": "Take the Bait",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d39cce9-afa1-422a-8e6c-8f50c710a681",
     "provenance_summary": {
       "deterministic": 3
@@ -1738,7 +1787,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -1756,7 +1805,7 @@
     "mana_cost": "{4}{R}",
     "name": "Trueheart Twins",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d3be0d2-0940-4904-9f12-de592c990bdb",
     "provenance_summary": {
       "deterministic": 3
@@ -1783,7 +1832,14 @@
       "activated": [
         {
           "cost": "{T}, Pay 2 life",
-          "provenance": "deterministic"
+          "line": "{T}, Pay 2 life: Until end of turn, you may cast a creature spell from among cards exiled with this artifact.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{2}{B}",
@@ -1793,7 +1849,7 @@
       "dies",
       "exile"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1820,7 +1876,7 @@
     "mana_cost": "{2}{B}",
     "name": "Serpent's Soul-Jar",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d451958-25f3-4e70-8be2-c832f60f39e9",
     "provenance_summary": {
       "deterministic": 8
@@ -1873,7 +1929,7 @@
       "mana_value": 2.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -1882,7 +1938,7 @@
     "mana_cost": "{R}{G}",
     "name": "Rip-Clan Crasher",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d45fa1f-110c-4bc8-a0fc-ed04556cf639",
     "provenance_summary": {},
     "provides": [],
@@ -1906,7 +1962,7 @@
     "events_emitted": [
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1917,7 +1973,7 @@
     "mana_cost": "{3}{R}{R}{G}{G}",
     "name": "Revel of the Fallen God",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d46b8dd-2a4a-4d9f-b4c6-2b45f05081c2",
     "provenance_summary": {
       "deterministic": 2
@@ -1958,7 +2014,7 @@
     "events_emitted": [
       "exile"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -1975,7 +2031,7 @@
     "mana_cost": "{2}{R}{W}",
     "name": "Startled Relic Sloth",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d46e85f-4a04-48b1-afe9-3a47678041d4",
     "provenance_summary": {
       "deterministic": 2
@@ -2005,7 +2061,7 @@
       "mana_value": 1.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -2014,7 +2070,7 @@
     "mana_cost": "{W}",
     "name": "Swift Reconfiguration",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d47e820-913f-441a-a6cc-37ab3181d79a",
     "provenance_summary": {},
     "provides": [],
@@ -2046,7 +2102,7 @@
     "events_emitted": [
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -2064,7 +2120,7 @@
     "mana_cost": "{1}{R}{W}",
     "name": "Rally the Righteous",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d4d064e-c4f4-4eca-955c-4539e66d230b",
     "provenance_summary": {
       "deterministic": 3
@@ -2094,22 +2150,43 @@
       "activated": [
         {
           "cost": "{G/W}",
-          "provenance": "deterministic"
+          "line": "{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         },
         {
           "cost": "{1}{G/W}{G/W}",
-          "provenance": "deterministic"
+          "line": "{1}{G/W}{G/W}: If this creature is a Scout, it becomes a Kithkin Soldier with base power and toughness 4/5.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         },
         {
           "cost": "{3}{G/W}{G/W}{G/W}",
-          "provenance": "deterministic"
+          "line": "{3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{G/W}",
       "mana_value": 1.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "wants": "deterministic"
@@ -2119,7 +2196,7 @@
     "mana_cost": "{G/W}",
     "name": "Figure of Fable",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d4ea910-3b16-4f98-89be-c1b2cfff4bf0",
     "provenance_summary": {
       "deterministic": 4
@@ -2152,7 +2229,7 @@
     "events_emitted": [
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2163,7 +2240,7 @@
     "mana_cost": "{2}{U}",
     "name": "Launch Mishap",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d4ed768-0a37-4604-8121-43920ed9fb4a",
     "provenance_summary": {
       "deterministic": 2
@@ -2199,14 +2276,21 @@
       "activated": [
         {
           "cost": "{1}{B}",
-          "provenance": "deterministic"
+          "line": "{1}{B}: Regenerate Ink-Eyes.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{4}{B}{B}",
       "mana_value": 6.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic",
@@ -2223,7 +2307,7 @@
     "mana_cost": "{4}{B}{B}",
     "name": "Ink-Eyes, Servant of Oni",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d520476-740a-4005-801e-472b24fa6497",
     "provenance_summary": {
       "deterministic": 4
@@ -2262,7 +2346,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2280,7 +2364,7 @@
     "mana_cost": "{3}{W}{W}",
     "name": "Djeru, With Eyes Open",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d520dd4-7986-41fa-ab94-9226da751668",
     "provenance_summary": {
       "deterministic": 3
@@ -2319,7 +2403,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2337,7 +2421,7 @@
     "mana_cost": "{2}{W}",
     "name": "Flensing Raptor",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d55c397-3828-4e4b-8a61-8c7272ba4800",
     "provenance_summary": {
       "deterministic": 3
@@ -2377,7 +2461,7 @@
       "etb",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2395,7 +2479,7 @@
     "mana_cost": "{2}{R}",
     "name": "Mine Raider",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d575b78-3d7b-4860-abc3-e99e429279a1",
     "provenance_summary": {
       "deterministic": 5
@@ -2450,7 +2534,7 @@
       "damage",
       "dies"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2468,7 +2552,7 @@
     "mana_cost": "{B}{R}",
     "name": "Boggart Cursecrafter",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d58aefe-a3df-4e0a-b679-b967cd5fd2c6",
     "provenance_summary": {
       "deterministic": 4
@@ -2512,7 +2596,7 @@
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "triggers": "deterministic"
@@ -2522,7 +2606,7 @@
     "mana_cost": "{2}{B}",
     "name": "Minister of Pain",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d5b63a4-c9d9-4971-9d4e-2eab86f251e2",
     "provenance_summary": {
       "deterministic": 1
@@ -2554,7 +2638,7 @@
       "draw",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2567,7 +2651,7 @@
     "mana_cost": "{4}{U}",
     "name": "Uhura, Xenolinguist",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d5c4a17-fa04-4889-819e-408fc2ff112e",
     "provenance_summary": {
       "deterministic": 4
@@ -2618,14 +2702,21 @@
       "activated": [
         {
           "cost": "{R}",
-          "provenance": "deterministic"
+          "line": "{R}: This creature gains menace until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{3}",
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -2634,7 +2725,7 @@
     "mana_cost": "{3}",
     "name": "Weldfast Monitor",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d604aff-ba60-4064-b025-b1f3d1c0254e",
     "provenance_summary": {
       "deterministic": 1
@@ -2656,7 +2747,14 @@
       "activated": [
         {
           "cost": "{T}",
-          "provenance": "deterministic"
+          "line": "{T}: Add {W} or {U}.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "",
@@ -2667,7 +2765,7 @@
       "lifegain",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2686,7 +2784,7 @@
     "mana_cost": "",
     "name": "Tranquil Cove",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d641bf6-0f93-4189-8dc1-ec7ea446dade",
     "provenance_summary": {
       "deterministic": 7
@@ -2741,7 +2839,14 @@
       "activated": [
         {
           "cost": "{T}",
-          "provenance": "deterministic"
+          "line": "{T}: Add {C}.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{3}",
@@ -2751,7 +2856,7 @@
       "etb",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2769,7 +2874,7 @@
     "mana_cost": "{3}",
     "name": "Warden of the Wall",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d66c2b9-6011-4168-b468-0bde50bac37e",
     "provenance_summary": {
       "deterministic": 4
@@ -2809,7 +2914,7 @@
       "mana_value": 7.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic"
@@ -2824,7 +2929,7 @@
     "mana_cost": "{5}{W}{W}",
     "name": "Seraph of the Masses",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d6f75f1-dd9c-4d94-aea8-3bdec41eaa29",
     "provenance_summary": {
       "deterministic": 1
@@ -2853,7 +2958,7 @@
       "etb",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -2872,7 +2977,7 @@
     "mana_cost": "{2}{U}",
     "name": "Kiora, the Rising Tide",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d748bce-dff8-46fa-a3d1-633863b7bbff",
     "provenance_summary": {
       "deterministic": 8
@@ -2941,18 +3046,32 @@
       "activated": [
         {
           "cost": "{1}{W}",
-          "provenance": "deterministic"
+          "line": "{1}{W}: This creature gets +1/+0 until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         },
         {
           "cost": "{W}{W}",
-          "provenance": "deterministic"
+          "line": "{W}{W}: This creature gets +0/+2 until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{W}{W}",
       "mana_value": 2.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "wants": "deterministic"
@@ -2962,7 +3081,7 @@
     "mana_cost": "{W}{W}",
     "name": "Kjeldoran Knight",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d7747b4-061d-4459-ba80-51361526cbfa",
     "provenance_summary": {
       "deterministic": 3
@@ -2994,7 +3113,7 @@
       "mana_value": 4.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -3003,7 +3122,7 @@
     "mana_cost": "{3}{B}",
     "name": "Vengeful Reaper",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d776be0-cece-4496-a3b0-b7424eca77fd",
     "provenance_summary": {},
     "provides": [],
@@ -3029,7 +3148,7 @@
       "attack",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3047,7 +3166,7 @@
     "mana_cost": "{4}{G}{W}{U}",
     "name": "Storvald, Frost Giant Jarl",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d7802a7-df6e-47fb-9065-c7461ea24a19",
     "provenance_summary": {
       "deterministic": 3
@@ -3087,7 +3206,7 @@
       "etb",
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3100,7 +3219,7 @@
     "mana_cost": "{X}{U}{U}",
     "name": "Venarian Gold",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d7acb89-1778-409a-9e91-aaeadd13ca27",
     "provenance_summary": {
       "deterministic": 5
@@ -3159,7 +3278,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3170,7 +3289,7 @@
     "mana_cost": "{1}{U}",
     "name": "Ant-Man's Air Force",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d7eea87-b60f-4ab9-b485-30aadda0cd79",
     "provenance_summary": {
       "deterministic": 1
@@ -3201,7 +3320,7 @@
     "events_emitted": [
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3213,7 +3332,7 @@
     "mana_cost": "{3}{R}",
     "name": "Garrison Excavator",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d808e64-a648-4f1b-a3a9-fd09568db281",
     "provenance_summary": {
       "deterministic": 3
@@ -3257,7 +3376,7 @@
       "mana_value": 5.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic",
@@ -3273,7 +3392,7 @@
     "mana_cost": "{3}{U}{U}",
     "name": "Lone Revenant",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d814b0b-82e8-4145-87e1-4fed44d16465",
     "provenance_summary": {
       "deterministic": 2
@@ -3305,7 +3424,7 @@
       "etb",
       "lifegain"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3317,7 +3436,7 @@
     "mana_cost": "{4}{W}{W}",
     "name": "Soaring Sandwing",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d840e49-3ca5-4e4f-9152-a365ad2b1773",
     "provenance_summary": {
       "deterministic": 3
@@ -3365,7 +3484,7 @@
       "counter_add",
       "exile"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3383,7 +3502,7 @@
     "mana_cost": "{1}{W}",
     "name": "Phelia, Exuberant Shepherd",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d86a59a-ba1f-45f7-b829-dca6f9f3e624",
     "provenance_summary": {
       "deterministic": 4
@@ -3429,7 +3548,7 @@
       "etb",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3447,7 +3566,7 @@
     "mana_cost": "{4}{G}{G}{G}",
     "name": "Titan of Industry",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d8acafe-c13e-43ca-a89e-0cfd12d95662",
     "provenance_summary": {
       "deterministic": 6
@@ -3505,7 +3624,14 @@
       "activated": [
         {
           "cost": "{U}",
-          "provenance": "deterministic"
+          "line": "{U}: Untap this creature.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{3}{G}",
@@ -3514,7 +3640,7 @@
     "events_emitted": [
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3525,7 +3651,7 @@
     "mana_cost": "{3}{G}",
     "name": "Simic Ragworm",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d8c4172-eb14-47a4-993a-6d68906a26c5",
     "provenance_summary": {
       "deterministic": 1,
@@ -3557,7 +3683,7 @@
       "mana_value": 4.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic",
@@ -3573,7 +3699,7 @@
     "mana_cost": "{3}{U}",
     "name": "Sacred Excavation",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d8ff6a0-7037-4231-b6a9-ad97260bb267",
     "provenance_summary": {
       "deterministic": 2
@@ -3606,7 +3732,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3618,7 +3744,7 @@
     "mana_cost": "{4}{G}{G}",
     "name": "Storm, Shaker of Skies",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d936655-8e46-4e30-8f9c-4fa1a4d34a17",
     "provenance_summary": {
       "deterministic": 2
@@ -3658,7 +3784,7 @@
       "attack",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3677,7 +3803,7 @@
     "mana_cost": "{3}{R}",
     "name": "Filigree Racer",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d93b4a9-0d51-45bd-a0e7-90737d019822",
     "provenance_summary": {
       "deterministic": 6
@@ -3735,7 +3861,7 @@
       "discard",
       "lifegain"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3753,7 +3879,7 @@
     "mana_cost": "{2}{W}",
     "name": "Mangara's Blessing",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d9431de-7cf0-43d4-9b86-e0ef4a7756f9",
     "provenance_summary": {
       "deterministic": 6
@@ -3813,7 +3939,7 @@
       "dies",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3825,7 +3951,7 @@
     "mana_cost": "{B}",
     "name": "Callous Inspector",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d950fd4-8956-4b1a-ab0f-ab31bcffce4e",
     "provenance_summary": {
       "deterministic": 5
@@ -3886,7 +4012,7 @@
       "etb",
       "lifegain"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -3898,7 +4024,7 @@
     "mana_cost": "{4}{G}{G}",
     "name": "Migrating Ketradon",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d957045-acb2-4546-8c19-71511fd497ef",
     "provenance_summary": {
       "deterministic": 3
@@ -3944,7 +4070,7 @@
       "mana_value": 4.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -3953,7 +4079,7 @@
     "mana_cost": "{2}{B}{G}",
     "name": "Moldering Karok",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d95db27-53bb-4a20-9fb8-24998b03e767",
     "provenance_summary": {},
     "provides": [],
@@ -3974,7 +4100,7 @@
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "triggers": "deterministic"
@@ -3984,7 +4110,7 @@
     "mana_cost": "{1}{R}{R}",
     "name": "Maddening Hex",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d96170f-14dd-496e-a485-bd3b9eedfe02",
     "provenance_summary": {
       "deterministic": 1
@@ -4015,7 +4141,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4027,7 +4153,7 @@
     "mana_cost": "{3}{U}{U}",
     "name": "Voracious Greatshark",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d96840e-f9b3-4c86-8f59-f12e5736318f",
     "provenance_summary": {
       "deterministic": 2
@@ -4067,7 +4193,7 @@
     "events_emitted": [
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4078,7 +4204,7 @@
     "mana_cost": "{1}{W}",
     "name": "Blind Obedience",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d998c09-7d89-4265-ada4-6d80cbf56dae",
     "provenance_summary": {
       "llm": 2
@@ -4126,7 +4252,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -4144,7 +4270,7 @@
     "mana_cost": "{3}{W}{W}",
     "name": "Syr Alin, the Lion's Claw",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d9a4905-4a26-410e-936c-56de849e9ca3",
     "provenance_summary": {
       "deterministic": 3
@@ -4176,7 +4302,7 @@
     "events_emitted": [
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic"
@@ -4186,7 +4312,7 @@
     "mana_cost": "{2}{G}",
     "name": "Coming Attraction",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5d9c7ca4-f735-4bee-b03f-4c0c76ee48ed",
     "provenance_summary": {},
     "provides": [],
@@ -4206,14 +4332,21 @@
       "activated": [
         {
           "cost": "{G}",
-          "provenance": "deterministic"
+          "line": "{G}: This creature gets +1/+1 until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{1}{G}{G}",
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "wants": "llm"
@@ -4223,7 +4356,7 @@
     "mana_cost": "{1}{G}{G}",
     "name": "Killer Bees",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da1f1af-d2e5-4e14-914b-d93f15626636",
     "provenance_summary": {
       "deterministic": 1,
@@ -4257,7 +4390,7 @@
     "events_emitted": [
       "attack"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4268,7 +4401,7 @@
     "mana_cost": "{2}{W}",
     "name": "Benalish Veteran",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da2e5c7-ec04-4f1f-bb2f-7572f877393c",
     "provenance_summary": {
       "deterministic": 1
@@ -4297,7 +4430,7 @@
       "mana_value": 9.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "triggers": "deterministic"
@@ -4307,7 +4440,7 @@
     "mana_cost": "{9}",
     "name": "Mockery of Nature",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da5240e-5d87-494f-aec9-64b7a3f0d935",
     "provenance_summary": {
       "deterministic": 1
@@ -4342,7 +4475,7 @@
       "mana_value": 7.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -4358,7 +4491,7 @@
     "mana_cost": "{7}",
     "name": "Not of This World",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da5d8a3-009e-4d8a-977e-6ebc73ba2682",
     "provenance_summary": {
       "deterministic": 2
@@ -4384,7 +4517,7 @@
       "cast",
       "draw"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4396,7 +4529,7 @@
     "mana_cost": "{2}{G}{G}",
     "name": "Beast Whisperer",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da7eea8-bb9e-47ce-a554-8a1ee058bd7a",
     "provenance_summary": {
       "deterministic": 3
@@ -4439,7 +4572,14 @@
       "activated": [
         {
           "cost": "Exhaust — {4}",
-          "provenance": "deterministic"
+          "line": "Exhaust — {4}: Reveal cards from the top of your library until you reveal two land cards. Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order. Put a +1/+1 counter on this creature.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{G}{U}",
@@ -4449,7 +4589,7 @@
       "counter_add",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4461,7 +4601,7 @@
     "mana_cost": "{G}{U}",
     "name": "Skyserpent Seeker",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da8b86a-a7be-4fb5-9a45-a47d5cb4b372",
     "provenance_summary": {
       "deterministic": 3
@@ -4498,7 +4638,14 @@
       "activated": [
         {
           "cost": "{T}",
-          "provenance": "deterministic"
+          "line": "{T}: Add {W}.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "unknown",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{1}{W}",
@@ -4509,7 +4656,7 @@
       "etb",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4527,7 +4674,7 @@
     "mana_cost": null,
     "name": "Razorgrass Ambush // Razorgrass Field",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5da954fa-9001-4557-825c-1462035d21ed",
     "provenance_summary": {
       "deterministic": 6
@@ -4582,7 +4729,7 @@
     "events_emitted": [
       "counter_add"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4599,7 +4746,7 @@
     "mana_cost": "{2}{G}",
     "name": "Invigorating Surge",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5daac63a-1534-4194-8cb7-506508e364f4",
     "provenance_summary": {
       "deterministic": 2
@@ -4630,7 +4777,7 @@
       "mana_value": 6.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "guards": "deterministic"
@@ -4645,7 +4792,7 @@
     "mana_cost": "{4}{U}{U}",
     "name": "Deep Space Scan",
     "needs_llm": true,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dabb7c1-8937-42b0-87c6-1cc7af46aaae",
     "provenance_summary": {
       "deterministic": 1
@@ -4671,7 +4818,7 @@
     "events_emitted": [
       "exile"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4682,7 +4829,7 @@
     "mana_cost": "{4}{R}{R}",
     "name": "Undying Flames",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5db128ed-69c0-41f3-b8b4-fb7cefdb236c",
     "provenance_summary": {
       "llm": 1
@@ -4714,7 +4861,7 @@
       "cast",
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4736,7 +4883,7 @@
     "mana_cost": "{3}",
     "name": "Rocket-Powered Goblin Glider",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5db9121d-934a-44f1-b178-b389c6595af7",
     "provenance_summary": {
       "deterministic": 5
@@ -4791,7 +4938,7 @@
       "etb",
       "untap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -4804,7 +4951,7 @@
     "mana_cost": "{5}{G}",
     "name": "Great Oak Guardian",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dba7746-c087-4ec1-92ca-ab9882dea24d",
     "provenance_summary": {
       "deterministic": 3
@@ -4842,7 +4989,7 @@
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -4851,7 +4998,7 @@
     "mana_cost": "{2}{G}",
     "name": "Frantic Strength",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dbe4648-f4c9-4d26-98f5-58a7e53b149d",
     "provenance_summary": {},
     "provides": [],
@@ -4873,7 +5020,7 @@
       "mana_value": 4.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -4882,7 +5029,7 @@
     "mana_cost": "{2}{R}{R}",
     "name": "Blind Fury",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dbfd316-a0a9-4caa-99b1-069931d2aaa4",
     "provenance_summary": {},
     "provides": [],
@@ -4905,7 +5052,7 @@
     "events_emitted": [
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4916,7 +5063,7 @@
     "mana_cost": "{3}{G}",
     "name": "Rampage of the Clans",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dc34e93-97e3-434b-9f12-f45c6d556f13",
     "provenance_summary": {
       "deterministic": 2
@@ -4957,7 +5104,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -4975,7 +5122,7 @@
     "mana_cost": "{2}{R}{G}",
     "name": "Grove Rumbler",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dcbed75-bafc-492a-85a1-44f3ff06fa78",
     "provenance_summary": {
       "deterministic": 3
@@ -5017,7 +5164,7 @@
       "etb",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5033,7 +5180,7 @@
     "mana_cost": "",
     "name": "Radiant Summit",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dd0cc44-4647-4857-ad3b-22494099d08a",
     "provenance_summary": {
       "deterministic": 1
@@ -5059,7 +5206,7 @@
       "discard",
       "draw"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5070,7 +5217,7 @@
     "mana_cost": "{2}{B}",
     "name": "Shredder's Revenge",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dd31fcd-72db-4daf-b127-ceb27bf25a94",
     "provenance_summary": {
       "deterministic": 1
@@ -5104,7 +5251,7 @@
       "counter_add",
       "dies"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5116,7 +5263,7 @@
     "mana_cost": "{2}{G}",
     "name": "Park Heights Maverick",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dd54b2a-7d6a-44f5-8827-ff3660a4b12b",
     "provenance_summary": {
       "deterministic": 2
@@ -5154,7 +5301,7 @@
       "mana_value": 3.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic"
     },
@@ -5163,7 +5310,7 @@
     "mana_cost": "{2}{G}",
     "name": "Bloated Toad",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5ddcc7a5-c869-49fd-baa1-ab5f5f456f90",
     "provenance_summary": {},
     "provides": [],
@@ -5188,7 +5335,7 @@
       "lifegain",
       "lifeloss"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5200,7 +5347,7 @@
     "mana_cost": "{2}{B}{B}",
     "name": "Highway Robber",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5de0769e-5141-42d5-aaa6-549cfc154de8",
     "provenance_summary": {
       "deterministic": 4
@@ -5253,7 +5400,7 @@
     "events_emitted": [
       "damage"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5270,7 +5417,7 @@
     "mana_cost": "{G}",
     "name": "Wing Puncture",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5de32ec7-3085-4b6b-a52e-5a1b3fdf07d3",
     "provenance_summary": {
       "deterministic": 2
@@ -5305,7 +5452,7 @@
       "dies",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5317,7 +5464,7 @@
     "mana_cost": "{2}{R}",
     "name": "Make Mischief",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5de50aa5-3b30-4d7d-9203-bc8fc0f8fb34",
     "provenance_summary": {
       "deterministic": 5
@@ -5373,7 +5520,14 @@
       "activated": [
         {
           "cost": "{R}, Sacrifice an artifact",
-          "provenance": "deterministic"
+          "line": "{R}, Sacrifice an artifact: Target creature can't block this turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{3}{R}{R}",
@@ -5382,7 +5536,7 @@
     "events_emitted": [
       "sacrifice"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5393,7 +5547,7 @@
     "mana_cost": "{3}{R}{R}",
     "name": "Krark-Clan Ogre",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5de63529-7dea-4018-bf46-afb4bc8b69fd",
     "provenance_summary": {
       "deterministic": 2
@@ -5422,7 +5576,7 @@
       "mana_value": 6.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "triggers": "deterministic"
@@ -5432,7 +5586,7 @@
     "mana_cost": "{6}",
     "name": "N'Yami-Class Mother Ship",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dec1b09-4df0-4e9b-9dca-b80134be3343",
     "provenance_summary": {
       "deterministic": 1
@@ -5464,7 +5618,7 @@
     "events_emitted": [
       "counter_add"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5476,7 +5630,7 @@
     "mana_cost": "{1}{B/G}{B/G}",
     "name": "Corpseberry Cultivator",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5ded56df-c7d5-4043-85df-410f47219faa",
     "provenance_summary": {
       "deterministic": 3
@@ -5530,7 +5684,7 @@
       "draw",
       "tap"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "ambient": "deterministic",
       "costs": "deterministic",
@@ -5549,7 +5703,7 @@
     "mana_cost": "{2}{U}{U}",
     "name": "Tezzeret, Betrayer of Flesh",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dedd5a9-bc5d-47bb-9ae1-7d683843d041",
     "provenance_summary": {
       "deterministic": 4
@@ -5588,7 +5742,7 @@
     "events_emitted": [
       "draw"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5600,7 +5754,7 @@
     "mana_cost": "{2}{U}",
     "name": "Thieving Otter",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dee663f-9e2e-4503-8086-fc51664fdf29",
     "provenance_summary": {
       "deterministic": 2
@@ -5639,7 +5793,7 @@
     "events_emitted": [
       "draw"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5651,7 +5805,7 @@
     "mana_cost": "{W}",
     "name": "Esper Sentinel",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5def9f38-0a0b-4e8d-9f9d-29dcb46520b4",
     "provenance_summary": {
       "deterministic": 2
@@ -5690,7 +5844,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5702,7 +5856,7 @@
     "mana_cost": "{2}{B}",
     "name": "Vraska's Finisher",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5df16529-6f1d-4978-b364-97d91abac441",
     "provenance_summary": {
       "deterministic": 2
@@ -5744,7 +5898,7 @@
       "exile",
       "token_create"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5762,7 +5916,7 @@
     "mana_cost": "{2}{R}{R} // {2}{B}",
     "name": "Decadent Dragon // Expensive Taste",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5df44b8d-b337-49d8-8427-34253f52cb47",
     "provenance_summary": {
       "deterministic": 4
@@ -5808,7 +5962,7 @@
     "events_emitted": [
       "etb"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic",
@@ -5826,7 +5980,7 @@
     "mana_cost": "{2}{W}",
     "name": "Favored of Iroas",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5df784c0-3adc-4613-ba30-905ec8cf66f9",
     "provenance_summary": {
       "deterministic": 3
@@ -5861,14 +6015,21 @@
       "activated": [
         {
           "cost": "{3}",
-          "provenance": "deterministic"
+          "line": "{3}: This creature connives.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{U}",
       "mana_value": 1.0
     },
     "events_emitted": [],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "wants": "deterministic"
@@ -5878,7 +6039,7 @@
     "mana_cost": "{U}",
     "name": "Hypnotic Grifter",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5df80355-b12a-4989-94e5-1e0fa27350e8",
     "provenance_summary": {
       "deterministic": 2
@@ -5908,7 +6069,14 @@
       "activated": [
         {
           "cost": "Discard a card",
-          "provenance": "deterministic"
+          "line": "Discard a card: This creature gets +0/+4 until end of turn.",
+          "provenance": "deterministic",
+          "qualifiers": {
+            "activation_condition": "none",
+            "face": "front",
+            "needs_untapped": false,
+            "transfers_control": false
+          }
         }
       ],
       "mana_cost": "{W}",
@@ -5917,7 +6085,7 @@
     "events_emitted": [
       "discard"
     ],
-    "extractor_version": "det-1.0.1",
+    "extractor_version": "det-1.1.0",
     "field_provenance": {
       "costs": "deterministic",
       "events_emitted": "deterministic"
@@ -5927,7 +6095,7 @@
     "mana_cost": "{W}",
     "name": "Tireless Tribe",
     "needs_llm": false,
-    "ontology_version": "1.1.0",
+    "ontology_version": "1.2.0",
     "oracle_id": "5dfbcdb4-d2ad-477d-b37d-db4725410b27",
     "provenance_summary": {
       "deterministic": 1

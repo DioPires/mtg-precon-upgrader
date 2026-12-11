@@ -33,6 +33,11 @@ const tierBIndex = rj<TierBIndex>('data/combo-kb/tier-b-index.json');
 const fixture = rj<{ commander: string; decklist: string[] }>(
   'web/src/lib/__fixtures__/bartolome-video.json',
 );
+// The hand-labelled computed loops of this list (plan mtg-combo-lab-verifier-step-2,
+// step 2), read off the cards' texts, never off the verifier's output.
+const labels = rj<{ bartolome_loops: { cards: string[]; real_loop: boolean; reason?: string }[] }>(
+  'tests/fixtures/loop_qualifiers.json',
+).bartolome_loops;
 
 // The named loop pieces (video walkthrough). Unconditional reanimators only —
 // Redemption Choir is coven-gated (abstains).
@@ -135,6 +140,21 @@ describe('DEC-526 — Bartolomé del Presidio video fixture (paste-mode Tier-B)'
         listed ? 'verified' : 'computed',
       ]);
     }
+  });
+
+  it('shows as computed loops exactly the hand-labelled real loops (plan step 2)', () => {
+    // tests/fixtures/loop_qualifiers.json `bartolome_loops`: each computed loop this
+    // list showed at 79e15c3a, labelled by hand from the three cards' texts (real_loop:
+    // the outlet's sacrifice starts a loop that repeats without mana or life, one
+    // creature death per cycle). The computed loops shown now are the real ones, and
+    // no false one is shown. What no e2e reaches: every computed loop of a full
+    // 80-card list, read against hand labels; the e2e pastes three or four cards a case.
+    const setKey = (names: string[]) => [...names].sort().join(' + ');
+    const computed = gyClosing.filter((f) => findingClass(f) === 'computed').map((f) => setKey(f.cards));
+    const real = labels.filter((l) => l.real_loop).map((l) => setKey(l.cards));
+    const falseLoops = labels.filter((l) => !l.real_loop).map((l) => setKey(l.cards));
+    expect(computed.slice().sort()).toEqual(real.slice().sort());
+    expect(computed.filter((k) => falseLoops.includes(k))).toEqual([]);
   });
 
   it('closes the specifically-named cores', () => {

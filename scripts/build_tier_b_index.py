@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import glob
 import json
+import math
 import os
 import sys
 
@@ -85,6 +86,33 @@ LOOP_FEATURES = frozenset(
 # records that need `tl` / `mv` (they can be a reanimator or partner; DEC-526).
 _GR_FEATURES = frozenset({"etb_reanimate", "aura_fetch", "death_return", "exile_until_leaves"})
 
+# Loop qualifiers (plan mtg-combo-lab-verifier-step-2, row 5): shipped as `q` on the
+# graveyard-return items and on the activated records step 1's free-outlet rule
+# accepts (MemberModel.free_sac_records) — the only ones gr_compatible and the
+# outlet check read. A value outside its closed set, or a deterministic or
+# human-reviewed graveyard-return item with no block, stops the build; every KB
+# entry is checked (combo_kb_lib.entry_qualifier_errors) before the indexed cards
+# are chosen.
+_QUALIFIER_SCHEMA: dict = {}
+
+
+def _schema() -> dict:
+    if not _QUALIFIER_SCHEMA:
+        _QUALIFIER_SCHEMA.update(KB.load_qualifier_schema())
+    return _QUALIFIER_SCHEMA
+
+
+def _role_of(feature: str) -> str:
+    return KB.feature_roles(_schema())[feature]
+
+
+def _checked_q(role: str, q, where: str):
+    _schema()
+    errors = KB.qualifier_errors(role, q, _QUALIFIER_SCHEMA)
+    if errors:
+        raise SystemExit(f"ERROR: {where}: " + "; ".join(errors))
+    return q
+
 NOTE = (
     "Loop-relevant raw KB projection for the paste-mode Tier-B verifier "
     "(web/src/lib/comboVerify.ts). `cards` = one full loop-relevant record per KB "
@@ -124,10 +152,11 @@ def is_candidate_member(m: V.MemberModel) -> bool:
     )
 
 
-def project_items(raw_list: list[dict] | None) -> list[dict]:
+def project_items(raw_list: list[dict] | None, name: str = "") -> list[dict]:
     """Loop-relevant items only, compact. `v` (evidence) is kept ONLY on mana_add
     items — the sole place the verifier reads evidence (_color_tag's `{C}` test and
-    the amplifier trigger regex). Magnitude/economy are omitted at their defaults."""
+    the amplifier trigger regex). Magnitude/economy are omitted at their defaults.
+    `q` (loop qualifiers) rides on a graveyard-return item that carries them."""
     out: list[dict] = []
     for it in raw_list or []:
         feat = it.get("feature")
@@ -154,6 +183,10 @@ def project_items(raw_list: list[dict] | None) -> list[dict]:
             # _color_tag ("{C}" test) and amplifier_applies_to_rock (the rock's mana
             # symbols). Truncation could drop a symbol and break byte-parity with Python.
             rec["v"] = it.get("evidence") or ""
+        if feat in _GR_FEATURES and ("qualifiers" in it or KB.is_tier_b_eligible(rec["p"])):
+            # A deterministic or human-reviewed item carries its block; an llm item
+            # carries none (the verifier never reads it).
+            rec["q"] = _checked_q(_role_of(feat), it.get("qualifiers"), f"{name} {feat}")
         out.append(rec)
     return out
 
@@ -163,9 +196,9 @@ def build_record(entry: dict) -> dict:
     m = V.MemberModel(entry, gate=False)
     rec: dict = {
         "n": entry.get("name", ""),
-        "pr": project_items(entry.get("provides")),
-        "wa": project_items(entry.get("wants")),
-        "am": project_items(entry.get("ambient")),
+        "pr": project_items(entry.get("provides"), entry.get("name", "")),
+        "wa": project_items(entry.get("wants"), entry.get("name", "")),
+        "am": project_items(entry.get("ambient"), entry.get("name", "")),
     }
     ci = entry.get("color_identity") or []
     if ci:
@@ -175,16 +208,32 @@ def build_record(entry: dict) -> dict:
     # but ONLY on cards carrying a graveyard-return feature (a non-GR card is never a
     # reanimator/partner, so the verifier never consults its tl/mv). Ship them only
     # there, keeping the index lean (build_tier_b_index's ship-only-what-is-needed rule).
+    # A card with an ability step 1's free-outlet rule accepts gets tl too: the loop
+    # refuses an Aura outlet by its type line (review round 1, 2026-12-11), so such a
+    # card with no front-face type line is refused (review round 3).
+    outlet_recs = m.free_sac_records()
+    if outlet_recs and not (entry.get("type_line") or "").split("//")[0].strip():
+        # The browser copy reads the Aura rule off tl's front face; with none it could not.
+        raise SystemExit(f"ERROR: {entry.get('name')}: a free-outlet card with no front-face type line")
+    # A graveyard-return item in any of the three lists (the verifier reads them all).
     if any(
         it.get("feature") in _GR_FEATURES
-        for it in (entry.get("provides") or [])
+        for key in ("provides", "wants", "ambient")
+        for it in (entry.get(key) or [])
     ):
         tl = entry.get("type_line")
         if tl:
             rec["tl"] = tl
         mv = entry.get("cmc")
-        if mv is not None:
-            rec["mv"] = mv
+        if mv is None:
+            # The loop compares a partner's mana value with the reanimator's bound.
+            raise SystemExit(f"ERROR: {entry.get('name')}: a graveyard-return card with no mana value")
+        if isinstance(mv, bool) or not isinstance(mv, (int, float)) or not math.isfinite(mv) or mv < 0:
+            raise SystemExit(f"ERROR: {entry.get('name')}: a graveyard-return card whose mana value "
+                             f"{mv!r} is not a finite, non-negative number")
+        rec["mv"] = mv
+    elif outlet_recs:
+        rec["tl"] = entry["type_line"]
     # FULL trigger text, never truncated: the amplifier rule runs a regex over it.
     tr = [
         {"t": t.get("trigger") or "", "p": t.get("provenance", "")}
@@ -206,10 +255,15 @@ def build_record(entry: dict) -> dict:
     mc = costs.get("mana_cost")
     if mc:
         co["mc"] = mc
-    ac = [
-        {"c": c.get("cost"), "p": c.get("provenance", "")}
-        for c in (costs.get("activated") or [])
-    ]
+    # One record per ability (KB det-1.1.0); the verifier prices each distinct cost
+    # once. `q` only on the records step 1's free-outlet rule accepts.
+    outlet_ids = {id(r) for r in outlet_recs}
+    ac = []
+    for c in costs.get("activated") or []:
+        a = {"c": c.get("cost"), "p": c.get("provenance", "")}
+        if id(c) in outlet_ids:
+            a["q"] = _checked_q("outlet", c.get("qualifiers"), f"{entry.get('name')} {c.get('cost')!r}")
+        ac.append(a)
     if ac:
         co["ac"] = ac
     if co:
@@ -240,9 +294,18 @@ def main(argv: list[str]) -> int:
     for shard in sorted(glob.glob(os.path.join(ENTRIES_DIR, "*.json"))):
         for entry in json.load(open(shard)):
             oid = entry.get("oracle_id")
-            if not oid:
-                continue
+            if not isinstance(oid, str) or not oid.strip():
+                # Refused, not skipped: every entry's stamps and qualifiers are checked.
+                raise SystemExit(f"ERROR: {entry.get('name')!r} in {os.path.basename(shard)}: a KB entry with no oracle_id")
             kb_names.append((oid, entry.get("name", "")))
+            # Every entry's qualifiers are checked, the indexed cards' and the rest.
+            errors = KB.entry_qualifier_errors(entry, _schema())
+            if errors:
+                raise SystemExit(f"ERROR: {entry.get('name')} ({oid}): " + "; ".join(errors[:5]))
+            # Version stamps over every entry, the unshipped ones included.
+            versions["ov"].add(entry.get("ontology_version"))
+            versions["xv"].add(entry.get("extractor_version"))
+            versions["cv"].add(entry.get("corpus_version"))
             m = V.MemberModel(entry, gate=True)
             is_member = is_candidate_member(m)
             if not is_member and oid not in combo_oids:
@@ -254,9 +317,6 @@ def main(argv: list[str]) -> int:
             cards[oid] = build_record(entry)
             if is_member:
                 member_count += 1
-            versions["ov"].add(entry.get("ontology_version"))
-            versions["xv"].add(entry.get("extractor_version"))
-            versions["cv"].add(entry.get("corpus_version"))
 
     # Versions are uniform across the corpus; assert it so a future non-uniform KB
     # surfaces loudly instead of silently picking one (parity would break otherwise).

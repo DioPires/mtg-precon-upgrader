@@ -1,0 +1,1969 @@
+{
+  "_about": {
+    "bartolome_loops": "One entry per computed (unlisted, closing) loop the TypeScript verifier finds for web/src/lib/__fixtures__/bartolome-video.json at 79e15c3a (41 loops, all graveyard_return), the cards listed in sorted order: real_loop is true when, by the three cards' texts alone, sacrificing with the outlet starts a loop that repeats without mana or life and with one creature death per cycle; reason is required when false.",
+    "beyond_the_fields": "What the hand reader must check beyond the fields: no field or extractor pattern covers these, so a card that has one is read by hand for it. (1) An Enchant restriction on a death-return Aura (\"Enchant creature you control\", \"Enchant non-Zombie creature\"): whether it can be attached to the reanimator is not checked. (2) A restriction on the outlet printed on a line of its own other than a once-a-turn limit (\"This creature's activated abilities can't be activated more than twice each turn.\", \"... can be activated only if you control an artifact.\"): only the ability's own sentences are read. A once-a-turn limit is covered anywhere on the card: \"once each turn\", \"once per turn\" or \"for the first time each turn\" gives the card the once_per_turn guard, and step 1's free-outlet rule accepts no ability of a card with it, whatever the guard's provenance. (3) A replacement or trigger on another permanent (another card in the deck, or one an opponent controls) that changes where the returned creature or the Aura goes. (4) A line that moves the death-return card without naming it as \"this Aura\", \"this card\", \"this enchantment\", \"this permanent\", \"this artifact\", \"this land\" or its name.",
+    "death_return": {
+      "applies_to": "A card with death_return: the permanent (in practice an Aura or an enchantment) whose trigger returns a creature that died.",
+      "creature_returns_to": {
+        "battlefield": "The creature is returned to the battlefield (under its owner's or your control, tapped or not). Example: False Demise.",
+        "hand": "The creature is returned to a hand. No card in this file has one.",
+        "other": "Anywhere else. No card in this file has one."
+      },
+      "reachable_zones": "List of every zone (battlefield, exile, graveyard, hand, library; in that order) this card can be in when the returned creature's own enters-the-battlefield trigger resolves, given that the creature was enchanted or watched by this card when it was sacrificed, under any order of the triggers that event puts on the stack. An Aura whose creature died is in the graveyard (state-based action) unless the text moves it; a card that returns itself to a hand by a trigger of its own can still be in the graveyard if the creature's trigger resolves first. Examples: Minion's Return [\"graveyard\"]; Fool's Demise [\"graveyard\", \"hand\"]; Journey to Eternity [\"battlefield\"] (it returns transformed before its trigger finishes resolving); Gift of Immortality [\"graveyard\"] (its own return waits for the end step).",
+      "return_on": {
+        "dies": "The return triggers when the creature is put into a graveyard from the battlefield, whether or not other events also trigger it. Examples: Minion's Return (\"When enchanted creature dies\"); Kaya's Ghostform (\"dies or is put into exile\"); Angelic Renewal (\"Whenever a creature is put into your graveyard from the battlefield\").",
+        "other": "The return triggers on another event only, or on the death of a creature named otherwise than the enchanted creature or permanent or any creature (\"When a creature an opponent controls dies\"). No card in this file has one."
+      },
+      "returns_tapped": "true when the creature is returned to the battlefield tapped (\"return ... to the battlefield tapped\"), else false. Example: Fungal Fortitude true; Unhallowed Pact false."
+    },
+    "exile_until_leaves": {
+      "applies_to": "A card with exile_until_leaves: the permanent that exiles a creature and returns it when it leaves, or at another time.",
+      "exile_excludes": "List of the creature subtypes a restricted subject excludes, capitalised as printed; [] for every other subject. Example: All-Fates Stalker [\"Assassin\"].",
+      "exile_on": {
+        "enters": "The exile is done by a triggered ability that triggers when this permanent itself enters the battlefield (a choice made on resolution, as in \"sacrifice it unless you exile\", counts). Examples: Fiend Hunter; Wormfang Drake.",
+        "other": "The exile is done by anything else: an activated ability, a transform trigger, a block trigger. Examples: Angel of Condemnation (activated); Lunarch Inquisitors (\"When this creature transforms into\"); Grasping Giant (\"Whenever this creature becomes blocked by a creature\")."
+      },
+      "exile_subject": {
+        "_": "Which creature the exile may take, read from the target or choice words.",
+        "any_creature": "Any creature other than this one, whoever controls it; a wider choice that includes every such creature (\"creature or artifact\") counts. Examples: Fiend Hunter (\"another target creature\"); Hostage Taker (\"another target creature or artifact\"); Journey to Nowhere (\"target creature\").",
+        "opponent_creature": "Only a creature an opponent controls. Example: Turncoat Kunoichi (\"target creature an opponent controls\").",
+        "other": "Any positive requirement on the creature (a keyword, a colour, a role such as blocking), or a subject not covered above. Examples: Faceless Devourer (\"creature with shadow\"); Grasping Giant (\"that creature\", the blocker).",
+        "own_creature": "Only a creature you control. Examples: Phantom Steed (\"another target creature you control\"); Wormfang Drake (\"a creature you control other than this creature\").",
+        "restricted": "Any creature except those with one of the subtypes in exile_excludes, and no other requirement. Example: Werefox Bodyguard (\"non-Fox creature\", exile_excludes [\"Fox\"])."
+      },
+      "return_on": {
+        "leaves": "The exiled card returns when this permanent leaves the battlefield (\"until this creature leaves the battlefield\", or a separate \"When this creature leaves the battlefield, return the exiled card\" trigger). Example: Faceless Butcher.",
+        "other": "The exiled card returns at another time. Example: Voyager Staff (\"at the beginning of the next end step\")."
+      }
+    },
+    "layout": "cards maps oracle id to {name, population, and one block per role: reanimator, death_return, exile_until_leaves, outlet}. population lists the KB features (and free_creature_sac) that put the card in the population; it is membership, not a read value. Every block has text: the deciding words quoted from the card. bartolome_loops holds the hand labels of the Bartolomé paste fixture's computed loops.",
+    "outlet": {
+      "activation_condition": {
+        "condition": "The line may be activated only while a game-state fact other than time holds (\"Activate only if ...\"). Example: Greater Gargadon (\"Activate only if this card is suspended.\").",
+        "none": "The line has no sentence about activating it after its cost, or only \"Any player may activate this ability\" or \"Only you may activate this ability\". Example: Viscera Seer.",
+        "timing": "The line restricts only when it may be activated: \"Activate only as a sorcery\" or \"Activate only during your upkeep\" (a phase, step or speed). Examples: Defiant Salvager; Black Carriage."
+      },
+      "applies_to": "A card for which today's free_creature_sac() is true. These fields do not decide whether the card is a loop outlet on their own: the verifier also refuses an Aura (its front type line), which leaves with the creature it is attached to (review round 1, 2026-12-11).",
+      "face": {
+        "back_modal": "The line is on the back face of a modal double-faced card (that face can be cast). No card in this file has one.",
+        "back_transformed": "The line is on the back face of a card that transforms (it reaches the battlefield only by transforming). Example: Jerren, Corrupted Bishop // Ormendahl, the Corrupter.",
+        "front": "The line is on a single-faced card or on the front face of a two-faced card. Example: Viscera Seer."
+      },
+      "line": "The whole printed ability, without reminder text (the parenthesised part), whose cost is the free creature sacrifice the rule relies on: the line whose cost is \"Sacrifice a/an/another ... creature\" with no {…} symbol. For an ability granted by the card, the granting sentence. Example: Viscera Seer \"Sacrifice a creature: Scry 1.\"",
+      "needs_untapped": "true when the cost asks for an untapped creature, else false. Example: Betrothed of Fire (\"Sacrifice an untapped creature\") true.",
+      "transfers_control": "true when the line's effect gives control of this permanent to another player, else false. Example: Jinxed Idol (\"Target opponent gains control of this artifact.\") true."
+    },
+    "purpose": "Expected loop-qualifier values for every KB card the graveyard-return template and the free-outlet rule read (plan mtg-combo-lab-verifier-step-2, rows 1, 2 and 6), each value read by hand off the card's oracle text in priv_data/scryfall-oracle.json (reminder text ignored), never copied from the KB, the extractor or the verifier. Population (baseline 2026-12-11, KB at 79e15c3a, MemberModel with the Tier-B gate): every KB card with etb_reanimate or aura_fetch (19), death_return (15) or exile_until_leaves (15), whatever its card type, and every card for which free_creature_sac() is true (61): 110 distinct cards.",
+    "reanimator": {
+      "applies_to": "A card with etb_reanimate or aura_fetch: the ability that puts a card onto the battlefield when this creature enters. A card with both features (Brotherhood Outcast) has one block.",
+      "condition": {
+        "_": "The intervening condition the ability needs to do anything, read from an ability word or an \"if ...\" clause on the trigger.",
+        "coven": "\"if you control three or more creatures with different powers\". Example: Redemption Choir.",
+        "kicked": "\"if it was kicked\". Example: Nullpriest of Oblivion.",
+        "mana_spent": "A condition on the mana spent to cast it, such as \"if {W}{W} was spent to cast it\". Example: Emptiness.",
+        "none": "No condition: the ability works whenever the creature enters (\"you may\" is not a condition). Example: Karmic Guide.",
+        "other": "Any other condition. No card in this file has one.",
+        "raid": "\"if you attacked this turn\". Example: Timely Hordemate.",
+        "revolt": "\"if a permanent left the battlefield under your control this turn\". Example: Renegade Rallier."
+      },
+      "from_zones": "List of the zones among graveyard and hand that the ability may take the card from, in that order. The library is not recorded even when the card searches it (no loop uses it). Examples: Sun Titan [\"graveyard\"]; Danitha, Benalia's Hope [\"graveyard\", \"hand\"]; Boonweaver Giant [\"graveyard\", \"hand\"] (its library search is left out).",
+      "life_cost": {
+        "_": "Life the ability costs each time it returns a card.",
+        "loss": "The ability makes you lose life when it returns the card. Example: Phyrexian Delver (\"You lose life equal to that card's mana value.\").",
+        "none": "No life is paid or lost; gaining life is none. Example: Sister Hospitaller (\"You gain life equal to its mana value.\").",
+        "payment": "The ability asks you to pay life to return the card. No card in this file has one."
+      },
+      "returns": "List of what the card put onto the battlefield may be, as the ability names it: each printed card type in lower case (artifact, battle, creature, enchantment, land, planeswalker); \"permanent card\" is permanent; \"nonland permanent card\" is nonland_permanent; the subtypes \"Aura\" and \"Equipment\" are aura and equipment. A mana-value cap is not recorded here. Examples: Sun Titan [\"permanent\"]; Sun-Blessed Healer [\"nonland_permanent\"]; Hero of the Dunes [\"artifact\", \"creature\"]; Brotherhood Outcast [\"aura\", \"equipment\"]."
+    },
+    "unknown": "Every field's value set includes unknown (a list field holds [\"unknown\"]; a boolean field holds the string \"unknown\"): used when the card's text does not decide the value. A block's values are read off the whole ability, every sentence of it: when the ability holds words these definitions do not name (an optional payment or \"If you do\" gate, another action before the return such as \"exile this Aura, then return\", an \"if ...\" between a death or exile trigger and its effect, a limit such as \"This ability triggers only once each turn\", a return that waits for a later step, a mana-value cap of X, words before a dash that are not one of the ability words Raid, Revolt, Coven or Medicus Ministorum, a reanimator cap other than the first mana-value cap on the card or a cap of 0), every field of the block is unknown; a death-return card's other line that names the card itself (\"this Aura\", its name), except the return to its owner's hand from the graveyard and \"When this Aura enters, untap enchanted creature.\", makes reachable_zones unknown, and a leaves trigger on another face than the exile makes return_on unknown. A condition or requirement the closed values do not name is other where the field's set has other (a reanimator's \"if ...\" on its own enters trigger; a death trigger on another subject; a requirement on the exiled creature). Sentences that change none of the fields (gaining haste, a later sacrifice of the returned card, gaining life, a shuffle, a choice the card's alternative cost makes) are not such words. For an outlet, every sentence after the cost about activating the ability or about the card's abilities (any form of \"activate\": \"Activate ...\", \"activated\", \"Activating\"; \"this ability\"; an ability that \"costs {1} more\" or less) that is not a timing named under activation_condition or \"Any player may activate this ability\" / \"Only you may activate this ability\" makes activation_condition unknown. No card in this file uses unknown."
+  },
+  "bartolome_loops": [
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Angelic Renewal",
+        "Dimir House Guard"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Changing Loyalty",
+        "Dimir House Guard"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Fiend Hunter"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Fungal Fortitude"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Gift of Immortality"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Kaya's Ghostform"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Minion's Return"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Necrogen Communion"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angel of Indemnity",
+        "Dimir House Guard",
+        "Werefox Bodyguard"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angelic Renewal",
+        "Dimir House Guard",
+        "Shepherd of the Cosmos"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Angelic Renewal",
+        "Dimir House Guard",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Boonweaver Giant",
+        "Changing Loyalty",
+        "Dimir House Guard"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Boonweaver Giant",
+        "Dimir House Guard",
+        "Fungal Fortitude"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Boonweaver Giant",
+        "Dimir House Guard",
+        "Gift of Immortality"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Boonweaver Giant",
+        "Dimir House Guard",
+        "Kaya's Ghostform"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Boonweaver Giant",
+        "Dimir House Guard",
+        "Minion's Return"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Boonweaver Giant",
+        "Dimir House Guard",
+        "Necrogen Communion"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Brotherhood Outcast",
+        "Changing Loyalty",
+        "Dimir House Guard"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Brotherhood Outcast",
+        "Dimir House Guard",
+        "Fungal Fortitude"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Brotherhood Outcast",
+        "Dimir House Guard",
+        "Gift of Immortality"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Brotherhood Outcast",
+        "Dimir House Guard",
+        "Kaya's Ghostform"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Brotherhood Outcast",
+        "Dimir House Guard",
+        "Minion's Return"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Brotherhood Outcast",
+        "Dimir House Guard",
+        "Necrogen Communion"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Changing Loyalty",
+        "Danitha, Benalia's Hope",
+        "Dimir House Guard"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Changing Loyalty",
+        "Dimir House Guard",
+        "Shepherd of the Cosmos"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Changing Loyalty",
+        "Dimir House Guard",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Danitha, Benalia's Hope",
+        "Dimir House Guard",
+        "Fungal Fortitude"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Danitha, Benalia's Hope",
+        "Dimir House Guard",
+        "Gift of Immortality"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Danitha, Benalia's Hope",
+        "Dimir House Guard",
+        "Kaya's Ghostform"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Danitha, Benalia's Hope",
+        "Dimir House Guard",
+        "Minion's Return"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Danitha, Benalia's Hope",
+        "Dimir House Guard",
+        "Necrogen Communion"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Fiend Hunter",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Fungal Fortitude",
+        "Shepherd of the Cosmos"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Fungal Fortitude",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Gift of Immortality",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Kaya's Ghostform",
+        "Shepherd of the Cosmos"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Kaya's Ghostform",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Minion's Return",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Necrogen Communion",
+        "Shepherd of the Cosmos"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Necrogen Communion",
+        "Sun Titan"
+      ],
+      "real_loop": true
+    },
+    {
+      "cards": [
+        "Dimir House Guard",
+        "Sun Titan",
+        "Werefox Bodyguard"
+      ],
+      "real_loop": true
+    }
+  ],
+  "cards": {
+    "06c39c1c-0e34-4ef0-bd06-23245cb9cc59": {
+      "name": "Sister Hospitaller",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "return target creature card from your graveyard to the battlefield. You gain life equal to its mana value."
+      }
+    },
+    "0dcd13ab-37f9-4d66-8227-1e72d920f297": {
+      "name": "Balduvian Atrocity",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "kicked",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "When this creature enters, if it was kicked, return target creature card with mana value 3 or less from your graveyard to the battlefield."
+      }
+    },
+    "0dcefc00-9425-43e3-bd47-1e34fff8b0e2": {
+      "name": "Nantuko Husk",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +2/+2 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "0f35cf85-6783-4d69-b5e6-a81f7c1f21e7": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "opponent_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield."
+      },
+      "name": "Turncoat Kunoichi",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "11656b2a-b459-4b1c-b505-8547c3507856": {
+      "name": "Devouring Swarm",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +1/+1 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "12db6263-75c2-442f-a1a5-7af7915f8f9f": {
+      "name": "Umbral Collar Zealot",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature or artifact: Surveil 1.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "1729c6f2-2452-4fbc-a1bc-3e625f2ad8e1": {
+      "name": "Sun-Blessed Healer",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "kicked",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "nonland_permanent"
+        ],
+        "text": "When this creature enters, if it was kicked, return target nonland permanent card with mana value 2 or less from your graveyard to the battlefield."
+      }
+    },
+    "1869a326-8b48-4331-b969-5ce83cf4ff8a": {
+      "name": "Fallen Angel",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +2/+1 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "1a185f90-69eb-496b-8e38-8dcf241a84a4": {
+      "name": "Scarland Thrinax",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Put a +1/+1 counter on this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "1f82e4b9-e67f-4f34-ac4c-57b0b300ee42": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "own_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield."
+      },
+      "name": "Mardu Siegebreaker",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "1ff93e62-6ae0-4438-a88e-ae6fd7d91e41": {
+      "name": "Butcher of the Horde",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: This creature gains your choice of vigilance, lifelink, or haste until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "20d0df30-013c-47c0-b70b-d628d427d30b": {
+      "name": "Jerren, Corrupted Bishop // Ormendahl, the Corrupter",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "back_transformed",
+        "line": "Sacrifice another creature: Draw a card.",
+        "needs_untapped": false,
+        "text": "Ormendahl, the Corrupter (back face): \"Sacrifice another creature: Draw a card.\" Front face: \"you may pay {4}{B}{B}. If you do, transform Jerren.\"",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "22c643b1-62dd-477c-8944-97b3becdfdbe": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "own_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile another target creature you control until this creature leaves the battlefield."
+      },
+      "name": "Phantom Steed",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "2317a33f-665e-4cbc-bb5c-16b912ac2eef": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "other",
+        "exile_subject": "any_creature",
+        "return_on": "leaves",
+        "text": "{2}{W}, {T}, Exert this creature: Exile another target creature until this creature leaves the battlefield."
+      },
+      "name": "Angel of Condemnation",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "2493fe65-2ecb-418f-8e4e-797f83475c73": {
+      "name": "Life Chisel",
+      "outlet": {
+        "activation_condition": "timing",
+        "face": "front",
+        "line": "Sacrifice a creature: You gain life equal to the sacrificed creature's toughness. Activate only during your upkeep.",
+        "needs_untapped": false,
+        "text": "Activate only during your upkeep.",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "29cb8f47-7bb5-4881-98ef-59fc858cf9d7": {
+      "name": "Jinxed Ring",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Target opponent gains control of this artifact.",
+        "needs_untapped": false,
+        "text": "Target opponent gains control of this artifact.",
+        "transfers_control": true
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "29f4c69a-ca59-4e9f-a808-87ba85b34f2f": {
+      "name": "Dark Privilege",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Regenerate enchanted creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "2a8c9ef7-8171-4f6f-bf39-4a08d127e729": {
+      "name": "Defiant Salvager",
+      "outlet": {
+        "activation_condition": "timing",
+        "face": "front",
+        "line": "Sacrifice an artifact or creature: Put a +1/+1 counter on this creature. Activate only as a sorcery.",
+        "needs_untapped": false,
+        "text": "Activate only as a sorcery.",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "2bfec482-be0d-4768-84e7-1c2c74ea1373": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "any_creature",
+        "return_on": "leaves",
+        "text": "When this enchantment enters, exile target creature. When this enchantment leaves the battlefield, return the exiled card"
+      },
+      "name": "Journey to Nowhere",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "2c11c72f-5b04-47d8-bdf8-8d9d197ebc1b": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under its owner's control. Return this card to the battlefield attached to that creature at the beginning of the next end step."
+      },
+      "name": "Gift of Immortality",
+      "population": [
+        "death_return"
+      ]
+    },
+    "2c5aa155-646c-47f6-ba5c-6e1b41fd4bb2": {
+      "name": "Shepherd of the Cosmos",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "permanent"
+        ],
+        "text": "return target permanent card with mana value 2 or less from your graveyard to the battlefield."
+      }
+    },
+    "2ec8c540-73bf-4412-a53a-499e9b9fd213": {
+      "name": "Dross Hopper",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gains flying until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "2ff5a5ed-d6db-4dfa-b1fd-38ad872ad30a": {
+      "name": "Hammerhead, Maggia Boss",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature or artifact: Put a +1/+1 counter on Hammerhead.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "33bea2f0-c5aa-44b5-8714-5f50f7f2bb05": {
+      "name": "Blood Bairn",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: This creature gets +2/+2 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "34e56412-4649-481d-be51-357b331d0b75": {
+      "name": "Fanatical Devotion",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Regenerate target creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "35c027cd-f754-4e41-9242-8a9d0481171c": {
+      "name": "Dimir House Guard",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Regenerate this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "393586d3-1f1a-4f3a-96b8-ed1a8fdf00c6": {
+      "name": "Vampire Warlord",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Regenerate this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "3adbd963-e85d-4569-963a-4472594f06f9": {
+      "name": "Woe Strider",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Scry 1.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "3f0dc347-adac-428b-8f04-858799e91243": {
+      "name": "Bogardan Dragonheart",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Until end of turn, this creature becomes a Dragon with base power and toughness 4/4, flying, and haste.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "40616029-e1a8-4e7c-bc7b-e381779c57cc": {
+      "name": "Gowron, Eager for Battle",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Gowron gains trample until end of turn. If you sacrificed a Klingon this way, you draw a card and lose 1 life.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "406b4b1d-756b-4062-897d-3693832086a0": {
+      "name": "Greater Gargadon",
+      "outlet": {
+        "activation_condition": "condition",
+        "face": "front",
+        "line": "Sacrifice an artifact, creature, or land: Remove a time counter from this card. Activate only if this card is suspended.",
+        "needs_untapped": false,
+        "text": "Activate only if this card is suspended.",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "4164034a-5e59-4e40-a150-2c1000b0bd0d": {
+      "name": "Extraction Specialist",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "return target creature card with mana value 2 or less from your graveyard to the battlefield."
+      }
+    },
+    "43b5dbe9-41f7-4082-944b-ea9d6292c6fd": {
+      "name": "Danitha, Benalia's Hope",
+      "population": [
+        "aura_fetch"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard",
+          "hand"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "aura",
+          "equipment"
+        ],
+        "text": "you may put an Aura or Equipment card from your hand or graveyard onto the battlefield attached to Danitha."
+      }
+    },
+    "4573f044-7011-412e-81bd-ae8d0c21283b": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "other",
+        "exile_subject": "any_creature",
+        "return_on": "other",
+        "text": "{2}, Sacrifice this artifact: Exile target creature. Return the exiled card to the battlefield under its owner's control at the beginning of the next end step."
+      },
+      "name": "Voyager Staff",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "4b8183e6-4ff2-4254-9ee0-0ebbf8cef4a3": {
+      "name": "Fallen Ideal",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Enchanted creature has flying and \"Sacrifice a creature: This creature gets +2/+1 until end of turn.\"",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "4d18bcba-a346-445e-a182-6cc30b7e066d": {
+      "name": "Ashnod's Altar",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Add {C}{C}.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "4f57a320-b6b5-49de-af0a-f2e2649758a7": {
+      "name": "Angel of Indemnity",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "permanent"
+        ],
+        "text": "When this creature enters, return target permanent card with mana value 4 or less from your graveyard to the battlefield."
+      }
+    },
+    "50ffa9f0-fb3b-4de4-b463-6d7ee8b5e93a": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control."
+      },
+      "name": "False Demise",
+      "population": [
+        "death_return"
+      ]
+    },
+    "5237a105-60c4-4597-b24e-84c12ce7b01f": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "any_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile another target creature. When this creature leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+      },
+      "name": "Faceless Butcher",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "55b8c81b-f26b-4ae1-94ba-30b19e6a944e": {
+      "name": "Evereth, Viceroy of Plunder",
+      "outlet": {
+        "activation_condition": "timing",
+        "face": "front",
+        "line": "Sacrifice another creature or artifact: Put a +1/+1 counter on Evereth. If the sacrificed permanent was a Treasure, Evereth gains lifelink until end of turn. Activate only as a sorcery.",
+        "needs_untapped": false,
+        "text": "Activate only as a sorcery.",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "5b356a01-900c-4fe5-93bd-45629528c484": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "other",
+        "exile_subject": "any_creature",
+        "return_on": "leaves",
+        "text": "When this creature transforms into Lunarch Inquisitors, you may exile another target creature until this creature leaves the battlefield."
+      },
+      "name": "Avacynian Missionaries // Lunarch Inquisitors",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "5cb2e859-7737-4b25-a6be-b72e7b5bfada": {
+      "name": "Corpse Blockade",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: This creature gains deathtouch until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "682a6d77-e8cd-4bf2-b777-7793101e0fd3": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control."
+      },
+      "name": "Shade's Form",
+      "population": [
+        "death_return"
+      ]
+    },
+    "6bf5dcf1-5c93-42f4-adaf-a6f2e5807596": {
+      "name": "Black Carriage",
+      "outlet": {
+        "activation_condition": "timing",
+        "face": "front",
+        "line": "Sacrifice a creature: Untap this creature. Activate only during your upkeep.",
+        "needs_untapped": false,
+        "text": "Activate only during your upkeep.",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "6cbe76c6-2b64-4389-b5f9-0b221cd92312": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control."
+      },
+      "name": "Minion's Return",
+      "population": [
+        "death_return"
+      ]
+    },
+    "6fa07b6c-f01a-4416-b0fc-986b0fc4e412": {
+      "name": "Renegade Rallier",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "revolt",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "permanent"
+        ],
+        "text": "Revolt — When this creature enters, if a permanent left the battlefield under your control this turn, return target permanent card with mana value 2 or less"
+      }
+    },
+    "71ac4d8c-5b58-4ea8-996b-f0289717c4bb": {
+      "name": "Shilgengar, Sire of Famine",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Create a Blood token. If you sacrificed an Angel this way, create a number of Blood tokens equal to its toughness instead.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "72d1c789-e79f-4f15-80d0-981d4120b085": {
+      "name": "Martyr's Cause",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: The next time a source of your choice would deal damage to any target this turn, prevent that damage.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "747a1b36-eb4f-44e6-9e5a-bb1a0259a471": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": true,
+        "text": "When enchanted creature dies, return that card to the battlefield tapped under its owner's control."
+      },
+      "name": "Ferocity of the Hunt",
+      "population": [
+        "death_return"
+      ]
+    },
+    "748c2723-dc59-4aa7-9667-d4679448c8b6": {
+      "name": "Phyrexian Ghoul",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +2/+2 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "77849657-c872-4d54-9149-a08bbe90f787": {
+      "name": "Betrothed of Fire",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice an untapped creature: Enchanted creature gets +2/+0 until end of turn.",
+        "needs_untapped": true,
+        "text": "Sacrifice an untapped creature",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "79d0cdc1-2e27-48c5-8840-430490068f68": {
+      "name": "Brotherhood Outcast",
+      "population": [
+        "aura_fetch",
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "aura",
+          "equipment"
+        ],
+        "text": "Return target Aura or Equipment card with mana value 3 or less from your graveyard to the battlefield."
+      }
+    },
+    "79eed0c6-1853-4032-9d12-aebf5e15e78c": {
+      "name": "Boonweaver Giant",
+      "population": [
+        "aura_fetch"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard",
+          "hand"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "aura"
+        ],
+        "text": "you may search your graveyard, hand, and/or library for an Aura card and put it onto the battlefield attached to this creature."
+      }
+    },
+    "7d6ccd0b-df16-40b2-930b-bcde0b6ef73f": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "battlefield"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return it to the battlefield under your control, then return this card to the battlefield transformed under your control."
+      },
+      "name": "Journey to Eternity // Atzal, Cave of Eternity",
+      "population": [
+        "death_return"
+      ]
+    },
+    "83d2ff7f-4d6e-4cc0-b8a9-3c5b3236eea0": {
+      "name": "Nim Shambler",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Regenerate this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "868882d2-ed4e-4171-a17c-478a341080fb": {
+      "name": "Prossh, Skyraider of Kher",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Prossh gets +1/+0 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "89b1eab9-4d24-4367-99f7-263349f69c3a": {
+      "name": "Jinxed Idol",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Target opponent gains control of this artifact.",
+        "needs_untapped": false,
+        "text": "Target opponent gains control of this artifact.",
+        "transfers_control": true
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "8c31fec9-e4b3-4761-990e-7be38eb05604": {
+      "name": "Karmic Guide",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "When this creature enters, return target creature card from your graveyard to the battlefield."
+      }
+    },
+    "8d02b297-97c4-4379-9862-0a462400f66f": {
+      "name": "Phyrexian Altar",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Add one mana of any color.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "8f2ab0a8-9d60-493b-a284-9ed7fa07e5ea": {
+      "name": "Devouring Strossus",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Regenerate this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "90c62b27-027a-44a3-8d21-3c62701b18a8": {
+      "name": "Redemption Choir",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "coven",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "permanent"
+        ],
+        "text": "Coven — Whenever this creature enters or attacks, if you control three or more creatures with different powers, return target permanent card with mana value 3 or less"
+      }
+    },
+    "937de7f3-7f7f-4fd4-8531-0b90a11815c8": {
+      "name": "Sadistic Hypnotist",
+      "outlet": {
+        "activation_condition": "timing",
+        "face": "front",
+        "line": "Sacrifice a creature: Target player discards two cards. Activate only as a sorcery.",
+        "needs_untapped": false,
+        "text": "Activate only as a sorcery.",
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "9603e553-f72d-40bf-94ab-596afb7d6db3": {
+      "name": "Cartel Aristocrat",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: This creature gains protection from the color of your choice until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "9ace6510-7876-48e4-9cae-1c24f2229e03": {
+      "name": "Timely Hordemate",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "raid",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "Raid — When this creature enters, if you attacked this turn, return target creature card with mana value 2 or less"
+      }
+    },
+    "a0c4eb78-bee0-42c6-ab1e-64bacde87960": {
+      "name": "Phantom Train",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another artifact or creature: Put a +1/+1 counter on this Vehicle. It becomes a Spirit artifact creature in addition to its other types until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "a13cbac0-4c76-4970-b61e-5f4e020ee95c": {
+      "name": "Phyrexian Delver",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "loss",
+        "returns": [
+          "creature"
+        ],
+        "text": "return target creature card from your graveyard to the battlefield. You lose life equal to that card's mana value."
+      }
+    },
+    "a1cc5e37-b09a-4b7f-afd5-77c1c35aa425": {
+      "name": "Carrion Feeder",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Put a +1/+1 counter on this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "a2aa2c8f-7058-4020-9881-663b104ea051": {
+      "name": "Grimgrin, Corpse-Born",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Untap Grimgrin and put a +1/+1 counter on it.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "aa76cc50-5be0-4844-b3a4-fb33fca3cdd3": {
+      "name": "Bloodthrone Vampire",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +2/+2 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "aff9e844-9e03-490b-b44f-10d385738cc6": {
+      "name": "Phyrexian Plaguelord",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Target creature gets -1/-1 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "b15c6203-6311-44eb-916d-a4c271960c74": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted permanent dies or is put into exile, return that card to the battlefield under your control."
+      },
+      "name": "Kaya's Ghostform",
+      "population": [
+        "death_return"
+      ]
+    },
+    "b1aae085-2dca-425c-911a-19a89a0a4993": {
+      "name": "Flesh-Eater Imp",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +1/+1 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "b2e950fb-cb7e-40a0-a311-5bbdd0477b29": {
+      "name": "Sun Titan",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "permanent"
+        ],
+        "text": "Whenever this creature enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield."
+      }
+    },
+    "b308fa9a-3f69-4e59-9d4b-8007d9a2b1f1": {
+      "name": "Kami of Industry",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "artifact"
+        ],
+        "text": "return target artifact card with mana value 3 or less from your graveyard to the battlefield."
+      }
+    },
+    "b6b83b88-0660-4227-895e-78ac43d01b66": {
+      "name": "Varolz, the Scar-Striped",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Regenerate Varolz.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "ba3bfe0c-2bd6-469c-802c-440b7caf7fb5": {
+      "name": "Vish Kal, Blood Arbiter",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Put X +1/+1 counters on Vish Kal, where X is the sacrificed creature's power.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "be291913-dd50-4443-ad06-7cfd04a643eb": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "other",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile another target creature with shadow. When this creature leaves the battlefield, return the exiled card"
+      },
+      "name": "Faceless Devourer",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "c1111228-ef88-4b64-91e0-66ee32a1f5e4": {
+      "name": "Nullpriest of Oblivion",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "kicked",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "When this creature enters, if it was kicked, return target creature card from your graveyard to the battlefield."
+      }
+    },
+    "c14739b0-5c19-4873-b027-314225a10f7b": {
+      "name": "Vampire Aristocrat",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gets +2/+2 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "c2223cdf-419d-4153-9551-705557461664": {
+      "name": "Cateran Overlord",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Regenerate this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "c5c2d209-e3ef-4b0d-85f5-e7402dcf09eb": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "any_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile another target creature or artifact until this creature leaves the battlefield."
+      },
+      "name": "Hostage Taker",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "c886fa01-bcee-4c73-9c46-2328711fc4f0": {
+      "name": "Thermopod",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Add {R}.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "cb9d557a-fc06-428c-8be6-7d28add33028": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "any_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, you may exile another target creature. When this creature leaves the battlefield, return the exiled card"
+      },
+      "name": "Fiend Hunter",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "cd2a87c4-d1c3-4a9e-b2df-e6fe251421c4": {
+      "name": "Falkenrath Aristocrat",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gains indestructible until end of turn. If the sacrificed creature was a Human, put a +1/+1 counter on this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "cdfa9de4-7d7d-4638-8ac4-793ece6372dd": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return it to the battlefield under your control."
+      },
+      "name": "Changing Loyalty",
+      "population": [
+        "death_return"
+      ]
+    },
+    "cf73d2e7-584f-41d0-8fc7-50d886dcf9fe": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": true,
+        "text": "When enchanted creature dies, return it to the battlefield tapped under its owner's control."
+      },
+      "name": "Fungal Fortitude",
+      "population": [
+        "death_return"
+      ]
+    },
+    "d0e1904e-1a37-41f6-8582-b9ea794bb886": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under its owner's control."
+      },
+      "name": "Abduction",
+      "population": [
+        "death_return"
+      ]
+    },
+    "d37c4e77-5023-4d13-9cfe-a43f513364bf": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "enters",
+        "exile_subject": "own_creature",
+        "return_on": "leaves",
+        "text": "When this creature enters, sacrifice it unless you exile a creature you control other than this creature. When this creature leaves the battlefield, return the exiled card"
+      },
+      "name": "Wormfang Drake",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "d5ee2ced-29f4-430f-962e-2f930b92624c": {
+      "exile_until_leaves": {
+        "exile_excludes": [
+          "Fox"
+        ],
+        "exile_on": "enters",
+        "exile_subject": "restricted",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile up to one other target non-Fox creature until this creature leaves the battlefield."
+      },
+      "name": "Werefox Bodyguard",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "d601a28d-a02f-45eb-9dab-a3cf50a87ca4": {
+      "exile_until_leaves": {
+        "exile_excludes": [],
+        "exile_on": "other",
+        "exile_subject": "other",
+        "return_on": "leaves",
+        "text": "Whenever this creature becomes blocked by a creature, exile that creature until this creature leaves the battlefield."
+      },
+      "name": "Grasping Giant",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "d64e9152-ef24-4394-aeb0-9c3befc56549": {
+      "name": "Altar of Dementia",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Target player mills cards equal to the sacrificed creature's power.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "d719b761-a35d-4cec-b3fe-f0fc64278677": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard",
+          "hand"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control. When this Aura is put into a graveyard from the battlefield, return it to its owner's hand."
+      },
+      "name": "Fool's Demise",
+      "population": [
+        "death_return"
+      ]
+    },
+    "d95cd013-6f32-4a8b-9c46-a28695eea4f1": {
+      "name": "Elder Arthur Maxson",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Blind Betrayal — Sacrifice another creature: Elder Arthur Maxson gains indestructible until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "da1dd850-9118-42b9-8846-e6bd5042775c": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control."
+      },
+      "name": "Unhallowed Pact",
+      "population": [
+        "death_return"
+      ]
+    },
+    "da9ec010-8b42-4927-b602-4e96bced4e99": {
+      "exile_until_leaves": {
+        "exile_excludes": [
+          "Assassin"
+        ],
+        "exile_on": "enters",
+        "exile_subject": "restricted",
+        "return_on": "leaves",
+        "text": "When this creature enters, exile up to one target non-Assassin creature until this creature leaves the battlefield."
+      },
+      "name": "All-Fates Stalker",
+      "population": [
+        "exile_until_leaves"
+      ]
+    },
+    "dc0593c2-ccb4-4648-a592-c5bcd121dc72": {
+      "name": "Greater Good",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "dc5dd7f7-375e-4d51-85cb-1abf16ca3854": {
+      "name": "Emptiness",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "mana_spent",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "creature"
+        ],
+        "text": "When this creature enters, if {W}{W} was spent to cast it, return target creature card with mana value 3 or less from your graveyard to the battlefield."
+      }
+    },
+    "ddb2fb87-235a-4365-aa25-40c197425e43": {
+      "name": "Bloodflow Connoisseur",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Put a +1/+1 counter on this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "df8fe368-00eb-42fa-89d6-794fc61f8f8c": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control with a +1/+1 counter on it."
+      },
+      "name": "Unholy Indenture",
+      "population": [
+        "death_return"
+      ]
+    },
+    "ea7b0704-7715-4f8a-b32f-d2d2f3b36054": {
+      "name": "Spawning Pit",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Put a charge counter on this artifact.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "eb6f936e-8dba-49da-84fc-de240b11b8e4": {
+      "name": "Hero of the Dunes",
+      "population": [
+        "etb_reanimate"
+      ],
+      "reanimator": {
+        "condition": "none",
+        "from_zones": [
+          "graveyard"
+        ],
+        "life_cost": "none",
+        "returns": [
+          "artifact",
+          "creature"
+        ],
+        "text": "return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield."
+      }
+    },
+    "ed8ec935-3359-42a1-8ac6-cac6f0e7f905": {
+      "name": "Maw of the Obzedat",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Creatures you control get +1/+1 until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "edad60c6-80de-4033-af1b-a703ac332983": {
+      "name": "Goblin Bombardment",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This enchantment deals 1 damage to any target.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "f47e4c56-0a0b-422d-bf3d-7a20ee289f15": {
+      "name": "Bartolomé del Presidio",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature or artifact: Put a +1/+1 counter on Bartolomé del Presidio.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "f578a5e0-77e2-4c35-90b2-6628ed9b218e": {
+      "name": "Falkenrath Torturer",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: This creature gains flying until end of turn. If the sacrificed creature was a Human, put a +1/+1 counter on this creature.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "f82a4e85-526d-4456-b700-7760043a31be": {
+      "name": "Viscera Seer",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice a creature: Scry 1.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "f86bcdde-8b1f-4efa-a01d-39e09dc826d0": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "Whenever a creature is put into your graveyard from the battlefield, you may sacrifice this enchantment. If you do, return that card to the battlefield."
+      },
+      "name": "Angelic Renewal",
+      "population": [
+        "death_return"
+      ]
+    },
+    "fcb6c6d4-ea8d-49cf-b6df-377084bdb757": {
+      "name": "Immersturm Predator",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: This creature gains indestructible until end of turn. Tap it.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "fdba89eb-1cf5-46e6-9d09-1adb9bc40fcd": {
+      "name": "Yahenni, Undying Partisan",
+      "outlet": {
+        "activation_condition": "none",
+        "face": "front",
+        "line": "Sacrifice another creature: Yahenni gains indestructible until end of turn.",
+        "needs_untapped": false,
+        "transfers_control": false
+      },
+      "population": [
+        "free_creature_sac"
+      ]
+    },
+    "ff58459a-0015-4012-86c0-580da4e02676": {
+      "death_return": {
+        "creature_returns_to": "battlefield",
+        "reachable_zones": [
+          "graveyard"
+        ],
+        "return_on": "dies",
+        "returns_tapped": false,
+        "text": "When enchanted creature dies, return that card to the battlefield under your control."
+      },
+      "name": "Necrogen Communion",
+      "population": [
+        "death_return"
+      ]
+    }
+  }
+}

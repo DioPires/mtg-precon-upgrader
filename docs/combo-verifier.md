@@ -69,7 +69,7 @@ verified; one it does not list is a computed loop, not verified.
 | **`blink_untap_mana`** | A `blink` piece + an `etb_trigger` piece whose ETB untaps more lands than `blink_cost` (strictly: break-even nets 0 mana) ⇒ infinite mana. | **Yes**, but only when both the blink cost and the untap count are priced (rare; usually abstains). |
 | **`blink_value`** | `blink` + `etb_trigger` value payoff. | **No** — the blink's activation cost cannot be reliably attributed from the KB (Deadeye Navigator grants its blink to a *paired* creature). Detects structure, abstains. |
 | **`sac_recursion`** | Aristocrats: `sac_outlet` + `sac_fodder` + death payoff. | **No** — the fodder's return cost and which activated ability is the outlet are not captured deterministically; pricing them fabricates numbers. Detects structure, abstains (a QE-2 diagnostic). |
-| **`graveyard_return`** (DEC-526) | Death-return reanimator loop: a free creature-sac outlet + a bounded ETB reanimator (`etb_reanimate`, or `aura_fetch`) + a compatible partner (`death_return` attachment, or `exile_until_leaves` creature) with `partner.mv ≤ reanimator bound`. Every return is a triggered ability (0 mana) and the free outlet (the outlet rule below) is arbitrarily repeatable ⇒ k=0 infinite death triggers; no finite zone is net-consumed. Worked example: **Sun Titan** (ETB return mv ≤ 3) + **Necrogen Communion** (aura, mv 2; returns Sun Titan on death, self-buries) + **Viscera Seer** (free "Sacrifice a creature:") ⇒ sac Sun Titan → Necrogen returns it → Sun Titan ETB re-fetches Necrogen → repeat. | **Yes** — the reanimation bound (feature magnitude), the partner mana value, the aura type, and the free-outlet cost (no `{…}` token) are all deterministic. A **coven-/condition-gated** reanimator (Redemption Choir) cannot be guaranteed under the goldfish model, so it ABSTAINS (guarded engine + null-shortfall deficit → routed to the kb-gap abstention path, never a false near-miss). |
+| **`graveyard_return`** (DEC-526) | Death-return reanimator loop: a free creature-sac outlet + a bounded ETB reanimator (`etb_reanimate`, or `aura_fetch`) + a compatible partner (`death_return` attachment, or `exile_until_leaves` creature) with `partner.mv ≤ reanimator bound`, where the loop qualifiers of all three fit (`gr_compatible`, `outlet_fits`; below). Every return is a triggered ability (0 mana) and the free outlet (the outlet rule below) is arbitrarily repeatable ⇒ k=0 infinite death triggers; no finite zone is net-consumed. Worked example: **Sun Titan** (ETB return a permanent card, mv ≤ 3, from the graveyard) + **Necrogen Communion** (aura, mv 2; returns Sun Titan on death, self-buries) + **Viscera Seer** (free "Sacrifice a creature:") ⇒ sac Sun Titan → Necrogen returns it → Sun Titan ETB re-fetches Necrogen from the graveyard → repeat. | **Yes** — the reanimation bound (feature magnitude), the partner mana value, the aura type, the free-outlet cost (no `{…}` token) and the loop qualifiers are all deterministic. A **coven**-gated reanimator (Redemption Choir) cannot be guaranteed under the goldfish model, so it ABSTAINS (guarded engine + null-shortfall deficit → routed to the kb-gap abstention path, never a false near-miss); any other condition (kicked, mana spent, raid) closes nothing. |
 
 ### The amplifier rule
 
@@ -108,8 +108,14 @@ v1.1 adds four deterministic provides features — `etb_reanimate` (MV-bounded E
 graveyard→battlefield reanimation; magnitude = the bound), `aura_fetch` (ETB aura
 fetch-and-attach), `death_return` (an attachment that returns the dead creature and
 self-buries), `exile_until_leaves` (a creature that exiles another creature until it
-leaves) — plus a `coven` guard. `template_graveyard_return` closes on these under four
-gates, each a pure function of the coarse KB fields, so a verified verdict stays sound:
+leaves) — plus a `coven` guard. Ontology 1.2.0 (Combo Lab step 2, 2026-12-11) adds the
+loop qualifiers: closed fields on those items and on each activated ability, read off
+the card's text by the extractor (`docs/combo-kb-schema.md` §3).
+`template_graveyard_return` closes on these under the gates below, each a pure function
+of the KB fields, so a verified verdict stays sound. One function decides each
+reanimator-partner pair, `gr_compatible(R, P)` (mirror `grCompatible`): `closes`,
+`guarded` or `no`; the pair pick, the enumerator and the template all call it. A
+qualifier read as `unknown`, or missing, makes the pair `no`:
 
 1. **Free, arbitrarily-repeatable kill** (`free_creature_sac`). The sac outlet's
    cost must contain **no `{…}` token at all** — that single test excludes a mana
@@ -128,22 +134,76 @@ gates, each a pure function of the coarse KB fields, so a verified verdict stays
      Soultrader).
 
    Every other form stays accepted ("another creature or artifact", "an artifact,
-   creature, or land"). Each test reads the activation's own cost string. Known
-   misses: Greater Gargadon, Jinxed Ring and Jinxed Idol still count as free outlets.
+   creature, or land"). Each test reads the activation's own cost string. This is
+   step 1's rule (`free_creature_sac` / `free_sac_records`), kept as a function of
+   its own: the fixture guard selects its cards with it. The loop reads
+   `is_loop_outlet` (`loop_outlet_records`), which adds the outlet qualifiers of the
+   same ability: an activation condition ("Activate only if …": Greater Gargadon)
+   refuses it, a timing restriction alone ("Activate only as a sorcery": Evereth,
+   Viceroy of Plunder) does not; an ability that gives the permanent to another
+   player (Jinxed Idol, Jinxed Ring) and one on a transformed back face (Jerren,
+   Corrupted Bishop's Ormendahl) are refused. An Aura (its front type line) is no
+   loop outlet at all (review round 1, 2026-12-11): it leaves with the creature it
+   is attached to, the one the loop sacrifices or exiles each cycle (Betrothed of
+   Fire, Dark Privilege, Fallen Ideal). Of the 61 cards step 1's rule accepts, 54
+   are loop outlets. Greater Gargadon and Jinxed Idol are excluded by a model
+   limit as well: each can be activated again while its first activation is on the
+   stack, which the model cannot express (Spellbook lists such a loop for the Idol,
+   448-4242-5003; neither closed a listed loop before).
+   **The outlet for a core** is the first loop outlet (oracle_id order), other than
+   the reanimator and the partner, that fits that core, not the first outlet in the
+   list (`outlet_fits`), in the template as in the enumerator. An outlet that
+   sacrifices only an untapped creature does not fit a death-return partner that
+   returns the creature tapped (Ferocity of the Hunt), so with Angel of Indemnity
+   and Ferocity a Goblin Bombardment listed after such an outlet is the one taken.
+   No loop outlet in the KB asks for an untapped creature today (the one such card,
+   Betrothed of Fire, is an Aura), so that choice is tested on a synthetic card. A
+   card with no front type line is no loop outlet either: nothing shows it is not
+   an Aura. A card that is not a loop outlet at all (Betrothed of Fire) does not
+   hide one that is (Goblin Bombardment).
 2. **Bound covers the partner.** `partner.mv ≤ reanimator bound` (Shepherd of the
-   Cosmos, bound 2, does *not* close with a mv-3 Gift of Immortality). Known limit:
-   the model does not read a reanimator's card-type restriction, so the bound alone
-   decides. Karmic Guide returns a creature card and cannot return Ferocity of the
-   Hunt, an Aura, yet the two close with a free outlet; such a loop reads "Computed
-   loop — not verified" until step 2.
+   Cosmos, bound 2, does *not* close with a mv-3 Gift of Immortality).
+   **The partner fits what the reanimator returns** (`returns`): one of the
+   partner's front-face card types or subtypes is listed, or the list has
+   `permanent`, or `nonland_permanent` and the partner is no land. Karmic Guide
+   returns a creature card, so it does not loop with Ferocity of the Hunt, an Aura
+   (before step 2 that loop read "Computed loop — not verified").
+   **The reanimator costs no life** (`life_cost` none): Phyrexian Delver ("You lose
+   life equal to that card's mana value") closes nothing (owner decision 7).
 3. **Aura-fetch is Aura-restricted.** A card carrying both `etb_reanimate` and
    `aura_fetch` (Brotherhood Outcast: "return target **Aura or Equipment** card …") can
    only re-fetch an Aura, so it is treated as aura-fetch — never generic — and never
    pairs with a plain-Enchantment death-return (Angelic Renewal) or an exile creature.
-4. **Conditional reanimation abstains.** A `coven`/board-state gate (Redemption Choir)
-   cannot be guaranteed under the goldfish model, so the template returns a *guarded
-   engine* with a null-shortfall deficit — routed to the kb-gap abstention path, never
-   a verified loop and never a false near-miss.
+4. **Conditional reanimation abstains or closes nothing.** A `coven` gate (Redemption
+   Choir) cannot be guaranteed under the goldfish model, so the pair is `guarded`: the
+   template returns a *guarded engine* with a null-shortfall deficit — routed to the
+   kb-gap abstention path, never a verified loop and never a false near-miss. Revolt
+   counts as met (the loop's own sacrifice meets it); a kicked, mana-spent, raid or
+   other condition makes the pair `no`.
+5. **The death-return partner returns the creature to the battlefield on its death,
+   from a zone the reanimator reaches.** `return_on` is `dies` (which includes "dies
+   or is put into exile"), `creature_returns_to` is `battlefield`, and the partner's
+   `reachable_zones` (every zone it can be in when the reanimator's enters trigger
+   resolves, whatever the trigger order) shares a zone with the reanimator's
+   `from_zones`. The zone used is the first of `from_zones` the partner can be in
+   (`gr_zone`), and the trace names it ("… from graveyard"). Journey to Eternity is
+   back on the battlefield, transformed, before the trigger resolves, so it closes
+   nothing. Fool's Demise returns to its owner's hand by its own trigger, but can still
+   be in the graveyard when Danitha's or Boonweaver's trigger resolves; both take from
+   the hand or the graveyard, so its listed loops close (the trace names the
+   graveyard, the first zone they list).
+6. **The entry-exile partner exiles the reanimator on entering and returns it on
+   leaving.** `exile_on` is `enters`, `return_on` is `leaves`, and `exile_subject` is
+   any creature, a creature you control, or a creature minus the subtypes in
+   `exile_excludes` that the reanimator does not have (Werefox Bodyguard: "non-Fox").
+   An opponent's creature (Turncoat Kunoichi) or another
+   requirement closes nothing. The reanimator must take from the graveyard, where the
+   sacrificed partner goes.
+
+Not modelled (owner decision 9): whether the reanimator can legally be targeted.
+Spellbook lists Faceless Butcher exiling Karmic Guide (protection from black) in
+variant 2034-3991-4681, and Hostage Taker and Mardu Siegebreaker with Karmic Guide
+still close as computed loops.
 
 `exile_until_leaves` requires the exiled object to be a **creature** (the loop exiles
 the reanimator, a creature), so a warder that only exiles artifacts/enchantments
@@ -151,8 +211,13 @@ the reanimator, a creature), so a warder that only exiles artifacts/enchantments
 Bartolomé del Presidio deck from video `1Yusxsud5BE` — lives in
 `web/src/lib/bartolomeVideo.test.ts` (41 distinct closing cores via the exact
 matchDecklist + verifyDeck paste-mode pipeline; of the 171 closing findings,
-Spellbook lists 130 and 41 are computed loops). Python unit coverage:
-`tests/test_combo_verifier.py::test_graveyard_return_*`.
+Spellbook lists 130 and 41 are computed loops, the same before and after step 2).
+Each of the 41 computed loops was labelled by hand from the three cards' texts
+(`tests/fixtures/loop_qualifiers.json` `bartolome_loops`): all 41 are real loops,
+and the test asserts that the computed loops shown are exactly those. Python unit
+coverage: `tests/test_combo_verifier.py::test_graveyard_return_*`, the worked pairs
+`test_gr_compatible_worked_pairs` (one or more per clause above) and the outlet
+tests after them.
 
 ## 3. Mana parsing (strictly pure-mana)
 
@@ -179,6 +244,15 @@ Guards are the exception: the free outlet's `once_per_turn` guard is read whatev
 its provenance (`MemberModel.raw_guards`). A guard only ever withholds a loop, so
 dropping an LLM-sourced guard with the gate would be the unsafe direction.
 
+The loop qualifiers (ontology 1.2.0) ride on deterministic items and activated
+records, so they pass the gate with them: the reanimator's and partners' qualifiers
+are read from the gated items (`MemberModel.reanimator_q`, `death_return_q`,
+`exile_q`), and an outlet's from the gated activated records. An LLM item carries
+none, so a pair that rests on one closes nothing.
+A loop resting on an LLM graveyard-return item therefore carries no qualifiers and
+is not reported as capped either: it does not close even with the gate off (0 such
+items today).
+
 ## 5. Corroboration vs. novel (DB-7 / DC-6)
 
 - **Corroboration.** A loop already in the curated corpus is reported at **Tier A**
@@ -196,9 +270,10 @@ dropping an LLM-sourced guard with the gate would be the unsafe direction.
   files a closing, minimal, unlisted, uncapped, novel-eligible loop as `novel`; no
   other code decides it. Setting `NOVEL_SAFE` to `CLOSE_SAFE` makes the builder
   tests fail.
-- **Reopening.** The gate was closed on 2026-12-10 (Combo Lab step 1). It reopens
-  only after step 2, the extractor pass, and a hand-labelled check showing no false
-  result.
+- **Reopening.** The gate was closed on 2026-12-10 (Combo Lab step 1). Step 2 (the
+  loop qualifiers, 2026-12-11) leaves it closed; whether it reopens for unlisted
+  loops is the owner's decision on the measured lists (owner decision 2 of the step
+  2 plan).
 
 ## 6. Prerequisites (PR-3) and deficit vectors (6.6 / DB-4)
 
@@ -236,7 +311,7 @@ minimal stock + piece count). Weights are **calibrated** by `qe1_regression.py
 --calibrate` (a deterministic grid maximising the RK-3 top-decile rate) with a
 hand-labelled engine set as a second source (RK-4 bias control), written to
 `data/combo-kb/verifier-ranking.json`. Re-run on any KB ontology-version change
-(QE-6). Ranking never alters tier (RK-6); no ranking scalar is shown (RK-5): Tier C
+(QE-6); the run for ontology 1.2.0 (2026-12-11) left the file unchanged. Ranking never alters tier (RK-6); no ranking scalar is shown (RK-5): Tier C
 ships a coarse band, Tier B only its order.
 
 ## 8. Measured recall (QE-1b) and its diagnostics (QE-2)
@@ -247,10 +322,23 @@ scripts/qe1_regression.py`). On Spellbook corpus 2026-12-09 it closes **1,226 of
 55,635** (`--sample 0`; 1 `untap_mana`, 1,225 `graveyard_return`); it was 1,230
 before the amplifier and outlet rules above. The four lost are the Basalt Monolith +
 Leyline of Abundance + animator variants (Leyline's trigger names "a creature"); the
-outlet rule changed no closing combo. On the default 2,000-combo sample (most
-popular first) it closes **5** (1 `untap_mana`, 4 `graveyard_return`). Across the
-KB, 61 cards count as free outlets (84 before the outlet rule) and 1 card is an
-amplifier candidate (Forsaken Monument). This is
+outlet rule changed no closing combo, and the loop qualifiers (step 2) changed
+none either: the same 1,226 variant ids, with the same templates, close in Python
+(`tests/test_combo_verifier.py::test_every_baseline_closing_variant_still_closes_and_none_is_gained`)
+and in the browser copy (`web/src/lib/comboVerify.test.ts`, "every Spellbook
+variant the Python verifier closes closes in the browser copy"), both against
+`tests/fixtures/combo_closing_variants.json`. On the default 2,000-combo sample
+(most popular first) it closes **5** (1 `untap_mana`, 4 `graveyard_return`). Across
+the KB, 61 cards pass step 1's free-outlet rule (84 before it), 54 of them are loop
+outlets once the outlet qualifiers and the Aura rule are read, and 1 card is an
+amplifier candidate (Forsaken Monument).
+
+Step 2 measured the graveyard-return cores (a reanimator and a partner that closed
+with a free outlet before step 2): of 298, Spellbook lists 72; 104 still close (the
+72 listed and 32 unlisted, which read "Computed loop — not verified") and 194 are
+refused by the pair rule, so nothing is shown for them. 15 Redemption Choir pairs
+stay guarded. Of the core-outlet combinations, none Spellbook lists is refused.
+This is
 **KB-extraction-bound, not verifier-bound**: the dominant miss classes are
 
 - `sac-recursion return cost not priceable` (Phase-1 extraction gap),
@@ -315,10 +403,24 @@ carry provenance so the TS mirror applies the provenance gate itself; the exact
 exactly as Python does, so a bystander never forms a fresh candidate group — it only
 ever joins a curated one.
 
+Since det-1.1.0 the index ships the loop qualifiers as `q` on the graveyard-return
+items and on the activated records step 1's free-outlet rule accepts, and one `ac`
+record per activated ability (84 indexed cards repeat a cost); the mirror reads each
+distinct cost once for pricing, as Python does. `web/src/data/tierBIndex.ts` declares
+the record and qualifier types and fetches the index with a key of the corpus,
+ontology and extractor versions.
+
 Paste mode has no EDHREC crowd prior (decision 4); ranking is display-order only and
 never shipped, so it does not affect the verdict. `web/src/lib/comboVerify.test.ts`
 pins **byte-parity** of the closure verdicts against every fleet deck's committed
 `tier-b-loops.json` output, plus targeted per-template unit tests over real KB cards.
+The fleet decks hold no graveyard-return loop, so the same file also checks the
+mirror against `web/src/lib/__fixtures__/tier-b-parity.json`: what Python finds for
+every paste of a reanimator, a partner and an outlet from the KB's graveyard-return
+population (532 pairs × 61 outlets), built by
+`scripts/build_tier_b_parity_fixture.py` and checked against a fresh Python run by
+`tests/test_combo_verifier.py::test_tier_b_parity_fixture_matches_verifier`. Re-emit
+it after any change to the KB, the index or `combo_verifier_lib`.
 No completion search reads Tier-B deficits: the page never says a card closes a
 loop. The "Add a Synergy" panel (`web/src/lib/nearMissComplete.ts`) offers only
 Tier C synergy matches: pool cards with a feature no card in this deck has, which

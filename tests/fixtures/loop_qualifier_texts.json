@@ -1,0 +1,817 @@
+{
+ "_about": "The oracle text of every card in loop_qualifiers.json, copied unchanged from priv_data/scryfall-oracle.json on 2026-12-11, so the extractor tests in tests/test_combo_kb.py can re-read the cards' text without the mirror (which CI does not have). cards maps oracle id to the card's name, type_line, mana_cost, cmc and oracle_text and, on a card with more than one face, card_faces (each face's name, type_line, mana_cost and oracle_text), as the mirror holds them: the fields build_combo_kb.build_entry reads, except oracle_id (the tests take it from the key) and color_identity (not copied: build_entry then writes [], and no qualifier or free-outlet rule reads it). A card added to loop_qualifiers.json needs its entry here, copied from the mirror; test_the_texts_fixture_holds_every_fixture_card fails until it has one.",
+ "cards": {
+  "06c39c1c-0e34-4ef0-bd06-23245cb9cc59": {
+   "name": "Sister Hospitaller",
+   "type_line": "Creature — Human Cleric",
+   "mana_cost": "{4}{W}{B}",
+   "cmc": 6.0,
+   "oracle_text": "Medicus Ministorum — When this creature enters, return target creature card from your graveyard to the battlefield. You gain life equal to its mana value."
+  },
+  "0dcd13ab-37f9-4d66-8227-1e72d920f297": {
+   "name": "Balduvian Atrocity",
+   "type_line": "Creature — Phyrexian Berserker",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nMenace\nWhen this creature enters, if it was kicked, return target creature card with mana value 3 or less from your graveyard to the battlefield. It gains haste. Sacrifice it at the beginning of the next end step."
+  },
+  "0dcefc00-9425-43e3-bd47-1e34fff8b0e2": {
+   "name": "Nantuko Husk",
+   "type_line": "Creature — Zombie Insect",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: This creature gets +2/+2 until end of turn."
+  },
+  "0f35cf85-6783-4d69-b5e6-a81f7c1f21e7": {
+   "name": "Turncoat Kunoichi",
+   "type_line": "Creature — Mutant Ninja Fox",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. It enters tapped and attacking.)\nWhen this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature."
+  },
+  "11656b2a-b459-4b1c-b505-8547c3507856": {
+   "name": "Devouring Swarm",
+   "type_line": "Creature — Insect",
+   "mana_cost": "{1}{B}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Flying\nSacrifice a creature: This creature gets +1/+1 until end of turn."
+  },
+  "12db6263-75c2-442f-a1a5-7af7915f8f9f": {
+   "name": "Umbral Collar Zealot",
+   "type_line": "Creature — Human Cleric",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice another creature or artifact: Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  "1729c6f2-2452-4fbc-a1bc-3e625f2ad8e1": {
+   "name": "Sun-Blessed Healer",
+   "type_line": "Creature — Human Cleric",
+   "mana_cost": "{1}{W}",
+   "cmc": 2.0,
+   "oracle_text": "Kicker {1}{W} (You may pay an additional {1}{W} as you cast this spell.)\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhen this creature enters, if it was kicked, return target nonland permanent card with mana value 2 or less from your graveyard to the battlefield."
+  },
+  "1869a326-8b48-4331-b969-5ce83cf4ff8a": {
+   "name": "Fallen Angel",
+   "type_line": "Creature — Angel",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Flying\nSacrifice a creature: This creature gets +2/+1 until end of turn."
+  },
+  "1a185f90-69eb-496b-8e38-8dcf241a84a4": {
+   "name": "Scarland Thrinax",
+   "type_line": "Creature — Lizard",
+   "mana_cost": "{B}{R}{G}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: Put a +1/+1 counter on this creature."
+  },
+  "1f82e4b9-e67f-4f34-ac4c-57b0b300ee42": {
+   "name": "Mardu Siegebreaker",
+   "type_line": "Creature — Human Warrior",
+   "mana_cost": "{1}{R}{W}{B}",
+   "cmc": 4.0,
+   "oracle_text": "Deathtouch, haste\nWhen this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.\nWhenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent. At the beginning of your next end step, sacrifice those tokens."
+  },
+  "1ff93e62-6ae0-4438-a88e-ae6fd7d91e41": {
+   "name": "Butcher of the Horde",
+   "type_line": "Creature — Demon",
+   "mana_cost": "{1}{R}{W}{B}",
+   "cmc": 4.0,
+   "oracle_text": "Flying\nSacrifice another creature: This creature gains your choice of vigilance, lifelink, or haste until end of turn."
+  },
+  "20d0df30-013c-47c0-b70b-d628d427d30b": {
+   "name": "Jerren, Corrupted Bishop // Ormendahl, the Corrupter",
+   "type_line": "Legendary Creature — Human Cleric // Legendary Creature — Demon",
+   "mana_cost": null,
+   "cmc": 3.0,
+   "oracle_text": null,
+   "card_faces": [
+    {
+     "name": "Jerren, Corrupted Bishop",
+     "type_line": "Legendary Creature — Human Cleric",
+     "mana_cost": "{2}{B}",
+     "oracle_text": "Whenever Jerren enters or another nontoken Human you control dies, you lose 1 life and create a 1/1 white Human creature token.\n{2}: Target Human you control gains lifelink until end of turn.\nAt the beginning of your end step, if you have exactly 13 life, you may pay {4}{B}{B}. If you do, transform Jerren."
+    },
+    {
+     "name": "Ormendahl, the Corrupter",
+     "type_line": "Legendary Creature — Demon",
+     "mana_cost": "",
+     "oracle_text": "Flying, trample, lifelink\nSacrifice another creature: Draw a card."
+    }
+   ]
+  },
+  "22c643b1-62dd-477c-8944-97b3becdfdbe": {
+   "name": "Phantom Steed",
+   "type_line": "Creature — Horse Illusion",
+   "mana_cost": "{3}{U}",
+   "cmc": 4.0,
+   "oracle_text": "Flash\nWhen this creature enters, exile another target creature you control until this creature leaves the battlefield.\nWhenever this creature attacks, create a tapped and attacking token that's a copy of the exiled card, except it's an Illusion in addition to its other types. Sacrifice that token at end of combat."
+  },
+  "2317a33f-665e-4cbc-bb5c-16b912ac2eef": {
+   "name": "Angel of Condemnation",
+   "type_line": "Creature — Angel",
+   "mana_cost": "{2}{W}{W}",
+   "cmc": 4.0,
+   "oracle_text": "Flying, vigilance\n{2}{W}, {T}: Exile another target creature. Return that card to the battlefield under its owner's control at the beginning of the next end step.\n{2}{W}, {T}, Exert this creature: Exile another target creature until this creature leaves the battlefield. (An exerted creature won't untap during your next untap step.)"
+  },
+  "2493fe65-2ecb-418f-8e4e-797f83475c73": {
+   "name": "Life Chisel",
+   "type_line": "Artifact",
+   "mana_cost": "{4}",
+   "cmc": 4.0,
+   "oracle_text": "Sacrifice a creature: You gain life equal to the sacrificed creature's toughness. Activate only during your upkeep."
+  },
+  "29cb8f47-7bb5-4881-98ef-59fc858cf9d7": {
+   "name": "Jinxed Ring",
+   "type_line": "Artifact",
+   "mana_cost": "{2}",
+   "cmc": 2.0,
+   "oracle_text": "Whenever a nontoken permanent is put into your graveyard from the battlefield, this artifact deals 1 damage to you.\nSacrifice a creature: Target opponent gains control of this artifact. (This effect lasts indefinitely.)"
+  },
+  "29f4c69a-ca59-4e9f-a808-87ba85b34f2f": {
+   "name": "Dark Privilege",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Enchant creature\nEnchanted creature gets +1/+1.\nSacrifice a creature: Regenerate enchanted creature."
+  },
+  "2a8c9ef7-8171-4f6f-bf39-4a08d127e729": {
+   "name": "Defiant Salvager",
+   "type_line": "Creature — Aetherborn Artificer",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice an artifact or creature: Put a +1/+1 counter on this creature. Activate only as a sorcery."
+  },
+  "2bfec482-be0d-4768-84e7-1c2c74ea1373": {
+   "name": "Journey to Nowhere",
+   "type_line": "Enchantment",
+   "mana_cost": "{1}{W}",
+   "cmc": 2.0,
+   "oracle_text": "When this enchantment enters, exile target creature.\nWhen this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+  },
+  "2c11c72f-5b04-47d8-bdf8-8d9d197ebc1b": {
+   "name": "Gift of Immortality",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Enchant creature\nWhen enchanted creature dies, return that card to the battlefield under its owner's control. Return this card to the battlefield attached to that creature at the beginning of the next end step."
+  },
+  "2c5aa155-646c-47f6-ba5c-6e1b41fd4bb2": {
+   "name": "Shepherd of the Cosmos",
+   "type_line": "Creature — Angel Warrior",
+   "mana_cost": "{4}{W}{W}",
+   "cmc": 6.0,
+   "oracle_text": "Flying\nWhen this creature enters, return target permanent card with mana value 2 or less from your graveyard to the battlefield.\nForetell {3}{W} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)"
+  },
+  "2ec8c540-73bf-4412-a53a-499e9b9fd213": {
+   "name": "Dross Hopper",
+   "type_line": "Creature — Phyrexian Insect Horror",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice a creature: This creature gains flying until end of turn."
+  },
+  "2ff5a5ed-d6db-4dfa-b1fd-38ad872ad30a": {
+   "name": "Hammerhead, Maggia Boss",
+   "type_line": "Legendary Creature — Human Rogue Villain",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice another creature or artifact: Put a +1/+1 counter on Hammerhead."
+  },
+  "33bea2f0-c5aa-44b5-8714-5f50f7f2bb05": {
+   "name": "Blood Bairn",
+   "type_line": "Creature — Vampire",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice another creature: This creature gets +2/+2 until end of turn."
+  },
+  "34e56412-4649-481d-be51-357b331d0b75": {
+   "name": "Fanatical Devotion",
+   "type_line": "Enchantment",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: Regenerate target creature."
+  },
+  "35c027cd-f754-4e41-9242-8a9d0481171c": {
+   "name": "Dimir House Guard",
+   "type_line": "Creature — Skeleton",
+   "mana_cost": "{3}{B}",
+   "cmc": 4.0,
+   "oracle_text": "Fear (This creature can't be blocked except by artifact creatures and/or black creatures.)\nSacrifice a creature: Regenerate this creature.\nTransmute {1}{B}{B} ({1}{B}{B}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)"
+  },
+  "393586d3-1f1a-4f3a-96b8-ed1a8fdf00c6": {
+   "name": "Vampire Warlord",
+   "type_line": "Creature — Vampire Warrior",
+   "mana_cost": "{4}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Sacrifice another creature: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)"
+  },
+  "3adbd963-e85d-4569-963a-4472594f06f9": {
+   "name": "Woe Strider",
+   "type_line": "Creature — Horror",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "When this creature enters, create a 0/1 white Goat creature token.\nSacrifice another creature: Scry 1.\nEscape—{3}{B}{B}, Exile four other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)\nThis creature escapes with two +1/+1 counters on it."
+  },
+  "3f0dc347-adac-428b-8f04-858799e91243": {
+   "name": "Bogardan Dragonheart",
+   "type_line": "Creature — Human Shaman",
+   "mana_cost": "{2}{R}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice another creature: Until end of turn, this creature becomes a Dragon with base power and toughness 4/4, flying, and haste."
+  },
+  "40616029-e1a8-4e7c-bc7b-e381779c57cc": {
+   "name": "Gowron, Eager for Battle",
+   "type_line": "Legendary Creature — Klingon Warrior",
+   "mana_cost": "{2}{B}{R}",
+   "cmc": 4.0,
+   "oracle_text": "Whenever another creature dies, put a +1/+1 counter on Gowron.\nSacrifice another creature: Gowron gains trample until end of turn. If you sacrificed a Klingon this way, you draw a card and lose 1 life."
+  },
+  "406b4b1d-756b-4062-897d-3693832086a0": {
+   "name": "Greater Gargadon",
+   "type_line": "Creature — Beast",
+   "mana_cost": "{9}{R}",
+   "cmc": 10.0,
+   "oracle_text": "Suspend 10—{R}\nSacrifice an artifact, creature, or land: Remove a time counter from this card. Activate only if this card is suspended."
+  },
+  "4164034a-5e59-4e40-a150-2c1000b0bd0d": {
+   "name": "Extraction Specialist",
+   "type_line": "Creature — Human Rogue",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Lifelink\nWhen this creature enters, return target creature card with mana value 2 or less from your graveyard to the battlefield. That creature can't attack or block for as long as you control this creature."
+  },
+  "43b5dbe9-41f7-4082-944b-ea9d6292c6fd": {
+   "name": "Danitha, Benalia's Hope",
+   "type_line": "Legendary Creature — Human Knight",
+   "mana_cost": "{4}{W}",
+   "cmc": 5.0,
+   "oracle_text": "First strike, vigilance, lifelink\nWhen Danitha enters, you may put an Aura or Equipment card from your hand or graveyard onto the battlefield attached to Danitha."
+  },
+  "4573f044-7011-412e-81bd-ae8d0c21283b": {
+   "name": "Voyager Staff",
+   "type_line": "Artifact",
+   "mana_cost": "{1}",
+   "cmc": 1.0,
+   "oracle_text": "{2}, Sacrifice this artifact: Exile target creature. Return the exiled card to the battlefield under its owner's control at the beginning of the next end step."
+  },
+  "4b8183e6-4ff2-4254-9ee0-0ebbf8cef4a3": {
+   "name": "Fallen Ideal",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Enchant creature\nEnchanted creature has flying and \"Sacrifice a creature: This creature gets +2/+1 until end of turn.\"\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand."
+  },
+  "4d18bcba-a346-445e-a182-6cc30b7e066d": {
+   "name": "Ashnod's Altar",
+   "type_line": "Artifact",
+   "mana_cost": "{3}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: Add {C}{C}."
+  },
+  "4f57a320-b6b5-49de-af0a-f2e2649758a7": {
+   "name": "Angel of Indemnity",
+   "type_line": "Creature — Angel Warrior",
+   "mana_cost": "{5}{W}",
+   "cmc": 6.0,
+   "oracle_text": "Flying, lifelink\nWhen this creature enters, return target permanent card with mana value 4 or less from your graveyard to the battlefield.\nEncore {6}{W}{W} ({6}{W}{W}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
+  },
+  "50ffa9f0-fb3b-4de4-b463-6d7ee8b5e93a": {
+   "name": "False Demise",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{U}",
+   "cmc": 3.0,
+   "oracle_text": "Enchant creature\nWhen enchanted creature dies, return that card to the battlefield under your control."
+  },
+  "5237a105-60c4-4597-b24e-84c12ce7b01f": {
+   "name": "Faceless Butcher",
+   "type_line": "Creature — Nightmare Horror",
+   "mana_cost": "{2}{B}{B}",
+   "cmc": 4.0,
+   "oracle_text": "When this creature enters, exile another target creature.\nWhen this creature leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+  },
+  "55b8c81b-f26b-4ae1-94ba-30b19e6a944e": {
+   "name": "Evereth, Viceroy of Plunder",
+   "type_line": "Legendary Creature — Vampire Soldier",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Flying\nSacrifice another creature or artifact: Put a +1/+1 counter on Evereth. If the sacrificed permanent was a Treasure, Evereth gains lifelink until end of turn. Activate only as a sorcery.\nWhen Evereth dies, you may pay {1}{B/R}. When you do, Evereth deals damage equal to its power to each opponent."
+  },
+  "5b356a01-900c-4fe5-93bd-45629528c484": {
+   "name": "Avacynian Missionaries // Lunarch Inquisitors",
+   "type_line": "Creature — Human Cleric // Creature — Human Cleric",
+   "mana_cost": null,
+   "cmc": 4.0,
+   "oracle_text": null,
+   "card_faces": [
+    {
+     "name": "Avacynian Missionaries",
+     "type_line": "Creature — Human Cleric",
+     "mana_cost": "{3}{W}",
+     "oracle_text": "At the beginning of your end step, if this creature is equipped, transform it."
+    },
+    {
+     "name": "Lunarch Inquisitors",
+     "type_line": "Creature — Human Cleric",
+     "mana_cost": "",
+     "oracle_text": "When this creature transforms into Lunarch Inquisitors, you may exile another target creature until this creature leaves the battlefield."
+    }
+   ]
+  },
+  "5cb2e859-7737-4b25-a6be-b72e7b5bfada": {
+   "name": "Corpse Blockade",
+   "type_line": "Creature — Zombie",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Defender\nSacrifice another creature: This creature gains deathtouch until end of turn."
+  },
+  "682a6d77-e8cd-4bf2-b777-7793101e0fd3": {
+   "name": "Shade's Form",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{B}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Enchant creature\nEnchanted creature has \"{B}: This creature gets +1/+1 until end of turn.\"\nWhen enchanted creature dies, return that card to the battlefield under your control."
+  },
+  "6bf5dcf1-5c93-42f4-adaf-a6f2e5807596": {
+   "name": "Black Carriage",
+   "type_line": "Creature — Horse",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Trample\nThis creature doesn't untap during your untap step.\nSacrifice a creature: Untap this creature. Activate only during your upkeep."
+  },
+  "6cbe76c6-2b64-4389-b5f9-0b221cd92312": {
+   "name": "Minion's Return",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Flash\nEnchant creature\nWhen enchanted creature dies, return that card to the battlefield under your control."
+  },
+  "6fa07b6c-f01a-4416-b0fc-986b0fc4e412": {
+   "name": "Renegade Rallier",
+   "type_line": "Creature — Human Warrior",
+   "mana_cost": "{1}{G}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Revolt — When this creature enters, if a permanent left the battlefield under your control this turn, return target permanent card with mana value 2 or less from your graveyard to the battlefield."
+  },
+  "71ac4d8c-5b58-4ea8-996b-f0289717c4bb": {
+   "name": "Shilgengar, Sire of Famine",
+   "type_line": "Legendary Creature — Elder Demon",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Flying\nSacrifice another creature: Create a Blood token. If you sacrificed an Angel this way, create a number of Blood tokens equal to its toughness instead.\n{W/B}{W/B}{W/B}, Sacrifice six Blood tokens: Return each creature card from your graveyard to the battlefield with a finality counter on it. Those creatures are Vampires in addition to their other types."
+  },
+  "72d1c789-e79f-4f15-80d0-981d4120b085": {
+   "name": "Martyr's Cause",
+   "type_line": "Enchantment",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: The next time a source of your choice would deal damage to any target this turn, prevent that damage."
+  },
+  "747a1b36-eb4f-44e6-9e5a-bb1a0259a471": {
+   "name": "Ferocity of the Hunt",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{B/G}",
+   "cmc": 2.0,
+   "oracle_text": "Flash\nEnchant creature\nEnchanted creature gets +1/+0 and has deathtouch.\nWhen enchanted creature dies, return that card to the battlefield tapped under its owner's control."
+  },
+  "748c2723-dc59-4aa7-9667-d4679448c8b6": {
+   "name": "Phyrexian Ghoul",
+   "type_line": "Creature — Phyrexian Zombie",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: This creature gets +2/+2 until end of turn."
+  },
+  "77849657-c872-4d54-9149-a08bbe90f787": {
+   "name": "Betrothed of Fire",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{R}",
+   "cmc": 2.0,
+   "oracle_text": "Enchant creature\nSacrifice an untapped creature: Enchanted creature gets +2/+0 until end of turn.\nSacrifice enchanted creature: Creatures you control get +2/+0 until end of turn."
+  },
+  "79d0cdc1-2e27-48c5-8840-430490068f68": {
+   "name": "Brotherhood Outcast",
+   "type_line": "Creature — Human Soldier",
+   "mana_cost": "{2}{W}",
+   "cmc": 3.0,
+   "oracle_text": "When this creature enters, choose one —\n• Return target Aura or Equipment card with mana value 3 or less from your graveyard to the battlefield.\n• Put a shield counter on target creature. (If it would be dealt damage or destroyed, remove a shield counter from it instead.)"
+  },
+  "79eed0c6-1853-4032-9d12-aebf5e15e78c": {
+   "name": "Boonweaver Giant",
+   "type_line": "Creature — Giant Monk",
+   "mana_cost": "{6}{W}",
+   "cmc": 7.0,
+   "oracle_text": "When this creature enters, you may search your graveyard, hand, and/or library for an Aura card and put it onto the battlefield attached to this creature. If you search your library this way, shuffle."
+  },
+  "7d6ccd0b-df16-40b2-930b-bcde0b6ef73f": {
+   "name": "Journey to Eternity // Atzal, Cave of Eternity",
+   "type_line": "Legendary Enchantment — Aura // Legendary Land",
+   "mana_cost": null,
+   "cmc": 3.0,
+   "oracle_text": null,
+   "card_faces": [
+    {
+     "name": "Journey to Eternity",
+     "type_line": "Legendary Enchantment — Aura",
+     "mana_cost": "{1}{B}{G}",
+     "oracle_text": "Enchant creature you control\nWhen enchanted creature dies, return it to the battlefield under your control, then return this card to the battlefield transformed under your control."
+    },
+    {
+     "name": "Atzal, Cave of Eternity",
+     "type_line": "Legendary Land",
+     "mana_cost": "",
+     "oracle_text": "(Transforms from Journey to Eternity.)\n{T}: Add one mana of any color.\n{3}{B}{G}, {T}: Return target creature card from your graveyard to the battlefield."
+    }
+   ]
+  },
+  "83d2ff7f-4d6e-4cc0-b8a9-3c5b3236eea0": {
+   "name": "Nim Shambler",
+   "type_line": "Creature — Zombie",
+   "mana_cost": "{2}{B}{B}",
+   "cmc": 4.0,
+   "oracle_text": "This creature gets +1/+0 for each artifact you control.\nSacrifice a creature: Regenerate this creature."
+  },
+  "868882d2-ed4e-4171-a17c-478a341080fb": {
+   "name": "Prossh, Skyraider of Kher",
+   "type_line": "Legendary Creature — Dragon",
+   "mana_cost": "{3}{B}{R}{G}",
+   "cmc": 6.0,
+   "oracle_text": "When you cast this spell, create X 0/1 red Kobold creature tokens named Kobolds of Kher Keep, where X is the amount of mana spent to cast it.\nFlying\nSacrifice another creature: Prossh gets +1/+0 until end of turn."
+  },
+  "89b1eab9-4d24-4367-99f7-263349f69c3a": {
+   "name": "Jinxed Idol",
+   "type_line": "Artifact",
+   "mana_cost": "{2}",
+   "cmc": 2.0,
+   "oracle_text": "At the beginning of your upkeep, this artifact deals 2 damage to you.\nSacrifice a creature: Target opponent gains control of this artifact."
+  },
+  "8c31fec9-e4b3-4761-990e-7be38eb05604": {
+   "name": "Karmic Guide",
+   "type_line": "Creature — Angel Spirit",
+   "mana_cost": "{3}{W}{W}",
+   "cmc": 5.0,
+   "oracle_text": "Flying, protection from black\nEcho {3}{W}{W} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, return target creature card from your graveyard to the battlefield."
+  },
+  "8d02b297-97c4-4379-9862-0a462400f66f": {
+   "name": "Phyrexian Altar",
+   "type_line": "Artifact",
+   "mana_cost": "{3}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: Add one mana of any color."
+  },
+  "8f2ab0a8-9d60-493b-a284-9ed7fa07e5ea": {
+   "name": "Devouring Strossus",
+   "type_line": "Creature — Phyrexian Horror",
+   "mana_cost": "{5}{B}{B}{B}",
+   "cmc": 8.0,
+   "oracle_text": "Flying, trample\nAt the beginning of your upkeep, sacrifice a creature.\nSacrifice a creature: Regenerate this creature."
+  },
+  "90c62b27-027a-44a3-8d21-3c62701b18a8": {
+   "name": "Redemption Choir",
+   "type_line": "Creature — Vampire Cleric",
+   "mana_cost": "{2}{W}{W}",
+   "cmc": 4.0,
+   "oracle_text": "Lifelink\nCoven — Whenever this creature enters or attacks, if you control three or more creatures with different powers, return target permanent card with mana value 3 or less from your graveyard to the battlefield."
+  },
+  "937de7f3-7f7f-4fd4-8531-0b90a11815c8": {
+   "name": "Sadistic Hypnotist",
+   "type_line": "Creature — Human Minion",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Sacrifice a creature: Target player discards two cards. Activate only as a sorcery."
+  },
+  "9603e553-f72d-40bf-94ab-596afb7d6db3": {
+   "name": "Cartel Aristocrat",
+   "type_line": "Creature — Human Advisor",
+   "mana_cost": "{W}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice another creature: This creature gains protection from the color of your choice until end of turn."
+  },
+  "9ace6510-7876-48e4-9cae-1c24f2229e03": {
+   "name": "Timely Hordemate",
+   "type_line": "Creature — Human Warrior",
+   "mana_cost": "{3}{W}",
+   "cmc": 4.0,
+   "oracle_text": "Raid — When this creature enters, if you attacked this turn, return target creature card with mana value 2 or less from your graveyard to the battlefield."
+  },
+  "a0c4eb78-bee0-42c6-ab1e-64bacde87960": {
+   "name": "Phantom Train",
+   "type_line": "Artifact — Vehicle",
+   "mana_cost": "{3}{B}",
+   "cmc": 4.0,
+   "oracle_text": "Trample\nSacrifice another artifact or creature: Put a +1/+1 counter on this Vehicle. It becomes a Spirit artifact creature in addition to its other types until end of turn."
+  },
+  "a13cbac0-4c76-4970-b61e-5f4e020ee95c": {
+   "name": "Phyrexian Delver",
+   "type_line": "Creature — Phyrexian Zombie",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "oracle_text": "When this creature enters, return target creature card from your graveyard to the battlefield. You lose life equal to that card's mana value."
+  },
+  "a1cc5e37-b09a-4b7f-afd5-77c1c35aa425": {
+   "name": "Carrion Feeder",
+   "type_line": "Creature — Zombie",
+   "mana_cost": "{B}",
+   "cmc": 1.0,
+   "oracle_text": "This creature can't block.\nSacrifice a creature: Put a +1/+1 counter on this creature."
+  },
+  "a2aa2c8f-7058-4020-9881-663b104ea051": {
+   "name": "Grimgrin, Corpse-Born",
+   "type_line": "Legendary Creature — Zombie Warrior",
+   "mana_cost": "{3}{U}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Grimgrin enters tapped and doesn't untap during your untap step.\nSacrifice another creature: Untap Grimgrin and put a +1/+1 counter on it.\nWhenever Grimgrin attacks, destroy target creature defending player controls, then put a +1/+1 counter on Grimgrin."
+  },
+  "aa76cc50-5be0-4844-b3a4-fb33fca3cdd3": {
+   "name": "Bloodthrone Vampire",
+   "type_line": "Creature — Vampire",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice a creature: This creature gets +2/+2 until end of turn."
+  },
+  "aff9e844-9e03-490b-b44f-10d385738cc6": {
+   "name": "Phyrexian Plaguelord",
+   "type_line": "Creature — Phyrexian Carrier",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5.0,
+   "oracle_text": "{T}, Sacrifice this creature: Target creature gets -4/-4 until end of turn.\nSacrifice a creature: Target creature gets -1/-1 until end of turn."
+  },
+  "b15c6203-6311-44eb-916d-a4c271960c74": {
+   "name": "Kaya's Ghostform",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{B}",
+   "cmc": 1.0,
+   "oracle_text": "Enchant creature or planeswalker you control\nWhen enchanted permanent dies or is put into exile, return that card to the battlefield under your control."
+  },
+  "b1aae085-2dca-425c-911a-19a89a0a4993": {
+   "name": "Flesh-Eater Imp",
+   "type_line": "Creature — Phyrexian Imp",
+   "mana_cost": "{3}{B}",
+   "cmc": 4.0,
+   "oracle_text": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nSacrifice a creature: This creature gets +1/+1 until end of turn."
+  },
+  "b2e950fb-cb7e-40a0-a311-5bbdd0477b29": {
+   "name": "Sun Titan",
+   "type_line": "Creature — Giant",
+   "mana_cost": "{4}{W}{W}",
+   "cmc": 6.0,
+   "oracle_text": "Vigilance\nWhenever this creature enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield."
+  },
+  "b308fa9a-3f69-4e59-9d4b-8007d9a2b1f1": {
+   "name": "Kami of Industry",
+   "type_line": "Creature — Spirit",
+   "mana_cost": "{4}{R}",
+   "cmc": 5.0,
+   "oracle_text": "When this creature enters, return target artifact card with mana value 3 or less from your graveyard to the battlefield. It gains haste. Sacrifice it at the beginning of the next end step."
+  },
+  "b6b83b88-0660-4227-895e-78ac43d01b66": {
+   "name": "Varolz, the Scar-Striped",
+   "type_line": "Legendary Creature — Troll Warrior",
+   "mana_cost": "{1}{B}{G}",
+   "cmc": 3.0,
+   "oracle_text": "Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. (Exile a creature card from your graveyard and pay its mana cost: Put a number of +1/+1 counters equal to that card's power on target creature. Scavenge only as a sorcery.)\nSacrifice another creature: Regenerate Varolz."
+  },
+  "ba3bfe0c-2bd6-469c-802c-440b7caf7fb5": {
+   "name": "Vish Kal, Blood Arbiter",
+   "type_line": "Legendary Creature — Vampire",
+   "mana_cost": "{4}{W}{B}{B}",
+   "cmc": 7.0,
+   "oracle_text": "Flying, lifelink\nSacrifice a creature: Put X +1/+1 counters on Vish Kal, where X is the sacrificed creature's power.\nRemove all +1/+1 counters from Vish Kal: Target creature gets -1/-1 until end of turn for each +1/+1 counter removed this way."
+  },
+  "be291913-dd50-4443-ad06-7cfd04a643eb": {
+   "name": "Faceless Devourer",
+   "type_line": "Creature — Nightmare Horror",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Shadow (This creature can block or be blocked by only creatures with shadow.)\nWhen this creature enters, exile another target creature with shadow.\nWhen this creature leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+  },
+  "c1111228-ef88-4b64-91e0-66ee32a1f5e4": {
+   "name": "Nullpriest of Oblivion",
+   "type_line": "Creature — Vampire Cleric",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Kicker {3}{B} (You may pay an additional {3}{B} as you cast this spell.)\nLifelink\nMenace (This creature can't be blocked except by two or more creatures.)\nWhen this creature enters, if it was kicked, return target creature card from your graveyard to the battlefield."
+  },
+  "c14739b0-5c19-4873-b027-314225a10f7b": {
+   "name": "Vampire Aristocrat",
+   "type_line": "Creature — Vampire Rogue Noble",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: This creature gets +2/+2 until end of turn."
+  },
+  "c2223cdf-419d-4153-9551-705557461664": {
+   "name": "Cateran Overlord",
+   "type_line": "Creature — Horror Mercenary",
+   "mana_cost": "{4}{B}{B}{B}",
+   "cmc": 7.0,
+   "oracle_text": "Sacrifice a creature: Regenerate this creature.\n{6}, {T}: Search your library for a Mercenary permanent card with mana value 6 or less, put it onto the battlefield, then shuffle."
+  },
+  "c5c2d209-e3ef-4b0d-85f5-e7402dcf09eb": {
+   "name": "Hostage Taker",
+   "type_line": "Creature — Human Pirate",
+   "mana_cost": "{2}{U}{B}",
+   "cmc": 4.0,
+   "oracle_text": "When this creature enters, exile another target creature or artifact until this creature leaves the battlefield. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell."
+  },
+  "c886fa01-bcee-4c73-9c46-2328711fc4f0": {
+   "name": "Thermopod",
+   "type_line": "Snow Creature — Slug",
+   "mana_cost": "{4}{R}",
+   "cmc": 5.0,
+   "oracle_text": "{S}: This creature gains haste until end of turn. ({S} can be paid with one mana from a snow source.)\nSacrifice a creature: Add {R}."
+  },
+  "cb9d557a-fc06-428c-8be6-7d28add33028": {
+   "name": "Fiend Hunter",
+   "type_line": "Creature — Human Cleric",
+   "mana_cost": "{1}{W}{W}",
+   "cmc": 3.0,
+   "oracle_text": "When this creature enters, you may exile another target creature.\nWhen this creature leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+  },
+  "cd2a87c4-d1c3-4a9e-b2df-e6fe251421c4": {
+   "name": "Falkenrath Aristocrat",
+   "type_line": "Creature — Vampire Noble",
+   "mana_cost": "{2}{B}{R}",
+   "cmc": 4.0,
+   "oracle_text": "Flying, haste\nSacrifice a creature: This creature gains indestructible until end of turn. If the sacrificed creature was a Human, put a +1/+1 counter on this creature."
+  },
+  "cdfa9de4-7d7d-4638-8ac4-793ece6372dd": {
+   "name": "Changing Loyalty",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Flash\nReplicate {2} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies. Copies become tokens.)\nEnchant creature\nWhen enchanted creature dies, return it to the battlefield under your control."
+  },
+  "cf73d2e7-584f-41d0-8fc7-50d886dcf9fe": {
+   "name": "Fungal Fortitude",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Flash\nEnchant creature\nEnchanted creature gets +2/+0.\nWhen enchanted creature dies, return it to the battlefield tapped under its owner's control."
+  },
+  "d0e1904e-1a37-41f6-8582-b9ea794bb886": {
+   "name": "Abduction",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{U}{U}",
+   "cmc": 4.0,
+   "oracle_text": "Enchant creature\nWhen this Aura enters, untap enchanted creature.\nYou control enchanted creature.\nWhen enchanted creature dies, return that card to the battlefield under its owner's control."
+  },
+  "d37c4e77-5023-4d13-9cfe-a43f513364bf": {
+   "name": "Wormfang Drake",
+   "type_line": "Creature — Nightmare Drake",
+   "mana_cost": "{2}{U}",
+   "cmc": 3.0,
+   "oracle_text": "Flying\nWhen this creature enters, sacrifice it unless you exile a creature you control other than this creature.\nWhen this creature leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+  },
+  "d5ee2ced-29f4-430f-962e-2f930b92624c": {
+   "name": "Werefox Bodyguard",
+   "type_line": "Creature — Elf Fox Knight",
+   "mana_cost": "{1}{W}{W}",
+   "cmc": 3.0,
+   "oracle_text": "Flash\nWhen this creature enters, exile up to one other target non-Fox creature until this creature leaves the battlefield.\n{1}{W}, Sacrifice this creature: You gain 2 life."
+  },
+  "d601a28d-a02f-45eb-9dab-a3cf50a87ca4": {
+   "name": "Grasping Giant",
+   "type_line": "Creature — Giant",
+   "mana_cost": "{5}{W}",
+   "cmc": 6.0,
+   "oracle_text": "Vigilance\nWhenever this creature becomes blocked by a creature, exile that creature until this creature leaves the battlefield."
+  },
+  "d64e9152-ef24-4394-aeb0-9c3befc56549": {
+   "name": "Altar of Dementia",
+   "type_line": "Artifact",
+   "mana_cost": "{2}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice a creature: Target player mills cards equal to the sacrificed creature's power."
+  },
+  "d719b761-a35d-4cec-b3fe-f0fc64278677": {
+   "name": "Fool's Demise",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{4}{U}",
+   "cmc": 5.0,
+   "oracle_text": "Enchant creature\nWhen enchanted creature dies, return that card to the battlefield under your control.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand."
+  },
+  "d95cd013-6f32-4a8b-9c46-a28695eea4f1": {
+   "name": "Elder Arthur Maxson",
+   "type_line": "Legendary Creature — Human Knight",
+   "mana_cost": "{1}{W}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Creature tokens you control have training. (Whenever a creature token you control attacks with another creature with greater power, put a +1/+1 counter on that token.)\nBlind Betrayal — Sacrifice another creature: Elder Arthur Maxson gains indestructible until end of turn."
+  },
+  "da1dd850-9118-42b9-8846-e6bd5042775c": {
+   "name": "Unhallowed Pact",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Enchant creature\nWhen enchanted creature dies, return that card to the battlefield under your control."
+  },
+  "da9ec010-8b42-4927-b602-4e96bced4e99": {
+   "name": "All-Fates Stalker",
+   "type_line": "Creature — Drix Assassin",
+   "mana_cost": "{3}{W}",
+   "cmc": 4.0,
+   "oracle_text": "When this creature enters, exile up to one target non-Assassin creature until this creature leaves the battlefield.\nWarp {1}{W} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)"
+  },
+  "dc0593c2-ccb4-4648-a592-c5bcd121dc72": {
+   "name": "Greater Good",
+   "type_line": "Enchantment",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4.0,
+   "oracle_text": "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards."
+  },
+  "dc5dd7f7-375e-4d51-85cb-1abf16ca3854": {
+   "name": "Emptiness",
+   "type_line": "Creature — Elemental Incarnation",
+   "mana_cost": "{4}{W/B}{W/B}",
+   "cmc": 6.0,
+   "oracle_text": "When this creature enters, if {W}{W} was spent to cast it, return target creature card with mana value 3 or less from your graveyard to the battlefield.\nWhen this creature enters, if {B}{B} was spent to cast it, put three -1/-1 counters on up to one target creature.\nEvoke {W/B}{W/B}"
+  },
+  "ddb2fb87-235a-4365-aa25-40c197425e43": {
+   "name": "Bloodflow Connoisseur",
+   "type_line": "Creature — Vampire",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: Put a +1/+1 counter on this creature."
+  },
+  "df8fe368-00eb-42fa-89d6-794fc61f8f8c": {
+   "name": "Unholy Indenture",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Enchant creature\nWhen enchanted creature dies, return that card to the battlefield under your control with a +1/+1 counter on it."
+  },
+  "ea7b0704-7715-4f8a-b32f-d2d2f3b36054": {
+   "name": "Spawning Pit",
+   "type_line": "Artifact",
+   "mana_cost": "{2}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice a creature: Put a charge counter on this artifact.\n{1}, Remove two charge counters from this artifact: Create a 2/2 colorless Spawn artifact creature token."
+  },
+  "eb6f936e-8dba-49da-84fc-de240b11b8e4": {
+   "name": "Hero of the Dunes",
+   "type_line": "Creature — Human Soldier",
+   "mana_cost": "{3}{W}{B}",
+   "cmc": 5.0,
+   "oracle_text": "When this creature enters, return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield.\nCreatures you control with mana value 3 or less get +1/+0."
+  },
+  "ed8ec935-3359-42a1-8ac6-cac6f0e7f905": {
+   "name": "Maw of the Obzedat",
+   "type_line": "Creature — Thrull",
+   "mana_cost": "{3}{W}{B}",
+   "cmc": 5.0,
+   "oracle_text": "Sacrifice a creature: Creatures you control get +1/+1 until end of turn."
+  },
+  "edad60c6-80de-4033-af1b-a703ac332983": {
+   "name": "Goblin Bombardment",
+   "type_line": "Enchantment",
+   "mana_cost": "{1}{R}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice a creature: This enchantment deals 1 damage to any target."
+  },
+  "f47e4c56-0a0b-422d-bf3d-7a20ee289f15": {
+   "name": "Bartolomé del Presidio",
+   "type_line": "Legendary Creature — Vampire Knight",
+   "mana_cost": "{W}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Sacrifice another creature or artifact: Put a +1/+1 counter on Bartolomé del Presidio."
+  },
+  "f578a5e0-77e2-4c35-90b2-6628ed9b218e": {
+   "name": "Falkenrath Torturer",
+   "type_line": "Creature — Vampire",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Sacrifice a creature: This creature gains flying until end of turn. If the sacrificed creature was a Human, put a +1/+1 counter on this creature."
+  },
+  "f82a4e85-526d-4456-b700-7760043a31be": {
+   "name": "Viscera Seer",
+   "type_line": "Creature — Vampire Wizard",
+   "mana_cost": "{B}",
+   "cmc": 1.0,
+   "oracle_text": "Sacrifice a creature: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
+  },
+  "f86bcdde-8b1f-4efa-a01d-39e09dc826d0": {
+   "name": "Angelic Renewal",
+   "type_line": "Enchantment",
+   "mana_cost": "{1}{W}",
+   "cmc": 2.0,
+   "oracle_text": "Whenever a creature is put into your graveyard from the battlefield, you may sacrifice this enchantment. If you do, return that card to the battlefield."
+  },
+  "fcb6c6d4-ea8d-49cf-b6df-377084bdb757": {
+   "name": "Immersturm Predator",
+   "type_line": "Creature — Vampire Dragon",
+   "mana_cost": "{2}{B}{R}",
+   "cmc": 4.0,
+   "oracle_text": "Flying\nWhenever this creature becomes tapped, exile up to one target card from a graveyard and put a +1/+1 counter on this creature.\nSacrifice another creature: This creature gains indestructible until end of turn. Tap it."
+  },
+  "fdba89eb-1cf5-46e6-9d09-1adb9bc40fcd": {
+   "name": "Yahenni, Undying Partisan",
+   "type_line": "Legendary Creature — Aetherborn Vampire",
+   "mana_cost": "{2}{B}",
+   "cmc": 3.0,
+   "oracle_text": "Haste\nWhenever a creature an opponent controls dies, put a +1/+1 counter on Yahenni.\nSacrifice another creature: Yahenni gains indestructible until end of turn."
+  },
+  "ff58459a-0015-4012-86c0-580da4e02676": {
+   "name": "Necrogen Communion",
+   "type_line": "Enchantment — Aura",
+   "mana_cost": "{1}{B}",
+   "cmc": 2.0,
+   "oracle_text": "Enchant creature you control\nEnchanted creature has toxic 2. (Players dealt combat damage by it also get two poison counters.)\nWhen enchanted creature dies, return that card to the battlefield under your control."
+  }
+ }
+}

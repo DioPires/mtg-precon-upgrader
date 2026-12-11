@@ -378,15 +378,17 @@ test('step 1: a listed loop is verified, a computed one is flagged not verified 
   await analyzePaste(page, [
     'Basalt Monolith',
     'Forsaken Monument',
+    'Angel of Indemnity',
     'Ferocity of the Hunt',
-    'Karmic Guide',
     'Viscera Seer',
   ]);
-  // Basalt Monolith + Forsaken Monument is Spellbook combo 4131-4547; Karmic
-  // Guide + Ferocity of the Hunt + Viscera Seer closes under the model only.
+  // Basalt Monolith + Forsaken Monument is Spellbook combo 4131-4547; Angel of
+  // Indemnity + Ferocity of the Hunt + Viscera Seer closes under the model only.
+  // (Before step 2 this list had Karmic Guide, which returns only creature cards
+  // and so closes no loop with the Aura.)
   await expect(closingLoops(page)).toHaveCount(2);
   const listed = closingLoops(page).filter({ hasText: 'Forsaken Monument' });
-  const computed = closingLoops(page).filter({ hasText: 'Karmic Guide' });
+  const computed = closingLoops(page).filter({ hasText: 'Angel of Indemnity' });
   await expect(listed.locator('.gv1-lab-tier-a')).toHaveCount(1);
   await expect(listed).not.toContainText(/not verified/i);
   await expect(computed.locator('.gv1-lab-tier-a')).toHaveCount(0);
@@ -405,7 +407,7 @@ test('step 1: a listed loop is verified, a computed one is flagged not verified 
       /^COMBO LAB/,
       '— TIER B · LOOPS (1 verified · 1 computed) —',
       '• [Tier A · verified, listed by Commander Spellbook] Basalt Monolith + Forsaken Monument',
-      '• [Tier B · Computed loop — not verified] Ferocity of the Hunt + Karmic Guide + Viscera Seer',
+      '• [Tier B · Computed loop — not verified] Angel of Indemnity + Ferocity of the Hunt + Viscera Seer',
       '— TIER C · SPECULATIVE COMPLETIONS',
       /^• \[Tier C · strong\] Acrobatic Leap \([$€]\d+\.\d{2}\)$/,
     ],
@@ -414,7 +416,7 @@ test('step 1: a listed loop is verified, a computed one is flagged not verified 
       /^# Combo Lab/,
       '## Tier B · Loops (1 verified · 1 computed)',
       '- **[Tier A · verified, listed by Commander Spellbook]** Basalt Monolith + Forsaken Monument',
-      '- **[Tier B · Computed loop — not verified]** Ferocity of the Hunt + Karmic Guide + Viscera Seer',
+      '- **[Tier B · Computed loop — not verified]** Angel of Indemnity + Ferocity of the Hunt + Viscera Seer',
       '## Tier C · Speculative completions',
       /^- \*\*\[Tier C · strong\]\*\* Acrobatic Leap \([$€]\d+\.\d{2}\) — adds /,
     ],
@@ -588,6 +590,127 @@ test('step 1: the browser verifier keeps the Python outlet and amplifier rules',
       await expect(closingLoops(page)).toHaveCount(0);
     });
   }
+});
+
+// Combo Lab step 2 (plan mtg-combo-lab-verifier-step-2, step 3): the loop
+// qualifiers in the browser copy (web/src/lib/comboVerify.ts). The card texts quoted
+// are the oracle texts; the values read off them are in
+// tests/fixtures/loop_qualifiers.json. Each paste below closed a loop before step 2,
+// except the listed loops, which must stay verified.
+test('step 2: Karmic Guide returns only creature cards, so it does not loop with an Aura', async ({ page }) => {
+  // Karmic Guide: "When this creature enters, return target creature card from your
+  // graveyard to the battlefield." Ferocity of the Hunt is an Aura: "When enchanted
+  // creature dies, return that card to the battlefield tapped under its owner's
+  // control." Viscera Seer: "Sacrifice a creature: Scry 1."
+  await analyzePaste(page, ['Karmic Guide', 'Ferocity of the Hunt', 'Viscera Seer']);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(loopCards(page)).toHaveCount(0);
+});
+
+test('step 2: Greater Gargadon is no free outlet (activate only if suspended); Viscera Seer is', async ({
+  page,
+}) => {
+  // Greater Gargadon: "Sacrifice an artifact, creature, or land: Remove a time
+  // counter from this card. Activate only if this card is suspended." Sun Titan
+  // returns "target permanent card with mana value 3 or less"; Necrogen Communion
+  // (mana value 2): "When enchanted creature dies, return that card to the
+  // battlefield under your control."
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Greater Gargadon']);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(closingLoops(page)).toHaveCount(0);
+  // Control: the same core with a free outlet is Spellbook combo 2292-3175-4775.
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Viscera Seer']);
+  await expect.poll(() => loopNames(page)).toEqual([['Necrogen Communion', 'Sun Titan', 'Viscera Seer']]);
+  await expect(closingLoops(page).locator('.gv1-lab-tier-a')).toHaveCount(1);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('1');
+});
+
+test('step 2: a card that is not a loop outlet does not hide one that is', async ({
+  page,
+}) => {
+  // Betrothed of Fire is an "Enchantment — Aura" ("Sacrifice an untapped creature:
+  // Enchanted creature gets +2/+0 until end of turn."), so it is no loop outlet: it
+  // leaves with the creature it enchants, the one the loop sacrifices. Goblin
+  // Bombardment ("Sacrifice a creature: This enchantment deals 1 damage to any
+  // target.") is one, and the core shows with it. Angel of Indemnity: "When
+  // this creature enters, return target permanent card with mana value 4 or less from
+  // your graveyard to the battlefield." Spellbook lists no combo of these cards.
+  await analyzePaste(page, ['Angel of Indemnity', 'Ferocity of the Hunt', 'Betrothed of Fire', 'Goblin Bombardment']);
+  await expect.poll(() => loopNames(page)).toEqual([['Angel of Indemnity', 'Ferocity of the Hunt', 'Goblin Bombardment']]);
+  const loop = closingLoops(page);
+  await expect(loop).toHaveCount(1);
+  await expect(loop).toContainText('Computed loop — not verified');
+  await expect(loop.locator('.gv1-lab-step', { hasText: 'Goblin Bombardment: sacrifice Angel of Indemnity' })).toHaveCount(1);
+  await expect(loop).not.toContainText('Betrothed of Fire');
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+});
+
+test('step 2: an Aura is no loop outlet: it leaves with the creature the loop sacrifices', async ({ page }) => {
+  // Betrothed of Fire, "Enchantment — Aura": "Enchant creature / Sacrifice an untapped
+  // creature: Enchanted creature gets +2/+0 until end of turn." Sun Titan returns
+  // "target permanent card with mana value 3 or less"; Necrogen Communion (mana value
+  // 2): "When enchanted creature dies, return that card to the battlefield under your
+  // control." Sacrificing the creature Betrothed enchants puts Betrothed into the
+  // graveyard with it.
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Betrothed of Fire']);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(loopCards(page)).toHaveCount(0);
+});
+
+test('step 2: the loop index is fetched under a key of the corpus, ontology and extractor versions', async ({
+  page,
+}) => {
+  // The index is derived from the KB entries, the ontology and the extractor, so a
+  // rebuild that moves only the ontology or the extractor (as the loop qualifiers
+  // did) must change the URL the browser fetches it from.
+  const indexRequest = page.waitForRequest(/\/data\/combo-kb\/tier-b-index\.json/);
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Viscera Seer']);
+  const meta = (await (await page.request.get('/data/combo-kb/feature-index.meta.json')).json()) as Record<
+    string,
+    string
+  >;
+  const key = [meta.corpusVersion, meta.ontologyVersion, meta.extractorVersion].join('|');
+  expect([meta.ontologyVersion, meta.extractorVersion]).toEqual(['1.2.0', 'det-1.1.0']);
+  expect(new URL((await indexRequest).url()).searchParams.get('v')).toBe(key);
+});
+
+test('step 2: listed loops stay verified: Fiend Hunter exiles on entering, Fool\'s Demise returns to the hand', async ({
+  page,
+}) => {
+  // Fiend Hunter: "When this creature enters, you may exile another target creature.
+  // When this creature leaves the battlefield, return the exiled card to the
+  // battlefield under its owner's control." Spellbook combo 1734-2292-3175.
+  await analyzePaste(page, ['Sun Titan', 'Fiend Hunter', 'Viscera Seer']);
+  await expect.poll(() => loopNames(page)).toEqual([['Fiend Hunter', 'Sun Titan', 'Viscera Seer']]);
+  await expect(closingLoops(page).locator('.gv1-lab-tier-a')).toHaveCount(1);
+  await expect(closingLoops(page)).not.toContainText(/not verified/i);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('1');
+  // Danitha, Benalia's Hope: "... you may put an Aura or Equipment card from your hand
+  // or graveyard onto the battlefield attached to Danitha." Fool's Demise: "When
+  // enchanted creature dies, return that card to the battlefield under your control.
+  // When this Aura is put into a graveyard from the battlefield, return it to its
+  // owner's hand." Spellbook combo 710-1703-2292.
+  await analyzePaste(page, ["Danitha, Benalia's Hope", "Fool's Demise", 'Viscera Seer']);
+  await expect.poll(() => loopNames(page)).toEqual([["Danitha, Benalia's Hope", "Fool's Demise", 'Viscera Seer']]);
+  await expect(closingLoops(page).locator('.gv1-lab-tier-a')).toHaveCount(1);
+  await expect(closingLoops(page)).not.toContainText(/not verified/i);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('1');
+});
+
+test('step 2: Turncoat Kunoichi exiles only an opponent\'s creature, so it closes no loop', async ({ page }) => {
+  // Turncoat Kunoichi: "When this creature enters, choose target creature an opponent
+  // controls. Exile that creature until this creature leaves the battlefield."
+  await analyzePaste(page, ['Angel of Indemnity', 'Turncoat Kunoichi', 'Viscera Seer']);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(loopCards(page)).toHaveCount(0);
+});
+
+test('step 2: Phyrexian Delver costs life each time it returns a creature, so it shows nothing', async ({ page }) => {
+  // Phyrexian Delver: "When this creature enters, return target creature card from
+  // your graveyard to the battlefield. You lose life equal to that card's mana value."
+  await analyzePaste(page, ['Phyrexian Delver', 'Fiend Hunter', 'Viscera Seer']);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(loopCards(page)).toHaveCount(0);
 });
 
 // Reported 2026-12-11: after the "Deep couplings" scan in paste mode, both

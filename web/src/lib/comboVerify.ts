@@ -1,6 +1,7 @@
 // Mirror of scripts/combo_verifier_lib.py + scripts/build_tier_b_candidates.build_deck
 // — keep in sync; guarded by comboVerify.test.ts (unit + fleet parity vs the
-// committed per-deck tier-b-loops.json outputs).
+// committed per-deck tier-b-loops.json outputs + graveyard-return parity vs
+// __fixtures__/tier-b-parity.json, built by scripts/build_tier_b_parity_fixture.py).
 //
 // Paste-mode Tier-B loop verifier (DEC-516, DEC-476 Phase 4). Reproduces the Python
 // deterministic closure verifier for a pasted decklist, client-side, over the
@@ -9,7 +10,10 @@
 // never a comprehensive-rules proof. Corroborated loops remain Tier A
 // (Commander Spellbook); the computed verdict is recorded as corroboration only
 // (DB-7). Since Combo Lab step 1 (2026-12-10) the novel gate NOVEL_SAFE is empty:
-// a loop Spellbook does not list is a computed loop, never a verified one.
+// a loop Spellbook does not list is a computed loop, never a verified one. Since
+// step 2 (2026-12-11) the graveyard-return loop reads the KB's loop qualifiers (the
+// index's `q`): grCompatible decides each reanimator-partner pair, and the outlet of
+// a core is the first loop outlet that fits it.
 //
 // SOUNDNESS is the invariant, not recall (QE-4). Two mechanisms, both ported:
 //   1. Provenance gate (plan 6b): a Tier-B verdict consumes only deterministic /
@@ -24,7 +28,15 @@
 // test compares closure fields, which are crowd-prior-independent.
 
 import { nameKeys } from './synergyMatch';
-import type { TBRecord, TierBIndex } from '../data/tierBIndex';
+import type {
+  TBDeathReturnQ,
+  TBExileQ,
+  TBItemQ,
+  TBOutletQ,
+  TBReanimatorQ,
+  TBRecord,
+  TierBIndex,
+} from '../data/tierBIndex';
 import type { TierBDeficit, TierBFinding, TierBCounts, TierBPrerequisites } from '../data/tierB';
 
 // ─── Provenance gate (mirror combo_kb_lib.TIER_B_PROVENANCES) ─────────────────────
@@ -112,6 +124,28 @@ function freeOutletCostRejected(cost: string): boolean {
   );
 }
 
+/** One activated ability of a record (KB det-1.1.0: one record per ability). */
+interface ActivatedRecord {
+  cost: string | null;
+  provenance: string;
+  /** outlet qualifiers; the index ships them only on the records step 1's rule accepts */
+  qualifiers?: TBOutletQ;
+}
+
+/** Plan step 2, row 4: the qualifier checks on top of step 1's cost checks. A
+ * missing or unknown qualifier refuses the record. Mirror of
+ * combo_verifier_lib._outlet_qualifiers_pass. */
+function outletQualifiersPass(rec: ActivatedRecord): boolean {
+  const q = rec.qualifiers;
+  return (
+    q !== undefined &&
+    (q.activation_condition === 'none' || q.activation_condition === 'timing') &&
+    q.transfers_control === false &&
+    (q.needs_untapped === true || q.needs_untapped === false) &&
+    (q.face === 'front' || q.face === 'back_modal')
+  );
+}
+
 // ─── Feature model over a record (post provenance gate when gated) ────────────────
 
 interface Item {
@@ -120,6 +154,8 @@ interface Item {
   economy: string;
   evidence: string;
   provenance: string;
+  /** loop qualifiers of a graveyard-return item (the index's `q`) */
+  qualifiers?: TBItemQ;
 }
 
 function expandItems(raw: TBRecord['pr']): Item[] {
@@ -129,6 +165,7 @@ function expandItems(raw: TBRecord['pr']): Item[] {
     economy: it.e ?? '',
     evidence: it.v ?? '',
     provenance: it.p,
+    qualifiers: it.q,
   }));
 }
 
@@ -151,7 +188,18 @@ export class MemberModel {
   rawGuards: string[];
   eventsEmitted: string[];
   untapsOther: boolean;
+  /** One record per activated ability (KB det-1.1.0): two abilities with the same
+   * cost are two records, read separately by the outlet rule. */
+  activatedRecords: ActivatedRecord[];
+  /** The cost strings, each distinct cost (compared lower-cased) once in KB order:
+   * what every reader that prices costs reads (untapCost, the blink cost,
+   * prerequisites). Mirror of MemberModel.activated. */
   activated: (string | null)[];
+  /** Loop qualifiers (plan step 2, row 1) of the gated graveyard-return items; null
+   * when the card has no such item or the item carries none. */
+  reanimatorQ: TBReanimatorQ | null;
+  deathReturnQ: TBDeathReturnQ | null;
+  exileQ: TBExileQ | null;
 
   constructor(oracleId: string, rec: TBRecord, gate: boolean) {
     this.oracleId = oracleId;
@@ -180,11 +228,33 @@ export class MemberModel {
     this.eventsEmitted = rec.ev ?? [];
     this.untapsOther = rec.uo === true;
 
-    const rawActivated = (rec.co?.ac ?? []).map((c) => ({ cost: c.c, provenance: c.p }));
-    this.activated = (gate
+    const rawActivated: ActivatedRecord[] = (rec.co?.ac ?? []).map((c) => ({
+      cost: c.c,
+      provenance: c.p,
+      qualifiers: c.q,
+    }));
+    this.activatedRecords = gate
       ? rawActivated.filter((c) => tierBEligible(c.provenance))
-      : rawActivated
-    ).map((c) => c.cost);
+      : rawActivated;
+    this.activated = [];
+    const seenCosts = new Set<string | null>();
+    for (const r of this.activatedRecords) {
+      const key = typeof r.cost === 'string' ? r.cost.toLowerCase() : r.cost;
+      if (!seenCosts.has(key)) {
+        seenCosts.add(key);
+        this.activated.push(r.cost);
+      }
+    }
+    const roleQ = (features: string[]): TBItemQ | null => {
+      const it = this.allItems().find((x) => features.includes(x.feature));
+      return it?.qualifiers ?? null;
+    };
+    const rq = roleQ(['etb_reanimate', 'aura_fetch']);
+    this.reanimatorQ = rq !== null && 'from_zones' in rq ? rq : null;
+    const dq = roleQ(['death_return']);
+    this.deathReturnQ = dq !== null && 'reachable_zones' in dq ? dq : null;
+    const xq = roleQ(['exile_until_leaves']);
+    this.exileQ = xq !== null && 'exile_subject' in xq ? xq : null;
   }
 
   private allItems(): Item[] {
@@ -269,12 +339,22 @@ export class MemberModel {
    * so a limit on another of its abilities drops the outlet too); a cost that starts
    * with one of FREE_OUTLET_CONDITION_PREFIXES; a cost that names a subtype, a colour
    * or a "with ..." quality; a cost that asks for more than one creature; and a cost
-   * that pays life. Each test reads the sacrifice activation's own cost string. */
+   * that pays life. Each test reads the sacrifice activation's own cost string.
+   *
+   * Step 1's free-outlet rule: true when freeSacRecords names at least one ability.
+   * The loop reads isLoopOutlet, which adds the qualifier checks (plan step 2). */
   freeCreatureSac(): boolean {
-    if (!this.hasFeature('sac_outlet')) return false;
-    if (this.rawGuards.includes('once_per_turn')) return false; // at most one sacrifice a turn
+    return this.freeSacRecords().length > 0;
+  }
+
+  /** The activated records step 1's rule accepts (mirror of free_sac_records). */
+  freeSacRecords(): ActivatedRecord[] {
+    if (!this.hasFeature('sac_outlet')) return [];
+    if (this.rawGuards.includes('once_per_turn')) return []; // at most one sacrifice a turn
     const ownName = (this.name || '').toLowerCase();
-    for (const c of this.activated) {
+    const out: ActivatedRecord[] = [];
+    for (const rec of this.activatedRecords) {
+      const c = rec.cost;
       if (!c) continue;
       const cl = c.toLowerCase();
       if (!cl.includes('sacrifice')) continue;
@@ -289,9 +369,26 @@ export class MemberModel {
           cl,
         )
       )
-        return true;
+        out.push(rec);
     }
-    return false;
+    return out;
+  }
+
+  /** The records of freeSacRecords whose qualifiers also pass (plan step 2, row 4):
+   * the ability can be activated with no game-state condition (a timing restriction
+   * alone is accepted), it does not give this permanent to another player, and it is
+   * not on a transformed back face. An Aura (its front type line) has none: it leaves
+   * with the creature it is attached to, the one the loop sacrifices or exiles each
+   * cycle; nor has a card with no front type line, which cannot show it is not an
+   * Aura. Mirror of loop_outlet_records. */
+  loopOutletRecords(): ActivatedRecord[] {
+    const [types] = frontTypes(this.typeLine);
+    if (types.size === 0 || types.has('aura')) return []; // an Aura, or no type line to show it is not one
+    return this.freeSacRecords().filter(outletQualifiersPass);
+  }
+
+  isLoopOutlet(): boolean {
+    return this.loopOutletRecords().length > 0;
   }
 }
 
@@ -559,10 +656,104 @@ function templateSacRecursion(members: MemberModel[]): Verdict | null {
   return v;
 }
 
-/** Find a closing graveyard-return (reanimator R, partner P) pair among the members,
- * preferring an unconditional reanimator over a coven-gated one. Mirror of
+// ─── Graveyard-return pair compatibility (plan step 2, row 3) — mirror combo_verifier_lib
+
+const Q_UNKNOWN = 'unknown';
+
+/** True when the qualifiers are missing or any field holds unknown. */
+function hasUnknown(q: TBItemQ | null): boolean {
+  if (q === null) return true;
+  return Object.values(q).some(
+    (v) => v === Q_UNKNOWN || (Array.isArray(v) && v.some((x) => x === Q_UNKNOWN)),
+  );
+}
+
+/** [lower-case card types and subtypes, subtypes as printed] of the front face. */
+function frontTypes(typeLine: string): [Set<string>, string[]] {
+  const front = (typeLine || '').split('//')[0];
+  const dash = front.indexOf('—');
+  const main = dash >= 0 ? front.slice(0, dash) : front;
+  const subtypes = (dash >= 0 ? front.slice(dash + 1) : '').split(/\s+/).filter(Boolean);
+  const words = main.split(/\s+/).filter(Boolean);
+  return [new Set([...words, ...subtypes].map((w) => w.toLowerCase())), subtypes];
+}
+
+/** P fits R's `returns`: one of P's front-face card types or subtypes is listed, or
+ * the list has permanent, or nonland_permanent and P is no land. */
+function fitsReturns(returns: TBReanimatorQ['returns'], typeLine: string): boolean {
+  const [types] = frontTypes(typeLine);
+  if (returns.includes('permanent')) return true;
+  if (returns.includes('nonland_permanent') && !types.has('land')) return true;
+  return returns.some((r) => r !== 'permanent' && r !== 'nonland_permanent' && types.has(r));
+}
+
+/** The zone R's enters trigger takes P from: for a death-return partner, the first of
+ * R's from_zones that P can be in when the trigger resolves; for an entry-exile
+ * partner, the graveyard (P was sacrificed). null when none fits. Mirror of gr_zone. */
+function grZone(R: MemberModel, P: MemberModel): string | null {
+  const fromZones: string[] = R.reanimatorQ?.from_zones ?? [];
+  if (P.hasFeature('death_return')) {
+    const reachable: string[] = P.deathReturnQ?.reachable_zones ?? [];
+    return fromZones.find((z) => reachable.includes(z) && z !== Q_UNKNOWN) ?? null;
+  }
+  return fromZones.includes('graveyard') ? 'graveyard' : null;
+}
+
+/** Pair compatibility of a reanimator R and a partner P: closes, guarded or no.
+ * Mirror of combo_verifier_lib.gr_compatible (its docstring states each clause). */
+function grCompatible(R: MemberModel, P: MemberModel): 'closes' | 'guarded' | 'no' {
+  if (P === R) return 'no';
+  const bound = R.reanimateBound();
+  const rq = R.reanimatorQ;
+  if (bound === null || !R.isCreature() || Math.trunc(P.manaValue || 0) > bound) return 'no';
+  const pAttach = P.hasFeature('death_return');
+  const pExile = P.hasFeature('exile_until_leaves') && P.isCreature();
+  if (R.hasFeature('aura_fetch')) {
+    // Brotherhood Outcast (both features) is aura-restricted too (DEC-526).
+    if (!(pAttach && P.isAura())) return 'no';
+  } else if (!(pAttach || pExile)) {
+    return 'no';
+  }
+  if (rq === null || hasUnknown(rq) || rq.life_cost !== 'none' || !fitsReturns(rq.returns, P.typeLine)) {
+    return 'no';
+  }
+  if (pAttach) {
+    const dq = P.deathReturnQ;
+    if (dq === null || hasUnknown(dq) || dq.return_on !== 'dies' || dq.creature_returns_to !== 'battlefield') {
+      return 'no';
+    }
+  } else {
+    const xq = P.exileQ;
+    if (xq === null || hasUnknown(xq) || xq.exile_on !== 'enters' || xq.return_on !== 'leaves') return 'no';
+    if (xq.exile_subject === 'restricted') {
+      const [, rSubtypes] = frontTypes(R.typeLine);
+      if (xq.exile_excludes.some((s) => rSubtypes.includes(s))) return 'no';
+    } else if (xq.exile_subject !== 'any_creature' && xq.exile_subject !== 'own_creature') {
+      return 'no';
+    }
+  }
+  if (grZone(R, P) === null) return 'no';
+  const condition = rq.condition;
+  const unconditional = condition === 'none' || condition === 'revolt';
+  if (condition === 'coven' || (unconditional && R.hasCovenGuard())) return 'guarded';
+  return unconditional ? 'closes' : 'no';
+}
+
+/** S has a loop outlet that can sacrifice the creature this core sacrifices each
+ * cycle: an outlet that asks for an untapped creature does not fit a death-return
+ * partner P that returns it tapped. Mirror of outlet_fits(S, R, P), whose clauses
+ * read only S and P. */
+function outletFits(S: MemberModel, P: MemberModel): boolean {
+  const tapped = P.hasFeature('death_return') && P.deathReturnQ?.returns_tapped === true;
+  return S.loopOutletRecords().some((rec) => !(tapped && rec.qualifiers?.needs_untapped === true));
+}
+
+/** Find a closing graveyard-return core (reanimator R, partner P) among the members
+ * with its outlet S, preferring a `closes` pair over a `guarded` (coven) one; S is the
+ * first member other than R and P (as in the enumerator) whose loop outlet fits that
+ * core. Mirror of
  * combo_verifier_lib._gr_pick_pair. */
-function grPickPair(members: MemberModel[]): [MemberModel, MemberModel, boolean] | null {
+function grPickPair(members: MemberModel[]): [MemberModel, MemberModel, boolean, MemberModel] | null {
   const reanimators = members.filter(
     (m) => m.isCreature() && (m.hasFeature('etb_reanimate') || m.hasFeature('aura_fetch')),
   );
@@ -571,47 +762,38 @@ function grPickPair(members: MemberModel[]): [MemberModel, MemberModel, boolean]
     (m) => m.isCreature() && m.hasFeature('exile_until_leaves'),
   );
   const partners = [...deathAttach, ...exileCreatures];
-  if (reanimators.length === 0 || partners.length === 0) return null;
-  let fallback: [MemberModel, MemberModel, boolean] | null = null;
+  const outlets = members.filter((m) => m.isLoopOutlet());
+  if (reanimators.length === 0 || partners.length === 0 || outlets.length === 0) return null;
+  let fallback: [MemberModel, MemberModel, boolean, MemberModel] | null = null;
   for (const R of reanimators) {
-    const auraRestricted = R.hasFeature('aura_fetch');
-    const bound = R.reanimateBound();
-    if (bound === null) continue;
-    const guarded = R.hasCovenGuard();
     for (const P of partners) {
-      if (P === R) continue;
-      const pmv = Math.trunc(P.manaValue || 0);
-      if (pmv > bound) continue;
-      const pAttach = P.hasFeature('death_return');
-      const pExile = P.hasFeature('exile_until_leaves') && P.isCreature();
-      if (auraRestricted) {
-        if (!(pAttach && P.isAura())) continue;
-      } else if (!(pAttach || pExile)) {
-        continue;
-      }
-      if (!guarded) return [R, P, false];
-      if (fallback === null) fallback = [R, P, true];
+      const verdict = grCompatible(R, P);
+      if (verdict === 'no') continue;
+      const S = outlets.find((s) => s !== R && s !== P && outletFits(s, P));
+      if (S === undefined) continue;
+      if (verdict === 'closes') return [R, P, false, S];
+      if (fallback === null) fallback = [R, P, true, S];
     }
   }
   return fallback;
 }
 
-/** T5 — death-return reanimator loop ⇒ infinite death triggers (k=0, DEC-526). Mirror
- * of combo_verifier_lib.template_graveyard_return. */
+/** T5 — death-return reanimator loop ⇒ infinite death triggers (k=0, DEC-526). The
+ * core and its outlet come from grPickPair (loop qualifiers, plan step 2); the trace
+ * names the zone R takes P from (grZone). Mirror of
+ * combo_verifier_lib.template_graveyard_return. */
 function templateGraveyardReturn(members: MemberModel[]): Verdict | null {
-  const freeSacs = members.filter((m) => m.freeCreatureSac());
-  if (freeSacs.length === 0) return null;
   const picked = grPickPair(members);
   if (picked === null) return null;
-  const [R, P, guarded] = picked;
-  const S = freeSacs.reduce((a, b) => (b.oracleId < a.oracleId ? b : a));
+  const [R, P, guarded, S] = picked;
+  const zone = grZone(R, P);
   const v = new Verdict();
   v.template = 'graveyard_return';
   const auraRestricted = R.hasFeature('aura_fetch');
   const pExile = P.hasFeature('exile_until_leaves') && !P.hasFeature('death_return');
   const rLine = auraRestricted
-    ? `${R.name}: ETB → fetch + attach ${P.name} (Aura) from graveyard`
-    : `${R.name}: ETB → return ${P.name} (mv ≤ ${R.reanimateBound()}) from graveyard`;
+    ? `${R.name}: ETB → fetch + attach ${P.name} (Aura) from ${zone}`
+    : `${R.name}: ETB → return ${P.name} (mv ≤ ${R.reanimateBound()}) from ${zone}`;
   if (pExile) {
     v.trace = [
       `${P.name}: ETB → exile ${R.name} until ${P.name} leaves`,
@@ -899,7 +1081,7 @@ function enumerateVerificationCandidates(deck: Member[], budget = ENUM_BUDGET): 
   const grPartners = gated(
     (m) => m.hasFeature('death_return') || (m.isCreature() && m.hasFeature('exile_until_leaves')),
   );
-  const grFreeSacs = gated((m) => m.freeCreatureSac());
+  const grFreeSacs = gated((m) => m.isLoopOutlet());
 
   const seen = new Set<string>();
   const out: Member[][] = [];
@@ -943,28 +1125,24 @@ function enumerateVerificationCandidates(deck: Member[], budget = ENUM_BUDGET): 
       }
     }
   }
-  // graveyard-return triples [R, P, S_repr] (DEC-526). One triple per compatible
-  // (reanimator, partner) with a single representative free sac (smallest oracleId).
+  // graveyard-return triples [R, P, S] (DEC-526). One triple per (reanimator,
+  // partner) pair grCompatible does not refuse, with the first free loop outlet
+  // (smallest oracleId, neither R nor P) that fits that core (plan step 2, row 4): one
+  // finding per core. templateGraveyardReturn re-derives the same S.
   if (grReanimators.length > 0 && grPartners.length > 0 && grFreeSacs.length > 0) {
-    const repSac = grFreeSacs.reduce((a, b) => (b.oracleId < a.oracleId ? b : a));
     for (const reE of grReanimators) {
-      if (reE === repSac) continue;
-      const R = modelOf.get(reE)!;
-      const auraRestricted = R.hasFeature('aura_fetch');
-      const bound = R.reanimateBound();
-      if (bound === null) continue;
+      const R = modelOf.get(reE);
+      if (R === undefined) continue;
       for (const pE of grPartners) {
-        if (pE === reE || pE === repSac) continue;
-        const P = modelOf.get(pE)!;
-        if (Math.trunc(P.manaValue || 0) > bound) continue;
-        const pAttach = P.hasFeature('death_return');
-        const pExile = P.hasFeature('exile_until_leaves') && P.isCreature();
-        if (auraRestricted) {
-          if (!(pAttach && P.isAura())) continue;
-        } else if (!(pAttach || pExile)) {
-          continue;
-        }
-        if (!add([reE, pE, repSac])) return out;
+        if (pE === reE) continue;
+        const P = modelOf.get(pE);
+        if (P === undefined || grCompatible(R, P) === 'no') continue;
+        const sE = grFreeSacs.find((s) => {
+          const Sm = modelOf.get(s);
+          return s !== reE && s !== pE && Sm !== undefined && outletFits(Sm, P);
+        });
+        if (sE === undefined) continue;
+        if (!add([reE, pE, sE])) return out;
       }
     }
   }
