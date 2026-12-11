@@ -155,7 +155,8 @@ export function ComboLab() {
   const [indexError, setIndexError] = useState<string>();
   const [deckCounts, setDeckCounts] = useState<Map<string, number | null> | null>(null);
 
-  const selectedId = params.get('deck') ?? index?.commanders[0]?.id ?? '';
+  // An empty ?deck= selects the default deck, like an absent one.
+  const selectedId = params.get('deck') || index?.commanders[0]?.id || '';
   const selectDeck = (id: string) => {
     const next = new URLSearchParams(params);
     next.set('deck', id);
@@ -505,30 +506,35 @@ export function ComboLab() {
 
   const toc: TocRow[] = [
     { key: 'disc', folio: '◈', label: 'The Disclosure', n: '' },
-    { key: 'a', folio: 'XII·a', label: 'Combos Present', n: report ? report.included.length : '—' },
+    {
+      key: 'a',
+      folio: 'XII·a',
+      label: 'Combos Present',
+      n: <TocCount count={report ? report.included.length : null} />,
+    },
     {
       key: 'b',
       folio: 'XII·b',
       label: 'Verified Loops',
-      n: !report ? '—' : report.tierB ? verifiedCount : <Unavailable />,
+      n: <TocCount count={report?.tierB ? verifiedCount : null} />,
     },
     {
       key: 'c',
       folio: 'XII·c',
       label: 'One–Two Cards Away',
-      n: report ? report.nearMisses.length : '—',
+      n: <TocCount count={report ? report.nearMisses.length : null} />,
     },
     {
       key: 'd',
       folio: 'XII·d',
       label: 'Synergy Candidates',
-      n: report?.synergy ? report.synergy.counts.pairs : '—',
+      n: <TocCount count={report?.synergy ? report.synergy.counts.pairs : null} />,
     },
     {
       key: 'e',
       folio: 'XII·e',
       label: 'Add a Synergy',
-      n: completions ? completions.tierC.length : '—',
+      n: <TocCount count={completions ? completions.tierC.length : null} />,
     },
   ];
 
@@ -989,6 +995,12 @@ interface PublishedCompletions {
  * screen reader. */
 function Unavailable() {
   return <GlyphWords words="unavailable">—</GlyphWords>;
+}
+
+/** A Contents count: the number, or a dash that a screen reader hears as "no
+ * count" (one word for every reason a count is absent). */
+function TocCount({ count }: { count: number | null }) {
+  return count === null ? <GlyphWords words="no count">—</GlyphWords> : count;
 }
 
 interface OwnedCollection {

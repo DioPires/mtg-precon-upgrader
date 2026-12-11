@@ -250,6 +250,60 @@ const tocCount = (page: Page, label: RegExp) =>
     .getByRole('button', { name: label })
     .locator('.gv1-lab-toc-n');
 
+const TOC_COUNT_ROWS = [
+  'Combos Present',
+  'Verified Loops',
+  'One–Two Cards Away',
+  'Synergy Candidates',
+  'Add a Synergy',
+] as const;
+type TocCountRow = (typeof TOC_COUNT_ROWS)[number];
+
+/** A Contents count: a number, or a dash that a screen reader hears as "no count". */
+type TocCountExpectation = 'a number' | 'no count';
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const tocRow = (page: Page, label: TocCountRow) =>
+  page
+    .getByRole('navigation', { name: /report contents/i })
+    .getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\s`) });
+
+/** Each Contents count row reads its label, then its number or "no count"; a
+ * dash still shows as "—". */
+async function expectTocCounts(
+  page: Page,
+  counts: Record<TocCountRow, TocCountExpectation>,
+  options: { timeout?: number } = {},
+): Promise<void> {
+  for (const label of TOC_COUNT_ROWS) {
+    const want = counts[label];
+    const row = tocRow(page, label);
+    if (want === 'a number') {
+      await expect(row).toHaveAccessibleName(new RegExp(`^${escapeRegExp(label)}\\s+\\d+$`), options);
+      await expect(row.locator('.gv1-lab-toc-n')).toHaveText(/^\d+$/);
+    } else {
+      await expect(row).toHaveAccessibleName(new RegExp(`^${escapeRegExp(label)}\\s+no count$`), options);
+      const count = row.locator('.gv1-lab-toc-n');
+      const dash = count.locator('[aria-hidden="true"]');
+      await expect(dash).toHaveText('—');
+      await expect(dash).toBeVisible();
+      // The words sit in the screen-reader-only box GlyphWords renders, and the
+      // dash is the only count text left on screen.
+      await expect(count.getByText('no count', { exact: true })).toHaveClass(/(^|\s)gv1-sr-only(\s|$)/);
+      const shownText = await count.evaluate((el) => {
+        const shown: string[] = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+          if (!t.parentElement?.closest('.gv1-sr-only')) shown.push(t.textContent ?? '');
+        }
+        return shown.join('').trim();
+      });
+      expect(shownText).toBe('—');
+    }
+  }
+}
+
 /** Card names of each loop card in the Tier B section, in page order. */
 async function loopNames(page: Page): Promise<string[][]> {
   return loopCards(page).evaluateAll((cards) =>
@@ -628,7 +682,9 @@ test('a fresh paste analysis drops the previous completions from both copies', a
   await expect(loopSection(page)).toContainText(/no loops or near-misses found/i);
   await expect(loopSection(page).getByText(/unavailable/i)).toHaveCount(0);
   await expect(tocCount(page, /verified loops/i)).toHaveText('0');
-  await expect(tocCount(page, /add a synergy/i)).toHaveText('—');
+  await expect(tocRow(page, 'Add a Synergy')).toHaveAccessibleName(/^Add a Synergy\s+no count$/);
+  await expect(tocCount(page, /add a synergy/i).locator('[aria-hidden="true"]')).toHaveText('—');
+  await expect(tocCount(page, /add a synergy/i).locator('[aria-hidden="true"]')).toBeVisible();
   for (const [button, head, emptyTierA, tierCPrefix] of copies) {
     const report = await copy(button, head);
     expect(report.split('\n')).toContain(emptyTierA);
@@ -715,7 +771,8 @@ test('a fleet → paste → fleet round trip never shows the filtered completion
   expect(filtered).toMatch(/^\d+$/);
 
   await page.getByRole('button', { name: /paste decklist/i }).click();
-  await expect(addCount).toHaveText('—');
+  await expect(tocRow(page, 'Add a Synergy')).toHaveAccessibleName(/^Add a Synergy\s+no count$/);
+  await expect(addCount.locator('[aria-hidden="true"]')).toHaveText('—');
   const seen = await watchAddSynergyCount(page);
   await page.getByRole('button', { name: /fleet deck/i }).click();
   await expect(completionSection(page).getByLabel('Max price')).toHaveValue('');
@@ -747,18 +804,26 @@ test('switching fleet decks shows no completion count while the new deck loads o
     await released;
     await route.fulfill({ status: 500, body: '' });
   });
-  const seen = await watchAddSynergyCount(page);
-  await other.click();
-  await expect(page.getByText('consulting the curated corpus …')).toBeVisible();
-  await expect(count).toHaveText('—');
-  release();
-  await expect(page.getByText('Could not load combos')).toBeVisible();
-  await expect(count).toHaveText('—');
-  // Every value since the click, adjacent repeats collapsed, is one dash: no
-  // count held through the loading window, and none published while deck A's
-  // report was still mounted during the switch.
-  const sinceClick = (await seen()).slice(1).filter((v, i, all) => i === 0 || v !== all[i - 1]);
-  expect(sinceClick).toEqual(['—']);
+  try {
+    const seen = await watchAddSynergyCount(page);
+    await other.click();
+    await expect(page.getByText('consulting the curated corpus …')).toBeVisible();
+    await expect(tocRow(page, 'Add a Synergy')).toHaveAccessibleName(/^Add a Synergy\s+no count$/);
+    release();
+    await expect(page.getByText('Could not load combos')).toBeVisible();
+    await expect(tocRow(page, 'Add a Synergy')).toHaveAccessibleName(/^Add a Synergy\s+no count$/);
+    await expect(count.locator('[aria-hidden="true"]')).toHaveText('—');
+    await expect(count.locator('[aria-hidden="true"]')).toBeVisible();
+    // Every value since the click, adjacent repeats collapsed, is one dash (its
+    // text is the dash and its screen-reader words): no count held through the
+    // loading window, and none published while deck A's report was still mounted
+    // during the switch.
+    const sinceClick = (await seen()).slice(1).filter((v, i, all) => i === 0 || v !== all[i - 1]);
+    expect(sinceClick).toEqual(['—no count']);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
 });
 
 // Reported in review 2026-12-11: a returning visitor's deck bundle is persisted
@@ -809,37 +874,49 @@ test("a second list whose completion search has not finished shows none of the f
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   // The first answer is a 404, which the price loader does not cache
   // (web/src/data/prices.ts), so the second list's section asks again; that
-  // request is never answered.
+  // request is held until the test ends, then answered 404.
   let priceRequests = 0;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route(/\/data\/spellbook\/price-index\.json/, async (route) => {
     priceRequests += 1;
-    if (priceRequests === 1) await route.fulfill({ status: 404, body: '' });
+    if (priceRequests > 1) await released;
+    await route.fulfill({ status: 404, body: '' });
   });
-  await analyzePaste(page, ['Basalt Monolith', 'Forsaken Monument']);
-  await expect(tocCount(page, /add a synergy/i)).toHaveText(/^[1-9]\d*$/);
-  await page.locator('.gv1-lab-textarea').fill('1 Island');
-  await page.getByRole('button', { name: /analyze/i }).click();
-  await expect(completionSection(page).getByText(/loading the knowledge base/)).toBeVisible();
-  await expect.poll(() => priceRequests).toBe(2);
-  await expect(tocCount(page, /add a synergy/i)).toHaveText('—');
-  const copies: [RegExp, RegExp, string, string][] = [
-    [/copy text/i, /^COMBO LAB/, '— TIER A · COMBOS PRESENT (0) —', '— TIER C · SPECULATIVE COMPLETIONS'],
-    [/copy markdown/i, /^# Combo Lab/, '## Tier A · Combos present (0)', '## Tier C · Speculative completions'],
-  ];
-  for (const [button, head, secondListTierA, tierCPrefix] of copies) {
-    await page.evaluate(() => navigator.clipboard.writeText(''));
-    await page.getByRole('button', { name: button }).click();
-    const clip = () => page.evaluate(() => navigator.clipboard.readText());
-    await expect.poll(clip).toMatch(head);
-    const report = await clip();
-    expect(report.split('\n')).toContain(secondListTierA);
-    expect(report).not.toContain(tierCPrefix);
+  try {
+    await analyzePaste(page, ['Basalt Monolith', 'Forsaken Monument']);
+    await expect(tocCount(page, /add a synergy/i)).toHaveText(/^[1-9]\d*$/);
+    await page.locator('.gv1-lab-textarea').fill('1 Island');
+    await page.getByRole('button', { name: /analyze/i }).click();
+    await expect(completionSection(page).getByText(/loading the knowledge base/)).toBeVisible();
+    await expect.poll(() => priceRequests).toBe(2);
+    await expect(tocRow(page, 'Add a Synergy')).toHaveAccessibleName(/^Add a Synergy\s+no count$/);
+    await expect(tocCount(page, /add a synergy/i).locator('[aria-hidden="true"]')).toHaveText('—');
+    await expect(tocCount(page, /add a synergy/i).locator('[aria-hidden="true"]')).toBeVisible();
+    const copies: [RegExp, RegExp, string, string][] = [
+      [/copy text/i, /^COMBO LAB/, '— TIER A · COMBOS PRESENT (0) —', '— TIER C · SPECULATIVE COMPLETIONS'],
+      [/copy markdown/i, /^# Combo Lab/, '## Tier A · Combos present (0)', '## Tier C · Speculative completions'],
+    ];
+    for (const [button, head, secondListTierA, tierCPrefix] of copies) {
+      await page.evaluate(() => navigator.clipboard.writeText(''));
+      await page.getByRole('button', { name: button }).click();
+      const clip = () => page.evaluate(() => navigator.clipboard.readText());
+      await expect.poll(clip).toMatch(head);
+      const report = await clip();
+      expect(report.split('\n')).toContain(secondListTierA);
+      expect(report).not.toContain(tierCPrefix);
+    }
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
   }
 });
 
 // Reported 2026-12-11: with the Tier B data not loaded, the page showed the
 // loops section as an analysis that ran and found nothing. It must say the
-// analysis is unavailable, in text, wherever the section or its count shows.
+// analysis is unavailable, in text, in the section and the disclosure cell.
 async function expectLoopsUnavailable(page: Page): Promise<void> {
   const section = page.getByRole('region', { name: 'Loops and near-misses' });
   await expect(section).toBeVisible();
@@ -848,11 +925,19 @@ async function expectLoopsUnavailable(page: Page): Promise<void> {
   );
   await expect(section).not.toContainText(/no loops or near-misses found/i);
   await expect(section.locator('.gv1-lab-sec-note')).toHaveText('unavailable');
-  // The Contents row shows a dash and reads "unavailable" to a screen reader.
-  await expect(
-    page.getByRole('navigation', { name: /report contents/i }).getByRole('button', { name: /verified loops/i }),
-  ).toHaveAccessibleName(/^Verified Loops\s+unavailable$/);
-  await expect(tocCount(page, /verified loops/i).locator('[aria-hidden="true"]')).toHaveText('—');
+  // The Contents row shows a dash and reads "no count", like every Contents
+  // count that is absent.
+  await expectTocCounts(
+    page,
+    {
+      'Combos Present': 'a number',
+      'Verified Loops': 'no count',
+      'One–Two Cards Away': 'a number',
+      'Synergy Candidates': 'a number',
+      'Add a Synergy': 'a number',
+    },
+    { timeout: 15000 },
+  );
 }
 
 test('with the Tier B index unavailable, paste mode shows the loops section as unavailable', async ({
@@ -866,7 +951,7 @@ test('with the Tier B index unavailable, paste mode shows the loops section as u
   await expectLoopsUnavailable(page);
 });
 
-test("with a deck's tier-b-loops.json unavailable, fleet mode shows the loops section and count as unavailable", async ({
+test("with a deck's tier-b-loops.json unavailable, fleet mode shows the loops section as unavailable and its Contents count as no count", async ({
   page,
 }) => {
   // A 404 makes the deck loader keep tierBLoops null (web/src/data/loader.ts).
@@ -883,4 +968,132 @@ test("with a deck's tier-b-loops.json unavailable, fleet mode shows the loops se
   const cellTree = await cell.ariaSnapshot();
   expect(cellTree).toMatch(/unavailable/);
   expect(cellTree).not.toContain('—');
+});
+
+// Owner decision 2026-12-11: every dash in the Contents keeps its look and reads
+// "no count" to a screen reader, whatever the reason the count is absent. One
+// test per way a dash appears; the Tier B case is in expectLoopsUnavailable.
+
+const NO_COUNTS = {
+  'Combos Present': 'no count',
+  'Verified Loops': 'no count',
+  'One–Two Cards Away': 'no count',
+  'Synergy Candidates': 'no count',
+  'Add a Synergy': 'no count',
+} as const;
+
+const NUMBERS = {
+  'Combos Present': 'a number',
+  'Verified Loops': 'a number',
+  'One–Two Cards Away': 'a number',
+  'Synergy Candidates': 'a number',
+  'Add a Synergy': 'a number',
+} as const;
+
+test('Contents: before any analysis, paste mode reads every count as no count', async ({ page }) => {
+  await page.goto('/combos?mode=paste');
+  await expect(page.getByText('Paste a decklist to consult the corpus')).toBeVisible();
+  await expectTocCounts(page, NO_COUNTS);
+});
+
+test('Contents: fleet mode reads no count while the deck index is held, then numbers', async ({ page }) => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let indexRequests = 0;
+  await page.route(/\/data\/index\.json/, async (route) => {
+    indexRequests += 1;
+    await released;
+    await route.continue();
+  });
+  try {
+    await page.goto('/combos?mode=fleet');
+    await expect.poll(() => indexRequests).toBeGreaterThan(0);
+    await expectTocCounts(page, NO_COUNTS);
+    release();
+    await expectTocCounts(page, NUMBERS, { timeout: 15000 });
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('Contents: a fleet deck whose files fail to load reads every count as no count', async ({ page }) => {
+  await page.route(/\/data\/commanders\/titan-convergence\//, (route) =>
+    route.fulfill({ status: 500, body: '' }),
+  );
+  await page.goto('/combos?mode=fleet&deck=titan-convergence');
+  await expect(page.getByText('Could not load combos')).toBeVisible();
+  await expectTocCounts(page, NO_COUNTS);
+});
+
+test('Contents: Add a Synergy reads no count until its search has published, then a number', async ({
+  page,
+}) => {
+  // The price index request is held, so the completion search cannot finish.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let priceRequests = 0;
+  await page.route(/\/data\/spellbook\/price-index\.json/, async (route) => {
+    priceRequests += 1;
+    await released;
+    await route.continue();
+  });
+  try {
+    await page.goto('/combos?mode=paste');
+    await page.locator('.gv1-lab-textarea').fill('1 Basalt Monolith\n1 Forsaken Monument');
+    await page.getByRole('button', { name: /analyze/i }).click();
+    await expect(completionSection(page).getByText(/loading the knowledge base/)).toBeVisible();
+    // The section shows its loading line before it asks for the price index (it
+    // reads the index's meta file first); wait until the request is held.
+    await expect.poll(() => priceRequests).toBe(1);
+    await expectTocCounts(page, { ...NUMBERS, 'Add a Synergy': 'no count' });
+    release();
+    await expectTocCounts(page, NUMBERS, { timeout: 15000 });
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test("Contents: a fleet deck loaded without its synergy-candidates.json reads Synergy Candidates as no count", async ({
+  page,
+}) => {
+  // A 404 makes the deck loader keep synergyCandidates null (web/src/data/loader.ts).
+  await page.route(/\/data\/commanders\/titan-convergence\/synergy-candidates\.json/, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  );
+  await page.goto('/combos?mode=fleet&deck=titan-convergence');
+  await expect(comboSection(page).locator('.gv1-lab-combo').first()).toBeVisible();
+  await expectTocCounts(page, { ...NUMBERS, 'Synergy Candidates': 'no count' }, { timeout: 15000 });
+});
+
+test('Contents: a paste analysis whose completion search failed reads Add a Synergy as no count', async ({
+  page,
+}) => {
+  // Only the completion search loads the price index (CompletionSec); a 500
+  // makes loadPriceIndex throw (web/src/data/prices.ts), so the search fails and
+  // the analysis does not.
+  await page.route(/\/data\/spellbook\/price-index\.json/, (route) =>
+    route.fulfill({ status: 500, body: '' }),
+  );
+  await page.goto('/combos?mode=paste');
+  await page.locator('.gv1-lab-textarea').fill('1 Basalt Monolith\n1 Forsaken Monument');
+  await page.getByRole('button', { name: /analyze/i }).click();
+  await expect(completionSection(page).getByText(/Could not run completion search/)).toBeVisible();
+  await expectTocCounts(page, { ...NUMBERS, 'Add a Synergy': 'no count' });
+});
+
+// Owner decision 2026-12-11: an empty deck parameter (?deck=) selects like an
+// absent one: the default deck.
+test('Contents: an empty deck parameter loads the default deck', async ({ page }) => {
+  await page.goto('/combos?mode=fleet&deck=');
+  await expect(
+    page.getByRole('listbox', { name: /fleet decks/i }).getByRole('option').first(),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(comboSection(page).locator('.gv1-lab-combo').first()).toBeVisible();
+  await expectTocCounts(page, NUMBERS, { timeout: 15000 });
 });
