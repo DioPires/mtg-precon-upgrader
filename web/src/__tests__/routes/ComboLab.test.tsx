@@ -139,7 +139,7 @@ const CONFIG: SynergyConfig = {
   },
 };
 
-describe('the owned list in Complete a Near-Miss (DEC-1150)', () => {
+describe('the owned list in Add a Synergy (DEC-1150)', () => {
   beforeEach(() => {
     vi.spyOn(deckLoader, 'loadIndex').mockResolvedValue({ commanders: [ALPHA_ENTRY] });
     vi.spyOn(deckLoader, 'loadDeck').mockResolvedValue(ALPHA_BUNDLE);
@@ -161,7 +161,7 @@ describe('the owned list in Complete a Near-Miss (DEC-1150)', () => {
         <ComboLab />
       </MemoryRouter>,
     );
-    const panel = await screen.findByRole('region', { name: 'Complete a near-miss' });
+    const panel = await screen.findByRole('region', { name: 'Add a synergy' });
     await within(panel).findByText('Arcane Signet');
     return panel;
   }

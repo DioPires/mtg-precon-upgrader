@@ -2,7 +2,7 @@
 
 DEC-501 (DEC-476 Phase 3). The deterministic loop verifier is the Combo Lab's
 Tier-B layer: it decides whether a small candidate loop **closes** under an
-explicit semantic model, classifies the verified loop, computes its prerequisites
+explicit semantic model, classifies the closing loop, computes its prerequisites
 and (on failure) its deficit vector, and records a full provenance chain. It is the
 single most soundness-sensitive component in the product — a false Tier-B positive
 is the worst failure class (PRD QE-4.1) — so this document states the model, the
@@ -29,7 +29,7 @@ human-reviewed items only (see §4) — as:
 - **guards** (zone / timing / control / summoning-sickness);
 - **feature roles** (`untap_permanent`, `blink`, `sac_outlet`, …).
 
-A candidate **verifies** (PRD 6.5) when, over one iteration:
+A candidate **closes under the model** (PRD 6.5) when, over one iteration:
 
 1. **Piece recurrence** — every cycle piece returns to an executable state;
 2. **Resource solvency** — every consumed resource has net delta ≥ 0;
@@ -37,6 +37,9 @@ A candidate **verifies** (PRD 6.5) when, over one iteration:
 4. **Finite-zone soundness** — a finite zone (library/graveyard/exile) that is
    net-consumed makes the loop **bounded** with a derived iteration count, not
    infinite.
+
+A loop that closes under the model is **verified** only where Commander Spellbook
+lists it (§5); otherwise it is a computed loop, not verified.
 
 ### Classification: the pair (k, finite-zone bound)
 
@@ -56,21 +59,44 @@ structural matcher over the modelled economies with an encoded closure argument.
 assert a closed loop** (`CLOSE_SAFE`); the rest detect structure and abstain. This
 single backstop is the primary guard against QE-4.1.
 
-| Template | Closure argument | May assert closure? |
+Closing is not verifying. No template may assert a loop Commander Spellbook does not
+list: the novel gate `NOVEL_SAFE` is empty (§5). A closing loop Spellbook lists is
+verified; one it does not list is a computed loop, not verified.
+
+| Template | Closure argument | May close under the model? (verified only if Spellbook lists the loop) |
 |---|---|---|
-| **`untap_mana`** | A self-untapping mana rock (taps for `p`, untaps for priced `u`) plus a *triggered per-tap mana amplifier* nets `p + amp − u`. Closes iff net > 0. Recurrence is intrinsic (the rock untaps itself); no finite zone consumed ⇒ k=0 infinite mana. Worked example: **Basalt Monolith** (tap +3, untap {3}) + **Forsaken Monument** (+1 per tap-for-{C}) ⇒ net +1 ⇒ infinite colorless mana. | **Yes** (mana magnitudes + priced untap cost are deterministic). |
-| **`blink_untap_mana`** | A `blink` piece + an `etb_trigger` piece whose ETB untaps ≥ `blink_cost` lands ⇒ infinite mana. | **Yes**, but only when both the blink cost and the untap count are priced (rare; usually abstains). |
+| **`untap_mana`** | A self-untapping mana rock (taps for `p`, untaps for priced `u`) plus a *triggered per-tap mana amplifier* that applies to that rock (the amplifier rule below) nets `p + amp − u`. Closes iff net > 0. Recurrence is intrinsic (the rock untaps itself); no finite zone consumed ⇒ k=0 infinite mana. Worked example: **Basalt Monolith** (tap +3, untap {3}) + **Forsaken Monument** (+1 per tap-for-{C}) ⇒ net +1 ⇒ infinite colorless mana. | **Yes** (mana magnitudes + priced untap cost are deterministic). |
+| **`blink_untap_mana`** | A `blink` piece + an `etb_trigger` piece whose ETB untaps more lands than `blink_cost` (strictly: break-even nets 0 mana) ⇒ infinite mana. | **Yes**, but only when both the blink cost and the untap count are priced (rare; usually abstains). |
 | **`blink_value`** | `blink` + `etb_trigger` value payoff. | **No** — the blink's activation cost cannot be reliably attributed from the KB (Deadeye Navigator grants its blink to a *paired* creature). Detects structure, abstains. |
 | **`sac_recursion`** | Aristocrats: `sac_outlet` + `sac_fodder` + death payoff. | **No** — the fodder's return cost and which activated ability is the outlet are not captured deterministically; pricing them fabricates numbers. Detects structure, abstains (a QE-2 diagnostic). |
-| **`graveyard_return`** (DEC-526) | Death-return reanimator loop: a free creature-sac outlet + a bounded ETB reanimator (`etb_reanimate`, or `aura_fetch`) + a compatible partner (`death_return` attachment, or `exile_until_leaves` creature) with `partner.mv ≤ reanimator bound`. Every return is a triggered ability (0 mana) and the free outlet is arbitrarily repeatable ⇒ k=0 infinite death triggers; no finite zone is net-consumed. Worked example: **Sun Titan** (ETB return mv ≤ 3) + **Necrogen Communion** (aura, mv 2; returns Sun Titan on death, self-buries) + **Viscera Seer** (free "Sacrifice a creature:") ⇒ sac Sun Titan → Necrogen returns it → Sun Titan ETB re-fetches Necrogen → repeat. | **Yes** — the reanimation bound (feature magnitude), the partner mana value, the aura type, and the free-outlet cost (no `{…}` token) are all deterministic. A **coven-/condition-gated** reanimator (Redemption Choir) cannot be guaranteed under the goldfish model, so it ABSTAINS (guarded engine + null-shortfall deficit → routed to the kb-gap abstention path, never a false near-miss). |
+| **`graveyard_return`** (DEC-526) | Death-return reanimator loop: a free creature-sac outlet + a bounded ETB reanimator (`etb_reanimate`, or `aura_fetch`) + a compatible partner (`death_return` attachment, or `exile_until_leaves` creature) with `partner.mv ≤ reanimator bound`. Every return is a triggered ability (0 mana) and the free outlet (the outlet rule below) is arbitrarily repeatable ⇒ k=0 infinite death triggers; no finite zone is net-consumed. Worked example: **Sun Titan** (ETB return mv ≤ 3) + **Necrogen Communion** (aura, mv 2; returns Sun Titan on death, self-buries) + **Viscera Seer** (free "Sacrifice a creature:") ⇒ sac Sun Titan → Necrogen returns it → Sun Titan ETB re-fetches Necrogen → repeat. | **Yes** — the reanimation bound (feature magnitude), the partner mana value, the aura type, and the free-outlet cost (no `{…}` token) are all deterministic. A **coven-/condition-gated** reanimator (Redemption Choir) cannot be guaranteed under the goldfish model, so it ABSTAINS (guarded engine + null-shortfall deficit → routed to the kb-gap abstention path, never a false near-miss). |
+
+### The amplifier rule
+
+`untap_mana`'s amplifier term counts **only** a *triggered per-tap mana amplifier*.
+The rule has two named parts, in both languages:
+
+1. **Candidate** (`is_mana_amplifier_candidate`; used by both enumerators and the
+   index builder): a card with `mana_add` and a trigger that reads exactly
+   "Whenever you tap a permanent for …", with no further qualifier. A typed subject
+   ("a Swamp", "a land creature": Crypt Ghast; Autumn Willow, Harmony) limits
+   the trigger to permanents the rock is not, and `mana_add` evidence without such a
+   trigger (the Mana Batteries) is no per-tap trigger: neither ever counts. One KB
+   card is a candidate today: Forsaken Monument.
+2. **Applies to the rock** (`amplifier_applies_to_rock`; used for pair forming and
+   in the template): if the trigger names a mana symbol ("for {C}"), the rock's own
+   mana text must show it. Staff of Compleation ("Add one mana of any color") shows
+   no {C}, so Forsaken Monument does not apply to it.
+
+The trace lists only the amplifiers counted. Real amplifiers worded otherwise
+(Kinnan, Bonder Prodigy; Mana Reflection; Nyxbloom Ancient) are not counted, so no
+loop is claimed with them.
 
 ### The Basalt + Thran non-example (the QE-4 regression guard)
 
-`untap_mana`'s amplifier term counts **only** a *triggered per-tap mana amplifier*
-(a "whenever you tap … for {C}, add …" trigger — Forsaken Monument, Mana
-Reflection). A second standalone mana rock (Thran Dynamo, Mana Vault) taps **once**
-and is then tapped — it is not an amplifier. Summing it would make every deck with
-two rocks falsely report infinite mana. `tests/test_combo_verifier.py::
+A second standalone mana rock (Thran Dynamo, Mana Vault) taps **once** and is then
+tapped — it is not an amplifier. Summing it would make every deck with two rocks
+falsely report infinite mana. `tests/test_combo_verifier.py::
 test_basalt_plus_thran_is_NOT_infinite` pins this.
 
 ### The graveyard-return family (DEC-526) and its soundness gates
@@ -85,14 +111,31 @@ self-buries), `exile_until_leaves` (a creature that exiles another creature unti
 leaves) — plus a `coven` guard. `template_graveyard_return` closes on these under four
 gates, each a pure function of the coarse KB fields, so a verified verdict stays sound:
 
-1. **Free, arbitrarily-repeatable kill.** The sac outlet's cost must contain **no
-   `{…}` token at all** — that single test excludes a mana cost (would leak mana) AND
-   a `{T}` tap (would cap the outlet at once per turn → k>0, not infinite). It must
-   also reference a creature/permanent, so an artifact-only outlet (Krark-Clan
-   Ironworks) that cannot sacrifice the loop's creature is excluded.
-2. **Bound covers the partner.** `partner.mv ≤ reanimator bound`, so the reanimator's
-   ETB can genuinely re-fetch the partner each cycle (Shepherd of the Cosmos, bound 2,
-   does *not* close with a mv-3 Gift of Immortality).
+1. **Free, arbitrarily-repeatable kill** (`free_creature_sac`). The sac outlet's
+   cost must contain **no `{…}` token at all** — that single test excludes a mana
+   cost (would leak mana) AND a `{T}` tap (would cap the outlet at once per turn →
+   k>0, not infinite). It must sacrifice a generic creature or permanent, not only
+   itself, so an artifact-only outlet (Krark-Clan Ironworks) and a self-only saccer
+   are excluded. These also reject an outlet:
+   - the card has the `once_per_turn` guard, read whatever its provenance (§4); the
+     guard is per card, so a limit on another of its abilities drops the outlet too;
+   - the cost starts with a condition word in `FREE_OUTLET_CONDITION_PREFIXES`:
+     Threshold, Delirium, Corrupted or Boast (a closed list);
+   - the cost names a subtype, a colour or a "with …" quality ("Sacrifice a white
+     creature", "a creature with defender");
+   - the cost asks for more than one creature ("Sacrifice two creatures");
+   - the cost pays life (Yawgmoth, Thran Physician; Razaketh, the Foulblooded; Warren
+     Soultrader).
+
+   Every other form stays accepted ("another creature or artifact", "an artifact,
+   creature, or land"). Each test reads the activation's own cost string. Known
+   misses: Greater Gargadon, Jinxed Ring and Jinxed Idol still count as free outlets.
+2. **Bound covers the partner.** `partner.mv ≤ reanimator bound` (Shepherd of the
+   Cosmos, bound 2, does *not* close with a mv-3 Gift of Immortality). Known limit:
+   the model does not read a reanimator's card-type restriction, so the bound alone
+   decides. Karmic Guide returns a creature card and cannot return Ferocity of the
+   Hunt, an Aura, yet the two close with a free outlet; such a loop reads "Computed
+   loop — not verified" until step 2.
 3. **Aura-fetch is Aura-restricted.** A card carrying both `etb_reanimate` and
    `aura_fetch` (Brotherhood Outcast: "return target **Aura or Equipment** card …") can
    only re-fetch an Aura, so it is treated as aura-fetch — never generic — and never
@@ -106,8 +149,9 @@ gates, each a pure function of the coarse KB fields, so a verified verdict stays
 the reanimator, a creature), so a warder that only exiles artifacts/enchantments
 (Leonin Relic-Warder) is excluded at extraction. Acceptance evidence — the 80-card
 Bartolomé del Presidio deck from video `1Yusxsud5BE` — lives in
-`web/src/lib/bartolomeVideo.test.ts` (41 distinct cores verified via the exact
-matchDecklist + verifyDeck paste-mode pipeline). Python unit coverage:
+`web/src/lib/bartolomeVideo.test.ts` (41 distinct closing cores via the exact
+matchDecklist + verifyDeck paste-mode pipeline; of the 171 closing findings,
+Spellbook lists 130 and 41 are computed loops). Python unit coverage:
 `tests/test_combo_verifier.py::test_graveyard_return_*`.
 
 ## 3. Mana parsing (strictly pure-mana)
@@ -125,10 +169,15 @@ as 1.
 A Tier-B verdict may consume **only** deterministic or human-reviewed KB items
 (`combo_kb_lib.tier_b_view`). LLM- and community-tag-sourced items are dropped. If a
 candidate would close using a dropped item, it is **capped at Tier C** with an
-explicit reason and never labelled verified until a human reviews the entry (KB-7).
+explicit reason and never labelled verified. Once a human reviews the entry (KB-7)
+the model may close the loop; it is verified only where Commander Spellbook lists it.
 The gate can only *withhold* a "verified" label, never inflate one — the
 conservative direction QE-4 demands. `test_provenance_gate_caps_llm_amplifier` pins
 this via the dual gated/ungated evaluation path.
+
+Guards are the exception: the free outlet's `once_per_turn` guard is read whatever
+its provenance (`MemberModel.raw_guards`). A guard only ever withholds a loop, so
+dropping an LLM-sourced guard with the gate would be the unsafe direction.
 
 ## 5. Corroboration vs. novel (DB-7 / DC-6)
 
@@ -136,11 +185,20 @@ this via the dual gated/ungated evaluation path.
   (Commander Spellbook ground truth); the computed verdict is recorded as
   *corroboration* and can never inflate the tier. This is the safe path and is
   exactly what QE-1b measures.
-- **Novel.** A loop *not* in the corpus that the verifier closes is a **novel Tier-B
-  finding**, gated stricter still: a `CLOSE_SAFE` template, strict resource gain, no
-  deficit, no capped provenance. DC-6 says novel infinite discovery is rare; the
-  fleet precompute confirms it (0 novel across 21 decks — the only fleet infinite
-  loop, Basalt + Forsaken in titan-convergence, is curated and corroborated).
+- **Novel: the gate is closed.** A loop *not* in the corpus that the verifier closes
+  would be novel only if it cleared the novel gate: a template in `NOVEL_SAFE`,
+  strict resource gain, no deficit, no capped provenance. `NOVEL_SAFE` is empty in
+  both languages, so no loop is novel-eligible. Such a loop is a **computed loop**:
+  filed under `engines` and shown as "Computed loop — not verified". The
+  `verifiedNovel` bucket and count stay in the file shape, always empty.
+- **One place decides.** `build_tier_b_candidates.bucket_disposition` (mirror
+  `comboVerify.ts` `bucketDisposition`) reads the verdict's novel-eligibility and
+  files a closing, minimal, unlisted, uncapped, novel-eligible loop as `novel`; no
+  other code decides it. Setting `NOVEL_SAFE` to `CLOSE_SAFE` makes the builder
+  tests fail.
+- **Reopening.** The gate was closed on 2026-12-10 (Combo Lab step 1). It reopens
+  only after step 2, the extractor pass, and a hand-labelled check showing no false
+  result.
 
 ## 6. Prerequisites (PR-3) and deficit vectors (6.6 / DB-4)
 
@@ -158,6 +216,15 @@ this via the dual gated/ungated evaluation path.
   (NM-1 Tier B) and the UC3 failure explanation (TX-3). A `shortfall` of `null` is a
   KB-gap abstention (the structure is present but the KB cannot price it) — a QE-2
   diagnostic, not surfaced as an actionable near-miss.
+- **A listed combo the model does not close is an abstention** (an uncapped
+  verdict; a capped one is filed as capped first). When Commander Spellbook lists
+  the card set as a combo and the model does not close it, the listed combo is the
+  better authority: only the uncapped verdict counts in `kbGapAbstentions`
+  and its deficit is not shown. Example: Basalt Monolith + Mesmeric Orb is listed
+  (infinite self-mill) while the model reads a 1-mana leak. A listed group that no
+  template reads returns no verdict and is not counted in `kbGapAbstentions`; it
+  still counts in `curatedPresent` and `candidatesConsidered` (Gravecrawler +
+  Phyrexian Altar).
 
 ## 7. Ranking (RK-2 completion, RK-3/RK-4 calibration)
 
@@ -169,12 +236,21 @@ minimal stock + piece count). Weights are **calibrated** by `qe1_regression.py
 --calibrate` (a deterministic grid maximising the RK-3 top-decile rate) with a
 hand-labelled engine set as a second source (RK-4 bias control), written to
 `data/combo-kb/verifier-ranking.json`. Re-run on any KB ontology-version change
-(QE-6). Ranking never alters tier (RK-6); presentation is coarse bands only (RK-5).
+(QE-6). Ranking never alters tier (RK-6); no ranking scalar is shown (RK-5): Tier C
+ships a coarse band, Tier B only its order.
 
 ## 8. Measured recall (QE-1b) and its diagnostics (QE-2)
 
-Soundness is the invariant; recall is **measured, never asserted**. On a 2,000-combo
-sample of the curated corpus the B-layer verifies **1** (`untap_mana`). This is
+Soundness is the invariant; recall is **measured, never asserted**. Here recall is
+the curated 2–3 card combos the B-layer **closes** (`uv run python
+scripts/qe1_regression.py`). On Spellbook corpus 2026-12-09 it closes **1,226 of
+55,635** (`--sample 0`; 1 `untap_mana`, 1,225 `graveyard_return`); it was 1,230
+before the amplifier and outlet rules above. The four lost are the Basalt Monolith +
+Leyline of Abundance + animator variants (Leyline's trigger names "a creature"); the
+outlet rule changed no closing combo. On the default 2,000-combo sample (most
+popular first) it closes **5** (1 `untap_mana`, 4 `graveyard_return`). Across the
+KB, 61 cards count as free outlets (84 before the outlet rule) and 1 card is an
+amplifier candidate (Forsaken Monument). This is
 **KB-extraction-bound, not verifier-bound**: the dominant miss classes are
 
 - `sac-recursion return cost not priceable` (Phase-1 extraction gap),
@@ -193,18 +269,29 @@ the real project; phases 2–4 consume it."
 **DEC-526 worked example of that growth.** Ontology v1.1 (the graveyard-return family
 above) closed the largest single "no modelled loop template" miss class — the
 death-return reanimator archetype. On the Bartolomé del Presidio fixture the B-layer
-went from 0 verified to 41 distinct verified cores, driven entirely by four new
+went from 0 closing to 41 distinct closing cores, driven entirely by four new
 deterministic features feeding one new closure template — recall grew by deepening the
 KB, not by loosening closure. The remaining QE-3 gap classes (clone, doublers,
 free-cast, type-changer, storm) are still abstained and await the same treatment.
 
 ## 9. Epistemic surface (EI-1/EI-2/EI-4)
 
-Every Tier-B finding is labelled and qualified as **"verified under Laço's game
-model"** (EI-2), with a goldfish disclosure (NG1). Corroborated loops render at Tier
-A; novel loops at Tier B; capped loops are disclosed but never labelled verified.
-Tier labels and the model-conditional qualifier survive every export path (EI-4);
-`web/src/__tests__/lib/tierBReport.test.ts` pins that. The verifier never claims
+Every Tier-B finding is computed by Laço's game model, never a rules proof (EI-2),
+with a goldfish disclosure (NG1). A loop is called verified only where Commander
+Spellbook lists it. One function, `findingClass` in `web/src/data/tierB.ts`, gives
+every label and every "verified" count on the page and in both exports, from a
+finding's `closes` and `corroboration` fields:
+
+| Class | Meaning | Shown as |
+|---|---|---|
+| `verified` | closes, and Spellbook lists it | Tier A, "Also curated · Tier A" |
+| `computed` | closes under the model only | Tier B, "Computed loop — not verified" |
+| `nearMiss` | does not close | Tier B, "Value engine / near-miss" |
+
+The page lists them under "Loops and near-misses". Capped loops are disclosed but
+never labelled verified. Tier labels and the model-conditional qualifier survive
+every export path (EI-4); `web/src/__tests__/lib/tierBReport.test.ts` and
+`web/src/__tests__/lib/spellbookReport.test.ts` pin that. The verifier never claims
 exhaustiveness (EI-3).
 
 ## 10. Paste-mode mirror (DEC-516, Phase 4)
@@ -232,5 +319,7 @@ Paste mode has no EDHREC crowd prior (decision 4); ranking is display-order only
 never shipped, so it does not affect the verdict. `web/src/lib/comboVerify.test.ts`
 pins **byte-parity** of the closure verdicts against every fleet deck's committed
 `tier-b-loops.json` output, plus targeted per-template unit tests over real KB cards.
-Paste-mode Tier-B near-miss completion (near-miss cover over the computed engine
-deficits) rides on the same output — the fleet-only deferral is removed.
+No completion search reads Tier-B deficits: the page never says a card closes a
+loop. The "Add a Synergy" panel (`web/src/lib/nearMissComplete.ts`) offers only
+Tier C synergy matches: pool cards with a feature no card in this deck has, which
+pairs with a feature a card in the deck has; no match is checked for closing a loop.

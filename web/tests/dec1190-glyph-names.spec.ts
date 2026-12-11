@@ -377,7 +377,7 @@ test('combos paste: Analyze reads its word, and a loop trace reads "then"', asyn
     .locator('.gv1-lab-textarea')
     .fill('1 Basalt Monolith\n1 Forsaken Monument\n1 Sheoldred, the Apocalypse\n1 Peer into the Abyss\n12345');
   await page.getByRole('button', { name: /analyze/i }).click();
-  await expect(page.getByRole('region', { name: /verified loops/i })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Loops and near-misses' })).toBeVisible();
   const trace = page.locator('details', { hasText: 'Loop trace' }).first();
   await trace.locator('summary').click();
   await expect(trace.locator('.gv1-lab-step').first()).toBeVisible();

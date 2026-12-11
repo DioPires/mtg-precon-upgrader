@@ -5,17 +5,19 @@
 // Paste-mode Tier-B loop verifier (DEC-516, DEC-476 Phase 4). Reproduces the Python
 // deterministic closure verifier for a pasted decklist, client-side, over the
 // committed tier-b-index.json (the loop-relevant raw KB projection the lean
-// feature index drops). Everything here is Tier B — machine-verified UNDER LAÇO'S
-// MODEL (EI-2), never a comprehensive-rules proof. Corroborated loops remain Tier A
+// feature index drops). Everything here is Tier B — computed by Laço's model (EI-2),
+// never a comprehensive-rules proof. Corroborated loops remain Tier A
 // (Commander Spellbook); the computed verdict is recorded as corroboration only
-// (DB-7). Novel infinite discovery is rare by design (DC-6) and strictly gated.
+// (DB-7). Since Combo Lab step 1 (2026-12-10) the novel gate NOVEL_SAFE is empty:
+// a loop Spellbook does not list is a computed loop, never a verified one.
 //
 // SOUNDNESS is the invariant, not recall (QE-4). Two mechanisms, both ported:
 //   1. Provenance gate (plan 6b): a Tier-B verdict consumes only deterministic /
 //      human-reviewed KB items; an llm/community item caps the finding at Tier C.
 //   2. Corroboration vs novel split (DB-7 / DC-6): only a NOT-in-corpus loop whose
-//      closure is fully derivable from the coarse features (CLOSE_SAFE) may be a
-//      novel Tier-B finding; other templates may only corroborate a curated combo.
+//      template is in NOVEL_SAFE may be a novel Tier-B finding; NOVEL_SAFE is empty,
+//      so every other closing loop either corroborates a curated combo or is an
+//      engine (a computed loop).
 //
 // Paste mode = NO EDHREC crowd prior (decision 4); ranking is display-order only
 // (never tier, never in the output), so the default weights are used. The parity
@@ -70,6 +72,46 @@ export function parseMana(cost: string | null | undefined): number | null {
   return total;
 }
 
+// ─── Free sacrifice outlet: cost conditions (mirror combo_verifier_lib, plan step 1,
+//     row 4) ──────────────────────────────────────────────────────────────────────
+
+/** Ability words that make a sacrifice cost conditional: Threshold and Delirium on
+ * the graveyard, Corrupted on an opponent's poison counters, Boast on this creature
+ * having attacked this turn (and once each turn). A closed list: a condition word not
+ * on it is missed until the extractor captures conditions as fields. Flavour words
+ * (Elder Arthur Maxson's "Blind Betrayal") are no condition and stay accepted. Mirror
+ * of combo_verifier_lib.FREE_OUTLET_CONDITION_PREFIXES. */
+const FREE_OUTLET_CONDITION_PREFIXES = ['threshold', 'delirium', 'corrupted', 'boast'] as const;
+
+const OUTLET_PREFIX_RE = new RegExp(`^\\s*(?:${FREE_OUTLET_CONDITION_PREFIXES.join('|')})\\b`, 'i');
+/** "Sacrifice two creatures", "Sacrifice three other creatures": more than one a time. */
+const OUTLET_MANY_RE = /\bsacrifice (?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|\d{2,})\b/i;
+/** A colour: "Sacrifice a white creature" (Heroism). */
+const OUTLET_COLOUR_RE = /\b(?:non-?)?(?:white|blue|black|red|green)\b/i;
+/** A "with ..." quality: "Sacrifice a creature with defender" (Towering Titan). */
+const OUTLET_QUALITY_RE = /\b(?:creatures?|permanents?) with\b/i;
+/** A subtype: a capitalised word after "Sacrifice" ("Sacrifice an Atog creature"). */
+const OUTLET_SUBTYPE_RE = /\b[A-Z]/;
+/** A life payment in the cost itself: "Pay 1 life, Sacrifice another creature". */
+const OUTLET_LIFE_RE = /\bpay \S+ life\b/i;
+
+/** True when this sacrifice activation's cost string carries a condition prefix, a
+ * subtype, colour or "with ..." quality, more than one creature, or a life payment
+ * (plan step 1, row 4). Reads the cost string only, never effect text. Mirror of
+ * combo_verifier_lib._free_outlet_cost_rejected. */
+function freeOutletCostRejected(cost: string): boolean {
+  const at = cost.toLowerCase().indexOf('sacrifice');
+  const obj = at >= 0 ? cost.slice(at + 'sacrifice'.length) : ''; // what the cost sacrifices
+  return (
+    OUTLET_PREFIX_RE.test(cost) ||
+    OUTLET_MANY_RE.test(cost) ||
+    OUTLET_COLOUR_RE.test(obj) ||
+    OUTLET_QUALITY_RE.test(obj) ||
+    OUTLET_SUBTYPE_RE.test(obj) ||
+    OUTLET_LIFE_RE.test(cost)
+  );
+}
+
 // ─── Feature model over a record (post provenance gate when gated) ────────────────
 
 interface Item {
@@ -104,6 +146,9 @@ export class MemberModel {
   ambient: Item[];
   triggers: { trigger: string; provenance: string }[];
   guards: string[];
+  /** Every guard, read gate-blind (plan step 1, row 4): a guard only ever withholds
+   * a loop, so a once_per_turn guard of any provenance still stops a free outlet. */
+  rawGuards: string[];
   eventsEmitted: string[];
   untapsOther: boolean;
   activated: (string | null)[];
@@ -129,6 +174,7 @@ export class MemberModel {
     this.guards = (gate ? rawGuards.filter((g) => tierBEligible(g.p)) : rawGuards).map(
       (g) => g.g,
     );
+    this.rawGuards = rawGuards.map((g) => g.g);
 
     // events_emitted + untaps_other are read gate-blind from the raw entry.
     this.eventsEmitted = rec.ev ?? [];
@@ -216,9 +262,17 @@ export class MemberModel {
    * / `Sacrifice this permanent` (or `Sacrifice <own name>`) can sacrifice only the
    * outlet itself, once — not a repeatable outlet for the loop's OTHER creatures
    * (Children of Korlis, Sakura-Tribe Elder, …). A generic `Sacrifice a/another
-   * creature|permanent` is required. */
+   * creature|permanent` is required.
+   *
+   * Conditional or limited outlets are rejected too (plan step 1, row 4): a card with
+   * the `once_per_turn` guard, read whatever its provenance (the guard is per card,
+   * so a limit on another of its abilities drops the outlet too); a cost that starts
+   * with one of FREE_OUTLET_CONDITION_PREFIXES; a cost that names a subtype, a colour
+   * or a "with ..." quality; a cost that asks for more than one creature; and a cost
+   * that pays life. Each test reads the sacrifice activation's own cost string. */
   freeCreatureSac(): boolean {
     if (!this.hasFeature('sac_outlet')) return false;
+    if (this.rawGuards.includes('once_per_turn')) return false; // at most one sacrifice a turn
     const ownName = (this.name || '').toLowerCase();
     for (const c of this.activated) {
       if (!c) continue;
@@ -228,6 +282,7 @@ export class MemberModel {
       // Self-only sacrifice can fire once on the outlet itself — not a loop outlet.
       if (/sacrifice this (?:creature|permanent)/.test(cl)) continue;
       if (ownName && cl.includes(`sacrifice ${ownName}`)) continue;
+      if (freeOutletCostRejected(c)) continue;
       // Require a generic sacrifice of a/another creature or permanent.
       if (
         /sacrifice (?:a|an|another|other|two|three|x|any number of|one or more)\b[^:]*?\b(?:creature|permanent)/.test(
@@ -266,14 +321,54 @@ class Verdict {
 
 // ─── Closure templates ────────────────────────────────────────────────────────────
 
-const AMPLIFIER_TRIGGER_RE =
-  /tap[^.]*\bfor\b[^.]*\{|would produce[^.]*mana|produces?[^.]*mana[^.]*additional|add(?:s)? an additional/i;
+// ─── Mana amplifier rule (mirror combo_verifier_lib, plan step 1, row 3) ─────────
+// Part 1, candidate (selection; the enumerator here, and the Python index builder): a trigger
+// "Whenever you tap a permanent for ..." with no further qualifier. A typed subject
+// ("a Swamp", "a creature", "a land", "an Island is tapped") limits the trigger to
+// permanents the loop's rock is not, and mana_add evidence without such a trigger
+// (the Mana Batteries' "then add an additional {B} for each charge counter removed")
+// is no per-tap trigger: neither ever counts.
+// Part 2, applies-to-rock (pair forming and the template): if the trigger names a
+// mana symbol ("for {C}"), the rock's own mana text must show it.
 
-function isManaAmplifier(m: MemberModel): boolean {
-  if (m.manaProduced() <= 0) return false;
-  for (const t of m.triggers) if (AMPLIFIER_TRIGGER_RE.test(t.trigger || '')) return true;
-  for (const it of [...m.provides, ...m.ambient]) {
-    if (it.feature === 'mana_add' && AMPLIFIER_TRIGGER_RE.test(it.evidence || '')) return true;
+const AMPLIFIER_CANDIDATE_TRIGGER_RE =
+  /^\s*whenever you tap a permanent for (?<what>mana|(?:\{[^{}]+\})+)\s*$/i;
+/** A mana symbol in KB evidence, whose closing brace the extractor may cut
+ * ("Add {C}{C}{C"). */
+const EVIDENCE_SYMBOL_RE = /\{([^{}]+)/g;
+
+/** The `what` part ("mana" or the mana symbols) of each candidate trigger. */
+function amplifierTriggers(m: MemberModel): string[] {
+  const out: string[] = [];
+  for (const t of m.triggers) {
+    const hit = AMPLIFIER_CANDIDATE_TRIGGER_RE.exec(t.trigger || '');
+    if (hit?.groups) out.push(hit.groups.what);
+  }
+  return out;
+}
+
+/** Amplifier rule, part 1 (candidate): a member that adds mana on EVERY tap of a
+ * permanent for mana (Forsaken Monument), read from a mana_add feature plus an untyped
+ * per-tap trigger. A plain mana rock (no such trigger) taps once and is not an
+ * amplifier. Mirror of combo_verifier_lib.is_mana_amplifier_candidate. */
+function isManaAmplifierCandidate(m: MemberModel): boolean {
+  return m.manaProduced() > 0 && amplifierTriggers(m).length > 0;
+}
+
+/** Amplifier rule, part 2 (applies-to-rock): a candidate amplifier adds mana when this
+ * rock is tapped. A trigger that names mana symbols ("for {C}") applies only when the
+ * rock's own mana text shows each of them (Staff of Compleation's "Add one mana of any
+ * color" shows no {C}); a trigger "for mana" applies to any rock. Mirror of
+ * combo_verifier_lib.amplifier_applies_to_rock. */
+function amplifierAppliesToRock(amp: MemberModel, rock: MemberModel): boolean {
+  const rockSymbols = new Set<string>();
+  for (const it of [...rock.provides, ...rock.ambient]) {
+    if (it.feature !== 'mana_add') continue;
+    for (const s of (it.evidence || '').matchAll(EVIDENCE_SYMBOL_RE)) rockSymbols.add(s[1].toUpperCase());
+  }
+  for (const what of amplifierTriggers(amp)) {
+    const named = [...what.matchAll(PIP_RE)].map((s) => s[1].toUpperCase());
+    if (named.every((s) => rockSymbols.has(s))) return true;
   }
   return false;
 }
@@ -309,13 +404,15 @@ function templateUntapMana(members: MemberModel[]): Verdict | null {
   const rock = rocks.reduce((a, b) => (b.manaProduced() > a.manaProduced() ? b : a));
   const p = rock.manaProduced();
   const u = rock.untapCost() ?? 0;
-  let amp = 0;
-  for (const m of members) if (m !== rock && isManaAmplifier(m)) amp += m.manaProduced();
+  // Plan step 1, row 3: only a candidate amplifier that applies to this rock is
+  // counted, and the trace lists only the amplifiers counted.
+  const counted = members.filter(
+    (m) => m !== rock && isManaAmplifierCandidate(m) && amplifierAppliesToRock(m, rock),
+  );
+  const amp = counted.reduce((sum, m) => sum + m.manaProduced(), 0);
   const net = p + amp - u;
   v.trace = [`${rock.name}: {T} → add ${p} mana`];
-  for (const m of members) {
-    if (m !== rock && m.manaProduced() > 0) v.trace.push(`${m.name}: +${m.manaProduced()} mana amplifier`);
-  }
+  for (const m of counted) v.trace.push(`${m.name}: +${m.manaProduced()} mana amplifier`);
   v.trace.push(`${rock.name}: pay ${u} → untap ${rock.name}`);
   v.trace.push(`net ${signed(net)} mana per cycle`);
   if (net > 0) {
@@ -564,7 +661,12 @@ const TEMPLATES = [
   templateSacRecursion,
 ];
 const CLOSE_SAFE = new Set(['untap_mana', 'blink_untap_mana', 'graveyard_return']);
-const NOVEL_SAFE = CLOSE_SAFE;
+/** Novel gate (plan step 1, row 1; mirror combo_verifier_lib.NOVEL_SAFE): the
+ * templates that may assert a loop Commander Spellbook does not list. Empty: a closing
+ * loop Spellbook does not list is a computed loop, never a verified one. Reopened only
+ * after the extractor pass (step 2) and a hand-labelled check that shows no false
+ * result. */
+const NOVEL_SAFE: ReadonlySet<string> = new Set<string>();
 
 function runTemplates(members: MemberModel[]): Verdict | null {
   for (const tmpl of TEMPLATES) {
@@ -714,7 +816,7 @@ function verifyCandidate(
 
   let verdict = runTemplates(members);
 
-  // Provenance-gate capping (plan 6b). If the gated analysis does not verify but the
+  // Provenance-gate capping (plan 6b). If the gated analysis does not close but the
   // same structure WOULD close using dropped llm/community items, cap at Tier C.
   const cappedFields = [...new Set(members.flatMap((m) => [...m.tierBCapped]))].sort();
   if (cappedFields.length > 0 && (verdict === null || !verdict.closes)) {
@@ -727,7 +829,7 @@ function verifyCandidate(
         cappedFields.join(', ') +
         ' came from LLM/community classification, not deterministic or ' +
         'human-reviewed extraction (plan decision 6b provenance gate); ' +
-        'would verify once a human reviews the entry (KB-7)';
+        'would close under the model once a human reviews the entry (KB-7)';
       verdict = uv;
     }
   }
@@ -781,15 +883,16 @@ function enumerateVerificationCandidates(deck: Member[], budget = ENUM_BUDGET): 
   const models = ent.map((e) => ({ e, m: new MemberModel(e.oracleId, e.rec, true) }));
   const gated = (pred: (m: MemberModel) => boolean) => models.filter(({ m }) => pred(m)).map(({ e }) => e);
 
-  const untappers = gated((m) => m.manaProduced() > 0 && m.untapCost() !== null);
-  const amplifiers = gated((m) => isManaAmplifier(m));
+  const untapperModels = models.filter(({ m }) => m.manaProduced() > 0 && m.untapCost() !== null);
+  const untappers = untapperModels.map(({ e }) => e);
+  const amplifierModels = models.filter(({ m }) => isManaAmplifierCandidate(m));
   const blinkers = gated((m) => m.hasFeature('blink'));
   const etbs = gated((m) => m.hasFeature('etb_trigger'));
   const outlets = gated((m) => m.hasFeature('sac_outlet'));
   const fodders = gated((m) => m.hasFeature('sac_fodder'));
   const payoffs = gated((m) => m.hasFeature('dies_trigger') || m.hasFeature('drain'));
-  // graveyard-return loop seeds (DEC-526)
   const modelOf = new Map<Member, MemberModel>(models.map(({ e, m }) => [e, m]));
+  // graveyard-return loop seeds (DEC-526)
   const grReanimators = gated(
     (m) => m.isCreature() && (m.hasFeature('etb_reanimate') || m.hasFeature('aura_fetch')),
   );
@@ -810,9 +913,11 @@ function enumerateVerificationCandidates(deck: Member[], budget = ENUM_BUDGET): 
     return out.length < budget;
   };
 
-  // untap-mana: rock × amplifier pairs; rock singleton when no amplifier present.
-  for (const r of untappers) {
-    const amps = amplifiers.filter((a) => a !== r);
+  // untap-mana: rock × amplifier pairs; rock singleton when no amplifier applies to it.
+  for (const { e: r, m: rm } of untapperModels) {
+    const amps = amplifierModels
+      .filter(({ e: a, m: am }) => a !== r && amplifierAppliesToRock(am, rm))
+      .map(({ e }) => e);
     if (amps.length === 0) add([r]);
     for (const a of amps) if (!add([r, a])) return out;
   }
@@ -866,6 +971,44 @@ function enumerateVerificationCandidates(deck: Member[], budget = ENUM_BUDGET): 
   return out;
 }
 
+// ─── Bucketing (mirror build_tier_b_candidates.bucket_disposition) ───────────────
+
+/** The disposition of one verdict (plan step 1, row 5): a closed set. `suppressed` is
+ * a closing loop that strictly contains a smaller closing loop (the same loop plus
+ * bystanders), which is not shown and not counted. Mirror of
+ * build_tier_b_candidates.Disposition. */
+export type Disposition = 'corroborated' | 'novel' | 'engine' | 'capped' | 'abstention' | 'suppressed';
+
+/** Where one verdict goes. `listed`: Commander Spellbook lists the group as a combo;
+ * `minimal`: no smaller closing loop lies inside it; `concreteDeficit`: the deficit
+ * vector has a numeric shortfall (null is a KB-gap: cost unmodelled);
+ * `novelEligible`: the verdict clears the novel gate (NOVEL_SAFE), the one place that
+ * decides whether an unlisted closing loop may be filed as novel.
+ *
+ * A listed group the model does not close is an abstention, never an engine, once the
+ * verdict is uncapped (a capped verdict is filed as capped first) (owner decision 2,
+ * 2026-12-10): the listed combo is the better authority, so the model's
+ * deficit is not shown. A closing loop Spellbook does not list is novel when it clears
+ * the novel gate, else an engine (a computed loop); the gate is closed, so it is always
+ * an engine. Mirror of build_tier_b_candidates.bucket_disposition. */
+export function bucketDisposition(v: {
+  closes: boolean;
+  listed: boolean;
+  minimal: boolean;
+  capped: boolean;
+  concreteDeficit: boolean;
+  novelEligible: boolean;
+}): Disposition {
+  if (v.capped) return 'capped';
+  if (v.closes) {
+    if (!v.minimal) return 'suppressed';
+    if (v.listed) return 'corroborated';
+    return v.novelEligible ? 'novel' : 'engine';
+  }
+  if (v.listed) return 'abstention';
+  return v.concreteDeficit ? 'engine' : 'abstention';
+}
+
 // ─── Deck driver (mirror build_tier_b_candidates.build_deck, paste mode) ──────────
 
 export interface TierBVerifyResult {
@@ -899,14 +1042,12 @@ const EMPTY_RESULT: TierBVerifyResult = {
 };
 
 function render(v: Verdict, inCurated: boolean): TierBFinding {
-  const band = v.closes ? 'verified' : v.loopClass === 'engine' ? 'engine' : 'candidate';
   return {
     cards: v.provenance.members.map((m) => m.name).slice().sort(),
     closes: v.closes,
     template: v.template,
     loopClass: v.loopClass,
     k: v.k,
-    band,
     resultTypes: v.resultTypes,
     finiteZoneBound: v.finiteZoneBound,
     trace: v.trace,
@@ -938,7 +1079,7 @@ export interface VerifyDeckOptions {
 /** Verify a pasted decklist for Tier-B loops. Mirror of build_deck (paste mode: no
  * EDHREC crowd prior, no ranking scalar shipped). Resolves names against the
  * committed tier-b-index; enumerates + curated groups; verifies; suppresses
- * non-minimal supersets; buckets by presentation tier. */
+ * non-minimal supersets; buckets each verdict by bucketDisposition. */
 export function verifyDeck(
   names: string[],
   index: TierBIndex | null,
@@ -1052,19 +1193,23 @@ export function verifyDeck(
     engines: [],
     capped: [],
   };
+  const bucketOf: Record<Exclude<Disposition, 'abstention' | 'suppressed'>, keyof typeof buckets> = {
+    corroborated: 'verifiedCorroborated',
+    novel: 'verifiedNovel',
+    engine: 'engines',
+    capped: 'capped',
+  };
   for (const r of verdicts) {
-    if (r.v.tierCapped) {
-      buckets.capped.push(r.finding);
-    } else if (r.v.closes) {
-      if (!minimalSet.has(r.key)) continue; // non-minimal superset
-      if (curated.has(r.key)) buckets.verifiedCorroborated.push(r.finding);
-      else if (r.v.novelEligible) buckets.verifiedNovel.push(r.finding);
-      else buckets.engines.push(r.finding);
-    } else {
-      const concrete = r.v.deficit.some((d) => d.shortfall !== null);
-      if (concrete || (r.v.loopClass === 'engine' && r.v.closes)) buckets.engines.push(r.finding);
-      else kbGapAbstentions += 1;
-    }
+    const disposition = bucketDisposition({
+      closes: r.v.closes,
+      listed: curated.has(r.key),
+      minimal: minimalSet.has(r.key),
+      capped: !!r.v.tierCapped,
+      concreteDeficit: r.v.deficit.some((d) => d.shortfall !== null),
+      novelEligible: r.v.novelEligible,
+    });
+    if (disposition === 'abstention') kbGapAbstentions += 1;
+    else if (disposition !== 'suppressed') buckets[bucketOf[disposition]].push(r.finding);
   }
 
   // Order by cards only (paste mode ships no rank scalar; ordering is display-only).

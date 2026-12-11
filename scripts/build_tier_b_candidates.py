@@ -15,16 +15,22 @@ Candidate sources (union, deduped):
      templates (untap-mana rocks, blink+ETB, sac outlet+fodder). The Tier-C graph
      cannot serve here — it excludes the mana_add↔mana_sink loop seed as noise.
 
-Findings are bucketed by presentation tier:
+Findings are bucketed by presentation tier (`bucket_disposition`):
   - `verifiedCorroborated` — closes AND already curated (Tier A, corroborated).
-  - `verifiedNovel` — closes, NOT curated, clears the strict novel gate (Tier B).
-    DC-6: expected to be rare.
-  - `engines` — closes as a k>0 value engine, OR near-miss with a deficit vector
-    (Tier B near-miss / Tier-C candidate; NM-1 Tier B, TX-3).
+  - `verifiedNovel` — closes, NOT curated, minimal, uncapped and novel-eligible
+    (combo_verifier_lib NOVEL_SAFE). Always empty while the novel gate is closed, so
+    a loop Commander Spellbook does not list is never verified.
+  - `engines` — a computed loop Spellbook does not list, OR a near-miss Spellbook
+    does not list with a concrete deficit vector (NM-1 Tier B, TX-3).
   - `capped` — would close but the provenance gate demotes it to Tier C (6b).
+  - a curated combo the model does not close (uncapped; a capped verdict is filed
+    as capped first) is a KB-gap abstention, counted in
+    `kbGapAbstentions`: the listed combo is the better authority, so the model's
+    deficit is not shown.
 
 No EDHREC scalar is written (decision 4 exposure gate); the crowd prior only nudges
-ranking order. Everything shipped is coarse bands + explainable traces (RK-5/TX-1).
+ranking order. Everything shipped is explainable traces, with no ranking scalar
+(RK-5/TX-1).
 
 Usage:
   uv run python scripts/build_tier_b_candidates.py [--deck ID ...]
@@ -37,6 +43,7 @@ import argparse
 import json
 import os
 import sys
+from typing import Literal
 
 import combo_synergy_lib as SYN
 import combo_verifier_lib as V
@@ -48,13 +55,49 @@ EDHREC_DIR = os.path.join(ROOT, "priv_data", "edhrec")
 MATCHING_MODEL = "tier-b-verifier-v1 (deterministic closure model, PRD 6.1-6.5)"
 
 MODEL_NOTE = (
-    "Tier B — machine-verified under Laço's game model (PRD 6.1-6.5), NOT a "
-    "comprehensive-rules proof (EI-2). A goldfish is assumed (NG1). Verdicts consume "
-    "only deterministic / human-reviewed KB items (provenance gate, plan 6b). "
-    "Corroborated loops remain Tier A (Commander Spellbook); novel loops are rare "
-    "by design (DC-6). Ranking is calibrated (RK-3) but presented as coarse bands "
-    "only (RK-5)."
+    "Tier B loops are computed by Laço's game model from deterministic or "
+    "human-reviewed KB items, assuming a goldfish; this is not a comprehensive-rules "
+    "proof. A loop is verified only where Commander Spellbook lists it."
 )
+
+# The disposition of one verdict (plan step 1, row 5): a closed set. `suppressed` is
+# a closing loop that strictly contains a smaller closing loop (the same loop plus
+# bystanders), which is not shown and not counted.
+Disposition = Literal["corroborated", "novel", "engine", "capped", "abstention", "suppressed"]
+
+
+def bucket_disposition(
+    closes: bool,
+    listed: bool,
+    minimal: bool,
+    capped: bool,
+    concrete_deficit: bool,
+    novel_eligible: bool,
+) -> Disposition:
+    """Where one verdict goes. `listed`: Commander Spellbook lists the group as a
+    combo; `minimal`: no smaller closing loop lies inside it; `concrete_deficit`: the
+    deficit vector has a numeric shortfall (None is a KB-gap: cost unmodelled);
+    `novel_eligible`: the verdict clears the novel gate (combo_verifier_lib
+    NOVEL_SAFE), the one place that decides whether an unlisted closing loop may be
+    filed as novel.
+
+    A listed group the model does not close is an abstention, never an engine, once
+    the verdict is uncapped (a capped verdict is filed as capped first) (owner
+    decision 2, 2026-12-10): the listed combo is the better authority, so the
+    model's deficit is not shown. A closing loop Spellbook does not list is novel
+    when it clears the novel gate, else an engine (a computed loop); the gate is
+    closed, so it is always an engine."""
+    if capped:
+        return "capped"
+    if closes:
+        if not minimal:
+            return "suppressed"
+        if listed:
+            return "corroborated"
+        return "novel" if novel_eligible else "engine"
+    if listed:
+        return "abstention"
+    return "engine" if concrete_deficit else "abstention"
 
 
 def fleet_ids() -> list[str]:
@@ -177,29 +220,25 @@ def build_deck(deck_id: str, ctx: dict) -> dict:
     minimal_set = set(minimal)
 
     buckets = {"verifiedCorroborated": [], "verifiedNovel": [], "engines": [], "capped": []}
+    bucket_of = {
+        "corroborated": "verifiedCorroborated",
+        "novel": "verifiedNovel",
+        "engine": "engines",
+        "capped": "capped",
+    }
     for v, rec, key in verdicts:
-        if v.tier_capped:
-            buckets["capped"].append(rec)
-        elif v.closes:
-            if key not in minimal_set:
-                continue  # a non-minimal superset of another verified loop
-            if key in curated:
-                buckets["verifiedCorroborated"].append(rec)
-            elif v.novel_eligible:
-                buckets["verifiedNovel"].append(rec)
-            else:
-                # closes but neither curated nor novel-eligible — present as an
-                # engine, never as a verified novel loop.
-                buckets["engines"].append(rec)
-        else:
-            # Only surface engines/near-misses with a CONCRETE numeric deficit; a
-            # shortfall of None is a KB-gap abstention (cost unmodelled), a QE-2
-            # diagnostic — not an actionable user-facing near-miss.
-            concrete = [d for d in v.deficit if d.get("shortfall") is not None]
-            if concrete or (v.loop_class == "engine" and v.closes):
-                buckets["engines"].append(rec)
-            else:
-                kb_gap_abstentions += 1
+        disposition = bucket_disposition(
+            closes=v.closes,
+            listed=key in curated,
+            minimal=key in minimal_set,
+            capped=bool(v.tier_capped),
+            concrete_deficit=any(d.get("shortfall") is not None for d in v.deficit),
+            novel_eligible=v.novel_eligible,
+        )
+        if disposition == "abstention":
+            kb_gap_abstentions += 1
+        elif disposition in bucket_of:
+            buckets[bucket_of[disposition]].append(rec)
 
     for b in buckets.values():
         b.sort(key=lambda r: (-r["_rank"], r["cards"]))
@@ -238,14 +277,12 @@ def build_deck(deck_id: str, ctx: dict) -> dict:
 
 def _render(v: V.Verdict, member_names: list[str], composite: float, in_curated: bool) -> dict:
     d = v.to_dict()
-    band = "verified" if d["closes"] else ("engine" if d["loopClass"] == "engine" else "candidate")
     return {
         "cards": sorted(member_names),
         "closes": d["closes"],
         "template": d["template"],
         "loopClass": d["loopClass"],
         "k": d["k"],
-        "band": band,
         "resultTypes": d["resultTypes"],
         "finiteZoneBound": d["finiteZoneBound"],
         "trace": d["trace"],

@@ -1,21 +1,13 @@
 // Computed near-miss completion — DEC-516 (DEC-476 Phase 4, NM-1..NM-7).
 //
-// The mechanistic recommendation engine (NM-7): given a decklist, find pool cards
-// that CLOSE the deck's near-misses. Two computed tiers, mirroring the epistemic
-// structure (NM-1):
-//   • Tier C (speculative) — dangling half-edges in the deck's provides/wants
-//     graph (a deck feature whose compatible partner feature nothing in the deck
-//     carries), paired with pool cards that carry that partner feature. Adding the
-//     card forms the coupling the Tier-C synergy engine would then display, so the
-//     completion is consistent with synergyMatch.ts by construction.
-//   • Tier B (computed) — a candidate loop that fails closure by a concrete numeric
-//     deficit (from the Phase-3 verifier's deficit vectors), paired with pool cards
-//     whose contribution closes that resource leak (NM-2 is honoured upstream: the
-//     deficit IS the verifier's event-trace-aware output; here we cover it with
-//     features known to supply the leaked resource). Tier-B deficits are supplied by
-//     the caller: fleet mode reads the precomputed tier-b-loops.json engines; paste
-//     mode computes them live via comboVerify.verifyDeck (DEC-516). When the caller
-//     passes no engines (index unavailable) Tier-B completion is skipped.
+// Tier C (speculative) only: dangling half-edges in the deck's provides/wants
+// graph (a deck feature whose compatible partner feature nothing in the deck
+// carries), paired with pool cards that carry that partner feature. Adding the
+// card forms the coupling the Tier-C synergy engine would then display, so the
+// completion is consistent with synergyMatch.ts by construction. A completion is
+// a synergy match; no completion is checked for closing a loop. The Tier-B deficit-cover
+// completions were removed in Combo Lab step 1 (2026-12-10): their only resource
+// was the mana leak, and the cards they named closed no loop.
 //
 // The search runs client-side over the committed full-coverage KB feature index
 // (the deployed KB projection): per-hole cost linear in pool size, pure precomputed-
@@ -26,64 +18,7 @@
 
 import type { FeatureIndex, SynergyConfig } from '../data/synergy';
 import type { PriceIndex, Currency, PriceRow } from '../data/prices';
-import type { TierBFinding } from '../data/tierB';
 import { buildNameToOid as buildNameToOidKeys, nameKeys, normalizeName } from './synergyMatch';
-
-// ─── Distance-to-closure (PRD 6.6) ───────────────────────────────────────────────
-//
-// A metric over near-misses, monotone in (number of missing pieces, deficit
-// magnitude), such that "missing 1 generic mana per iteration" ranks CLOSER than
-// "missing an entire engine piece" (6.6 worked example). Missing whole pieces
-// dominates; a pure numeric deficit (all pieces present, a resource leaks) contributes
-// a smaller-than-one term so it always ranks ahead of a missing-piece near-miss.
-const DIST_SMOOTH = 4;
-
-export function distanceToClosure(missingPieces: number, deficitMagnitude: number): number {
-  const mag = Math.max(0, deficitMagnitude);
-  return missingPieces + mag / (mag + DIST_SMOOTH);
-}
-
-// ─── Deficit-resource → closer-feature map (Tier-B, NM-3) ─────────────────────────
-//
-// Maps a verifier deficit resource to the ontology features that close it, ordered
-// strongest-closer-first, including ambient modifiers as first-class closers (NM-3).
-// Conservative and disclosed (NM-2, provenance-gate spirit): the only concrete numeric
-// deficit the Phase-3 verifier emits over the fleet is a per-iteration `mana` leak, and
-// only PER-ITERATION amplifiers/reducers can close it — a trigger doubler (amplifies the
-// mana trigger every iteration) or a cost reduction (cheaper cost every iteration). A
-// one-shot mana rock (`mana_add`) does not change the per-iteration net, so it is NOT a
-// closer here; including it would inflate the tier past what the model supports.
-const RESOURCE_CLOSERS: Record<string, string[]> = {
-  mana: ['trigger_doubler', 'cost_reduction'],
-};
-
-/** Every feature that closes SOME resource — the union of RESOURCE_CLOSERS values.
- * Used to pre-filter the Tier-B pool to cards that could close a leak (F4/DEC-522). */
-const ALL_CLOSER_FEATURES = new Set<string>(Object.values(RESOURCE_CLOSERS).flat());
-
-interface TierBPoolCard {
-  oid: string;
-  name: string;
-  ci: string;
-  /** Features this card SUPPLIES (provides ∪ ambient), intersected to closers. */
-  supplies: Set<string>;
-}
-
-/** Walk the index ONCE, keeping non-deck cards that supply ≥1 closer feature with
- * their (closer-only) supplies set. Order-preserving so downstream output is stable. */
-function buildTierBPool(index: FeatureIndex, deckOids: Set<string>): TierBPoolCard[] {
-  const pool: TierBPoolCard[] = [];
-  for (const [oid, row] of Object.entries(index.cards)) {
-    if (deckOids.has(oid)) continue;
-    const supplies = new Set<string>();
-    for (const field of [row.p, row.a]) {
-      if (!field) continue;
-      for (const [f] of field) if (ALL_CLOSER_FEATURES.has(f)) supplies.add(f);
-    }
-    if (supplies.size > 0) pool.push({ oid, name: row.n, ci: row.ci, supplies });
-  }
-  return pool;
-}
 
 // ─── Types ────────────────────────────────────────────────────────────────────────
 
@@ -123,20 +58,7 @@ export interface TierCCompletion {
   card: CompletionCard;
   couplings: CompletionCoupling[];
   economies: string[];
-  distance: number;
   band: 'strong' | 'speculative';
-}
-
-export interface TierBCompletion {
-  card: CompletionCard;
-  /** The candidate loop this completes (the engine's cards). */
-  loopCards: string[];
-  resource: string;
-  shortfall: number;
-  /** The completer feature that covers the leak, with its human label. */
-  closerFeature: string;
-  closerLabel: string;
-  distance: number;
 }
 
 export interface CompletionCounts {
@@ -144,8 +66,6 @@ export interface CompletionCounts {
   tierCConsidered: number;
   tierCTotal: number;
   tierC: number;
-  tierBTotal: number;
-  tierB: number;
   /** Suggestions dropped by each filter (for honest disclosure). */
   droppedByColor: number;
   droppedByPrice: number;
@@ -157,10 +77,6 @@ export interface CompletionReport {
   poolSize: number;
   currency: Currency;
   tierC: TierCCompletion[];
-  tierB: TierBCompletion[];
-  /** True when the caller supplied engine deficits (fleet precompute or the paste
-   * verifier); false only when the Tier-B verifier data is unavailable. */
-  tierBAvailable: boolean;
   counts: CompletionCounts;
   elapsedMs: number;
 }
@@ -168,18 +84,13 @@ export interface CompletionReport {
 export interface CompletionOptions {
   filters: CompletionFilters;
   prices: PriceIndex | null;
-  /** Engine deficits: fleet reads tier-b-loops.json; paste computes them via
-   * comboVerify.verifyDeck (DEC-516). Absent/null ⇒ Tier-B completion skipped. */
-  engines?: TierBFinding[] | null;
-  /** Result caps (NF-4). */
+  /** Result cap (NF-4). */
   tierCCap?: number;
-  tierBCap?: number;
   /** Max couplings shown per Tier-C completer. */
   couplingsPerCard?: number;
 }
 
 const TIER_C_CAP = 60;
-const TIER_B_CAP = 40;
 const COUPLINGS_PER_CARD = 6;
 
 // ─── Lean pool projection ─────────────────────────────────────────────────────────
@@ -393,7 +304,6 @@ export function analyzeCompletions(
         card: { name: row.n, ci: row.ci, price, owned },
         couplings: matched.slice(0, opts.couplingsPerCard ?? COUPLINGS_PER_CARD),
         economies,
-        distance: distanceToClosure(1, 0),
         band: composite >= constants.STRONG_BAND_CUT ? 'strong' : 'speculative',
       },
     });
@@ -404,84 +314,15 @@ export function analyzeCompletions(
   const tierCTotal = tierCScored.length;
   const tierC = tierCScored.slice(0, opts.tierCCap ?? TIER_C_CAP).map((s) => s.c);
 
-  // ── Tier-B completion: cover the verifier's deficit vectors (fleet precompute
-  // or paste-mode comboVerify.verifyDeck) ──
-  const engines = opts.engines ?? null;
-  const tierBAvailable = engines != null;
-  const tierBAll: { b: TierBCompletion; sort: number; pri: number }[] = [];
-  if (engines) {
-    // Pre-index the pool ONCE by closer capability (F4/DEC-522): the previous code
-    // rebuilt each card's SUPPLIES set and rescanned all ~14k rows on every
-    // engine×deficit. A closer must SUPPLY the feature (provides or ambient —
-    // doublers and cost reducers are ambient/static effects in the KB). A card that
-    // merely WANTS the feature does not close the leak, so `w` is excluded. Filtering
-    // to closer-supplying cards is a pure optimization (a non-supplier never matched
-    // closerFeatures.find); iteration order is preserved so output is byte-identical.
-    const tierBPool = buildTierBPool(index, deckOids);
-    for (const eng of engines) {
-      for (const d of eng.deficit) {
-        if (d.shortfall == null || d.shortfall <= 0) continue; // KB-gap abstentions skipped
-        const closerFeatures = RESOURCE_CLOSERS[d.resource];
-        if (!closerFeatures) continue;
-        const loopOids = new Set<string>();
-        for (const cn of eng.cards) {
-          const oid = resolveOid(cn, nameToOid);
-          if (oid) loopOids.add(oid);
-        }
-        const dist = distanceToClosure(0, d.shortfall);
-        const seen = new Set<string>();
-        for (const pc of tierBPool) {
-          // closerFeatures is strongest-first; take the strongest supplied.
-          const closer = closerFeatures.find((cf) => pc.supplies.has(cf));
-          if (!closer) continue;
-          // Filters.
-          if (!ciWithin(pc.ci, deckCi)) continue;
-          const price = priceFromRow(prices?.[normalizeName(pc.name)], currency);
-          if (!passesPrice(price, filters.maxPrice)) continue;
-          const owned = ownedOids ? ownedOids.has(pc.oid) : null;
-          if (filters.ownedOnly && owned === false) continue;
-          const key = normalizeName(pc.name);
-          if (loopOids.has(pc.oid) || seen.has(key)) continue;
-          seen.add(key);
-          tierBAll.push({
-            sort: dist,
-            pri: closerFeatures.indexOf(closer),
-            b: {
-              card: { name: pc.name, ci: pc.ci, price, owned },
-              loopCards: eng.cards,
-              resource: d.resource,
-              shortfall: d.shortfall,
-              closerFeature: closer,
-              closerLabel: config.labels[closer] ?? closer,
-              distance: dist,
-            },
-          });
-        }
-      }
-    }
-  }
-  // Rank near-misses by distance-to-closure (NM-6), then by completed-finding strength
-  // (strongest closer first — a trigger doubler reaches strict gain more reliably than a
-  // cost reduction), then by name for stability.
-  tierBAll.sort(
-    (a, b) => a.sort - b.sort || a.pri - b.pri || cmpStr(a.b.card.name, b.b.card.name),
-  );
-  const tierBTotal = tierBAll.length;
-  const tierB = tierBAll.slice(0, opts.tierBCap ?? TIER_B_CAP).map((s) => s.b);
-
   return {
     deckColorIdentity: filters.deckColorIdentity,
     poolSize: Object.keys(index.cards).length,
     currency,
     tierC,
-    tierB,
-    tierBAvailable,
     counts: {
       tierCConsidered,
       tierCTotal,
       tierC: tierC.length,
-      tierBTotal,
-      tierB: tierB.length,
       droppedByColor,
       droppedByPrice,
       droppedByOwned,

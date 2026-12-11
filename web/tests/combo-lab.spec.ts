@@ -82,15 +82,16 @@ test('paste mode runs the Tier-B verifier and surfaces a known loop (DEC-516)', 
 }) => {
   await page.goto('/combos?mode=paste');
   // A known 2-card infinite-mana loop: the client-side verifier should surface it
-  // (corroborated if matched as a curated combo, novel if only enumerated).
+  // in the section of loops and near-misses (step 1: the section is named for what
+  // it holds, since a computed loop or a near-miss is not verified).
   await page.locator('.gv1-lab-textarea').fill('1 Basalt Monolith\n1 Forsaken Monument');
   await page.getByRole('button', { name: /analyze/i }).click();
-  const tierB = page.getByRole('region', { name: /verified loops/i });
+  const tierB = page.getByRole('region', { name: 'Loops and near-misses' });
   await expect(tierB).toBeVisible();
   await expect(tierB).toContainText(/Basalt Monolith/);
   await expect(tierB).toContainText(/Forsaken Monument/);
   // Completions also run for paste mode inside the new layout.
-  const panel = page.getByRole('region', { name: /complete a near-miss/i });
+  const panel = page.getByRole('region', { name: 'Add a synergy' });
   await expect(panel).toBeVisible();
   await expect(panel.locator('.gv1-lab-note', { hasText: /pool cards/i })).toBeVisible({
     timeout: 30000,
@@ -124,7 +125,7 @@ test('Markdown export preserves tier labels + attribution (RT-4)', async ({ page
 
 test('completions auto-run with price + owned filters (NM-1/NM-5)', async ({ page }) => {
   await page.goto('/combos?mode=fleet&deck=titan-convergence');
-  const panel = page.getByRole('region', { name: /complete a near-miss/i });
+  const panel = page.getByRole('region', { name: 'Add a synergy' });
   await expect(panel).toBeVisible();
   // The pool scan runs on its own and reports its latency + filter accounting (NF-4).
   await expect(
@@ -192,7 +193,7 @@ async function ownedOnlyRows(page: Page, owned: string[]): Promise<string[]> {
     localStorage.setItem('grimoire-owned-cards', JSON.stringify(entries));
   }, owned.map((n) => [n, 1]));
   await page.goto('/combos?mode=fleet&deck=creeping-corruption');
-  const panel = page.getByRole('region', { name: /complete a near-miss/i });
+  const panel = page.getByRole('region', { name: 'Add a synergy' });
   await expect(
     panel.locator('.gv1-lab-note', { hasText: /searched .* pool cards in/i }),
   ).toBeVisible({ timeout: 30000 });
@@ -224,9 +225,313 @@ test('owned only: a collection of only a shared face name owns none of its cards
   // "Omit Variables" is the back face of Paradox Shaper, Theorix Metamage and Void
   // Extrapolator: owning that name alone owns none of them, so no row is left.
   expect(await ownedOnlyRows(page, ['Omit Variables'])).toEqual([]);
-  const panel = page.getByRole('region', { name: /complete a near-miss/i });
-  await expect(
-    panel.getByText('No computed loop deficits to complete under the current filters.'),
-  ).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Add a synergy' });
+  // Step 1 (2026-12-10): the panel holds Tier C synergy matches only; no
+  // deficit-cover (Tier B) part is left to report an empty list.
   await expect(panel.getByText('No half-edge completions under the current filters.')).toBeVisible();
+  await expect(panel).not.toContainText(/computed loop deficits|computed completions/i);
+});
+
+// Combo Lab step 1 (plan of 2026-12-10, owner-approved): the lab calls a loop
+// verified only when Commander Spellbook lists it, and never says a card
+// closes a loop. Paste cases wait for Analyze and the completion search. A
+// closing finding is a loop card with no leak line; a near-miss shows its
+// per-iteration leak. The Contents row "Verified Loops" counts only loops
+// that close and that Spellbook lists.
+
+const loopSection = (page: Page) => page.locator('section:has(#gv1-lab-sec-b)');
+const comboSection = (page: Page) => page.locator('section:has(#gv1-lab-sec-a)');
+const completionSection = (page: Page) => page.locator('section:has(#gv1-lab-sec-e)');
+const loopCards = (page: Page) => loopSection(page).locator('article.gv1-lab-combo');
+const closingLoops = (page: Page) => loopCards(page).filter({ hasNot: page.locator('.gv1-lab-leak') });
+const tocCount = (page: Page, label: RegExp) =>
+  page
+    .getByRole('navigation', { name: /report contents/i })
+    .getByRole('button', { name: label })
+    .locator('.gv1-lab-toc-n');
+
+/** Card names of each loop card in the Tier B section, in page order. */
+async function loopNames(page: Page): Promise<string[][]> {
+  return loopCards(page).evaluateAll((cards) =>
+    cards.map((card) =>
+      [...card.querySelectorAll('.gv1-lab-chain [data-card-name]')].map((s) => s.textContent ?? ''),
+    ),
+  );
+}
+
+async function analyzePaste(page: Page, cards: string[]): Promise<void> {
+  await page.goto('/combos?mode=paste');
+  await page.locator('.gv1-lab-textarea').fill(cards.map((c) => `1 ${c}`).join('\n'));
+  await page.getByRole('button', { name: /analyze/i }).click();
+  await expect(page.getByRole('region', { name: /bracket and rule-0 disclosure/i })).toBeVisible();
+  await expect(
+    completionSection(page).locator('.gv1-lab-note', { hasText: /searched .* pool cards in/i }),
+  ).toBeVisible({ timeout: 30000 });
+}
+
+/** The lines of a copied report under the heading line equal to `heading`, up to
+ * the next heading; empty when no line equals it. */
+function sectionLines(report: string, heading: string): string[] {
+  const lines = report.split('\n');
+  const start = lines.indexOf(heading);
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^(— |## )/.test(line)) break;
+    out.push(line);
+  }
+  return out;
+}
+
+test('step 1: Basalt Monolith + Crypt Ghast closes no loop (Swamp-only amplifier)', async ({ page }) => {
+  // Crypt Ghast: "Whenever you tap a Swamp for mana, add an additional {B}."
+  // Basalt Monolith is an artifact: "{T}: Add {C}{C}{C}." / "{3}: Untap this artifact."
+  await analyzePaste(page, ['Basalt Monolith', 'Crypt Ghast']);
+  await expect.poll(() => loopNames(page)).toEqual([['Basalt Monolith']]);
+  await expect(closingLoops(page)).toHaveCount(0);
+  const near = loopCards(page).first();
+  await expect(near.locator('.gv1-lab-leak')).toHaveText('Leaks 1 mana/iteration');
+  await expect(near).not.toContainText(/verified|computed loop/i);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+});
+
+test('step 1: Loot, the Anomaly is no free outlet (Threshold)', async ({ page }) => {
+  // Loot: "Threshold — Sacrifice another creature or planeswalker: ... Activate
+  // only if there are seven or more cards in your graveyard."
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Loot, the Anomaly']);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(closingLoops(page)).toHaveCount(0);
+});
+
+test('step 1: with Viscera Seer added, Spellbook 2292-3175-4775 stays Tier A and its trace names Seer', async ({
+  page,
+}) => {
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Loot, the Anomaly', 'Viscera Seer']);
+  await expect(comboSection(page).locator('.gv1-lab-link[href*="/2292-3175-4775"]')).toHaveCount(1);
+  await expect.poll(() => loopNames(page)).toEqual([['Necrogen Communion', 'Sun Titan', 'Viscera Seer']]);
+  await expect(closingLoops(page)).toHaveCount(1);
+  const loop = closingLoops(page).first();
+  await expect(loop.locator('.gv1-lab-tier-a')).toHaveCount(1);
+  await expect(loop.locator('.gv1-lab-step', { hasText: 'Viscera Seer' }).first()).toBeAttached();
+  await expect(tocCount(page, /verified loops/i)).toHaveText('1');
+});
+
+test('step 1: a listed loop is verified, a computed one is flagged not verified (page and exports)', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await analyzePaste(page, [
+    'Basalt Monolith',
+    'Forsaken Monument',
+    'Ferocity of the Hunt',
+    'Karmic Guide',
+    'Viscera Seer',
+  ]);
+  // Basalt Monolith + Forsaken Monument is Spellbook combo 4131-4547; Karmic
+  // Guide + Ferocity of the Hunt + Viscera Seer closes under the model only.
+  await expect(closingLoops(page)).toHaveCount(2);
+  const listed = closingLoops(page).filter({ hasText: 'Forsaken Monument' });
+  const computed = closingLoops(page).filter({ hasText: 'Karmic Guide' });
+  await expect(listed.locator('.gv1-lab-tier-a')).toHaveCount(1);
+  await expect(listed).not.toContainText(/not verified/i);
+  await expect(computed.locator('.gv1-lab-tier-a')).toHaveCount(0);
+  await expect(computed).toContainText('Computed loop — not verified');
+  await expect(computed).not.toContainText(/verified by the model/i);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('1');
+
+  // Each copied format: its Tier B heading, both loop rows (with their labels and
+  // their full card lists) inside the Tier B loops section (the Tier A section
+  // names Basalt Monolith + Forsaken Monument too), and one real Tier C row: the
+  // synergy search offers Acrobatic Leap in the strong band, with a price (its
+  // amount moves with data refreshes, so only its form is checked).
+  const copies: [RegExp, RegExp, string, string, string, string, RegExp][] = [
+    [
+      /copy text/i,
+      /^COMBO LAB/,
+      '— TIER B · LOOPS (1 verified · 1 computed) —',
+      '• [Tier A · verified, listed by Commander Spellbook] Basalt Monolith + Forsaken Monument',
+      '• [Tier B · Computed loop — not verified] Ferocity of the Hunt + Karmic Guide + Viscera Seer',
+      '— TIER C · SPECULATIVE COMPLETIONS',
+      /^• \[Tier C · strong\] Acrobatic Leap \([$€]\d+\.\d{2}\)$/,
+    ],
+    [
+      /copy markdown/i,
+      /^# Combo Lab/,
+      '## Tier B · Loops (1 verified · 1 computed)',
+      '- **[Tier A · verified, listed by Commander Spellbook]** Basalt Monolith + Forsaken Monument',
+      '- **[Tier B · Computed loop — not verified]** Ferocity of the Hunt + Karmic Guide + Viscera Seer',
+      '## Tier C · Speculative completions',
+      /^- \*\*\[Tier C · strong\]\*\* Acrobatic Leap \([$€]\d+\.\d{2}\) — adds /,
+    ],
+  ];
+  for (const [button, head, tierBHeading, listedRow, computedRow, tierCPrefix, tierCRow] of copies) {
+    await page.getByRole('button', { name: button }).click();
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clip).toMatch(head);
+    const report = await clip();
+    expect(report).not.toContain('All findings below are TIER A');
+    expect(report).not.toMatch(/verified under (the model|Laço)/i);
+    expect(report).not.toMatch(/closes the mana leak|loop closed/i);
+    const lines = report.split('\n');
+    expect(lines).toContain(tierBHeading);
+    // Each loop row whole: Markdown adds " — " and the loop class after the card
+    // list, which is cut off here (the label's own " — " sits inside its brackets).
+    const rows = sectionLines(report, tierBHeading)
+      .filter((l) => l.startsWith(listedRow.slice(0, 2)))
+      .map((l) => l.replace(/^(- \*\*\[[^\]]+\]\*\* .*?) — .*$/, '$1'));
+    expect(rows).toEqual([listedRow, computedRow]);
+    const tierCHeading = lines.find((l) => l.startsWith(tierCPrefix));
+    expect(tierCHeading).toBeDefined();
+    const tierC = sectionLines(report, tierCHeading ?? '');
+    expect(tierC.filter((l) => tierCRow.test(l))).toHaveLength(1);
+  }
+});
+
+test('step 1: with the Tier B index unavailable, each copy says so in its Tier B section', async ({
+  page,
+  context,
+}) => {
+  // A 404 makes loadTierBIndex resolve null (web/src/data/tierBIndex.ts), so the
+  // Tier B analysis does not run. Before step 1 both copies said so (in the
+  // completions section that step 1 removed); they must still say so.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.route(/\/data\/combo-kb\/tier-b-index\.json/, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  );
+  await analyzePaste(page, ['Basalt Monolith', 'Forsaken Monument']);
+  const copies: [RegExp, RegExp, string, string][] = [
+    [/copy text/i, /^COMBO LAB/, '— TIER B · LOOPS —', '  Unavailable — the Tier B verifier data could not be loaded.'],
+    [/copy markdown/i, /^# Combo Lab/, '## Tier B · Loops', '_Unavailable — the Tier B verifier data could not be loaded._'],
+  ];
+  for (const [button, head, heading, line] of copies) {
+    await page.getByRole('button', { name: button }).click();
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clip).toMatch(head);
+    const report = await clip();
+    expect(report.split('\n')).toContain(heading);
+    expect(sectionLines(report, heading).filter((l) => l.trim())).toEqual([line]);
+  }
+});
+
+test('step 1: a life-paying outlet is no free outlet (Yawgmoth, Thran Physician)', async ({ page }) => {
+  // Yawgmoth: "Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up
+  // to one target creature and draw a card." Spellbook lists no combo of these three.
+  await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', 'Yawgmoth, Thran Physician']);
+  await expect(tocCount(page, /combos present/i)).toHaveText('0');
+  await expect(closingLoops(page)).toHaveCount(0);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+});
+
+test('step 1: Forsaken Monument does not amplify Staff of Compleation', async ({ page }) => {
+  // Staff: "{T}, Pay 2 life: Add one mana of any color." / "{5}: Untap this
+  // artifact." Monument: "Whenever you tap a permanent for {C}, add an additional {C}."
+  // Staff taps for 1 and untaps for 5: net -4, 5 short of a gain.
+  await analyzePaste(page, ['Staff of Compleation', 'Forsaken Monument']);
+  await expect.poll(() => loopNames(page)).toEqual([['Staff of Compleation']]);
+  const near = loopCards(page).first();
+  await expect(near.locator('.gv1-lab-leak')).toHaveText('Leaks 5 mana/iteration');
+  await expect(near.locator('.gv1-lab-step', { hasText: 'Forsaken Monument' })).toHaveCount(0);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+});
+
+test('step 1: a mana leak gets no deficit-cover completion row', async ({ page }) => {
+  await analyzePaste(page, ['Basalt Monolith', 'Island']);
+  const panel = completionSection(page);
+  await expect(panel.locator('.gv1-lab-comp', { hasText: /leak|loops? closed/i })).toHaveCount(0);
+  await expect(panel).not.toContainText(/computed completions/i);
+});
+
+test('step 1: Basalt Monolith + Leyline of Abundance + Karn, Silver Golem stays in the Tier A list', async ({
+  page,
+}) => {
+  await analyzePaste(page, ['Basalt Monolith', 'Leyline of Abundance', 'Karn, Silver Golem']);
+  await expect(tocCount(page, /combos present/i)).toHaveText('1');
+  const combo = comboSection(page).locator('.gv1-lab-combo');
+  await expect(combo).toHaveCount(1);
+  await expect(combo.locator('.gv1-lab-chain [data-card-name]')).toHaveText([
+    'Karn, Silver Golem',
+    'Leyline of Abundance',
+    'Basalt Monolith',
+  ]);
+});
+
+test('step 1: titan-convergence keeps two listed Basalt combos in Tier A and shows neither as a deficit', async ({
+  page,
+}) => {
+  await page.goto('/combos?mode=fleet&deck=titan-convergence');
+  await expect(tocCount(page, /verified loops/i)).toHaveText('1');
+  const tierA = comboSection(page);
+  await expect(tierA.locator('.gv1-lab-link[href*="/4131-4235"]')).toHaveCount(1);
+  await expect(tierA.locator('.gv1-lab-link[href*="/1978-4131-5089"]')).toHaveCount(1);
+  await expect(
+    page.locator('.gv1-lab-stat', { hasText: /verified loops/i }).locator('.gv1-lab-stat-n'),
+  ).toHaveText('1');
+  const deficits = loopCards(page).filter({ has: page.locator('.gv1-lab-leak') });
+  const deficitNames = await deficits.evaluateAll((cards) =>
+    cards.map((card) =>
+      [...card.querySelectorAll('.gv1-lab-chain [data-card-name]')].map((s) => s.textContent ?? '').sort().join(' + '),
+    ),
+  );
+  expect(deficitNames).not.toContain('Basalt Monolith + Rings of Brighthearth');
+  expect(deficitNames).not.toContain('Basalt Monolith + Karn, the Great Creator + Voltaic Construct');
+});
+
+test('step 1: the browser verifier keeps the Python outlet and amplifier rules', async ({ page }) => {
+  // Plan step 1, rows 3 and 4, in the browser copy (web/src/lib/comboVerify.ts).
+  // Sun Titan ("Whenever this creature enters or attacks, you may return target
+  // permanent card with mana value 3 or less from your graveyard to the
+  // battlefield.") and Necrogen Communion (mana value 2; "When enchanted creature
+  // dies, return that card to the battlefield under your control.") close a loop
+  // with a repeatable free creature sacrifice outlet. Each paste below closed a
+  // loop before this step.
+  test.setTimeout(600_000);
+  const notFree: [string, string][] = [
+    // once per turn
+    ['Rakdos, the Muscle', 'Sacrifice another creature: ... Activate only once each turn.'],
+    // a condition prefix
+    ['Reaper of Flight Moonsilver', 'Delirium — Sacrifice another creature: ...'],
+    ['Broadside Bombardiers', 'Boast — Sacrifice another creature or artifact: ...'],
+    // a subtype, a colour, a "with ..." quality
+    ['Atogatog', 'Sacrifice an Atog creature: ...'],
+    ['Heroism', 'Sacrifice a white creature: ...'],
+    ['Towering Titan', 'Sacrifice a creature with defender: ...'],
+    // more than one creature
+    ['Tooth and Claw', 'Sacrifice two creatures: ...'],
+  ];
+  for (const [outlet] of notFree) {
+    await test.step(`${outlet} is no free outlet`, async () => {
+      await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', outlet]);
+      await expect(closingLoops(page)).toHaveCount(0);
+    });
+  }
+  // Controls: forms accepted before this step stay accepted; a flavour word is no
+  // condition.
+  const free: [string, string][] = [
+    ['Elder Arthur Maxson', 'Blind Betrayal — Sacrifice another creature: ...'],
+    ['Bartolomé del Presidio', 'Sacrifice another creature or artifact: ...'],
+  ];
+  for (const [outlet] of free) {
+    await test.step(`${outlet} stays a free outlet`, async () => {
+      await analyzePaste(page, ['Sun Titan', 'Necrogen Communion', outlet]);
+      await expect(closingLoops(page)).toHaveCount(1);
+      await expect(closingLoops(page).filter({ hasText: outlet })).toHaveCount(1);
+    });
+  }
+  // Amplifiers. Basalt Monolith: "{T}: Add {C}{C}{C}." / "{3}: Untap this
+  // artifact." (net 0). Neither card below adds mana each time Basalt Monolith is
+  // tapped, so only the Basalt-only near-miss remains.
+  const notAmplifiers: [string, string][] = [
+    // mana text without a per-tap trigger
+    ['Black Mana Battery', '{T}, Remove any number of charge counters from this artifact: Add {B}, then add an additional {B} for each charge counter removed this way.'],
+    // a typed per-tap trigger
+    ['Autumn Willow, Harmony', 'Whenever you tap a land creature for mana, add an additional {G}.'],
+  ];
+  for (const [card] of notAmplifiers) {
+    await test.step(`${card} does not amplify Basalt Monolith`, async () => {
+      await analyzePaste(page, ['Basalt Monolith', card]);
+      await expect.poll(() => loopNames(page)).toEqual([['Basalt Monolith']]);
+      await expect(closingLoops(page)).toHaveCount(0);
+    });
+  }
 });

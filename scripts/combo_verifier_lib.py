@@ -28,7 +28,8 @@ does not close under the model. Two mechanisms enforce this:
      infinite discovery is rare, so the novel gate is stricter still (no
      unresolved cost anywhere in the cycle, strict resource gain, proven
      recurrence). ``verify_candidate`` returns both the raw closure result and the
-     novel-eligibility flag; callers decide presentation.
+     novel-eligibility flag; callers decide presentation. Since Combo Lab step 1
+     (2026-12-10) the novel gate ``NOVEL_SAFE`` is empty: no loop is novel-eligible.
 
 Everything here is pure computation over the cached KB (NF-1: no generative call
 on the query path). The TS mirror ``web/src/lib/comboVerify.ts`` (DEC-516) re-
@@ -143,6 +144,50 @@ def mana_add_pips(cost: str) -> Optional[int]:
     return parse_mana(cost)
 
 
+# ─── Free sacrifice outlet: cost conditions (plan step 1, row 4) ────────────────
+# Ability words that make a sacrifice cost conditional: Threshold and Delirium on the
+# graveyard, Corrupted on an opponent's poison counters, Boast on this creature having
+# attacked this turn (and once each turn). A closed list: a condition word not on it
+# is missed until the extractor captures conditions as fields. Flavour words (Elder
+# Arthur Maxson's "Blind Betrayal") are no condition and stay accepted.
+FREE_OUTLET_CONDITION_PREFIXES = ("threshold", "delirium", "corrupted", "boast")
+
+_OUTLET_PREFIX_RE = re.compile(
+    r"^\s*(?:" + "|".join(FREE_OUTLET_CONDITION_PREFIXES) + r")\b", re.IGNORECASE
+)
+# "Sacrifice two creatures", "Sacrifice three other creatures": more than one a time.
+_OUTLET_MANY_RE = re.compile(
+    r"\bsacrifice (?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|\d{2,})\b",
+    re.IGNORECASE,
+)
+# A colour: "Sacrifice a white creature" (Heroism).
+_OUTLET_COLOUR_RE = re.compile(
+    r"\b(?:non-?)?(?:white|blue|black|red|green)\b", re.IGNORECASE
+)
+# A "with ..." quality: "Sacrifice a creature with defender" (Towering Titan).
+_OUTLET_QUALITY_RE = re.compile(r"\b(?:creatures?|permanents?) with\b", re.IGNORECASE)
+# A subtype: a capitalised word after "Sacrifice" ("Sacrifice an Atog creature").
+_OUTLET_SUBTYPE_RE = re.compile(r"\b[A-Z]")
+# A life payment in the cost itself: "Pay 1 life, Sacrifice another creature".
+_OUTLET_LIFE_RE = re.compile(r"\bpay \S+ life\b", re.IGNORECASE)
+
+
+def _free_outlet_cost_rejected(cost: str) -> bool:
+    """True when this sacrifice activation's cost string carries a condition prefix,
+    a subtype, colour or "with ..." quality, more than one creature, or a life
+    payment (plan step 1, row 4). Reads the cost string only, never effect text."""
+    at = cost.lower().find("sacrifice")
+    obj = cost[at + len("sacrifice"):] if at >= 0 else ""  # what the cost sacrifices
+    return bool(
+        _OUTLET_PREFIX_RE.search(cost)
+        or _OUTLET_MANY_RE.search(cost)
+        or _OUTLET_COLOUR_RE.search(obj)
+        or _OUTLET_QUALITY_RE.search(obj)
+        or _OUTLET_SUBTYPE_RE.search(obj)
+        or _OUTLET_LIFE_RE.search(cost)
+    )
+
+
 # ─── Feature model over a tier_b_view'd entry ────────────────────────────────────
 class MemberModel:
     """The loop-relevant projection of one KB entry, AFTER the provenance gate.
@@ -171,6 +216,10 @@ class MemberModel:
         self.ambient = view.get("ambient") or []
         self.triggers = view.get("triggers") or []
         self.guards = [g.get("guard") for g in (view.get("guards") or [])]
+        # Guards read gate-blind (plan step 1, row 4): a guard only ever withholds a
+        # loop, so an llm-sourced once_per_turn still stops a free outlet. Dropping it
+        # with the gate would be the unsafe direction.
+        self.raw_guards = [g.get("guard") for g in (entry.get("guards") or [])]
         self.events_emitted = list(entry.get("events_emitted") or [])  # structural
         # Self-untap scope (N1, QE-4). A card whose untap is directed at ANOTHER
         # permanent (Voltaic Key/Construct, Kiora's Follower, Vizier of Tumbling
@@ -291,9 +340,19 @@ class MemberModel:
         sacrifice only the outlet itself, once — it is not a repeatable outlet for the
         loop's OTHER creatures (Children of Korlis, Sakura-Tribe Elder, and ~120 more
         one-shot self-saccers corpus-wide). A generic ``Sacrifice a/another
-        creature|permanent`` is required."""
+        creature|permanent`` is required.
+
+        Conditional or limited outlets are rejected too (plan step 1, row 4): a card
+        with the ``once_per_turn`` guard, read whatever its provenance (the guard is
+        per card, so a limit on another of its abilities drops the outlet too); a
+        cost that starts with one of ``FREE_OUTLET_CONDITION_PREFIXES``; a cost that
+        names a subtype, a colour or a "with ..." quality; a cost that asks for more
+        than one creature; and a cost that pays life. Each test reads the sacrifice
+        activation's own cost string, never effect text."""
         if not self.has_feature("sac_outlet"):
             return False
+        if "once_per_turn" in self.raw_guards:
+            return False  # at most one sacrifice a turn: k>0, not a loop outlet
         own_name = (self.name or "").lower()
         for c in self.activated:
             if not c:
@@ -307,6 +366,8 @@ class MemberModel:
             if re.search(r"sacrifice this (?:creature|permanent)", cl):
                 continue
             if own_name and f"sacrifice {own_name}" in cl:
+                continue
+            if _free_outlet_cost_rejected(c):
                 continue
             # Require a generic sacrifice of a/another creature or permanent.
             if re.search(
@@ -367,28 +428,56 @@ class Verdict:
 # per-template soundness argument lives in docs/combo-verifier.md.
 
 
-# A "whenever you tap … for {C}"-style trigger that adds mana per tap event.
-_AMPLIFIER_TRIGGER_RE = re.compile(
-    r"tap[^.]*\bfor\b[^.]*\{|would produce[^.]*mana|produces?[^.]*mana[^.]*additional"
-    r"|add(?:s)? an additional",
+# ─── Mana amplifier rule (plan step 1, row 3), in two named parts ───────────────
+# Part 1, candidate (selection; both enumerators and the index builder): a trigger
+# "Whenever you tap a permanent for ..." with no further qualifier. A typed subject
+# ("a Swamp", "a creature", "a land", "an Island is tapped") limits the trigger to
+# permanents the loop's rock is not, and mana_add evidence without such a trigger
+# (the Mana Batteries' "then add an additional {B} for each charge counter removed")
+# is no per-tap trigger: neither ever counts.
+# Part 2, applies-to-rock (pair forming and the template): if the trigger names a
+# mana symbol ("for {C}"), the rock's own mana text must show it.
+_AMPLIFIER_CANDIDATE_TRIGGER_RE = re.compile(
+    r"^\s*whenever you tap a permanent for (?P<what>mana|(?:\{[^{}]+\})+)\s*$",
     re.IGNORECASE,
 )
+# A mana symbol in KB evidence, whose closing brace the extractor may cut
+# ("Add {C}{C}{C").
+_EVIDENCE_SYMBOL_RE = re.compile(r"\{([^{}]+)")
 
 
-def _is_mana_amplifier(m: MemberModel) -> bool:
-    """A member that adds mana on EVERY tap-for-mana event in the loop (Forsaken
-    Monument, Mana Reflection-style), detected by a mana_add feature plus a
-    per-tap/per-production trigger. A plain mana rock (no such trigger) taps once
-    and is not an amplifier — the sound distinction that keeps untap_mana honest."""
-    if m.mana_produced() <= 0:
-        return False
+def _amplifier_triggers(m: MemberModel) -> list[str]:
+    """The ``what`` part ("mana" or the mana symbols) of each candidate trigger."""
+    out = []
     for t in m.triggers:
-        if _AMPLIFIER_TRIGGER_RE.search(t.get("trigger", "") or ""):
-            return True
-    for it in m.provides + m.ambient:
-        if it.get("feature") == "mana_add" and _AMPLIFIER_TRIGGER_RE.search(
-            it.get("evidence", "") or ""
-        ):
+        hit = _AMPLIFIER_CANDIDATE_TRIGGER_RE.match(t.get("trigger", "") or "")
+        if hit:
+            out.append(hit.group("what"))
+    return out
+
+
+def is_mana_amplifier_candidate(m: MemberModel) -> bool:
+    """Amplifier rule, part 1 (candidate): a member that adds mana on EVERY tap of a
+    permanent for mana (Forsaken Monument), read from a mana_add feature plus an
+    untyped per-tap trigger. A plain mana rock (no such trigger) taps once and is not
+    an amplifier — the sound distinction that keeps untap_mana honest."""
+    return m.mana_produced() > 0 and bool(_amplifier_triggers(m))
+
+
+def amplifier_applies_to_rock(amp: MemberModel, rock: MemberModel) -> bool:
+    """Amplifier rule, part 2 (applies-to-rock): a candidate amplifier adds mana when
+    this rock is tapped. A trigger that names mana symbols ("for {C}") applies only
+    when the rock's own mana text shows each of them (Staff of Compleation's "Add one
+    mana of any color" shows no {C}); a trigger "for mana" applies to any rock."""
+    rock_symbols = {
+        s.upper()
+        for it in rock.provides + rock.ambient
+        if it.get("feature") == "mana_add"
+        for s in _EVIDENCE_SYMBOL_RE.findall(it.get("evidence") or "")
+    }
+    for what in _amplifier_triggers(amp):
+        named = {s.upper() for s in _PIP_RE.findall(what)}
+        if named <= rock_symbols:
             return True
     return False
 
@@ -430,13 +519,18 @@ def template_untap_mana(members: list[MemberModel]) -> Optional[Verdict]:
     # rock (Thran Dynamo, Mana Vault) taps ONCE and is then tapped — it is NOT an
     # amplifier and must never be summed here, or every deck with two rocks would
     # falsely verify infinite mana.
-    amp = sum(m.mana_produced() for m in members if m is not rock and _is_mana_amplifier(m))
+    # Plan step 1, row 3: only a candidate amplifier that applies to this rock is
+    # counted, and the trace lists only the amplifiers counted.
+    counted = [
+        m for m in members
+        if m is not rock and is_mana_amplifier_candidate(m) and amplifier_applies_to_rock(m, rock)
+    ]
+    amp = sum(m.mana_produced() for m in counted)
     net = p + amp - u
     v.ledger = {"mana": net}
     v.trace = [f"{rock.name}: {{T}} → add {p} mana"]
-    for m in members:
-        if m is not rock and m.mana_produced() > 0:
-            v.trace.append(f"{m.name}: +{m.mana_produced()} mana amplifier")
+    for m in counted:
+        v.trace.append(f"{m.name}: +{m.mana_produced()} mana amplifier")
     v.trace.append(f"{rock.name}: pay {u} → untap {rock.name}")
     v.trace.append(f"net {net:+d} mana per cycle")
     if net > 0:
@@ -911,7 +1005,7 @@ def verify_candidate(
     verdict = _run_templates(members)
 
     # Provenance-gate capping (plan decision 6b). If the GATED analysis does not
-    # verify but the same structure WOULD close using LLM/community items the gate
+    # close but the same structure WOULD close using LLM/community items the gate
     # dropped, surface it as a Tier-C candidate with an explicit cap reason — the
     # gate can only withhold "verified", never inflate it (QE-4).
     capped_fields = sorted({f for m in members for f in m.tier_b_capped})
@@ -919,13 +1013,13 @@ def verify_candidate(
         ungated = [MemberModel(e, gate=False) for e in entries]
         uv = _run_templates(ungated)
         if uv is not None and uv.closes:
-            uv.closes = False  # the GATED (sound) view does not verify
+            uv.closes = False  # the GATED (sound) view does not close
             uv.tier_capped = (
                 "capped at Tier C: loop-relevant field(s) "
                 + ", ".join(capped_fields)
                 + " came from LLM/community classification, not deterministic or "
                 "human-reviewed extraction (plan decision 6b provenance gate); "
-                "would verify once a human reviews the entry (KB-7)"
+                "would close under the model once a human reviews the entry (KB-7)"
             )
             verdict = uv
 
@@ -990,7 +1084,11 @@ def verify_candidate(
 # type, and free-outlet cost (no mana/tap token) — are all deterministic, and the
 # coven guard forces an abstain where the reanimation is conditional.
 CLOSE_SAFE = frozenset({"untap_mana", "blink_untap_mana", "graveyard_return"})
-NOVEL_SAFE = CLOSE_SAFE
+# Novel gate (plan step 1, row 1): the templates that may assert a loop Commander
+# Spellbook does not list. Empty: a closing loop Spellbook does not list is a computed
+# loop, never a verified one. Reopened only after the extractor pass (step 2) and a
+# hand-labelled check that shows no false result.
+NOVEL_SAFE: frozenset[str] = frozenset()
 
 
 def _run_templates(members: list[MemberModel]) -> Optional[Verdict]:
@@ -1025,7 +1123,7 @@ def _derive_finite_bound(members: list[MemberModel], verdict: Verdict) -> Option
 # scripts/qe1_regression.py (RK-3) against the curated corpus and a hand-labelled
 # engine set (RK-4 bias control), never hand-vibed — the fitted weights are written
 # to data/combo-kb/verifier-ranking.json and loaded here. Ranking never alters tier
-# (RK-6); presentation is coarse bands only (RK-5).
+# (RK-6); for Tier B it only sets the order, and no ranking scalar is shown (RK-5).
 DEFAULT_RANK_WEIGHTS = {
     "mechanistic_rate": 1.0,
     "startup_cost": 1.0,   # inverted signal (cheaper startup ranks higher)
@@ -1113,7 +1211,7 @@ def enumerate_verification_candidates(
         return [e for e, m in models if pred(m)]
 
     untappers = gated(lambda m: m.mana_produced() > 0 and m.untap_cost() is not None)
-    amplifiers = gated(_is_mana_amplifier)
+    amplifiers = gated(is_mana_amplifier_candidate)
     blinkers = gated(lambda m: m.has_feature("blink"))
     etbs = gated(lambda m: m.has_feature("etb_trigger"))
     outlets = gated(lambda m: m.has_feature("sac_outlet"))
@@ -1146,8 +1244,12 @@ def enumerate_verification_candidates(
     # rock × every mana source (which produced only supersets + noise). A rock with
     # no amplifier in the deck is a near-miss the deficit vector already explains, so
     # emit it as a singleton candidate too.
+    model_of = {id(e): m for e, m in models}
     for r in untappers:
-        amps = [m for m in amplifiers if m is not r]
+        amps = [
+            a for a in amplifiers
+            if a is not r and amplifier_applies_to_rock(model_of[id(a)], model_of[id(r)])
+        ]
         if not amps:
             add([r])  # near-miss: nets p-u, deficit names the missing amplifier
         for a in amps:
@@ -1183,7 +1285,6 @@ def enumerate_verification_candidates(
     # output one-finding-per-core. template_graveyard_return re-derives the same S.
     if gr_reanimators and gr_partners and gr_free_sacs:
         rep_sac = min(gr_free_sacs, key=lambda e: e.get("oracle_id", ""))
-        model_of = {id(e): m for e, m in models}
         for re_e in gr_reanimators:
             if re_e is rep_sac:
                 continue

@@ -26,8 +26,10 @@ test('A1: on /combos, a small picture from the file that fails sends one lookup 
     els.map((el) => `${el.getAttribute('data-card-name')}:${el.querySelector('img') ? 'img' : 'none'}`),
   );
   console.log(`A1 arts: ${arts.join(', ')}`);
-  // Four cards of the first deck's combos are in card-metadata.json (the hand-back names them).
-  const seeded = ['Academy Manufactor', 'Panharmonicon', 'Roaming Throne', 'Ancient Stone Idol'];
+  // One card of the first deck's completion rows is in card-metadata.json. The four
+  // named before Combo Lab step 1 (2026-12-10), Academy Manufactor, Panharmonicon,
+  // Roaming Throne and Ancient Stone Idol, sat in the deficit-cover rows the step removed.
+  const seeded = ['Well of Lost Dreams'];
   await expect
     .poll(() => seeded.filter((name) => lookups.includes(name)), { timeout: 60_000 })
     .toEqual(seeded);

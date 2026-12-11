@@ -11,13 +11,19 @@ the worst failure class (QE-4.1, false Tier-B positive).
 """
 
 import copy
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_combo_kb as build  # noqa: E402
+import build_tier_b_candidates as BTC  # noqa: E402
+import build_tier_b_index as BTI  # noqa: E402
+import combo_synergy_lib as SYN  # noqa: E402
 import combo_verifier_lib as V  # noqa: E402
 
 _ONT = build.load_ontology()
@@ -209,9 +215,11 @@ def test_corroboration_is_not_novel():
     assert v.closes and not v.novel_eligible  # curated => corroboration, not novel
 
 
-def test_novel_eligible_when_not_curated():
+def test_closing_loop_not_curated_is_not_novel():
+    # Plan step 1, row 1: the novel gate is empty, so a closing loop Spellbook does
+    # not list is a computed loop, never a verified novel one.
     v = V.verify_candidate([basalt(), forsaken()], in_curated=False)
-    assert v.closes and v.novel_eligible
+    assert v.closes and not v.novel_eligible
 
 
 # --------------------------------------------------------------------------- #
@@ -379,7 +387,7 @@ def test_graveyard_return_closes_infinite_death_triggers():
     assert v.loop_class == "infinite" and v.k == 0
     assert v.result_types == ["infinite_death_triggers"]
     assert v.accumulators == ["death_triggers"]
-    assert v.novel_eligible  # not curated + CLOSE_SAFE + strict gain + no deficit
+    assert not v.novel_eligible  # not curated, but the novel gate is closed (plan step 1, row 1)
 
 
 def test_graveyard_return_respects_mv_bound():
@@ -504,3 +512,362 @@ def test_free_creature_sac_excludes_self_only_saccers():  # DEC-530 F2
 def test_graveyard_return_corroboration_not_novel():
     v = V.verify_candidate([_reanimator(), _death_aura(), _free_sac()], in_curated=True)
     assert v.closes and not v.novel_eligible
+
+
+# =========================================================================== #
+# Combo Lab step 1 (plan of 2026-12-10, owner-approved): no false "verified"  #
+# and no false "loop closed". These cases run on the committed KB entries     #
+# (data/combo-kb/entries), the input both builders read, through the          #
+# functions the builders call: enumerate_verification_candidates and          #
+# verify_candidate (build_tier_b_candidates.build_deck), is_candidate_member  #
+# (build_tier_b_index), and build_deck itself. The card text quoted with each #
+# case gives the mechanics; the owner's decisions give the labels and the     #
+# buckets.                                                                    #
+# =========================================================================== #
+_KB_CACHE: dict = {}
+
+
+def _kb():
+    if not _KB_CACHE:
+        by_oid, name_to_oid = V.load_raw_kb_index()
+        _KB_CACHE.update(by_oid=by_oid, name_to_oid=name_to_oid)
+    return _KB_CACHE
+
+
+def kb_card(name):
+    """The committed KB entry of a card, by its full name (a copy)."""
+    kb = _kb()
+    for key in SYN.name_keys(name):
+        if key in kb["name_to_oid"]:
+            return copy.deepcopy(kb["by_oid"][kb["name_to_oid"][key]])
+    raise AssertionError(f"{name} has no KB entry")
+
+
+def _group_names(groups):
+    return sorted(sorted(e["name"] for e in g) for g in groups)
+
+
+# Basalt Monolith: "{T}: Add {C}{C}{C}." / "{3}: Untap this artifact."
+# Taps for 3 and untaps for 3: net 0, one mana short of a gain.
+
+# Amplifier candidates: a trigger "Whenever you tap a permanent for ..." with no
+# further qualifier. A typed subject never counts, nor mana evidence alone.
+TYPED_OR_TRIGGERLESS_AMPLIFIERS = [
+    # "Whenever you tap a Swamp for mana, add an additional {B}."
+    "Crypt Ghast",
+    # "Whenever you tap a land creature for mana, add an additional {G}."
+    "Autumn Willow, Harmony",
+    # "{T}, Remove any number of charge counters from this artifact: Add {B},
+    # then add an additional {B} for each charge counter removed this way."
+    "Black Mana Battery",
+]
+
+
+@pytest.mark.parametrize("amp", TYPED_OR_TRIGGERLESS_AMPLIFIERS)
+def test_typed_or_triggerless_amplifier_is_no_candidate(amp):
+    groups = V.enumerate_verification_candidates([kb_card("Basalt Monolith"), kb_card(amp)])
+    assert _group_names(groups) == [["Basalt Monolith"]]
+
+
+@pytest.mark.parametrize("amp", TYPED_OR_TRIGGERLESS_AMPLIFIERS)
+def test_typed_or_triggerless_amplifier_closes_no_loop(amp):
+    v = V.verify_candidate([kb_card("Basalt Monolith"), kb_card(amp)], in_curated=False)
+    # (closes, shortfalls, amplifier named in the trace): the trace lists only
+    # amplifiers counted.
+    assert (v.closes, [d["shortfall"] for d in v.deficit], any(amp in line for line in v.trace)) == (
+        False,
+        [1],
+        False,
+    )
+
+
+# The index builder's seeds: these cards were seeds only as amplifiers. The
+# first seven are in no Spellbook combo, so their records leave the index;
+# the other six stay as curated-combo bystanders.
+AMPLIFIER_ONLY_SEEDS = [
+    "Black Mana Battery",  # "Add {B}, then add an additional {B} for each charge counter ..."
+    "Blue Mana Battery",  # "Add {U}, then add an additional {U} ..."
+    "Green Mana Battery",  # "Add {G}, then add an additional {G} ..."
+    "Red Mana Battery",  # "Add {R}, then add an additional {R} ..."
+    "White Mana Battery",  # "Add {W}, then add an additional {W} ..."
+    "Snowfall",  # "Whenever an Island is tapped for mana, its controller may add an additional {U}."
+    "Ultima, Origin of Oblivion",  # "Whenever you tap a land for {C}, add an additional {C}."
+    "Crypt Ghast",  # "Whenever you tap a Swamp for mana, add an additional {B}."
+    "Leyline of Abundance",  # "Whenever you tap a creature for mana, add an additional {G}."
+    "Nirkana Revenant",  # "Whenever you tap a Swamp for mana, add an additional {B}."
+    "Nissa, Who Shakes the World",  # "Whenever you tap a Forest for mana, add an additional {G}."
+    "Pyre Rhymer // Molten Tide",  # "whenever you tap a Mountain for mana, add an additional {R}."
+    "Rikala, Homarid King",  # "Whenever you tap an Island for mana, if there are three or more ..."
+]
+
+
+@pytest.mark.parametrize("name", AMPLIFIER_ONLY_SEEDS)
+def test_index_builder_drops_typed_and_triggerless_amplifier_seeds(name):
+    assert not BTI.is_candidate_member(V.MemberModel(kb_card(name), gate=True))
+
+
+def test_forsaken_monument_stays_an_amplifier_for_basalt():
+    # Control. Forsaken Monument: "Whenever you tap a permanent for {C}, add an
+    # additional {C}." Basalt Monolith taps for {C}{C}{C}: 3 + 1 - 3 = +1 a cycle.
+    monument = kb_card("Forsaken Monument")
+    groups = V.enumerate_verification_candidates([kb_card("Basalt Monolith"), monument])
+    v = V.verify_candidate([kb_card("Basalt Monolith"), monument], in_curated=True)
+    assert (
+        BTI.is_candidate_member(V.MemberModel(monument, gate=True)),
+        _group_names(groups),
+        v.closes,
+        v.ledger,
+        any("Forsaken Monument" in line for line in v.trace),
+    ) == (True, [["Basalt Monolith", "Forsaken Monument"]], True, {"mana": 1}, True)
+
+
+def test_amplifier_naming_c_does_not_apply_to_a_rock_without_c():
+    # Staff of Compleation: "{T}, Pay 2 life: Add one mana of any color." /
+    # "{5}: Untap this artifact." Its mana text shows no {C}, so Forsaken
+    # Monument ("Whenever you tap a permanent for {C}, ...") adds nothing:
+    # 1 - 5 = -4 a cycle, 5 short of a gain.
+    staff, monument = kb_card("Staff of Compleation"), kb_card("Forsaken Monument")
+    groups = V.enumerate_verification_candidates([staff, monument])
+    v = V.verify_candidate([staff, monument], in_curated=False)
+    assert (
+        _group_names(groups),
+        v.closes,
+        [d["shortfall"] for d in v.deficit],
+        any("Forsaken Monument" in line for line in v.trace),
+    ) == ([["Staff of Compleation"]], False, [5], False)
+
+
+# Free outlets. Sun Titan ("Whenever this creature enters or attacks, you may
+# return target permanent card with mana value 3 or less from your graveyard to
+# the battlefield.") and Necrogen Communion (mana value 2; "When enchanted
+# creature dies, return that card to the battlefield under your control.")
+# close a loop with a repeatable free creature sacrifice outlet.
+def _closes_with_titan_and_communion(outlet):
+    v = V.verify_candidate(
+        [kb_card("Sun Titan"), kb_card("Necrogen Communion"), outlet], in_curated=False
+    )
+    return v is not None and v.closes
+
+
+def _without_guard(entry, guard):
+    entry["guards"] = [g for g in entry["guards"] if g.get("guard") != guard]
+    return entry
+
+
+def _with_guard(entry, guard, provenance="deterministic"):
+    entry["guards"] = list(entry["guards"]) + [{"guard": guard, "provenance": provenance}]
+    return entry
+
+
+def _guard_provenance(entry, guard, provenance):
+    for g in entry["guards"]:
+        if g.get("guard") == guard:
+            g["provenance"] = provenance
+    return entry
+
+
+NOT_FREE_OUTLETS = {
+    # once per turn
+    "Rakdos, the Muscle": lambda: kb_card("Rakdos, the Muscle"),
+    # "Sacrifice another creature: Rakdos gains indestructible until end of
+    # turn. Tap it. Activate only once each turn."
+    # the four condition prefixes
+    "Loot, the Anomaly": lambda: kb_card("Loot, the Anomaly"),
+    # "Threshold — Sacrifice another creature or planeswalker: ..."
+    "Reaper of Flight Moonsilver": lambda: kb_card("Reaper of Flight Moonsilver"),
+    # "Delirium — Sacrifice another creature: ..."
+    "Chittering Skitterling without its once-per-turn guard": lambda: _without_guard(
+        kb_card("Chittering Skitterling"), "once_per_turn"
+    ),
+    # "Corrupted — Sacrifice an artifact or creature: ..." (the guard is removed
+    # so that the prefix alone decides)
+    "Broadside Bombardiers": lambda: kb_card("Broadside Bombardiers"),
+    # "Boast — Sacrifice another creature or artifact: ..."
+    # a typed cost: subtype, colour, "with ..." quality
+    "Atogatog": lambda: kb_card("Atogatog"),  # "Sacrifice an Atog creature: ..."
+    "Heroism": lambda: kb_card("Heroism"),  # "Sacrifice a white creature: ..."
+    "Towering Titan": lambda: kb_card("Towering Titan"),  # "Sacrifice a creature with defender: ..."
+    # more than one creature
+    "Tooth and Claw": lambda: kb_card("Tooth and Claw"),  # "Sacrifice two creatures: ..."
+    "Voldaren Pariah // Abolisher of Bloodlines": lambda: kb_card(
+        "Voldaren Pariah // Abolisher of Bloodlines"
+    ),  # "Sacrifice three other creatures: Transform this creature."
+    # a life payment
+    "Yawgmoth, Thran Physician": lambda: kb_card("Yawgmoth, Thran Physician"),
+    # "Pay 1 life, Sacrifice another creature: ..."
+    "Razaketh, the Foulblooded": lambda: kb_card("Razaketh, the Foulblooded"),
+    # "Pay 2 life, Sacrifice another creature: ..."
+    "Warren Soultrader": lambda: kb_card("Warren Soultrader"),
+    # "Pay 1 life, Sacrifice another creature: ..."
+    "Ellie, Vengeful Hunter": lambda: kb_card("Ellie, Vengeful Hunter"),
+    # "Pay 2 life, Sacrifice another creature: ..."
+    # the guard is per card: a once-per-turn limit on another ability drops the
+    # outlet. No KB card has that shape, so Viscera Seer gets such a guard.
+    "Viscera Seer with a once-per-turn guard from another ability": lambda: _with_guard(
+        kb_card("Viscera Seer"), "once_per_turn"
+    ),
+    # the guard is read whatever its provenance
+    "Rakdos, the Muscle with an llm-sourced guard": lambda: _guard_provenance(
+        kb_card("Rakdos, the Muscle"), "once_per_turn", "llm"
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(NOT_FREE_OUTLETS))
+def test_outlet_that_is_not_free_closes_no_loop(case):
+    assert not _closes_with_titan_and_communion(NOT_FREE_OUTLETS[case]())
+
+
+@pytest.mark.parametrize(
+    "outlet",
+    [
+        "Viscera Seer",  # "Sacrifice a creature: Scry 1."
+        "Elder Arthur Maxson",  # "Blind Betrayal — Sacrifice another creature: ..."
+        "Bartolomé del Presidio",  # "Sacrifice another creature or artifact: ..."
+    ],
+)
+def test_free_outlet_still_closes_the_loop(outlet):
+    # Control: every form accepted before this step, other than those above,
+    # stays accepted; a flavour word is no condition.
+    assert _closes_with_titan_and_communion(kb_card(outlet))
+
+
+# The novel gate is empty: a loop Spellbook does not list is never verified.
+@pytest.mark.parametrize(
+    "cards",
+    [
+        ["Basalt Monolith", "Forsaken Monument"],
+        ["Sun Titan", "Necrogen Communion", "Viscera Seer"],
+    ],
+)
+def test_closing_loop_spellbook_does_not_list_is_never_novel(cards):
+    v = V.verify_candidate([kb_card(n) for n in cards], in_curated=False)
+    assert (v.closes, v.novel_eligible) == (True, False)
+
+
+def test_closing_blink_loop_spellbook_does_not_list_is_never_novel():
+    # The third CLOSE_SAFE template, blink_untap_mana. No pair of KB cards closes
+    # it today (134 blink cards x 67 ETB-untap cards, counted with the provenance
+    # gate applied as the verifier reads them; 0 closing), so the synthetic pair
+    # of the N2 tests stands in: a {1} blink of a creature whose ETB untaps 2
+    # lands nets +1 mana a cycle.
+    v = V.verify_candidate([_blinker("{1}"), _etb_untap(2)], in_curated=False)
+    assert (v.closes, v.template, v.novel_eligible) == (True, "blink_untap_mana", False)
+
+
+def _build(tmp_path, monkeypatch, cards, listed):
+    """build_deck over a deck folder holding these cards, with these card sets
+    as the Spellbook combos it includes."""
+    deck_dir = tmp_path / "commanders" / "test-deck"
+    deck_dir.mkdir(parents=True)
+    (deck_dir / "deck.json").write_text(json.dumps({"decklist": [{"name": n} for n in cards]}))
+    (deck_dir / "spellbook-combos.json").write_text(
+        json.dumps({"included": [{"cards": [{"name": n} for n in combo]} for combo in listed]})
+    )
+    monkeypatch.setattr(BTC, "COMMANDERS", str(tmp_path / "commanders"))
+    monkeypatch.setattr(BTC, "EDHREC_DIR", str(tmp_path / "no-edhrec"))
+    kb = _kb()
+    ctx = {
+        "by_oid": kb["by_oid"],
+        "name_to_oid": kb["name_to_oid"],
+        "weights": V.load_rank_weights(),
+        "corpus_version": "c",
+        "ontology_version": "o",
+        "extractor_version": "x",
+        "generated_at": "c",
+    }
+    return BTC.build_deck("test-deck", ctx)
+
+
+def test_builder_files_an_unlisted_closing_loop_as_computed_never_novel(tmp_path, monkeypatch):
+    out = _build(tmp_path, monkeypatch, ["Basalt Monolith", "Forsaken Monument"], listed=[])
+    assert (
+        out["verifiedNovel"],
+        out["counts"]["verifiedNovel"],
+        [(r["cards"], r["closes"]) for r in out["engines"]],
+    ) == ([], 0, [(["Basalt Monolith", "Forsaken Monument"], True)])
+
+
+def test_listed_combo_the_model_leaves_short_is_an_abstention(tmp_path, monkeypatch):
+    # Owner decision 2: Basalt Monolith + Mesmeric Orb is Spellbook combo
+    # 4131-4684 (infinite self-mill); the model reads a 1-mana leak. The listed
+    # combo is the better authority, so its deficit is not shown. Basalt alone
+    # (not listed) stays a near-miss, 1 mana short.
+    out = _build(
+        tmp_path,
+        monkeypatch,
+        ["Basalt Monolith", "Mesmeric Orb"],
+        listed=[["Basalt Monolith", "Mesmeric Orb"]],
+    )
+    assert (
+        out["verifiedCorroborated"],
+        [(r["cards"], [d["shortfall"] for d in r["deficit"]]) for r in out["engines"]],
+        out["counts"]["kbGapAbstentions"],
+    ) == ([], [(["Basalt Monolith"], [1])], 1)
+
+
+def test_listed_combo_the_model_closes_stays_corroborated(tmp_path, monkeypatch):
+    # Control: only listed loops that do not close are rerouted.
+    out = _build(
+        tmp_path,
+        monkeypatch,
+        ["Basalt Monolith", "Forsaken Monument"],
+        listed=[["Basalt Monolith", "Forsaken Monument"]],
+    )
+    assert (
+        [r["cards"] for r in out["verifiedCorroborated"]],
+        out["engines"],
+        out["counts"]["kbGapAbstentions"],
+    ) == ([["Basalt Monolith", "Forsaken Monument"]], [], 0)
+
+
+def test_builder_pairs_an_amplifier_only_with_a_rock_it_applies_to(tmp_path, monkeypatch):
+    # Plan row 3 through the builder. Basalt Monolith: "{T}: Add {C}{C}{C}." /
+    # "{3}: Untap this artifact." Staff of Compleation: "{T}, Pay 2 life: Add one
+    # mana of any color." / "{5}: Untap this artifact." Forsaken Monument:
+    # "Whenever you tap a permanent for {C}, add an additional {C}." Basalt +
+    # Monument nets 3 + 1 - 3 = +1 a cycle and closes. No combo is listed here, so
+    # only the enumerator can form that pair, and the closing loop is filed under
+    # engines (a computed loop, plan rows 1 and 5). Monument adds nothing to
+    # Staff (no {C} in its mana text): Staff alone nets 1 - 5 = -4, 5 short of a
+    # gain, a near-miss Spellbook does not list, filed under engines with no
+    # Monument in its trace.
+    out = _build(
+        tmp_path,
+        monkeypatch,
+        ["Basalt Monolith", "Staff of Compleation", "Forsaken Monument"],
+        listed=[],
+    )
+    assert (
+        [(r["cards"], r["closes"]) for r in out["verifiedCorroborated"]],
+        [
+            (
+                r["cards"],
+                r["closes"],
+                [d["shortfall"] for d in r["deficit"]],
+                any("Forsaken Monument" in line for line in r["trace"]),
+            )
+            for r in out["engines"]
+        ],
+    ) == (
+        [],
+        [
+            (["Basalt Monolith", "Forsaken Monument"], True, [], True),
+            (["Staff of Compleation"], False, [5], False),
+        ],
+    )
+
+
+def test_every_fleet_deck_ships_the_model_note():
+    # Row 7: every deck of data/index.json has a committed tier-b-loops.json,
+    # and its meta.note is MODEL_NOTE.
+    notes = {}
+    for deck_id in BTC.fleet_ids():
+        path = Path(BTC.COMMANDERS) / deck_id / "tier-b-loops.json"
+        notes[deck_id] = json.loads(path.read_text())["meta"]["note"] if path.exists() else None
+    # The owner's wording (plan row 7), independent of the constant.
+    for note in {n for n in notes.values() if n is not None}:
+        assert "verified only where Commander Spellbook lists it" in note
+        assert "computed by Laço's game model" in note
+        assert "machine-verified" not in note
+    assert notes == {deck_id: BTC.MODEL_NOTE for deck_id in BTC.fleet_ids()}

@@ -116,7 +116,9 @@ of an entry plus a `tier_b_capped` list naming every field that had an
 llm/community-tag item dropped — a finding relying on a dropped item must be
 presented at Tier C, never Tier B. This is conservative by construction: it can
 only withhold a "verified" label, never inflate one (QE-4 worst-failure-class
-ordering; EI-4 tier inflation is release-blocking). The rule is unit-tested in
+ordering; EI-4 tier inflation is release-blocking). The verifier reads the
+`once_per_turn` guard whatever its provenance, because a guard only withholds a
+loop. The rule is unit-tested in
 `tests/test_combo_kb.py`.
 
 ## 5. Build pipeline & version stamps

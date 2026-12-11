@@ -1,8 +1,8 @@
 // Tier-B verifier index — types + loader. DEC-516 (DEC-476 Phase 4).
 //
 // Paste mode runs the Phase-3 deterministic Tier-B verifier client-side
-// (web/src/lib/comboVerify.ts) so a pasted decklist gets the same "verified under
-// the model" loop results the fleet precompute (tier-b-loops.json) ships. That
+// (web/src/lib/comboVerify.ts) so a pasted decklist gets the same computed loop
+// results the fleet precompute (tier-b-loops.json) ships. That
 // verifier needs the loop-relevant RAW KB fields the lean feature index drops
 // (per-item provenance, events_emitted, activated costs, triggers, guards). This
 // module loads the committed derivative produced by scripts/build_tier_b_index.py:

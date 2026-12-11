@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { parseMana, verifyDeck } from './comboVerify';
 import type { TierBIndex } from '../data/tierBIndex';
-import type { TierBFinding } from '../data/tierB';
+import type { TierBCounts, TierBFinding } from '../data/tierB';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..');
@@ -28,6 +28,7 @@ interface Included {
   included?: { cards?: ({ name?: string } | string)[] }[];
 }
 interface DeckTierB {
+  counts: TierBCounts;
   verifiedCorroborated: TierBFinding[];
   verifiedNovel: TierBFinding[];
   engines: TierBFinding[];
@@ -54,7 +55,6 @@ function closureFields(f: TierBFinding) {
     template: f.template,
     loopClass: f.loopClass,
     k: f.k,
-    band: f.band,
     resultTypes: f.resultTypes,
     finiteZoneBound: f.finiteZoneBound,
     trace: f.trace,
@@ -106,14 +106,21 @@ describe('verifyDeck — titan-convergence known loops', () => {
     expect(f!.prerequisites.guards).toEqual(['control_requirement', 'summoning_sick']);
   });
 
-  it('reports Basalt Monolith + Rings of Brighthearth as a non-closing engine (deficit 1)', () => {
-    const f = res.engines.find(
-      (x) => x.cards.includes('Rings of Brighthearth') && x.cards.includes('Basalt Monolith'),
-    );
-    expect(f).toBeTruthy();
-    expect(f!.closes).toBe(false);
-    expect(f!.deficit).toEqual([
-      expect.objectContaining({ resource: 'mana', shortfall: 1 }),
+  it('files Basalt Monolith + Rings of Brighthearth, a listed combo the model leaves short, as an abstention', () => {
+    // Commander Spellbook lists Basalt Monolith + Rings of Brighthearth (combo
+    // 4131-4235); the model reads a 1-mana leak. Owner decision 2 (plan step 1,
+    // 2026-12-10): the listed combo is the better authority, so the model's deficit
+    // is not shown — the group is in no bucket and counts as a KB-gap abstention.
+    const pair = ['Basalt Monolith', 'Rings of Brighthearth'];
+    const isPair = (cards: string[]) => cards.length === 2 && pair.every((c) => cards.includes(c));
+    expect(curatedCardSets.some(isPair)).toBe(true);
+    for (const bucket of [res.corroborated, res.novel, res.engines, res.capped]) {
+      expect(bucket.some((x) => isPair(x.cards))).toBe(false);
+    }
+    // Plan step 8: titan-convergence goes from 2 engines to 0 and from 36 to 38
+    // abstentions, keeping its 1 corroborated loop.
+    expect([res.counts.engines, res.counts.kbGapAbstentions, res.counts.verifiedCorroborated]).toEqual([
+      0, 38, 1,
     ]);
   });
 
@@ -125,10 +132,15 @@ describe('verifyDeck — titan-convergence known loops', () => {
 describe('DEC-530 — graveyard-return soundness holes stay closed', () => {
   // Every card here is a real KB card in the committed tier-b-index, so these run
   // the exact paste-mode closure path over the shipped artifact.
-  const closingGr = (names: string[]) =>
-    verifyDeck(names, index, {})
-      .corroborated.concat(verifyDeck(names, index, {}).novel)
-      .filter((f) => f.template === 'graveyard_return' && f.closes);
+  // A closing loop is filed under corroborated when Spellbook lists it and under
+  // engines (a computed loop) otherwise (plan step 1, rows 1 and 5), so the search
+  // covers every bucket a closing finding can sit in.
+  const closingGr = (names: string[]) => {
+    const r = verifyDeck(names, index, {});
+    return [...r.corroborated, ...r.novel, ...r.engines].filter(
+      (f) => f.template === 'graveyard_return' && f.closes,
+    );
+  };
 
   it('F1 — an opponent-restricted exiler (Fairgrounds Warden) never closes the loop', () => {
     // Fairgrounds Warden can only exile a creature an opponent controls, so it can
@@ -149,11 +161,71 @@ describe('DEC-530 — graveyard-return soundness holes stay closed', () => {
   });
 });
 
+describe('free outlet: cases no shipped index record has, so the paste e2e cannot reach them', () => {
+  // Plan step 1, row 4. Sun Titan ("Whenever this creature enters or attacks, you may
+  // return target permanent card with mana value 3 or less from your graveyard to the
+  // battlefield.") and Necrogen Communion (mana value 2; "When enchanted creature
+  // dies, return that card to the battlefield under your control.") close a loop with
+  // a repeatable free creature sacrifice outlet. Every once_per_turn guard in the
+  // shipped index is deterministic, and the one card with the Corrupted prefix also
+  // carries that guard, so these cases run on edited copies of shipped records.
+  const oidOf = (name: string): string => {
+    const hit = Object.entries(index.cards).find(([, r]) => r.n === name);
+    if (!hit) throw new Error(`${name} is not in the tier-b-index`);
+    return hit[0];
+  };
+  const withRecord = (name: string, change: (r: TierBIndex['cards'][string]) => void): TierBIndex => {
+    const oid = oidOf(name);
+    const rec = structuredClone(index.cards[oid]);
+    change(rec);
+    return { ...index, cards: { ...index.cards, [oid]: rec } };
+  };
+  const closesWith = (idx: TierBIndex, outlet: string): boolean => {
+    const r = verifyDeck(['Sun Titan', 'Necrogen Communion', outlet], idx, {});
+    return [...r.corroborated, ...r.novel, ...r.engines].some((f) => f.closes);
+  };
+
+  it('reads the once_per_turn guard whatever its provenance (Rakdos, the Muscle, llm-sourced guard)', () => {
+    // "Sacrifice another creature: Rakdos gains indestructible until end of turn. Tap
+    // it. Activate only once each turn."
+    const idx = withRecord('Rakdos, the Muscle', (r) => {
+      for (const g of r.gu ?? []) if (g.g === 'once_per_turn') g.p = 'llm';
+    });
+    expect(closesWith(idx, 'Rakdos, the Muscle')).toBe(false);
+  });
+
+  it('drops an outlet whose card has a once_per_turn guard from another ability (Viscera Seer)', () => {
+    // "Sacrifice a creature: Scry 1." The guard is per card (plan assumption), so a
+    // limit on another ability drops the outlet too. Control: unedited, it closes.
+    expect(closesWith(index, 'Viscera Seer')).toBe(true);
+    const idx = withRecord('Viscera Seer', (r) => {
+      r.gu = [...(r.gu ?? []), { g: 'once_per_turn', p: 'deterministic' }];
+    });
+    expect(closesWith(idx, 'Viscera Seer')).toBe(false);
+  });
+
+  it('rejects the Corrupted prefix on its own (Chittering Skitterling without its guard)', () => {
+    // "Corrupted — Sacrifice an artifact or creature: Draw a card. Activate only if an
+    // opponent has three or more poison counters and only once each turn."
+    const idx = withRecord('Chittering Skitterling', (r) => {
+      r.gu = (r.gu ?? []).filter((g) => g.g !== 'once_per_turn');
+    });
+    expect(closesWith(idx, 'Chittering Skitterling')).toBe(false);
+  });
+});
+
 describe('verifyDeck — fleet parity vs committed tier-b-loops.json', () => {
+  it('covers every catalog deck', () => {
+    // Plan step 1, row 5: every deck of data/index.json has a committed file, so no
+    // deck drops out of the parity check below.
+    const missing = fleetIds.filter(
+      (id) => !existsSync(resolve(repoRoot, `data/commanders/${id}/tier-b-loops.json`)),
+    );
+    expect(missing).toEqual([]);
+  });
   for (const id of fleetIds) {
     const tblPath = `data/commanders/${id}/tier-b-loops.json`;
-    if (!existsSync(resolve(repoRoot, tblPath))) continue;
-    it(`${id} matches the Python verifier's findings`, () => {
+    it(`${id} matches the Python verifier's findings and counts`, () => {
       const deck = rj<FleetDeck>(`data/commanders/${id}/deck.json`);
       const combosPath = `data/commanders/${id}/spellbook-combos.json`;
       const combos = existsSync(resolve(repoRoot, combosPath))
@@ -188,6 +260,8 @@ describe('verifyDeck — fleet parity vs committed tier-b-loops.json', () => {
           expect(closureFields(gotKeys.get(key)!)).toEqual(closureFields(ef));
         }
       }
+      // … and the counts, abstentions and candidates considered included.
+      expect(res.counts).toEqual(expected.counts);
     });
   }
 });

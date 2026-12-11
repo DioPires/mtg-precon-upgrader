@@ -3,8 +3,8 @@
 // Lab-bench surface: control rail (mode · deck · contents · tier legend · export;
 // it pins from contents down on wide, tall screens) beside a report column that
 // opens with the bracket/Rule-0 Disclosure, then § XII·a Combos Present (Tier A)
-// → § XII·b Verified Loops (Tier B) → § XII·c near-miss ledger → § XII·d Synergy
-// Candidates (Tier C) → § XII·e Complete a Near-Miss → attribution.
+// → § XII·b Loops and near-misses (Tier B) → § XII·c near-miss ledger → § XII·d
+// Synergy Candidates (Tier C) → § XII·e Add a Synergy (Tier C) → attribution.
 //
 // Two modes: Fleet (precomputed spellbook-combos.json per deck) and Paste (the
 // full client-side pipeline: matcher index, Tier-B verifier, Tier-C synergy
@@ -40,13 +40,16 @@ import {
   type SynergyReport,
   type TierBReport,
 } from '../lib/spellbookReport';
-import type { TierBFinding } from '../data/tierB';
+import {
+  classifyFindings,
+  type TierBFinding,
+  type TierBFindingClass,
+} from '../data/tierB';
 import { loadPriceIndex, type Currency, type PriceIndex } from '../data/prices';
 import {
   analyzeCompletions,
   deriveColorIdentity,
   type CompletionReport,
-  type TierBCompletion,
   type TierCCompletion,
 } from '../lib/nearMissComplete';
 import { resolveDeckUrl, DeckUrlError } from '../lib/deckUrl';
@@ -249,7 +252,7 @@ export function ComboLab() {
     };
   }, [bundle]);
 
-  // Completion inputs (Phase 4): deck names + engine deficits + color identity.
+  // Completion inputs (Phase 4): deck names + color identity.
   const fleetCompletionInputs = useMemo(() => {
     if (!bundle) return null;
     const names = [
@@ -258,7 +261,7 @@ export function ComboLab() {
     ];
     const colors = index?.commanders.find((c) => c.id === selectedId)?.colors ?? [];
     const ci = colors.filter((c) => c !== 'C').join('') || 'C';
-    return { names, engines: bundle.tierBLoops?.engines ?? [], colorIdentity: ci };
+    return { names, colorIdentity: ci };
   }, [bundle, index, selectedId]);
 
   // ── Paste-mode state (full pipeline, hoisted so the single rail drives it) ──
@@ -269,9 +272,6 @@ export function ComboLab() {
   const [urlMsg, setUrlMsg] = useState<string>();
   const [pasteReport, setPasteReport] = useState<ComboReport | null>(null);
   const [pasteNames, setPasteNames] = useState<string[]>([]);
-  // Computed Tier-B engine deficits from the last Analyze; feed the near-miss
-  // completion engine. null ⇒ verifier index unavailable (completion falls back).
-  const [pasteEngines, setPasteEngines] = useState<TierBFinding[] | null>(null);
   const [pastePhase, setPastePhase] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [pasteError, setPasteError] = useState<string>();
   const [timingMs, setTimingMs] = useState<number | null>(null);
@@ -350,9 +350,9 @@ export function ComboLab() {
         };
       }
 
-      // Tier-B verified loops (DEC-516): run the Phase-3 deterministic verifier
-      // client-side over the pasted deck. The matched Tier-A `included` combos are
-      // the curated corpus for corroboration (DB-7). No crowd prior (decision 4).
+      // Tier-B loops (DEC-516): run the Phase-3 deterministic verifier client-side
+      // over the pasted deck. The matched Tier-A `included` combos are the curated
+      // corpus for corroboration (DB-7). No crowd prior (decision 4).
       const tierBIndex = await loadTierBIndex();
       let tierB: TierBReport | undefined;
       if (tierBIndex) {
@@ -369,11 +369,6 @@ export function ComboLab() {
           capped: vres.capped,
           crowdPriorApplied: false,
         };
-        // Feed the computed engine deficits to the near-miss completion engine so
-        // paste mode gets Tier-B completions too.
-        setPasteEngines(vres.engines);
-      } else {
-        setPasteEngines(null);
       }
 
       setPasteNames([...parsed.cardNames, ...parsed.commanderNames]);
@@ -447,8 +442,8 @@ export function ComboLab() {
   // Memoized (stable identity per analyze) so the § XII·e recompute effect can
   // depend on it without looping.
   const pasteCompletionInputs = useMemo<CompletionInputs | null>(
-    () => (pasteNames.length > 0 ? { names: pasteNames, engines: pasteEngines } : null),
-    [pasteNames, pasteEngines],
+    () => (pasteNames.length > 0 ? { names: pasteNames } : null),
+    [pasteNames],
   );
   const completionInputs: CompletionInputs | null =
     mode === 'fleet' ? fleetCompletionInputs : pasteCompletionInputs;
@@ -496,14 +491,16 @@ export function ComboLab() {
     }
   };
 
-  const tierBCount = report?.tierB
-    ? report.tierB.corroborated.length + report.tierB.novel.length + report.tierB.engines.length
+  // Every "verified" count reads the finding class (data/tierB.ts): a loop is
+  // verified only when it closes and Commander Spellbook lists it.
+  const verifiedCount = report?.tierB
+    ? classifyFindings(report.tierB).filter((x) => x.cls === 'verified').length
     : 0;
 
   const toc: TocRow[] = [
     { key: 'disc', folio: '◈', label: 'The Disclosure', n: '' },
     { key: 'a', folio: 'XII·a', label: 'Combos Present', n: report ? report.included.length : '—' },
-    { key: 'b', folio: 'XII·b', label: 'Verified Loops', n: report?.tierB ? tierBCount : '—' },
+    { key: 'b', folio: 'XII·b', label: 'Verified Loops', n: report?.tierB ? verifiedCount : '—' },
     {
       key: 'c',
       folio: 'XII·c',
@@ -519,8 +516,8 @@ export function ComboLab() {
     {
       key: 'e',
       folio: 'XII·e',
-      label: 'Complete a Near-Miss',
-      n: completions ? completions.tierB.length + completions.tierC.length : '—',
+      label: 'Add a Synergy',
+      n: completions ? completions.tierC.length : '—',
     },
   ];
 
@@ -553,8 +550,9 @@ export function ComboLab() {
         </div>
         <p className="gv1-lab-lede">
           Every chain the corpus knows about — what’s <strong>present</strong>, what’s{' '}
-          <strong>one card away</strong>, and what would close it. Curated findings are cited;
-          computed findings say which model verified them; heuristics never wear a verified badge.
+          <strong>one card away</strong>, and the card it lacks. Curated findings are cited; a
+          loop reads verified only when Commander Spellbook lists it; computed findings name the
+          model that found them; heuristics never wear a verified badge.
         </p>
       </header>
 
@@ -595,7 +593,7 @@ export function ComboLab() {
           <ReportColumn
             report={report}
             deckEntry={mode === 'fleet' ? deckEntry : null}
-            tierBCount={tierBCount}
+            verifiedCount={verifiedCount}
             onDeepScan={mode === 'paste' ? runDeepScan : undefined}
             deepScanning={deepScanning}
             completionInputs={completionInputs}
@@ -890,7 +888,7 @@ function Rail({
             <dt>
               <TierChip t="b" label="B" />
             </dt>
-            <dd>computed · verified under the model</dd>
+            <dd>computed · model only, not verified</dd>
             <dt>
               <TierChip t="c" label="C" />
             </dt>
@@ -967,7 +965,6 @@ function Rail({
 
 interface CompletionInputs {
   names: string[];
-  engines: TierBFinding[] | null;
   colorIdentity?: string;
 }
 
@@ -979,7 +976,7 @@ interface OwnedCollection {
 function ReportColumn({
   report,
   deckEntry,
-  tierBCount,
+  verifiedCount,
   onDeepScan,
   deepScanning,
   completionInputs,
@@ -988,7 +985,7 @@ function ReportColumn({
 }: {
   report: ComboReport;
   deckEntry: RawDeckIndexEntry | null;
-  tierBCount: number;
+  verifiedCount: number;
   onDeepScan?: () => void;
   deepScanning?: boolean;
   completionInputs: CompletionInputs | null;
@@ -1033,7 +1030,7 @@ function ReportColumn({
           </div>
           {report.mode === 'fleet' ? (
             <div className="gv1-lab-stat">
-              <span className="gv1-lab-stat-n">{tierBCount}</span>
+              <span className="gv1-lab-stat-n">{verifiedCount}</span>
               <span className="gv1-lab-stat-sub">verified loops</span>
             </div>
           ) : (
@@ -1050,7 +1047,7 @@ function ReportColumn({
         <div className="gv1-lab-summary-foot">
           <span className="gv1-lab-note">
             A <span className="gv1-rune">goldfish</span> is assumed — no opposing interaction.
-            Absence is not proof: only corpus combos are detected.
+            Absence is not proof: Tier A detects only corpus combos.
           </span>
           <span className="gv1-lab-summary-spacer" />
           {disc.byBracketTag.length > 0 && (
@@ -1099,8 +1096,8 @@ function ReportColumn({
         )}
       </section>
 
-      {/* ── § XII·b — Tier B verified loops (DEC-501) ── */}
-      <TierBSec tierB={report.tierB} tierBCount={tierBCount} />
+      {/* ── § XII·b — Tier B loops and near-misses (DEC-501) ── */}
+      <TierBSec tierB={report.tierB} />
 
       {/* ── § XII·c — near-miss ledger ── */}
       <section className="gv1-lab-sec" aria-label="Near-misses">
@@ -1149,11 +1146,11 @@ function ReportColumn({
         deepScanning={deepScanning}
       />
 
-      {/* ── § XII·e — complete a near-miss (DEC-516, Phase 4) ── */}
+      {/* ── § XII·e — add a synergy (DEC-516, Phase 4) ── */}
       {completionInputs && completionInputs.names.length > 0 ? (
         // Full (untruncated) key: any change to the analyzed list remounts the
         // section (resetting filters); the recompute effect inside also depends
-        // on `inputs`, so engines-only changes recompute too.
+        // on `inputs`.
         <CompletionSec
           key={completionInputs.names.join('|')}
           inputs={completionInputs}
@@ -1161,9 +1158,9 @@ function ReportColumn({
           onResult={onCompletions}
         />
       ) : (
-        <section className="gv1-lab-sec" aria-label="Complete a near-miss">
+        <section className="gv1-lab-sec" aria-label="Add a synergy">
           {/* id lives on the SecHead div only — the TOC scroll target. */}
-          <SecHead folio="e" title="Complete a Near-Miss" note="one card · most combos unlocked" />
+          <SecHead folio="e" title="Add a Synergy" note="Tier C · synergy matches" />
           <div className="gv1-empty">
             <span>No deck names available for the completion search.</span>
           </div>
@@ -1338,47 +1335,51 @@ function ComboCard({ combo }: { combo: SpellbookCombo }) {
 
 // ─── Tier B section + loop card ───────────────────────────────────────────────
 
-const TIER_B_KIND_FLAG: Record<'corroborated' | 'novel' | 'engine', string> = {
-  corroborated: 'Also curated · Tier A',
-  novel: 'Novel — verified by the model',
-  engine: 'Value engine / near-miss',
+/** The flag of each finding class (data/tierB.ts findingClass). */
+const FINDING_CLASS_FLAG: Record<TierBFindingClass, string> = {
+  verified: 'Also curated · Tier A',
+  computed: 'Computed loop — not verified',
+  nearMiss: 'Value engine / near-miss',
 };
 
-/** Machine-verified loop layer. Findings are Tier B — computed, "verified under
- * Laço's model" (EI-2), never a comprehensive-rules proof. Corroborated loops are
- * also curated (Tier A) and labelled as such (DB-7). Loops the provenance gate
- * held back are disclosed, not shown as verified (plan 6b). */
-function TierBSec({ tierB, tierBCount }: { tierB?: TierBReport; tierBCount: number }) {
+/** Computed loop layer (EI-2): Laço's loop-closure model, never a
+ * comprehensive-rules proof. A loop is verified only when Commander Spellbook
+ * lists it (Tier A, DB-7); a loop that closes under the model only is a computed
+ * loop, not verified; a near-miss does not close. Loops the provenance gate held
+ * back are disclosed, not shown (plan 6b). */
+function TierBSec({ tierB }: { tierB?: TierBReport }) {
+  const findings = tierB ? classifyFindings(tierB) : [];
+  const n = (cls: TierBFindingClass) => findings.filter((x) => x.cls === cls).length;
+  const nearMisses = n('nearMiss');
   return (
-    <section className="gv1-lab-sec" aria-label="Verified loops">
+    <section className="gv1-lab-sec" aria-label="Loops and near-misses">
       <SecHead
         folio="b"
-        title="Verified Loops"
-        note={tierB ? `${tierBCount} under the model` : 'no verifier data'}
+        title="Loops and near-misses"
+        note={
+          tierB
+            ? `${n('verified')} verified · ${n('computed')} computed · ${nearMisses} near-miss${nearMisses === 1 ? '' : 'es'}`
+            : 'no verifier data'
+        }
       />
       <Framing tier="b">
-        Machine-verified against Laço’s loop-closure model — <strong>verified under the model</strong>,
-        never a comprehensive-rules ruling. Deterministic; consumes only human-reviewed or
-        deterministic knowledge (provenance gate).
+        Computed by Laço’s loop-closure model, never a comprehensive-rules ruling. A loop is{' '}
+        <strong>verified</strong> only when Commander Spellbook lists it; a loop that closes under
+        the model alone is a <strong>computed loop, not verified</strong>; a near-miss falls short
+        by the amount it shows. Deterministic; consumes only human-reviewed or deterministic
+        knowledge (provenance gate).
       </Framing>
-      {!tierB ||
-      (!tierB.corroborated.length && !tierB.novel.length && !tierB.engines.length) ? (
+      {findings.length === 0 ? (
         <div className="gv1-empty">
           <span>
-            No loops verified under the model — not an exhaustiveness claim; only the modelled loop
-            shapes over covered cards are checked.
+            No loops or near-misses found under the model — not an exhaustiveness claim; only the
+            modelled loop shapes over covered cards are checked.
           </span>
         </div>
       ) : (
         <div className="gv1-lab-grid2">
-          {tierB.corroborated.map((f, i) => (
-            <LoopCard key={`c-${i}-${f.cards.join('|')}`} f={f} kind="corroborated" />
-          ))}
-          {tierB.novel.map((f, i) => (
-            <LoopCard key={`n-${i}-${f.cards.join('|')}`} f={f} kind="novel" />
-          ))}
-          {tierB.engines.map((f, i) => (
-            <LoopCard key={`e-${i}-${f.cards.join('|')}`} f={f} kind="engine" />
+          {findings.map(({ f, cls }, i) => (
+            <LoopCard key={`${cls}-${i}-${f.cards.join('|')}`} f={f} cls={cls} />
           ))}
         </div>
       )}
@@ -1392,13 +1393,13 @@ function TierBSec({ tierB, tierBCount }: { tierB?: TierBReport; tierBCount: numb
   );
 }
 
-function LoopCard({ f, kind }: { f: TierBFinding; kind: 'corroborated' | 'novel' | 'engine' }) {
+function LoopCard({ f, cls }: { f: TierBFinding; cls: TierBFindingClass }) {
   const leaks = f.deficit.filter((d) => d.shortfall != null);
   return (
     <article className="gv1-lab-combo">
       <div className="gv1-lab-combo-head">
-        <TierChip t={kind === 'corroborated' ? 'a' : 'b'} label={kind === 'corroborated' ? 'Tier A' : 'Tier B'} />
-        <span className="gv1-lab-flag">{TIER_B_KIND_FLAG[kind]}</span>
+        <TierChip t={cls === 'verified' ? 'a' : 'b'} label={cls === 'verified' ? 'Tier A' : 'Tier B'} />
+        <span className="gv1-lab-flag">{FINDING_CLASS_FLAG[cls]}</span>
         <span className="gv1-lab-pop">{loopClassLabel(f)}</span>
       </div>
       <Chain cards={f.cards.map((n) => ({ name: n }))} />
@@ -1694,13 +1695,13 @@ function SynergySec({
   );
 }
 
-// ─── § XII·e — Complete a Near-Miss (DEC-516, Phase 4) ────────────────────────
+// ─── § XII·e — Add a Synergy (DEC-516, Phase 4) ───────────────────────────────
 
-/** The mechanistic recommendation engine (NM-7). Loads the full-coverage KB
- * feature index + price index and searches the pool for cards that CLOSE the
- * deck's near-misses: Tier-B deficit cover + Tier-C half-edge cover. Filterable
- * by price / owned (owned flags read the § IX Shopping collection). Nothing here
- * edits a deck (NG5); it is a report. */
+/** Tier-C synergy completions (NM-7). Loads the full-coverage KB feature index +
+ * price index and searches the pool for cards with a feature no card in this deck
+ * has, which pairs with a feature a card in the deck has (half-edge cover): synergy
+ * matches, not checked for closing a loop. Filterable by price / owned (owned flags read the § IX
+ * Shopping collection). Nothing here edits a deck (NG5); it is a report. */
 function CompletionSec({
   inputs,
   owned,
@@ -1735,7 +1736,6 @@ function CompletionSec({
         ownedNames,
       },
       prices: a.px,
-      engines: inputs.engines,
     });
     setResult(rep);
     onResult(rep);
@@ -1770,27 +1770,14 @@ function CompletionSec({
     };
   }, []);
 
-  // Recompute (no refetch — indices are cached) whenever a filter changes or the
-  // analyzed inputs change (`inputs` is memoized by the caller, so its identity
-  // only moves on a genuine re-analyze — e.g. fresh engine deficits).
+  // Recompute (no refetch — indices are cached) whenever a filter (currency, max
+  // price, owned only) changes, the indices finish loading, or the analyzed inputs
+  // (deck names, colour identity) change (`inputs` is memoized by the caller).
   useEffect(() => {
     if (!loaded || !assets.current) return;
     compute(assets.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currency, maxPriceStr, ownedOnly, loaded, inputs]);
-
-  // Aggregate Tier-B completions per card so a card closing several loops reads
-  // as one row with "+N loops closed" (design's aggregation semantics).
-  const tierBRows = useMemo(() => {
-    if (!result) return [];
-    const byCard = new Map<string, { card: TierBCompletion['card']; closes: TierBCompletion[] }>();
-    for (const b of result.tierB) {
-      const e = byCard.get(b.card.name);
-      if (e) e.closes.push(b);
-      else byCard.set(b.card.name, { card: b.card, closes: [b] });
-    }
-    return [...byCard.values()].slice(0, COMPLETION_MAX);
-  }, [result]);
 
   const tierCRows = useMemo(
     () => (result ? result.tierC.slice(0, COMPLETION_MAX) : []),
@@ -1801,12 +1788,13 @@ function CompletionSec({
   const priceText = (p: number | null) => (p != null ? `${sym}${p.toFixed(2)}` : '· no price yet');
 
   return (
-    <section className="gv1-lab-sec" aria-label="Complete a near-miss">
-      <SecHead folio="e" title="Complete a Near-Miss" note="one card · most combos unlocked" />
-      <Framing tier="b">
-        The mechanistic recommendation engine — pool cards that would <strong>close</strong> the
-        near-misses above. A report only: it never edits your deck. Confirm each interaction
-        yourself.
+    <section className="gv1-lab-sec" aria-label="Add a synergy">
+      <SecHead folio="e" title="Add a Synergy" note="Tier C · synergy matches" />
+      <Framing tier="c">
+        Synergy matches — pool cards with a feature no card in this deck has, which pairs with a
+        feature a card in the deck has, read off the provides / wants graph. <strong>Not a combo
+        check</strong>: no match is checked for closing a loop. A report only: it never edits your
+        deck.
       </Framing>
 
       <div className="gv1-lab-filters">
@@ -1885,53 +1873,6 @@ function CompletionSec({
             filtered out.
           </p>
 
-          {/* Tier B — computed deficit completions */}
-          <div>
-            <h4 className="gv1-lab-h3">
-              <TierChip t="b" label="Tier B" /> Computed completions{' '}
-              <span className="gv1-dim">
-                ({tierBRows.length}
-                {result.counts.tierBTotal > tierBRows.length ? ` of ${result.counts.tierBTotal}` : ''})
-              </span>
-            </h4>
-            {!result.tierBAvailable ? (
-              <p className="gv1-lab-note">
-                Computed completions run on this deck’s verified loop deficits — the Tier-B verifier
-                index is currently unavailable.
-              </p>
-            ) : tierBRows.length === 0 ? (
-              <p className="gv1-lab-note">
-                No computed loop deficits to complete under the current filters.
-              </p>
-            ) : (
-              <div className="gv1-lab-comp-list">
-                {tierBRows.map((row) => (
-                  <CompRow
-                    key={`tb-${row.card.name}`}
-                    name={row.card.name}
-                    owned={row.card.owned === true}
-                    big={`+${row.closes.length}`}
-                    bigSub={row.closes.length > 1 ? 'loops closed' : 'loop closed'}
-                    price={priceText(row.card.price)}
-                    sample={
-                      <>
-                        closes the {row.closes[0].resource} leak on{' '}
-                        {row.closes[0].loopCards.join(' + ')} via {row.closes[0].closerLabel}
-                        {row.closes.length > 1 ? ` — and ${row.closes.length - 1} more` : ''}
-                      </>
-                    }
-                  />
-                ))}
-              </div>
-            )}
-            {result.tierBAvailable && tierBRows.length > 0 && (
-              <p className="gv1-lab-note">
-                “Verified under the model”, not a comprehensive-rules proof — confirm the
-                interaction.
-              </p>
-            )}
-          </div>
-
           {/* Tier C — speculative half-edge completions */}
           <div>
             <h4 className="gv1-lab-h3">
@@ -1998,7 +1939,7 @@ function CompRow({
 }: {
   name: string;
   owned: boolean;
-  band?: 'strong' | 'speculative';
+  band: 'strong' | 'speculative';
   big: string;
   bigSub: string;
   price: string;
@@ -2011,14 +1952,12 @@ function CompRow({
       <div>
         <div className="gv1-lab-comp-name">
           <span data-card-name={front}>{name}</span>
-          {band && (
-            <span
-              className={'gv1-lab-flag' + (band === 'strong' ? ' gv1-lab-band-strong' : '')}
-              style={{ marginLeft: 10 }}
-            >
-              {band}
-            </span>
-          )}
+          <span
+            className={'gv1-lab-flag' + (band === 'strong' ? ' gv1-lab-band-strong' : '')}
+            style={{ marginLeft: 10 }}
+          >
+            {band}
+          </span>
           {owned && (
             <span className="gv1-lab-pop gv1-lab-owned-tag" style={{ marginLeft: 10 }}>
               · owned

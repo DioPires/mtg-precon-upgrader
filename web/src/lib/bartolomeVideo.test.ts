@@ -3,10 +3,16 @@
 // Runs the EXACT paste-mode pipeline (matchDecklist + verifyDeck, headless) over the
 // reconstructed 80-card Bartolomé del Presidio deck from Commander Challenge video
 // 1Yusxsud5BE, against the committed deployed artifacts (spellbook matcher index +
-// tier-b-index). Asserts the Tier-B verifier now VERIFIES the death-return reanimator
-// cores the ontology v1.1 primitives model — the family the verifier used to abstain
-// on entirely (all generic etb/dies/drain features, 0 verified). Coven-gated Redemption
+// tier-b-index). Asserts the Tier-B verifier CLOSES the death-return reanimator cores
+// the ontology v1.1 primitives model — the family the verifier used to abstain on
+// entirely (all generic etb/dies/drain features, 0 closing). Coven-gated Redemption
 // Choir cores stay guarded/abstained by design.
+//
+// Model coverage and verification status are checked apart (Combo Lab step 1, plan of
+// 2026-12-10): a closing loop is filed under corroborated when Commander Spellbook
+// lists it and under engines (a computed loop) otherwise, so coverage is read over the
+// closing findings wherever they are filed; and nothing Spellbook does not list is
+// filed as a novel verified loop (the novel gate is closed).
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -16,7 +22,7 @@ import { matchDecklist } from './spellbookMatch';
 import { verifyDeck } from './comboVerify';
 import type { MatcherIndex } from '../data/spellbook';
 import type { TierBIndex } from '../data/tierBIndex';
-import type { TierBFinding } from '../data/tierB';
+import { findingClass, type TierBFinding } from '../data/tierB';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..');
@@ -72,11 +78,11 @@ describe('DEC-526 — Bartolomé del Presidio video fixture (paste-mode Tier-B)'
     curatedCardSets,
   });
 
-  const gyVerified = [...result.corroborated, ...result.novel].filter(
+  const gyClosing = [...result.corroborated, ...result.novel, ...result.engines].filter(
     (f) => f.template === 'graveyard_return' && f.closes,
   );
-  const gyEngines = result.engines.filter((f) => f.template === 'graveyard_return');
-  const verifiedCores = new Set(gyVerified.map(coreKey).filter((k): k is string => k !== null));
+  const gyEngines = result.engines.filter((f) => f.template === 'graveyard_return' && !f.closes);
+  const closingCores = new Set(gyClosing.map(coreKey).filter((k): k is string => k !== null));
 
   it('reports the pipeline result for the evidence trail', () => {
     console.log(
@@ -84,18 +90,18 @@ describe('DEC-526 — Bartolomé del Presidio video fixture (paste-mode Tier-B)'
         `Tier-B: corroborated=${result.counts.verifiedCorroborated} ` +
         `novel=${result.counts.verifiedNovel} engines=${result.counts.engines} ` +
         `capped=${result.counts.capped}\n` +
-        `  graveyard_return verified findings=${gyVerified.length} ` +
-        `distinct (reanimator+partner) cores=${verifiedCores.size}\n` +
-        `  cores: ${[...verifiedCores].sort().join('; ')}\n` +
+        `  graveyard_return closing findings=${gyClosing.length} ` +
+        `distinct (reanimator+partner) cores=${closingCores.size}\n` +
+        `  cores: ${[...closingCores].sort().join('; ')}\n` +
         `  graveyard_return engines (guarded/abstain)=${gyEngines.length} ` +
         `e.g. ${gyEngines.slice(0, 3).map((f) => f.cards.join('+')).join(' | ')}`,
     );
     expect(result.available).toBe(true);
   });
 
-  it('every graveyard_return verified finding is a sound k=0 infinite death-trigger loop', () => {
-    expect(gyVerified.length).toBeGreaterThan(0);
-    for (const f of gyVerified) {
+  it('every graveyard_return closing finding is a sound k=0 infinite death-trigger loop', () => {
+    expect(gyClosing.length).toBeGreaterThan(0);
+    for (const f of gyClosing) {
       expect(f.closes).toBe(true);
       expect(f.k).toBe(0);
       expect(f.loopClass).toBe('infinite');
@@ -104,42 +110,65 @@ describe('DEC-526 — Bartolomé del Presidio video fixture (paste-mode Tier-B)'
     }
   });
 
-  it('verifies at least 12 of the missing death-return cores (acceptance target ≥12/18)', () => {
-    expect(verifiedCores.size).toBeGreaterThanOrEqual(12);
+  it('closes at least 12 of the missing death-return cores (acceptance target ≥12/18)', () => {
+    expect(closingCores.size).toBeGreaterThanOrEqual(12);
   });
 
-  it('verifies the specifically-named cores', () => {
-    // Werefox Bodyguard ×2 (with the two unconditional bound≥3 reanimators; the
-    // Redemption Choir line is coven-gated → engine, asserted below).
-    expect(verifiedCores.has('Sun Titan + Werefox Bodyguard')).toBe(true);
-    expect(verifiedCores.has('Angel of Indemnity + Werefox Bodyguard')).toBe(true);
-    // Shepherd of the Cosmos + Angelic Renewal (mv 2 ≤ bound 2).
-    expect(verifiedCores.has('Shepherd of the Cosmos + Angelic Renewal')).toBe(true);
-    // Angel of Indemnity (bound 4) closes with every one of the 9 partners.
-    const angelPartners = [...verifiedCores].filter((c) => c.startsWith('Angel of Indemnity + '));
-    expect(angelPartners.length).toBeGreaterThanOrEqual(7);
-    // Boonweaver / Brotherhood Outcast / Danitha aura lines.
-    for (const fetcher of ['Boonweaver Giant', 'Brotherhood Outcast', "Danitha, Benalia's Hope"]) {
-      expect([...verifiedCores].some((c) => c.startsWith(`${fetcher} + `))).toBe(true);
+  it('files and classes a closing loop as verified exactly when Spellbook includes that card set', () => {
+    // Verification status, apart from coverage: the Spellbook matcher's own result
+    // for the fixture (is that exact card set an included combo) decides the bucket,
+    // the finding's corroboration flag and so its displayed class (findingClass),
+    // and nothing is filed as a novel verified loop.
+    const setKey = (names: string[]) => [...names].sort().join(' + ');
+    const included = new Set(match.included.map((c) => setKey(c.cards.map((cc) => cc.name))));
+    expect(result.novel).toEqual([]);
+    expect(result.counts.verifiedNovel).toBe(0);
+    const closing = [...result.corroborated, ...result.engines].filter((f) => f.closes);
+    expect(closing.length).toBeGreaterThan(0);
+    for (const f of closing) {
+      const key = setKey(f.cards);
+      const listed = included.has(key);
+      expect([key, result.corroborated.includes(f), f.corroboration, findingClass(f)]).toEqual([
+        key,
+        listed,
+        listed,
+        listed ? 'verified' : 'computed',
+      ]);
     }
   });
 
-  it('abstains on the coven-gated Redemption Choir cores (never verified)', () => {
+  it('closes the specifically-named cores', () => {
+    // Werefox Bodyguard ×2 (with the two unconditional bound≥3 reanimators; the
+    // Redemption Choir line is coven-gated → engine, asserted below).
+    expect(closingCores.has('Sun Titan + Werefox Bodyguard')).toBe(true);
+    expect(closingCores.has('Angel of Indemnity + Werefox Bodyguard')).toBe(true);
+    // Shepherd of the Cosmos + Angelic Renewal (mv 2 ≤ bound 2).
+    expect(closingCores.has('Shepherd of the Cosmos + Angelic Renewal')).toBe(true);
+    // Angel of Indemnity (bound 4) closes with every one of the 9 partners.
+    const angelPartners = [...closingCores].filter((c) => c.startsWith('Angel of Indemnity + '));
+    expect(angelPartners.length).toBeGreaterThanOrEqual(7);
+    // Boonweaver / Brotherhood Outcast / Danitha aura lines.
+    for (const fetcher of ['Boonweaver Giant', 'Brotherhood Outcast', "Danitha, Benalia's Hope"]) {
+      expect([...closingCores].some((c) => c.startsWith(`${fetcher} + `))).toBe(true);
+    }
+  });
+
+  it('abstains on the coven-gated Redemption Choir cores (never closing)', () => {
     // No Redemption Choir core is ever a verified loop (coven guard → the template
     // returns a guarded engine with a null-shortfall deficit, which the deck driver
     // routes to kbGapAbstentions — the existing QE-2 hidden-diagnostic path — so it is
     // never surfaced as a false near-miss either).
-    expect(gyVerified.some((f) => f.cards.includes('Redemption Choir'))).toBe(false);
+    expect(gyClosing.some((f) => f.cards.includes('Redemption Choir'))).toBe(false);
     expect(gyEngines.some((f) => f.cards.includes('Redemption Choir'))).toBe(false);
     // Redemption Choir's 9 partner triples (bound 3, unconditional aside from coven)
     // are enumerated and abstained, so the deck records the abstentions.
     expect(result.counts.kbGapAbstentions).toBeGreaterThanOrEqual(9);
   });
 
-  it('never verifies an aura-restricted fetcher with a non-Aura or a creature partner', () => {
+  it('never closes an aura-restricted fetcher with a non-Aura or a creature partner', () => {
     // Brotherhood Outcast / Boonweaver / Danitha fetch Auras only: never Angelic Renewal
     // (plain Enchantment) and never the exile creatures (Werefox / Fiend Hunter).
-    for (const f of gyVerified) {
+    for (const f of gyClosing) {
       const fetcher = f.cards.find((c) =>
         ['Boonweaver Giant', 'Brotherhood Outcast', "Danitha, Benalia's Hope"].includes(c),
       );

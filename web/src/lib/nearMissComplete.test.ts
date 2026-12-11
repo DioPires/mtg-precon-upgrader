@@ -2,8 +2,10 @@
 //
 // Runs the real full-coverage KB feature index + synergy config + committed price
 // index (the deployed artifacts), so the assertions guard the engine end to end:
-// linear pool scan (NM-4), the distance-to-closure metric (6.6), the NM-5 filters,
-// and Tier-B deficit cover over a precomputed deficit vector.
+// linear pool scan (NM-4) and the NM-5 filters.
+// The Tier-B deficit cover was removed in Combo Lab step 1 (2026-12-10): the
+// compiler refuses an `engines` option, and the e2e test "step 1: a mana leak gets
+// no deficit-cover completion row" (tests/combo-lab.spec.ts) checks the page.
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -11,13 +13,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import {
   analyzeCompletions,
-  distanceToClosure,
   deriveColorIdentity,
   parseOwnedCollection,
 } from './nearMissComplete';
 import type { FeatureIndex, SynergyConfig } from '../data/synergy';
 import type { PriceIndex } from '../data/prices';
-import type { TierBFinding } from '../data/tierB';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..');
@@ -41,45 +41,11 @@ const ARISTOCRATS = [
   'Carrion Feeder',
 ];
 
-const MANA_ENGINE: TierBFinding = {
-  cards: ['Basalt Monolith', 'Rings of Brighthearth'],
-  closes: false,
-  template: '',
-  loopClass: 'engine',
-  k: null,
-  band: 'engine',
-  resultTypes: [],
-  finiteZoneBound: null,
-  trace: [],
-  deficit: [{ resource: 'mana', shortfall: 1, note: 'needs a mana amplifier or cheaper untap' }],
-  prerequisites: { minInitialMana: 0, ordering: [], guards: [], note: '' },
-  provenance: { members: [], ontologyVersion: '', extractorVersion: '', corpusVersion: '', gate: '' },
-  tierCapped: null,
-  corroboration: false,
-};
-
 const baseFilters = (deckColorIdentity: string) => ({
   deckColorIdentity,
   currency: 'eur' as const,
   maxPrice: null,
   ownedOnly: false,
-});
-
-describe('distanceToClosure (PRD 6.6)', () => {
-  it('is monotone in deficit magnitude at equal piece count', () => {
-    expect(distanceToClosure(0, 1)).toBeLessThan(distanceToClosure(0, 3));
-    expect(distanceToClosure(0, 3)).toBeLessThan(distanceToClosure(0, 10));
-  });
-
-  it('is monotone in missing pieces', () => {
-    expect(distanceToClosure(1, 0)).toBeLessThan(distanceToClosure(2, 0));
-    expect(distanceToClosure(0, 100)).toBeLessThan(distanceToClosure(1, 0));
-  });
-
-  it('ranks "missing 1 generic mana" closer than "missing a whole piece" (6.6 example)', () => {
-    // A pure numeric deficit (all pieces present) beats a missing-card near-miss.
-    expect(distanceToClosure(0, 1)).toBeLessThan(distanceToClosure(1, 0));
-  });
 });
 
 describe('deriveColorIdentity', () => {
@@ -131,47 +97,6 @@ describe('analyzeCompletions — Tier C half-edge cover', () => {
       if (c.card.price != null) expect(c.card.price).toBeLessThanOrEqual(2);
     }
     expect(capped.counts.droppedByPrice).toBeGreaterThan(0);
-  });
-});
-
-describe('analyzeCompletions — Tier B deficit cover', () => {
-  it('is unavailable (deferred) when no engines are supplied — paste mode', () => {
-    const r = analyzeCompletions(ARISTOCRATS, featureIndex, config, {
-      filters: baseFilters('BG'),
-      prices,
-    });
-    expect(r.tierBAvailable).toBe(false);
-    expect(r.tierB).toHaveLength(0);
-  });
-
-  it('covers a mana leak with per-iteration amplifiers/reducers only (NM-2/NM-3)', () => {
-    const r = analyzeCompletions(ARISTOCRATS, featureIndex, config, {
-      filters: baseFilters('BG'),
-      prices,
-      engines: [MANA_ENGINE],
-    });
-    expect(r.tierBAvailable).toBe(true);
-    expect(r.tierB.length).toBeGreaterThan(0);
-    for (const b of r.tierB) {
-      expect(b.resource).toBe('mana');
-      expect(['trigger_doubler', 'cost_reduction']).toContain(b.closerFeature);
-      // A pure numeric deficit ranks closer than a whole missing piece (6.6).
-      expect(b.distance).toBeLessThan(1);
-      expect(b.loopCards).toEqual(MANA_ENGINE.cards);
-    }
-  });
-
-  it('skips KB-gap abstentions (shortfall = null)', () => {
-    const abstain: TierBFinding = {
-      ...MANA_ENGINE,
-      deficit: [{ resource: 'recurrence', shortfall: null, note: 'kb gap' }],
-    };
-    const r = analyzeCompletions(ARISTOCRATS, featureIndex, config, {
-      filters: baseFilters('BG'),
-      prices,
-      engines: [abstain],
-    });
-    expect(r.tierB).toHaveLength(0);
   });
 });
 

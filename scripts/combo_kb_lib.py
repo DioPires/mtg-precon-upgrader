@@ -2,7 +2,7 @@
 """Shared Combo Lab knowledge-base helpers: provenance vocabulary + Tier-B gate.
 
 The provenance gate (plan decision 6b, board default = ENFORCED) is the load-
-bearing rule of Phase 1: a Tier-B (computed / "verified under the model")
+bearing rule of Phase 1: a Tier-B (computed under the model)
 verdict in Phase 3 may consume ONLY knowledge-base items whose provenance is
 deterministic or human-reviewed. LLM- and community-tag-sourced items cap a
 finding at Tier C until a human reviews them. This module is the single place

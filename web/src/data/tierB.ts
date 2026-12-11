@@ -6,9 +6,11 @@
 // standalone per-deck file like metrics.json / synergy-candidates.json, wired into
 // the deck bundle by loader.ts as `tierBLoops`.
 //
-// Everything here is Tier B — machine-verified UNDER LAÇO'S MODEL (EI-2), never a
-// comprehensive-rules proof. Corroborated loops remain Tier A (Commander
-// Spellbook); the computed verdict is recorded as corroboration only (DB-7).
+// Everything here is computed by Laço's model (EI-2), never a comprehensive-rules
+// proof. A loop is verified only where Commander Spellbook lists it: those stay
+// Tier A, the computed verdict recorded as corroboration only (DB-7). Every
+// label and every "verified" count the page and the exports show comes from
+// findingClass below (Combo Lab step 1, 2026-12-10).
 
 /** A per-iteration deficit condition on a loop that does not close (6.6 / DB-4). */
 export interface TierBDeficit {
@@ -42,7 +44,6 @@ export interface TierBFinding {
   template: string;
   loopClass: string; // 'infinite' | 'engine' | ''
   k: number | null;
-  band: string; // 'verified' | 'engine' | 'candidate'
   resultTypes: string[];
   finiteZoneBound: { zone: string; perIteration?: number; bound?: number; note?: string } | null;
   trace: string[];
@@ -53,6 +54,29 @@ export interface TierBFinding {
   tierCapped: string | null;
   /** True when this loop is also in the curated corpus (Tier A corroboration). */
   corroboration: boolean;
+}
+
+/** What a finding is, for every label and count shown (plan row 2, step 1):
+ * - `verified`: the loop closes and Commander Spellbook lists it;
+ * - `computed`: the loop closes under the model only (Spellbook does not list it);
+ * - `nearMiss`: the loop does not close under the model. */
+export type TierBFindingClass = 'verified' | 'computed' | 'nearMiss';
+
+/** The class of a finding, from its `closes` and `corroboration` fields. The
+ * bucket a finding is filed under plays no part. */
+export function findingClass(f: Pick<TierBFinding, 'closes' | 'corroboration'>): TierBFindingClass {
+  if (!f.closes) return 'nearMiss';
+  return f.corroboration ? 'verified' : 'computed';
+}
+
+/** Each finding of a Tier B report, in page order, with its class. */
+export function classifyFindings(
+  buckets: { corroborated: TierBFinding[]; novel: TierBFinding[]; engines: TierBFinding[] },
+): { f: TierBFinding; cls: TierBFindingClass }[] {
+  return [...buckets.corroborated, ...buckets.novel, ...buckets.engines].map((f) => ({
+    f,
+    cls: findingClass(f),
+  }));
 }
 
 export interface TierBCounts {
@@ -84,9 +108,9 @@ export interface DeckTierBLoops {
   counts: TierBCounts;
   /** Curated loops the verifier also closes — presented at Tier A, corroborated. */
   verifiedCorroborated: TierBFinding[];
-  /** Novel verified loops (NOT in the curated corpus). Rare by design (DC-6). */
+  /** Kept in the file shape, always empty since step 1 (the novel gate is closed). */
   verifiedNovel: TierBFinding[];
-  /** Value engines / near-misses with a concrete deficit vector (NM-1 Tier B). */
+  /** Computed loops (close, not listed) and near-misses with a concrete deficit vector. */
   engines: TierBFinding[];
   /** Would-be Tier-B loops demoted to Tier C by the provenance gate (plan 6b). */
   capped: TierBFinding[];

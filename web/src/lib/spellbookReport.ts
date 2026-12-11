@@ -1,14 +1,20 @@
 // Combo Lab report helpers — pure, testable logic shared by the route UI and
 // the export paths. DEC-487 (DEC-476 Phase 0).
 //
-// Epistemic-tier vocabulary (PRD 6.7 / EI-1..EI-5): every finding surfaced here
-// is Tier A — Curated (Commander Spellbook, human-verified). Tier B/C are later
-// phases; nothing in Phase 0 is labeled beyond Tier A.
+// Epistemic-tier vocabulary (PRD 6.7 / EI-1..EI-5): Tier A — Curated (Commander
+// Spellbook, human-verified); Tier B — computed by Laço's model, never verified;
+// Tier C — speculative. A loop is called verified only when its findingClass
+// (data/tierB.ts) is `verified`, i.e. Commander Spellbook lists it (step 1).
 
 import { cardNoun } from './cardNoun';
 import { BRACKET_TAG_LABELS, type SpellbookCombo } from '../data/spellbook';
 import type { SynergyCandidate, SynergyCounts } from '../data/synergy';
-import type { TierBFinding, TierBCounts } from '../data/tierB';
+import {
+  classifyFindings,
+  type TierBFinding,
+  type TierBFindingClass,
+  type TierBCounts,
+} from '../data/tierB';
 import type { CompletionReport } from './nearMissComplete';
 import type { Currency } from '../data/prices';
 
@@ -31,18 +37,18 @@ export interface SynergyReport {
 }
 
 /**
- * DEC-501 — Tier-B verified-loop layer attached to a combo report. Machine-
- * verified UNDER LAÇO'S MODEL (EI-2), never a comprehensive-rules proof.
- * Corroborated loops stay Tier A (DB-7). Fleet mode ships the precompute; paste
+ * DEC-501 — Tier-B loop layer attached to a combo report. Computed by Laço's
+ * model (EI-2), never a comprehensive-rules proof; a loop is verified only when
+ * Commander Spellbook lists it, and those stay Tier A (DB-7). Fleet mode ships the precompute; paste
  * mode fills it after an on-demand verify. Absent when no Tier-B data is available.
  */
 export interface TierBReport {
   counts: TierBCounts;
   /** Curated loops the verifier also closes — corroboration, presented at Tier A. */
   corroborated: TierBFinding[];
-  /** Novel verified loops (NOT in the curated corpus). Rare by design (DC-6). */
+  /** Always empty since step 1 (the novel gate is closed); kept in the shape. */
   novel: TierBFinding[];
-  /** Value engines / near-misses with a concrete deficit (NM-1 Tier B / TX-3). */
+  /** Computed loops (close, not listed) and near-misses with a concrete deficit. */
   engines: TierBFinding[];
   /** Would-be Tier-B loops demoted to Tier C by the provenance gate (plan 6b). */
   capped: TierBFinding[];
@@ -65,7 +71,7 @@ export interface ComboReport {
   unresolved: string[];
   /** DEC-491 Tier-C synergy layer. Absent when no synergy data is available. */
   synergy?: SynergyReport;
-  /** DEC-501 Tier-B verified-loop layer. Absent when no Tier-B data is available. */
+  /** DEC-501 Tier-B loop layer. Absent when no Tier-B data is available. */
   tierB?: TierBReport;
 }
 
@@ -102,6 +108,21 @@ export function loopClassLabel(f: TierBFinding): string {
     return `${base}, bounded by ${f.finiteZoneBound.zone}${f.finiteZoneBound.bound ? ` (~${f.finiteZoneBound.bound}×)` : ''}`;
   }
   return base;
+}
+
+/** The export label of each finding class: verified loops are Tier A (Spellbook
+ * lists them), computed loops are not verified. Near-misses are not exported. */
+const LOOP_EXPORT_LABEL: Record<Exclude<TierBFindingClass, 'nearMiss'>, string> = {
+  verified: 'Tier A · verified, listed by Commander Spellbook',
+  computed: 'Tier B · Computed loop — not verified',
+};
+
+/** The closing loops of a Tier B report, verified first, with their classes. */
+function closingLoops(tb: TierBReport): { f: TierBFinding; cls: 'verified' | 'computed' }[] {
+  const all = classifyFindings(tb);
+  const pick = (cls: 'verified' | 'computed') =>
+    all.filter((x) => x.cls === cls).map((x) => ({ f: x.f, cls }));
+  return [...pick('verified'), ...pick('computed')];
 }
 
 export interface BracketDisclosure {
@@ -153,9 +174,11 @@ export function buildPlainTextExport(report: ComboReport, completions?: Completi
     lines.push(`Analyzed ${report.cardsAnalyzed} of ${report.cardsTotal} ${cardNoun(report.cardsTotal)}.`);
   }
   lines.push('');
-  lines.push('All findings below are TIER A — CURATED (source: Commander Spellbook,');
-  lines.push('human-verified). Analysis assumes a goldfish (no interaction). This is');
-  lines.push('not an exhaustiveness claim — only combos in the curated corpus are shown.');
+  lines.push('Each finding carries its tier. TIER A — CURATED: listed by Commander');
+  lines.push('Spellbook (human-verified). TIER B — COMPUTED: found by Laço\'s game model');
+  lines.push('only; not verified and not a rules proof. TIER C — SPECULATIVE: synergy');
+  lines.push('signals, not combos. Analysis assumes a goldfish (no interaction). This is');
+  lines.push('not an exhaustiveness claim — Tier A lists only combos in the curated corpus.');
   lines.push(`Corpus version: ${report.corpusVersion}`);
   lines.push('');
 
@@ -187,25 +210,28 @@ export function buildPlainTextExport(report: ComboReport, completions?: Completi
   }
   lines.push('');
 
-  // Tier-B verified loops (RT-2 order: after Tier-A combos). Model-conditional
-  // language is mandatory (EI-2); tier labels must survive the export (EI-4).
+  // Tier-B loops (RT-2 order: after Tier-A combos). Each closing loop carries the
+  // label of its class (data/tierB.ts findingClass); tier labels must survive the
+  // export (EI-4). Near-misses (loops that do not close) are shown on the page only.
+  // With no Tier B data (the verifier index or the deck's file not loaded) the
+  // section says so.
   if (report.tierB) {
     const tb = report.tierB;
+    const loops = closingLoops(tb);
+    const nVerified = loops.filter((x) => x.cls === 'verified').length;
     lines.push(
-      `— TIER B · VERIFIED LOOPS — computed, verified under Laço's game model (${tb.novel.length} novel) —`,
+      `— TIER B · LOOPS (${nVerified} verified · ${loops.length - nVerified} computed) —`,
     );
-    lines.push('  "Verified under the model" is not a comprehensive-rules proof; goldfish assumed.');
-    if (!tb.novel.length && !tb.corroborated.length) {
-      lines.push('  No loops verified under the model (this is not an exhaustiveness claim).');
+    lines.push('  A loop is verified only when Commander Spellbook lists it. A computed loop');
+    lines.push('  closes under Laço\'s game model only: not verified, not a rules proof.');
+    lines.push('  Goldfish assumed.');
+    if (!loops.length) {
+      lines.push('  No closing loops found (this is not an exhaustiveness claim).');
     }
-    for (const f of tb.corroborated) {
-      lines.push(`• [Tier A · computed-corroborated] ${f.cards.join(' + ')}`);
+    for (const { f, cls } of loops) {
+      lines.push(`• [${LOOP_EXPORT_LABEL[cls]}] ${f.cards.join(' + ')}`);
       lines.push(`    ${loopClassLabel(f)} · result: ${f.resultTypes.join(', ') || '—'}`);
-    }
-    for (const f of tb.novel) {
-      lines.push(`• [Tier B · verified under the model] ${f.cards.join(' + ')}`);
-      lines.push(`    ${loopClassLabel(f)} · result: ${f.resultTypes.join(', ') || '—'}`);
-      if (f.prerequisites?.minInitialMana)
+      if (cls === 'computed' && f.prerequisites?.minInitialMana)
         lines.push(`    Prerequisite: ${f.prerequisites.minInitialMana} starting mana`);
     }
     if (tb.capped.length) {
@@ -213,6 +239,10 @@ export function buildPlainTextExport(report: ComboReport, completions?: Completi
         `  ${tb.capped.length} loop(s) held at Tier C — a loop-relevant KB entry is not yet human-reviewed (provenance gate).`,
       );
     }
+    lines.push('');
+  } else {
+    lines.push('— TIER B · LOOPS —');
+    lines.push('  Unavailable — the Tier B verifier data could not be loaded.');
     lines.push('');
   }
 
@@ -231,8 +261,9 @@ export function buildPlainTextExport(report: ComboReport, completions?: Completi
   }
   lines.push('');
 
-  // Computed near-miss completions (Phase 4 / NM-1). Tier labels survive the export
-  // (EI-4); each tier keeps its model-conditional / speculative framing.
+  // Tier-C completions (Phase 4 / NM-1): synergy matches, not checked for closing a
+  // loop. Tier labels
+  // survive the export (EI-4).
   if (completions) pushCompletionText(lines, completions);
 
   lines.push('Combo data © Commander Spellbook (CC-BY-SA). Card data © Scryfall.');
@@ -254,36 +285,13 @@ function filterSummary(c: CompletionReport): string {
   return parts.join(' · ');
 }
 
-/** Shared plain-text completion sections (also used by the copy path). */
+/** Shared plain-text completion section (also used by the copy path). */
 function pushCompletionText(lines: string[], c: CompletionReport): void {
-  lines.push('— COMPUTED NEAR-MISS COMPLETIONS (Phase 4) —');
-  lines.push(`Filters: ${filterSummary(c)}. Completion search over the full-coverage KB.`);
-  lines.push('');
-
-  const ofNote = (shown: number, total: number): string =>
-    total > shown ? ` of ${total}` : '';
-  lines.push(
-    `— TIER B · COMPUTED COMPLETIONS (${c.tierB.length}${ofNote(c.tierB.length, c.counts.tierBTotal)}) —`,
-  );
-  if (!c.tierBAvailable) {
-    lines.push('  Unavailable — the Tier-B verifier index could not be loaded.');
-  } else if (!c.tierB.length) {
-    lines.push('  No computed loop deficits to complete.');
-  }
-  for (const b of c.tierB) {
-    lines.push(
-      `• [Tier B · verified under the model] ${b.card.name} (${fmtPrice(b.card.price, c.currency)})`,
-    );
-    lines.push(
-      `    Closes the ${b.resource} leak on ${b.loopCards.join(' + ')} via ${b.closerLabel}.`,
-    );
-  }
-  lines.push('  "Verified under the model" is not a comprehensive-rules proof; verify the interaction.');
-  lines.push('');
-
-  lines.push(
-    `— TIER C · SPECULATIVE COMPLETIONS (${c.tierC.length}${ofNote(c.tierC.length, c.counts.tierCTotal)}) —`,
-  );
+  const ofNote = c.counts.tierCTotal > c.tierC.length ? ` of ${c.counts.tierCTotal}` : '';
+  lines.push(`— TIER C · SPECULATIVE COMPLETIONS (${c.tierC.length}${ofNote}) —`);
+  lines.push(`Filters: ${filterSummary(c)}. Synergy search over the full-coverage KB.`);
+  lines.push('Each card has a feature no card in this deck has, which pairs with a feature a card');
+  lines.push('in the deck has; no match is checked for closing a loop.');
   if (!c.tierC.length) lines.push('  No speculative half-edge completions surfaced.');
   for (const t of c.tierC) {
     lines.push(
@@ -310,9 +318,9 @@ export function buildMarkdownExport(report: ComboReport, completions?: Completio
   }
   out.push('');
   out.push(
-    '> Findings carry an **epistemic tier**. Tier A = curated (human-verified, Commander ' +
-      'Spellbook). Tier B = computed (verified under the model, not a rules proof). Tier C = ' +
-      'speculative. Analysis assumes a goldfish. Not exhaustive.',
+    '> Findings carry an **epistemic tier**. Tier A = curated (listed by Commander Spellbook, ' +
+      'human-verified). Tier B = computed by Laço\'s game model only (not verified, not a rules ' +
+      'proof). Tier C = speculative. Analysis assumes a goldfish. Not exhaustive.',
   );
   out.push('');
   out.push(`_Corpus version: ${report.corpusVersion}_`);
@@ -342,16 +350,21 @@ export function buildMarkdownExport(report: ComboReport, completions?: Completio
   out.push('');
 
   if (report.tierB) {
-    out.push(`## Tier B · Verified loops (${report.tierB.novel.length} novel)`);
-    if (!report.tierB.novel.length && !report.tierB.corroborated.length) {
-      out.push('_No loops verified under the model._');
+    const loops = closingLoops(report.tierB);
+    const nVerified = loops.filter((x) => x.cls === 'verified').length;
+    out.push(`## Tier B · Loops (${nVerified} verified · ${loops.length - nVerified} computed)`);
+    out.push(
+      '_A loop is verified only when Commander Spellbook lists it. A computed loop closes under ' +
+        'Laço\'s game model only: not verified, not a rules proof._',
+    );
+    if (!loops.length) out.push('_No closing loops found._');
+    for (const { f, cls } of loops) {
+      out.push(`- **[${LOOP_EXPORT_LABEL[cls]}]** ${f.cards.join(' + ')} — ${loopClassLabel(f)}`);
     }
-    for (const f of report.tierB.corroborated) {
-      out.push(`- **[Tier A · corroborated]** ${f.cards.join(' + ')} — ${loopClassLabel(f)}`);
-    }
-    for (const f of report.tierB.novel) {
-      out.push(`- **[Tier B]** ${f.cards.join(' + ')} — ${loopClassLabel(f)}`);
-    }
+    out.push('');
+  } else {
+    out.push('## Tier B · Loops');
+    out.push('_Unavailable — the Tier B verifier data could not be loaded._');
     out.push('');
   }
 
@@ -369,23 +382,12 @@ export function buildMarkdownExport(report: ComboReport, completions?: Completio
   out.push('');
 
   if (completions) {
-    out.push('## Computed near-miss completions (Phase 4)');
+    out.push(`## Tier C · Speculative completions (${completions.tierC.length})`);
     out.push(`_Filters: ${filterSummary(completions)}._`);
-    out.push('');
-    out.push(`### Tier B · Computed completions (${completions.tierB.length})`);
-    if (!completions.tierBAvailable) {
-      out.push('_Unavailable — the Tier-B verifier index could not be loaded._');
-    } else if (!completions.tierB.length) {
-      out.push('_No computed loop deficits to complete._');
-    }
-    for (const b of completions.tierB) {
-      out.push(
-        `- **[Tier B]** ${b.card.name} (${fmtPrice(b.card.price, completions.currency)}) — ` +
-          `closes the ${b.resource} leak on ${b.loopCards.join(' + ')} via ${b.closerLabel}`,
-      );
-    }
-    out.push('');
-    out.push(`### Tier C · Speculative completions (${completions.tierC.length})`);
+    out.push(
+      '_Each card has a feature no card in this deck has, which pairs with a feature a card in ' +
+        'the deck has; no match is checked for closing a loop._',
+    );
     for (const t of completions.tierC) {
       out.push(
         `- **[Tier C · ${t.band}]** ${t.card.name} (${fmtPrice(t.card.price, completions.currency)}) — ` +

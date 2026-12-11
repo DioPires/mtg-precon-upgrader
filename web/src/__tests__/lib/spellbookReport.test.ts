@@ -97,6 +97,12 @@ describe('buildPlainTextExport', () => {
   it('preserves tier labels, attribution, corpus version, and caveats (EI-4)', () => {
     const txt = buildPlainTextExport(report);
     expect(txt).toContain('TIER A — CURATED');
+    // Step 1 (2026-12-10): the preamble no longer calls every finding Tier A, and
+    // says computed findings are not verified.
+    expect(txt).not.toContain('All findings below are TIER A');
+    expect(txt).toContain('TIER B — COMPUTED');
+    expect(txt).toMatch(/only; not verified and not a rules proof/);
+    expect(txt).not.toMatch(/verified under (the model|laço)/i);
     expect(txt).toMatch(/\[Tier A\]/);
     expect(txt).toMatch(/\[Tier A near-miss\]/);
     expect(txt).toContain('Commander Spellbook');
@@ -112,18 +118,6 @@ describe('buildPlainTextExport', () => {
     deckColorIdentity: 'BG',
     poolSize: 31830,
     currency: 'eur',
-    tierBAvailable: true,
-    tierB: [
-      {
-        card: { name: 'Panharmonicon', ci: '', price: 5.08, owned: null },
-        loopCards: ['Basalt Monolith', 'Rings of Brighthearth'],
-        resource: 'mana',
-        shortfall: 1,
-        closerFeature: 'trigger_doubler',
-        closerLabel: 'Trigger doubler (ambient)',
-        distance: 0.2,
-      },
-    ],
     tierC: [
       {
         card: { name: 'Academy Manufactor', ci: '', price: 5.32, owned: null },
@@ -138,7 +132,6 @@ describe('buildPlainTextExport', () => {
           },
         ],
         economies: ['dies'],
-        distance: 1,
         band: 'strong',
       },
     ],
@@ -146,8 +139,6 @@ describe('buildPlainTextExport', () => {
       tierCConsidered: 100,
       tierCTotal: 3,
       tierC: 1,
-      tierBTotal: 2,
-      tierB: 1,
       droppedByColor: 10,
       droppedByPrice: 2,
       droppedByOwned: 0,
@@ -155,23 +146,15 @@ describe('buildPlainTextExport', () => {
     elapsedMs: 58,
   };
 
-  it('appends computed completions preserving Tier B/C labels (NM-1 / EI-4)', () => {
+  // Step 1 (2026-12-10) removed the Tier-B deficit-cover completions: the section
+  // holds only Tier C synergy matches and never says a card closes a loop.
+  it('appends the Tier C completions only, labelled speculative (NM-1 / EI-4)', () => {
     const txt = buildPlainTextExport(report, completions);
-    expect(txt).toContain('COMPUTED NEAR-MISS COMPLETIONS');
-    expect(txt).toMatch(/\[Tier B · verified under the model\] Panharmonicon/);
-    expect(txt).toContain('Closes the mana leak on Basalt Monolith + Rings of Brighthearth');
-    expect(txt).toMatch(/\[Tier C · strong\] Academy Manufactor/);
-    expect(txt).toContain('€5.08');
+    expect(txt).toContain('— TIER C · SPECULATIVE COMPLETIONS (1 of 3) —');
+    expect(txt).toMatch(/\[Tier C · strong\] Academy Manufactor \(€5\.32\)/);
     expect(txt).toContain('color identity BG');
-    expect(txt).toMatch(/TIER B · COMPUTED COMPLETIONS \(1 of 2\)/);
-  });
-
-  it('discloses when the Tier-B verifier index is unavailable', () => {
-    const paste = { ...completions, tierBAvailable: false, tierB: [] };
-    const txt = buildPlainTextExport({ ...report, mode: 'paste' }, paste);
-    expect(txt).toContain('the Tier-B verifier index could not be loaded');
-  });
-});
+    expect(txt).not.toMatch(/COMPUTED COMPLETIONS|loop deficits|closes the/i);
+  });});
 
 describe('buildMarkdownExport (RT-4 shareable rendering)', () => {
   const report: ComboReport = {
@@ -193,6 +176,9 @@ describe('buildMarkdownExport (RT-4 shareable rendering)', () => {
     expect(md).toContain('## Tier A · Combos present');
     expect(md).toMatch(/\*\*\[Tier A\]\*\*/);
     expect(md).toContain('epistemic tier');
+    // Step 1 (2026-12-10): Tier B is computed, not verified.
+    expect(md).toContain("Tier B = computed by Laço's game model only (not verified, not a rules proof)");
+    expect(md).not.toMatch(/verified under (the model|laço)/i);
     expect(md).toContain('Commander Spellbook');
     expect(md).toContain('Wizards of the Coast');
   });

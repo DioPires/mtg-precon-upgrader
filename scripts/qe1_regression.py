@@ -6,7 +6,7 @@ Completes the QE-1 regression suite begun in Phase 2 (QE-1a, C-layer recall):
   • **QE-1b — B-layer verification recall.** For a broad sample of curated 2-3 card
     combos (Commander Spellbook, the standing labelled dataset, DA-5), feed the
     member cards to the deterministic verifier and measure how many the B-layer
-    *verifies* (closes under the model). Every miss is a QE-2 diagnostic: a B-layer
+    *closes* under the model. Every miss is a QE-2 diagnostic: a B-layer
     failure on a known-true combo localises a semantic-model or KB-entry gap. Recall
     is MEASURED, never demanded — soundness (no false Tier-B positive, QE-4) is the
     invariant; recall grows only as the ontology deepens (QE-3). Broken down by
@@ -116,7 +116,7 @@ def qe1b(sample: int, by_oid: dict, name_to_oid: dict, matcher: dict) -> dict:
         combos = combos[:sample]
     win_ids = _win_feature_ids(matcher)
 
-    verified = 0
+    closes = 0
     covered = 0            # all member cards have KB entries
     by_template = Counter()
     miss_classes = Counter()
@@ -142,7 +142,7 @@ def qe1b(sample: int, by_oid: dict, name_to_oid: dict, matcher: dict) -> dict:
         # in_curated=True: this IS a curated combo, so a close is corroboration.
         verdict = V.verify_candidate(entries, in_curated=True)
         if verdict is not None and verdict.closes:
-            verified += 1
+            closes += 1
             by_template[verdict.template] += 1
         else:
             cls = _classify_miss(entries, combo["produces"], win_ids)
@@ -153,9 +153,9 @@ def qe1b(sample: int, by_oid: dict, name_to_oid: dict, matcher: dict) -> dict:
     return {
         "sampled": total,
         "covered": covered,
-        "verified": verified,
-        "recall": round(verified / total, 4) if total else 0.0,
-        "recallAmongCovered": round(verified / covered, 4) if covered else 0.0,
+        "closes": closes,
+        "recall": round(closes / total, 4) if total else 0.0,
+        "recallAmongCovered": round(closes / covered, 4) if covered else 0.0,
         "byTemplate": dict(by_template),
         "missClasses": dict(miss_classes.most_common()),
         "missSample": [
@@ -202,8 +202,8 @@ def qe1c_rk3(ctx: dict, weights: dict) -> dict:
         n_findings = len(corro) + len(others)
         if not corro or n_findings == 0:
             continue
-        # Corroborated (Tier A + computed-verified) findings are ranked first in the
-        # file; top decile = ceil(0.1 * n_findings) slots. All corroborated findings
+        # Corroborated findings (listed by Spellbook, closed by the model) are ranked
+        # first in the file; top decile = ceil(0.1 * n_findings) slots. All corroborated findings
         # sit at the head, so they occupy the top slots by construction.
         decile = max(1, -(-n_findings // 10))
         deck_hits = min(len(corro), decile) if len(corro) <= decile else len(corro)
@@ -289,7 +289,7 @@ def main(argv: list[str]) -> int:
     print(json.dumps({k: (v if k != "qe1b" else {kk: vv for kk, vv in v.items()
                                                   if kk != "missSample"})
                       for k, v in out.items()}, indent=2))
-    print(f"\nQE-1b B-layer recall: {b['verified']}/{b['sampled']} = {b['recall']:.2%} "
+    print(f"\nQE-1b B-layer recall: {b['closes']}/{b['sampled']} = {b['recall']:.2%} "
           f"(among covered: {b['recallAmongCovered']:.2%}); by template {b['byTemplate']}")
     if b["missSample"]:
         print("QE-2 diagnostics (sample of B-layer misses on known combos):")

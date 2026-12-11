@@ -108,7 +108,7 @@ def is_candidate_member(m: V.MemberModel) -> bool:
     index contains every card the fleet enumerator can place in a candidate group."""
     return (
         (m.mana_produced() > 0 and m.untap_cost() is not None)
-        or V._is_mana_amplifier(m)
+        or V.is_mana_amplifier_candidate(m)  # amplifier rule, part 1 (candidate)
         or m.has_feature("blink")
         or m.has_feature("etb_trigger")
         or m.has_feature("sac_outlet")
@@ -151,8 +151,8 @@ def project_items(raw_list: list[dict] | None) -> list[dict]:
             rec["e"] = eco
         if feat == "mana_add":
             # FULL evidence, never truncated: the verifier reads it verbatim in
-            # _color_tag ("{C}" test) and _is_mana_amplifier (regex). Truncation could
-            # drop a "{C}" or an amplifier phrase and break byte-parity with Python.
+            # _color_tag ("{C}" test) and amplifier_applies_to_rock (the rock's mana
+            # symbols). Truncation could drop a symbol and break byte-parity with Python.
             rec["v"] = it.get("evidence") or ""
         out.append(rec)
     return out
@@ -185,7 +185,7 @@ def build_record(entry: dict) -> dict:
         mv = entry.get("cmc")
         if mv is not None:
             rec["mv"] = mv
-    # FULL trigger text, never truncated: _is_mana_amplifier runs a regex over it.
+    # FULL trigger text, never truncated: the amplifier rule runs a regex over it.
     tr = [
         {"t": t.get("trigger") or "", "p": t.get("provenance", "")}
         for t in (entry.get("triggers") or [])
