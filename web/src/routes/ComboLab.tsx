@@ -500,7 +500,12 @@ export function ComboLab() {
   const toc: TocRow[] = [
     { key: 'disc', folio: '◈', label: 'The Disclosure', n: '' },
     { key: 'a', folio: 'XII·a', label: 'Combos Present', n: report ? report.included.length : '—' },
-    { key: 'b', folio: 'XII·b', label: 'Verified Loops', n: report?.tierB ? verifiedCount : '—' },
+    {
+      key: 'b',
+      folio: 'XII·b',
+      label: 'Verified Loops',
+      n: !report ? '—' : report.tierB ? verifiedCount : <Unavailable />,
+    },
     {
       key: 'c',
       folio: 'XII·c',
@@ -648,7 +653,7 @@ interface TocRow {
   key: string;
   folio: string;
   label: string;
-  n: number | string;
+  n: ReactNode;
 }
 
 interface PasteBag {
@@ -968,6 +973,12 @@ interface CompletionInputs {
   colorIdentity?: string;
 }
 
+/** A count that could not be computed: a dash on screen, "unavailable" to a
+ * screen reader. */
+function Unavailable() {
+  return <GlyphWords words="unavailable">—</GlyphWords>;
+}
+
 interface OwnedCollection {
   names: string[];
   count: number;
@@ -1030,7 +1041,7 @@ function ReportColumn({
           </div>
           {report.mode === 'fleet' ? (
             <div className="gv1-lab-stat">
-              <span className="gv1-lab-stat-n">{verifiedCount}</span>
+              <span className="gv1-lab-stat-n">{report.tierB ? verifiedCount : <Unavailable />}</span>
               <span className="gv1-lab-stat-sub">verified loops</span>
             </div>
           ) : (
@@ -1359,7 +1370,7 @@ function TierBSec({ tierB }: { tierB?: TierBReport }) {
         note={
           tierB
             ? `${n('verified')} verified · ${n('computed')} computed · ${nearMisses} near-miss${nearMisses === 1 ? '' : 'es'}`
-            : 'no verifier data'
+            : 'unavailable'
         }
       />
       <Framing tier="b">
@@ -1369,7 +1380,13 @@ function TierBSec({ tierB }: { tierB?: TierBReport }) {
         by the amount it shows. Deterministic; consumes only human-reviewed or deterministic
         knowledge (provenance gate).
       </Framing>
-      {findings.length === 0 ? (
+      {!tierB ? (
+        // The Tier B data (the verifier index, or the deck's tier-b-loops.json) did
+        // not load, so nothing here is shown as a result.
+        <p className="gv1-lab-warn" role="status">
+          Unavailable — the Tier B verifier data could not be loaded.
+        </p>
+      ) : findings.length === 0 ? (
         <div className="gv1-empty">
           <span>
             No loops or near-misses found under the model — not an exhaustiveness claim; only the

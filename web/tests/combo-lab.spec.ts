@@ -535,3 +535,51 @@ test('step 1: the browser verifier keeps the Python outlet and amplifier rules',
     });
   }
 });
+
+// Reported 2026-12-11: with the Tier B data not loaded, the page showed the
+// loops section as an analysis that ran and found nothing. It must say the
+// analysis is unavailable, in text, wherever the section or its count shows.
+async function expectLoopsUnavailable(page: Page): Promise<void> {
+  const section = page.getByRole('region', { name: 'Loops and near-misses' });
+  await expect(section).toBeVisible();
+  await expect(section.getByRole('status')).toHaveText(
+    'Unavailable — the Tier B verifier data could not be loaded.',
+  );
+  await expect(section).not.toContainText(/no loops or near-misses found/i);
+  await expect(section.locator('.gv1-lab-sec-note')).toHaveText('unavailable');
+  // The Contents row shows a dash and reads "unavailable" to a screen reader.
+  await expect(
+    page.getByRole('navigation', { name: /report contents/i }).getByRole('button', { name: /verified loops/i }),
+  ).toHaveAccessibleName(/^Verified Loops\s+unavailable$/);
+  await expect(tocCount(page, /verified loops/i).locator('[aria-hidden="true"]')).toHaveText('—');
+}
+
+test('with the Tier B index unavailable, paste mode shows the loops section as unavailable', async ({
+  page,
+}) => {
+  // A 404 makes loadTierBIndex resolve null (web/src/data/tierBIndex.ts).
+  await page.route(/\/data\/combo-kb\/tier-b-index\.json/, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  );
+  await analyzePaste(page, ['Basalt Monolith', 'Forsaken Monument']);
+  await expectLoopsUnavailable(page);
+});
+
+test("with a deck's tier-b-loops.json unavailable, fleet mode shows the loops section and count as unavailable", async ({
+  page,
+}) => {
+  // A 404 makes the deck loader keep tierBLoops null (web/src/data/loader.ts).
+  await page.route(/\/data\/commanders\/titan-convergence\/tier-b-loops\.json/, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  );
+  await page.goto('/combos?mode=fleet&deck=titan-convergence');
+  await expect(comboSection(page).locator('.gv1-lab-combo').first()).toBeVisible();
+  await expectLoopsUnavailable(page);
+  // The disclosure band's "verified loops" cell (fleet mode only) shows a dash
+  // and reads "unavailable" to a screen reader.
+  const cell = page.locator('.gv1-lab-stat', { hasText: /verified loops/i });
+  await expect(cell.locator('.gv1-lab-stat-n [aria-hidden="true"]')).toHaveText('—');
+  const cellTree = await cell.ariaSnapshot();
+  expect(cellTree).toMatch(/unavailable/);
+  expect(cellTree).not.toContain('—');
+});
