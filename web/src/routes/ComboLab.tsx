@@ -1394,7 +1394,9 @@ function TierBSec({ tierB }: { tierB?: TierBReport }) {
 }
 
 function LoopCard({ f, cls }: { f: TierBFinding; cls: TierBFindingClass }) {
-  const leaks = f.deficit.filter((d) => d.shortfall != null);
+  // A numeric shortfall is how much each iteration is short of a net gain (a
+  // loop that nets 0 is 1 short); only mana deficits carry one (comboVerify.ts).
+  const shortfalls = f.deficit.filter((d) => d.shortfall != null);
   return (
     <article className="gv1-lab-combo">
       <div className="gv1-lab-combo-head">
@@ -1404,12 +1406,12 @@ function LoopCard({ f, cls }: { f: TierBFinding; cls: TierBFindingClass }) {
       </div>
       <Chain cards={f.cards.map((n) => ({ name: n }))} />
       <Results produces={f.resultTypes.map((r) => r.replace(/_/g, ' ').replace(/:/g, ' · '))} />
-      {leaks.length > 0 && (
+      {shortfalls.length > 0 && (
         <div>
           <span className="gv1-lab-leak">
-            Leaks {leaks.map((d) => `${d.shortfall} ${d.resource}/iteration`).join(', ')}
+            {shortfalls.map((d) => `${d.shortfall} ${d.resource} short of a net gain`).join(', ')}
           </span>
-          {leaks[0].note && <p className="gv1-lab-leak-note">{leaks[0].note}</p>}
+          {shortfalls[0].note && <p className="gv1-lab-leak-note">{shortfalls[0].note}</p>}
         </div>
       )}
       <details className="gv1-lab-steps">

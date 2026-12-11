@@ -235,9 +235,9 @@ test('owned only: a collection of only a shared face name owns none of its cards
 // Combo Lab step 1 (plan of 2026-12-10, owner-approved): the lab calls a loop
 // verified only when Commander Spellbook lists it, and never says a card
 // closes a loop. Paste cases wait for Analyze and the completion search. A
-// closing finding is a loop card with no leak line; a near-miss shows its
-// per-iteration leak. The Contents row "Verified Loops" counts only loops
-// that close and that Spellbook lists.
+// closing finding is a loop card with no shortfall line; a near-miss shows
+// how much mana each iteration is short of a net gain. The Contents row
+// "Verified Loops" counts only loops that close and that Spellbook lists.
 
 const loopSection = (page: Page) => page.locator('section:has(#gv1-lab-sec-b)');
 const comboSection = (page: Page) => page.locator('section:has(#gv1-lab-sec-a)');
@@ -290,7 +290,7 @@ test('step 1: Basalt Monolith + Crypt Ghast closes no loop (Swamp-only amplifier
   await expect.poll(() => loopNames(page)).toEqual([['Basalt Monolith']]);
   await expect(closingLoops(page)).toHaveCount(0);
   const near = loopCards(page).first();
-  await expect(near.locator('.gv1-lab-leak')).toHaveText('Leaks 1 mana/iteration');
+  await expect(near.locator('.gv1-lab-leak')).toHaveText('1 mana short of a net gain');
   await expect(near).not.toContainText(/verified|computed loop/i);
   await expect(tocCount(page, /verified loops/i)).toHaveText('0');
 });
@@ -430,7 +430,7 @@ test('step 1: Forsaken Monument does not amplify Staff of Compleation', async ({
   await analyzePaste(page, ['Staff of Compleation', 'Forsaken Monument']);
   await expect.poll(() => loopNames(page)).toEqual([['Staff of Compleation']]);
   const near = loopCards(page).first();
-  await expect(near.locator('.gv1-lab-leak')).toHaveText('Leaks 5 mana/iteration');
+  await expect(near.locator('.gv1-lab-leak')).toHaveText('5 mana short of a net gain');
   await expect(near.locator('.gv1-lab-step', { hasText: 'Forsaken Monument' })).toHaveCount(0);
   await expect(tocCount(page, /verified loops/i)).toHaveText('0');
 });
