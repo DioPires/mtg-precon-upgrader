@@ -536,6 +536,307 @@ test('step 1: the browser verifier keeps the Python outlet and amplifier rules',
   }
 });
 
+// Reported 2026-12-11: after the "Deep couplings" scan in paste mode, both
+// copies dropped the Tier C completion rows that the page still showed, and the
+// Contents row "Add a Synergy" lost its count. The expected rows are read off the
+// page: the copies list every row the page shows, in the page's order (a copy
+// may list more: the page shows the first ten).
+test('the deep couplings scan keeps the Tier C rows the page shows in both copies', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await analyzePaste(page, [
+    'Basalt Monolith',
+    'Forsaken Monument',
+    'Ferocity of the Hunt',
+    'Karmic Guide',
+    'Viscera Seer',
+  ]);
+  const rowNames = () =>
+    completionSection(page).locator('.gv1-lab-comp-name > span[data-card-name]').allTextContents();
+  const shown = await rowNames();
+  expect(shown).toContain('Acrobatic Leap');
+  // The Contents row "Add a Synergy" counts the completion rows: a positive
+  // integer before the scan, and the same after it.
+  const addCount = tocCount(page, /add a synergy/i);
+  await expect(addCount).toHaveText(/^[1-9]\d*$/);
+  const countBefore = await addCount.innerText();
+  await page.getByRole('button', { name: 'Deep couplings — scan triples & 4-cycles' }).click();
+  await expect(page.getByRole('button', { name: 'Hide triples & 4-cycles' })).toBeVisible();
+  // The page still shows the same rows after the scan.
+  expect(await rowNames()).toEqual(shown);
+  await expect(addCount).toHaveText(countBefore);
+
+  const copies: [RegExp, RegExp, string, RegExp][] = [
+    [/copy text/i, /^COMBO LAB/, '— TIER C · SPECULATIVE COMPLETIONS', /^• \[Tier C · \w+\] (.+) \((?:[$€]\d+\.\d{2}|—)\)$/],
+    [/copy markdown/i, /^# Combo Lab/, '## Tier C · Speculative completions', /^- \*\*\[Tier C · \w+\]\*\* (.+) \((?:[$€]\d+\.\d{2}|—)\) — adds /],
+  ];
+  for (const [button, head, tierCPrefix, row] of copies) {
+    await page.getByRole('button', { name: button }).click();
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clip).toMatch(head);
+    const report = await clip();
+    const heading = report.split('\n').find((l) => l.startsWith(tierCPrefix));
+    expect(heading, `${tierCPrefix} heading`).toBeDefined();
+    const names = sectionLines(report, heading ?? '')
+      .map((l) => row.exec(l)?.[1])
+      .filter((n): n is string => n !== undefined);
+    expect(names.slice(0, shown.length)).toEqual(shown);
+  }
+});
+
+// A fresh paste analysis must not carry the previous analysis's completions.
+// The second list here has no card name to search from, so no completion search
+// runs for it: the copies and the Contents row must not show the first list's rows.
+test('a fresh paste analysis drops the previous completions from both copies', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await analyzePaste(page, [
+    'Basalt Monolith',
+    'Forsaken Monument',
+    'Ferocity of the Hunt',
+    'Karmic Guide',
+    'Viscera Seer',
+  ]);
+  // [button, report head, Tier A heading of the second (empty) list, Tier C heading prefix]
+  const copies: [RegExp, RegExp, string, string][] = [
+    [/copy text/i, /^COMBO LAB/, '— TIER A · COMBOS PRESENT (0) —', '— TIER C · SPECULATIVE COMPLETIONS'],
+    [/copy markdown/i, /^# Combo Lab/, '## Tier A · Combos present (0)', '## Tier C · Speculative completions'],
+  ];
+  const copy = async (button: RegExp, head: RegExp): Promise<string> => {
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.getByRole('button', { name: button }).click();
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clip).toMatch(head);
+    return clip();
+  };
+  // The first analysis's copies carry its Tier C section.
+  for (const [button, head, , tierCPrefix] of copies) {
+    expect(await copy(button, head)).toContain(tierCPrefix);
+  }
+
+  await page.locator('.gv1-lab-textarea').fill('12345');
+  await page.getByRole('button', { name: /analyze/i }).click();
+  await expect(
+    completionSection(page).getByText('No deck names available for the completion search.'),
+  ).toBeVisible();
+  // Control for the unavailable state: the Tier B data loaded and the analysis
+  // found nothing, so the section says so and shows no unavailable notice.
+  await expect(loopSection(page)).toContainText(/no loops or near-misses found/i);
+  await expect(loopSection(page).getByText(/unavailable/i)).toHaveCount(0);
+  await expect(tocCount(page, /verified loops/i)).toHaveText('0');
+  await expect(tocCount(page, /add a synergy/i)).toHaveText('—');
+  for (const [button, head, emptyTierA, tierCPrefix] of copies) {
+    const report = await copy(button, head);
+    expect(report.split('\n')).toContain(emptyTierA);
+    expect(report).not.toContain(tierCPrefix);
+  }
+});
+
+// Pressing Analyze again on the same list runs a fresh analysis of the same
+// names: both copies carry the Tier C rows the page shows.
+test('a second Analyze of the same list keeps the Tier C rows the page shows in both copies', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await analyzePaste(page, ['Basalt Monolith', 'Forsaken Monument']);
+  await expect(tocCount(page, /add a synergy/i)).toHaveText(/^[1-9]\d*$/);
+  const seen = await watchAddSynergyCount(page);
+  await page.getByRole('button', { name: /analyze/i }).click();
+  // The second analysis has landed: since the click the count went to a dash,
+  // and it is a number again.
+  await expect
+    .poll(async () => {
+      const values = await seen();
+      return values.slice(1, -1).includes('—') && /^[1-9]\d*$/.test(values[values.length - 1]);
+    })
+    .toBe(true);
+  const shown = await completionSection(page)
+    .locator('.gv1-lab-comp-name > span[data-card-name]')
+    .allTextContents();
+  expect(shown.length).toBeGreaterThan(0);
+  await expect(tocCount(page, /add a synergy/i)).toHaveText(/^[1-9]\d*$/);
+  const copies: [RegExp, RegExp, string, RegExp][] = [
+    [/copy text/i, /^COMBO LAB/, '— TIER C · SPECULATIVE COMPLETIONS', /^• \[Tier C · \w+\] (.+) \((?:[$€]\d+\.\d{2}|—)\)$/],
+    [/copy markdown/i, /^# Combo Lab/, '## Tier C · Speculative completions', /^- \*\*\[Tier C · \w+\]\*\* (.+) \((?:[$€]\d+\.\d{2}|—)\) — adds /],
+  ];
+  for (const [button, head, tierCPrefix, row] of copies) {
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.getByRole('button', { name: button }).click();
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clip).toMatch(head);
+    const report = await clip();
+    const heading = report.split('\n').find((l) => l.startsWith(tierCPrefix));
+    expect(heading, `${tierCPrefix} heading`).toBeDefined();
+    const names = sectionLines(report, heading ?? '')
+      .map((l) => row.exec(l)?.[1])
+      .filter((n): n is string => n !== undefined);
+    expect(names.slice(0, shown.length)).toEqual(shown);
+  }
+});
+
+/** Every text the Contents row "Add a Synergy" count shows from now on, in
+ * order: the value each DOM mutation of the count replaced, then the current one. */
+async function watchAddSynergyCount(page: Page): Promise<() => Promise<string[]>> {
+  await tocCount(page, /add a synergy/i).evaluate((el) => {
+    const replaced: string[] = [];
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'characterData') replaced.push(r.oldValue ?? '');
+        for (const n of r.removedNodes) replaced.push(n.textContent ?? '');
+      }
+    }).observe(el, { characterData: true, characterDataOldValue: true, childList: true, subtree: true });
+    Object.assign(window, { __addSynergyReplaced: replaced });
+  });
+  return () =>
+    tocCount(page, /add a synergy/i).evaluate((el) => {
+      const w: Window & { __addSynergyReplaced?: string[] } = window;
+      return [...(w.__addSynergyReplaced ?? []), el.textContent ?? ''];
+    });
+}
+
+// Reported in review 2026-12-11: after a round trip through paste mode (nothing
+// analysed there), fleet mode took back the filtered completions of the section
+// that went away, while the section came back with default filters.
+test('a fleet → paste → fleet round trip never shows the filtered completions of the section that went away', async ({
+  page,
+}) => {
+  await page.goto('/combos?mode=fleet&deck=titan-convergence');
+  const addCount = tocCount(page, /add a synergy/i);
+  await expect(addCount).toHaveText(/^[1-9]\d*$/);
+  const unfiltered = await addCount.innerText();
+  await completionSection(page).getByLabel('Max price').fill('0.05');
+  await expect(addCount).not.toHaveText(unfiltered);
+  const filtered = await addCount.innerText();
+  expect(filtered).toMatch(/^\d+$/);
+
+  await page.getByRole('button', { name: /paste decklist/i }).click();
+  await expect(addCount).toHaveText('—');
+  const seen = await watchAddSynergyCount(page);
+  await page.getByRole('button', { name: /fleet deck/i }).click();
+  await expect(completionSection(page).getByLabel('Max price')).toHaveValue('');
+  await expect(addCount).toHaveText(unfiltered);
+  expect(await seen()).not.toContain(filtered);
+});
+
+// Reported in review 2026-12-11: on a fleet deck switch, a completion count was
+// published while the previous deck's report was still mounted, and the
+// Contents row kept it while the new deck loaded (for good when it failed to load).
+test('switching fleet decks shows no completion count while the new deck loads or after it fails', async ({
+  page,
+}) => {
+  await page.goto('/combos?mode=fleet&deck=titan-convergence');
+  const count = tocCount(page, /add a synergy/i);
+  await expect(count).toHaveText(/^[1-9]\d*$/);
+  const other = page
+    .getByRole('listbox', { name: /fleet decks/i })
+    .locator('[role="option"]:not([data-deck-id="titan-convergence"])')
+    .first();
+  const otherId = await other.getAttribute('data-deck-id');
+  expect(otherId).toBeTruthy();
+  // Deck B's files are held until the test releases them, then fail.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(new RegExp(`/data/commanders/${otherId}/`), async (route) => {
+    await released;
+    await route.fulfill({ status: 500, body: '' });
+  });
+  const seen = await watchAddSynergyCount(page);
+  await other.click();
+  await expect(page.getByText('consulting the curated corpus …')).toBeVisible();
+  await expect(count).toHaveText('—');
+  release();
+  await expect(page.getByText('Could not load combos')).toBeVisible();
+  await expect(count).toHaveText('—');
+  // Every value since the click, adjacent repeats collapsed, is one dash: no
+  // count held through the loading window, and none published while deck A's
+  // report was still mounted during the switch.
+  const sinceClick = (await seen()).slice(1).filter((v, i, all) => i === 0 || v !== all[i - 1]);
+  expect(sinceClick).toEqual(['—']);
+});
+
+// Reported in review 2026-12-11: a returning visitor's deck bundle is persisted
+// (localStorage), so the deck loads even when data/index.json does not; the
+// completion search must still run on the deck's names and colours. Eternal
+// Agony is B/R in data/index.json, so a search that lost the colours would
+// show another identity and other rows.
+test('a persisted fleet deck runs the completion search when the deck index fails to load', async ({
+  page,
+}) => {
+  await page.goto('/combos?mode=fleet&deck=eternal-agony');
+  const panel = completionSection(page);
+  const rows = panel.locator('.gv1-lab-comp-name > span[data-card-name]');
+  const identity = panel.locator('.gv1-lab-note', { hasText: /pool cards/i }).locator('.gv1-rune');
+  await expect(identity).toHaveText('BR', { timeout: 15000 });
+  await expect(rows.first()).toBeVisible();
+  const rowsWithIndex = await rows.allTextContents();
+  // Keep the persisted deck bundle, drop the persisted index, fail the index fetch.
+  const keys = await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) {
+      if (/^gv1-deck-data-v\d+:index$/.test(k)) localStorage.removeItem(k);
+    }
+    return Object.keys(localStorage);
+  });
+  expect(keys.some((k) => /^gv1-deck-data-v\d+:deck:eternal-agony$/.test(k))).toBe(true);
+  let indexRequests = 0;
+  await page.route(/\/data\/index\.json/, async (route) => {
+    indexRequests += 1;
+    await route.fulfill({ status: 500, body: '' });
+  });
+  await page.reload();
+  await expect(comboSection(page).locator('.gv1-lab-combo').first()).toBeVisible();
+  await expect(rows.first()).toBeVisible({ timeout: 15000 });
+  await expect(panel.getByText('No deck names available for the completion search.')).toHaveCount(0);
+  await expect(identity).toHaveText('BR');
+  expect(await rows.allTextContents()).toEqual(rowsWithIndex);
+  await expect(tocCount(page, /add a synergy/i)).toHaveText(/^[1-9]\d*$/);
+  expect(indexRequests).toBeGreaterThan(0);
+});
+
+// Review 2026-12-11: while a second list's completion search cannot finish (its
+// price index request is held), the first list's result is still in the page's
+// state; neither copy nor the Contents row may show it.
+test("a second list whose completion search has not finished shows none of the first list's completions", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // The first answer is a 404, which the price loader does not cache
+  // (web/src/data/prices.ts), so the second list's section asks again; that
+  // request is never answered.
+  let priceRequests = 0;
+  await page.route(/\/data\/spellbook\/price-index\.json/, async (route) => {
+    priceRequests += 1;
+    if (priceRequests === 1) await route.fulfill({ status: 404, body: '' });
+  });
+  await analyzePaste(page, ['Basalt Monolith', 'Forsaken Monument']);
+  await expect(tocCount(page, /add a synergy/i)).toHaveText(/^[1-9]\d*$/);
+  await page.locator('.gv1-lab-textarea').fill('1 Island');
+  await page.getByRole('button', { name: /analyze/i }).click();
+  await expect(completionSection(page).getByText(/loading the knowledge base/)).toBeVisible();
+  await expect.poll(() => priceRequests).toBe(2);
+  await expect(tocCount(page, /add a synergy/i)).toHaveText('—');
+  const copies: [RegExp, RegExp, string, string][] = [
+    [/copy text/i, /^COMBO LAB/, '— TIER A · COMBOS PRESENT (0) —', '— TIER C · SPECULATIVE COMPLETIONS'],
+    [/copy markdown/i, /^# Combo Lab/, '## Tier A · Combos present (0)', '## Tier C · Speculative completions'],
+  ];
+  for (const [button, head, secondListTierA, tierCPrefix] of copies) {
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.getByRole('button', { name: button }).click();
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clip).toMatch(head);
+    const report = await clip();
+    expect(report.split('\n')).toContain(secondListTierA);
+    expect(report).not.toContain(tierCPrefix);
+  }
+});
+
 // Reported 2026-12-11: with the Tier B data not loaded, the page showed the
 // loops section as an analysis that ran and found nothing. It must say the
 // analysis is unavailable, in text, wherever the section or its count shows.

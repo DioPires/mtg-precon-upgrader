@@ -252,17 +252,19 @@ export function ComboLab() {
     };
   }, [bundle]);
 
-  // Completion inputs (Phase 4): deck names + color identity.
+  // Completion inputs (Phase 4): deck names + color identity, both read off the
+  // selected deck's own bundle (its index entry carries the colours, on a cold
+  // load and from the persisted copy alike). None until that bundle has loaded:
+  // on a deck switch the previous bundle is still held for a render.
   const fleetCompletionInputs = useMemo(() => {
-    if (!bundle) return null;
+    if (!bundle || bundle.id !== selectedId) return null;
     const names = [
       ...(bundle.deck.decklist ?? []).map((c) => c.name),
       ...(bundle.spellbookCombos?.commander ?? []),
     ];
-    const colors = index?.commanders.find((c) => c.id === selectedId)?.colors ?? [];
-    const ci = colors.filter((c) => c !== 'C').join('') || 'C';
+    const ci = bundle.index.colors.filter((c) => c !== 'C').join('') || 'C';
     return { names, colorIdentity: ci };
-  }, [bundle, index, selectedId]);
+  }, [bundle, selectedId]);
 
   // ── Paste-mode state (full pipeline, hoisted so the single rail drives it) ──
   const [text, setText] = useState('');
@@ -448,10 +450,14 @@ export function ComboLab() {
   const completionInputs: CompletionInputs | null =
     mode === 'fleet' ? fleetCompletionInputs : pasteCompletionInputs;
 
-  const [completions, setCompletions] = useState<CompletionReport | null>(null);
-  // Drop stale completions when the underlying report changes (deck switch or a
-  // fresh paste analysis) so exports never carry another deck's suggestions.
-  useEffect(() => setCompletions(null), [report]);
+  // Completions count only for the inputs they were computed from: a deck switch
+  // or a fresh paste analysis brings new inputs, so exports never carry another
+  // deck's suggestions, while a deep scan (a new report, the same inputs) keeps
+  // the rows the page still shows. § XII·e clears what it published when it
+  // unmounts.
+  const [published, setPublished] = useState<PublishedCompletions | null>(null);
+  const completions =
+    published && published.inputs === completionInputs ? published.report : null;
 
   const owned = useMemo(loadOwnedCollection, []);
 
@@ -603,7 +609,7 @@ export function ComboLab() {
             deepScanning={deepScanning}
             completionInputs={completionInputs}
             owned={owned}
-            onCompletions={setCompletions}
+            onCompletions={setPublished}
           />
         ) : (
           <div className="gv1-lab-report">
@@ -973,6 +979,12 @@ interface CompletionInputs {
   colorIdentity?: string;
 }
 
+/** The result § XII·e published, with the inputs it was computed from. */
+interface PublishedCompletions {
+  inputs: CompletionInputs;
+  report: CompletionReport;
+}
+
 /** A count that could not be computed: a dash on screen, "unavailable" to a
  * screen reader. */
 function Unavailable() {
@@ -1001,7 +1013,7 @@ function ReportColumn({
   deepScanning?: boolean;
   completionInputs: CompletionInputs | null;
   owned: OwnedCollection;
-  onCompletions: (r: CompletionReport | null) => void;
+  onCompletions: (p: PublishedCompletions | null) => void;
 }) {
   const disc = useMemo(() => buildBracketDisclosure(report.included), [report.included]);
   const [showAllNear, setShowAllNear] = useState(false);
@@ -1728,7 +1740,7 @@ function CompletionSec({
 }: {
   inputs: CompletionInputs;
   owned: OwnedCollection;
-  onResult: (r: CompletionReport | null) => void;
+  onResult: (p: PublishedCompletions | null) => void;
 }) {
   const [currency, setCurrency] = useState<Currency>('eur');
   const [maxPriceStr, setMaxPriceStr] = useState('');
@@ -1757,8 +1769,13 @@ function CompletionSec({
       prices: a.px,
     });
     setResult(rep);
-    onResult(rep);
+    onResult({ inputs, report: rep });
   };
+
+  // What this section published stops counting once it is gone (a mode switch,
+  // a deck switch, a new list): the section that comes back starts from its
+  // default filters.
+  useEffect(() => () => onResult(null), [onResult]);
 
   // Auto-run on mount (the design renders the section populated; assets are
   // module-cached, so only the first visit pays the KB + price fetch).
