@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Surgical merge — write the loop qualifiers (ontology 1.2.0, extractor det-1.1.0)
-into the committed KB entries WITHOUT a destructive rebuild.
+"""Surgical merge — write the loop qualifiers (the current ontology
+(NEW_ONT_VERSION), extractor det-1.1.0) into the committed KB entries WITHOUT a
+destructive rebuild.
 
 A plain ``build_combo_kb.py`` pass rewrites every entry, wiping the committed LLM
 enrichment (1,236 llm items). This pass instead reads the current mirror, runs the
@@ -18,8 +19,9 @@ existing entry only what det-1.1.0 adds (plan mtg-combo-lab-verifier-step-2, row
   anything is written, and so does a deterministic graveyard-return item whose
   stored magnitude differs from the one its text yields now (the verifier reads the
   stored one; the qualifiers are checked against the fresh one);
-- the stamps: ontology_version 1.2.0 and extractor_version det-1.1.0 on every entry
-  of every shard, and in meta.json.
+- the stamps: ontology_version NEW_ONT_VERSION (1.2.0 when the qualifiers were
+  merged; 1.2.1 since the pairing-table patch of 2026-12-11) and extractor_version
+  det-1.1.0 on every entry of every shard, and in meta.json.
 
 Every other field (llm items, features, triggers, guards, corpus_version,
 needs_llm) is left as it is. meta.json's provenance and feature histograms are
@@ -48,7 +50,7 @@ import combo_kb_lib as KB  # noqa: E402
 
 ENTRIES_DIR = os.path.join(ROOT, "data", "combo-kb", "entries")
 META_PATH = os.path.join(ROOT, "data", "combo-kb", "meta.json")
-NEW_ONT_VERSION = "1.2.0"
+NEW_ONT_VERSION = "1.2.1"
 
 
 def read_json(path: str):

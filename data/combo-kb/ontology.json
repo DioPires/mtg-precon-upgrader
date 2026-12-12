@@ -1,6 +1,6 @@
 {
   "schema": "combo-kb-ontology",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "comment": "Combo Lab knowledge-base ontology (DEC-476 Phase 1 / DEC-488). Source of truth for deterministic feature extraction. Patterns are case-insensitive Python regex matched against oracle_text (per face for DFCs), after word-number normalisation. See docs/combo-kb-schema.md.",
   "resources": [
     {
@@ -414,10 +414,7 @@
         "group": 1,
         "default": 1
       },
-      "pairs_with": [
-        "dies_trigger",
-        "etb_trigger"
-      ]
+      "pairs_with": []
     },
     {
       "id": "lifegain",
@@ -574,9 +571,7 @@
         "group": 1,
         "default": 1
       },
-      "pairs_with": [
-        "ping_outlet"
-      ]
+      "pairs_with": []
     },
     {
       "id": "ping_outlet",
@@ -874,6 +869,11 @@
     }
   },
   "changelog": [
+    {
+      "version": "1.2.1",
+      "date": "2026-12-11",
+      "note": "PATCH (owner decision 2026-12-11): removes three Tier C pairings from `pairs_with`, a data change to the pairing table only: damage ↔ ping_outlet, drain ↔ etb_trigger and dies_trigger ↔ drain (each was written on one side only: damage → ping_outlet, drain → dies_trigger, drain → etb_trigger). Evidence: a blind hand read of the 114 rows users see first (the first six pairs of each fleet deck's synergy-candidates.json, built under 1.2.0) found these couplings false almost every time: damage ↔ ping_outlet 9 false and 1 that works another way of 10, drain ↔ etb_trigger 4 of 4 false, dies_trigger ↔ drain 4 of 4 false; 17 of the 46 false rows consist only of them and no true row does. The ranking formula is unchanged; rows reorder and bands can change because couplings left (Eternal Witness + Gray Merchant of Asphodel in eternal-harvest moved from strong to speculative). The same table feeds paste mode and the Add a Synergy completion search, so a card whose only pairing features were damage or drain now gets no Tier C row and no completion suggestion. Deep-scan triples and four-cycles change because the scan takes the strongest couplings. Known losses: The Rollercrusher Ride + Shivan Gorge (eternal-agony); Mount Doom + The Great Goblin (gathering-shadow, read as working through another mechanism); and the Tier C regression over Commander Spellbook's 3,999 two-card combos recovers 1,112, down from 1,138 (those 26 still show as Tier A combos when both cards are present). No feature, pattern, magnitude, guard, resource, event or qualifier changes; the Tier B verifier does not read `pairs_with`. Extractor unchanged (det-1.1.0)."
+    },
     {
       "version": "1.2.0",
       "date": "2026-12-11",

@@ -311,7 +311,7 @@ minimal stock + piece count). Weights are **calibrated** by `qe1_regression.py
 --calibrate` (a deterministic grid maximising the RK-3 top-decile rate) with a
 hand-labelled engine set as a second source (RK-4 bias control), written to
 `data/combo-kb/verifier-ranking.json`. Re-run on any KB ontology-version change
-(QE-6); the run for ontology 1.2.0 (2026-12-11) left the file unchanged. Ranking never alters tier (RK-6); no ranking scalar is shown (RK-5): Tier C
+(QE-6); the run for ontology 1.2.0 (2026-12-11) left the file unchanged, and so did the run for 1.2.1 (2026-12-11). Ranking never alters tier (RK-6); no ranking scalar is shown (RK-5): Tier C
 ships a coarse band, Tier B only its order.
 
 ## 8. Measured recall (QE-1b) and its diagnostics (QE-2)

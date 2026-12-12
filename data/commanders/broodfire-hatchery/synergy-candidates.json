@@ -4,11 +4,11 @@
   ],
   "counts": {
     "cycles": 30,
-    "cyclesTotal": 2919,
+    "cyclesTotal": 2935,
     "pairs": 80,
-    "pairsTotal": 469,
-    "triples": 40,
-    "triplesTotal": 45,
+    "pairsTotal": 456,
+    "triples": 35,
+    "triplesTotal": 35,
     "uncovered": 0
   },
   "cycles": [
@@ -2607,10 +2607,10 @@
     "crowdPriorApplied": true,
     "deckId": "broodfire-hatchery",
     "deepFocused": true,
-    "generatedAt": "2026-12-11T13:11:11.598567+00:00",
+    "generatedAt": "2026-12-11T17:18:41.471095+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
-    "ontologyVersion": "1.2.0",
+    "ontologyVersion": "1.2.1",
     "source": "Tier-C synergy engine (combo_synergy_lib), DEC-491"
   },
   "pairs": [
@@ -2915,44 +2915,6 @@
           "magnitude": 1,
           "to": "Ghalta and Mavren",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
         }
       ]
     },
@@ -3568,6 +3530,35 @@
     {
       "band": "strong",
       "cards": [
+        "Annie Joins Up",
+        "Thornbite Staff"
+      ],
+      "economies": [
+        "dies",
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Palani's Hatcher",
         "Phyrexian Altar"
       ],
@@ -3847,35 +3838,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Goblin Bombardment",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Garruk's Uprising",
         "Maskwood Nexus"
       ],
@@ -3890,26 +3852,6 @@
           "magnitude": 1,
           "to": "Garruk's Uprising",
           "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Annie Joins Up",
-        "Goblin Bombardment"
-      ],
-      "economies": [
-        "damage"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
         }
       ]
     },
@@ -4841,6 +4783,55 @@
           "toFeature": "token_create"
         }
       ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Aggravated Assault",
+        "Sol Ring"
+      ],
+      "economies": [
+        "mana",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Sol Ring",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 2,
+          "to": "Aggravated Assault",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Sol Ring",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Aggravated Assault",
+          "toFeature": "untap_permanent"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Apex Altisaur",
+        "Ghalta and Mavren"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Apex Altisaur",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Ghalta and Mavren",
+          "toFeature": "token_create"
+        }
+      ]
     }
   ],
   "triples": [
@@ -5151,582 +5142,1861 @@
     {
       "band": "strong",
       "cards": [
+        "Palani's Hatcher",
+        "Thornbite Staff",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Annie Joins Up",
-        "Goblin Bombardment",
+        "Thornbite Staff",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Nesting Dragon",
+        "Phyrexian Altar",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Palani's Hatcher",
+        "Phyrexian Altar",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Phyrexian Altar",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Annie Joins Up",
+        "Palani's Hatcher",
         "Thornbite Staff"
       ],
       "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Annie Joins Up",
+        "Nesting Dragon",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Goblin Bombardment",
+        "Nesting Dragon",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Goblin Bombardment",
+        "Palani's Hatcher",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Annie Joins Up",
+        "Palani's Hatcher",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Annie Joins Up",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Annie Joins Up",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Mondrak, Glory Dominus",
+        "Thornbite Staff",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Mondrak, Glory Dominus",
+        "Nesting Dragon",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Mondrak, Glory Dominus",
+        "Palani's Hatcher",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Mondrak, Glory Dominus",
+        "Palani's Hatcher",
+        "Thornbite Staff"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Mondrak, Glory Dominus",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Mondrak, Glory Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Nesting Dragon",
+        "Worldspine Wurm",
+        "Zopandrel, Hunger Dominus"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Palani's Hatcher",
+        "Worldspine Wurm",
+        "Zopandrel, Hunger Dominus"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Zopandrel, Hunger Dominus",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Ashnod's Altar",
+        "Maskwood Nexus",
+        "Moraug, Fury of Akoum"
+      ],
+      "economies": [
+        "mana",
+        "sacrifice",
+        "token",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Maskwood Nexus",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 2,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Ashnod's Altar",
+        "Atla Palani, Nest Tender",
+        "Moraug, Fury of Akoum"
+      ],
+      "economies": [
+        "etb",
+        "mana",
+        "sacrifice",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 2,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Moraug, Fury of Akoum",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Moraug, Fury of Akoum",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Greater Good",
+        "Nesting Dragon",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Nesting Dragon",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Greater Good",
+        "Palani's Hatcher",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Palani's Hatcher",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Greater Good",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "High Market",
+        "Maskwood Nexus",
+        "Moraug, Fury of Akoum"
+      ],
+      "economies": [
+        "mana",
+        "sacrifice",
+        "token",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "High Market",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Maskwood Nexus",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Atla Palani, Nest Tender",
+        "High Market",
+        "Moraug, Fury of Akoum"
+      ],
+      "economies": [
+        "etb",
+        "mana",
+        "sacrifice",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Moraug, Fury of Akoum",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Moraug, Fury of Akoum",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "Atla Palani, Nest Tender",
+          "toFeature": "tap_ability"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "High Market",
+        "Moraug, Fury of Akoum",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "mana",
+        "sacrifice",
+        "token",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "High Market",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "High Market",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "High Market",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Elesh Norn, Mother of Machines",
+        "Thornbite Staff",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "sacrifice",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Elesh Norn, Mother of Machines",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Elesh Norn, Mother of Machines",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Elesh Norn, Mother of Machines",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Roaming Throne",
+        "Thornbite Staff",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "sacrifice",
+        "token",
+        "trigger_doubling"
+      ],
+      "edges": [
+        {
+          "from": "Roaming Throne",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Roaming Throne",
+          "fromFeature": "trigger_doubler",
+          "label": "Trigger doubler (ambient) ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
+          "magnitude": 1,
+          "to": "Roaming Throne",
+          "toFeature": "trigger_doubler"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Moraug, Fury of Akoum",
+        "Thornbite Staff",
+        "Worldspine Wurm"
+      ],
+      "economies": [
         "damage",
+        "sacrifice",
+        "token",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "ping_outlet",
+          "label": "Repeatable damage outlet ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Thornbite Staff",
+          "fromFeature": "tap_ability",
+          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
+          "magnitude": 1,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
+          "magnitude": 1,
+          "to": "Thornbite Staff",
+          "toFeature": "dies_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Thornbite Staff",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Ashnod's Altar",
+        "Moraug, Fury of Akoum",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "dies",
+        "mana",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Ashnod's Altar",
+          "fromFeature": "mana_add",
+          "label": "Adds mana ↔ Untaps a permanent",
+          "magnitude": 2,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "untap_permanent"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "dies_trigger",
+          "label": "Death payoff ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Ashnod's Altar",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Moraug, Fury of Akoum",
+        "The Great Henge",
+        "Worldspine Wurm"
+      ],
+      "economies": [
+        "token",
+        "untap"
+      ],
+      "edges": [
+        {
+          "from": "Moraug, Fury of Akoum",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Adds mana",
+          "magnitude": 2,
+          "to": "The Great Henge",
+          "toFeature": "mana_add"
+        },
+        {
+          "from": "Moraug, Fury of Akoum",
+          "fromFeature": "untap_permanent",
+          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
+          "magnitude": 1,
+          "to": "The Great Henge",
+          "toFeature": "tap_ability"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Moraug, Fury of Akoum",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Worldspine Wurm",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "The Great Henge",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Elesh Norn, Mother of Machines",
+        "Nesting Dragon",
+        "Worldspine Wurm"
+      ],
+      "economies": [
         "dies",
         "etb"
       ],
       "edges": [
         {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Thornbite Staff",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Palani's Hatcher",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Palani's Hatcher",
-        "Thornbite Staff",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Goblin Bombardment",
-        "Thornbite Staff",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Nesting Dragon",
-        "Phyrexian Altar",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Palani's Hatcher",
-        "Phyrexian Altar",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Phyrexian Altar",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Goblin Bombardment",
-        "Palani's Hatcher",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Nesting Dragon",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "token"
-      ],
-      "edges": [
-        {
           "from": "Nesting Dragon",
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Trigger doubler (ambient)",
           "magnitude": 1,
-          "to": "Annie Joins Up",
+          "to": "Elesh Norn, Mother of Machines",
           "toFeature": "trigger_doubler"
         },
         {
@@ -5734,16 +7004,8 @@
           "fromFeature": "etb_trigger",
           "label": "ETB payoff ↔ Trigger doubler (ambient)",
           "magnitude": 1,
-          "to": "Annie Joins Up",
+          "to": "Elesh Norn, Mother of Machines",
           "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
         },
         {
           "from": "Nesting Dragon",
@@ -5766,804 +7028,8 @@
           "fromFeature": "dies_trigger",
           "label": "Death payoff ↔ Trigger doubler (ambient)",
           "magnitude": 1,
-          "to": "Annie Joins Up",
+          "to": "Elesh Norn, Mother of Machines",
           "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Goblin Bombardment",
-        "Nesting Dragon",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Goblin Bombardment",
-        "Palani's Hatcher",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Palani's Hatcher",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Goblin Bombardment",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Goblin Bombardment",
-        "Palani's Hatcher"
-      ],
-      "economies": [
-        "damage",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Annie Joins Up",
-        "Goblin Bombardment",
-        "Nesting Dragon"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Mondrak, Glory Dominus",
-        "Thornbite Staff",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Mondrak, Glory Dominus",
-        "Nesting Dragon",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Mondrak, Glory Dominus",
-        "Palani's Hatcher",
-        "Worldspine Wurm"
-      ],
-      "economies": [
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Mondrak, Glory Dominus",
-        "Palani's Hatcher",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Mondrak, Glory Dominus",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Mondrak, Glory Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Thornbite Staff",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Annie Joins Up",
-        "Goblin Bombardment",
-        "Vaultborn Tyrant"
-      ],
-      "economies": [
-        "damage",
-        "dies",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Vaultborn Tyrant",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Trigger doubler (ambient)",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "trigger_doubler"
-        },
-        {
-          "from": "Vaultborn Tyrant",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Annie Joins Up",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Vaultborn Tyrant",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Vaultborn Tyrant",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Vaultborn Tyrant",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
         }
       ]
     },
@@ -6571,411 +7037,29 @@
       "band": "speculative",
       "cards": [
         "Nesting Dragon",
-        "Worldspine Wurm",
-        "Zopandrel, Hunger Dominus"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Palani's Hatcher",
-        "Worldspine Wurm",
-        "Zopandrel, Hunger Dominus"
-      ],
-      "economies": [
-        "dies",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Worldspine Wurm",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Worldspine Wurm",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Zopandrel, Hunger Dominus",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Eiganjo, Seat of the Empire",
-        "Goblin Bombardment",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "dies"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Eiganjo, Seat of the Empire",
-        "Seedborn Muse",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Adds mana",
-          "magnitude": 1,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "mana_add"
-        },
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "tap_ability"
-        },
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Seedborn Muse",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Thornbite Staff",
-          "toFeature": "tap_ability"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Ashnod's Altar",
-        "Maskwood Nexus",
-        "Moraug, Fury of Akoum"
-      ],
-      "economies": [
-        "mana",
-        "sacrifice",
-        "token",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Maskwood Nexus",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 2,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Ashnod's Altar",
-        "Atla Palani, Nest Tender",
-        "Moraug, Fury of Akoum"
-      ],
-      "economies": [
-        "etb",
-        "mana",
-        "sacrifice",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Ashnod's Altar",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 2,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Moraug, Fury of Akoum",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Moraug, Fury of Akoum",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Greater Good",
-        "Nesting Dragon",
+        "Roaming Throne",
         "Worldspine Wurm"
       ],
       "economies": [
         "dies",
-        "etb",
-        "sacrifice",
-        "token"
+        "etb"
       ],
       "edges": [
         {
           "from": "Nesting Dragon",
           "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
           "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
+          "to": "Roaming Throne",
+          "toFeature": "trigger_doubler"
         },
         {
           "from": "Nesting Dragon",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Trigger doubler (ambient)",
           "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Nesting Dragon",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
+          "to": "Roaming Throne",
+          "toFeature": "trigger_doubler"
         },
         {
           "from": "Nesting Dragon",
@@ -6996,38 +7080,21 @@
         {
           "from": "Worldspine Wurm",
           "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
+          "label": "Death payoff ↔ Trigger doubler (ambient)",
           "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
+          "to": "Roaming Throne",
+          "toFeature": "trigger_doubler"
         }
       ]
     },
     {
       "band": "speculative",
       "cards": [
-        "Greater Good",
+        "Fecund Greenshell",
         "Palani's Hatcher",
         "Worldspine Wurm"
       ],
       "economies": [
-        "dies",
         "etb",
         "sacrifice",
         "token"
@@ -7035,19 +7102,11 @@
       "edges": [
         {
           "from": "Palani's Hatcher",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Palani's Hatcher",
           "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
           "magnitude": 2,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
+          "to": "Fecund Greenshell",
+          "toFeature": "anthem"
         },
         {
           "from": "Palani's Hatcher",
@@ -7067,512 +7126,58 @@
         },
         {
           "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
           "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
           "magnitude": 3,
-          "to": "Greater Good",
-          "toFeature": "sac_outlet"
+          "to": "Fecund Greenshell",
+          "toFeature": "anthem"
         }
       ]
     },
     {
       "band": "speculative",
       "cards": [
-        "Aggravated Assault",
-        "Eiganjo, Seat of the Empire",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aggravated Assault",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aggravated Assault",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aggravated Assault",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aggravated Assault",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Aurelia, the Warleader",
-        "Eiganjo, Seat of the Empire",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aurelia, the Warleader",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aurelia, the Warleader",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aurelia, the Warleader",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Aurelia, the Warleader",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Eiganjo, Seat of the Empire",
-        "Moraug, Fury of Akoum",
-        "Thornbite Staff"
-      ],
-      "economies": [
-        "damage",
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Eiganjo, Seat of the Empire",
-        "Thornbite Staff",
-        "Tifa, Martial Artist"
-      ],
-      "economies": [
-        "damage",
-        "mana",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Tifa, Martial Artist",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Eiganjo, Seat of the Empire",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Tifa, Martial Artist",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 4,
-          "to": "Eiganjo, Seat of the Empire",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Tifa, Martial Artist",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Thornbite Staff",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Tifa, Martial Artist",
-          "toFeature": "untap_permanent"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Annie Joins Up",
-        "Atla Palani, Nest Tender",
-        "Goblin Bombardment"
-      ],
-      "economies": [
-        "damage",
-        "etb",
-        "sacrifice",
-        "trigger_doubling"
-      ],
-      "edges": [
-        {
-          "from": "Annie Joins Up",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Annie Joins Up",
-          "fromFeature": "trigger_doubler",
-          "label": "Trigger doubler (ambient) ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 5,
-          "to": "Annie Joins Up",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "High Market",
-        "Maskwood Nexus",
-        "Moraug, Fury of Akoum"
-      ],
-      "economies": [
-        "mana",
-        "sacrifice",
-        "token",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "High Market",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Maskwood Nexus",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Atla Palani, Nest Tender",
-        "High Market",
-        "Moraug, Fury of Akoum"
-      ],
-      "economies": [
-        "etb",
-        "mana",
-        "sacrifice",
-        "untap"
-      ],
-      "edges": [
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Death payoff",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "dies_trigger"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "High Market",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
-        },
-        {
-          "from": "Moraug, Fury of Akoum",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Moraug, Fury of Akoum",
-          "fromFeature": "untap_permanent",
-          "label": "Untaps a permanent ↔ Has a tap-ability worth untapping",
-          "magnitude": 1,
-          "to": "Atla Palani, Nest Tender",
-          "toFeature": "tap_ability"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "High Market",
-        "Moraug, Fury of Akoum",
+        "Palani's Hatcher",
+        "Raphael, the Nightwatcher",
         "Worldspine Wurm"
       ],
       "economies": [
-        "dies",
-        "mana",
+        "etb",
         "sacrifice",
-        "token",
-        "untap"
+        "token"
       ],
       "edges": [
         {
-          "from": "High Market",
-          "fromFeature": "mana_add",
-          "label": "Adds mana ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
+          "from": "Palani's Hatcher",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
+          "magnitude": 2,
+          "to": "Raphael, the Nightwatcher",
+          "toFeature": "anthem"
         },
         {
-          "from": "High Market",
-          "fromFeature": "tap_ability",
-          "label": "Has a tap-ability worth untapping ↔ Untaps a permanent",
-          "magnitude": 1,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "untap_permanent"
+          "from": "Palani's Hatcher",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Worldspine Wurm",
+          "toFeature": "token_create"
         },
         {
-          "from": "Worldspine Wurm",
-          "fromFeature": "dies_trigger",
-          "label": "Death payoff ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
+          "from": "Palani's Hatcher",
           "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "label": "Recurring sacrifice fodder ↔ Death payoff",
           "magnitude": 1,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
+          "to": "Worldspine Wurm",
+          "toFeature": "dies_trigger"
         },
         {
           "from": "Worldspine Wurm",
           "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
+          "label": "Creates tokens ↔ Anthem / static buff (ambient)",
           "magnitude": 3,
-          "to": "High Market",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Worldspine Wurm",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Moraug, Fury of Akoum",
-          "toFeature": "etb_trigger"
+          "to": "Raphael, the Nightwatcher",
+          "toFeature": "anthem"
         }
       ]
     }

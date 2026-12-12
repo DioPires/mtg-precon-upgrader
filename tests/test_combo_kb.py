@@ -427,14 +427,15 @@ def test_llm_items_equal_the_baseline_by_content():
 
 def test_every_kb_entry_carries_the_new_stamps():
     """The committed KB's version stamps, data no e2e reads."""
-    # Row 8: ontology 1.2.0 and extractor det-1.1.0, on every entry of every
-    # shard and in meta.json, and the constant a later merge stamps with.
+    # Row 8: ontology 1.2.0 (1.2.1 since the pairing-table patch of 2026-12-11)
+    # and extractor det-1.1.0, on every entry of every shard and in meta.json,
+    # and the constant a later merge stamps with.
     meta = json.loads((ROOT / "data" / "combo-kb" / "meta.json").read_text())
     ont = json.loads((ROOT / "data" / "combo-kb" / "ontology.json").read_text())
     stamps = {(e.get("ontology_version"), e.get("extractor_version")) for e in _kb_entries()}
     assert (stamps, meta["ontology_version"], meta["extractor_version"],
             ont["version"], build.EXTRACTOR_VERSION, meta["card_count"]) == (
-        {("1.2.0", "det-1.1.0")}, "1.2.0", "det-1.1.0", "1.2.0", "det-1.1.0",
+        {("1.2.1", "det-1.1.0")}, "1.2.1", "det-1.1.0", "1.2.1", "det-1.1.0",
         len(_kb_entries()))
 
 

@@ -670,7 +670,7 @@ test('step 2: the loop index is fetched under a key of the corpus, ontology and 
     string
   >;
   const key = [meta.corpusVersion, meta.ontologyVersion, meta.extractorVersion].join('|');
-  expect([meta.ontologyVersion, meta.extractorVersion]).toEqual(['1.2.0', 'det-1.1.0']);
+  expect([meta.ontologyVersion, meta.extractorVersion]).toEqual(['1.2.1', 'det-1.1.0']);
   expect(new URL((await indexRequest).url()).searchParams.get('v')).toBe(key);
 });
 
@@ -1034,6 +1034,98 @@ test("a second list whose completion search has not finished shows none of the f
   } finally {
     release();
     await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+// Owner decision 2026-12-11: three feature pairings left the Tier C pairing
+// table (data/combo-kb/ontology.json pairs_with): damage ↔ ping_outlet,
+// drain ↔ etb_trigger and dies_trigger ↔ drain. A blind hand read found the
+// rows made only of them false almost every time. The rows below were in each
+// deck's first six before the change and were made only of those pairings; the
+// controls are default rows the same read called true. Each removed row is
+// checked in the collapsed view and in the whole list after "Show all".
+const synergySection = (page: Page) => page.getByRole('region', { name: 'Tier-C synergies' });
+
+/** The card names of each pair row the Synergy Candidates section shows, each
+ * row's names sorted and joined with " + ". */
+async function synergyPairRows(page: Page): Promise<string[]> {
+  const rows = synergySection(page).locator('.gv1-lab-syn-list').first().locator('.gv1-lab-syn');
+  await expect(rows.first()).toBeVisible({ timeout: 15000 });
+  return rows.evaluateAll((els) =>
+    els.map((el) =>
+      [...el.querySelectorAll('.gv1-lab-syn-cards [data-card-name]')]
+        .map((s) => s.textContent ?? '')
+        .sort()
+        .join(' + '),
+    ),
+  );
+}
+
+const REMOVED_PAIRING_ROWS: [deck: string, removed: string, control: [deck: string, row: string]][] = [
+  ['eternal-agony', 'Blasphemous Act + Shivan Gorge', ['perpetual-bloom', 'Bloombrute + Vigorbloom Charm']],
+  [
+    'witherbloom-the-balancer',
+    'Enduring Vitality + Torment of Hailfire',
+    ['perpetual-bloom', 'Bloombrute + Vigorbloom Charm'],
+  ],
+  ['eternal-harvest', 'Bojuka Bog + Kokusho, the Evening Star', ['eternal-harvest', 'Buried Alive + Eternal Witness']],
+];
+
+for (const [deck, removed, [controlDeck, control]] of REMOVED_PAIRING_ROWS) {
+  test(`fleet: ${deck} no longer shows ${removed} in its Synergy Candidates; ${controlDeck} still shows ${control}`, async ({
+    page,
+  }) => {
+    await page.goto(`/combos?mode=fleet&deck=${deck}`);
+    const collapsed = await synergyPairRows(page);
+    expect(collapsed).toHaveLength(6); // the view before expanding
+    expect(collapsed).not.toContain(removed);
+    const section = synergySection(page);
+    const showAll = section.getByRole('button', { name: /^Show all \d+ pairs$/ });
+    const total = Number(/\d+/.exec((await showAll.textContent()) ?? '')?.[0]);
+    expect(total).toBeGreaterThan(6);
+    await showAll.click();
+    await expect(section.getByRole('button', { name: 'Show fewer' })).toBeVisible();
+    const all = await synergyPairRows(page);
+    expect(all).toHaveLength(total);
+    expect(all).not.toContain(removed);
+    if (controlDeck === deck) {
+      expect(collapsed).toContain(control);
+    } else {
+      await page.goto(`/combos?mode=fleet&deck=${controlDeck}`);
+      await expect.poll(() => synergyPairRows(page)).toContain(control);
+    }
+  });
+}
+
+test('paste: a list holding the removed pairings shows no synergy row for them', async ({ page }) => {
+  await analyzePaste(page, [
+    'Blasphemous Act',
+    'Shivan Gorge',
+    'Viscera Seer',
+    'Blood Artist',
+    'Zulaport Cutthroat',
+    'Bojuka Bog',
+    'Gray Merchant of Asphodel',
+  ]);
+  const showAll = synergySection(page).getByRole('button', { name: /^Show all \d+ pairs$/ });
+  if (await showAll.count()) {
+    await showAll.click();
+    await expect(synergySection(page).getByRole('button', { name: 'Show fewer' })).toBeVisible();
+  }
+  // Before the change these seven rows were shown, each made only of the removed
+  // pairings; Blood Artist + Viscera Seer (sacrifice outlet ↔ death payoff) stays.
+  const rows = await synergyPairRows(page);
+  expect(rows).toContain('Blood Artist + Viscera Seer');
+  for (const removed of [
+    'Blasphemous Act + Shivan Gorge',
+    'Blood Artist + Gray Merchant of Asphodel',
+    'Gray Merchant of Asphodel + Zulaport Cutthroat',
+    'Bojuka Bog + Gray Merchant of Asphodel',
+    'Bojuka Bog + Zulaport Cutthroat',
+    'Blood Artist + Zulaport Cutthroat',
+    'Blood Artist + Bojuka Bog',
+  ]) {
+    expect(rows).not.toContain(removed);
   }
 });
 

@@ -6,7 +6,7 @@
     "cycles": 30,
     "cyclesTotal": 4708,
     "pairs": 80,
-    "pairsTotal": 456,
+    "pairsTotal": 450,
     "triples": 40,
     "triplesTotal": 437,
     "uncovered": 0
@@ -2876,10 +2876,10 @@
     "crowdPriorApplied": true,
     "deckId": "zada-hedron-grinder",
     "deepFocused": true,
-    "generatedAt": "2026-12-11T13:11:11.598567+00:00",
+    "generatedAt": "2026-12-11T17:18:41.471095+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
-    "ontologyVersion": "1.2.0",
+    "ontologyVersion": "1.2.1",
     "source": "Tier-C synergy engine (combo_synergy_lib), DEC-491"
   },
   "pairs": [
@@ -3628,35 +3628,6 @@
     {
       "band": "strong",
       "cards": [
-        "Impact Tremors",
-        "Siege-Gang Commander"
-      ],
-      "economies": [
-        "damage",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "ping_outlet",
-          "label": "Repeatable damage outlet ↔ Deals damage",
-          "magnitude": 1,
-          "to": "Impact Tremors",
-          "toFeature": "damage"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 3,
-          "to": "Impact Tremors",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Goblin Matron",
         "Siege-Gang Commander"
       ],
@@ -3946,99 +3917,6 @@
     {
       "band": "strong",
       "cards": [
-        "Pashalik Mons",
-        "Siege-Gang Commander"
-      ],
-      "economies": [
-        "damage",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Siege-Gang Commander",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Siege-Gang Commander",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "General Kreat, the Boltbringer",
-        "Siege-Gang Commander"
-      ],
-      "economies": [
-        "damage",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Siege-Gang Commander",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Howlsquad Heavy",
         "Siege-Gang Commander"
       ],
@@ -4144,44 +4022,6 @@
     {
       "band": "strong",
       "cards": [
-        "Goblin Bombardment",
-        "Siege-Gang Commander"
-      ],
-      "economies": [
-        "damage",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "General Kreat, the Boltbringer",
         "Pashalik Mons"
       ],
@@ -4212,6 +4052,43 @@
           "label": "Creates tokens ↔ ETB payoff",
           "magnitude": 2,
           "to": "General Kreat, the Boltbringer",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Pashalik Mons",
+        "Siege-Gang Commander"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Siege-Gang Commander",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Siege-Gang Commander",
           "toFeature": "etb_trigger"
         }
       ]
@@ -4340,38 +4217,58 @@
     {
       "band": "strong",
       "cards": [
-        "Goblin Bombardment",
-        "Pashalik Mons"
+        "General Kreat, the Boltbringer",
+        "Siege-Gang Commander"
       ],
       "economies": [
-        "damage",
+        "etb",
         "sacrifice",
         "token"
       ],
       "edges": [
         {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
+          "from": "General Kreat, the Boltbringer",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Siege-Gang Commander",
+          "toFeature": "token_create"
         },
         {
-          "from": "Pashalik Mons",
+          "from": "General Kreat, the Boltbringer",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Goblin Bombardment",
+          "to": "Siege-Gang Commander",
           "toFeature": "sac_outlet"
         },
         {
-          "from": "Pashalik Mons",
+          "from": "General Kreat, the Boltbringer",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Impact Tremors",
+        "Siege-Gang Commander"
+      ],
+      "economies": [
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 3,
+          "to": "Impact Tremors",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -4802,6 +4699,35 @@
       "band": "strong",
       "cards": [
         "Goblin Bombardment",
+        "Siege-Gang Commander"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 3,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Goblin Bombardment",
         "Sokenzan, Crucible of Defiance"
       ],
       "economies": [
@@ -5068,38 +4994,50 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
-        "Broadside Bombardiers",
-        "Siege-Gang Commander"
+        "Goblin Bombardment",
+        "Pashalik Mons"
       ],
       "economies": [
-        "damage",
-        "sacrifice"
+        "sacrifice",
+        "token"
       ],
       "edges": [
         {
-          "from": "Broadside Bombardiers",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
         },
         {
-          "from": "Broadside Bombardiers",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_fodder"
-        },
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Impact Tremors",
+        "Kher Keep"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
         {
-          "from": "Broadside Bombardiers",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Siege-Gang Commander",
+          "from": "Impact Tremors",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Kher Keep",
           "toFeature": "token_create"
         }
       ]
@@ -6609,86 +6547,6 @@
     {
       "band": "strong",
       "cards": [
-        "General Kreat, the Boltbringer",
-        "Siege-Gang Commander",
-        "Skirk Prospector"
-      ],
-      "economies": [
-        "damage",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Siege-Gang Commander",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "General Kreat, the Boltbringer",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Skirk Prospector",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "General Kreat, the Boltbringer",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Skirk Prospector",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "General Kreat, the Boltbringer",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Skirk Prospector",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Skirk Prospector",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Siege-Gang Commander",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Searslicer Goblin",
         "Siege-Gang Commander",
         "Skirk Prospector"
@@ -6851,106 +6709,26 @@
     {
       "band": "strong",
       "cards": [
-        "Den of the Bugbear",
-        "Pashalik Mons",
-        "Siege-Gang Commander"
+        "General Kreat, the Boltbringer",
+        "Siege-Gang Commander",
+        "Skirk Prospector"
       ],
       "economies": [
-        "damage",
         "etb",
         "sacrifice",
         "token"
       ],
       "edges": [
         {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
+          "from": "General Kreat, the Boltbringer",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 3,
           "to": "Siege-Gang Commander",
           "toFeature": "token_create"
         },
         {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Siege-Gang Commander",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Howlsquad Heavy",
-        "Pashalik Mons",
-        "Siege-Gang Commander"
-      ],
-      "economies": [
-        "damage",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Howlsquad Heavy",
+          "from": "General Kreat, the Boltbringer",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
@@ -6958,15 +6736,7 @@
           "toFeature": "sac_outlet"
         },
         {
-          "from": "Howlsquad Heavy",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Howlsquad Heavy",
+          "from": "General Kreat, the Boltbringer",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Sacrifice outlet",
           "magnitude": 1,
@@ -6974,31 +6744,23 @@
           "toFeature": "sac_outlet"
         },
         {
-          "from": "Pashalik Mons",
+          "from": "Skirk Prospector",
           "fromFeature": "sac_outlet",
           "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
           "magnitude": 1,
-          "to": "Howlsquad Heavy",
+          "to": "General Kreat, the Boltbringer",
           "toFeature": "sac_fodder"
         },
         {
-          "from": "Pashalik Mons",
+          "from": "Skirk Prospector",
           "fromFeature": "sac_outlet",
           "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Howlsquad Heavy",
+          "to": "General Kreat, the Boltbringer",
           "toFeature": "token_create"
         },
         {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
+          "from": "Skirk Prospector",
           "fromFeature": "sac_outlet",
           "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
           "magnitude": 1,
@@ -7006,107 +6768,11 @@
           "toFeature": "sac_fodder"
         },
         {
-          "from": "Pashalik Mons",
+          "from": "Skirk Prospector",
           "fromFeature": "sac_outlet",
           "label": "Sacrifice outlet ↔ Creates tokens",
           "magnitude": 3,
           "to": "Siege-Gang Commander",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Siege-Gang Commander",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Kher Keep",
-        "Pashalik Mons",
-        "Siege-Gang Commander"
-      ],
-      "economies": [
-        "damage",
-        "etb",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Siege-Gang Commander",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 3,
-          "to": "Siege-Gang Commander",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ ETB payoff",
-          "magnitude": 2,
-          "to": "Siege-Gang Commander",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Kher Keep",
           "toFeature": "token_create"
         }
       ]
@@ -7238,24 +6904,251 @@
     {
       "band": "strong",
       "cards": [
+        "Den of the Bugbear",
         "Pashalik Mons",
-        "Siege-Gang Commander",
-        "Skirk Prospector"
+        "Siege-Gang Commander"
       ],
       "economies": [
-        "damage",
+        "etb",
         "sacrifice",
         "token"
       ],
       "edges": [
         {
           "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
           "magnitude": 1,
           "to": "Siege-Gang Commander",
-          "toFeature": "ping_outlet"
+          "toFeature": "sac_fodder"
         },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Siege-Gang Commander",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Siege-Gang Commander",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Howlsquad Heavy",
+        "Pashalik Mons",
+        "Siege-Gang Commander"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Howlsquad Heavy",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Howlsquad Heavy",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Howlsquad Heavy",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Howlsquad Heavy",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Howlsquad Heavy",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Siege-Gang Commander",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Siege-Gang Commander",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Kher Keep",
+        "Pashalik Mons",
+        "Siege-Gang Commander"
+      ],
+      "economies": [
+        "etb",
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Siege-Gang Commander",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ ETB payoff",
+          "magnitude": 2,
+          "to": "Siege-Gang Commander",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Siege-Gang Commander",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Pashalik Mons",
+        "Siege-Gang Commander",
+        "Skirk Prospector"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
         {
           "from": "Pashalik Mons",
           "fromFeature": "sac_outlet",
@@ -7317,219 +7210,6 @@
     {
       "band": "strong",
       "cards": [
-        "Den of the Bugbear",
-        "Goblin Bombardment",
-        "Pashalik Mons"
-      ],
-      "economies": [
-        "damage",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Goblin Bombardment",
-        "Howlsquad Heavy",
-        "Pashalik Mons"
-      ],
-      "economies": [
-        "damage",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Howlsquad Heavy",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Howlsquad Heavy",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Howlsquad Heavy",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Howlsquad Heavy",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Goblin Bombardment",
-        "Kher Keep",
-        "Pashalik Mons"
-      ],
-      "economies": [
-        "damage",
-        "sacrifice",
-        "token"
-      ],
-      "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_fodder",
-          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
-          "magnitude": 1,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "token_create",
-          "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "sac_outlet"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Pashalik Mons",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Kher Keep",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Broadside Bombardiers",
         "Den of the Bugbear",
         "Pashalik Mons"
@@ -7717,32 +7397,14 @@
       "band": "strong",
       "cards": [
         "Den of the Bugbear",
-        "Goblin Bombardment",
-        "Siege-Gang Commander"
+        "Siege-Gang Commander",
+        "Skirk Prospector"
       ],
       "economies": [
-        "damage",
         "etb",
-        "sacrifice",
-        "token"
+        "sacrifice"
       ],
       "edges": [
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Goblin Bombardment",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Den of the Bugbear",
-          "toFeature": "token_create"
-        },
         {
           "from": "Siege-Gang Commander",
           "fromFeature": "etb_trigger",
@@ -7768,15 +7430,85 @@
           "toFeature": "token_create"
         },
         {
-          "from": "Siege-Gang Commander",
-          "fromFeature": "damage",
-          "label": "Deals damage ↔ Repeatable damage outlet",
-          "magnitude": 2,
-          "to": "Goblin Bombardment",
-          "toFeature": "ping_outlet"
+          "from": "Skirk Prospector",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "sac_fodder"
         },
         {
-          "from": "Siege-Gang Commander",
+          "from": "Skirk Prospector",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Skirk Prospector",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Siege-Gang Commander",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Skirk Prospector",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 3,
+          "to": "Siege-Gang Commander",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Den of the Bugbear",
+        "Goblin Bombardment",
+        "Pashalik Mons"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Goblin Bombardment",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Goblin Bombardment",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Den of the Bugbear",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
           "fromFeature": "sac_fodder",
           "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
           "magnitude": 1,
@@ -7784,12 +7516,136 @@
           "toFeature": "sac_outlet"
         },
         {
-          "from": "Siege-Gang Commander",
+          "from": "Pashalik Mons",
           "fromFeature": "token_create",
           "label": "Creates tokens ↔ Sacrifice outlet",
-          "magnitude": 3,
+          "magnitude": 2,
           "to": "Goblin Bombardment",
           "toFeature": "sac_outlet"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Goblin Bombardment",
+        "Howlsquad Heavy",
+        "Pashalik Mons"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Howlsquad Heavy",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Howlsquad Heavy",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Howlsquad Heavy",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Howlsquad Heavy",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Goblin Bombardment",
+        "Kher Keep",
+        "Pashalik Mons"
+      ],
+      "economies": [
+        "sacrifice",
+        "token"
+      ],
+      "edges": [
+        {
+          "from": "Goblin Bombardment",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Goblin Bombardment",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_fodder",
+          "label": "Recurring sacrifice fodder ↔ Sacrifice outlet",
+          "magnitude": 1,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "token_create",
+          "label": "Creates tokens ↔ Sacrifice outlet",
+          "magnitude": 2,
+          "to": "Goblin Bombardment",
+          "toFeature": "sac_outlet"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Pashalik Mons",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Kher Keep",
+          "toFeature": "token_create"
         }
       ]
     }

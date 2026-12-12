@@ -29,7 +29,7 @@ data/combo-kb/
 
 ## 2. Ontology (`ontology.json`)
 
-Versioned artifact (`version`, semver; 1.2.0 since 2026-12-11). The file itself
+Versioned artifact (`version`, semver; 1.2.1 since 2026-12-11). The file itself
 is the source and is edited by hand (the generator script was removed in 1.2.0).
 Bump the version and append to its `changelog` whenever a feature, resource,
 event, guard or qualifier changes (RSK-3 ontology drift; QE-3 gap review each set
@@ -42,6 +42,10 @@ release).
 | `guards` | Non-consumable preconditions (zone, timing, control, summoning-sickness) with detection patterns | 6.3 |
 | `features` | provides/wants/ambient vocabulary with regex patterns, scalar magnitude extractors, and `pairs_with` edges | 6.4, KB-1/2/3 |
 | `qualifiers` | Loop qualifiers (1.2.0): per role, the closed fields and value sets the extractor writes on graveyard-return items and activated records (§3) | — |
+
+1.2.1 removed three `pairs_with` pairings: damage ↔ ping_outlet, drain ↔
+etb_trigger and dies_trigger ↔ drain (owner decision 2026-12-11; evidence in the
+changelog); the same table feeds paste mode and the Add a Synergy search.
 
 v1 covers every KB-3 mandated trigger economy: ETB, dies, LTB, cast, sacrifice
 (outlet and fodder **separately**), blink/flicker, untap, tap-ability, token
@@ -92,7 +96,7 @@ Each entry is one card:
   "field_provenance": { "provides": "deterministic", "costs": "deterministic", ... },  // KB-4
   "provenance_summary": { "deterministic": 3 },
   "needs_llm": false,                          // true → awaits offline classifier
-  "ontology_version": "1.2.0",
+  "ontology_version": "1.2.1",
   "extractor_version": "det-1.1.0",
   "corpus_version": "2026-08-15T09:01:55.591+00:00"
 }
@@ -265,7 +269,7 @@ loop. The rule is unit-tested in
 
 | Step | Script | Output |
 |---|---|---|
-| 1. Author ontology | edit `ontology.json` by hand | `ontology.json` (v1.2.0) |
+| 1. Author ontology | edit `ontology.json` by hand | `ontology.json` (v1.2.1) |
 | 2. Deterministic extraction | `build_combo_kb.py` | `entries/*.json`, `meta.json` |
 | 3. Offline LLM enrichment (`needs_llm`) | `classify_combo_kb.py --emit-batch [--names-file wave.txt]` / `--apply` | enriched entries + `ontology-gaps.json` + refreshed `meta.json` |
 | 4. Sampling QA | `kb_sampling_qa.py` | pass rates + human-review worksheet |
@@ -299,7 +303,7 @@ Three version stamps travel on every entry and in `meta.json`:
 `ontology_version` (semantic model), `extractor_version` (deterministic pass),
 and `corpus_version` (Scryfall mirror timestamp, DR-1/DR-7). Tier-B verdicts in
 Phase 3 record the entry versions they consumed (DB-6 provenance chain: verdict
-→ entry → extraction path). Since 2026-12-11 every entry is stamped 1.2.0 /
+→ entry → extraction path). Since 2026-12-11 every entry is stamped 1.2.1 /
 det-1.1.0 and so are the files built from them (`tier-b-index.json`,
 `feature-index.meta.json`, `synergy-config.json`, each deck's `tier-b-loops.json`
 and `synergy-candidates.json`); `build_tier_b_index.py` refuses a KB of mixed

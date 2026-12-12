@@ -77,6 +77,77 @@ def test_compat_is_symmetric_closure():
     assert "sac_outlet" in compat["dies_trigger"]
 
 
+# Owner decision 2026-12-11: damage → ping_outlet, drain → dies_trigger and
+# drain → etb_trigger left the pairing table. Every directed pairs_with edge of
+# data/combo-kb/ontology.json as it stood before that change, minus those three,
+# copied from the file at commit 8c5ded50.
+LIVE_PAIRS_WITH = [
+    ("mana_add", "mana_sink"),
+    ("mana_add", "untap_permanent"),
+    ("mana_sink", "mana_add"),
+    ("etb_trigger", "blink"),
+    ("etb_trigger", "token_create"),
+    ("etb_trigger", "recursion"),
+    ("blink", "etb_trigger"),
+    ("dies_trigger", "sac_outlet"),
+    ("dies_trigger", "sac_fodder"),
+    ("ltb_trigger", "blink"),
+    ("ltb_trigger", "sac_outlet"),
+    ("cast_trigger", "spell_source"),
+    ("spell_source", "cast_trigger"),
+    ("sac_outlet", "sac_fodder"),
+    ("sac_outlet", "dies_trigger"),
+    ("sac_fodder", "sac_outlet"),
+    ("untap_permanent", "tap_ability"),
+    ("untap_permanent", "mana_add"),
+    ("tap_ability", "untap_permanent"),
+    ("token_create", "sac_outlet"),
+    ("token_create", "anthem"),
+    ("token_create", "token_doubler"),
+    ("token_doubler", "token_create"),
+    ("mill", "recursion"),
+    ("mill", "graveyard_payoff"),
+    ("lifegain", "lifegain_payoff"),
+    ("lifegain_payoff", "lifegain"),
+    ("recursion", "mill"),
+    ("recursion", "sac_fodder"),
+    ("recursion", "self_mill"),
+    ("graveyard_payoff", "mill"),
+    ("graveyard_payoff", "recursion"),
+    ("trigger_doubler", "etb_trigger"),
+    ("trigger_doubler", "dies_trigger"),
+    ("trigger_doubler", "cast_trigger"),
+    ("counter_add", "counter_payoff"),
+    ("counter_payoff", "counter_add"),
+    ("ping_outlet", "untap_permanent"),
+    ("anthem", "token_create"),
+    ("self_mill", "recursion"),
+    ("self_mill", "graveyard_payoff"),
+    ("etb_reanimate", "death_return"),
+    ("etb_reanimate", "exile_until_leaves"),
+    ("aura_fetch", "death_return"),
+    ("death_return", "etb_reanimate"),
+    ("death_return", "aura_fetch"),
+    ("exile_until_leaves", "etb_reanimate"),
+]
+
+
+def test_live_ontology_pairs_with_is_the_authored_table():
+    """The ontology's directed pairs_with entries, as authored (no symmetric
+    closure), are exactly the 47 listed above.
+
+    No e2e test reaches this case: the Combo Lab page shows synergy rows only for
+    cards in a list, so an authored edge lost or added anywhere else in the
+    table, or one direction of an edge written both ways (mana_add → mana_sink
+    and mana_sink → mana_add), changes no row the browser tests look at."""
+    authored = [
+        (f["id"], partner)
+        for f in L.load_ontology()["features"]
+        for partner in f.get("pairs_with", [])
+    ]
+    assert sorted(authored) == sorted(LIVE_PAIRS_WITH)
+
+
 def test_name_keys_alias_every_face():
     keys = L.name_keys("Tony Stark // The Invincible Iron Man")
     assert L.normalize_name("Tony Stark") in keys
