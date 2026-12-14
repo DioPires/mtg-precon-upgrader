@@ -98,6 +98,8 @@ Not modeled (the numbers read low for these):
 - White permanents that are not mana cards (Soul Warden and the like): Bloom
   Tender's {W} counts only Faeburrow Elder.
 - The Great Henge's "{T}: Add {G}{G}": it is never cast here.
+- Radagast of Rhosgobel's {2} off the first creature spell each turn (Kwia
+  included, at {1}{G}{W}{W}): he is not a mana card and is never cast here.
 
 Reads high:
 - The end-of-turn mana record keeps the mana spent that turn on mana cards:
