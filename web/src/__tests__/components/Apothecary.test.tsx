@@ -538,7 +538,7 @@ describe('Apothecary', () => {
       expect(screen.getByText('click to filter remedies')).toBeInTheDocument();
       unmount();
 
-      // broodfire-hatchery: a recursion gap and nothing else.
+      // A recursion gap and nothing else.
       render(<Apothecary apothecary={makeApothecary({ maladies: [RECURSION] })} />);
       expect(screen.getByText('MALADIES')).toBeInTheDocument();
       expect(screen.queryByText('click to filter remedies')).not.toBeInTheDocument();
