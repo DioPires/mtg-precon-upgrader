@@ -4,11 +4,11 @@
   ],
   "counts": {
     "cycles": 30,
-    "cyclesTotal": 4286,
+    "cyclesTotal": 4139,
     "pairs": 80,
-    "pairsTotal": 314,
+    "pairsTotal": 327,
     "triples": 40,
-    "triplesTotal": 389,
+    "triplesTotal": 382,
     "uncovered": 0
   },
   "cycles": [
@@ -1326,6 +1326,86 @@
     {
       "band": "strong",
       "cards": [
+        "Beast Within",
+        "Evendo Brushrazer",
+        "Horizon Explorer",
+        "Titania, Protector of Argoth"
+      ],
+      "economies": [
+        "etb",
+        "recursion",
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Titania, Protector of Argoth",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Titania, Protector of Argoth",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Titania, Protector of Argoth",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Titania, Protector of Argoth",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Aftermath Analyst",
         "Beast Within",
         "Splendid Reclamation",
@@ -1440,86 +1520,6 @@
           "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
           "magnitude": 1,
           "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Beast Within",
-        "Evendo Brushrazer",
-        "Horizon Explorer",
-        "Titania, Protector of Argoth"
-      ],
-      "economies": [
-        "etb",
-        "recursion",
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Titania, Protector of Argoth",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Titania, Protector of Argoth",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Titania, Protector of Argoth",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Titania, Protector of Argoth",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
           "toFeature": "sac_fodder"
         }
       ]
@@ -2394,84 +2394,6 @@
     {
       "band": "strong",
       "cards": [
-        "Beast Within",
-        "Evendo Brushrazer",
-        "Horizon Explorer",
-        "Zuran Orb"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Evendo Brushrazer",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Zuran Orb",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Zuran Orb",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Zuran Orb",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Zuran Orb",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Aftermath Analyst",
         "Bojuka Bog",
         "Riveteers Overlook",
@@ -2648,6 +2570,84 @@
       "cards": [
         "Beast Within",
         "Evendo Brushrazer",
+        "Horizon Explorer",
+        "Zuran Orb"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Evendo Brushrazer",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Zuran Orb",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Zuran Orb",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Zuran Orb",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Zuran Orb",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Beast Within",
+        "Evendo Brushrazer",
         "Titania, Protector of Argoth",
         "Zuran Orb"
       ],
@@ -2805,7 +2805,7 @@
     "crowdPriorApplied": true,
     "deckId": "scorched-orbit",
     "deepFocused": true,
-    "generatedAt": "2026-12-11T17:18:41.471095+00:00",
+    "generatedAt": "2026-12-14T19:48:52.677376+00:00",
     "matchingModel": "tier-c-synergy-v1 (provides/wants graph, idf-weighted, reduced-signal)",
     "note": "Tier C — heuristic / speculative synergy signals, never verified combos (EI-4). Ranking is provisional and unvalidated against RK-3 until the Phase-3 calibration; coarse bands only (RK-5). Crowd prior (EDHREC) folded into ranking; raw rates not shipped.",
     "ontologyVersion": "1.2.1",
@@ -3550,26 +3550,6 @@
     {
       "band": "strong",
       "cards": [
-        "Aftermath Analyst",
-        "Korvold, Fae-Cursed King"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Korvold, Fae-Cursed King",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Riveteers Overlook",
         "Titania, Protector of Argoth"
       ],
@@ -3592,6 +3572,26 @@
           "magnitude": 1,
           "to": "Titania, Protector of Argoth",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Aftermath Analyst",
+        "Korvold, Fae-Cursed King"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Korvold, Fae-Cursed King",
+          "toFeature": "etb_trigger"
         }
       ]
     },
@@ -3646,34 +3646,6 @@
     {
       "band": "strong",
       "cards": [
-        "Beast Within",
-        "Zuran Orb"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Zuran Orb",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Zuran Orb",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
         "Lumra, Bellow of the Woods",
         "Shifting Woodland"
       ],
@@ -3704,6 +3676,34 @@
           "magnitude": 1,
           "to": "Lumra, Bellow of the Woods",
           "toFeature": "self_mill"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Beast Within",
+        "Zuran Orb"
+      ],
+      "economies": [
+        "sacrifice"
+      ],
+      "edges": [
+        {
+          "from": "Zuran Orb",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Zuran Orb",
+          "fromFeature": "sac_outlet",
+          "label": "Sacrifice outlet ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -3841,7 +3841,7 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
       "cards": [
         "Aftermath Analyst",
         "Lumra, Bellow of the Woods"
@@ -3879,7 +3879,27 @@
       ]
     },
     {
-      "band": "speculative",
+      "band": "strong",
+      "cards": [
+        "Horizon Explorer",
+        "Korvold, Fae-Cursed King"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Korvold, Fae-Cursed King",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
       "cards": [
         "Aftermath Analyst",
         "Field of the Dead"
@@ -3935,6 +3955,26 @@
     {
       "band": "speculative",
       "cards": [
+        "Riveteers Overlook",
+        "Splendid Reclamation"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Riveteers Overlook",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Splendid Reclamation",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Horizon Explorer",
         "Splendid Reclamation"
       ],
@@ -3955,26 +3995,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Horizon Explorer",
-        "Korvold, Fae-Cursed King"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Korvold, Fae-Cursed King",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Aftermath Analyst",
         "Lotus Cobra"
       ],
@@ -3988,26 +4008,6 @@
           "label": "ETB payoff ↔ Graveyard recursion",
           "magnitude": 1,
           "to": "Aftermath Analyst",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Riveteers Overlook",
-        "Splendid Reclamation"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Riveteers Overlook",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Splendid Reclamation",
           "toFeature": "recursion"
         }
       ]
@@ -4046,6 +4046,43 @@
           "magnitude": 1,
           "to": "Elvish Reclaimer",
           "toFeature": "graveyard_payoff"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Aftermath Analyst",
+        "Life from the Loam"
+      ],
+      "economies": [
+        "etb",
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Life from the Loam",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 3,
+          "to": "Life from the Loam",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Life from the Loam",
+          "toFeature": "recursion"
         }
       ]
     },
@@ -4102,43 +4139,6 @@
           "magnitude": 1,
           "to": "Horizon Explorer",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Aftermath Analyst",
-        "Life from the Loam"
-      ],
-      "economies": [
-        "etb",
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Life from the Loam",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 3,
-          "to": "Life from the Loam",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Life from the Loam",
-          "toFeature": "recursion"
         }
       ]
     },
@@ -4210,43 +4210,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Aftermath Analyst",
-        "Elvish Reclaimer"
-      ],
-      "economies": [
-        "mill",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
-          "magnitude": 3,
-          "to": "Elvish Reclaimer",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Elvish Reclaimer",
-          "toFeature": "graveyard_payoff"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard-as-resource payoff",
-          "magnitude": 1,
-          "to": "Elvish Reclaimer",
-          "toFeature": "graveyard_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Beast Within",
         "Lotus Cobra"
       ],
@@ -4281,6 +4244,43 @@
           "magnitude": 1,
           "to": "Horizon Explorer",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Aftermath Analyst",
+        "Elvish Reclaimer"
+      ],
+      "economies": [
+        "mill",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard-as-resource payoff",
+          "magnitude": 3,
+          "to": "Elvish Reclaimer",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Elvish Reclaimer",
+          "toFeature": "graveyard_payoff"
+        },
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard-as-resource payoff",
+          "magnitude": 1,
+          "to": "Elvish Reclaimer",
+          "toFeature": "graveyard_payoff"
         }
       ]
     },
@@ -4327,34 +4327,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Lotus Field",
-        "Titania, Protector of Argoth"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Lotus Field",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Lotus Field",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Crucible of Worlds",
         "Icetill Explorer"
       ],
@@ -4386,6 +4358,34 @@
           "magnitude": 1,
           "to": "Crucible of Worlds",
           "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Lotus Field",
+        "Titania, Protector of Argoth"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Lotus Field",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Lotus Field",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4465,34 +4465,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Icetill Explorer",
-        "Shifting Woodland"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Shifting Woodland",
-          "fromFeature": "graveyard_payoff",
-          "label": "Graveyard-as-resource payoff ↔ Mill (self or opponent)",
-          "magnitude": 1,
-          "to": "Icetill Explorer",
-          "toFeature": "mill"
-        },
-        {
-          "from": "Shifting Woodland",
-          "fromFeature": "graveyard_payoff",
-          "label": "Graveyard-as-resource payoff ↔ Self-mill",
-          "magnitude": 1,
-          "to": "Icetill Explorer",
-          "toFeature": "self_mill"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Lumra, Bellow of the Woods",
         "Titania, Protector of Argoth"
       ],
@@ -4541,6 +4513,34 @@
           "magnitude": 1,
           "to": "Titania, Protector of Argoth",
           "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Icetill Explorer",
+        "Shifting Woodland"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Shifting Woodland",
+          "fromFeature": "graveyard_payoff",
+          "label": "Graveyard-as-resource payoff ↔ Mill (self or opponent)",
+          "magnitude": 1,
+          "to": "Icetill Explorer",
+          "toFeature": "mill"
+        },
+        {
+          "from": "Shifting Woodland",
+          "fromFeature": "graveyard_payoff",
+          "label": "Graveyard-as-resource payoff ↔ Self-mill",
+          "magnitude": 1,
+          "to": "Icetill Explorer",
+          "toFeature": "self_mill"
         }
       ]
     },
@@ -4704,6 +4704,46 @@
     {
       "band": "speculative",
       "cards": [
+        "Aftermath Analyst",
+        "Tannuk, Memorial Ensign"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Aftermath Analyst",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Tannuk, Memorial Ensign",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Splendid Reclamation",
+        "Tannuk, Memorial Ensign"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Tannuk, Memorial Ensign",
+          "toFeature": "etb_trigger"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Field of the Dead",
         "Orcish Lumberjack"
       ],
@@ -4733,40 +4773,20 @@
     {
       "band": "speculative",
       "cards": [
-        "Aftermath Analyst",
-        "Tannuk, Memorial Ensign"
+        "Horizon Explorer",
+        "Riveteers Overlook"
       ],
       "economies": [
-        "recursion"
+        "etb"
       ],
       "edges": [
         {
-          "from": "Aftermath Analyst",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
+          "from": "Riveteers Overlook",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Tannuk, Memorial Ensign",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Beast Within",
-        "Splendid Reclamation"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Splendid Reclamation",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "sac_fodder"
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
         }
       ]
     },
@@ -4793,7 +4813,7 @@
     {
       "band": "speculative",
       "cards": [
-        "Horizon Explorer",
+        "Beast Within",
         "Riveteers Overlook"
       ],
       "economies": [
@@ -4805,8 +4825,28 @@
           "fromFeature": "etb_trigger",
           "label": "ETB payoff ↔ Creates tokens",
           "magnitude": 1,
-          "to": "Horizon Explorer",
+          "to": "Beast Within",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Beast Within",
+        "Splendid Reclamation"
+      ],
+      "economies": [
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Beast Within",
+          "toFeature": "sac_fodder"
         }
       ]
     },
@@ -4836,46 +4876,6 @@
           "magnitude": 1,
           "to": "Elvish Reclaimer",
           "toFeature": "graveyard_payoff"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Splendid Reclamation",
-        "Tannuk, Memorial Ensign"
-      ],
-      "economies": [
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Splendid Reclamation",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Tannuk, Memorial Ensign",
-          "toFeature": "etb_trigger"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Beast Within",
-        "Riveteers Overlook"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Riveteers Overlook",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Beast Within",
-          "toFeature": "token_create"
         }
       ]
     },
@@ -4969,6 +4969,63 @@
     {
       "band": "speculative",
       "cards": [
+        "Crucible of Worlds",
+        "Lotus Cobra"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Lotus Cobra",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Crucible of Worlds",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Lumra, Bellow of the Woods",
+        "Will of the Sultai"
+      ],
+      "economies": [
+        "etb",
+        "mill"
+      ],
+      "edges": [
+        {
+          "from": "Lumra, Bellow of the Woods",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Will of the Sultai",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Lumra, Bellow of the Woods",
+          "fromFeature": "mill",
+          "label": "Mill (self or opponent) ↔ Graveyard recursion",
+          "magnitude": 4,
+          "to": "Will of the Sultai",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Lumra, Bellow of the Woods",
+          "fromFeature": "self_mill",
+          "label": "Self-mill ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Will of the Sultai",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Beast Within",
         "Orcish Lumberjack"
       ],
@@ -5025,63 +5082,6 @@
     {
       "band": "speculative",
       "cards": [
-        "Lumra, Bellow of the Woods",
-        "Will of the Sultai"
-      ],
-      "economies": [
-        "etb",
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Lumra, Bellow of the Woods",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Will of the Sultai",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Lumra, Bellow of the Woods",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 4,
-          "to": "Will of the Sultai",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Lumra, Bellow of the Woods",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Will of the Sultai",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Crucible of Worlds",
-        "Lotus Cobra"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Lotus Cobra",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Crucible of Worlds",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
         "Field of the Dead",
         "Lumra, Bellow of the Woods"
       ],
@@ -5120,6 +5120,46 @@
     {
       "band": "speculative",
       "cards": [
+        "Bojuka Bog",
+        "Life from the Loam"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Bojuka Bog",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Life from the Loam",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
+        "Life from the Loam",
+        "Lotus Field"
+      ],
+      "economies": [
+        "etb"
+      ],
+      "edges": [
+        {
+          "from": "Lotus Field",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Life from the Loam",
+          "toFeature": "recursion"
+        }
+      ]
+    },
+    {
+      "band": "speculative",
+      "cards": [
         "Evendo Brushrazer",
         "Mole Man, Moloid Master"
       ],
@@ -5142,54 +5182,6 @@
           "magnitude": 1,
           "to": "Mole Man, Moloid Master",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Orcish Lumberjack",
-        "Titania, Protector of Argoth"
-      ],
-      "economies": [
-        "sacrifice"
-      ],
-      "edges": [
-        {
-          "from": "Orcish Lumberjack",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Orcish Lumberjack",
-          "fromFeature": "sac_outlet",
-          "label": "Sacrifice outlet ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "speculative",
-      "cards": [
-        "Bojuka Bog",
-        "Life from the Loam"
-      ],
-      "economies": [
-        "etb"
-      ],
-      "edges": [
-        {
-          "from": "Bojuka Bog",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Life from the Loam",
-          "toFeature": "recursion"
         }
       ]
     }
@@ -6455,6 +6447,60 @@
     {
       "band": "strong",
       "cards": [
+        "Horizon Explorer",
+        "Splendid Reclamation",
+        "Titania, Protector of Argoth"
+      ],
+      "economies": [
+        "etb",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "sac_fodder"
+        },
+        {
+          "from": "Titania, Protector of Argoth",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Titania, Protector of Argoth",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Horizon Explorer",
+          "toFeature": "sac_fodder"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
         "Aftermath Analyst",
         "Lotus Cobra",
         "Titania, Protector of Argoth"
@@ -6545,60 +6591,6 @@
           "magnitude": 1,
           "to": "Titania, Protector of Argoth",
           "toFeature": "token_create"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Horizon Explorer",
-        "Splendid Reclamation",
-        "Titania, Protector of Argoth"
-      ],
-      "economies": [
-        "etb",
-        "recursion"
-      ],
-      "edges": [
-        {
-          "from": "Splendid Reclamation",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Splendid Reclamation",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ ETB payoff",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "etb_trigger"
-        },
-        {
-          "from": "Splendid Reclamation",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Titania, Protector of Argoth",
-          "toFeature": "sac_fodder"
-        },
-        {
-          "from": "Titania, Protector of Argoth",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Creates tokens",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "token_create"
-        },
-        {
-          "from": "Titania, Protector of Argoth",
-          "fromFeature": "recursion",
-          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
-          "magnitude": 1,
-          "to": "Horizon Explorer",
-          "toFeature": "sac_fodder"
         }
       ]
     },
@@ -7420,60 +7412,6 @@
       "cards": [
         "Aftermath Analyst",
         "Crucible of Worlds",
-        "Lotus Cobra"
-      ],
-      "economies": [
-        "etb",
-        "mill"
-      ],
-      "edges": [
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Crucible of Worlds",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "mill",
-          "label": "Mill (self or opponent) ↔ Graveyard recursion",
-          "magnitude": 3,
-          "to": "Crucible of Worlds",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Aftermath Analyst",
-          "fromFeature": "self_mill",
-          "label": "Self-mill ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Crucible of Worlds",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Lotus Cobra",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Aftermath Analyst",
-          "toFeature": "recursion"
-        },
-        {
-          "from": "Lotus Cobra",
-          "fromFeature": "etb_trigger",
-          "label": "ETB payoff ↔ Graveyard recursion",
-          "magnitude": 1,
-          "to": "Crucible of Worlds",
-          "toFeature": "recursion"
-        }
-      ]
-    },
-    {
-      "band": "strong",
-      "cards": [
-        "Aftermath Analyst",
-        "Crucible of Worlds",
         "Icetill Explorer"
       ],
       "economies": [
@@ -8045,6 +7983,60 @@
           "magnitude": 1,
           "to": "Titania, Protector of Argoth",
           "toFeature": "token_create"
+        }
+      ]
+    },
+    {
+      "band": "strong",
+      "cards": [
+        "Lotus Field",
+        "Splendid Reclamation",
+        "Titania, Protector of Argoth"
+      ],
+      "economies": [
+        "etb",
+        "recursion"
+      ],
+      "edges": [
+        {
+          "from": "Lotus Field",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Splendid Reclamation",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Lotus Field",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Graveyard recursion",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "recursion"
+        },
+        {
+          "from": "Lotus Field",
+          "fromFeature": "etb_trigger",
+          "label": "ETB payoff ↔ Creates tokens",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "token_create"
+        },
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ ETB payoff",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "etb_trigger"
+        },
+        {
+          "from": "Splendid Reclamation",
+          "fromFeature": "recursion",
+          "label": "Graveyard recursion ↔ Recurring sacrifice fodder",
+          "magnitude": 1,
+          "to": "Titania, Protector of Argoth",
+          "toFeature": "sac_fodder"
         }
       ]
     }

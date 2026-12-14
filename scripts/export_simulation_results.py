@@ -1789,8 +1789,9 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 #     that reaches stationTarget, of two at one cost the one with more power;
 #     if none reaches it, the one with the most power. It then leaves the
 #     model ("leaves"): at the end step ("end": a warp card is exiled) or at
-#     our next upkeep ("upkeep": Phyrexian Soulgorger, its cumulative upkeep
-#     unpaid).
+#     our next upkeep ("upkeep": a body with cumulative upkeep, left unpaid;
+#     none in the deck since swap round 3 of 2026-12-14, which cut Phyrexian
+#     Soulgorger).
 #  4. The land graveyard (LandLedger): each land of ours sacrificed (a fetch
 #     land cracked, Riveteers Overlook as it enters, Lotus Field's trigger,
 #     Harrow's cost, a Saga after its last chapter, the commander's ability:
@@ -1893,8 +1894,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
         # "Whenever you sacrifice a land, each opponent loses 2 life."
         "drainPerLand": 2,
         "stationBodies": {
-            # 8/8 for {3}; "Cumulative upkeep—Sacrifice a creature."
-            "Phyrexian Soulgorger": {"leaves": "upkeep"},
             # 9/9, "Warp {3}"; 7/5, "Warp {4}": "Exile this creature at the
             # beginning of the next end step".
             "Bygone Colossus": {"warp": "{3}", "leaves": "end"},
@@ -2036,8 +2035,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             ("Aftermath Analyst", "its entering mill and its mass return",
              ("When this creature enters, mill three cards.", "Sacrifice this creature: Return all land cards")),
             ("Icetill Explorer", "its landfall mill", ("Whenever a land you control enters, mill a card.",)),
-            ("Phyrexian Soulgorger", "a station body that leaves at the next upkeep",
-             ("Cumulative upkeep—Sacrifice a creature.", "then sacrifice it unless you pay its upkeep cost")),
             ("Bygone Colossus", "a station body cast for its warp cost", ("Warp {3}",)),
             ("Anticausal Vestige", "a station body cast for its warp cost", ("Warp {4}",)),
         ),
@@ -2113,6 +2110,11 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             )),
             ("landfall and land-entry effects other than the mana and the mill credited are not modelled", (
                 ("Tannuk, Memorial Ensign", "Tannuk's damage", ("Tannuk deals 1 damage to each opponent.",)),
+                # Swap round 3 of 2026-12-14 (owner decision: listed like
+                # Tannuk's, no rule built): "Landfall — Whenever a land you
+                # control enters, this creature deals 1 damage to each
+                # opponent."
+                ("Sabotender", "Sabotender's damage", ("this creature deals 1 damage to each opponent.",)),
                 ("Field of the Dead", "Field of the Dead's Zombies", ("create a 2/2 black Zombie creature token",)),
                 ("Mole Man, Moloid Master", "Mole Man's Moloids", ("create a 1/1 green Minion creature token",)),
                 ("Valakut Exploration", "Valakut Exploration's exiled cards (they stay in the library: reads "
@@ -7610,8 +7612,8 @@ def land_engine_body(engine: dict, hand: list[str], counters: int, pool: "Goldfi
 
 def land_engine_leave(when: str, permanents: list[dict], battlefield_lands: list[dict]) -> None:
     """Rule 3: the station bodies that leave the model now, at the end step
-    ("end": a warp card exiled) or at our upkeep ("upkeep": Phyrexian
-    Soulgorger, its cumulative upkeep unpaid)."""
+    ("end": a warp card exiled) or at our upkeep ("upkeep": a body with
+    cumulative upkeep, left unpaid)."""
     for record in [p for p in permanents if p.get("landEngineLeaves") == when]:
         leave_battlefield(record, permanents, battlefield_lands)
 
@@ -9520,8 +9522,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     if library:
                         hand.append(library.pop())
 
-        # LAND_SACRIFICE_ENGINE rule 3: Phyrexian Soulgorger leaves at our
-        # upkeep, its cumulative upkeep unpaid.
+        # LAND_SACRIFICE_ENGINE rule 3: a station body with cumulative upkeep
+        # leaves at our upkeep, its upkeep unpaid.
         if land_engine is not None:
             land_engine_leave("upkeep", permanents, battlefield_lands)
 
@@ -11181,8 +11183,10 @@ def land_engine_methodology(config: dict, commander_name: str) -> str:
         f"counters, when the pool pays {ability['cost']}, no land drop is left and the hand holds a land the "
         "land choice would play once the land is sacrificed: the land of ours that makes the least mana goes "
         "(tapped or not; its unused mana floats), the cards are drawn and that land is played. "
-        f"The station bodies, never cast otherwise: {bodies}; a warp body leaves at the end step, "
-        f"one with cumulative upkeep at our next upkeep.{sagas} Each land of ours sacrificed (a fetch land "
+        f"The station bodies, never cast otherwise: {bodies}; a warp body leaves at the end step"
+        + (", one with cumulative upkeep at our next upkeep" if any(
+            entry["leaves"] == "upkeep" for entry in config["stationBodies"].values()) else "")
+        + f".{sagas} Each land of ours sacrificed (a fetch land "
         "cracked, a land's own entering trigger, Lotus Field's, Harrow's cost, Urza's Saga after its last "
         f"chapter, {commander_name}'s ability) joins g if it is a land card (its front face a land)"
         + (f"; {'; '.join(mills)}: the cards leave the library and the land cards among them join g." if mills

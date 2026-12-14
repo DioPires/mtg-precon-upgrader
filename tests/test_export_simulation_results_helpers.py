@@ -9691,7 +9691,20 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
               # Made up: a creature with mana of its own, for the
               # extra-trigger cost's {T}.
               "Probe Mana Guest": {"type_line": "Creature — Test", "mana_cost": "{1}{R}", "cmc": 2.0, "colors": ["R"],
-                                   "power": "2", "toughness": "2", "oracle_text": "{T}: Add {R}."}}
+                                   "power": "2", "toughness": "2", "oracle_text": "{T}: Add {R}."},
+              # Made up: a station body cast for its mana cost ({3}, power
+              # 8) that leaves at our next upkeep, as Phyrexian Soulgorger
+              # did before swap round 3 of 2026-12-14 cut it; patched into
+              # the table where a test names it.
+              "Probe Upkeep Body": {"type_line": "Artifact Creature — Test", "mana_cost": "{3}", "cmc": 3.0,
+                                    "colors": [], "power": "8", "toughness": "8", "oracle_text": ""},
+              # Made up: station bodies for rule 3's order. One at {3} with
+              # power 8 whose name sorts before Bygone Colossus's, and one
+              # dearer and stronger ({4}, power 10).
+              "Alpha Probe Body": {"type_line": "Artifact Creature — Test", "mana_cost": "{3}", "cmc": 3.0,
+                                   "colors": [], "power": "8", "toughness": "8", "oracle_text": ""},
+              "Probe Ten Body": {"type_line": "Artifact Creature — Test", "mana_cost": "{4}", "cmc": 4.0,
+                                 "colors": [], "power": "10", "toughness": "10", "oracle_text": ""}}
     # The drain multipliers (owner-approved 2026-12-10), as the games below
     # patch them into the table: Bloodletter of Aclazotz ("If an opponent
     # would lose life during your turn, they lose twice that much life
@@ -9706,12 +9719,12 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     # Hearthhull has counters: g = 4, d = 0), then three lands. Hearthhull
     # ({1}{B}{R}{G}) is cast on turn 4 off the Tower and three basics: every
     # basic the first three fetch lands can find leaves at least two colours
-    # among them, and the Tower makes the third. Phyrexian Soulgorger ({3},
-    # power 8) is cast for station on turn 5. L by turn: 1 to 8, then 8.
+    # among them, and the Tower makes the third. Bygone Colossus (warp {3},
+    # power 9) is cast for station on turn 5. L by turn: 1 to 8, then 8.
     # Turn 7: 4 x 7 + 2 x 4 = 36 < 40; turn 8: 4 x 8 + 2 x 4 = 40.
     LINE_A_TOP = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "Bloodstained Mire", "Prismatic Vista",
                   "City of Brass", "Spire Garden", "Undergrowth Stadium", "Toxic Deluge", "Deadly Rollick"]
-    LINE_A_HAND = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Assassin's Trophy", "Beast Within",
+    LINE_A_HAND = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Assassin's Trophy", "Beast Within",
                    "Force of Vigor", "Tear Asunder"]
     READY_TURN_8 = [0] * 7 + [1] * 3
 
@@ -9754,7 +9767,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Splendid Reclamation is held (rule 6): never cast.
         hand = self.LINE_A_HAND[:-1] + ["Probe Eight"]
         lethal, casts, _ = self._run(hand, self.LINE_A_TOP, self.BASICS)
-        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Phyrexian Soulgorger"),
+        self.assertEqual((lethal, self._turns(casts, self.COMMANDER), self._turns(casts, "Bygone Colossus"),
                           self._turns(casts, "Probe Eight"), self._turns(casts, "Splendid Reclamation")),
                          (self.READY_TURN_8, [4], [5], [8], []))
 
@@ -9775,7 +9788,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     def test_the_line_totals_follow_drain_per_land(self):
         # Each land a line sacrifices drains drainPerLand: line A sacrifices
         # 2L + g lands. LINE_A with 3 a land: turn 5 (five lands, g = 4,
-        # 3 x 14 = 42 >= 40) leaves two mana after the Soulgorger, short of
+        # 3 x 14 = 42 >= 40) leaves two mana after the Colossus, short of
         # Splendid Reclamation's {3}{G}; turn 6 (3 x 16 = 48) pays it: ready
         # on turn 6 (turn 8 at 2 a land, as above).
         hand = self.LINE_A_HAND[:-1] + ["Probe Eight"]
@@ -9787,8 +9800,8 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Worked example "seven and four with drain 4: ready". Turns 2 and 3
         # crack Verdant Catacombs and Wooded Foothills before Hearthhull is
         # cast (turn 4, off the Tower, City of Brass and two basics); turn 5
-        # stations it with the Soulgorger. Turns 6 and 7 crack Bloodstained
-        # Mire and Prismatic Vista with 8 counters: drain 2, then 4. Turn 6:
+        # stations it with the Colossus. Turns 6 and 7 crack Bloodstained
+        # Mire and Prismatic Vista with 9 counters: drain 2, then 4. Turn 6:
         # 4 x 6 + 2 x 3 = 30 < 38; turn 7: 4 x 7 + 2 x 4 = 36 = 40 - 4.
         # Counted with no drain, 36 < 40 on turn 7 and no land comes after.
         top = ["Command Tower", "Verdant Catacombs", "Wooded Foothills", "City of Brass", "Spire Garden",
@@ -9857,7 +9870,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                  (["Sylvan Safekeeper", "Veil of Summer"], "Splendid Reclamation", [0] * 10)]
         for cards, target, expected in cases:
             with self.subTest(cards=cards, target=target):
-                hand = cards + ["Diabolic Intent", "Phyrexian Soulgorger"] + self.LINE_A_HAND[3:6]
+                hand = cards + ["Diabolic Intent", "Bygone Colossus"] + self.LINE_A_HAND[3:6]
                 lethal, casts, _ = self._run(hand, self.DRAIN_TOP, self.BASICS + [target])
                 self.assertEqual((lethal, self._turns(casts, self.COMMANDER)), (expected, [4]))
 
@@ -9867,11 +9880,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # that the creature Diabolic Intent sacrifices is not the commander
         # needs a fixture: Hearthhull's metadata with "Creature" on its type
         # line. The drain game with Diabolic Intent for Splendid Reclamation
-        # and no other creature: from turn 6 (the Soulgorger left at that
-        # upkeep) the commander is our only creature, and the line would
+        # and no other creature: from turn 6 (the Colossus exiled at turn
+        # 5's end step) the commander is our only creature, and the line would
         # sacrifice it: never.
         hull = dict(FLEET_METADATA[self.COMMANDER], type_line="Legendary Artifact Creature — Spacecraft")
-        hand = ["Zuran Orb", "Veil of Summer", "Diabolic Intent", "Phyrexian Soulgorger"] + self.LINE_A_HAND[3:6]
+        hand = ["Zuran Orb", "Veil of Summer", "Diabolic Intent", "Bygone Colossus"] + self.LINE_A_HAND[3:6]
         with patch.dict(FLEET_METADATA, {self.COMMANDER: hull}):
             lethal, casts, context = self._run(hand, self.DRAIN_TOP, self.BASICS + ["Splendid Reclamation"])
         self.assertEqual((exporter.creature_now(context["profiles"][self.COMMANDER], [], context["profiles"]),
@@ -9903,7 +9916,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                                        ("Diabolic Intent", "Elvish Reclaimer", [0] * 9 + [1]),
                                        ("Diabolic Intent", "Veil of Summer", [0] * 10)):
             with self.subTest(tutor=tutor, other=other):
-                hand = ["Zuran Orb", tutor, "Phyrexian Soulgorger", other] + self.HELD[:3]
+                hand = ["Zuran Orb", tutor, "Bygone Colossus", other] + self.HELD[:3]
                 lethal, casts, _ = self._run(hand, top, ["Forest"] * 10 + ["Scapeshift"])
                 self.assertEqual((lethal, self._turns(casts, "Scapeshift")), (expected, []))
 
@@ -9926,10 +9939,10 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                                          ("Heroic Intervention", lands + ["Scapeshift", "Splendid Reclamation"],
                                           [0] * 10)):
             with self.subTest(hand=fourth):
-                hand = ["Squandered Resources", "Gamble", fourth, "Phyrexian Soulgorger"] + self.HELD[:3]
+                hand = ["Squandered Resources", "Gamble", fourth, "Bygone Colossus"] + self.HELD[:3]
                 lethal, casts, _ = self._run(hand, top, bottom)
                 self.assertEqual((lethal, self._turns(casts, "Squandered Resources"),
-                                  self._turns(casts, "Phyrexian Soulgorger")), (expected, [2], [5]))
+                                  self._turns(casts, "Bygone Colossus")), (expected, [2], [5]))
 
     def test_a_tutor_does_not_find_a_milled_piece(self):
         # The Aftermath Analyst game (the Analyst, cast on turn 2, mills the
@@ -9938,7 +9951,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # and the Analyst's {3}{G} need 5, which turn 10's lands pay. With
         # the Orb milled on turn 2 in place of Heroic Intervention (g stays
         # 2), Gamble finds nothing: never.
-        hand = ["Aftermath Analyst", "Phyrexian Soulgorger", "Forest", "Swamp", "Undergrowth Stadium", "Bojuka Bog",
+        hand = ["Aftermath Analyst", "Bygone Colossus", "Forest", "Swamp", "Undergrowth Stadium", "Bojuka Bog",
                 "Field of the Dead"]
         for fourth, bottom, expected in (("Heroic Intervention", ["Toxic Deluge", "Zuran Orb"], [0] * 9 + [1]),
                                          ("Zuran Orb", ["Toxic Deluge", "Heroic Intervention"], [0] * 10)):
@@ -9993,7 +10006,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # spell: {6}{G} (X = Lumra's mana value). The Aftermath Analyst game
         # below with the Zenith drawn on turn 1 and Lumra in the library: on
         # turn 9 (nine lands, g = 2) the pool holds two mana after Hearthhull
-        # and the Soulgorger, short of {6}{G}; the nine lands, sacrificed to
+        # and the Colossus, short of {6}{G}; the nine lands, sacrificed to
         # Squandered Resources, pay it (Forests among them make {G}): ready
         # on turn 9. With Zuran Orb as the outlet, only the pool: turn 10.
         for outlet, expected in (("Squandered Resources", [0] * 8 + [1] * 2), ("Zuran Orb", [0] * 9 + [1])):
@@ -10036,7 +10049,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # {G}): the pool pays {3}{G}, ready on turn 8; with Zuran Orb the pool
         # owes {2}{G} too (7 > 4): turn 9. The line A game at 3 a land (turn
         # 5: five lands, g = 4, 3 x 14 = 42; Hearthhull on turn 4, the
-        # Soulgorger cast on turn 5 leaves two mana): the lands pay the Zenith
+        # Colossus cast on turn 5 leaves two mana): the lands pay the Zenith
         # and the two mana do not pay {3}{G}: not ready on turn 5; turn 6's
         # six lands pay it.
         held = ["Assassin's Trophy", "Beast Within"]
@@ -10044,7 +10057,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                   ["Forest"] * 4 + ["Swamp"] * 4, None, [0] * 7 + [1] * 3),
                  ("station", "Zuran Orb", self.STATION_CREATURES + held, self.STATION_TOP,
                   ["Forest"] * 4 + ["Swamp"] * 4, None, [0] * 8 + [1] * 2),
-                 ("line A at 3 a land", "Squandered Resources", ["Phyrexian Soulgorger"] + self.HELD[:4],
+                 ("line A at 3 a land", "Squandered Resources", ["Bygone Colossus"] + self.HELD[:4],
                   self.LINE_A_TOP, self.BASICS, 3, [0] * 5 + [1] * 5)]
         for game, outlet, rest, top, bottom, drain, expected in cases:
             with self.subTest(game=game, outlet=outlet), \
@@ -10082,8 +10095,8 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     STATION_TOP = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
                    "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
     # The Aftermath Analyst game: the Analyst cast on turn 2 mills two lands
-    # and a held card (g = 2); Hearthhull and the Soulgorger on turn 9.
-    ANALYST_HAND = ["Aftermath Analyst", "Phyrexian Soulgorger", "Forest", "Swamp", "Undergrowth Stadium",
+    # and a held card (g = 2); Hearthhull and the Colossus on turn 9.
+    ANALYST_HAND = ["Aftermath Analyst", "Bygone Colossus", "Forest", "Swamp", "Undergrowth Stadium",
                     "Bojuka Bog", "Field of the Dead"]
 
     def test_squandered_resources_mana_pays_no_tutor(self):
@@ -10110,24 +10123,24 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_no_drain_while_hearthhull_is_under_eight_counters(self):
         # Hearthhull is cast on turn 4 and has no counters until turn 8,
-        # when the Soulgorger is drawn and cast for station. The fetch lands
+        # when the Colossus is drawn and cast for station. The fetch lands
         # of turns 5 to 7 are sacrificed while it is out under 8: no drain.
         # Turn 8 plays no land: 4 x 7 + 2 x 3 = 34 < 40; turn 9:
         # 4 x 8 + 6 = 38; turn 10: 4 x 9 + 6 = 42. With those three counted
         # (d = 6), turn 8 would be ready (34 = 40 - 6).
         hand = ["Zuran Orb", "Splendid Reclamation"] + self.HELD[:5]
         top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Verdant Catacombs",
-               "Wooded Foothills", "Bloodstained Mire", "Phyrexian Soulgorger", "Luxury Suite", "Command Beacon"]
+               "Wooded Foothills", "Bloodstained Mire", "Bygone Colossus", "Luxury Suite", "Command Beacon"]
         lethal, casts, _ = self._run(hand, top, self.BASICS)
-        self.assertEqual((lethal, self._turns(casts, "Phyrexian Soulgorger")), ([0] * 9 + [1], [8]))
+        self.assertEqual((lethal, self._turns(casts, "Bygone Colossus")), ([0] * 9 + [1], [8]))
 
     def test_line_b_needs_ten_land_cards_in_the_library(self):
         # Worked examples "ten lands, an outlet, Scapeshift, ten land cards in
         # the library: 40; nine in the library: 38". A land a turn; Hearthhull
-        # on turn 4, the Soulgorger on turn 5. Turn 10: L = 10, F = 10:
+        # on turn 4, the Colossus on turn 5. Turn 10: L = 10, F = 10:
         # 2 x 10 + 2 x 10 = 40; with nine land cards left, F = 9: 38. Turn 9
         # (L = 9): 36 at most. Scapeshift ({2}{G}{G}) is never cast.
-        hand = ["Zuran Orb", "Scapeshift", "Phyrexian Soulgorger"] + self.HELD[:4]
+        hand = ["Zuran Orb", "Scapeshift", "Bygone Colossus"] + self.HELD[:4]
         top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
                "Swamp", "Mountain", "Forest", "Swamp"]
         for left, expected in ((10, [0] * 9 + [1]), (9, [0] * 10)):
@@ -10143,11 +10156,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Garden, Undergrowth Stadium, two Forests), would pay {2}{G}{G}
         # twice:
         # never ready.
-        hand = ["Scapeshift", "Phyrexian Soulgorger"] + self.HELD[:5]
+        hand = ["Scapeshift", "Bygone Colossus"] + self.HELD[:5]
         top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
                "Swamp", "Mountain", "Forest", "Swamp"]
         lethal, casts, _ = self._run(hand, top, ["Forest"] * 10)
-        self.assertEqual((lethal, self._turns(casts, "Phyrexian Soulgorger"), self._turns(casts, "Scapeshift")),
+        self.assertEqual((lethal, self._turns(casts, "Bygone Colossus"), self._turns(casts, "Scapeshift")),
                          ([0] * 10, [5], []))
 
     def test_genesis_device_and_scapeshift_need_four_green_mana(self):
@@ -10162,7 +10175,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Brass, Spire Garden, Undergrowth Stadium. With Dakmor Salvage ({B})
         # in place of the Stadium, three: never ready. Turn 8 (nine lands):
         # 2 x 9 + 2 x 9 = 36.
-        hand = ["Genesis Device", "Scapeshift", "Phyrexian Soulgorger"] + self.HELD[:4]
+        hand = ["Genesis Device", "Scapeshift", "Bygone Colossus"] + self.HELD[:4]
         bottom = ["Swamp"] * 6 + ["Mountain"] * 5
         for seventh, expected in (("Undergrowth Stadium", [0] * 8 + [1] * 2), ("Dakmor Salvage", [0] * 10)):
             top = ["Command Tower", "City of Brass", "Command Beacon", "Luxury Suite", "Strip Mine", "Spire Garden",
@@ -10176,20 +10189,20 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Splendid Reclamation, five mana and five land cards in the library:
         # 40, ready". Lands on turns 1 to 5 (Forest, Swamp, Mountain, Forest,
         # Swamp); Squandered Resources ({B}{G}) on turn 2, Hearthhull on turn
-        # 4, the Soulgorger on turn 5 (which leaves two mana: Scapeshift's
+        # 4, the Colossus on turn 5 (which leaves two mana: Scapeshift's
         # {2}{G}{G} waits). Turn 6 plays no land: 4 x 5 + 4 x 5 = 40. The
         # five lands pay Scapeshift with both Forests and leave a Swamp or a
         # Mountain; the five lands Scapeshift fetches, sacrificed to
         # Squandered Resources, pay Splendid Reclamation's {3}{G} only if one
         # of them makes {G}: with a Forest among them, ready; with five
         # Swamps, never. Lines A (20) and B (20) fall short.
-        hand = ["Squandered Resources", "Scapeshift", "Splendid Reclamation", "Phyrexian Soulgorger"] + self.HELD[:3]
+        hand = ["Squandered Resources", "Scapeshift", "Splendid Reclamation", "Bygone Colossus"] + self.HELD[:3]
         top = ["Forest", "Swamp", "Mountain", "Forest", "Swamp"] + self.HELD[3:8]
         for bottom, expected in ((["Swamp"] * 4 + ["Forest"], [0] * 5 + [1] * 5), (["Swamp"] * 5, [0] * 10)):
             with self.subTest(library=bottom):
                 lethal, casts, _ = self._run(hand, top, bottom)
                 self.assertEqual((lethal, self._turns(casts, "Squandered Resources"),
-                                  self._turns(casts, "Phyrexian Soulgorger")), (expected, [2], [5]))
+                                  self._turns(casts, "Bygone Colossus")), (expected, [2], [5]))
 
     def _run_multiplied(self, hand, top, bottom=(), multipliers=None):
         """_run with the drain multipliers (MULTIPLIERS, or ``multipliers``)
@@ -10215,11 +10228,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     # The Bloodletter games: Sol Ring on turn 1, then three Swamps, Command
     # Tower and a Forest, a land a turn; Bloodletter of Aclazotz
-    # ({1}{B}{B}{B}) cast on turn 3; Hearthhull and Phyrexian Soulgorger on
-    # turn 5 (seven mana), Bloodletter (2) and the Soulgorger (8) tapped for
+    # ({1}{B}{B}{B}) cast on turn 3; Hearthhull and Bygone Colossus on
+    # turn 5 (seven mana), Bloodletter (2) and the Colossus (9) tapped for
     # station; no land after turn 5 (L = 5, g = 0, no drain).
     BLOODLETTER_HAND = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Bloodletter of Aclazotz",
-                        "Phyrexian Soulgorger", "Assassin's Trophy", "Beast Within"]
+                        "Bygone Colossus", "Assassin's Trophy", "Beast Within"]
     BLOODLETTER_TOP = ["Swamp", "Swamp", "Swamp", "Command Tower", "Forest", "Toxic Deluge", "Deadly Rollick",
                        "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
 
@@ -10227,9 +10240,9 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Bloodletter on the battlefield: each land drains 4, so line A needs
         # 2L + g = 10 lands, not 20. Turn 6: L = 5, g = 0: 4 x 10 = 40, and
         # the seven mana pay Splendid Reclamation's {3}{G} (the Forest):
-        # ready (turn 5's mana went to Hearthhull and the Soulgorger). One
+        # ready (turn 5's mana went to Hearthhull and the Colossus). One
         # land short (Stomping Ground on turn 4, the Forest drawn on turn 7:
-        # Hearthhull on turn 4, the Soulgorger on turn 5): turn 6 has L = 4,
+        # Hearthhull on turn 4, the Colossus on turn 5): turn 6 has L = 4,
         # 4 x 8 = 32: not ready; turn 7, L = 5: ready. Nine sacrifices (Wooded
         # Foothills for Stomping Ground, cracked on turn 4 before Hearthhull:
         # turn 6 has L = 4, g = 1, 4 x 9 = 36, six mana): not ready; turn 7:
@@ -10248,7 +10261,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_a_life_loss_doubler_in_the_hand_is_cast_in_the_line(self):
         # Bloodletter drawn on turn 6 (no land that turn: L = 5, g = 0),
-        # Hearthhull and the Soulgorger cast on turn 5; seven mana. Cast in
+        # Hearthhull and the Colossus cast on turn 5; seven mana. Cast in
         # the line from the pool ({1}{B}{B}{B}: the three Swamps and Sol
         # Ring), it doubles each drain: 4 x 10 = 40. With Squandered
         # Resources (cast on turn 4) the lands sacrificed pay Splendid
@@ -10259,7 +10272,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         top = self.BLOODLETTER_TOP[:5] + ["Bloodletter of Aclazotz", "Mountain"] + self.BLOODLETTER_TOP[7:]
         for outlet, expected in (("Squandered Resources", [0] * 5 + [1] * 5), ("Zuran Orb", [0] * 6 + [1] * 4)):
             with self.subTest(outlet=outlet):
-                hand = ["Sol Ring", outlet, "Splendid Reclamation", "Force of Vigor", "Phyrexian Soulgorger",
+                hand = ["Sol Ring", outlet, "Splendid Reclamation", "Force of Vigor", "Bygone Colossus",
                         "Assassin's Trophy", "Beast Within"]
                 lethal, casts, _ = self._run_multiplied(hand, top, ["Forest", "Mountain", "Swamp"])
                 self.assertEqual((lethal, self._turns(casts, "Bloodletter of Aclazotz")), (expected, [6]))
@@ -10274,7 +10287,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # (4 x 13 = 52 >= 38), before Arcane Signet is cast. Were the doubler
         # counted only once cast, the Signet ({2}, then one mana) would go
         # first and leave seven: not ready that turn.
-        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Force of Vigor",
+        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Force of Vigor",
                 "Bojuka Bog", "Field of the Dead"]
         top = ["Ancient Tomb", "Swamp", "Swamp", "Command Tower", "Forest", "Bloodletter of Aclazotz",
                "Arcane Signet", "Deadly Rollick", "Veil of Summer", "Heroic Intervention"]
@@ -10284,9 +10297,9 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     # The Lwaxana games: the drain game's lands, with Lwaxana Troi for Force
     # of Vigor (cast on turn 2 off Command Tower and a fetched basic);
-    # Hearthhull on turn 4 and the Soulgorger on turn 5, Lwaxana tapped for
-    # station on both turns (2 + 2 + 8 = 12 counters).
-    LWAXANA_HAND = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Assassin's Trophy", "Beast Within",
+    # Hearthhull on turn 4 and the Colossus on turn 5, Lwaxana tapped for
+    # station on both turns (2 + 2 + 9 = 13 counters).
+    LWAXANA_HAND = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Assassin's Trophy", "Beast Within",
                     "Lwaxana Troi, Charming Guest", "Tear Asunder"]
 
     def test_an_extra_trigger_doubles_each_drain_once_activated(self):
@@ -10324,14 +10337,14 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     def test_a_multiplier_card_a_tutor_sacrifices_no_longer_counts(self):
         # The Lwaxana game with Diabolic Intent ({1}{B}, "sacrifice a
         # creature") for Splendid Reclamation, in the library: from turn 6
-        # (the Soulgorger gone) Lwaxana is our only creature but Hearthhull.
+        # (the Colossus gone) Lwaxana is our only creature but Hearthhull.
         # Activated on turn 6 (L = 6, g = 3: {2}, {1}{B} and {3}{G} are 8 of
         # the six mana). Turn 7, Prismatic Vista cracked: L = 7, g = 4, drain
         # 6. Sacrificing her to Diabolic Intent ends her trigger: 2 x 18 =
         # 36 >= 34, seven mana for the 6: ready. A Swamp for turn 7's land
         # (L = 7, g = 3, drain 2): 2 x 17 = 34 < 38 without her, and with her
         # (4 x 17) no creature is left to sacrifice: never.
-        hand = ["Zuran Orb", "Diabolic Intent", "Phyrexian Soulgorger", self.LWAXANA, "Assassin's Trophy",
+        hand = ["Zuran Orb", "Diabolic Intent", "Bygone Colossus", self.LWAXANA, "Assassin's Trophy",
                 "Beast Within", "Tear Asunder"]
         swamp_top = self.DRAIN_TOP[:6] + ["Swamp"] + self.DRAIN_TOP[7:]
         for top, expected in ((self.DRAIN_TOP, self.READY_TURN_7), (swamp_top, [0] * 10)):
@@ -10341,13 +10354,13 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_an_extra_trigger_is_activated_at_the_end_of_the_main_phase(self):
         # Its activation waits for the turn's casts, from the mana left. Three
-        # lands and Lotus Petal: Hearthhull on turn 3, the Soulgorger on turn
-        # 4 (8 counters), Lwaxana (drawn on turn 4) cast on turn 5. Turn 6
+        # lands and Lotus Petal: Hearthhull on turn 3, the Colossus on turn
+        # 4 (9 counters), Lwaxana (drawn on turn 4) cast on turn 5. Turn 6
         # (no land, three mana) draws Squandered Resources ({B}{G}): it is
         # cast, and the one mana left does not pay her {2}: she attacks (combat
         # 2). Turn 7 (a Swamp, four mana): nothing to cast, she is activated
         # before combat: combat 0 from then on.
-        hand = ["Swamp", "Mountain", "Forest", "Lotus Petal", "Phyrexian Soulgorger", "Assassin's Trophy",
+        hand = ["Swamp", "Mountain", "Forest", "Lotus Petal", "Bygone Colossus", "Assassin's Trophy",
                 "Beast Within"]
         top = ["Tear Asunder", "Deadly Rollick", "Toxic Deluge", self.LWAXANA, "Veil of Summer",
                "Squandered Resources", "Swamp", "Heroic Intervention", "Deflecting Swat", "Force of Vigor"]
@@ -10364,13 +10377,13 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Lwaxana and a cost of {5}: turn 7's four lands and its {R} are five,
         # the lands alone four: never activated, it attacks for 2 from turn 6
         # on. Readiness: the Lwaxana game with the Guest (cost {2}, cast on
-        # turn 2: Hearthhull on turn 3, the Soulgorger on turn 4). Turn 5:
+        # turn 2: Hearthhull on turn 3, the Colossus on turn 4). Turn 5:
         # L = 5, g = 2, no drain; activated, 4 x 12 = 48 >= 40, but {2} and
         # {3}{G} are six and the five lands pay five: not ready (with its own
         # {R}, six). Activated at the end of turn 5; turn 6's Bloodstained
         # Mire drains 4: ready.
         guest = "Probe Mana Guest"
-        hand = ["Swamp", "Mountain", "Forest", "Lotus Petal", "Phyrexian Soulgorger", "Assassin's Trophy",
+        hand = ["Swamp", "Mountain", "Forest", "Lotus Petal", "Bygone Colossus", "Assassin's Trophy",
                 "Beast Within"]
         top = ["Tear Asunder", "Deadly Rollick", "Toxic Deluge", guest, "Veil of Summer",
                "Squandered Resources", "Swamp", "Heroic Intervention", "Deflecting Swat", "Force of Vigor"]
@@ -10409,13 +10422,13 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         self.assertEqual((lethal, ledger.drain), ([0] * 6 + [1] * 4, 4))
 
     def test_an_extra_trigger_is_not_activated_the_turn_it_is_cast(self):
-        # Sol Ring, Hearthhull on turn 3, the Soulgorger on turn 4, a land a
+        # Sol Ring, Hearthhull on turn 3, the Colossus on turn 4, a land a
         # turn to turn 6 (no fetch: g = 0). Turn 7 draws Lwaxana (no land: L =
         # 6, eight mana): cast that turn ({1}{R}), she has not been on the
         # battlefield since the turn began: no multiplier, 4 x 6 = 24: not
         # ready (with her, {2} and {3}{G} from the six left and 4 x 12 = 48).
         # Turn 8 (a Swamp: L = 7, nine mana): ready.
-        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Sol Ring", "Assassin's Trophy",
+        hand = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Sol Ring", "Assassin's Trophy",
                 "Beast Within", "Tear Asunder"]
         top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
                self.LWAXANA, "Swamp", "Toxic Deluge", "Deadly Rollick"]
@@ -10458,10 +10471,10 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # before she is activated, 4 after; 8 with both): the Bloodletter game
         # with Bloodstained Mire for Command Tower (turn 4, cracked before
         # Hearthhull is cast: Bloodletter on the battlefield, no counters,
-        # drain 0) and Verdant Catacombs for turn 7's draw (cracked with 10
+        # drain 0) and Verdant Catacombs for turn 7's draw (cracked with 11
         # counters: drain 4, 2 with no multiplier in the table). Turn 6: L =
         # 5, g = 1, 4 x 11 = 44 >= 40: ready (never with no multiplier).
-        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Bloodletter of Aclazotz", "Phyrexian Soulgorger",
+        hand = ["Sol Ring", "Zuran Orb", "Splendid Reclamation", "Bloodletter of Aclazotz", "Bygone Colossus",
                 "Assassin's Trophy", "Beast Within"]
         top = ["Swamp", "Swamp", "Swamp", "Bloodstained Mire", "Forest", "Toxic Deluge", "Verdant Catacombs",
                "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
@@ -10473,11 +10486,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     # The doubler-in-the-hand games: Sol Ring on turn 1, Forest, Swamp,
     # Mountain, Command Tower and Forest a land a turn; Hearthhull on turn 3,
-    # the Soulgorger on turn 4 (8 counters); Bloodletter drawn on turn 6 (no
+    # the Colossus on turn 4 (9 counters); Bloodletter drawn on turn 6 (no
     # land: L = 5, g = 0, seven mana with two that make {B}, the Swamp and
     # the Tower); turn 7's land is a Swamp or a Mountain (L = 6, eight mana).
     def _doubler_game(self, outlet, turn_7_land):
-        hand = ["Sol Ring", outlet, "Splendid Reclamation", "Phyrexian Soulgorger", "Force of Vigor",
+        hand = ["Sol Ring", outlet, "Splendid Reclamation", "Bygone Colossus", "Force of Vigor",
                 "Assassin's Trophy", "Beast Within"]
         top = ["Forest", "Swamp", "Mountain", "Command Tower", "Forest", "Bloodletter of Aclazotz", turn_7_land,
                "Deadly Rollick", "Veil of Summer", "Heroic Intervention"]
@@ -10525,9 +10538,9 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_a_line_ready_only_with_both_prospective_multipliers(self):
         # Sol Ring, Squandered Resources (turn 2), Hearthhull (turn 3), the
-        # Soulgorger and Lwaxana (turn 4: she cannot be activated that turn);
+        # Colossus and Lwaxana (turn 4: she cannot be activated that turn);
         # four lands, none after turn 4. Bloodletter waits in the hand (two
-        # {B} until turn 4, then three mana after the Soulgorger). Turn 5
+        # {B} until turn 4, then three mana after the Colossus). Turn 5
         # draws Arcane Signet: L = 4, g = 0, six mana. At the turn's first
         # check, Lwaxana activated ({2}) and Bloodletter cast from the hand
         # ({1}{B}{B}{B}) are six, and the four lands sacrificed to Squandered
@@ -10535,7 +10548,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # time, the Signet ({2}, then one mana) and Bloodletter go first and
         # leave one mana, short of her {2}: turn 6. One of them alone makes it
         # 4 x 8 = 32; with either card out of the table, never ready.
-        hand = ["Sol Ring", "Squandered Resources", "Splendid Reclamation", "Phyrexian Soulgorger", "Swamp",
+        hand = ["Sol Ring", "Squandered Resources", "Splendid Reclamation", "Bygone Colossus", "Swamp",
                 "Assassin's Trophy", "Bloodletter of Aclazotz"]
         top = ["Swamp", "Forest", "Command Tower", self.LWAXANA, "Arcane Signet", "Toxic Deluge", "Deadly Rollick",
                "Veil of Summer", "Heroic Intervention", "Deflecting Swat"]
@@ -10550,12 +10563,12 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_line_b_with_a_life_loss_doubler(self):
         # The line B game with Bloodletter: Hearthhull on turn 4, the
-        # Soulgorger on turn 5, Bloodletter cast on turn 6 (six mana: it and
+        # Colossus on turn 5, Bloodletter cast on turn 6 (six mana: it and
         # Scapeshift's {2}{G}{G} are eight). Turn 7: L = 7, F = 7: 4 x 14 =
         # 56 >= 40, seven mana for Scapeshift: ready (turn 10 with no
         # multiplier in the table: 2 x 20 = 40). No mass return: lines A
         # and A+B have none.
-        hand = ["Zuran Orb", "Scapeshift", "Phyrexian Soulgorger", "Bloodletter of Aclazotz"] + self.HELD[:3]
+        hand = ["Zuran Orb", "Scapeshift", "Bygone Colossus", "Bloodletter of Aclazotz"] + self.HELD[:3]
         top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite", "Forest",
                "Swamp", "Mountain", "Forest", "Swamp"]
         for multipliers, expected in ((None, [0] * 6 + [1] * 4), ({}, [0] * 9 + [1])):
@@ -10573,11 +10586,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # g = 2. Turns 1 to 8 play lands with no {R} (Undergrowth Stadium
         # first, then the hand's and the draws'); Spire Garden on turn 9 makes
         # {R}: Hearthhull ({1}{B}{R}{G}) is cast, the Analyst (power 1) is
-        # tapped for station and the Soulgorger ({3}, power 8) cast: 9 counters,
+        # tapped for station and the Colossus (warp {3}, power 9) cast: 10 counters,
         # nine lands, two mana left. 4 x 9 + 2 x 2 = 40, and two mana do not
         # pay {3}{G}, with Squandered Resources as with Zuran Orb: ready on
         # turn 10 with the turn's nine.
-        hand = ["Aftermath Analyst", "Phyrexian Soulgorger", "Forest", "Swamp", "Undergrowth Stadium", "Bojuka Bog",
+        hand = ["Aftermath Analyst", "Bygone Colossus", "Forest", "Swamp", "Undergrowth Stadium", "Bojuka Bog",
                 "Field of the Dead"]
         for outlet, expected in (("Squandered Resources", [0] * 9 + [1]), ("Zuran Orb", [0] * 9 + [1])):
             top = ["Veil of Summer", "Deflecting Swat", "Strip Mine", "Command Beacon", "Heroic Intervention", outlet,
@@ -10594,7 +10607,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # cards, the library's top three of its five land cards. From turn 7
         # F = 2 and g = 3: 4 x 5 + 4 x 2 + 2 x 3 = 34, line A 26, line B 14,
         # none ready; readiness stays true.
-        hand = ["Squandered Resources", "Scapeshift", "Splendid Reclamation", "Phyrexian Soulgorger"] + self.HELD[:3]
+        hand = ["Squandered Resources", "Scapeshift", "Splendid Reclamation", "Bygone Colossus"] + self.HELD[:3]
         top = (["Forest", "Swamp", "Mountain", "Forest", "Swamp", "Aftermath Analyst", "Forest", "Swamp", "Swamp"]
                + self.HELD[3:7])
         lethal, casts, _ = self._run(hand, top, ["Swamp", "Swamp"])
@@ -10624,19 +10637,66 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Rule 3 on turn 5 of the line A game (five mana after the land
         # drop): the cheapest body that reaches 8; at one cost the one with
         # more power; if none reaches 8, the one with the most power. Bygone
-        # Colossus (warp {3}, 9) over Anticausal Vestige (warp {4}, 7) and
-        # over the Soulgorger ({3}, 8); the Soulgorger over the Vestige. The
-        # Vestige alone gives 7 counters: never ready.
-        cases = [(("Bygone Colossus", "Anticausal Vestige"), "Bygone Colossus", self.READY_TURN_8),
-                 (("Bygone Colossus", "Phyrexian Soulgorger"), "Bygone Colossus", self.READY_TURN_8),
-                 (("Phyrexian Soulgorger", "Anticausal Vestige"), "Phyrexian Soulgorger", self.READY_TURN_8),
+        # Colossus (warp {3}, 9) over Anticausal Vestige (warp {4}, 7), over
+        # Probe Upkeep Body ({3}, 8; the deck has no second body at {3}
+        # since swap round 3 of 2026-12-14) and over Alpha Probe Body ({3},
+        # 8, a name that sorts first: power decides, not the name); Probe
+        # Upkeep Body over the Vestige and over Probe Ten Body ({4}, 10: the
+        # cheaper body that reaches 8, not the stronger one). The Vestige
+        # alone gives 7 counters: never ready. The losing body comes first
+        # in the hand, so hand order never picks the winner; at {3}, Alpha
+        # Probe Body is also tried second, so neither hand order nor name
+        # order picks the winner in both orders.
+        probe = "Probe Upkeep Body"
+        cases = [(("Anticausal Vestige", "Bygone Colossus"), "Bygone Colossus", self.READY_TURN_8),
+                 ((probe, "Bygone Colossus"), "Bygone Colossus", self.READY_TURN_8),
+                 (("Alpha Probe Body", "Bygone Colossus"), "Bygone Colossus", self.READY_TURN_8),
+                 (("Bygone Colossus", "Alpha Probe Body"), "Bygone Colossus", self.READY_TURN_8),
+                 (("Anticausal Vestige", probe), probe, self.READY_TURN_8),
+                 (("Probe Ten Body", probe), probe, self.READY_TURN_8),
                  (("Anticausal Vestige",), "Anticausal Vestige", [0] * 10)]
         for bodies, cast, expected in cases:
             with self.subTest(bodies=bodies):
                 hand = ["Zuran Orb", "Splendid Reclamation"] + list(bodies) + self.HELD[:5 - len(bodies)]
-                lethal, casts, _ = self._run(hand, self.LINE_A_TOP, self.BASICS)
+                with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID]["stationBodies"],
+                                {probe: {"leaves": "upkeep"}, "Alpha Probe Body": {"leaves": "end"},
+                                 "Probe Ten Body": {"leaves": "end"}}):
+                    lethal, casts, _ = self._run(hand, self.LINE_A_TOP, self.BASICS)
                 self.assertEqual((lethal, [(turn, name) for turn, name in casts if name in bodies]),
                                  (expected, [(5, cast)]))
+
+    def test_an_upkeep_body_stays_through_its_turn_and_leaves_at_our_next_upkeep(self):
+        # Rule 3's "upkeep" leave, with Probe Upkeep Body patched into the
+        # table (no body of the deck leaves at the upkeep since swap round 3
+        # of 2026-12-14). The line A game with the probe for Bygone Colossus:
+        # cast on turn 5. The per-turn threat count, read once the turn's
+        # end step is over: Hearthhull from turn 4 (1); the probe beside it
+        # at the end of turn 5 (2); the probe gone from turn 6's upkeep on
+        # (1 to turn 10).
+        probe = "Probe Upkeep Body"
+        hand = ["Zuran Orb", "Splendid Reclamation", probe] + self.HELD[:4]
+        with patch.dict(exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID]["stationBodies"], {probe: {"leaves": "upkeep"}}):
+            by_turn, casts, _ = self._game(hand, self.LINE_A_TOP, self.BASICS)
+        self.assertEqual((self._turns(casts, probe), [by_turn[turn]["threats"] for turn in range(4, 11)]),
+                         ([5], [1, 2, 1, 1, 1, 1, 1]))
+
+    def test_the_method_text_names_the_upkeep_leave_only_with_an_upkeep_body(self):
+        # land_engine_methodology: the live table (warp bodies only) says
+        # "a warp body leaves at the end step." and no more; with Probe
+        # Upkeep Body (its mana cost, leaves "upkeep") added, the sentence
+        # goes on ", one with cumulative upkeep at our next upkeep.".
+        live = exporter.LAND_SACRIFICE_ENGINE[self.DECK_ID]
+        with_probe = dict(live, stationBodies=dict(live["stationBodies"],
+                                                   **{"Probe Upkeep Body": {"leaves": "upkeep"}}))
+        clause = ", one with cumulative upkeep at our next upkeep"
+        text = exporter.land_engine_methodology(live, self.COMMANDER)
+        probe_text = exporter.land_engine_methodology(with_probe, self.COMMANDER)
+        self.assertEqual(
+            (clause in text,
+             "Anticausal Vestige (warp {4}); Bygone Colossus (warp {3}); a warp body leaves at the end step. " in text,
+             ("Bygone Colossus (warp {3}); Probe Upkeep Body (its mana cost); a warp body leaves at the end step"
+              + clause + ". ") in probe_text),
+            (False, True, True))
 
     def test_each_sacrifice_of_ordinary_play_joins_the_graveyard(self):
         # Rule 4 on the line A game: with the sacrifice counted, ready on the
@@ -10644,7 +10704,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # - Riveteers Overlook for Prismatic Vista on turn 5: sacrificed as it
         #   enters for a tapped basic; g = 4, as with the Vista: turn 8.
         # - Lotus Field for City of Brass on turn 6: it sacrifices two lands
-        #   with 8 counters (g = 6, d = 4, L = 4): turn 8 has L = 6:
+        #   with 9 counters (g = 6, d = 4, L = 4): turn 8 has L = 6:
         #   4 x 6 + 2 x 6 = 36 = 40 - 4.
         # - Urza's Saga for City of Brass on turn 6: sacrificed after its
         #   third chapter, on turn 8 before the land drop (g = 5, d = 2):
@@ -10762,12 +10822,12 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # from the turn Exploration ({G}) is cast: the Tower on turn 1 pays
         # it, and a second land follows that turn. Six lands in the hand,
         # one drawn each turn from turn 4: lands 2, 4, 6, then one more a
-        # turn. Hearthhull is cast on turn 2 (four lands), the Soulgorger on
+        # turn. Hearthhull is cast on turn 2 (four lands), the Colossus on
         # turn 3. With no graveyard, line A needs L = 10: 4 x 10 = 40 on
         # turn 7 (one land a turn: turn 10).
         hand = ["Exploration", "Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite",
                 "Forest"]
-        top = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Swamp", "Mountain", "Forest", "Swamp",
+        top = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Swamp", "Mountain", "Forest", "Swamp",
                "Mountain", "Forest", "Swamp"]
         by_turn, casts, _ = self._game(hand, top, ["Toxic Deluge"] * 3)
         self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 11)],
@@ -10794,33 +10854,33 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # cards are drawn, a land is played. Basics only: the hand holds
         # spare lands every turn. Swamp, Mountain, Forest, Forest on turns 1
         # to 4 (Zuran Orb on turn 1); Hearthhull on turn 4; turn 5 the
-        # Soulgorger (8 counters), then the ability: each land it takes
+        # Colossus (9 counters), then the ability: each land it takes
         # adds 1 to g and 2 to the drain, and L stays. Turn 5: L 5, g 1, d 2
         # (22 < 38); turn 6: L 6, g 2, d 4 (28 < 36); turn 7: L 7, g 3,
         # d 6: 4 x 7 + 2 x 3 = 34 = 40 - 6, ready. With no drain: turn 8
         # (4 x 8 + 2 x 4 = 40); with no ability: turn 10. The library: 2 on
         # turn 5, 6 and 7, and one each turn: 20 cards by turn 10.
-        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Forest", "Swamp", "Mountain", "Forest"]
+        hand = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Forest", "Swamp", "Mountain", "Forest"]
         by_turn, casts, _ = self._game(hand, ["Forest"] * 10, ["Forest"] * 15)
         self.assertEqual(([by_turn[turn]["lands"] for turn in range(1, 8)],
                           [by_turn[turn]["comboLethal"] for turn in range(1, 11)],
-                          self._turns(casts, self.COMMANDER), self._turns(casts, "Phyrexian Soulgorger")),
+                          self._turns(casts, self.COMMANDER), self._turns(casts, "Bygone Colossus")),
                          ([1, 2, 3, 4, 5, 6, 7], [0] * 6 + [1] * 4, [4], [5]))
 
     def test_hearthhulls_ability_from_two_counters(self):
         # The "2+" band: Elvish Reclaimer (power 1, cast on turn 3) is
         # tapped for station each turn from turn 4, Hearthhull's cast turn:
         # 1 counter, then 2 on turn 5, when the ability starts (no drain
-        # under 8): g 1, 2, 3 by turn 7. Turn 8 draws the Soulgorger (the
-        # library's 14th card: a draw a turn and two on turns 5 to 7): 13
+        # under 8): g 1, 2, 3 by turn 7. Turn 8 draws the Colossus (the
+        # library's 14th card: a draw a turn and two on turns 5 to 7): 14
         # counters; before the ability 4 x 8 + 2 x 3 = 38 < 40; after it
         # g 4, d 2: 40 >= 38, ready. Read from 8 counters only: turn 9.
         hand = ["Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", "Forest", "Swamp", "Mountain", "Forest"]
-        top = ["Forest"] * 13 + ["Phyrexian Soulgorger"] + ["Forest"] * 6
+        top = ["Forest"] * 13 + ["Bygone Colossus"] + ["Forest"] * 6
         by_turn, casts, _ = self._game(hand, top, ["Forest"] * 10)
         self.assertEqual(([by_turn[turn]["comboLethal"] for turn in range(1, 11)],
                           self._turns(casts, "Elvish Reclaimer"), self._turns(casts, self.COMMANDER),
-                          self._turns(casts, "Phyrexian Soulgorger")), ([0] * 7 + [1] * 3, [3], [4], [8]))
+                          self._turns(casts, "Bygone Colossus")), ([0] * 7 + [1] * 3, [3], [4], [8]))
 
     def test_lotus_cobra_adds_mana_for_each_land_drop(self):
         # Part 5: "Whenever a land you control enters, add one mana of any
@@ -10843,9 +10903,9 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Aftermath Analyst ({1}{G}) is cast on turn 2 and mills the three
         # lands under Verdant Catacombs (none a basic type a fetch land
         # finds): g = 4 on turn 2, 7 by turn 5. Turn 5 taps the Analyst (1)
-        # and casts the Soulgorger. Turn 6: 4 x 6 + 2 x 7 = 38 < 40; turn 7:
+        # and casts the Colossus. Turn 6: 4 x 6 + 2 x 7 = 38 < 40; turn 7:
         # 4 x 7 + 14 = 42. Not milled, g = 4: never (no land after turn 7).
-        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Aftermath Analyst"] + self.HELD[:3]
+        hand = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Aftermath Analyst"] + self.HELD[:3]
         top = ["Command Tower", "Verdant Catacombs", "Luxury Suite", "Spire Garden", "Undergrowth Stadium",
                "Wooded Foothills", "Bloodstained Mire", "Prismatic Vista", "City of Brass", "Command Beacon"] \
             + self.HELD[3:6]
@@ -10854,11 +10914,11 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_icetill_explorer_mills_one_for_each_land_that_enters(self):
         # "Whenever a land you control enters, mill a card." Hearthhull on
-        # turn 4, the Soulgorger on turn 5, Icetill Explorer ({2}{G}{G}) on
+        # turn 4, the Colossus on turn 5, Icetill Explorer ({2}{G}{G}) on
         # turn 6. Each land played from turn 7 mills the next card, a Swamp:
         # g = 1, 2, 3 on turns 7 to 9. Turn 8: 4 x 8 + 4 = 36; turn 9:
         # 4 x 9 + 6 = 42. Not milled: turn 10 (4 x 10 = 40).
-        hand = ["Zuran Orb", "Splendid Reclamation", "Phyrexian Soulgorger", "Icetill Explorer"] + self.HELD[:3]
+        hand = ["Zuran Orb", "Splendid Reclamation", "Bygone Colossus", "Icetill Explorer"] + self.HELD[:3]
         top = ["Command Tower", "City of Brass", "Spire Garden", "Undergrowth Stadium", "Luxury Suite",
                "Command Beacon", "Forest", "Swamp", "Forest", "Swamp", "Mountain", "Swamp", "Mountain", "Swamp"]
         lethal, casts, _ = self._run(hand, top)
@@ -11748,9 +11808,8 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
     """LAND_SACRIFICE_ENGINE["scorched-orbit"]'s engine keys against its
     cards' text, with the expected values written from that text
     (data/card-metadata.json), so a wrong live value fails: Hearthhull's 8+
-    band and "each opponent loses 2 life"; Phyrexian Soulgorger ({3}, 8,
-    "Cumulative upkeep—Sacrifice a creature."), Bygone Colossus ("Warp {3}",
-    9) and Anticausal Vestige ("Warp {4}", 7), a warp card exiled "at the
+    band and "each opponent loses 2 life"; Bygone Colossus ("Warp {3}", 9)
+    and Anticausal Vestige ("Warp {4}", 7), a warp card exiled "at the
     beginning of the next end step"; the four cards whose "Sacrifice a land:"
     has no other cost, Squandered Resources' adding mana; the mass returns
     ("Return all land cards from your graveyard to the battlefield tapped",
@@ -11800,8 +11859,7 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
                                      "massReturns", "massSacrifices", "entryMills", "landfallMills", "held",
                                      "mulliganKeep")},
             {"stationTarget": 8, "drainPerLand": 2,
-             "stationBodies": {"Phyrexian Soulgorger": {"leaves": "upkeep"},
-                               "Bygone Colossus": {"warp": "{3}", "leaves": "end"},
+             "stationBodies": {"Bygone Colossus": {"warp": "{3}", "leaves": "end"},
                                "Anticausal Vestige": {"warp": "{4}", "leaves": "end"}},
              "outlets": ("Need for Speed", "Squandered Resources", "Sylvan Safekeeper", "Zuran Orb"),
              "manaOutlet": "Squandered Resources",
@@ -11838,6 +11896,26 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
              [name for name, _, _ in c["credited"] if name == "Fraying Omnipotence"]),
             ([(reason, (("Fraying Omnipotence", "Fraying Omnipotence", (fragment,)),))], True, False, []))
 
+    def test_sabotender_is_listed_beside_tannuk(self):
+        # Swap round 3 of 2026-12-14 (owner decision: listed like Tannuk,
+        # Memorial Ensign's landfall damage; no rule is built for it). Its
+        # text: "Landfall — Whenever a land you control enters, this
+        # creature deals 1 damage to each opponent." Listed in the landfall
+        # group beside Tannuk, credited nowhere, neither held nor kept by
+        # the mulligan, and no drain multiplier.
+        fragment = "this creature deals 1 damage to each opponent."
+        reason = "landfall and land-entry effects other than the mana and the mill credited are not modelled"
+        c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        self.assertEqual(
+            ([(group_reason, entry) for group_reason, group in c["notCredited"] for entry in group
+              if entry[0] in ("Sabotender", "Tannuk, Memorial Ensign")],
+             fragment in FLEET_METADATA["Sabotender"]["oracle_text"],
+             "Sabotender" in c["held"] + c["mulliganKeep"],
+             [name for name, _, _ in c["credited"] if name == "Sabotender"],
+             "Sabotender" in c["drainMultipliers"]),
+            ([(reason, ("Tannuk, Memorial Ensign", "Tannuk's damage", ("Tannuk deals 1 damage to each opponent.",))),
+              (reason, ("Sabotender", "Sabotender's damage", (fragment,)))], True, False, [], False))
+
     def test_the_station_bodies_are_read_as_their_cards(self):
         # Through the deck's goldfish context: each body's cost in the
         # engine and its printed power.
@@ -11848,8 +11926,7 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
                                                  ["B", "R", "G"], "scorched-orbit")["landEngine"]
         self.assertEqual({name: (body["cost"]["total"], body["cost"]["generic"], body["power"], body["leaves"])
                           for name, body in engine["bodies"].items()},
-                         {"Phyrexian Soulgorger": (3, 3, 8, "upkeep"), "Bygone Colossus": (3, 3, 9, "end"),
-                          "Anticausal Vestige": (4, 4, 7, "end")})
+                         {"Bygone Colossus": (3, 3, 9, "end"), "Anticausal Vestige": (4, 4, 7, "end")})
 
 
 class ManaPilotHelperTests(unittest.TestCase):
