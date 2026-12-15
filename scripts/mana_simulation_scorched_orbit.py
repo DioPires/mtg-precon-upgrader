@@ -87,10 +87,11 @@ Ramp model:
 - Birds of Paradise (one mana of B/R/G), mana from the turn after it enters.
 
 Not modeled (the numbers read low for these):
-- Landfall mana: Lotus Cobra and Nissa, Resurgent Animist make no mana here
-  and are not cast by this module.
-- Mana from sacrificing a land: Orcish Lumberjack, Squandered Resources and
-  Evendo Brushrazer make no mana here and are not cast by this module.
+- Landfall mana: Lotus Cobra, Nissa, Resurgent Animist and Koth, the
+  Geomancer ({R} for each Mountain) make no mana here and are not cast by
+  this module.
+- Mana from sacrificing a land: Squandered Resources and Evendo Brushrazer
+  make no mana here and are not cast by this module.
 - Extra land drops (Exploration, Azusa, Lost but Seeking, Dryad of the Ilysian
   Grove, Icetill Explorer, The Gitrog Monster, Hearthhull's
   station ability, Spelunking's entering trigger): one land a turn.
@@ -99,10 +100,10 @@ Not modeled (the numbers read low for these):
 - "Lands you control enter untapped" (Spelunking, Horizon Explorer): neither is
   cast here, so the tapped lands above stay tapped; Horizon Explorer's Lander
   tokens are not read.
-- Lands from the graveyard (Crucible of Worlds, Mole Man, Moloid Master,
-  Icetill Explorer, Life from the Loam, Splendid Reclamation, Aftermath
-  Analyst, Lumra, Bellow of the Woods, Will of the Sultai, Titania, Protector
-  of Argoth) and Will Riker, First in the Field's lands.
+- Lands from the graveyard (Crucible of Worlds, Icetill Explorer, Life from
+  the Loam, Splendid Reclamation, Aftermath Analyst, Lumra, Bellow of the
+  Woods, Will of the Sultai, Titania, Protector of Argoth) and Will Riker,
+  First in the Field's lands.
 - Land swaps that sacrifice a land (Scapeshift, Crop Rotation, Elvish
   Reclaimer, Genesis Device's activated ability), tutors and draw.
 - Warp (Bygone Colossus, Anticausal Vestige) and the alternative costs (Force

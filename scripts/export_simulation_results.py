@@ -1865,7 +1865,9 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
 #     (least_mana_first; tapped or not) is sacrificed (its unused mana
 #     floats), the cards are drawn, and that land is played.
 #  5. Landfall mana (the mana parser's manaLandfall): one mana of any colour
-#     for each land of ours that enters on our turn, every entry included.
+#     for each land of ours that enters on our turn, every entry included;
+#     Koth, the Geomancer's {R} only for a Mountain (since swap round 4 of
+#     2026-12-15; landfall_mana).
 #  6. The One Ring's draw: PERMANENT_DRAW_ENGINE's entry for this deck.
 # Config keys: stationTarget, drainPerLand, stationBodies ({name: {"warp":
 # cost, "leaves": "end" | "upkeep"}}), outlets, manaOutlet, massReturns and
@@ -2016,6 +2018,10 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             ("Lotus Cobra", "its landfall mana", ("Whenever a land you control enters, add one mana of any color.",)),
             ("Nissa, Resurgent Animist", "its landfall mana",
              ("Whenever a land you control enters, add one mana of any color.",)),
+            # Swap round 4 of 2026-12-15 (owner-approved: "the small exporter
+            # change that reads Koth's Mountain mana"; LANDFALL_TYPE_MANA).
+            ("Koth, the Geomancer", "its {R} for each Mountain of ours that enters",
+             ("If that land is a Mountain, add {R}.",)),
             ("Zuran Orb", "a free outlet", ("Sacrifice a land: You gain 2 life.",)),
             ("Sylvan Safekeeper", "a free outlet", ("Sacrifice a land: Target creature you control gains shroud",)),
             ("Squandered Resources", "a free outlet and its mana inside a line",
@@ -2072,8 +2078,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 ("Icetill Explorer", "Icetill Explorer's lands from the graveyard",
                  ("You may play lands from your graveyard.",)),
                 ("Crucible of Worlds", "Crucible of Worlds", ("You may play lands from your graveyard.",)),
-                ("Mole Man, Moloid Master", "Mole Man's lands from the graveyard",
-                 ("You may play lands from your graveyard.",)),
                 ("Life from the Loam", "Life from the Loam's return", ("Return up to three target land cards",)),
                 ("Titania, Protector of Argoth", "Titania's return", ("return target land card from your graveyard",)),
             )),
@@ -2085,7 +2089,6 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 ("Shifting Woodland", "Shifting Woodland's copy", ("This land becomes a copy of target permanent card",)),
             )),
             ("lands are not sacrificed for mana or value outside a line", (
-                ("Orcish Lumberjack", "Orcish Lumberjack's mana", ("Sacrifice a Forest: Add three mana",)),
                 ("Evendo Brushrazer", "Evendo Brushrazer's mana", ("Sacrifice a land: Add {R}{R}.",)),
                 ("Strip Mine", "Strip Mine's sacrifice", ("Sacrifice this land: Destroy target land.",)),
                 ("Command Beacon", "Command Beacon's sacrifice", ("Sacrifice this land: Put your commander",)),
@@ -2115,8 +2118,11 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 # control enters, this creature deals 1 damage to each
                 # opponent."
                 ("Sabotender", "Sabotender's damage", ("this creature deals 1 damage to each opponent.",)),
+                # Swap round 4 of 2026-12-15 (owner decision: no landfall-damage
+                # rule): "Landfall — Whenever a land you control enters, Koth
+                # deals 1 damage to each opponent."
+                ("Koth, the Geomancer", "Koth's damage", ("Koth deals 1 damage to each opponent.",)),
                 ("Field of the Dead", "Field of the Dead's Zombies", ("create a 2/2 black Zombie creature token",)),
-                ("Mole Man, Moloid Master", "Mole Man's Moloids", ("create a 1/1 green Minion creature token",)),
                 ("Valakut Exploration", "Valakut Exploration's exiled cards (they stay in the library: reads "
                  "high)", ("exile the top card of your library.",)),
                 ("Will Riker, First in the Field", "Will Riker's lands",
@@ -2148,6 +2154,14 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
             )),
             ("the graveyard is not searched: no piece in the graveyard is tracked, which reads low", (
                 ("Finale of Devastation", "Finale of Devastation's graveyard search", ("and/or graveyard",)),
+            )),
+            # Swap round 4 of 2026-12-15 (owner decision: no copy rule):
+            # "Whenever you activate an ability of an artifact, if it isn't a
+            # mana ability, you may pay {R}. If you do, copy that ability."
+            ("copies of abilities are not modelled (owner decision 2026-12-15: no rule is built for them), which "
+             "reads low", (
+                ("Kurkesh, Onakke Ancient", "Kurkesh's copy of an artifact's ability for {R} (Hearthhull's station "
+                 "and its 2+ ability, Genesis Device's mass sacrifice)", ("If you do, copy that ability.",)),
             )),
         ),
         "notModelled": (
@@ -3707,6 +3721,12 @@ LANDFALL_MANA = (r"whenever a land you control enters, add one mana of any color
                  r"(?: then if this is the second time this ability has resolved this turn, reveal cards from the "
                  r"top of your library until you reveal an elf or elemental card\. put that card into your hand "
                  r"and the rest on the bottom of your library in a random order\.)?")
+# Landfall mana for a land of one basic type (owner-approved 2026-12-15,
+# scorched-orbit swap round 4), matched in full: one mana of one colour when
+# the land of ours that enters has that type (Koth, the Geomancer: "If that
+# land is a Mountain, add {R}."), with Koth's damage before it, not credited.
+LANDFALL_TYPE_MANA = (r"whenever a land you control enters, (?:[\w,' ]+ deals 1 damage to each opponent\. )?"
+                      r"if that land is an? (plains|island|swamp|mountain|forest), add \{([wubrg])\}\.")
 # A card that gives up one of its controller's lands as part of what it does
 # (Roiling Regrowth, Mox Diamond's discard): no rule reads what that costs
 # the goldfish, except the readings below (owner-approved 2026-12-09).
@@ -3759,7 +3779,8 @@ LAND_TYPE_CHANGE = (r"\b(?:each land|lands you control|all lands|nonbasic lands|
 
 def mana_trigger(line: str):
     """A triggered "add" ability the goldfish evaluates (M2): an on-cast term,
-    landfall mana ("landfall": LANDFALL_MANA), a board term, lasting mana
+    landfall mana ("landfall": LANDFALL_MANA, any land; LANDFALL_TYPE_MANA,
+    with the land type and colour), a board term, lasting mana
     ("lasting": a first-main-phase trigger, at its floor) or an Aura's extra
     mana ("enchantedLand": the land type it enchants); None for a named floor
     (TRIGGER_FLOORS); "unread" for any other trigger (any other landfall "add"
@@ -3769,7 +3790,10 @@ def mana_trigger(line: str):
     if cast:
         return ("onCast", frozenset({cast.group(1).upper()}))
     if re.fullmatch(LANDFALL_MANA, lower):
-        return ("landfall",)
+        return ("landfall", None, None)
+    typed = re.fullmatch(LANDFALL_TYPE_MANA, lower)
+    if typed:
+        return ("landfall", typed.group(1).capitalize(), frozenset({typed.group(2).upper()}))
     tapped = re.fullmatch(r"whenever you tap an? (swamp|creature|permanent) for (mana|\{c\}), "
                           r"add an additional \{([wubrgc])\}\.", lower)
     if tapped:
@@ -3973,8 +3997,9 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
     Returns ``manaAtoms`` (one mana a turn per atom, the floor with the card
     alone), ``manaOnce`` (one-shot atoms) and ``onceLeaves`` (spending them
     sacrifices it), ``manaBoard`` (terms evaluated each turn), ``manaOnCast``
-    (atoms per spell cast while it is out), ``manaLandfall`` (atoms per land
-    of ours that enters while it is out), ``neverPlayed`` (a land the
+    (atoms per spell cast while it is out), ``manaLandfall`` ((land type or
+    None, atom) per land of ours that enters while it is out: None for any
+    land), ``neverPlayed`` (a land the
     goldfish never plays), ``manaSourceDelay`` (0 this turn,
     1 from the next, None when it gives nothing), ``manaTapsSelf`` (an
     ability it is tapped for mana by has {T}: a creature then does not
@@ -4055,8 +4080,11 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
                 model["verdicts"].append((line, "on cast"))
             elif term[0] == "landfall":
                 # One mana of a commander colour for each land of ours that
-                # enters while it is out (landfall_mana).
-                model["manaLandfall"].append(frozenset(commander_colors))
+                # enters while it is out, or (Koth) of its one colour for each
+                # that has its land type (landfall_mana): (type or None,
+                # atom).
+                model["manaLandfall"].append(
+                    (term[1], frozenset(commander_colors) if term[2] is None else term[2]))
                 model["verdicts"].append((line, "landfall"))
             elif term[0] == "lasting":
                 trigger_lasting.append(term[1])
@@ -7864,10 +7892,10 @@ def fetch_lands(search: dict, count: int, turn: int, pool: "GoldfishManaPool",
         if profiles[land_name]["landEntryCost"]:
             give_up_into_pool(profiles[land_name]["landEntryCost"], turn, pool, hand, permanents,
                               battlefield_lands, profiles)
-        put_land_onto_battlefield(land_name, turn, enters_tapped(land_name), permanents, battlefield_lands,
-                                  profiles, commander_colors, played=False)
+        record = put_land_onto_battlefield(land_name, turn, enters_tapped(land_name), permanents,
+                                           battlefield_lands, profiles, commander_colors, played=False)
         # Each land that enters adds the landfall mana out (Lotus Cobra).
-        pool.add(landfall_mana(permanents))
+        pool.add(landfall_mana(permanents, record, profiles))
     refresh_pool(pool, permanents, profiles, turn)
     return len(fetched)
 
@@ -7883,13 +7911,19 @@ def give_up_into_pool(cost: dict, turn: int, pool: "GoldfishManaPool", hand: lis
         if atom_source_id(atom) not in pool.tapped)
 
 
-def landfall_mana(permanents: list[dict]) -> list:
-    """The mana the landfall triggers out add as one land of ours enters
-    (``manaLandfall``: Lotus Cobra, Nissa, Resurgent Animist), floating: a
+def landfall_mana(permanents: list[dict], land: dict, profiles: dict) -> list:
+    """The mana the landfall triggers out add as ``land``, a land of ours
+    (its record on the battlefield), enters (``manaLandfall``: Lotus Cobra,
+    Nissa, Resurgent Animist for any land; Koth, the Geomancer only when the
+    land is a Mountain: its own land types, or one a land gives every land,
+    as board_has_type reads them; "every basic land type" granted by Dryad
+    of the Ilysian Grove or Prismatic Omen is not applied), floating: a
     trigger taps nothing. Every land entry passes put_land_onto_battlefield;
     its callers add this for it (the land drop, crack_fetch_land,
     fetch_lands)."""
-    return tag_atoms([atom for permanent in permanents for atom in permanent.get("manaLandfall", ())], None, 0)
+    granted = {profiles[p["name"]]["eachLandIs"] for p in permanents if p["kind"] == "land"} - {None}
+    return tag_atoms([atom for permanent in permanents for land_type, atom in permanent.get("manaLandfall", ())
+                      if land_type is None or board_has_type(land, land_type, profiles, granted)], None, 0)
 
 
 def land_cost_payable(profile: dict, turn: int, permanents: list[dict]) -> bool:
@@ -7933,7 +7967,7 @@ def crack_fetch_land(name: str, turn: int, library: list[str], hand: list[str],
     record = put_land_onto_battlefield(name, turn, False, permanents, battlefield_lands, profiles,
                                        commander_colors)
     if landfall is not None:
-        landfall += landfall_mana(permanents)
+        landfall += landfall_mana(permanents, record, profiles)
     if target is None and not profiles[name]["landCrack"].get("onEntry"):
         return record
     leave_battlefield(record, permanents, battlefield_lands)
@@ -7942,7 +7976,7 @@ def crack_fetch_land(name: str, turn: int, library: list[str], hand: list[str],
     record = put_land_onto_battlefield(target, turn, tapped, permanents, battlefield_lands, profiles,
                                        commander_colors, played=False)
     if landfall is not None:
-        landfall += landfall_mana(permanents)
+        landfall += landfall_mana(permanents, record, profiles)
     return record
 
 
@@ -9163,7 +9197,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 land_enters_tapped(profiles[land_name]["landEntry"], battlefield_lands,
                                    permanents, profiles, hand),
                 permanents, battlefield_lands, profiles, commander_colors)
-            landfall += landfall_mana(permanents)
+            landfall += landfall_mana(permanents, land_record, profiles)
         if floating is None:
             pool.add(landfall)
             refresh()
@@ -10697,7 +10731,14 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
         ("lands sacrificed by their own entering trigger for a land of the library, even with none left",
          having(lambda p: p["landCrack"] and p["landCrack"].get("onEntry"))),
         ("lands never played", having(lambda p: p.get("neverPlayed"))),
-        ("mana as each land of ours enters", having(lambda p: p.get("manaLandfall"))),
+        ("mana as each land of ours enters",
+         having(lambda p: any(land_type is None for land_type, _ in p.get("manaLandfall", ())))),
+        # Koth, the Geomancer (LANDFALL_TYPE_MANA; landfall_mana).
+        ("one mana of the colour its text names as each land of ours of the land type its text names "
+         "enters, every entry counted as for the mana above (the land's printed land types and a type a land "
+         "gives every land, as Urborg's; every basic land type that Dryad of the Ilysian Grove or Prismatic "
+         "Omen grants is not applied)",
+         having(lambda p: any(land_type is not None for land_type, _ in p.get("manaLandfall", ())))),
         ("land-ramp spells that sacrifice a land as they are cast",
          having(lambda p: (p["landRamp"] or {}).get("givesUp"))),
         ("spells that put no more lands onto the battlefield than they give up, never cast",

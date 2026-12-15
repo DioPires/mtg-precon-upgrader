@@ -9559,6 +9559,187 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
         self.assertNotIn("lands that take lands as they enter", methodology)
 
 
+class KothLandfallManaGoldfishTests(unittest.TestCase):
+    """Koth, the Geomancer's mana (scorched-orbit swap round 4, owner-approved
+    2026-12-15: "the small exporter change that reads Koth's Mountain mana"),
+    through the goldfish turn loop. Only the randomness is mocked
+    (ComboCheckSubstituteTests.pinned_deal pins random.shuffle): the real
+    mulligan rule keeps each opening, which holds three or four lands. Koth ({2}{R}, 3/2): "Landfall — Whenever
+    a land you control enters, Koth deals 1 damage to each opponent. If that
+    land is a Mountain, add {R}." Its damage is not credited (no rule); its
+    {R} is, for each land of ours that enters while Koth is on the
+    battlefield and that is a Mountain: the basic, or a land whose type line
+    says Mountain (Stomping Ground "Land — Mountain Forest", Blood Crypt
+    "Land — Swamp Mountain"). "Lands you control are every basic land type"
+    (Dryad of the Ilysian Grove, Prismatic Omen) is a named floor the
+    goldfish does not apply to its lands, so a Forest stays a Forest for
+    Koth. Real cards from data/card-metadata.json; basics and probes from
+    CARDS (Probe Five and Probe Nine: creatures with no text, {5} and
+    {9}). The commander is The Ur-Dragon, never cast; the library's last
+    card is drawn first, and turn 1 draws too. Combat values: Koth, mana value 3,
+    attacks for 3 from the turn after it is cast; Probe Five for 5."""
+
+    REAL = ("Koth, the Geomancer", "Stomping Ground", "Blood Crypt", "Wooded Foothills", "Nature's Lore",
+            "Dryad of the Ilysian Grove", "Lotus Cobra")
+
+    @classmethod
+    def cards(cls) -> dict:
+        return dict(CARDS, **{"Prismatic Omen": PRISMATIC_OMEN},
+                    **{name: FLEET_METADATA[name] for name in cls.REAL})
+
+    def _run(self, hand, library):
+        decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(hand, library)
+        context = exporter.build_goldfish_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
+                                                  ["B", "R", "G"], "synthetic-koth")
+        self.assertFalse(exporter.should_goldfish_mulligan(hand, context["profiles"], context["handOnlyPieces"]))
+        with patch.object(exporter.random, "shuffle", shuffle):
+            by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
+        return by_turn
+
+    @staticmethod
+    def _series(by_turn, key, turns=6):
+        return [by_turn[turn][key] for turn in range(1, turns + 1)]
+
+    @staticmethod
+    def _library(fourth_draw: str, bottom=()) -> list:
+        """Turns 1 to 3 draw Probe Nines, turn 4 ``fourth_draw``; ``bottom``
+        is the library's first cards, the ones a search finds."""
+        return list(bottom) + ["Probe Nine"] * (88 - len(bottom)) + [fourth_draw] + ["Probe Nine"] * 3
+
+    def test_koth_adds_red_for_each_mountain_of_ours_that_enters(self):
+        # Three Mountains from the hand on turns 1 to 3; Koth is cast on turn
+        # 3 off them, after that turn's Mountain entered: 3 mana, no {R} from
+        # it. Turn 4 plays the land drawn that turn, with Koth out: a
+        # Mountain, Stomping Ground (pay 2 life: untapped) or Blood Crypt adds
+        # its own mana and Koth's {R}: five mana pay Probe Five ({5}), which
+        # attacks for 5 from turn 5. A Forest is no Mountain: four mana, and
+        # Probe Five waits (four lands from then on). Turns 5 and 6 play no
+        # land: four mana each.
+        hand = ["Koth, the Geomancer", "Mountain", "Mountain", "Mountain", "Probe Five", "Probe Nine", "Probe Nine"]
+        cases = {"Mountain": ([1, 2, 3, 5, 4, 4], [0, 0, 0, 3, 11, 19]),
+                 "Stomping Ground": ([1, 2, 3, 5, 4, 4], [0, 0, 0, 3, 11, 19]),
+                 "Blood Crypt": ([1, 2, 3, 5, 4, 4], [0, 0, 0, 3, 11, 19]),
+                 "Forest": ([1, 2, 3, 4, 4, 4], [0, 0, 0, 3, 6, 9])}
+        for land, (mana, damage) in cases.items():
+            with self.subTest(land=land):
+                by_turn = self._run(list(hand), self._library(land))
+                self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "lands"),
+                                  self._series(by_turn, "cumulativeDamage")),
+                                 (mana, [1, 2, 3, 4, 4, 4], damage))
+
+    def test_a_mountain_that_enters_before_koth_adds_nothing(self):
+        # Three Forests from the hand on turns 1 to 3 make no {R}: Koth waits.
+        # Turn 4's Mountain enters while Koth is still in the hand (its own
+        # mana only: four), then pays Koth's {R}; Koth attacks for 3 from
+        # turn 5. Turns 5 and 6 play no land: four mana.
+        hand = ["Koth, the Geomancer", "Forest", "Forest", "Forest", "Probe Five", "Probe Nine", "Probe Nine"]
+        by_turn = self._run(hand, self._library("Mountain"))
+        self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "cumulativeDamage")),
+                         ([1, 2, 3, 4, 4, 4], [0, 0, 0, 0, 3, 6]))
+
+    def test_koth_reads_the_land_a_spell_or_a_fetch_land_puts_onto_the_battlefield(self):
+        # The hand's four lands are Mountains, one of them Stomping Ground
+        # (its {G} pays the Lore). Koth is cast on turn 3 as above. Turn 4
+        # draws Nature's Lore ({1}{G}: "Search your library for a Forest
+        # card, put that card onto the battlefield"); the hand's fourth land
+        # is played first (its mana and Koth's {R}: five). The Lore finds the
+        # library's only Forest card: Stomping Ground ("Land — Mountain
+        # Forest"), untapped with 2 life paid, adds its own mana and Koth's
+        # {R}: 7 mana that turn, and the five left pay Probe Five. A basic
+        # Forest adds only its own: 6, and Probe Five waits until turn 5
+        # (five lands).
+        hand = ["Koth, the Geomancer", "Stomping Ground", "Mountain", "Mountain", "Mountain", "Probe Five",
+                "Probe Nine"]
+        for found, mana, damage in (("Stomping Ground", [1, 2, 3, 7, 5, 5], [0, 0, 0, 3, 11, 19]),
+                                    ("Forest", [1, 2, 3, 6, 5, 5], [0, 0, 0, 3, 6, 14])):
+            with self.subTest(found=found):
+                by_turn = self._run(list(hand), self._library("Nature's Lore", [found]))
+                self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "lands"),
+                                  self._series(by_turn, "cumulativeDamage")),
+                                 (mana, [1, 2, 3, 5, 5, 5], damage))
+        # Turn 4 draws Wooded Foothills ("Search your library for a Mountain
+        # or Forest card, put it onto the battlefield"), cracked as it is
+        # played: two entries. The Foothills is no Mountain (nothing). The
+        # library's only Mountain or Forest card is the one it finds: a
+        # Mountain adds its own mana and Koth's {R}: five, which pay Probe
+        # Five. A Forest adds its own only: four, and Probe Five waits (four
+        # lands from then on), so Koth alone attacks.
+        hand = ["Koth, the Geomancer", "Mountain", "Mountain", "Mountain", "Probe Five", "Probe Nine", "Probe Nine"]
+        for found, mana, damage in (("Mountain", [1, 2, 3, 5, 4, 4], [0, 0, 0, 3, 11, 19]),
+                                    ("Forest", [1, 2, 3, 4, 4, 4], [0, 0, 0, 3, 6, 9])):
+            with self.subTest(fetch_finds=found):
+                by_turn = self._run(list(hand), self._library("Wooded Foothills", [found]))
+                self.assertEqual((self._series(by_turn, "availableMana"), self._series(by_turn, "lands"),
+                                  self._series(by_turn, "cumulativeDamage")),
+                                 (mana, [1, 2, 3, 4, 4, 4], damage))
+
+    def test_every_basic_land_type_does_not_make_a_forest_a_mountain_for_koth(self):
+        # The opening's three lands (Stomping Ground, two Mountains) are
+        # played on turns 1 to 3, turn 4 plays the Mountain it draws and
+        # turn 5 the land it draws; turns 1 to 3 and 6 draw Probe Nines.
+        # Koth and the granting card are both on the battlefield by turn 4:
+        # Omen ({1}{G}) can be paid from turn 2 and Koth ({2}{R}) from turn
+        # 3; Dryad ({2}{G}) and Koth take turns 3 and 4. Turn 5's Forest, with Prismatic Omen or Dryad
+        # of the Ilysian Grove out ("Lands you control are every basic land
+        # type in addition to their other types.", not applied), adds its
+        # own mana only: five lands, five. A Mountain there adds Koth's {R}:
+        # six. Dryad's extra land drop finds no land in the hand.
+        def library(fifth):
+            draws = ["Probe Nine", "Probe Nine", "Probe Nine", "Mountain", fifth, "Probe Nine"]
+            return ["Probe Nine"] * 86 + list(reversed(draws))
+        for granter in ("Prismatic Omen", "Dryad of the Ilysian Grove"):
+            for fifth, mana in (("Forest", 5), ("Mountain", 6)):
+                with self.subTest(granter=granter, fifth=fifth):
+                    hand = ["Koth, the Geomancer", granter, "Stomping Ground", "Mountain", "Mountain", "Probe Nine",
+                            "Probe Nine"]
+                    cast = []
+                    original = exporter.resolve_cast_effects
+
+                    def recording(name, profile, turn, *args, **kwargs):  # call-through spy
+                        cast.append((name, turn))
+                        return original(name, profile, turn, *args, **kwargs)
+
+                    with patch.object(exporter, "resolve_cast_effects", recording):
+                        by_turn = self._run(hand, library(fifth))
+                    self.assertEqual((self._series(by_turn, "lands"), by_turn[5]["availableMana"],
+                                      sorted(name for name, turn in cast if turn <= 4)),
+                                     ([1, 2, 3, 4, 5, 5], mana, sorted(["Koth, the Geomancer", granter])))
+
+    def test_lotus_cobra_still_adds_mana_for_every_land(self):
+        # Beside Koth, Lotus Cobra ("add one mana of any color" for each land
+        # of ours that enters) still adds one for a Forest. The opening's
+        # three lands (Stomping Ground, two Mountains) are played on turns 1
+        # to 3, and turn 4 plays the land it draws. Cobra ({1}{G}) is cast on
+        # turn 2 off Stomping Ground and a Mountain; turn 3's land adds
+        # Cobra's mana (three lands and one: four) and Koth ({2}{R}) is cast.
+        # Turn 4's Forest: four lands, Cobra's one mana, no {R} from Koth:
+        # five. A Mountain there: Cobra's and Koth's, six. Turns 5 and 6 play
+        # no land: four.
+        for fourth, mana in (("Forest", [1, 2, 4, 5, 4, 4]), ("Mountain", [1, 2, 4, 6, 4, 4])):
+            with self.subTest(fourth=fourth):
+                hand = ["Lotus Cobra", "Koth, the Geomancer", "Stomping Ground", "Mountain", "Mountain",
+                        "Probe Nine", "Probe Nine"]
+                by_turn = self._run(hand, self._library(fourth))
+                self.assertEqual((self._series(by_turn, "lands"), self._series(by_turn, "availableMana")),
+                                 ([1, 2, 3, 4, 4, 4], mana))
+
+    def test_the_methodology_names_koth_apart_from_lotus_cobra(self):
+        decklist = ["Koth, the Geomancer", "Lotus Cobra"] + ["Mountain"] * 97
+        deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], "winConditions": []}
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            goldfish, _ = exporter.compute_goldfish_section(
+                decklist=decklist, deck_data=deck_data, metadata=self.cards(), commander_name="The Ur-Dragon",
+                commander_colors=["B", "R", "G"], deck_id="synthetic-koth")
+        methodology = goldfish["methodology"]
+        for part in ("mana as each land of ours enters: Lotus Cobra;",
+                     "one mana of the colour its text names as each land of ours of the land type its text names "
+                     "enters, every entry counted as for the mana above (the land's printed land types and a type "
+                     "a land gives every land, as Urborg's; every basic land type that Dryad of the Ilysian Grove "
+                     "or Prismatic Omen grants is not applied): Koth, the Geomancer"):
+            with self.subTest(part=part[:40]):
+                self.assertIn(part, methodology)
+
+
 class LandEntryReadingsParserTests(unittest.TestCase):
     """The wordings next to the land-entry readings that stay refused (and
     Deathrite Shaman's, whose reading was removed on 2026-12-10), and the
@@ -9576,6 +9757,13 @@ class LandEntryReadingsParserTests(unittest.TestCase):
          "Whenever a land enters, add one mana of any color."),
         ("Probe Landfall Rider", "Creature — Snake", "Landfall — Whenever a land you control enters, add one mana "
          "of any color. Then draw a card.", "{1}{G}", "Then draw a card."),
+        # Koth, the Geomancer's typed landfall mana (2026-12-15) with two
+        # mana, or after another rider than its 1 damage to each opponent.
+        ("Probe Landfall RR", "Creature — Human", "Landfall — Whenever a land you control enters, if that land is a "
+         "Mountain, add {R}{R}.", "{2}{R}", "if that land is a Mountain, add {R}{R}."),
+        ("Probe Landfall Two Damage", "Creature — Human", "Landfall — Whenever a land you control enters, this "
+         "creature deals 2 damage to each opponent. If that land is a Mountain, add {R}.", "{2}{R}",
+         "deals 2 damage to each opponent."),
         # Riveteers Overlook's wording with the land put into the hand.
         ("Probe Overlook Hand", "Land", "When this land enters, sacrifice it. When you do, search your library for "
          "a basic Swamp, Mountain, or Forest card, put it into your hand, then shuffle and you gain 1 life.", "",
@@ -10089,9 +10277,13 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                                   self._turns(casts, "Aftermath Analyst")), (expected, [8], [3], [8]))
 
     # The station game:Hearthhull cast on turn 8 off City of Brass, the only
-    # land making {R}; Elvish Reclaimer (1), Mole Man (1) and The Gitrog
-    # Monster (6) tapped for station at once: 8 counters.
-    STATION_CREATURES = ["Elvish Reclaimer", "Mole Man, Moloid Master", "The Gitrog Monster"]
+    # land making {R}; The Gitrog Monster (6) and Horizon Explorer (2)
+    # tapped for station at once: 8 counters (Elvish Reclaimer, 1, stays
+    # untapped). Horizon Explorer ({2}{G}, 2/4; its untapped lands and
+    # Lander are not modelled) took the place of Mole Man, Moloid Master
+    # ({2}{G}, power 1; cut in swap round 4 of 2026-12-15), whose station
+    # with the Reclaimer's made the same 8.
+    STATION_CREATURES = ["Elvish Reclaimer", "Horizon Explorer", "The Gitrog Monster"]
     STATION_TOP = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
                    "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
     # The Aftermath Analyst game: the Analyst cast on turn 2 mills two lands
@@ -10110,7 +10302,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # {R}, and the four lands do not: not ready on turn 8. Gamble for
         # Squandered Resources itself, Splendid Reclamation in the hand: the
         # same. Turn 9's eight lands pay {R}, {B}{G} and {3}{G}.
-        creatures = ["Elvish Reclaimer", "Mole Man, Moloid Master", "The Gitrog Monster"]
+        creatures = ["Elvish Reclaimer", "Horizon Explorer", "The Gitrog Monster"]
         top = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
                "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
         for pieces, target, expected in ((["Squandered Resources", "Gamble"], "Splendid Reclamation",
@@ -10615,15 +10807,16 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
 
     def test_station_reaches_eight_the_turn_hearthhull_is_cast(self):
         # No land makes {R} until City of Brass on turn 8: Hearthhull is cast
-        # then. The Gitrog Monster (6), Elvish Reclaimer (1) and Mole Man (1),
-        # out since earlier turns, are tapped for station at once: 8. The
+        # then. The Gitrog Monster (6), Elvish Reclaimer (1) and Azusa, Lost
+        # but Seeking (1; her extra land drops find no land in the hand), out
+        # since earlier turns, are tapped for station at once: 8. The
         # four fetch lands (turns 1 to 4; only Forests and Swamps to find)
         # give g = 4 before Hearthhull: 4 x 8 + 2 x 4 = 40 on turn 8, with
         # the four lands Hearthhull leaves paying {3}{G}. Station on a later
         # turn only would make turn 9 the first. The three creatures, tapped
         # for station, do not attack on turn 8: its combat is 0 (Hearthhull
         # never attacks); on turns 7 and 9 the same three attack.
-        hand = ["Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", "Mole Man, Moloid Master",
+        hand = ["Zuran Orb", "Splendid Reclamation", "Elvish Reclaimer", "Azusa, Lost but Seeking",
                 "The Gitrog Monster", "Assassin's Trophy", "Beast Within"]
         top = ["Verdant Catacombs", "Marsh Flats", "Windswept Heath", "Prismatic Vista", "Undergrowth Stadium",
                "Dakmor Salvage", "Command Beacon", "City of Brass", "Toxic Deluge", "Deadly Rollick"]
@@ -11916,6 +12109,49 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
             ([(reason, ("Tannuk, Memorial Ensign", "Tannuk's damage", ("Tannuk deals 1 damage to each opponent.",))),
               (reason, ("Sabotender", "Sabotender's damage", (fragment,)))], True, False, [], False))
 
+    def test_koth_s_mana_is_credited_and_its_damage_listed_beside_tannuk(self):
+        # Swap round 4 of 2026-12-15 (owner-approved: Koth's Mountain mana
+        # read; no landfall-damage rule). Its text: "Landfall — Whenever a
+        # land you control enters, Koth deals 1 damage to each opponent. If
+        # that land is a Mountain, add {R}." The second sentence is credited
+        # as its landfall mana; the first's damage is listed in the landfall
+        # group beside Tannuk's and Sabotender's. Neither held nor kept by
+        # the mulligan, no drain multiplier.
+        mana = "If that land is a Mountain, add {R}."
+        damage = "Koth deals 1 damage to each opponent."
+        reason = "landfall and land-entry effects other than the mana and the mill credited are not modelled"
+        c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        text = FLEET_METADATA["Koth, the Geomancer"]["oracle_text"]
+        self.assertEqual(
+            ([entry for entry in c["credited"] if entry[0] == "Koth, the Geomancer"],
+             [(group_reason, entry) for group_reason, group in c["notCredited"] for entry in group
+              if entry[0] == "Koth, the Geomancer"],
+             mana in text, damage in text,
+             "Koth, the Geomancer" in c["held"] + c["mulliganKeep"], "Koth, the Geomancer" in c["drainMultipliers"]),
+            ([("Koth, the Geomancer", "its {R} for each Mountain of ours that enters", (mana,))],
+             [(reason, ("Koth, the Geomancer", "Koth's damage", (damage,)))], True, True, False, False))
+
+    def test_kurkesh_s_copies_are_listed_not_credited(self):
+        # Swap round 4 of 2026-12-15 (owner decision: no copy rule). Its
+        # text: "Whenever you activate an ability of an artifact, if it isn't
+        # a mana ability, you may pay {R}. If you do, copy that ability. You
+        # may choose new targets for the copy." Hearthhull (an artifact) and
+        # Genesis Device have abilities it copies; listed in a group of its
+        # own, credited nowhere, neither held nor kept by the mulligan.
+        fragment = "If you do, copy that ability."
+        reason = ("copies of abilities are not modelled (owner decision 2026-12-15: no rule is built for them), "
+                  "which reads low")
+        c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        self.assertEqual(
+            ([(group_reason, group) for group_reason, group in c["notCredited"]
+              if any(name == "Kurkesh, Onakke Ancient" for name, _, _ in group)],
+             fragment in FLEET_METADATA["Kurkesh, Onakke Ancient"]["oracle_text"],
+             [name for name, _, _ in c["credited"] if name == "Kurkesh, Onakke Ancient"],
+             "Kurkesh, Onakke Ancient" in c["held"] + c["mulliganKeep"]),
+            ([(reason, (("Kurkesh, Onakke Ancient", "Kurkesh's copy of an artifact's ability for {R} (Hearthhull's "
+                         "station and its 2+ ability, Genesis Device's mass sacrifice)", (fragment,)),))],
+             True, [], False))
+
     def test_the_station_bodies_are_read_as_their_cards(self):
         # Through the deck's goldfish context: each body's cost in the
         # engine and its printed power.
@@ -12584,7 +12820,10 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
                "board": sorted(cls.sorted_bars(term_text(t)) for t in profile["manaBoard"]),
                "onCast": atoms(profile["manaOnCast"])}
         if profile["manaLandfall"]:
-            out["landfall"] = atoms(profile["manaLandfall"])
+            out["landfall"] = atoms(atom for _, atom in profile["manaLandfall"])
+            types = sorted({land_type for land_type, _ in profile["manaLandfall"] if land_type})
+            if types:
+                out["landfallIf"] = "|".join(types)
         if profile["neverPlayed"]:
             out["neverPlayed"] = True
         if profile["landSwap"]:
@@ -12647,6 +12886,8 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
                "onCast": atoms(spec.get("onCast", []))}
         if "landfall" in spec:
             out["landfall"] = atoms(spec["landfall"])
+        if "landfallIf" in spec:
+            out["landfallIf"] = spec["landfallIf"]
         if spec.get("once"):
             out["leaves"] = spec["leaves"]
         for key in ("rearm", "oneColour"):

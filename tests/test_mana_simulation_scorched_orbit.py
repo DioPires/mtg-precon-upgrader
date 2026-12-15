@@ -184,11 +184,11 @@ class CreatureManaTests(unittest.TestCase):
         self.assertEqual([stats["mana_by_turn"][t] for t in (1, 2, 3, 4)], [[1], [2], [3], [3]])
 
     def test_mana_this_module_does_not_read_is_not_cast(self):
-        # Landfall (Lotus Cobra, Nissa) and a sacrificed land (Orcish
-        # Lumberjack, Evendo Brushrazer): with six lands to pay for all of
-        # them, none is cast as a mana creature (the hand also holds the
+        # Landfall (Lotus Cobra, Nissa, Koth, the Geomancer) and a
+        # sacrificed land (Evendo Brushrazer): with six lands to pay for all
+        # of them, none is cast as a mana creature (the hand also holds the
         # turn's draw).
-        creatures = ["Lotus Cobra", "Nissa, Resurgent Animist", "Orcish Lumberjack", "Evendo Brushrazer"]
+        creatures = ["Lotus Cobra", "Nissa, Resurgent Animist", "Koth, the Geomancer", "Evendo Brushrazer"]
         st = state(creatures, lands=["Forest", "Forest", "Swamp", "Mountain", "Command Tower", "City of Brass"])
         st.play_turn(5)
         self.assertEqual((st.battlefield_dorks, [c for c in creatures if c in st.hand]), ([], creatures))
