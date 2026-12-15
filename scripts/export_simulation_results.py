@@ -789,11 +789,12 @@ PERMANENT_DRAW_ENGINE = {
     "tidal-legion": {
         "The Theorist, Jace Beleren": {"drawsPerTurn": 3},
     },
-    # chain-ignition: the One Ring stopping rule of DEC-472, as gathering-shadow has it.
+    # chain-ignition: Jace's draws, as gathering-shadow and tidal-legion have them.
     "chain-ignition": {
-        "The One Ring": {"maxActivations": 4},
+        "The Theorist, Jace Beleren": {"drawsPerTurn": 3},
     },
-    # scorched-orbit: the same, the owner-approved plan's part 6 (2026-12-09).
+    # scorched-orbit: the One Ring stopping rule, as gathering-shadow has it; the
+    # owner-approved plan's part 6 (2026-12-09).
     "scorched-orbit": {
         "The One Ring": {"maxActivations": 4},
     },

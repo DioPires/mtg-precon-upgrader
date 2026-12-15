@@ -2337,11 +2337,20 @@ class DrawEngineGoldfishTests(unittest.TestCase):
     def test_jace_draws_three_at_the_start_of_each_later_turn(self):
         # Turns 1-4 draw 1 (the draw step, turn 1 included: CR 103.8c); Jace
         # adds nothing on turn 4, his cast turn; turns 5-10 draw 1 + 3.
-        for deck_id in ("tidal-legion", "gathering-shadow"):
+        for deck_id in ("tidal-legion", "gathering-shadow", "chain-ignition"):
             with self.subTest(deck=deck_id):
                 self.assertEqual(
                     self._engine_card_sizes("The Theorist, Jace Beleren", deck_id),
                     [91, 90, 89, 88, 84, 80, 76, 72, 68, 64, 64])
+
+    def test_every_configured_draw_card_is_in_its_deck(self):
+        # No run of a deck reaches this case: an entry whose card left the
+        # list draws nothing, yet the deck's method text still describes it.
+        root = Path(__file__).resolve().parent.parent
+        for deck_id, cfg in exporter.PERMANENT_DRAW_ENGINE.items():
+            with self.subTest(deck=deck_id):
+                deck = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())
+                self.assertEqual(set(cfg) - {card["name"] for card in deck["decklist"]}, set())
 
     def test_one_ring_sequence_is_unchanged(self):
         # Turns 1-4 draw 1 (the draw step). Cast on turn 4 and draws 1 then
@@ -16848,9 +16857,9 @@ class EngineTableCastGuardTests(unittest.TestCase):
             self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Mana Drain"]})
         # The same for an allCreatureTypes card (fleet step 1): credited only
         # while it is on the battlefield.
-        entry = dict(exporter.SPELL_COST_REDUCERS["chain-ignition"], allCreatureTypes=("Swan Song",))
+        entry = dict(exporter.SPELL_COST_REDUCERS["chain-ignition"], allCreatureTypes=("Arcane Denial",))
         with patch.dict(exporter.SPELL_COST_REDUCERS, {"chain-ignition": entry}):
-            self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Swan Song"]})
+            self.assertEqual(self.never_cast("chain-ignition"), {"chain-ignition": ["Arcane Denial"]})
 
     def test_a_land_engine_outlet_the_goldfish_never_casts_is_reported(self):
         # Crop Rotation, a held tutor in scorched-orbit (never cast), listed
