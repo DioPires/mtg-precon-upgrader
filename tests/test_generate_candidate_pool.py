@@ -12,6 +12,14 @@ from unittest import mock
 candidate_pool = importlib.import_module("scripts.generate_candidate_pool")
 
 
+def write_game_changers(path, names=()):
+    """Write a valid Game Changers file (bracket_lib.load_game_changers): `names`
+    in disruption, and in each category a placeholder name no fixture card has."""
+    categories = {key: [f"Placeholder {key}"] for key in candidate_pool.bracket_lib.CATEGORIES}
+    categories["disruption"] += list(names)
+    path.write_text(json.dumps({"categories": categories}))
+
+
 class CandidatePoolScoringTests(unittest.TestCase):
     def _group_slug_archetype(self):
         return candidate_pool.compile_archetype(
@@ -1680,11 +1688,11 @@ class GapSeatWriteTests(unittest.TestCase):
                 ("PLAYBOOK_FILE", "playbook.json"),
                 ("OWNED_FILE", "no-owned.csv"),
                 ("PRIVATE_POOL_DIR", "no-private"),
-                ("GAME_CHANGERS_FILE", "no-gc.json"),
                 ("EDHREC_RATES_DIR", "no-edhrec"),
                 ("COMMANDERS_DIR", "commanders"),
             )
-        ]
+        ] + [mock.patch.object(candidate_pool.bracket_lib, "GAME_CHANGERS_FILE", self.tmp / "gc.json")]
+        write_game_changers(self.tmp / "gc.json")
         for patch in self.patches:
             patch.start()
 
@@ -2017,11 +2025,13 @@ class OwnershipPrivacyTests(unittest.TestCase):
                 ("PLAYBOOK_FILE", "playbook.json"),
                 ("OWNED_FILE", "owned.csv"),
                 ("PRIVATE_POOL_DIR", "private"),
-                ("GAME_CHANGERS_FILE", "gc.json"),
                 ("EDHREC_RATES_DIR", "edhrec"),
                 ("COMMANDERS_DIR", "commanders"),
             )
-        ] + [mock.patch.object(candidate_pool, "datetime", clock)]
+        ] + [
+            mock.patch.object(candidate_pool, "datetime", clock),
+            mock.patch.object(candidate_pool.bracket_lib, "GAME_CHANGERS_FILE", self.tmp / "gc.json"),
+        ]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
@@ -2046,7 +2056,7 @@ class OwnershipPrivacyTests(unittest.TestCase):
         (self.deck_dir / "metrics.json").write_text(json.dumps({"gaps": [
             {"role": gap, "actual": 2, "target": 8, "score": 25},
         ]}))
-        (self.tmp / "gc.json").write_text(json.dumps(list(game_changers)))
+        write_game_changers(self.tmp / "gc.json", game_changers)
         if rates is not None:
             (self.tmp / "edhrec").mkdir(exist_ok=True)
             (self.tmp / "edhrec" / f"{self.DECK_ID}.json").write_text(json.dumps({"rates": rates}))

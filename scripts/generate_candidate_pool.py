@@ -33,12 +33,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from auto_tag_roles import classify as classify_role
+import bracket_lib
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 COMMANDERS_DIR = DATA_DIR / "commanders"
 PLAYBOOK_FILE = DATA_DIR / "discovery-playbook.json"
-GAME_CHANGERS_FILE = DATA_DIR / "game-changers.json"
 MIRROR_FILE = PROJECT_ROOT / "priv_data" / "scryfall-oracle.json"
 MIRROR_META = PROJECT_ROOT / "priv_data" / "scryfall-oracle.meta.json"
 OWNED_FILE = PROJECT_ROOT / "priv_data" / "owned_formatted.csv"
@@ -169,20 +169,6 @@ def edhrec_rate_for(name: str, edhrec_rates: dict[str, float] | None) -> float |
     if rate is None:
         rate = edhrec_rates.get(front_face(name))
     return rate
-
-
-def load_game_changers() -> set[str]:
-    if not GAME_CHANGERS_FILE.exists():
-        return set()
-    data = json.loads(GAME_CHANGERS_FILE.read_text())
-    if isinstance(data, list):
-        return set(data)
-    if isinstance(data, dict):
-        # accept {"cards": [...]} or list under another key
-        for v in data.values():
-            if isinstance(v, list):
-                return set(v)
-    return set()
 
 
 def compile_archetype(arch: dict) -> dict:
@@ -455,8 +441,9 @@ def score_card(
     # 3. Owned (0–15): the private ranking only; the published pool passes None.
     owned_score = 15.0 if owned is not None and name in owned else 0.0
 
-    # 4. Game Changer × bracket (0–15)
-    is_gc = name in game_changers
+    # 4. Game Changer × bracket (0–15). The list names a two-faced card by its
+    # front face; the mirror names it "Front // Back".
+    is_gc = front_face(name) in game_changers
     if not is_gc:
         gc_score = 15.0
     elif bracket >= 5:
@@ -889,7 +876,7 @@ def generate_for_deck(
         entry = trim_card(
             c, s, b, m,
             None if owned is None else c.get("name") in owned,
-            c.get("name") in game_changers,
+            front_face(c.get("name", "")) in game_changers,
             role,
             strategy_line,
             mitigates,
@@ -1013,7 +1000,11 @@ def main(argv: list[str]) -> int:
 
     playbook = json.loads(PLAYBOOK_FILE.read_text())
     owned = load_owned()
-    game_changers = load_game_changers()
+    try:
+        game_changers = set(bracket_lib.load_game_changers(bracket_lib.GAME_CHANGERS_FILE)[0])
+    except bracket_lib.GameChangersError as e:
+        print(f"Game Changers list: {e}", file=sys.stderr)
+        return 1
 
     owned_label = "no file, no private ranking" if owned is None else f"{len(owned):,}"
     print(f"Mirror: {len(cards):,} cards | Owned: {owned_label} | GC: {len(game_changers):,}", file=sys.stderr)

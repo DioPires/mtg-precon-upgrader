@@ -3,13 +3,15 @@
 
 Three checks, any failure exits 1:
 
-1. **List drift** — diff `data/game-changers.json` against the live Scryfall
+1. **List drift** — diff the names of `data/game-changers.json` (the union
+   of its five categories, read by bracket_lib.load_game_changers, which
+   refuses a malformed file: exit 1 naming the defect) against the live Scryfall
    `format:commander is:gamechanger` search (paginated; Scryfall requires a
    User-Agent header, per DEC-370). Skip with `--offline`. Every page goes
    through scryfall_api, which keeps Scryfall's rate limit; a 429 ends the
    run with exit code 1 before the other checks (DEC-1076).
-2. **Mirror sync** — the `web/src/data/gameChangers.ts` copy must contain the
-   exact same card set as the JSON source of truth.
+2. **Mirror sync** — the `web/src/data/gameChangers.ts` copy, a flat list,
+   must contain the exact same card set as the JSON source of truth.
 3. **Fleet recount** — every deck's `gameChangers` field must equal the count
    of its `commander`, `partner` and `decklist` names on the GC list (front
    face for MDFCs), and the count must respect the bracket cap: brackets 1-3
@@ -35,10 +37,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bracket_lib  # noqa: E402
 import scryfall_api  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-GC_JSON = PROJECT_ROOT / "data" / "game-changers.json"
 GC_TS = PROJECT_ROOT / "web" / "src" / "data" / "gameChangers.ts"
 INDEX_JSON = PROJECT_ROOT / "data" / "index.json"
 COMMANDERS_DIR = PROJECT_ROOT / "data" / "commanders"
@@ -126,7 +128,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    local = {front_face(n) for n in json.loads(GC_JSON.read_text(encoding="utf-8"))["cards"]}
+    try:
+        names, _categories = bracket_lib.load_game_changers(bracket_lib.GAME_CHANGERS_FILE)
+    except bracket_lib.GameChangersError as e:
+        print(f"  FAIL: {e}")
+        return 1
+    local = {front_face(n) for n in names}
     problems: list[str] = []
 
     if args.offline:
