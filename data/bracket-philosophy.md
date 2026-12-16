@@ -81,7 +81,7 @@ Class measures speed and freedom of search, not price.
 
 ### Game Changer overlay
 
-Seven pure tutors sit on the official GC list: Demonic Tutor, Vampiric Tutor, Imperial Seal, Enlightened Tutor, Mystical Tutor, Worldly Tutor, Gamble. Tutor-adjacent GCs also exist (Intuition, Gifts Ungiven, Survival of the Fittest, Natural Order, Crop Rotation). GC caps therefore bind most T1/T2 adds at B3 and below: brackets ≤ 3 allow at most 3 GCs.
+Seven pure tutors sit on the official GC list: Demonic Tutor, Vampiric Tutor, Imperial Seal, Enlightened Tutor, Mystical Tutor, Worldly Tutor, Gamble. Tutor-adjacent GCs also exist (Intuition, Gifts Ungiven, Survival of the Fittest, Natural Order, Crop Rotation, Entomb, Demonic Consultation, Tainted Pact). GC caps therefore bind most T1/T2 adds at B3 and below: brackets ≤ 3 allow at most 3 GCs.
 
 Class and GC status are independent. Wishclaw Talisman, Diabolic Intent, and Grim Tutor are T1 and are not GCs. A non-GC T1 tutor raises deck power without touching the GC count — the ladder exists to catch exactly that case.
 
@@ -223,7 +223,7 @@ A combo's bracket weight is its **presence** multiplied by its **assembly consis
 
 ### Tainted Pact gotcha
 
-If you add **Tainted Pact** as a Consultation-style finisher, the deck must be singleton-name everywhere — including basics. Convention: 1 of each basic + non-basic duals. Pact's "exile two cards with the same name" stop condition fires on duplicate basics and leaves your library mostly intact, breaking the Thoracle/Jace/Lab Maniac win. The same constraint applies to Doomsday-style pile cards. Demonic Consultation does NOT have this constraint.
+If you add **Tainted Pact** as a Consultation-style finisher, the deck must be singleton-name everywhere — including basics. Convention: 1 of each basic + non-basic duals. Pact's "exile two cards with the same name" stop condition fires on duplicate basics and leaves your library mostly intact, breaking the Thoracle/Jace/Lab Maniac win. The same constraint applies to Doomsday-style pile cards. Demonic Consultation does NOT have this constraint. Both are Game Changers since the official list update of 2026-12-14, so each counts toward the deck's GC total.
 
 ### Budget tiers (from DEC-205 path negotiation)
 

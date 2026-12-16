@@ -213,7 +213,7 @@ Approved by the user in DEC-369. Fleet assessments are **event-triggered**, not 
 
 ### Trigger 1 — Official Game Changers list update
 
-- **Event**: WotC/Commander Format Panel publishes a Game Changers update (current baseline: 2026-02-09, 53 cards).
+- **Event**: WotC/Commander Format Panel publishes a Game Changers update (current baseline: 2026-12-14, 59 cards).
 - **Detection (automated)**: `uv run python scripts/check_game_changers.py` — diffs `data/game-changers.json` against live Scryfall `format:commander is:gamechanger` (User-Agent header required, per DEC-370), verifies the `web/src/data/gameChangers.ts` mirror is in sync, recounts every deck's `gameChangers` field against its commander, partner and decklist, and checks caps. Exit 1 on any drift or violation. `--offline` skips the network diff. Run it at the start of any fleet-touching session; it is cheap (one paginated Scryfall query).
 - **Response on drift**: (1) update `data/game-changers.json` **and** `web/src/data/gameChangers.ts` together — they must stay in sync; (2) re-run the script for the corrected fleet recount and fix stale `gameChangers` fields; (3) label check — brackets ≤ 3 (incl. 3+) allow at most 3 GCs; 4-/4/4+/5 are uncapped. No deck is capped (the user, DEC-687): a count above its label's limit means the label moves, stated as a consequence; propose it to the user: swap-outs or a bracket relabel (relabel floor is GC-gated — a 4+-GC deck can only drop to 4-, see DEC-374).
 - **Why it matters**: the Feb-2026 refresh alone moved 7 decks' counts and created Quill's 4/3 cap violation (DEC-382).
