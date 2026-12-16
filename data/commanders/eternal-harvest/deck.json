@@ -5,7 +5,7 @@
   "subtitle": "Death Feeds the Living",
   "commander": "Meren of Clan Nel Toth",
   "bracket": "4",
-  "gameChangers": 1,
+  "gameChangers": 2,
   "lastUpdatedSet": "Reality Fracture Commander",
   "sources": [
     {
@@ -117,10 +117,15 @@
       "type": "other",
       "name": "User tag approval, combo-check step 1, 2026-11-24",
       "detail": "Tutor and recursion tags from the step-1 tag checklist of the combo-check fix (plan \"combo checks, step 1\"; this deck is rows 22-33 of the checklist's 113), accepted by the owner on 2026-11-24. No card entered or left the list and no role changed, so this is not a swap round. The combo checks now read what each tutor or recursion card may find or return and where it puts it (data/bracket-philosophy.md, comboLethal proxy schema). Tags: Fiend Artisan: tutor_mv_cap X (new), tutor_mode to_battlefield (new), tutor_cost {X}{B/G} (new), tutor_timing later (new); Eternal Witness: recursion_targets [any] (new), recursion_mode to_hand (new); Birthing Pod: tutor_mode none (new), tutor_cost {1}{G/P} (new); Reanimate: recursion_targets [creature] (new), recursion_mode to_battlefield (new); Animate Dead: recursion_targets [creature] (new), recursion_mode to_battlefield (new); Victimize: recursion_targets [creature] (new), recursion_mode to_battlefield (new), recursion_extra_cost sacrifice-creature (new); Agadeem's Awakening // Agadeem, the Undercrypt: recursion_targets [creature] (new), recursion_mv_cap X (new), recursion_mode to_battlefield (new); Emeritus of Woe: tutor_cost {1}{B} (new); The Soul Stone: recursion_targets [creature] (new), recursion_mode to_battlefield (new), recursion_timing later (new). Unchanged: 3 of the 12 checklist rows. Measured after the change (simulation re-exported with the same seed, 10,000 goldfish games; metrics recomputed): comboLethal at turn 8 22.2% -> 13.5%; best assembly at turn 8 19.1% -> 6.6%; best-of (comboLethal, lethalProxy) at turn 8 44.3% -> 45.3%; win turn best/typical/contested 7/9/10 -> 8/9/10; B2/B3 table row unchanged; simulation health score 75.9 A -> 75.6 A; metrics global_health 87 unchanged. The graveyard is still assumed, not tracked (step 3): not measured."
+    },
+    {
+      "type": "other",
+      "name": "Swap round — 2026-12-16 (approved 2026-12-16)",
+      "detail": "One card swap, approved by the owner line by line on 2026-12-16: Griselbrand in, Colossal Grave-Reaver out. Griselbrand was unbanned in Commander and made a Game Changer on 2026-12-14 (Wizards of the Coast, Commander banned and restricted announcement of that date), so the deck counts two Game Changers (Entomb, Griselbrand) in place of one; the label stays 4. Why Griselbrand: the best reanimation target in the 99. Entomb or Buried Alive puts it into the graveyard, and Reanimate (8 life, its mana value), Animate Dead (as a 6/7), Victimize or Living Death returns it. Its ability, \"Pay 7 life: Draw seven cards.\", has no tap symbol, so it works the turn Griselbrand returns and at instant speed on any player's turn, as often as life allows. Lifelink gains life equal to the damage it deals, attacking or blocking: its own attack once per turn cycle, plus any block on the three opponents' turns; 7 a hit at base power, 6 under Animate Dead. Sacrificed to Greater Good it draws cards equal to its power (seven at base power, six under Animate Dead), then discards three at once. Cards discarded down to hand size at our cleanup step come after Meren's end-step trigger, so they feed Meren's next end-step return and Living Death. Its four black pips count toward Gray Merchant's devotion (the Reaver had one). Tagged card-draw, a repeatable draw by docs/role-taxonomy.md, with payoff secondary: the draw is the reason the deck runs it. Why the Reaver: the same slot, an 8-mana flying reanimation target, so the curve and the count of 8-drops (three: Avacyn, Archon of Cruelty and the new card) do not change. Its own mill of three happens when it enters and when it attacks (once per turn cycle) and misses a creature card 27.4% of the time (35 creatures in the 99, Dryad Arbor included; 34 in a 98-card library with the Reaver out, hypergeometric); 15 of those 34 cost two or less. Its last ability puts one creature card onto the battlefield for each batch of creature cards put into our graveyard from our library, and only while the Reaver is on the battlefield, so its best lines (Buried Alive straight to the battlefield, and the Altar of Dementia chain with Golgari Thug, a Commander Spellbook near miss; Golgari Thug is not in the list) need it there first. Given up: one free reanimation per qualifying mill or graveyard tutor while the Reaver is on the battlefield. Alternative cut considered and not taken: Liliana, Dreadhorde General (kept: six mana; she draws a card whenever a creature we control dies, tokens included, so she also draws through a board wipe; she is a planeswalker, so no reanimation effect in the deck returns her to the battlefield, though Eternal Witness and Overlord of the Balemurk can return her to the hand). Archon of Cruelty kept at the owner's request. What the goldfish does not credit: Griselbrand's draw (an activated ability; the goldfish counts no activated draw outside CAST_TURN_ACTIVATION_DRAW and PERMANENT_DRAW_ENGINE, and no rule was added for it), its life payment and lifelink (the goldfish tracks no life total in this deck), Greater Good's cards off it, and any reanimation of it (the goldfish casts creatures from the hand only and does not track the graveyard). It reads Griselbrand as it read the Reaver: a creature cast from the hand that deals min(8, mana value) plus one for flying from the turn after it enters. Figures before and after (simulation re-exported with the same seed: 10,000 goldfish games and 100,000 mana-simulation games; metrics recomputed): goldfish comboLethal at turns 6 / 7 / 8 stays 3.3% / 6.8% / 11.4%; goldfish lethalProxy 1.6% / 20.0% / 55.8% -> 1.6% / 20.0% / 55.7%; Meren cast by turn 4 in 74.8% of goldfish games (commanderCast) and castable by turn 4 in 76.7% of mana-simulation games (commanderTiming, which counts the turn the mana is available), both unchanged; win turn best/typical/contested stays 7/8/9; simulation health score 75.0 A -> 74.9 B (mana reliability 77.3 -> 76.8: Griselbrand's four black pips, 63.3% by turn 8 on 27 black sources; commander independence 83.1 -> 83.2). The reliability curves read card text, so they count Griselbrand as a draw source although the goldfish credits no draw from it: card-draw reliability counts 12 -> 13 cards and reads 65.9% -> 69.0% at turn 1, 77.8% -> 80.6% at turn 4 and 87.8% -> 89.9% at turn 8; commander dependency's self-sufficiency 77.2 -> 78.2 (dependency score 16.9 -> 16.8). Global health stays 87 (normalized 91 -> 92): role coverage 90 -> 91 (card-draw 7.5 -> 8.5 of 10), cohesion 50 -> 48 (a card-draw primary role is outside the deck's cohesion roles), manabase 70, curve 96, interaction 120 and resilience 100 unchanged; no gaps before or after. Commander Spellbook, on the fleet's corpus of 2026-12-09 (not moved): the same 13 complete combos; the Reaver's near miss (5010-5256-6481, with Altar of Dementia and Golgari Thug) leaves, and 323-5544-5670 (Warren Soultrader, Forsaken Miner, Falkenrath Noble) enters the 120 listed in its place: not proposed. Falkenrath Noble's death trigger targets a player; targeting an opponent is a crime, which lets Forsaken Miner's trigger return it from the graveyard for {B} each time (Spellbook 323-5544-5670: {B} of mana needed to start, each later return paid by the Treasure that Warren Soultrader's activation makes; prerequisite: a life total of at least 2), so it is another targeting drain payoff for the Soultrader and Miner loop, which the deck already closes with Blood Artist (2842-5544-5670) and Sephiroth, Fabled SOLDIER (5544-5670-6578); Zulaport Cutthroat and Bastion of Remembrance target nothing and do not close it. Sheoldred, the Apocalypse with Griselbrand (2498-4322, draw the library): defer (2026-12-16): a one-card near miss that the deck's Spellbook file, on the corpus of 2026-12-09, leaves out because that corpus marks Griselbrand banned; due when the fleet moves to a newer Spellbook corpus. EDHREC closing diff on rates fetched again on 2026-12-16: neither Griselbrand nor the Reaver is on the commander's page; the cards at 40% or more that are not in the list are the same eleven as on 2026-11-23, each within 0.3 points: Viscera Seer (67.7%): defer: not reviewed in this one-card round; due at the deck's next review; Arcane Signet (57.6%): defer: not reviewed in this one-card round; due at the deck's next review (earlier record: DEC-348); Accursed Marauder (54.4%): defer: not reviewed in this one-card round; due at the deck's next review; Tainted Wood (53.9%): defer: not reviewed in this one-card round; due at the deck's next review; Grim Haruspex (49.1%): defer: not reviewed in this one-card round; due at the deck's next review (earlier record: DEC-947); Carrion Feeder (47.2%): defer: not reviewed in this one-card round; due at the deck's next review (earlier record: DEC-929); Protean Hulk (45.5%): defer: not reviewed in this one-card round; due at the deck's next review; Cankerbloom (45.4%): defer: not reviewed in this one-card round; due at the deck's next review; Syr Konrad, the Grim (44.3%): defer: not reviewed in this one-card round; due at the deck's next review; Fleshbag Marauder (42.5%): defer: not reviewed in this one-card round; due at the deck's next review; Golgari Rot Farm (40.4%): defer: not reviewed in this one-card round; due at the deck's next review. Round 2 since the Trigger-2 re-assessment DEC-947 (5b6cef4c); round 1 was DEC-949 (06b213a9)."
     }
   ],
   "guideContent": {
-    "strategyOverview": "Golgari reanimation engine that accumulates experience counters through sacrifice, then uses Meren's end-step trigger to return creatures from graveyard to hand or battlefield. Early turns deploy mana dorks for acceleration, plus Overlord of the Balemurk via impending to start milling immediately. Mid-game establishes sacrifice loops with Spore Frog for protection, Sakura-Tribe Elder for ramp, Bitterblossom for consistent token fodder, and Priest of Forgotten Gods for a multi-axis sac outlet that draws, drains, generates mana, and forces opponent sacrifices. Bloodghast provides self-recurring sac fodder that returns whenever a land enters under your control, Braids, Arisen Nightmare turns spare fodder into cards or opponent life loss at each end step, and Plaguecrafter loops with Meren for a repeating no-target edict. The drain package — Blood Artist, Zulaport Cutthroat, Bastion of Remembrance, and Sephiroth's permanent emblem — converts every death into opponent life loss. Bloodline Recollector turns any turn with three deaths into a repeatable draw-three for one black mana, and Meren returns it when it is sacrificed. Black Market Connections compounds the engine with Treasure ramp, card draw, and changeling bodies every turn. Colossal Grave-Reaver turns every mill into free reanimation, and Buried Alive into a tutor-plus-reanimate package. Mikaeus, the Unhallowed gives all non-Human creatures undying, doubling the value of every sacrifice. With Yawgmoth's -1/-1 counters canceling undying's +1/+1 counters, the deck achieves infinite loops — draw the deck, drain all opponents with Blood Artist or Bastion of Remembrance, or repeatedly reanimate Gray Merchant and Kokusho for lethal drain. Avacyn, Angel of Horror returns every nontoken creature that dies at the next end step, so with a free outlet each creature can die once per end step, four times per turn cycle; Kokusho alone drains 20 per cycle that way, 40 with Drivnod. Walking Ballista at X=0 with Mikaeus creates the most compact infinite death trigger loop — Entomb + Reanimate assembles it. Gravecrawler provides a parallel infinite combo line with Phyrexian Altar and any other Zombie (Warren Soultrader or Gray Merchant of Asphodel). Simulacrum Shaper fetches a basic land on every entry and draws a card when it dies, so one sacrifice plus Meren's end-step return nets a land and a card each turn cycle. Late-game cheats in Archon of Cruelty for devastating value, or casts Living Death to reanimate an entire graveyard at once. Grave Pact locks opponents out of creatures while the drain battery closes the game."
+    "strategyOverview": "Golgari reanimation engine that accumulates experience counters through sacrifice, then uses Meren's end-step trigger to return creatures from graveyard to hand or battlefield. Early turns deploy mana dorks for acceleration, plus Overlord of the Balemurk via impending to start milling immediately. Mid-game establishes sacrifice loops with Spore Frog for protection, Sakura-Tribe Elder for ramp, Bitterblossom for consistent token fodder, and Priest of Forgotten Gods for a multi-axis sac outlet that draws, drains, generates mana, and forces opponent sacrifices. Bloodghast provides self-recurring sac fodder that returns whenever a land enters under your control, Braids, Arisen Nightmare turns spare fodder into cards or opponent life loss at each end step, and Plaguecrafter loops with Meren for a repeating no-target edict. The drain package — Blood Artist, Zulaport Cutthroat, Bastion of Remembrance, and Sephiroth's permanent emblem — converts every death into opponent life loss. Bloodline Recollector turns any turn with three deaths into a repeatable draw-three for one black mana, and Meren returns it when it is sacrificed. Black Market Connections compounds the engine with Treasure ramp, card draw, and changeling bodies every turn. Griselbrand is the top reanimation target: Entomb or Buried Alive puts it into the graveyard, Reanimate, Animate Dead or Victimize returns it, and on the battlefield it pays 7 life to draw seven cards, with no tap and at instant speed, as often as life allows. Mikaeus, the Unhallowed gives all non-Human creatures undying, doubling the value of every sacrifice. With Yawgmoth's -1/-1 counters canceling undying's +1/+1 counters, the deck achieves infinite loops — draw the deck, drain all opponents with Blood Artist or Bastion of Remembrance, or repeatedly reanimate Gray Merchant and Kokusho for lethal drain. Avacyn, Angel of Horror returns every nontoken creature that dies at the next end step, so with a free outlet each creature can die once per end step, four times per turn cycle; Kokusho alone drains 20 per cycle that way, 40 with Drivnod. Walking Ballista at X=0 with Mikaeus creates the most compact infinite death trigger loop — Entomb + Reanimate assembles it. Gravecrawler provides a parallel infinite combo line with Phyrexian Altar and any other Zombie (Warren Soultrader or Gray Merchant of Asphodel). Simulacrum Shaper fetches a basic land on every entry and draws a card when it dies, so one sacrifice plus Meren's end-step return nets a land and a card each turn cycle. Late-game cheats in Archon of Cruelty for devastating value, or casts Living Death to reanimate an entire graveyard at once. Grave Pact locks opponents out of creatures while the drain battery closes the game."
   },
   "categories": [
     {
@@ -159,7 +164,6 @@
         "Gray Merchant of Asphodel",
         "Kokusho, the Evening Star",
         "Blood Artist",
-        "Colossal Grave-Reaver",
         "Grave Pact",
         "Sephiroth, Fabled SOLDIER",
         "Zulaport Cutthroat",
@@ -187,7 +191,8 @@
         "Black Market Connections",
         "Liliana, Dreadhorde General",
         "Emeritus of Woe",
-        "Braids, Arisen Nightmare"
+        "Braids, Arisen Nightmare",
+        "Griselbrand"
       ]
     },
     {
@@ -526,7 +531,7 @@
         "Buried Alive",
         "Victimize"
       ],
-      "description": "Buried Alive tutors 3 creatures to graveyard. Victimize sacrifices 1 creature to reanimate 2 of those targets. Net: pay 5 mana across 2 spells, get 2 premium creatures on battlefield plus an experience counter from the sacrifice.",
+      "description": "Buried Alive tutors 3 creatures to graveyard. Victimize sacrifices 1 creature to reanimate 2 of those targets. Net: pay 6 mana across 2 spells, get 2 premium creatures on battlefield plus an experience counter from the sacrifice.",
       "sources": [
         {
           "type": "edhrec",
@@ -718,32 +723,45 @@
       ]
     },
     {
-      "title": "Mill-to-Battlefield Engine",
+      "title": "Griselbrand Reanimation",
       "cards": [
-        "Colossal Grave-Reaver",
-        "Overlord of the Balemurk"
+        "Entomb",
+        "Reanimate",
+        "Griselbrand"
       ],
-      "description": "Overlord mills 4 on enter or attack. Any creature cards milled trigger Colossal Grave-Reaver to put one directly onto the battlefield for free. With both in play, each Overlord attack mills 4 + reanimates a creature + returns another to hand. Grave-Reaver's own mill 3 on attack adds further triggers.",
+      "description": "Entomb (an instant, {B}) puts Griselbrand into the graveyard and Reanimate ({B}) returns it for 8 life, its mana value: two mana in all. Buried Alive ({2}{B}, up to three creature cards) also puts it into the graveyard; Animate Dead ({1}{B}) returns it as a 6/7, Victimize ({2}{B} and a sacrifice) returns it tapped beside a second creature card, and Living Death returns it with every other creature card in our graveyard. On the battlefield it pays 7 life to draw seven cards. The ability has no tap symbol and no limit, so it works the turn Griselbrand returns and on any player's turn while life allows: from 40 life, Reanimate and two activations leave 18 life and fourteen cards. Lifelink gains life equal to the damage Griselbrand deals, attacking or blocking: 7 a hit at base power, 6 under Animate Dead. In a four-player game that is its own attack once per turn cycle, plus any block it makes on the three opponents' turns.",
       "sources": [
         {
+          "type": "scryfall",
+          "name": "Scryfall - Griselbrand",
+          "url": "https://scryfall.com/card/inr/115/griselbrand",
+          "detail": "Oracle text verified 2026-12-16; Entomb, Buried Alive, Reanimate, Animate Dead, Victimize and Living Death verified the same day"
+        },
+        {
           "type": "ai-inferred",
-          "name": "Claude analysis",
-          "detail": "Self-reinforcing mill-reanimate engine"
+          "name": "Card-text analysis",
+          "detail": "Swap round of 2026-12-16 (Griselbrand for Colossal Grave-Reaver, approved 2026-12-16)"
         }
       ]
     },
     {
-      "title": "Buried Alive Reanimate",
+      "title": "Griselbrand + Greater Good",
       "cards": [
-        "Buried Alive",
-        "Colossal Grave-Reaver"
+        "Griselbrand",
+        "Greater Good"
       ],
-      "description": "Buried Alive tutors 3 creature cards from library to graveyard. Grave-Reaver triggers — put one of those 3 directly onto the battlefield for free. Effective 3-mana tutor + free reanimate. Choose premium targets like Archon of Cruelty to reanimate immediately while setting up two more creatures for later.",
+      "description": "Pay 7 life to draw seven, then sacrifice Griselbrand to Greater Good, which draws cards equal to its power and then discards three at once. At base power 7 that is fourteen cards for 7 life and a creature; under Animate Dead Griselbrand is a 6/7, so Greater Good draws six, thirteen in all. Greater Good's ability has no limit, but Griselbrand is sacrificed once each time it is on the battlefield. The three discarded cards go to the graveyard at once, where creature cards among them can be targets for Meren's next end-step trigger and are returned by Living Death. Two separate cards bring Griselbrand back. Meren's end-step trigger targets one creature card in our graveyard, once at each of our end steps: it returns that card to the battlefield if the card's mana value is at most our experience counters (eight for Griselbrand), and otherwise puts it into our hand. Avacyn, Angel of Horror returns each nontoken creature of ours that dies at the beginning of the next end step. When both trigger at our end step, let Avacyn's resolve first or point Meren's at another card: with fewer than eight experience counters, if Meren's trigger puts Griselbrand into the hand first, Avacyn's finds no card to return.",
       "sources": [
         {
+          "type": "scryfall",
+          "name": "Scryfall - Greater Good",
+          "url": "https://scryfall.com/card/msc/174/greater-good",
+          "detail": "Oracle text of Greater Good, Griselbrand, Meren of Clan Nel Toth, Avacyn, Angel of Horror and Animate Dead verified 2026-12-16"
+        },
+        {
           "type": "ai-inferred",
-          "name": "Claude analysis",
-          "detail": "Tutor-to-graveyard triggers Grave-Reaver's library-to-graveyard clause"
+          "name": "Card-text analysis",
+          "detail": "Swap round of 2026-12-16 (Griselbrand for Colossal Grave-Reaver, approved 2026-12-16)"
         }
       ]
     },
@@ -1342,7 +1360,7 @@
     {
       "name": "Avacyn, Angel of Horror",
       "isGameChanger": false,
-      "reason": "Mass-recursion engine: \"Whenever Avacyn or another nontoken creature you control dies, return that card to the battlefield under your control at the beginning of the next end step.\" One trigger per death, no per-turn cap. A creature returned at an end step can be sacrificed again in that end step to an instant-speed outlet (Ashnod's Altar, Phyrexian Altar, Greater Good, Yawgmoth, Priest of Forgotten Gods) and returns at the next player's end step, so each nontoken creature can die up to four times per turn cycle. Destroy and -X/-X effects only delay her one end step; only exile, bounce or theft answer her for good. Covers the Humans Mikaeus skips (Meren, Yawgmoth, Plaguecrafter, Eternal Witness, Zulaport Cutthroat). Ruling: if she dies at the same time as other nontoken creatures, she triggers for each of them, so Toxic Deluge and Living Death become one-sided. 8 MV: cheat her in with Reanimate, Animate Dead, Victimize, Living Death, Colossal Grave-Reaver or The Soul Stone; Entomb and Buried Alive bin her.",
+      "reason": "Mass-recursion engine: \"Whenever Avacyn or another nontoken creature you control dies, return that card to the battlefield under your control at the beginning of the next end step.\" One trigger per death, no per-turn cap. A creature returned at an end step can be sacrificed again in that end step to an instant-speed outlet (Ashnod's Altar, Phyrexian Altar, Greater Good, Yawgmoth, Priest of Forgotten Gods) and returns at the next player's end step, so each nontoken creature can die up to four times per turn cycle. Destroy and -X/-X effects only delay her one end step; only exile, bounce or theft answer her for good. Covers the Humans Mikaeus skips (Meren, Yawgmoth, Plaguecrafter, Eternal Witness, Zulaport Cutthroat). Ruling: if she dies at the same time as other nontoken creatures, she triggers for each of them, so Toxic Deluge and Living Death become one-sided. 8 MV: cheat her in with Reanimate, Animate Dead, Victimize, Living Death or The Soul Stone; Entomb and Buried Alive bin her.",
       "sources": [
         {
           "type": "scryfall",
@@ -1452,14 +1470,26 @@
       ]
     },
     {
-      "name": "Colossal Grave-Reaver",
-      "isGameChanger": false,
-      "reason": "Turns every mill, dredge, and tutor-to-graveyard effect into free reanimation. Mill 3 on enter/attack feeds itself. Buried Alive + Grave-Reaver = tutor 3 creatures, immediately reanimate one for free. 7/6 flying premium reanimation target alongside Archon of Cruelty.",
+      "name": "Griselbrand",
+      "isGameChanger": true,
+      "reason": "7/7 flying, lifelink; \"Pay 7 life: Draw seven cards.\" The best reanimation target in the 99: Entomb or Buried Alive bins it, and Reanimate (8 life), Animate Dead (as a 6/7), Victimize or Living Death returns it. The ability has no tap symbol, so it works the turn Griselbrand enters and at instant speed on any player's turn, as often as life allows. Lifelink gains life equal to the damage it deals, attacking or blocking: its own attack once per turn cycle, plus any block on the three opponents' turns; 7 a hit at base power, 6 under Animate Dead. Sacrificed to Greater Good it draws cards equal to its power (seven at base power, six under Animate Dead), then discards three at once. Cards discarded down to hand size at our cleanup step come after Meren's end-step trigger, so they feed Meren's next end-step return and Living Death. Its four black pips count toward Gray Merchant's devotion. Unbanned in Commander and made a Game Changer on 2026-12-14.",
       "sources": [
         {
-          "type": "ai-inferred",
-          "name": "Claude analysis",
-          "detail": "Mill-to-battlefield reanimation engine"
+          "type": "scryfall",
+          "name": "Scryfall - Griselbrand",
+          "url": "https://scryfall.com/card/inr/115/griselbrand",
+          "detail": "Oracle text verified 2026-12-16"
+        },
+        {
+          "type": "article",
+          "name": "Wizards of the Coast - Commander banned and restricted announcement, December 14, 2026",
+          "url": "https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026",
+          "detail": "Griselbrand unbanned and made a Game Changer"
+        },
+        {
+          "type": "other",
+          "name": "Swap round — 2026-12-16 (approved 2026-12-16)",
+          "detail": "In for Colossal Grave-Reaver; the full record is in the deck's sources."
         }
       ]
     },
@@ -2204,9 +2234,10 @@
       "primary_role": "payoff"
     },
     {
-      "name": "Colossal Grave-Reaver",
+      "name": "Griselbrand",
       "type": "Creature",
-      "primary_role": "payoff"
+      "primary_role": "card-draw",
+      "secondary_role": "payoff"
     },
     {
       "name": "Bloodghast",

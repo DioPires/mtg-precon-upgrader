@@ -2,7 +2,7 @@
   "metadata": {
     "numGames": 100000,
     "numTurns": 10,
-    "generatedAt": "2026-12-09"
+    "generatedAt": "2026-12-16"
   },
   "deckComposition": {
     "totalCards": 99,
@@ -317,7 +317,7 @@
       "medianDeploymentTurn": 3
     },
     "drawEngineReliability": {
-      "count": 12,
+      "count": 13,
       "examples": [
         "Skullclamp",
         "Greater Good",
@@ -325,20 +325,20 @@
         "Simulacrum Shaper",
         "Yawgmoth, Thran Physician",
         "Teval's Judgment",
-        "Priest of Forgotten Gods",
-        "Braids, Arisen Nightmare"
+        "Griselbrand",
+        "Priest of Forgotten Gods"
       ],
       "byTurn": {
-        "1": 65.9,
-        "2": 70.4,
-        "3": 74.3,
-        "4": 77.8,
-        "5": 80.8,
-        "6": 83.5,
-        "7": 85.8,
-        "8": 87.8,
-        "9": 89.5,
-        "10": 91.0
+        "1": 69.0,
+        "2": 73.4,
+        "3": 77.3,
+        "4": 80.6,
+        "5": 83.5,
+        "6": 85.9,
+        "7": 88.1,
+        "8": 89.9,
+        "9": 91.4,
+        "10": 92.8
       },
       "medianTurn": 1,
       "label": "Card draw"
@@ -419,13 +419,13 @@
       "methodology": "Tutor/redundancy-aware Monte-Carlo assembly (DEC-363): share of 10,000 seeded goldfish games in which every combo slot is filled by the given turn. A slot is filled by a drawn member (hand or battlefield) or by a tutor in hand whose tags (combo-check step 1, owner-approved 2026-11-24) allow a member still in the library: one that puts the card into the hand (Final Parting's hand half; Beseech the Mirror by its route to the hand) or onto the battlefield (a permanent member). Each tutor and each member fills one slot (no card is listed in two slots of a line), every assignment is tried, and the tutors' cost must be payable: the tutor's use (its cast, plus a separate search cost when it is a permanent; that cost alone when it is used another way, such as cycling) and X = the member's mana value, never the member itself. Each extra cost takes its own object (never the commander or a permanent whose mana comes from sacrificing it; a land or a token is never sacrificed or bargained, but a land creature card in hand can be discarded; a Theros god is a creature to sacrifice only once its devotion, read as the check starts, is met: a cast that would add devotion that turn is not counted, which reads too little, nor a sacrifice that would remove it, which reads too much; below it, it is the bargain object as an enchantment), and every filled slot keeps one drawn member that pays nothing: a member may be sacrificed, discarded or bargained, or cast as an instant or sorcery tutor, only if another drawn member of its slot is left; a member that is a permanent tutor stays when cast and pays its cast. The commander slot is auto-filled from the command zone. Recursion cards fill no slot, and neither do tutors that put the card on top of the library or into the graveyard, abilities that cannot act the turn the card is cast, lands in hand and no-credit cards."
     },
     "coloredSourceAdequacy": {
-      "overallScore": 87.8,
+      "overallScore": 86.3,
       "byColor": {
         "B": {
           "turn3Sources": 25,
           "turn4Sources": 27,
           "turn5Sources": 27,
-          "weightedAdequacy": 88.0,
+          "weightedAdequacy": 86.3,
           "weakSpells": [
             {
               "card": "Grave Pact",
@@ -433,6 +433,13 @@
               "deadlineTurn": 4,
               "sources": 27,
               "probability": 62.4
+            },
+            {
+              "card": "Griselbrand",
+              "pips": 4,
+              "deadlineTurn": 8,
+              "sources": 27,
+              "probability": 63.3
             },
             {
               "card": "Bloodghast",
@@ -454,13 +461,6 @@
               "deadlineTurn": 6,
               "sources": 27,
               "probability": 75.0
-            },
-            {
-              "card": "Braids, Arisen Nightmare",
-              "pips": 2,
-              "deadlineTurn": 3,
-              "sources": 25,
-              "probability": 77.7
             }
           ]
         },
@@ -468,7 +468,7 @@
           "turn3Sources": 23,
           "turn4Sources": 25,
           "turn5Sources": 25,
-          "weightedAdequacy": 86.7,
+          "weightedAdequacy": 85.9,
           "weakSpells": [
             {
               "card": "Eternal Witness",
@@ -511,22 +511,22 @@
       "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents."
     },
     "commanderDependency": {
-      "score": 16.9,
+      "score": 16.8,
       "label": "low",
       "synergyShare": 32.4,
       "comboRequiresCommander": false,
-      "selfSufficiency": 77.2
+      "selfSufficiency": 78.2
     }
   },
   "deckHealthScore": {
-    "score": 75.0,
-    "grade": "A",
+    "score": 74.9,
+    "grade": "B",
     "components": {
-      "manaReliability": 77.3,
+      "manaReliability": 76.8,
       "threatDeployment": 82.2,
       "interactionDensity": 77.0,
       "comboConsistency": 50.4,
-      "commanderIndependence": 83.1
+      "commanderIndependence": 83.2
     },
     "methodology": "Weighted composite: mana 30%, threats 20%, interaction 20%, combo 15%, commander independence 15%. Combo term scaled by wincon_style confidence (DEC-365)."
   },
@@ -922,7 +922,7 @@
         "commanderCast": 97.6,
         "firstThreat": 99.1,
         "meaningfulBoard": 97.8,
-        "lethalProxy": 55.8,
+        "lethalProxy": 55.7,
         "comboLethal": 11.4
       },
       "9": {
@@ -953,7 +953,7 @@
         "pressureScore": {
           "median": 18.0,
           "p25": 13.0,
-          "p75": 22.0,
+          "p75": 23.0,
           "mean": 18.0
         },
         "combatPressure": {
@@ -966,12 +966,12 @@
           "median": 56.0,
           "p25": 43.0,
           "p75": 71.0,
-          "mean": 57.3
+          "mean": 57.2
         },
         "commanderCast": 98.3,
         "firstThreat": 99.5,
         "meaningfulBoard": 98.6,
-        "lethalProxy": 81.1,
+        "lethalProxy": 81.0,
         "comboLethal": 15.9
       },
       "10": {
@@ -1003,7 +1003,7 @@
           "median": 19.0,
           "p25": 15.0,
           "p75": 24.0,
-          "mean": 19.8
+          "mean": 19.9
         },
         "combatPressure": {
           "median": 16.0,
@@ -1013,9 +1013,9 @@
         },
         "cumulativeDamageProxy": {
           "median": 73.0,
-          "p25": 57.0,
+          "p25": 56.0,
           "p75": 90.0,
-          "mean": 73.9
+          "mean": 73.8
         },
         "commanderCast": 98.8,
         "firstThreat": 99.7,
@@ -1152,8 +1152,8 @@
           "5": 0.0,
           "6": 1.6,
           "7": 20.0,
-          "8": 55.8,
-          "9": 81.1,
+          "8": 55.7,
+          "9": 81.0,
           "10": 92.4
         },
         "medianTurn": 8
