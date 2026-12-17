@@ -2,8 +2,9 @@ name: deploy-branch
 
 # Vercel builds the `deploy` branch as production (DEC-1066). This workflow
 # fast-forwards `deploy` to a commit on `main`: automatically, only after
-# web-ci (lint, typecheck, unit and e2e) passed on that commit's push run; by
-# hand, only to a commit with the same build inputs as the newest such commit
+# web-ci (lint, typecheck, unit, e2e and the offline Game Changers and floor
+# check) passed on that commit's push run; by hand, only to a commit with
+# the same build inputs as the newest such commit
 # (both owner-approved 2026-11-30). A commit whose run fails or is cancelled
 # does not deploy automatically; the next passing run deploys everything up to
 # its own commit. GitHub can refuse the move when the commit's workflow files

@@ -6,7 +6,7 @@ The Grimoire is now `web/` (Vite + React 18 + TypeScript). The vanilla-JS app is
 
 ## Deck JSON Validation
 
-After changing any commander `deck.json`, run `uv run python scripts/validate_deck_json.py --deck {id}`. This is also called by `scripts/smoke_test.sh`.
+After changing any commander `deck.json`, run `uv run python scripts/validate_deck_json.py --deck {id}`, then `uv run python scripts/check_game_changers.py --offline` (whole fleet: Game Changers recount and each label against its floor). Both are also called by `scripts/smoke_test.sh`; `web-ci` runs the second.
 
 ## YouTube Research MCP Server
 
