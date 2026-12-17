@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Exponential Growth (Zimone, Infinite Analyst).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 4 Simic +1/+1 counters / Hydra go-big decklist.
+efficiency turns 1-10 for the Simic +1/+1 counters / Hydra go-big decklist.
 
 Commander: Zimone, Infinite Analyst ({1}{G}{U}, CMC 3); X-creature counters engine.
 """
@@ -579,7 +579,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
 
 def print_static_analysis(decklist: list[str], metadata: dict, classified: dict):
     print("=" * 65)
-    print("STATIC ANALYSIS — CALCULATED INFINITY (BRACKET 4-)")
+    print("STATIC ANALYSIS — EXPONENTIAL GROWTH")
     print("=" * 65)
 
     print(f"\n--- Deck Composition ---")
@@ -751,7 +751,7 @@ def print_results(stats: dict):
     total = NUM_GAMES
 
     print("\n" + "=" * 65)
-    print(f"MONTE CARLO SIMULATION — CALCULATED INFINITY ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
+    print(f"MONTE CARLO SIMULATION — EXPONENTIAL GROWTH ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
     print("=" * 65)
 
     print(f"\n--- Dimension 1: Mana Base Adequacy ---")

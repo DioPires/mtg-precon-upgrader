@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Verdant Tide (Eladamri, Korvecdal).
 
 Simulates 100,000 games measuring mana production and curve efficiency
-turns 1-10 for the Bracket 4 mono-green elfball decklist.
+turns 1-10 for the mono-green elfball decklist.
 
 Commander: Eladamri, Korvecdal ({1}{G}{G}, CMC 3)
 

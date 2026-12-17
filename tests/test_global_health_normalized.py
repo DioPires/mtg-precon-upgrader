@@ -61,14 +61,9 @@ class GlobalHealthNormalizedTests(unittest.TestCase):
         payload = m.compute(_deck("3"), "test-deck-norm", {}, "test")
         self.assertEqual(payload["global_health"], payload["global_health_normalized"])
 
-    def test_cohesion_bracket_penalty_excluded_from_normalized(self):
-        deck = _deck("3")
-        deck["wincon_style"] = "combo"
-        deck["decklist"][14]["wincon_style"] = "combo"  # the wincon entry
-        with_penalty = m.gameplan_cohesion(deck, {}, 3)
-        without_penalty = m.gameplan_cohesion(deck, {}, 3, apply_bracket_penalty=False)
-        self.assertEqual(with_penalty["penalty"], 15.0)
-        self.assertEqual(without_penalty["penalty"], 0.0)
+    # The cohesion penalty this file tested is removed (owner ruling R6,
+    # 2026-12-16); tests/test_brackets.py runs the metrics command line at
+    # labels 3, 4 and 5 and finds cohesion equal across them.
 
 
 if __name__ == "__main__":

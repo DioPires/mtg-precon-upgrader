@@ -802,11 +802,9 @@ def generate_for_deck(
     deck_ci = commander_color_identity(deck, mirror_index)
     avg_cmc = deck_avg_cmc(deck, mirror_index)
     decklist_names = {front_face(e["name"]) for e in deck.get("decklist", [])}
-    bracket_raw = deck.get("bracket", 4)
-    try:
-        bracket = int(str(bracket_raw).strip())
-    except (TypeError, ValueError):
-        bracket = 4
+    # The label as a number (bracket_lib.parse_label raises LabelError on
+    # anything but "3", "4" or "5"; main reads every label first).
+    bracket = bracket_lib.parse_label(deck.get("bracket"))
 
     edhrec_rates, edhrec_meta = load_edhrec_rates(deck_id)
     position_weights = build_position_weights(archetypes)
@@ -1016,6 +1014,15 @@ def main(argv: list[str]) -> int:
     else:
         parser.print_help()
         return 2
+
+    # Every label is read before anything is written: one that is not "3",
+    # "4" or "5" stops the run, naming its deck.
+    for deck_id in deck_ids:
+        try:
+            bracket_lib.parse_label(json.loads((COMMANDERS_DIR / deck_id / "deck.json").read_text()).get("bracket"))
+        except bracket_lib.LabelError as e:
+            print(f"  [{deck_id}] {e}; no pool written", file=sys.stderr)
+            return 1
 
     for deck_id in deck_ids:
         deck = json.loads((COMMANDERS_DIR / deck_id / "deck.json").read_text())

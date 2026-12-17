@@ -66,9 +66,17 @@ class CheckGameChangersCommandLineTests(unittest.TestCase):
     def _run(self, gc_file_text, ts_names=None) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
-            _copy_scripts(root, "check_game_changers.py", "bracket_lib.py", "scryfall_api.py", "scryfall_limit.py")
+            _copy_scripts(root, "check_game_changers.py", "bracket_lib.py", "scryfall_api.py", "scryfall_limit.py",
+                          "sync_spellbook_combos.py")
             (root / "data").mkdir()
             (root / "data" / "index.json").write_text(json.dumps({"commanders": []}))
+            # The floor check (step 2) reads these two files; with no deck they are read and left unused.
+            # The index holds one row, the least sync_spellbook_combos.check_matcher_index accepts.
+            (root / "data" / "spellbook").mkdir()
+            (root / "data" / "spellbook" / "matcher-index.json").write_text(json.dumps({
+                "meta": {"variantCount": 1}, "cards": {"1": {"n": "Card A", "o": ""}, "2": {"n": "Card B", "o": ""}},
+                "features": {}, "templates": {}, "variants": [{"id": "1-2", "u": [1, 2], "c": [], "r": [], "p": []}]}))
+            (root / "data" / "card-metadata.json").write_text("{}")
             _place_gc_file(root / "data", gc_file_text)
             all_names = [name for names in VALID.values() for name in names]
             ts = root / "web" / "src" / "data" / "gameChangers.ts"

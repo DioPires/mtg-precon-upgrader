@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bracketBase, bracketOrder, buildDeckStubs, colorsToGlyphs, normalizeBracket, normalizeDeck, splitTitle } from '../../data/normalize';
+import { buildDeckStubs, colorsToGlyphs, normalizeDeck, parseBracketLabel, splitTitle } from '../../data/normalize';
 import type { RawCandidate, RawDeckBundle } from '../../data/types';
 
 function makeBundle(over: Partial<RawDeckBundle> = {}): RawDeckBundle {
@@ -11,7 +11,6 @@ function makeBundle(over: Partial<RawDeckBundle> = {}): RawDeckBundle {
       commander: 'Zhulodok, Void Gorger',
       colors: ['C'],
       theme: 'Eldrazi Cascade',
-      bracket: '4',
       lastUpdatedSet: 'Tarkir: Dragonstorm',
     },
     deck: {
@@ -105,41 +104,19 @@ describe('splitTitle', () => {
   });
 });
 
-describe('normalizeBracket', () => {
-  it('passes canonical numeric forms through', () => {
-    expect(normalizeBracket('3')).toBe('3');
-    expect(normalizeBracket('3+')).toBe('3+');
-    expect(normalizeBracket('4-')).toBe('4-');
-    expect(normalizeBracket(4)).toBe('4');
-  });
-  it('converts legacy Roman input, with or without modifier', () => {
-    expect(normalizeBracket('IV')).toBe('4');
-    expect(normalizeBracket('III')).toBe('3');
-    expect(normalizeBracket('IV+')).toBe('4+');
-    expect(normalizeBracket('V')).toBe('5');
-  });
-  it('echoes unknown values', () => {
-    expect(normalizeBracket('99')).toBe('99');
-    expect(normalizeBracket(undefined)).toBe('');
+// The labels of the official Commander brackets of 2026-12-14: the strings
+// '3', '4' and '5' (scripts/bracket_lib.py LABELS). Not an e2e case: the
+// browser case (web/tests/brackets.spec.ts) serves one malformed value, "4-";
+// this one reads the parser over the whole malformed set (old sub-labels,
+// integers, Roman numerals, other numbers, padding, missing), which no
+// committed deck file holds once the validator passes.
+describe('parseBracketLabel', () => {
+  it("reads each value other than '3', '4' and '5' as '?': old sub-labels, integers, Roman numerals, other numbers, padding, missing", () => {
+    const malformed: unknown[] = ['4-', '3+', '4+', 4, 'IV', 'V', '6', '2', ' 4', '', null, undefined];
+    expect(malformed.map(parseBracketLabel)).toEqual(malformed.map(() => '?'));
   });
 });
 
-describe('bracketBase / bracketOrder', () => {
-  it('extracts numeric base regardless of modifier', () => {
-    expect(bracketBase('4-')).toBe(4);
-    expect(bracketBase('4+')).toBe(4);
-    expect(bracketBase('3+')).toBe(3);
-    expect(bracketBase('IV')).toBe(4);
-    expect(bracketBase(undefined)).toBeNaN();
-  });
-  it('orders brackets by power: 3 < 3+ < 4- < 4 < 4+', () => {
-    const sorted = ['4+', '3', '4-', '3+', '4'].sort((a, b) => bracketOrder(a) - bracketOrder(b));
-    expect(sorted).toEqual(['3', '3+', '4-', '4', '4+']);
-  });
-  it('sorts unknown values last', () => {
-    expect(bracketOrder('?')).toBe(Number.POSITIVE_INFINITY);
-  });
-});
 
 describe('colorsToGlyphs', () => {
   it('maps mtg colors to glyph chars', () => {

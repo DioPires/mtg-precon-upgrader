@@ -25,7 +25,6 @@ const entry = (id: string): RawDeckIndexEntry => ({
   commander: `${id} commander`,
   colors: ['W'],
   theme: 'Theme',
-  bracket: '4',
 });
 const INDEX = { commanders: [entry('alpha'), entry('beta'), entry('gamma')] };
 

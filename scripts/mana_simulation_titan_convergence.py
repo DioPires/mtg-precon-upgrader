@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Titan Convergence (Zhulodok, Void Gorger).
 
 Simulates 100,000 games measuring mana production turns 1-10 with the
-Bracket 4 decklist (commander in command zone).
+decklist (commander in command zone).
 """
 
 import argparse
@@ -538,7 +538,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 def print_static_analysis(decklist: list[str], metadata: dict, classified: dict) -> float:
     """Print pre-simulation static analysis. Returns avg CMC."""
     print("=" * 60)
-    print("STATIC ANALYSIS — TITAN CONVERGENCE (BRACKET 4)")
+    print("STATIC ANALYSIS — TITAN CONVERGENCE")
     print("=" * 60)
 
     # Deck composition

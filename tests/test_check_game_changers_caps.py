@@ -1,9 +1,12 @@
-"""DEC-687 — fleet recount caps in scripts/check_game_changers.py.
+"""DEC-687 — fleet recount in scripts/check_game_changers.py.
 
 No deck has its own Game Changer cap (the user, DEC-687, superseding DEC-369's
-verdant-tide <= 1). Only the bracket cap remains: brackets 1-3 and 3+ allow at
-most 3 GCs, 4-/4/4+/5 are uncapped. The recount itself still has to match, and
-it counts the commander and a partner as well as the decklist.
+verdant-tide <= 1). The recount has to match the deck's gameChangers field,
+and it counts the commander and a partner as well as the decklist. The
+bracket limits are read by the floor check (owner-approved plan "Adopt the
+official Commander brackets of 2026-12-14", step 2), whose cases, the
+Game Changer limits and a Game Changer commander included, are command-line
+cases in tests/test_brackets.py.
 """
 
 from __future__ import annotations
@@ -29,7 +32,7 @@ class FleetCapTests(unittest.TestCase):
     def _fleet(self, decks: dict[str, dict]) -> list[str]:
         """Run check_fleet over `decks` ({id: {bracket, gameChangers, cards}},
         with optional `commander` (default "Zulu", not a Game Changer) and
-        `partner` values)."""
+        `partner` values) and return its problems."""
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         commanders = root / "commanders"
@@ -48,24 +51,12 @@ class FleetCapTests(unittest.TestCase):
         with mock.patch.object(gc, "INDEX_JSON", index), mock.patch.object(gc, "COMMANDERS_DIR", commanders):
             return gc.check_fleet(GC_NAMES)
 
-    def test_verdant_tide_has_no_cap_of_its_own(self):
-        problems = self._fleet({"verdant-tide": {"bracket": "3", "gameChangers": 2, "cards": ["Alpha", "Bravo"]}})
-        self.assertEqual(problems, [])
-
-    def test_bracket_three_over_three_gcs_is_reported(self):
-        problems = self._fleet({"b3-deck": {"bracket": "3+", "gameChangers": 4, "cards": ["Alpha", "Bravo", "Charlie", "Delta"]}})
-        self.assertEqual(problems, ["b3-deck: 4 GCs exceeds bracket cap 3 (bracket 3+): ['Alpha', 'Bravo', 'Charlie', 'Delta']"])
-
-    def test_bracket_four_minus_is_uncapped(self):
-        problems = self._fleet({"b4-deck": {"bracket": "4-", "gameChangers": 4, "cards": ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]}})
-        self.assertEqual(problems, [])
-
     def test_stale_gamechangers_field_is_reported(self):
         problems = self._fleet({"stale": {"bracket": "4", "gameChangers": 1, "cards": ["Alpha", "Bravo"]}})
         self.assertEqual(problems, ["stale: gameChangers field 1 != recount 2 (['Alpha', 'Bravo'])"])
 
     # The commander and a partner are part of the 100-card deck: one on the
-    # Game Changers list counts toward the recount and the bracket cap.
+    # Game Changers list counts toward the recount.
 
     def test_game_changer_commander_counts_toward_the_recount(self):
         problems = self._fleet({"gc-cmd": {"bracket": "4", "gameChangers": 2, "commander": "Delta", "cards": ["Alpha", "Bravo", "Echo"]}})
@@ -130,10 +121,6 @@ class FleetCapTests(unittest.TestCase):
     def test_null_partner_is_fine(self):
         problems = self._fleet({"solo": {"bracket": "4", "gameChangers": 1, "partner": None, "cards": ["Alpha"]}})
         self.assertEqual(problems, [])
-
-    def test_game_changer_commander_counts_toward_the_bracket_cap(self):
-        problems = self._fleet({"b3-cmd": {"bracket": "3", "gameChangers": 4, "commander": "Delta", "cards": ["Alpha", "Bravo", "Charlie"]}})
-        self.assertEqual(problems, ["b3-cmd: 4 GCs exceeds bracket cap 3 (bracket 3): ['Alpha', 'Bravo', 'Charlie', 'Delta']"])
 
 
 if __name__ == "__main__":

@@ -9,6 +9,11 @@ from pathlib import Path
 
 validator = importlib.import_module("scripts.validate_deck_json")
 
+# The label and the land-denial rulings every deck must hold
+# (bracket_lib.parse_label, bracket_lib.land_denial_errors), for the fixtures
+# whose cases test something else.
+BRACKET_FIELDS = {"bracket": "4", "landDenialRulings": []}
+
 
 class ValidateDeckJsonTests(unittest.TestCase):
     def test_load_scryfall_name_index_includes_face_names(self):
@@ -46,6 +51,7 @@ class ValidateDeckJsonTests(unittest.TestCase):
                 json.dumps({
                     "id": "test-deck",
                     "commander": "Known Commander",
+                    **BRACKET_FIELDS,
                     "decklist": [
                         {"name": "Known Spell", "primary_role": "utility"},
                         {"name": "Known DFC Front", "primary_role": "utility"},
@@ -96,7 +102,7 @@ class ValidateDeckJsonTests(unittest.TestCase):
             }
             deck_files = []
             for deck_id, pins in decks.items():
-                deck = {"id": deck_id, "commander": "Known Commander",
+                deck = {"id": deck_id, "commander": "Known Commander", **BRACKET_FIELDS,
                         "decklist": [{"name": "Known Spell", "primary_role": "utility"}]}
                 if pins is not no_key:
                     deck["candidate_pins"] = pins
@@ -137,7 +143,7 @@ class ValidateDeckJsonTests(unittest.TestCase):
             }
             deck_files = []
             for deck_id, extra in decks.items():
-                deck = {"id": deck_id, "commander": "Known Commander",
+                deck = {"id": deck_id, "commander": "Known Commander", **BRACKET_FIELDS,
                         "decklist": [{"name": "Known Spell", "primary_role": "utility"}], **extra}
                 deck_file = Path(tmpdir) / deck_id / "deck.json"
                 deck_file.parent.mkdir()
@@ -183,7 +189,7 @@ class ValidateDeckJsonTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / "scripts").mkdir()
-            for name in ("validate_deck_json.py", "gate_tags_lib.py"):
+            for name in ("validate_deck_json.py", "gate_tags_lib.py", "bracket_lib.py"):
                 (root / "scripts" / name).write_text((scripts / name).read_text())
             decks = {
                 "priced": {"cost": None, "highlights": [{"name": "Known Spell", "price": "$1"}]},
@@ -193,7 +199,7 @@ class ValidateDeckJsonTests(unittest.TestCase):
                 deck_dir = root / "data" / "commanders" / deck_id
                 deck_dir.mkdir(parents=True)
                 (deck_dir / "deck.json").write_text(json.dumps({
-                    "id": deck_id, "commander": "Known Commander",
+                    "id": deck_id, "commander": "Known Commander", **BRACKET_FIELDS,
                     "decklist": [{"name": "Known Spell", "primary_role": "utility"}], **extra,
                 }))
             mirror = root / "mirror.json"
@@ -266,6 +272,7 @@ class ValidateDeckJsonTests(unittest.TestCase):
                 deck_file.write_text(json.dumps({
                     "id": "test-deck",
                     "commander": "Known Commander",
+                    **BRACKET_FIELDS,
                     "decklist": [{"name": name, "primary_role": "utility"} for name in pieces + ["Hangarback Walker"]],
                     "winConditions": [
                         {"title": "No minX", "kind": "combo", "cards": pieces, "pieces": pieces},

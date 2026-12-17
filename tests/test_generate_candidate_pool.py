@@ -1218,7 +1218,7 @@ class LandsMatterPlaybookTests(unittest.TestCase):
         commander = ("Legendary Creature — Elf", 3, ["W", "U", "B", "R", "G"], "Vigilance")
         cards = [self._card("Test Commander", commander)]
         cards += [self._card(n, f) for n, f in {**self.QUALIFY, **self.STAY_OUT}.items()]
-        deck = {"commander": "Test Commander", "archetypes": ["lands-matter"], "decklist": []}
+        deck = {"commander": "Test Commander", "bracket": "4", "archetypes": ["lands-matter"], "decklist": []}
         playbook = json.loads(candidate_pool.PLAYBOOK_FILE.read_text())
         with contextlib.redirect_stderr(io.StringIO()):
             out = candidate_pool.generate_for_deck(
@@ -1295,6 +1295,7 @@ class CandidatePinTests(unittest.TestCase):
         cards = self._cards()
         deck = {
             "commander": "Test Commander",
+            "bracket": "4",
             "archetypes": ["etb-flicker"],
             "decklist": [{"name": n, "quantity": 1} for n in decklist],
         }
@@ -1415,6 +1416,7 @@ class GapSeatTests(unittest.TestCase):
     def _generate(self, cards, limit, gaps=(ROLE,), rates=None, decklist=()):
         deck = {
             "commander": "Test Commander",
+            "bracket": "4",
             "archetypes": ["etb-flicker"],
             "decklist": [{"name": n, "quantity": 1} for n in decklist],
         }
@@ -1558,7 +1560,7 @@ class GapSeatTests(unittest.TestCase):
         deck_pins = ["Removal 3"]
         stderr = io.StringIO()
         deck = {
-            "commander": "Test Commander", "archetypes": ["etb-flicker"], "decklist": [],
+            "commander": "Test Commander", "bracket": "4", "archetypes": ["etb-flicker"], "decklist": [],
             "candidate_pins": [{"name": n, "reason": "Test pin."} for n in deck_pins],
         }
         with (
@@ -1577,13 +1579,13 @@ class GapSeatTests(unittest.TestCase):
     def test_step_2_skips_a_listed_card_that_scores_0(self):
         """Kills A5 (step 2 appends every listed card, with no `score > 0` check).
 
-        A Game Changer at bracket 4 gets 0 of 15 on the bracket term; cmc 11 is
+        A Game Changer in a label-3 deck gets 0 of 15 on the bracket term; cmc 11 is
         8 from the deck's 3.0, so its cmc fit is 0; an EDHREC rate of 0.0 lists it
         and adds 0. It scores 0 without the gate, so it is no seat.
         """
         cards = self._cards(below_removal=4)
         cards.append(self._off_archetype("Zero Removal", cmc=11))
-        deck = {"commander": "Test Commander", "archetypes": ["etb-flicker"], "decklist": []}
+        deck = {"commander": "Test Commander", "bracket": "3", "archetypes": ["etb-flicker"], "decklist": []}
         with (
             mock.patch.object(candidate_pool, "load_gap_roles", return_value=[self.ROLE]),
             mock.patch.object(candidate_pool, "load_edhrec_rates", return_value=({"Zero Removal": 0.0}, None)),
@@ -1673,7 +1675,7 @@ class GapSeatWriteTests(unittest.TestCase):
         deck_dir = self.tmp / "commanders" / self.DECK_ID
         deck_dir.mkdir(parents=True)
         (deck_dir / "deck.json").write_text(json.dumps({
-            "commander": "Test Commander", "archetypes": ["etb-flicker"], "decklist": [],
+            "commander": "Test Commander", "bracket": "4", "archetypes": ["etb-flicker"], "decklist": [],
         }))
         (deck_dir / "metrics.json").write_text(json.dumps({"gaps": [
             {"role": "removal-spot", "actual": 2, "target": 8, "score": 25},
@@ -2040,7 +2042,7 @@ class OwnershipPrivacyTests(unittest.TestCase):
         self._write_fixture(
             cards,
             {
-                "commander": "Test Commander", "archetypes": ["etb-flicker"],
+                "commander": "Test Commander", "bracket": "4", "archetypes": ["etb-flicker"],
                 "decklist": [
                     {"name": "Deck Removal A", "primary_role": "removal-spot"},
                     {"name": "Deck Removal B", "primary_role": "removal-spot"},
@@ -2069,7 +2071,7 @@ class OwnershipPrivacyTests(unittest.TestCase):
         Published, from the rules: Mid Removal 20 + 20 + 15 + EDHREC 5 (12.5%)
         = 60, above the median, not demoted. Removal 0 52.5 is below it: x0.65 =
         34.1. Listed Rock (no archetype, mana value 1) seats in step 2 at
-        0 + 15 + 15 + EDHREC 8 = 38. Zero Rock (a Game Changer at bracket 4,
+        0 + 15 + 15 + EDHREC 8 = 38. Zero Rock (a Game Changer in a label-3 deck,
         mana value 11, rate 0) scores 0 and is not seated.
         """
         helper = self.helper
@@ -2083,7 +2085,7 @@ class OwnershipPrivacyTests(unittest.TestCase):
         self._write_fixture(
             cards,
             {
-                "commander": "Test Commander", "archetypes": ["etb-flicker"],
+                "commander": "Test Commander", "bracket": "3", "archetypes": ["etb-flicker"],
                 "decklist": [{"name": n, "primary_role": "removal-spot"} for n in deck_cards],
             },
             gap="ramp",

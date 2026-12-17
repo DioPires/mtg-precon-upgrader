@@ -58,7 +58,7 @@ SCORE_EXTRA_COLOR = 6       # each in-CI color beyond the first (duals/triomes)
 SCORE_DEFICIT_COLOR = 8     # each produced color below its Karsten requirement
 SCORE_ALWAYS_UNTAPPED = 8
 SCORE_COND_UNTAPPED = 6     # "enters tapped unless ..." lands
-SCORE_TAPPED = -8           # unconditional enters-tapped — B4 bar penalizes hard
+SCORE_TAPPED = -8           # unconditional enters-tapped — the Bracket 4 bar penalizes hard
                             # (a tapped tri-land must not outrank an untapped dual)
 SCORE_TYPED = 4             # has a basic land type (typed-fetchable, Farseek-able)
 SCORE_FETCH = 6

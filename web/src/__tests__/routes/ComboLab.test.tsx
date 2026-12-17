@@ -82,7 +82,6 @@ const ALPHA_ENTRY: RawDeckIndexEntry = {
   commander: 'Alpha Commander',
   colors: ['C'],
   theme: 'Test',
-  bracket: '4',
 };
 
 // A fleet deck of one card. It has no curated combo, so § XII·e is the only

@@ -4,8 +4,24 @@
   "name": "Titan Convergence",
   "subtitle": "Cascading Inevitability",
   "commander": "Zhulodok, Void Gorger",
-  "bracket": "4-",
+  "bracket": "4",
   "gameChangers": 3,
+  "landDenialRulings": [
+    {
+      "cards": [
+        "Artisan of Kozilek",
+        "Kozilek, Butcher of Truth",
+        "Ulamog, the Defiler"
+      ],
+      "ruling": "none"
+    },
+    {
+      "cards": [
+        "Strip Mine"
+      ],
+      "ruling": "none"
+    }
+  ],
   "lastUpdatedSet": "Tarkir: Dragonstorm",
   "sources": [
     {
@@ -53,6 +69,11 @@
       "type": "other",
       "name": "User tag approval, combo-check step 1, 2026-11-24",
       "detail": "Tutor and recursion tags from the step-1 tag checklist of the combo-check fix (plan \"combo checks, step 1\"; this deck is rows 100-103 of the checklist's 113), accepted by the owner on 2026-11-24. No card entered or left the list and no role changed, so this is not a swap round. The combo checks now read what each tutor or recursion card may find or return and where it puts it (data/bracket-philosophy.md, comboLethal proxy schema). Tags: Desecrate Reality: recursion_targets [artifact, battle, creature, enchantment, land, planeswalker] (new), recursion_mv_odd true (new), recursion_mode to_battlefield (new), recursion_cost {4}{C}{C}{C} (new); Ugin, Eye of the Storms: tutor_targets [artifact, battle, creature, enchantment, instant, planeswalker, sorcery] (new), tutor_colors [C] (new), tutor_timing later (new); Conduit of Ruin: tutor_colors [C] (new), tutor_mode to_top (new); Portal to Phyrexia: recursion_targets [creature] (new), recursion_mode to_battlefield (new), recursion_timing later (new). Measured after the change (simulation re-exported with the same seed, 10,000 goldfish games; metrics recomputed): comboLethal at turn 8 2.3% -> 1.0%; best assembly at turn 8 11.6% -> 5.7%; best-of (comboLethal, lethalProxy) at turn 8 25.6% -> 25.9%; win turn best/typical/contested 8/9/10 unchanged; B2/B3 table row unchanged; simulation health score 76.6 A unchanged; metrics global_health 65 unchanged. The graveyard is still assumed, not tracked (step 3): not measured."
+    },
+    {
+      "type": "other",
+      "name": "Owner land-denial rulings, 2026-12-16",
+      "detail": "Land-denial ruling for the official Commander brackets of 2026-12-14 (Wizards of the Coast, \"Commander Brackets Beta Update, December 14, 2026\"), made by the owner on 2026-12-16 and stored in landDenialRulings. The definition read is the one of \"Introducing Commander Brackets Beta\" (2025-02-11): cards that regularly destroy, exile and bounce other lands, keep lands tapped, or change what mana is produced by four or more lands per player without replacing them. The annihilator cards (Artisan of Kozilek, annihilator 2; Kozilek, Butcher of Truth, annihilator 4; Ulamog, the Defiler, annihilator X): none, the deck's \"Annihilator Lockout\" win condition included. The defending player chooses the permanents to sacrifice, and the definition's examples are land-specific. Strip Mine: none. The deck has a single Strip Mine and no way to play it again from the graveyard."
     }
   ],
   "guideContent": {

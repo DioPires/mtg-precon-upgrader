@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""The official Commander Game Changers list and its five categories.
+"""The official Commander brackets of 2026-12-14: labels, limits, floor, land-denial rulings, and the Game Changers list.
+
+Owner-approved plan "Adopt the official Commander brackets of 2026-12-14",
+steps 1 and 2. Each abstraction is declared here once:
+- BRACKETS and ``parse_label``: a deck's ``bracket`` label is one of the
+  strings "3", "4" and "5" (the official numbers; the old "+" and "-"
+  sub-labels, integers and Roman numerals are refused).
+- BRACKET_LIMITS: the printed, countable limits of each bracket (Game
+  Changers, fast-mana Game Changers, two-card combos, land denial).
+- ``floor_bracket``: the lowest bracket whose limits a deck's facts meet, with
+  one reason per breached class.
+- ``landDenialRulings`` (``land_denial_errors``, ``present_rulings``): the
+  owner's stored land-denial rulings, required on every deck.
+
+The Game Changers list:
 
 ``data/game-changers.json`` holds the list as a ``categories`` object with
 exactly the keys of CATEGORIES, each a non-empty list of card names, as the
@@ -32,6 +46,7 @@ check_game_changers.py compares by name.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -118,3 +133,238 @@ def load_game_changers(path: Path) -> tuple[frozenset[str], dict[str, frozenset[
             seen[folded] = (name, key)
         out[key] = frozenset(names)
     return frozenset(name for name, _key in seen.values()), out
+
+
+# ─── labels ───────────────────────────────────────────────────────────────────
+
+# The official bracket numbers a deck may be labelled with. Brackets 1 and 2
+# are not used by any deck of this repo; a label is the owner's call, never
+# below the deck's floor.
+BRACKETS = (3, 4, 5)
+LABELS = tuple(str(b) for b in BRACKETS)
+
+
+class LabelError(ValueError):
+    """A deck's ``bracket`` is not one of the strings in LABELS."""
+
+
+def parse_label(value: object) -> int:
+    """The bracket a deck's ``bracket`` value names: 3, 4 or 5.
+
+    Accepts only the strings "3", "4" and "5". Raises LabelError naming the
+    value on anything else: a missing or null value, an integer, a sub-label
+    such as "4-" or "3+", a number outside BRACKETS, padding or a Roman numeral.
+    """
+    if value is None:
+        raise LabelError("bracket is missing or null; it must be one of the strings " + _LABELS_TEXT)
+    if not isinstance(value, str) or value not in LABELS:
+        raise LabelError(f"bracket {value!r} is not one of the strings {_LABELS_TEXT}")
+    return int(value)
+
+
+_LABELS_TEXT = ", ".join(repr(label) for label in LABELS)
+
+
+# ─── limits and floor ─────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Limits:
+    """A bracket's printed, countable limits. None means no limit."""
+
+    game_changers: int | None
+    fast_mana: int | None
+    two_card_combos: int | None
+    land_denial: bool
+
+
+# The WotC announcement "Commander Brackets Beta Update, December 14, 2026":
+# Bracket 3 allows up to 3 Game Changers, no fast-mana Game Changer, no
+# two-card combo and no mass land denial; Bracket 4 up to 6 Game Changers, of
+# which up to 3 fast mana, any two-card combo and no mass land denial; Bracket 5
+# has no limit. The one place to change when a beta check-in moves a limit.
+BRACKET_LIMITS: dict[int, Limits] = {
+    3: Limits(game_changers=3, fast_mana=0, two_card_combos=0, land_denial=False),
+    4: Limits(game_changers=6, fast_mana=3, two_card_combos=None, land_denial=False),
+    5: Limits(game_changers=None, fast_mana=None, two_card_combos=None, land_denial=True),
+}
+
+
+@dataclass(frozen=True)
+class DeckFacts:
+    """The countable facts the floor reads, each as the names behind it.
+
+    ``two_card_combos`` holds each complete two-card combo's card names;
+    ``land_denial`` each "present" ruling's card names.
+    """
+
+    game_changers: tuple[str, ...] = ()
+    fast_mana: tuple[str, ...] = ()
+    two_card_combos: tuple[tuple[str, ...], ...] = ()
+    land_denial: tuple[tuple[str, ...], ...] = ()
+
+
+def _forced(count: int, limit_of) -> int:
+    """The lowest bracket whose limit ``limit_of(Limits)`` admits ``count``."""
+    for bracket in BRACKETS:
+        limit = limit_of(BRACKET_LIMITS[bracket])
+        if limit is None or count <= limit:
+            return bracket
+    raise AssertionError("the highest bracket must have no limit")
+
+
+def floor_bracket(facts: DeckFacts) -> tuple[int, list[str]]:
+    """Return (floor, reasons): the lowest bracket in BRACKETS whose printed,
+    countable limits the facts meet, and one reason per class that breaches a
+    lower bracket's limit.
+
+    Each reason is worded as the highest limit its class exceeds, e.g. "7 Game
+    Changers exceed Bracket 4's 6 (...)". Reasons are ordered by the bracket
+    they force, highest first; ties go land denial, Game Changers, fast mana,
+    two-card combos. The floor reads printed limits only: intent (a recurred
+    extra-turn spell, a pilot's use of a card) is the owner's review.
+    """
+    classes = [
+        (
+            _forced(1 if facts.land_denial else 0,
+                    lambda limits: None if limits.land_denial else 0),
+            lambda bracket: (
+                f"{_count(len(facts.land_denial), 'land-denial ruling')} present "
+                f"exceed{'s' if len(facts.land_denial) == 1 else ''} Bracket {bracket}'s none "
+                f"({', '.join(' + '.join(cards) for cards in facts.land_denial)})"
+            ),
+        ),
+        (
+            _forced(len(facts.game_changers), lambda limits: limits.game_changers),
+            lambda bracket: _exceeds(facts.game_changers, "Game Changer", bracket,
+                                     BRACKET_LIMITS[bracket].game_changers),
+        ),
+        (
+            _forced(len(facts.fast_mana), lambda limits: limits.fast_mana),
+            lambda bracket: _exceeds(facts.fast_mana, "fast-mana Game Changer", bracket,
+                                     BRACKET_LIMITS[bracket].fast_mana),
+        ),
+        (
+            _forced(len(facts.two_card_combos), lambda limits: limits.two_card_combos),
+            lambda bracket: _exceeds([" + ".join(cards) for cards in facts.two_card_combos],
+                                     "two-card combo", bracket, BRACKET_LIMITS[bracket].two_card_combos),
+        ),
+    ]
+    floor = max(forced for forced, _reason in classes)
+    breached = [(forced, order, reason) for order, (forced, reason) in enumerate(classes) if forced > BRACKETS[0]]
+    breached.sort(key=lambda item: (-item[0], item[1]))
+    # The highest limit a class exceeds is the one of the bracket just below the one it forces.
+    return floor, [reason(BRACKETS[BRACKETS.index(forced) - 1]) for forced, _order, reason in breached]
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
+def _exceeds(names, noun: str, bracket: int, limit: int) -> str:
+    verb = "exceeds" if len(names) == 1 else "exceed"
+    return f"{_count(len(names), noun)} {verb} Bracket {bracket}'s {limit} ({', '.join(sorted(names))})"
+
+
+# ─── land-denial rulings ──────────────────────────────────────────────────────
+
+# Every deck.json holds ``landDenialRulings``: a list of {"cards": [...],
+# "ruling": "present" | "none"}, the owner's call on whether a card or a set of
+# cards in the deck is land denial in the sense of the official definition
+# (an empty list where nothing is ruled). The card sets are unordered and
+# unique within a deck; each card is named exactly as the deck lists it (the
+# commander, the partner or a decklist entry). Each ruling's date and reason go
+# into the deck's ``sources``. Land denial is never computed: a "present"
+# ruling sets the floor to 5.
+RULINGS_FIELD = "landDenialRulings"
+RULING_KEYS = frozenset({"cards", "ruling"})
+RULING_VALUES = ("present", "none")
+
+
+_ABSENT = object()
+
+
+def _named_cards(deck: dict) -> list[tuple[str, object]]:
+    """(where, value) for the commander, the partner and each decklist entry's
+    name, as written; the value is _ABSENT where the key is absent."""
+    named = [(key, deck.get(key, _ABSENT)) for key in ("commander", "partner")]
+    decklist = deck.get("decklist")
+    if isinstance(decklist, list):
+        named += [(f"decklist[{i}] name", entry.get("name", _ABSENT)) for i, entry in enumerate(decklist)
+                  if isinstance(entry, dict)]
+    return named
+
+
+def _name_errors(deck: dict) -> list[str]:
+    """A commander or decklist name that is present and not a non-empty string
+    (null included), a decklist entry with no name, and a partner that is
+    neither absent, null nor a non-empty string. An absent commander is not
+    reported here."""
+    errors = []
+    for where, value in _named_cards(deck):
+        if isinstance(value, str) and value:
+            continue
+        if value is _ABSENT:
+            if where.startswith("decklist"):
+                errors.append(f"{where} is missing, so no ruling can name it")
+        elif not (where == "partner" and value is None):
+            errors.append(f"{where} {value!r} is not a card name, so no ruling can name it")
+    return errors
+
+
+def deck_card_names(deck: dict) -> set[str]:
+    """The names a ruling may hold: the commander, the partner and each decklist entry, as written."""
+    return {name for _where, name in _named_cards(deck) if isinstance(name, str) and name}
+
+
+def land_denial_errors(deck: dict) -> list[str]:
+    """Each defect of the deck's ``landDenialRulings``, worded for a report.
+
+    Refuses a missing field, a value that is not a list, an entry that is not
+    an object with exactly the keys "cards" and "ruling", a ruling other than
+    "present" or "none", a "cards" value that is not a non-empty list of
+    strings, a card named twice in one entry, a card not in the deck and a card
+    set already ruled in an earlier entry (in any order). The names no ruling
+    can name are reported too (``_name_errors``): a commander that is present
+    and not a non-empty string (null included), a decklist entry whose name is
+    missing, null or not a non-empty string, and a partner that is present and
+    neither null nor a non-empty string. An absent commander is the recount's
+    report (check_game_changers.root_problems); a null or absent partner is
+    allowed.
+    """
+    if RULINGS_FIELD not in deck:
+        return [f"{RULINGS_FIELD} is missing; write [] when nothing is ruled"]
+    rulings = deck[RULINGS_FIELD]
+    if not isinstance(rulings, list):
+        return [f"{RULINGS_FIELD} is {type(rulings).__name__}, not a list"]
+    in_deck = deck_card_names(deck)
+    errors = _name_errors(deck)
+    seen: dict[frozenset[str], int] = {}
+    for index, entry in enumerate(rulings):
+        where = f"{RULINGS_FIELD}[{index}]"
+        if not isinstance(entry, dict) or set(entry) != RULING_KEYS:
+            keys = sorted(entry) if isinstance(entry, dict) else type(entry).__name__
+            errors.append(f"{where} must be an object with exactly the keys 'cards' and 'ruling', not {keys}")
+            continue
+        if entry["ruling"] not in RULING_VALUES:
+            errors.append(f"{where}: ruling {entry['ruling']!r} is not 'present' or 'none'")
+        cards = entry["cards"]
+        if not isinstance(cards, list) or not cards or not all(isinstance(c, str) and c for c in cards):
+            errors.append(f"{where}: cards {cards!r} is not a non-empty list of card names")
+            continue
+        twice = sorted({c for c in cards if cards.count(c) > 1})
+        if twice:
+            errors.append(f"{where}: names {twice} more than once")
+        missing = [c for c in cards if c not in in_deck]
+        if missing:
+            errors.append(f"{where}: {missing} not in the deck (commander, partner or decklist, as written)")
+        key = frozenset(cards)
+        if key in seen:
+            errors.append(f"{where}: rules the same card set as {RULINGS_FIELD}[{seen[key]}]")
+        else:
+            seen[key] = index
+    return errors
+
+
+def present_rulings(deck: dict) -> tuple[tuple[str, ...], ...]:
+    """The card sets of the deck's "present" rulings, in file order (call after land_denial_errors is empty)."""
+    return tuple(tuple(entry["cards"]) for entry in deck[RULINGS_FIELD] if entry["ruling"] == "present")

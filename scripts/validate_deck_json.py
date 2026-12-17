@@ -8,8 +8,15 @@ point at cards in the deck; `candidate_pins` must list objects with a non-empty
 and a decklist entry's roles and tutor and recursion tags must pass gate_tags_lib.entry_errors,
 the checks the simulation exporter runs; no printed cost of the commander or a
 decklist card may hold a symbol the goldfish does not price
-(gate_tags_lib.refused_cost_error); and no highlight may hold a `price` key nor the
-deck a `cost` key (hand-typed prices removed on 2026-12-01).
+(gate_tags_lib.refused_cost_error); no highlight may hold a `price` key nor the
+deck a `cost` key (hand-typed prices removed on 2026-12-01); the deck's `bracket`
+must be one of the strings "3", "4" and "5" (bracket_lib.parse_label); and its
+`landDenialRulings` must be present and well formed (bracket_lib.land_denial_errors:
+a list of {"cards", "ruling"} objects, ruling "present" or "none", each card set
+non-empty, unique and in the deck; reported there too: a commander that is
+present and not a non-empty string, null included, a decklist entry whose name
+is missing, null or not a non-empty string, and a partner that is present and
+neither null nor a non-empty string; an absent commander is not reported).
 """
 
 from __future__ import annotations
@@ -23,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bracket_lib
 import gate_tags_lib
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -264,6 +272,26 @@ def iter_removed_price_issues(
             yield ValidationIssue("removed_price_field", reference, detail)
 
 
+def iter_bracket_issues(
+    deck: Mapping[str, object],
+    deck_file: Path,
+) -> Iterator[ValidationIssue]:
+    """Yield an issue for a `bracket` that bracket_lib.parse_label refuses (missing, null, an integer,
+    an old sub-label such as "4-", or a number outside 3-5) and one per error bracket_lib.land_denial_errors
+    finds in `landDenialRulings` (owner-approved plan "Adopt the official Commander brackets of
+    2026-12-14", step 2). scripts/check_game_changers.py runs the same two checks."""
+    deck_id = str(deck.get("id") or deck_file.parent.name)
+    try:
+        bracket_lib.parse_label(deck.get("bracket"))
+    except bracket_lib.LabelError as error:
+        reference = CardReference(deck_id, deck_file, "bracket", repr(deck.get("bracket")), False)
+        yield ValidationIssue("invalid_bracket", reference, f"Deck {deck_id}: {error}")
+    for error in bracket_lib.land_denial_errors(dict(deck)):
+        reference = CardReference(deck_id, deck_file, bracket_lib.RULINGS_FIELD,
+                                  repr(deck.get(bracket_lib.RULINGS_FIELD)), False)
+        yield ValidationIssue("invalid_land_denial_ruling", reference, f"Deck {deck_id}: {error}")
+
+
 def iter_combo_line_issues(
     deck: Mapping[str, object],
     deck_file: Path,
@@ -393,6 +421,7 @@ def validate_deck_json(
 
         issues.extend(iter_candidate_pin_issues(deck, deck_file))
         issues.extend(iter_removed_price_issues(deck, deck_file))
+        issues.extend(iter_bracket_issues(deck, deck_file))
         issues.extend(iter_combo_line_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_tag_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_commander_cost_issues(deck, deck_file, scryfall_index))
@@ -417,8 +446,9 @@ def main(argv: list[str]) -> int:
             "Fail if deck.json card references are absent from the local Scryfall "
             "mirror or point outside the decklist, if candidate_pins, a "
             "win condition's combo-line fields or a decklist entry's "
-            "tutor/recursion tags are malformed, or if a highlight has a price "
-            "or the deck a cost (removed on 2026-12-01)."
+            "tutor/recursion tags are malformed, if a highlight has a price "
+            "or the deck a cost (removed on 2026-12-01), or if the bracket label "
+            "or the land-denial rulings are malformed."
         )
     )
     parser.add_argument(

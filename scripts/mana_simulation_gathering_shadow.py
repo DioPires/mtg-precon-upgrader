@@ -3,7 +3,7 @@
 
 Simulates 100,000 games measuring mana production, color balance, and curve
 efficiency turns 1-10 for the Grixis amass + Ring-temptation decklist
-(DEC-533 remake, bracket 4-).
+(DEC-533 remake).
 
 Commander: Sauron, the Dark Lord ({3}{U}{B}{R}, CMC 6)
 """
@@ -618,7 +618,7 @@ def print_static_analysis(decklist: list[str], metadata: dict,
                           classified: dict) -> tuple[float, int, int, int]:
     """Print pre-simulation static analysis. Returns (avg_cmc, pip_U, pip_B, pip_R)."""
     print("=" * 65)
-    print("STATIC ANALYSIS — DARK DOMINION (BRACKET 4)")
+    print("STATIC ANALYSIS — GATHERING SHADOW")
     print("=" * 65)
 
     print(f"\n--- Deck Composition ---")
@@ -843,7 +843,7 @@ def print_results(stats: dict, classified: dict,
     total = NUM_GAMES
 
     print("\n" + "=" * 65)
-    print(f"MONTE CARLO SIMULATION — DARK DOMINION ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
+    print(f"MONTE CARLO SIMULATION — GATHERING SHADOW ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
     print("=" * 65)
 
     # --- Dimension 1: Mana Base ---

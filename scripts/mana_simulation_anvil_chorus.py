@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Anvil Chorus (Fíli the Pathfinder).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 4- mono-white Dwarf ETB/token decklist.
+efficiency turns 1-10 for the mono-white Dwarf ETB/token decklist.
 
 Commander: Fíli the Pathfinder ({3}{W}, CMC 4)
 

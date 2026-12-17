@@ -1,6 +1,6 @@
 # MTG Precon Upgrader
 
-The Grimoire: a web app with recommended Magic: The Gathering Commander deck builds up to Bracket 4, with card recommendations, synergies, combos and shopping lists. Built with Commander Brackets format compliance in mind.
+The Grimoire: a web app with recommended Magic: The Gathering Commander deck builds at Brackets 3 to 5, with card recommendations, synergies, combos and shopping lists. Built with the official Commander brackets in mind.
 
 ## Features
 
@@ -45,14 +45,13 @@ mtg-precon-upgrader/
 
 ## Commander Brackets
 
-This project follows the [Commander Brackets](https://mtgcommander.net/index.php/2024-announcements/) system introduced by the Commander Rules Committee:
+This project follows the official Commander brackets ([Commander Brackets Beta Update, December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)). Each deck is labelled 3, 4 or 5. The label is the owner's call, never below the deck's floor: the lowest bracket whose printed limits the deck meets (`scripts/bracket_lib.py`):
 
-- **Bracket 1 (Exhibition)** - Casual, lower power
-- **Bracket 2 (Core)** - Typical precon level
-- **Bracket 3 (Upgraded)** - Enhanced precons
-- **Bracket 4 (Optimized)** - Highly tuned decks
+- **Bracket 3** - up to 3 Game Changers, none of them fast mana; no two-card combo; no mass land denial
+- **Bracket 4** - up to 6 Game Changers, up to 3 of them fast mana; two-card combos allowed; no mass land denial
+- **Bracket 5** - no limit
 
-The project's bar is Bracket 3+/4- (in-between labels; see [`data/bracket-philosophy.md`](data/bracket-philosophy.md)); a few decks are still labelled 3.
+`scripts/check_game_changers.py` reports each deck's floor. The project's bar is Bracket 4 (see [`data/bracket-philosophy.md`](data/bracket-philosophy.md)); two decks are labelled 3.
 
 ## Technical Details
 

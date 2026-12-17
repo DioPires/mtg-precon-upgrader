@@ -5,8 +5,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GV1ManaPips } from '../atoms/GV1ManaPips';
-import { bracketBase, bracketOrder } from '../../data/normalize';
-import type { DeckFull } from '../../data/types';
+import type { BracketDisplay, DeckFull } from '../../data/types';
 
 type SortKey = 'idx' | 'health' | 'cmc' | 'wincons' | 'combos';
 type FilterKey = 'all' | 'mono' | 'multi' | 'bracket4';
@@ -22,6 +21,9 @@ const SORT_OPTIONS: Array<[SortKey, string]> = [
   ['combos', 'combos'],
 ];
 
+// The stats strip lists the labels in this order; '?' (a stored value that is no label) last.
+const BRACKET_STRIP_ORDER: readonly BracketDisplay[] = ['3', '4', '5', '?'];
+
 const FILTER_OPTIONS: Array<[FilterKey, string]> = [
   ['all', 'all'],
   ['mono', 'mono'],
@@ -32,8 +34,8 @@ const FILTER_OPTIONS: Array<[FilterKey, string]> = [
 function applyFilter(decks: DeckFull[], filter: FilterKey): DeckFull[] {
   if (filter === 'mono') return decks.filter((d) => Array.from(d.colors).length <= 1);
   if (filter === 'multi') return decks.filter((d) => Array.from(d.colors).length >= 2);
-  // Bracket-4 family: 4-, 4, 4+ (a 3+ deck is effective bracket 3, per DEC-374).
-  if (filter === 'bracket4') return decks.filter((d) => bracketBase(d.bracket) === 4);
+  // Exactly the decks labelled 4 (owner ruling R7, 2026-12-16).
+  if (filter === 'bracket4') return decks.filter((d) => d.bracket === '4');
   return decks;
 }
 
@@ -65,9 +67,8 @@ export function Codex({ decks }: CodexProps) {
     const totalWincons = decks.reduce((s, d) => s + (d.wincons?.length ?? 0), 0);
     const totalCombos = decks.reduce((s, d) => s + (d.combos?.length ?? 0), 0);
     const totalCards = decks.reduce((s, d) => s + (d.composition?.totalCards ?? 0), 0);
-    const bracketCounts = decks.reduce<Record<string, number>>((acc, d) => {
-      const b = d.bracket || '?';
-      acc[b] = (acc[b] ?? 0) + 1;
+    const bracketCounts = decks.reduce<Partial<Record<BracketDisplay, number>>>((acc, d) => {
+      acc[d.bracket] = (acc[d.bracket] ?? 0) + 1;
       return acc;
     }, {});
     return {
@@ -121,14 +122,12 @@ export function Codex({ decks }: CodexProps) {
         <div className="gv1-codex-stat">
           <div className="gv1-mono-xs gv1-dim">BRACKETS</div>
           <div className="gv1-codex-stat-brackets">
-            {Object.entries(stats.bracketCounts)
-              .sort((a, b) => bracketOrder(a[0]) - bracketOrder(b[0]) || a[0].localeCompare(b[0]))
-              .map(([b, n]) => (
-                <div key={b} className="gv1-codex-bracket-row">
-                  <span className="gv1-mono-xs gv1-rune">{b}</span>
-                  <span className="gv1-serif-md">{n}</span>
-                </div>
-              ))}
+            {BRACKET_STRIP_ORDER.filter((b) => stats.bracketCounts[b]).map((b) => (
+              <div key={b} className="gv1-codex-bracket-row">
+                <span className="gv1-mono-xs gv1-rune">{b}</span>
+                <span className="gv1-serif-md">{stats.bracketCounts[b]}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>

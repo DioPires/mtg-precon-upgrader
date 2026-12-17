@@ -60,7 +60,7 @@ The goldfish's combo checks read a `tutor` or `recursion` role as a card that ca
 
 **Graveyard-deck exception.** In a deck that uses the graveyard as a second hand (reanimator, dredge-style value), a looter genuinely adds resources — the cards it discards stay playable. Tag it `engine` in that deck context. This follows the "roles are deck-contextual" rule above, and an `engine` tag feeds the `gy_second_hand` resilience component in [`deck-metrics.md`](deck-metrics.md), which counts exactly the `recursion`/`engine`-tagged cards.
 
-This is a definition change only (DEC-474 review, lesson L2). The role-coverage targets for `card-draw` (8 at B3, 10 at B4, 12 at B5) are unchanged.
+This is a definition change only (DEC-474 review, lesson L2). The role-coverage targets for `card-draw` (8 at target row 3, 10 at target row 4; labels 4 and 5 read row 4) are unchanged.
 
 ## Mapping from existing inconsistent vocab
 
@@ -122,7 +122,7 @@ Both fields use the same 15-role vocabulary. `secondary` is optional, as `second
 | `alt` | Alt wincons (Approach, Coalition Victory, Maze's End) |
 | `mixed` | **Deck-level only.** Multiple kinds, no dominant plan (no single `winConditions[].kind` ≥ 60% of the lines). Inherits the same resilience-target row as `null`; the win-turn triple falls through to `max(comboLethal, lethalProxy)`. Use sparingly — most decks have a recognizable top-line plan. Exception by owner decision (2026-11-30): chain-ignition is `mixed` although six of its seven entries are combo lines, because its ping engine is a single entry. |
 
-The metrics computer applies a small penalty to **`combo` wincons in B3 decks** and to **multiple `combo` wincons in B4 decks** (cohesion guardrail — see [`deck-metrics.md`](deck-metrics.md)).
+The metrics computer applies no bracket penalty to `combo` wincons: the cohesion guardrail that docked them in decks labelled 3 and 4 was removed on 2026-12-16 (owner ruling R6; see [`deck-metrics.md`](deck-metrics.md)). A two-card combo at Bracket 3 is refused by the floor check (`scripts/check_game_changers.py`).
 
 ## `is_mdfc_land`
 

@@ -19,6 +19,9 @@ exporter = importlib.import_module("scripts.export_simulation_results")
 # fixtures give their cards this one unless a case needs another: the goldfish
 # reads utility as none of interaction, tutor or recursion.
 FIXTURE_ROLE = {"primary_role": "utility"}
+# The deck fields the validator requires beside the ones a check below reads: a
+# label and the land-denial rulings (bracket_lib.parse_label, land_denial_errors).
+FIXTURE_BRACKET = {"bracket": "4", "landDenialRulings": []}
 # The fleet's card data, for fixtures that use real cards' text.
 FLEET_METADATA = json.loads((Path(__file__).resolve().parent.parent / "data" / "card-metadata.json").read_text())
 # The commander deploy engine (DEC-405) as armory-protocol shipped it, the
@@ -13942,7 +13945,7 @@ class ComboLineMinXTests(unittest.TestCase):
                           "pieces": ["Walking Ballista", "Heliod, Sun-Crowned"]}
                 wincon.update(changes)
                 deck = {"id": "test-deck", "commander": self.COMMANDER, "winConditions": [wincon],
-                        "decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist]}
+                        "decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], **FIXTURE_BRACKET}
                 with tempfile.TemporaryDirectory() as tmpdir:
                     deck_file = Path(tmpdir) / "deck.json"
                     deck_file.write_text(json.dumps(deck))
@@ -14586,7 +14589,7 @@ class ComboLineCheckTests(unittest.TestCase):
                                             {name: meta["mana_cost"] for name, meta in metadata.items()},
                                             {name: meta["type_line"].split(" // ")[0] for name, meta in metadata.items()})
         deck = {"id": "test-deck", "commander": self.COMMANDER, "partner": self.PARTNER,
-                "decklist": [{"name": name, **FIXTURE_ROLE} for name in cards]}
+                "decklist": [{"name": name, **FIXTURE_ROLE} for name in cards], **FIXTURE_BRACKET}
         if win_conditions is not self.OMITTED:
             deck["winConditions"] = win_conditions
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -15707,7 +15710,7 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
         validator = importlib.import_module("scripts.validate_deck_json")
         names = ["Blood Artist", "Isochron Scepter", entry["name"]]
         deck = {"id": "test-deck", "commander": self.COMMANDER, "winConditions": list(win_conditions),
-                "decklist": [{"name": name, **FIXTURE_ROLE} for name in names[:2]] + [entry]}
+                "decklist": [{"name": name, **FIXTURE_ROLE} for name in names[:2]] + [entry], **FIXTURE_BRACKET}
         with tempfile.TemporaryDirectory() as tmpdir:
             mirror_file = Path(tmpdir) / "scryfall-oracle.json"
             mirror_file.write_text(json.dumps(self.mirror_cards()))
@@ -15810,7 +15813,8 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
         # A commander's printed cost is read too: {2}{S}{B} holds a snow symbol.
         validator = importlib.import_module("scripts.validate_deck_json")
         commander = "Probe Snow Commander"
-        deck = {"id": "test-deck", "commander": commander, "decklist": [{"name": "Blood Artist", **FIXTURE_ROLE}]}
+        deck = {"id": "test-deck", "commander": commander, "decklist": [{"name": "Blood Artist", **FIXTURE_ROLE}],
+                **FIXTURE_BRACKET}
         with tempfile.TemporaryDirectory() as tmpdir:
             mirror_file = Path(tmpdir) / "scryfall-oracle.json"
             mirror_file.write_text(json.dumps(self.mirror_cards()))

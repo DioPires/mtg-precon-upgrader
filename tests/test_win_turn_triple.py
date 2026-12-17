@@ -56,7 +56,7 @@ class WinTurnTripleTests(unittest.TestCase):
             9: (90, 98), 10: (92, 99),
         }))
         deck = {"wincon_style": "combo", "decklist": [{"wincon_style": "combo"}]}
-        triple = m.win_turn_triple(deck, "d", bracket=4)
+        triple = m.win_turn_triple(deck, "d", row=4)
         self.assertEqual(triple["source"], "comboLethal")
         self.assertEqual(triple["best"], 3)
         self.assertEqual(triple["typical"], 4)
@@ -69,7 +69,7 @@ class WinTurnTripleTests(unittest.TestCase):
              (9, 85), (10, 92)]
         }))
         deck = {"wincon_style": "combat", "decklist": [{"wincon_style": "combat"}]}
-        triple = m.win_turn_triple(deck, "d", bracket=3)
+        triple = m.win_turn_triple(deck, "d", row=3)
         self.assertEqual(triple["source"], "lethalProxy")
         self.assertEqual(triple["best"], 5)
         self.assertEqual(triple["typical"], 7)
@@ -81,7 +81,7 @@ class WinTurnTripleTests(unittest.TestCase):
             6: (45, 30), 7: (48, 40), 8: (49, 55), 9: (49, 70), 10: (50, 85),
         }))
         deck = {"wincon_style": "value-incremental", "decklist": []}
-        triple = m.win_turn_triple(deck, "d", bracket=4)
+        triple = m.win_turn_triple(deck, "d", row=4)
         self.assertEqual(triple["source"], "max")
         # CL hits 15% at T3, LP hits 50% at T8 → max curve uses both
         self.assertEqual(triple["best"], 3)
@@ -107,7 +107,7 @@ class WinTurnTripleTests(unittest.TestCase):
                 {"wincon_style": "combat"},
             ],
         }
-        triple = m.win_turn_triple(deck, "d", bracket=4)
+        triple = m.win_turn_triple(deck, "d", row=4)
         self.assertEqual(triple["source"], "max")
         self.assertEqual(triple["best"], 6)
         self.assertEqual(triple["typical"], 8)
@@ -116,12 +116,12 @@ class WinTurnTripleTests(unittest.TestCase):
 
     def test_missing_simulation_returns_None(self):
         deck = {"wincon_style": "combat", "decklist": []}
-        self.assertIsNone(m.win_turn_triple(deck, "no-such-deck", bracket=4))
+        self.assertIsNone(m.win_turn_triple(deck, "no-such-deck", row=4))
 
     def test_flat_zero_curve_suppresses(self):
         _write_sim(self._tmp, "d", _curve({t: (0, 0) for t in range(1, 11)}))
         deck = {"wincon_style": "combat", "decklist": []}
-        self.assertIsNone(m.win_turn_triple(deck, "d", bracket=4))
+        self.assertIsNone(m.win_turn_triple(deck, "d", row=4))
 
     def test_typical_unreached_renders_None_and_suppresses_contested(self):
         _write_sim(self._tmp, "d", _curve({
@@ -131,13 +131,15 @@ class WinTurnTripleTests(unittest.TestCase):
              (8, 32), (9, 40), (10, 45)]
         }))
         deck = {"wincon_style": "combat", "decklist": []}
-        triple = m.win_turn_triple(deck, "d", bracket=4)
+        triple = m.win_turn_triple(deck, "d", row=4)
         self.assertIsNotNone(triple)
         self.assertEqual(triple["best"], 6)
         self.assertIsNone(triple["typical"])
         self.assertIsNone(triple["contested"])
 
     # ---- bracket drag -------------------------------------------------------
+    # A label-5 deck reads row 4's drag; the metrics command-line test in
+    # tests/test_brackets.py runs that case from a deck file.
 
     def test_bracket_drag_applied_to_contested(self):
         _write_sim(self._tmp, "d", _curve({
@@ -146,11 +148,11 @@ class WinTurnTripleTests(unittest.TestCase):
              (8, 75), (9, 85), (10, 92)]
         }))
         deck = {"wincon_style": "combat", "decklist": []}
-        for bracket, expected_contested in [(3, 7), (4, 8), (5, 9)]:
-            triple = m.win_turn_triple(deck, "d", bracket=bracket)
+        for row, expected_contested in [(3, 7), (4, 8)]:
+            triple = m.win_turn_triple(deck, "d", row=row)
             self.assertEqual(triple["typical"], 7)
             self.assertEqual(triple["contested"], expected_contested)
-            self.assertEqual(triple["bracket_drag"], {3: 0, 4: 1, 5: 2}[bracket])
+            self.assertEqual(triple["bracket_drag"], {3: 0, 4: 1}[row])
 
     # ---- DEC-309 threshold parity -------------------------------------------
 

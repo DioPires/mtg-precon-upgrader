@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Witherbloom Balance (Witherbloom, the Balancer).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 3 Golgari decklist.
+efficiency turns 1-10 for the Golgari decklist.
 
 Commander: Witherbloom, the Balancer ({6}{B}{G}, CMC 8); affinity for creatures self-discount
 """
@@ -109,7 +109,7 @@ BASIC_FORESTS = {"Forest"}
 
 
 def build_decklist(deck_data: dict) -> list[str]:
-    """Build the 99-card decklist for Eternal Harvest."""
+    """Build the 99-card decklist for Witherbloom Balance."""
     cards = []
     for card in deck_data["decklist"]:
         qty = card.get("quantity", 1)
@@ -589,7 +589,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
 def print_static_analysis(decklist: list[str], metadata: dict, classified: dict):
     """Print pre-simulation static analysis."""
     print("=" * 65)
-    print("STATIC ANALYSIS — ETERNAL HARVEST (BRACKET 3)")
+    print("STATIC ANALYSIS — WITHERBLOOM BALANCE")
     print("=" * 65)
 
     print(f"\n--- Deck Composition ---")
@@ -779,7 +779,7 @@ def print_results(stats: dict, classified: dict, avg_cmc: float, pip_B: int, pip
     total = NUM_GAMES
 
     print("\n" + "=" * 65)
-    print(f"MONTE CARLO SIMULATION — ETERNAL HARVEST ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
+    print(f"MONTE CARLO SIMULATION — WITHERBLOOM BALANCE ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
     print("=" * 65)
 
     print(f"\n--- Dimension 1: Mana Base Adequacy ---")

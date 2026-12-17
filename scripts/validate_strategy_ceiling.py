@@ -6,8 +6,8 @@ and its *payoff* (combo or combat lethality from the goldfish simulation).
 
 Two warnings:
 
-- **shell-exceeds-payoff**: deck pays B4 shell tax (`shell >= 80`) but the
-  wincon is sub-B4 (`payoff < 15`). The shell is over-invested relative to
+- **shell-exceeds-payoff**: deck pays for a strong shell (`shell >= 80`) but
+  the wincon is weak (`payoff < 15`). The shell is over-invested relative to
   what it's protecting. ScryCheck-style downgrade signal.
 - **payoff-exceeds-shell**: deck has a fast combo line (`comboLethal@T6 >=
   50%`) but a weak shell (`shell < 60`). The combo exists but won't survive a
@@ -20,10 +20,12 @@ Turn reads (DEC-939): payoff is `comboLethal@T7` / `lethalProxy@T8`, fast
 payoff is `comboLethal@T6`. These moved one turn later from the original
 DEC-309 reads (CL@T6 / LP@T7, fast CL@T5) when DEC-937 fixed the goldfish's
 mana double-spend and every fast deck's lethal curve slid one turn; the
-re-fitted bracket bands read True B4 at T7 and the fleet body at T8. The
+re-fitted turn bands read True B4 at T7 and the fleet body at T8. The
 percentage thresholds themselves are unchanged.
 
-Thresholds were calibrated against the 15 production decks; see
+Thresholds were calibrated against the 15 production decks of 2026-05-29, on
+the old bracket scale ("B4" above is old Bracket 4, now part of Bracket 5;
+not re-fitted to the brackets of 2026-12-14); see
 `data/bracket-philosophy.md` "B4 Reality Check" for the table and rationale.
 """
 
@@ -114,7 +116,7 @@ def evaluate(snap: DeckSnapshot) -> list[str]:
         warnings.append(
             f"shell-exceeds-payoff: shell={snap.shell} (manaH={snap.manabase_health}, "
             f"intD={snap.interaction_density}), payoff={payoff:.1f}% [{payoff_src}]. "
-            "Bracket 4 shell, sub-B4 payoff. Either reduce shell investment or upgrade wincon."
+            "Strong shell, weak payoff. Either reduce shell investment or upgrade wincon."
         )
     if snap.combo_lethal_t6 >= FAST_PAYOFF and snap.shell < WEAK_SHELL:
         warnings.append(

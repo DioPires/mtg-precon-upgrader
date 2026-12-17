@@ -191,7 +191,7 @@ describe('Decklist Game Changer marks, from deck data', () => {
   function bundle(commander: string, withVault: boolean): RawDeckBundle {
     return {
       id: 'gc-check',
-      index: { id: 'gc-check', name: 'GC Check', commander, colors: ['B'], theme: 'Test', bracket: '4' },
+      index: { id: 'gc-check', name: 'GC Check', commander, colors: ['B'], theme: 'Test' },
       deck: {
         id: 'gc-check',
         type: 'commander',

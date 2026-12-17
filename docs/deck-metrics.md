@@ -12,16 +12,15 @@ The original five (`manabase_health`, `role_coverage_health`, `curve_health`, `i
 
 ## Bracket mapping
 
-Decks may declare `bracket: "3+"` or `bracket: "4+"`. The `+` suffix is a display flourish ("slightly above") — target-table lookups collapse it to the base bracket. The canonical mapping is:
+A deck's `bracket` is one of the strings `"3"`, `"4"` and `"5"`, its label on the official Commander brackets of 2026-12-14 (`scripts/bracket_lib.py` `parse_label`). Any other value (the old `"3+"` and `"4-"` sub-labels, an integer, a missing field) stops the run before any file is written. Each label reads one target row (`TARGET_ROW` in `compute_deck_metrics.py`):
 
-| Declared | Effective bracket for target lookups |
+| Label | Target row |
 |---|---|
-| `"3"`, `"3+"` | 3 |
-| `"4"`, `"4+"` | 4 |
-| `"5"`, `"5+"` | 5 |
-| `"1"`, `"2"` (not modeled) | clamped to 3 |
+| `"3"` | 3 |
+| `"4"` | 4 |
+| `"5"` | 4 |
 
-Every `metrics.json` carries the resolved `bracket_effective` alongside the declared `bracket` so the math is reproducible.
+There is no row 5: no deck reads it and no fleet deck is cEDH. Every `metrics.json` carries the row as `bracket_effective` alongside the label as `bracket`, so the math is reproducible. The tables below write the rows as R3 and R4.
 
 
 ### 1. `manabase_health` (0–100)
@@ -60,18 +59,18 @@ These thresholds are a fixed published table, not computed from the simulators' 
 
 Inputs: `decklist[].primary_role` + `decklist[].secondary_role` + `commanderRoles`, `bracket`, `commander_color_identity`.
 
-Per-role target counts by bracket:
+Per-role target counts by target row:
 
-| Role | B3 | B4 | B5 |
-|---|---|---|---|
-| `ramp` | 10 | 10 | 12 |
-| `card-draw` | 8 | 10 | 12 |
-| `removal-spot` | 6 | 8 | 8 |
-| `removal-board` | 2 | 3 | 3 |
-| `protection` | 2 | 4 | 5 |
-| `tutor` | 2 | 4 | 6 |
-| `wincon` | 2 | 3 | 3 |
-| `counterspell` * | 4 | 6 | 8 |
+| Role | R3 | R4 |
+|---|---|---|
+| `ramp` | 10 | 10 |
+| `card-draw` | 8 | 10 |
+| `removal-spot` | 6 | 8 |
+| `removal-board` | 2 | 3 |
+| `protection` | 2 | 4 |
+| `tutor` | 2 | 4 |
+| `wincon` | 2 | 3 |
+| `counterspell` * | 4 | 6 |
 
 \* `counterspell` only contributes when blue ∈ `commander_color_identity`. For non-blue decks, the counterspell row is skipped (not zero — its weight is redistributed across the remaining rows).
 
@@ -102,7 +101,7 @@ Rationale: a tuned combo deck closes off one assembled line; a value-incremental
 
 Inputs: non-land cards' `cmc`. **Lands are excluded** (commander deck curves are conventionally drawn for spells only). MDFCs contribute their spell credit (`1 − land credit`: 0.26 untapped-capable / 0.62 tapped-only, per the DEC-470 weights in `manabase_health`) at their spell-side CMC. The manabase `avg_cmc` input uses the same spell-credit weighting.
 
-Compute target curve based on archetype + bracket:
+Compute the target curve from the archetype alone (`archetype_curve_target`; no bracket input):
 
 | Archetype family | Target avg CMC |
 |---|---|
@@ -131,7 +130,7 @@ weighted = removal_spot × 1.0
          + counterspell × 1.5
          + protection × 1.0
          + (commander_interaction_bonus if commander has removal/counter/protection role)
-target_by_bracket = {B3: 10, B4: 14, B5: 18}
+target_by_row = {R3: 10, R4: 14}
 interaction_density = min(weighted / target, 1.2) × 100  # same 1.2 cap as role_coverage
 ```
 
@@ -152,14 +151,12 @@ Archetype-conditional extension — the cohesion set is widened when the archety
 | `tokens-go-wide`, `+1+1-counters` | `utility` (anthems / counter doublers tagged as utility still count) |
 | `lands-matter`, `landfall` | `ramp` (extra lands and land-fetchers ARE the gameplan) |
 
-Wincon penalty:
-- `combo` wincon in **B3** deck: −15
-- ≥2 `combo` wincons in **B4** deck: −10
+No bracket penalty: the two combo-wincon penalties (−15 for a `combo` wincon in a deck labelled 3, −10 for two or more in a deck labelled 4) were removed on 2026-12-16 (owner ruling R6), since the brackets of 2026-12-14 allow two-card combos from Bracket 4 and the floor check (`scripts/check_game_changers.py`) refuses one at Bracket 3. Cohesion reads no label.
 - No `wincon` at all: clamp result to ≤50 (a deck with no closer is incoherent regardless)
 
 ### 6. `resilience_health` (0–100) — DEC-308
 
-Inputs: `decklist[].primary_role` / `secondary_role` for `recursion` and `protection`; deck-root `wincon_style`; `winConditions[]` line count; cards tagged `recursion` or `engine` (for the rebuild-from-yard component); resolved `bracket_effective`.
+Inputs: `decklist[].primary_role` / `secondary_role` for `recursion` and `protection`; deck-root `wincon_style`; `winConditions[]` line count; cards tagged `recursion` or `engine` (for the rebuild-from-yard component); the target row `bracket_effective`.
 
 Why: a single board wipe should not be a guaranteed loss. CRISPI and similar power-scoring frameworks treat recovery capacity as a first-class signal, and the original five metrics don't measure it at all. This metric does.
 
@@ -167,26 +164,26 @@ Components:
 
 | Component | Weight | Formula |
 |---|---|---|
-| `recursion` | 30 | `min(recursion_count / recursion_target(wincon_style, bracket), 1.2) × 30`. `recursion_count` = primary + 0.5 × secondary on the `recursion` role, plus commander. |
+| `recursion` | 30 | `min(recursion_count / recursion_target(wincon_style, row), 1.2) × 30`. `recursion_count` = primary + 0.5 × secondary on the `recursion` role, plus commander. |
 | `redundancy` | 25 | `min((wincon_lines − floor(wincon_style)) / 2, 1.0) × 25`. Counts *extra* `winConditions[]` lines beyond the per-style floor. Two extra lines give full credit and one gives half (anvil-chorus: 2 lines, floor 1, 12.5 of 25). |
-| `protection` | 25 | `min(protection_count / protection_target(bracket), 1.0) × 25`. Whole-deck protection count (primary + 0.5 × secondary + commander); not piece-overlap. |
+| `protection` | 25 | `min(protection_count / protection_target(row), 1.0) × 25`. Whole-deck protection count (primary + 0.5 × secondary + commander); not piece-overlap. |
 | `gy_second_hand` | 20 | `min(gy_role_card_count / 6, 1.0) × 20`. `gy_role_card_count` = cards whose primary OR secondary role is in `{recursion, engine}`. Tag-only — no oracle-text re-derivation (see anti-double-counting below). |
 
 `resilience_health = recursion + redundancy + protection + gy_second_hand` (rounded).
 
 **Targets, branched on `wincon_style`:**
 
-| `wincon_style` | recursion target (B3 / B4 / B5) | wincon line floor |
+| `wincon_style` | recursion target (R3 / R4) | wincon line floor |
 |---|---|---|
-| `combo` | 1 / 2 / 2 | 1 |
-| `value-incremental` | 3 / 4 / 5 | 1 |
-| `discrete-threats` | 2 / 3 / 3 | 2 |
-| `combat`, `drain`, `drain-x` | 2 / 3 / 4 | 1 |
-| `mixed`, (unset) | 2 / 3 / 4 | 1 |
+| `combo` | 1 / 2 | 1 |
+| `value-incremental` | 3 / 4 | 1 |
+| `discrete-threats` | 2 / 3 | 2 |
+| `combat`, `drain`, `drain-x` | 2 / 3 | 1 |
+| `mixed`, (unset) | 2 / 3 | 1 |
 
 `mixed` is the deck-level value for multi-kind decks with no dominant plan (see [`role-taxonomy.md`](role-taxonomy.md#wincon_style)). It deliberately inherits the unset-row targets and the `max(comboLethal, lethalProxy)` win-turn curve so the metric stays honest when the deck closes on more than one axis.
 
-Protection target (bracket-only): B3 = 2, B4 = 4, B5 = 5.
+Protection target (row only): R3 = 2, R4 = 4.
 
 Rationale: a tuned `combo` deck closing on T6 doesn't need five recursion slots; punishing it for that double-counts the closed-doors archetype against itself. A `value-incremental` deck *does* need a deep recursion bench because it has to outlast multiple wipes. `discrete-threats` decks must threaten on at least two independent axes by definition, so their wincon floor is 2 — beyond which redundancy still scales.
 
@@ -247,7 +244,7 @@ Implementation detail: `candidates.json` carries an internal `generated_at` time
 |---|---|
 | `best` | lowest `T` where `payoff_curve(T) ≥ 15%` |
 | `typical` | lowest `T` where `payoff_curve(T) ≥ 50%` |
-| `contested` | `typical + interaction_drag(bracket)`, drag = `{B3: 0, B4: 1, B5: 2}` |
+| `contested` | `typical + interaction_drag(row)`, drag = `{R3: 0, R4: 1}` |
 
 The **`best` floor is locked to DEC-309's [`PAYOFF_FLOOR`](../scripts/validate_strategy_ceiling.py)** (`15.0`) — both consumers MUST read the same number, so the strategy-ceiling check and the Vitals readout never disagree on what "the payoff is real" means. If DEC-309 retunes its floor, retune the `WIN_TURN_BEST_THRESHOLD` constant in `scripts/compute_deck_metrics.py` to match in the same PR. Only the *percentage* is shared: `win_turn` scans every simulated turn for the first one that clears the floor, while the ceiling check reads two fixed turns (`comboLethal@T7` / `lethalProxy@T8` since DEC-939). A turn change on one side does not move the other.
 
@@ -291,21 +288,20 @@ Mana and roles still co-dominate at 50% combined — they remain the most action
 
 ### Normalized companion: `global_health_normalized` (DEC-389)
 
-`global_health` is **bracket-aware** — four of its six components (`role_coverage_health`, `interaction_density`, `gameplan_cohesion`, `resilience_health`) look up targets keyed by `bracket_effective`, so the score answers *"does this deck meet its own declared bar?"* That makes it the wrong number for cross-deck comparison: a bracket redeclaration alone moves it with zero card changes (DEC-382: silverquill dropped 95 → 84 on a 3 → 4- redeclaration).
+`global_health` is **bracket-aware** — three of its six components (`role_coverage_health`, `interaction_density`, `resilience_health`) look up targets keyed by the target row `bracket_effective`, so the score answers *"does this deck meet its own declared bar?"* That makes it the wrong number for cross-deck comparison: a relabel that changes the target row (3 to 4 or 5, or back) can move it with zero card changes, wherever a component is not already at its ceiling under both rows (DEC-382, old scale: silverquill dropped 95 → 84 on a 3 → 4- redeclaration); a relabel between 4 and 5 does not move it, since both read row 4.
 
-`global_health_normalized` is the companion score for apples-to-apples comparison: the same six components blended with the same weights, but with every bracket-parameterized target table fixed at the **Bracket-3 reference row** (`NORMALIZED_REFERENCE_BRACKET = 3` in `compute_deck_metrics.py`), regardless of what the deck declares. Two deltas from a plain "recompute at B3":
+`global_health_normalized` is the companion score for apples-to-apples comparison: the same six components blended with the same weights, but with every row-parameterized target table fixed at the **row-3 reference** (`NORMALIZED_REFERENCE_BRACKET = 3` in `compute_deck_metrics.py`), regardless of the deck's label:
 
-- **Manabase and curve are reused as-is** — they never read the bracket, so both rulers share them.
-- **The cohesion combo penalty is excluded** (`apply_bracket_penalty=False`). That penalty judges combo-wincon *fit against the deck's declared bracket* — a legitimate part of "meets its own bar", but a style bias in a fixed-ruler comparison (it would dock every combo deck 15 points for a choice that is appropriate at its actual bracket).
+- **Manabase, curve and cohesion are reused as-is** — they never read the row, so both rulers share them. (Until 2026-12-16 cohesion carried a combo penalty keyed by the label, which this pass excluded; R6 removed the penalty.)
 
 Two-score semantics:
 
-| Score | Question it answers | Moves on bracket redeclaration? |
+| Score | Question it answers | Moves on relabel? |
 |---|---|---|
-| `global_health` | Does the deck meet its **own declared** bar? | Yes — the bar itself moves |
-| `global_health_normalized` | How does the deck rank on **one fixed ruler** (B3 targets)? | No |
+| `global_health` | Does the deck meet its **own declared** bar? | Can, when the target row changes (3 to 4 or 5, or back); not between 4 and 5 (both row 4) |
+| `global_health_normalized` | How does the deck rank on **one fixed ruler** (row-3 targets)? | No |
 
-The normalized pass emits no gaps — `gaps[]` stays scored against the deck's own declared bar, since that is the bar that the pool generator's gap labels and gap seats read. A deck declared at B3 with no combo wincon scores identically on both rulers. The `normalized` block in `metrics.json` echoes the reference bracket and the six component scores used, so the blend is reproducible from the file alone. `confidence_margin` applies to both scores — it channels data completeness, not bracket targets.
+The normalized pass emits no gaps — `gaps[]` stays scored against the deck's own declared bar, since that is the bar that the pool generator's gap labels and gap seats read. A deck labelled 3 scores identically on both rulers. The `normalized` block in `metrics.json` echoes the reference bracket and the six component scores used, so the blend is reproducible from the file alone. `confidence_margin` applies to both scores. It measures data completeness, but the deck's own target row reaches it through one input (`confidence_margin` in `compute_deck_metrics.py`): the role-coverage score, scored against that row, which must be at least 100 for the full-data floor. (Its resilience input counts the components scoring above 0, which a component's target does not change.)
 
 ## Output schema (`data/commanders/{id}/metrics.json`)
 

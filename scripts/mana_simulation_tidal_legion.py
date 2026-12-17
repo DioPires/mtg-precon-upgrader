@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Tidal Legion (Namor the Sub-Mariner).
 
 Simulates games measuring mana production and curve efficiency turns 1-10
-for the Bracket 3+ mono-blue spellslinger Merfolk-tokens decklist.
+for the mono-blue spellslinger Merfolk-tokens decklist.
 
 Commander: Namor the Sub-Mariner ({1}{U}{U}, CMC 3). His token trigger
 (one 1/1 Merfolk per blue pip on noncreature spells) is a board engine, not

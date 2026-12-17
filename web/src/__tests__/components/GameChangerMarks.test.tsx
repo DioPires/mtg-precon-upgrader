@@ -33,7 +33,7 @@ const TERGRID = "Tergrid, God of Fright // Tergrid's Lantern";
 function deck(): DeckFull {
   const bundle: RawDeckBundle = {
     id: 'gc-shape',
-    index: { id: 'gc-shape', name: 'GC Shape', commander: 'Baylen, the Haymaker', colors: ['R', 'G', 'W'], theme: 'Tokens', bracket: '4' },
+    index: { id: 'gc-shape', name: 'GC Shape', commander: 'Baylen, the Haymaker', colors: ['R', 'G', 'W'], theme: 'Tokens' },
     deck: {
       id: 'gc-shape',
       type: 'commander',

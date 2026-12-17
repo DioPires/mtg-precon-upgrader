@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GV1ManaPips } from '../atoms/GV1ManaPips';
 import { GlyphWords } from '../atoms/Glyph';
+import { bracketNumber } from '../../data/normalize';
 import type { DeckFull } from '../../data/types';
 
 type Band = 'good' | 'mid' | 'poor' | null;
@@ -40,10 +41,11 @@ const COLUMNS: ColumnDef[] = [
   { key: 'deckName',  label: 'Deck',    short: 'DECK',  numeric: false, get: (d) => d.deckName },
   { key: 'commander', label: 'Cmdr',    short: 'CMDR',  numeric: false, get: (d) => d.commander },
   { key: 'colors',    label: 'Colors',  short: 'COLS',  numeric: false, get: (d) => Array.from(d.colors || '').length },
-  { key: 'bracket',   label: 'Bracket', short: 'BR',    numeric: false, get: (d) => d.bracket },
+  // A label that is not 3, 4 or 5 ('?') has no value, so it sorts last both ways.
+  { key: 'bracket',   label: 'Bracket', short: 'BR',    numeric: false, get: (d) => bracketNumber(d.bracket) },
   { key: 'score',     label: 'Health',  short: 'HP',    numeric: true,  band: true, desc: 'Simulation health composite (mana/threats/interaction/combo/independence)', get: (d) => d.health?.score ?? null },
-  { key: 'vitals',    label: 'Vitals',  short: 'VIT',   numeric: true,  band: true, desc: 'Metrics global health — deck scored against its own declared bracket bar', get: (d) => d.apothecary?.diagnosis.score ?? null },
-  { key: 'vitalsN',   label: 'Norm.',   short: 'NRM',   numeric: true,  band: true, desc: 'Bracket-normalized vitals — every deck scored against fixed B3 reference targets (apples-to-apples)', get: (d) => d.apothecary?.diagnosis.scoreNormalized ?? null },
+  { key: 'vitals',    label: 'Vitals',  short: 'VIT',   numeric: true,  band: true, desc: 'Metrics global health — deck scored against the targets of its own bracket label', get: (d) => d.apothecary?.diagnosis.score ?? null },
+  { key: 'vitalsN',   label: 'Norm.',   short: 'NRM',   numeric: true,  band: true, desc: 'Bracket-normalized vitals — every deck scored against fixed Bracket-3 reference targets (apples-to-apples)', get: (d) => d.apothecary?.diagnosis.scoreNormalized ?? null },
   { key: 'mana',      label: 'Mana',    short: 'MAN',   numeric: true,  band: true, get: (d) => d.health?.components?.manaReliability ?? null },
   { key: 'threats',   label: 'Threats', short: 'THR',   numeric: true,  band: true, get: (d) => d.health?.components?.threatDeployment ?? null },
   { key: 'interact',  label: 'Inter.',  short: 'INT',   numeric: true,  band: true, get: (d) => d.health?.components?.interactionDensity ?? null },
@@ -390,10 +392,10 @@ export function Compare({ decks }: CompareProps) {
           Health = weighted composite (mana 30%, threats 20%, interaction 20%, combo 15%,
           commander independence 15%). Combo Consistency stays low for non-combo decks by
           design — that doesn't mean weak, it means the deck doesn't rely on a 2-card line.
-          Vitals = deck-metrics global health, each deck scored against its own declared
-          bracket bar (a B2 deck can outscore a B4 deck). Norm. = the same formula scored
-          against fixed Bracket-3 reference targets — the apples-to-apples column for
-          cross-deck comparison.
+          Vitals = deck-metrics global health, each deck scored against the targets of its
+          own bracket label (Bracket 5 decks read the Bracket 4 targets), so a Bracket 3 deck
+          can outscore a Bracket 4 deck. Norm. = the same formula scored against fixed
+          Bracket-3 reference targets — the apples-to-apples column for cross-deck comparison.
         </p>
       </section>
     </>

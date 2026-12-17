@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Hedron Storm (Zada, Hedron Grinder).
 
 Simulates games measuring mana production and curve efficiency turns 1-10
-for the Bracket 3 mono-red cantrip-cascade / goblin / storm decklist.
+for the mono-red cantrip-cascade / goblin / storm decklist.
 
 Commander: Zada, Hedron Grinder ({3}{R}, CMC 4). Single-target instant/sorcery
 copying triggered by casts. Mana sim treats Zada as a CMC-4 commander; her

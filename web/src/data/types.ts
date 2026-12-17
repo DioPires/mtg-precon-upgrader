@@ -72,6 +72,16 @@ export interface RawCategory {
 
 export type DeckStatus = 'physical' | 'brewing';
 
+/**
+ * A deck's bracket label: one of the official numbers of the Commander
+ * brackets of 2026-12-14 (scripts/bracket_lib.py LABELS; the validator
+ * refuses any other value in deck.json).
+ */
+export type BracketLabel = '3' | '4' | '5';
+
+/** What the site shows for a deck's label: the label, or '?' for a value that is not one. */
+export type BracketDisplay = BracketLabel | '?';
+
 export interface RawDeckIndexEntry {
   id: string;
   name: string;
@@ -79,7 +89,6 @@ export interface RawDeckIndexEntry {
   partner?: string;
   colors: string[];
   theme: string;
-  bracket: string;
   lastUpdatedSet?: string;
   /** Build status. Omitted = "physical" for backwards compat. */
   status?: DeckStatus;
@@ -113,7 +122,8 @@ export interface RawDeck {
   subtitle?: string;
   commander: string;
   partner?: string;
-  bracket: string;
+  /** The label as stored; read once by `parseBracketLabel` (normalize.ts), never displayed raw. */
+  bracket?: unknown;
   /** Build status. Omitted = "physical" for backwards compat. */
   status?: DeckStatus;
   gameChangers?: number;
@@ -493,8 +503,8 @@ export interface DeckFull {
   type: string;
   /** Color identity glyph string (e.g. "🔴⚫"). */
   colors: string;
-  /** Canonical bracket — numeric base with optional modifier (e.g. "4-", "3+"). DEC-409. */
-  bracket: string;
+  /** The deck's label, parsed once from deck.json: '3', '4', '5', or '?' when the stored value is none of them. */
+  bracket: BracketDisplay;
   /** Build status. Always present after normalization (defaults "physical"). */
   status: DeckStatus;
   pt: string;
@@ -537,7 +547,7 @@ export interface DeckStub {
   /** Optional partner commander; rendered alongside `cmd` when present. */
   partner?: string;
   colors: string;
-  bracket: string;
+  bracket: BracketDisplay;
   hasDetail: boolean;
   /** Build status (defaults "physical" when omitted in source). */
   status: DeckStatus;

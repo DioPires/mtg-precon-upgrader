@@ -658,7 +658,7 @@ def merge_stats(chunks: list[dict]) -> dict:
 def print_static_analysis(decklist: list[str], metadata: dict,
                           classified: dict):
     print("=" * 65)
-    print("STATIC ANALYSIS — CREEPING CORRUPTION (BRACKET 4)")
+    print("STATIC ANALYSIS — CREEPING CORRUPTION")
     print("=" * 65)
 
     print(f"\n--- Deck Composition ---")

@@ -2,22 +2,24 @@
 
 Source: [Command Zone Episode 731](https://www.youtube.com/watch?v=jzeTz9clIC8) (2026-03-17) — Rachel Weekes + Joe Johnson
 
+Scale (2026-12-16): the deck labels and limits in this file are those of the official Commander brackets of 2026-12-14 ("Commander Brackets Beta Update, December 14, 2026"): Bracket 3 allows at most 3 Game Changers, none of them fast mana, no two-card combo and no mass land denial; Bracket 4 at most 6 Game Changers, at most 3 of them fast mana, two-card combos, no mass land denial; Bracket 5 has no limit (`scripts/bracket_lib.py` `BRACKET_LIMITS`; each deck's `landDenialRulings` record the owner's mass-land-denial calls). Each deck is labelled 3, 4 or 5, never below the floor `scripts/check_game_changers.py` reports, and the fleet bar is Bracket 4. CZ731 and every record below dated before 2026-12-16 used the old scale, on which old Bracket 4 and old Bracket 5 merged into the new Bracket 5, and the new Bracket 4 is the upper end of old Bracket 3; where this file restates an old-scale figure it says "old". When the fleet was relabelled on 2026-12-16, the reading of the old labels as 3 → 3, 3+ → 4, 4- → 4 and 4 → 5 was one input the owner weighed, not the outcome: each label is the owner's, never below the deck's floor (tidal-legion went from 3+ to 5, gathering-shadow from 4- to 5).
+
 ## Mana Base
 
 - Zero tapped lands turns 1-3. Fetches, shocks, pain lands, fast lands, utility lands only.
 - Acceptable tapped lands: Triomes IF fetchable in-deck (they're searchable ramp targets), Bojuka Bog (free graveyard hate from a land slot).
-- Cut at B4+: Vivid lands, Thriving lands, bounce lands, Path of Ancestry, Evolving Wilds, tap duals, cycling duals (Canyon Slough etc.), Seaside Citadel-style trilands.
-- Filter lands ({1},{T}: Add {C}{C}) are effectively dead on T1 — avoid in B5.
+- Cut at Bracket 5 (CZ731's old Bracket 4 and up): Vivid lands, Thriving lands, bounce lands, Path of Ancestry, Evolving Wilds, tap duals, cycling duals (Canyon Slough etc.), Seaside Citadel-style trilands.
+- Filter lands ({1},{T}: Add {C}{C}) are effectively dead on T1 — avoid at the cEDH end of Bracket 5 (CZ731's old Bracket 5).
 
 ## Fast Mana
 
-**Bracket 4 minimum:**
+**Bracket 5 minimum (CZ731's old Bracket 4):**
 - Sol Ring (universal)
 - Chrome Mox (any deck with colored spells to exile — produces colored mana)
 - Ancient Tomb (any deck)
 - Green: all 1-mana dorks (Birds of Paradise, Llanowar Elves, Elvish Mystic, Elves of Deep Shadow, etc.)
 
-**Bracket 5 adds:**
+**The cEDH end of Bracket 5 adds (CZ731's old Bracket 5):**
 - Mana Vault (any deck — strong in colorless/mono, weaker in 3+ color without untap effects)
 - Mox Diamond, Lotus Petal, Jeweled Amulet (if budget allows)
 - Jeska's Will (red decks — early Jeska's Will is devastating)
@@ -33,9 +35,9 @@ Added from DEC-481 (2026-08-15), adopting lesson L4 (as amended) from the DEC-47
 
 **Count ladder (creator-sourced heuristic — cross-check only).** Every rung below is the creator's stated practice, not a validated target. Use the ladder only as a cross-check until we validate it against our mana sims.
 
-- ~2 pieces at Bracket 2 (his practice)
-- 3–5 pieces at Bracket 3 (his practice)
-- 9 pieces at Bracket 4 — his stated B4 practice, one example deck, no range given
+- ~2 pieces at old Bracket 2 (his practice)
+- 3–5 pieces at old Bracket 3, now Brackets 3 and 4 (his practice)
+- 9 pieces at old Bracket 4, now Bracket 5 — his stated old-Bracket-4 practice, one example deck, no range given
 
 **Source credibility cross-check.** His land counts independently corroborate our Karsten formula. He runs 38 lands; our formula (35 + 1.5×avg_cmc) gives ≈39–40 at typical curves (39.8 at the default 3.2 avg CMC), and 38 sits inside the formula's ±1–2 credit tolerance.
 
@@ -43,21 +45,21 @@ Added from DEC-481 (2026-08-15), adopting lesson L4 (as amended) from the DEC-47
 
 ## Free Spells (Mandatory by Color)
 
-**Bracket 4:**
+**Bracket 5 (CZ731's old Bracket 4):**
 - Blue: Force of Will, Fierce Guardianship
 - Black: Deadly Rollick
 - Red: Deflecting Swat
 
-**Bracket 5 adds:**
+**The cEDH end of Bracket 5 adds (CZ731's old Bracket 5):**
 - Blue: Force of Negation, Pact of Negation
 - Black: Snuff Out (4 life, free instant removal)
 - Blue: Misdirection (redirect spell)
 
 ## Interaction
 
-- Instant speed only for targeted removal. Sorcery-speed spot removal is unplayable at B4+ speed.
-- Sorcery-speed board wipes are acceptable. Toxic Deluge is the premier B4+ wipe. Blasphemous Act is a "bracket 3 card" — too slow, often one-sided when boards are large.
-- Cultivate / Kodama's Reach are B3 cards — at B4+ use creature ramp (dorks), 2-mana land tutors (Nature's Lore, Three Visits, Rampant Growth), or artifact rocks.
+- Instant speed only for targeted removal. Sorcery-speed spot removal is unplayable at Bracket 5 speed (CZ731's old Bracket 4 and up).
+- Sorcery-speed board wipes are acceptable. Toxic Deluge is the premier Bracket 5 wipe. Blasphemous Act is, in CZ731's words, a "bracket 3 card" (old scale) — too slow, often one-sided when boards are large.
+- Cultivate / Kodama's Reach are old-Bracket-3 cards (CZ731) — at Bracket 5 use creature ramp (dorks), 2-mana land tutors (Nature's Lore, Three Visits, Rampant Growth), or artifact rocks.
 
 ## Card Quality
 
@@ -69,7 +71,7 @@ Added from DEC-481 (2026-08-15), adopting lesson L4 (as amended) from the DEC-47
 
 ## Tutor Quality Ladder (per bracket)
 
-*Added from DEC-560 (2026-08-25), option B of the DEC-557 process review. Tutor efficiency is a bracket signal on its own, separate from Game Changer status. This section defines three tutor classes and a per-bracket expectation, so swap proposals can name the bracket implication of a tutor add. The per-rung counts are house guidelines set by this proposal, not sim-validated targets.*
+*Added from DEC-560 (2026-08-25), option B of the DEC-557 process review, on the old scale; restated on the brackets of 2026-12-14 on 2026-12-16. Tutor efficiency is a bracket signal on its own, separate from Game Changer status. This section defines three tutor classes and a per-bracket expectation, so swap proposals can name the bracket implication of a tutor add. The per-rung counts are house guidelines set by this proposal, not sim-validated targets.*
 
 ### Tutor classes
 
@@ -81,36 +83,37 @@ Class measures speed and freedom of search, not price.
 
 ### Game Changer overlay
 
-Seven pure tutors sit on the official GC list: Demonic Tutor, Vampiric Tutor, Imperial Seal, Enlightened Tutor, Mystical Tutor, Worldly Tutor, Gamble. Tutor-adjacent GCs also exist (Intuition, Gifts Ungiven, Survival of the Fittest, Natural Order, Crop Rotation, Entomb, Demonic Consultation, Tainted Pact). GC caps therefore bind most T1/T2 adds at B3 and below: brackets ≤ 3 allow at most 3 GCs.
+Seven pure tutors sit on the official GC list: Demonic Tutor, Vampiric Tutor, Imperial Seal, Enlightened Tutor, Mystical Tutor, Worldly Tutor, Gamble. Tutor-adjacent GCs also exist (Intuition, Gifts Ungiven, Survival of the Fittest, Natural Order, Crop Rotation, Entomb, Demonic Consultation, Tainted Pact). The Game Changer limits therefore bind most T1/T2 adds at Bracket 3 (at most 3 Game Changers) and Bracket 4 (at most 6); Bracket 5 has none (`scripts/bracket_lib.py` `BRACKET_LIMITS`).
 
 Class and GC status are independent. Wishclaw Talisman, Diabolic Intent, and Grim Tutor are T1 and are not GCs. A non-GC T1 tutor raises deck power without touching the GC count — the ladder exists to catch exactly that case.
 
 ### Ladder
 
-- **B1–B2**: T3 only, 0–2 total. No GC tutors. The deck should find pieces by drawing, not searching.
-- **B3**: 2–3 tutors from T2/T3. At most one T1, treated as a deliberate power statement: if it is a GC it consumes one of the deck's ≤3 GC slots; GC or not, it concentrates the deck's best line.
-- **B4**: T1 expected. One to two premium tutors is the norm — Budget Tiers Y/Z below already encode this (Y = one of Demonic/Vampiric; Z = both). Add strategy-matched T2 tutors as redundancy.
-- **B5**: multiple T1 plus strategy-matched T2 redundancy. Tutor density must support the T4–T5 win this bracket expects.
+- **Brackets 1–2**: T3 only, 0–2 total. No GC tutors. The deck should find pieces by drawing, not searching.
+- **Bracket 3**: 2–3 tutors from T2/T3. At most one T1, treated as a deliberate power statement: if it is a GC it consumes one of the deck's 3 Game Changer slots; GC or not, it concentrates the deck's best line.
+- **Bracket 4** (the upper end of old Bracket 3): 3–4 tutors. One or two T1 allowed; each GC tutor counts toward the deck's 6 Game Changers. Rung set by the owner on 2026-12-16; it matches the tutor target of 4 the metrics use for Bracket 4 decks.
+- **Bracket 5** (old Bracket 4): T1 expected. One to two premium tutors is the norm — Budget Tiers Y/Z below already encode this (Y = one of Demonic/Vampiric; Z = both). Add strategy-matched T2 tutors as redundancy.
+- **The cEDH end of Bracket 5** (old Bracket 5): multiple T1 plus strategy-matched T2 redundancy. Tutor density must support the T4–T5 win this end expects.
 
 ### Why efficiency scales with bracket
 
-A tutor plays as an extra copy of the best piece still in your library. The comboLethal proxy (below) models this directly: it substitutes tutors for missing combo pieces. A cheap tutor whose card reaches the hand or the battlefield the turn it is cast can therefore raise comboLethal at a given turn, when its tags let it supply a missing piece in an assignment the mana can pay, and the kill-turn thresholds convert that into bracket pressure. Since combo-check step 1 (2026-11-24) a tutor that puts the card on top of the library, or acts only on a later turn, raises nothing until the goldfish casts tutors from the hand (step 2), and one that puts the card into the graveyard raises nothing until the goldfish tracks the graveyard (step 3). This is why the same card is expected at B4 and is a relabel risk at B3. Tier R (below) is the deliberate inverse: redundancy instead of premium tutors.
+A tutor plays as an extra copy of the best piece still in your library. The comboLethal proxy (below) models this directly: it substitutes tutors for missing combo pieces. A cheap tutor whose card reaches the hand or the battlefield the turn it is cast can therefore raise comboLethal at a given turn, when its tags let it supply a missing piece in an assignment the mana can pay, and the kill-turn thresholds convert that into bracket pressure. Since combo-check step 1 (2026-11-24) a tutor that puts the card on top of the library, or acts only on a later turn, raises nothing until the goldfish casts tutors from the hand (step 2), and one that puts the card into the graveyard raises nothing until the goldfish tracks the graveyard (step 3). This is why the same card is expected at Bracket 5 and is a relabel risk at Bracket 3 (and, as a Game Changer, against Bracket 4's 6). Tier R (below) is the deliberate inverse: redundancy instead of premium tutors.
 
 ### Swap-proposal rule
 
-Any proposal that adds a T1 or T2 tutor to a deck labeled B3 or lower must include a "bracket implication" line with three parts:
+Any proposal that adds a T1 or T2 tutor to a deck labelled 3 or 4 must include a "bracket implication" line with three parts:
 
-1. **GC accounting** — is the tutor a GC, and what is the deck's GC count after the add (cap 3 at ≤B3; no deck has its own cap, DEC-687: over the cap, the label moves)?
+1. **GC accounting** — is the tutor a GC, and what is the deck's GC count after the add (at most 3 at Bracket 3 and 6 at Bracket 4; no deck has its own cap, DEC-687: over the limit, the label moves)?
 2. **Consistency shift** — projected comboLethal/lethalProxy movement, or a stated reason the tutor does not feed a win line.
-3. **Relabel exposure** — whether the add pushes the deck toward the next bracket, noting the relabel floor is GC-gated (DEC-374).
+3. **Relabel exposure** — whether the add pushes the deck toward the next bracket, noting that a label never goes below the floor `scripts/check_game_changers.py` reports (Game Changers, fast-mana Game Changers, two-card combos, land-denial rulings).
 
 ## Threat Assessment
 
 - Know when something is another player's problem. Leave Rest in Peace up if opponents need graveyard more than you.
-- "You must bolt the bird" — early removal to disrupt combo setups is mandatory at B4+.
-- Blue players get focused down fast at B4. Hard to go one-for-one with counterspells vs 3 opponents.
+- "You must bolt the bird" — early removal to disrupt combo setups is mandatory at Bracket 5 (CZ731's old Bracket 4 and up).
+- Blue players get focused down fast at Bracket 5 (CZ731's old Bracket 4). Hard to go one-for-one with counterspells vs 3 opponents.
 
-## Game Pacing (B4)
+## Game Pacing (Bracket 5; CZ731's old Bracket 4)
 
 - Average 45 min to 1.5 hours, 5-7 turns.
 - ~50% combo wins, ~50% creature/non-creature damage.
@@ -122,7 +125,9 @@ Any proposal that adds a T1 or T2 tutor to a deck labeled B3 or lower must inclu
 
 ## B4 Reality Check (Operational)
 
-Added from DEC-205 (2026-05-12). The CZ731 principles above tell you HOW to build a B4 deck. This section tells you WHETHER a candidate deck actually qualifies — a quantitative test using the `comboLethal` / `lethalProxy` curves in `data/commanders/{id}/simulation.json`.
+Added from DEC-205 (2026-05-12). The CZ731 principles above tell you HOW to build an old-Bracket-4 deck (now Bracket 5). This section reads how fast a deck plays against that bar — a quantitative read of the `comboLethal` / `lethalProxy` curves in `data/commanders/{id}/simulation.json`. It sets no label: the floor (`scripts/bracket_lib.py`) and the owner's call do.
+
+Scale note (2026-12-16): this section's name and the row names of both tables below were fitted on the old scale ("B4" is old Bracket 4, now part of Bracket 5; "B3" old Bracket 3, now Brackets 3 and 4; "B5" old Bracket 5, the cEDH end of Bracket 5). The rows are restated with both names; their thresholds are not re-fitted to the brackets of 2026-12-14, and the decks they name "at re-fit" carry the labels of 2026-09-30. The labels themselves ride on the floor (`scripts/check_game_changers.py`) and the owner's call, never on these rows.
 
 ### Kill-turn thresholds
 
@@ -132,10 +137,10 @@ A deck with a commander ping engine (`COMMANDER_PING_ENGINE` in `scripts/export_
 
 | Reading | Classification |
 |---|---|
-| **≥ 60% at T5–T6** | Approaching B5 / cEDH territory |
-| comboLethal/lethalProxy **≥ 50% at T7** | **True B4** — reliable T6–T8 win window (at the 2026-09-30 re-fit: gathering-shadow) |
-| < 50% T7, **≥ 50% at T8** | **Fleet body** — labels 3, 3+ and 4- overlap here; the proxy does not separate them. Split on GC count, fast mana, tutor density and interaction quality (DEC-369 policy) |
-| < 50% at T8 | **Below the bar on the proxy** — read the B2/B3 table below; a low reading never demotes a deck by itself |
+| **≥ 60% at T5–T6** | Approaching the cEDH end of Bracket 5 (old B5) |
+| comboLethal/lethalProxy **≥ 50% at T7** | **True B4** (old Bracket 4, now Bracket 5) — reliable T6–T8 win window (at the 2026-09-30 re-fit: gathering-shadow) |
+| < 50% T7, **≥ 50% at T8** | **Fleet body** — the old labels 3, 3+ and 4- overlapped here at the 2026-09-30 re-fit; the proxy does not separate them. The new labels are the owner's, never below the floor (Game Changers, fast mana, two-card combos, land-denial rulings); tutor density and interaction quality inform the call |
+| < 50% at T8 | **Below the old-B4 row on the proxy** — read the B2/B3 table below; a low reading never argues for a lower label by itself |
 
 Re-fit note (DEC-935 / DEC-937, 2026-09-30): until DEC-937 the goldfish spent its turn's mana more than once (the pool was rebuilt before every cast). The fix moved every fast deck exactly one turn later and left the slow decks alone, so both tables in this section shifted one turn. Per-deck evidence and the row-by-row check: the DEC-937 band re-fit notes, kept privately by the owner. The Tier X/Y/Z "T6 gain" estimates above predate the fix and read one turn early.
 
@@ -151,24 +156,24 @@ Land-sacrifice engine note (owner-approved plan of 2026-12-09, built 2026-12-09)
 
 These cutoffs apply to the proxy as a *floor* (real-game readiness is higher — see caveats below).
 
-### B2/B3 Reality Check (sub-B4 turn bands)
+### B2/B3 Reality Check (sub-B4 turn bands; old-scale names)
 
 Added from DEC-559 (2026-08-25, child of DEC-557), calibrated against the fleet's own `comboLethal` / `lethalProxy` curves — not the DEC-557 chart — and re-fitted at DEC-935 / DEC-937 (2026-09-30) on the one-pool-per-turn goldfish. Same statistic as the B4 test: the better of `comboLethal` / `lethalProxy` from `data/commanders/{id}/simulation.json`. "T50" below means the first turn that statistic reaches 50%. Per-deck calibration extract: the DEC-937 fleet T50 extract (supersedes the DEC-559 one), kept privately by the owner.
 
 | Reading | Classification |
 |---|---|
-| ≥ 50% at T8 (but not T7) | **Fleet body — 3 / 3+ / 4- straddle** — the same row as in the B4 table; split on non-proxy criteria (GC count, fast mana, tutor density, interaction quality). At re-fit: armory-protocol, gandalf-party-guest, hoard-and-bleed, stampede-acres, tidal-legion, slivers, verdant-tide, creeping-corruption, zada-hedron-grinder |
-| < 50% at T8, ≥ 50% at T9 | **True B3 on the proxy** — wins open at T7 (T7 reading typically 10–30%), games close ~T9. At re-fit: broodfire-hatchery, eternal-agony, eternal-harvest, titan-convergence, anvil-chorus, hidden-legion, witherbloom-the-balancer; the 4/4- decks in this row are on the blind-spot list below |
-| 40–50% at T9 | **Soft B3** — B3 label holds if the T7 reading is ≥ ~5% (real wins exist from T7) |
-| < 40% at T9, ≥ 50% by T10 | **B2 band** — games run ~T10; T8–9 wins happen but are not the norm. At re-fit: exponential-growth, shield-doctrine, the-white-forge (all labeled 4/4-, all on the blind-spot list) |
+| ≥ 50% at T8 (but not T7) | **Fleet body — old 3 / 3+ / 4- straddle** — the same row as in the B4 table; the new label is the owner's, never below the floor, informed by non-proxy criteria (tutor density, interaction quality). At re-fit: armory-protocol, gandalf-party-guest, hoard-and-bleed, stampede-acres, tidal-legion, slivers, verdant-tide, creeping-corruption, zada-hedron-grinder |
+| < 50% at T8, ≥ 50% at T9 | **True B3 on the proxy** (old Bracket 3, now Brackets 3 and 4) — wins open at T7 (T7 reading typically 10–30%), games close ~T9. At re-fit: broodfire-hatchery, eternal-agony, eternal-harvest, titan-convergence, anvil-chorus, hidden-legion, witherbloom-the-balancer; the decks then labelled 4/4- in this row are on the blind-spot list below |
+| 40–50% at T9 | **Soft B3** (old scale) — a label of 3 holds on the proxy if the T7 reading is ≥ ~5% (real wins exist from T7) |
+| < 40% at T9, ≥ 50% by T10 | **B2 band** (old scale) — games run ~T10; T8–9 wins happen but are not the norm. At re-fit: exponential-growth, shield-doctrine, the-white-forge (all then labelled 4/4-, all on the blind-spot list) |
 | < 50% at T10 | **Sub-B2 payoff** — precon-level; run `validate_strategy_ceiling.py` and the blind-spot audit (at re-fit: grave-dividends) |
 
 Two mandatory caveats ship with this table:
 
-1. **The proxy is a floor. It can promote, never demote.** A high reading argues the deck is stronger than its label. A low reading does not demote a deck by itself. Before any down-label, audit the known blind spots: `lethalProxy` misses token combat (unless the deck has a token engine: DEC-404 token swarm, tidal-legion; DEC-533 amass Army, gathering-shadow; the 2026-11-18 token makers, stampede-acres), +1/+1 counter growth (unless the deck has the 2026-11-30 life-gain engine, perpetual-bloom, which credits the counters life gain puts; the DEC-533 Army's counters are its damage), noncombat damage (unless the deck has a commander ping engine: chain-ignition, 2026-11-30), and — unless the deck opts into the combat modifiers (DEC-935 Phase 2 / DEC-940, broodfire-hatchery only today) — extra combat phases and power multipliers, and `comboLethal` holds back tagged combo pieces and is checked only after the turn's filler casts. Six decks labeled 4/4- read T50 ≥ 9 at the re-fit for exactly these reasons (shield-doctrine, the-white-forge, eternal-agony, eternal-harvest, grave-dividends, exponential-growth) — their labels stand. A per-commander engine in `scripts/export_simulation_results.py` (DEC-385 cascade, DEC-393 copy, DEC-404 token swarm, DEC-405 transform-deploy, DEC-472 permanent draw, DEC-533 amass, DEC-938 Atla hatch, DEC-940 combat modifiers, the 2026-11-18 token makers, the 2026-11-30 life-gain engine, the 2026-11-30 commander ping engine) is the sanctioned way to take a deck off this list.
-2. **The B2 band is extrapolated.** The fleet holds zero B2 decks (DEC-369 bar is ≥ B3+/4-). The qualitative anchor from DEC-557 — games ~T10 with wins T7–8 — still places it at T10 on the re-fitted scale. Recalibrate this row if the fleet ever gains a real B2 deck.
+1. **The proxy reads a lower bound on speed and sets no label.** A high reading argues the deck plays above its label, for the owner to weigh. A low reading does not argue for a lower label by itself, and no label goes below the floor `scripts/bracket_lib.py` computes. Before arguing for a lower label, audit the known blind spots: `lethalProxy` misses token combat (unless the deck has a token engine: DEC-404 token swarm, tidal-legion; DEC-533 amass Army, gathering-shadow; the 2026-11-18 token makers, stampede-acres), +1/+1 counter growth (unless the deck has the 2026-11-30 life-gain engine, perpetual-bloom, which credits the counters life gain puts; the DEC-533 Army's counters are its damage), noncombat damage (unless the deck has a commander ping engine: chain-ignition, 2026-11-30), and — unless the deck opts into the combat modifiers (DEC-935 Phase 2 / DEC-940, broodfire-hatchery only today) — extra combat phases and power multipliers, and `comboLethal` holds back tagged combo pieces and is checked only after the turn's filler casts. Six decks then labelled 4/4- read T50 ≥ 9 at the re-fit for exactly these reasons (shield-doctrine, the-white-forge, eternal-agony, eternal-harvest, grave-dividends, exponential-growth) — their labels stand. A per-commander engine in `scripts/export_simulation_results.py` (DEC-385 cascade, DEC-393 copy, DEC-404 token swarm, DEC-405 transform-deploy, DEC-472 permanent draw, DEC-533 amass, DEC-938 Atla hatch, DEC-940 combat modifiers, the 2026-11-18 token makers, the 2026-11-30 life-gain engine, the 2026-11-30 commander ping engine) is the sanctioned way to take a deck off this list.
+2. **The B2 band is extrapolated.** The fleet holds zero B2 decks (the bar is ≥ Bracket 4 since 2026-12-16; it was ≥ B3+/4- on the old scale under DEC-369). The qualitative anchor from DEC-557 — games ~T10 with wins T7–8 — still places it at T10 on the re-fitted scale. Recalibrate this row if the fleet ever gains a real B2 deck.
 
-Honesty note: labels 3 through 4 overlap on T50 in our fleet — at the re-fit the label medians were T8 (label 3), T8 (3+), T8 (4-) and T9 (4), so this statistic does not separate the labels at all. This test is a necessary floor, not a sufficient classifier — the same framing the B4 table uses. Labels ride on GC count, fast mana, tutors, and interaction quality.
+Honesty note: the old labels 3 through 4 overlapped on T50 in our fleet — at the 2026-09-30 re-fit the old-label medians were T8 (label 3), T8 (3+), T8 (4-) and T9 (4), so this statistic does not separate the labels at all. This test is a necessary floor, not a sufficient classifier — the same framing the B4 table uses. Labels ride on the floor (Game Changers, fast mana, two-card combos, land-denial rulings) and the owner's read of tutors and interaction quality.
 
 ### comboLethal proxy schema (cross-link)
 
@@ -219,7 +224,7 @@ The proxy lives in `scripts/export_simulation_results.py` (`combo_line_costs` fo
 
 ### Assembly consistency (combo bracket weight)
 
-A combo's bracket weight is its **presence** multiplied by its **assembly consistency**. A decklist that merely contains a two-card infinite does not automatically climb a bracket; the weight comes from how often the deck actually assembles the line inside its win window. The official bracket rules gate on presence alone; this principle adds the consistency axis our sims measure. Both factors have metric hooks: presence is what `winConditions[]` / `KEY_COMBOS` tagging records, and assembly consistency is what the goldfish measures as `reliabilityMetrics.comboAssembly`, surfaced as `deckHealthScore.components.comboConsistency` (floor-anchored — combo-less decks read 50). The product cuts both ways. A tagged combo with no tutor or draw support has low assembly consistency, so it adds little weight. And a deliberately incomplete loop has presence near zero, so it adds almost none: this is the **retain-as-soft-combo** outcome (DEC-474 L7). Worked example: tidal-legion sits exactly at the Bracket 3+ cap of 3 Game Changers and keeps its near-miss loops — e.g., Hullbreaker Horror + Sol Ring, one cheap permanent short of infinite mana — as soft-combo value engines, because completing one would add real assembly-backed weight and could force a bracket relabel.
+Since the official brackets of 2026-12-14, a complete two-card combo (as Commander Spellbook lists it, the commander counting as one of the two cards) sets the deck's floor at Bracket 4 on presence alone, through `scripts/bracket_lib.py`. Above that floor, a combo's weight in the owner's label is its **presence** multiplied by its **assembly consistency**: the weight comes from how often the deck actually assembles the line inside its win window. The floor reads presence alone; this principle adds, for the label above it, the consistency axis our sims measure. Both factors have metric hooks: presence is what `winConditions[]` / `KEY_COMBOS` tagging records, and assembly consistency is what the goldfish measures as `reliabilityMetrics.comboAssembly`, surfaced as `deckHealthScore.components.comboConsistency` (floor-anchored — combo-less decks read 50). The product cuts both ways. A tagged combo with no tutor or draw support has low assembly consistency, so it adds little weight. And a deliberately incomplete loop has presence near zero, so it adds almost none: this is the **retain-as-soft-combo** outcome (DEC-474 L7). Worked example (historical, old scale: tidal-legion was labelled 3+ until 2026-12-16 and is labelled 5 since): tidal-legion sat exactly at the old Bracket 3+ cap of 3 Game Changers and kept its near-miss loops — e.g., Hullbreaker Horror + Sol Ring, one cheap permanent short of infinite mana — as soft-combo value engines, because completing one would have added real assembly-backed weight and could have forced a bracket relabel.
 
 ### Tainted Pact gotcha
 
@@ -227,18 +232,18 @@ If you add **Tainted Pact** as a Consultation-style finisher, the deck must be s
 
 ### Budget tiers (from DEC-205 path negotiation)
 
-When pushing a deck toward B4 reliability, these are the rungs in approximate cost:
+When pushing a deck toward old-B4 reliability (now Bracket 5), these are the rungs in approximate cost:
 
 - **Tier X — Ultra-budget (~$5):** Laboratory Maniac + cantrips (Brainstorm, Ponder, Preordain, Opt). Adds a 3rd wincon-permanent + deck-thinning dig. Estimated comboLethal T6 gain: +5-10%.
 - **Tier Y — Mid (~$30-40):** Tier X + ONE premium universal tutor (Demonic Tutor or Vampiric Tutor). Estimated T6 gain: +10-15%.
-- **Tier Z — Premium (~$80-180):** Tier X + BOTH Demonic AND Vampiric Tutor + Tainted Pact + Lab Maniac. Estimated T6 gain: +18-22% — typically clears the 50% B4 bar.
-- **Tier W — cEDH-tier ($500+):** Tier Z + Mana Crypt, Mox Diamond, Imperial Seal, Force of Negation, Pact of Negation, Lotus Petal, Jeweled Amulet. Pushes to B5 (cEDH).
+- **Tier Z — Premium (~$80-180):** Tier X + BOTH Demonic AND Vampiric Tutor + Tainted Pact + Lab Maniac. Estimated T6 gain: +18-22% — typically clears the 50% True-B4 row (old scale).
+- **Tier W — cEDH-tier ($500+):** Tier Z + Mana Crypt, Mox Diamond, Imperial Seal, Force of Negation, Pact of Negation, Lotus Petal, Jeweled Amulet. Pushes to the cEDH end of Bracket 5 (old B5).
 
 Higher tiers don't replace lower ones — they stack.
 
 ### Tier R — redundancy web (DEC-474 / DEC-482)
 
-Added 2026-08-15 from the DEC-474 video review (board vote, interaction `5151f0e1`; amended framing per defect D2). Tier R is a budget path to B4 payoff that sits beside the ladder above, not on it. It replaces the **premium** tutors of Tiers Y/Z (Demonic/Vampiric, $30–180) with per-slot redundancy plus budget tutors. It reduces premium-tutor dependence; it does not eliminate tutoring — the $27 source deck still runs Demonic Bargain, Final Parting, and a transmute creature.
+Added 2026-08-15 from the DEC-474 video review (board vote, interaction `5151f0e1`; amended framing per defect D2). Tier R is a budget path to old-B4 payoff (now Bracket 5) that sits beside the ladder above, not on it. It replaces the **premium** tutors of Tiers Y/Z (Demonic/Vampiric, $30–180) with per-slot redundancy plus budget tutors. It reduces premium-tutor dependence; it does not eliminate tutoring — the $27 source deck still runs Demonic Bargain, Final Parting, and a transmute creature.
 
 The pattern has three parts:
 
@@ -267,11 +272,11 @@ A deck at 50% comboLethal at T6 in the proxy will typically win the actual game 
 
 ### Case study
 
-DEC-205 Gathering Shadow retune (commits [`4094952`](https://github.com/DioPires/mtg-precon-upgrader/commit/4094952) through [`a62d993`](https://github.com/DioPires/mtg-precon-upgrader/commit/a62d993)) — slow value-pile B5 (T8+ goldfish lethal, comboLethal not tracked) → tutored combo B4+ (comboLethal T6 48.2%, T7 53.3%, median combo-ready turn T7). DeckHealthScore C(65) → B(67.5), manabase_health 74 → 82, global_health 78 → 85. Six combo lines tagged (3 wincon-permanents × 2 finishers).
+DEC-205 Gathering Shadow retune (commits [`4094952`](https://github.com/DioPires/mtg-precon-upgrader/commit/4094952) through [`a62d993`](https://github.com/DioPires/mtg-precon-upgrader/commit/a62d993)) — old-scale labels of the time: slow value-pile B5 (T8+ goldfish lethal, comboLethal not tracked) → tutored combo B4+ (comboLethal T6 48.2%, T7 53.3%, median combo-ready turn T7). DeckHealthScore C(65) → B(67.5), manabase_health 74 → 82, global_health 78 → 85. Six combo lines tagged (3 wincon-permanents × 2 finishers).
 
 ### Shell-vs-payoff ceiling (DEC-309)
 
-Added 2026-05-29 from DEC-309. A B4 deck has to match its **shell** (manabase + interaction) to its **payoff** (what the proxy says it can actually win with). ScryCheck downgrades brackets when these don't match: Sol Ring + Demonic Tutor + 7-mana coin-flip wincon is not actually B4, no matter what the `bracket` field says.
+Added 2026-05-29 from DEC-309. A deck labelled 4 or 5 has to match its **shell** (manabase + interaction) to its **payoff** (what the proxy says it can actually win with). ScryCheck downgrades brackets when these don't match: Sol Ring + Demonic Tutor + 7-mana coin-flip wincon does not play at the bracket its `bracket` field says. The thresholds below were set on the old scale and are not re-fitted.
 
 The check lives in `scripts/validate_strategy_ceiling.py` and runs as part of `scripts/smoke_test.sh`. It is **non-blocking** — warnings to stdout, exit 0 either way. A `--deck` id with no `deck.json` is a usage error: exit 1, before any report.
 
@@ -287,11 +292,11 @@ The check lives in `scripts/validate_strategy_ceiling.py` and runs as part of `s
 **Detection rules (final thresholds):**
 
 - **shell-exceeds-payoff** (downgrade signal): `shell ≥ 80` AND `payoff < 15%`.
-  → "B4 shell, sub-B4 payoff. Either reduce shell investment or upgrade wincon."
+  → "Strong shell, weak payoff. Either reduce shell investment or upgrade wincon."
 - **payoff-exceeds-shell** (consistency risk): `comboLethal@T6 ≥ 50%` AND `shell < 60`.
   → "Fast wincon, weak shell — combo line exists but won't survive a contested table."
 
-**Turn re-fit (DEC-939, 2026-09-30):** the reads above were originally `CL@T6` / `LP@T7` with the fast rule on `CL@T5`. DEC-937 fixed the goldfish's mana double-spend and every fast deck's lethal curve slid one turn later, which is why the turn-band tables in this document now read True B4 at T7 and the fleet body at T8; the ceiling check's reads moved with them. The four thresholds (`shell_floor=80`, `payoff_floor=15%`, `fast_payoff=50%`, `weak_shell=60`) are unchanged. On the new reads the only fleet warning is grave-dividends (shell 87, payoff 6.7% CL@T7 — Sub-B2 on either read); hidden-legion, which the old reads flagged at LP@T7 13.2% after the goldfish fix, clears at LP@T8 36.5%.
+**Turn re-fit (DEC-939, 2026-09-30):** the reads above were originally `CL@T6` / `LP@T7` with the fast rule on `CL@T5`. DEC-937 fixed the goldfish's mana double-spend and every fast deck's lethal curve slid one turn later, which is why the turn-band tables in this document read True B4 (old scale) at T7 and the fleet body at T8; the ceiling check's reads moved with them. The four thresholds (`shell_floor=80`, `payoff_floor=15%`, `fast_payoff=50%`, `weak_shell=60`) are unchanged. On the new reads the only fleet warning is grave-dividends (shell 87, payoff 6.7% CL@T7 — Sub-B2 (old scale) on either read); hidden-legion, which the old reads flagged at LP@T7 13.2% after the goldfish fix, clears at LP@T8 36.5%.
 
 **Calibration snapshot (2026-05-29):**
 
@@ -315,13 +320,13 @@ Historical — computed across the 15 production decks of the time, on the pre-D
 | witherbloom-the-balancer | 3 | drain-x | 71 | 120 | 71 | 0.0 | 0.0 | 27.0 | 27.0 | ok |
 | zada-hedron-grinder | 3 | combo (multi) | 69 | 102 | 69 | 0.0 | 0.0 | 48.4 | 48.4 | ok |
 
-**Threshold rationale:**
+**Threshold rationale** (historical, 2026-05-29, old scale: "B4" below is old Bracket 4; the bracket column above holds the labels of the time):
 
 - `shell_floor=80` clears the four decks that earn B4-shell scores (creeping-corruption 82, gathering-shadow 82, silverquill 85, mutant-multiplication 86). Anything below isn't paying B4 tax in the first place, so shell-exceeds-payoff isn't the right diagnosis for it.
 - `payoff_floor=15` leaves silverquill (22.4%) above the floor by ~7 points — the canonical multi-axis case that *should not* trigger. Mutant-multiplication (33.3%) and creeping-corruption (46.8%) are well clear.
 - `fast_payoff=50%` (CL@T5 as calibrated; CL@T6 since DEC-939) and `weak_shell=60` form the opposite warning. No current deck triggers it — the closest is superfriends-esika at shell 62 / CL@T5 3.9%. The rule is forward-looking: it catches a future deck that adds a Thoracle line without strengthening its lands or interaction.
 
-**Sanity checks (from DEC-309 acceptance):**
+**Sanity checks (from DEC-309 acceptance; historical, old scale):**
 
 - silverquill-the-disputant does **not** trigger (shell 85, payoff 22.4% — multi-axis case respected). ✓
 - titan-convergence does **not** trigger because its shell (69) is below `shell_floor`. Reason: titan is a B4 *deck* by composition but its shell score is sub-B4. The strategy-ceiling check is specifically about decks that pay the B4 shell tax; titan's gap is "shell needs upgrading," which is a [`metrics.json gaps[]`](../docs/deck-metrics.md) finding, not a ceiling mismatch.

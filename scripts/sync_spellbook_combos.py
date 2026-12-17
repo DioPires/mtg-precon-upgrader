@@ -650,6 +650,90 @@ def match_variant(x: dict, all_keys: set[str], commander_keys: set[str]) -> dict
     return {"kind": "near", "detail": detail}
 
 
+MASS_LAND_DENIAL = "Mass Land Denial"
+
+
+class MatcherIndexError(ValueError):
+    """The matcher index does not have the shape the writer above gives it."""
+
+
+def check_matcher_index(index: object) -> None:
+    """Raise MatcherIndexError naming the first defect of a parsed matcher index.
+
+    The writer above gives it the objects ``cards`` (id to ``{"n": name}``),
+    ``features`` (id to name), ``templates`` and ``meta``, and ``variants``, a
+    non-empty list whose length is ``meta["variantCount"]``. Each row is an
+    object whose ``u``, ``c``, ``r`` and ``p`` are lists of ids that resolve in
+    ``cards``, ``cards``, ``templates`` and ``features``, ``u`` naming at least
+    one card; each feature is a non-empty name. A row set that reads
+    as empty or a feature id that resolves to nothing would lower a floor or
+    hide an advisory without a word, so the bracket check calls this first.
+    """
+    if not isinstance(index, dict):
+        raise MatcherIndexError(f"the index is {type(index).__name__}, not an object")
+    for key in ("cards", "features", "templates", "meta"):
+        if not isinstance(index.get(key), dict):
+            raise MatcherIndexError(f"{key!r} is {type(index.get(key)).__name__}, not an object")
+    variants = index.get("variants")
+    if not isinstance(variants, list) or not variants:
+        raise MatcherIndexError(f"'variants' is {variants!r:.40}, not a non-empty list")
+    count = index["meta"].get("variantCount")
+    if count != len(variants):
+        raise MatcherIndexError(f"'variants' holds {len(variants)} rows, meta.variantCount says {count!r}")
+    for card_id, card in index["cards"].items():
+        if not isinstance(card, dict) or not isinstance(card.get("n"), str) or not card["n"]:
+            raise MatcherIndexError(f"card {card_id} is {card!r:.60}, not an object with a name 'n'")
+    for feature_id, feature in index["features"].items():
+        if not isinstance(feature, str) or not feature:
+            raise MatcherIndexError(f"feature {feature_id} is {feature!r:.60}, not a name")
+    lookups = {"u": index["cards"], "c": index["cards"], "r": index["templates"], "p": index["features"]}
+    for position, row in enumerate(variants):
+        if not isinstance(row, dict):
+            raise MatcherIndexError(f"variants[{position}] is {type(row).__name__}, not an object")
+        for key, table in lookups.items():
+            ids = row.get(key)
+            if not isinstance(ids, list):
+                raise MatcherIndexError(f"variants[{position}] ({row.get('id')}): {key!r} is not a list")
+            if key == "u" and not ids:
+                raise MatcherIndexError(f"variants[{position}] ({row.get('id')}): 'u' names no card")
+            unknown = [i for i in ids if str(i) not in table]
+            if unknown:
+                raise MatcherIndexError(f"variants[{position}] ({row.get('id')}): {key!r} ids {unknown} "
+                                        "resolve to nothing in the index")
+
+
+def index_included(index: dict, deck: dict) -> list[dict]:
+    """The rows of the committed matcher index (MATCHER_INDEX_FILE, parsed) that
+    are complete in ``deck``, by match_variant's rule for an included combo:
+    every card of the row is in the deck (``name_keys`` against
+    ``deck_card_keys``), a card the row requires as commander only as the
+    commander, partner or background, and the row has no template.
+
+    The bracket check (scripts/check_game_changers.py) reads a deck's complete
+    combos from here, with no private file and no network. Each returned row
+    is the index's own (``u`` card ids, ``c`` commander-required ids, ``r``
+    template ids, ``p`` feature ids); ``index["cards"][id]["n"]`` names a card
+    and ``index["features"][id]`` a feature (MASS_LAND_DENIAL among them). A
+    two-card combo is a row with exactly two cards. The index carries no card
+    quantities: tests/test_brackets.py checks that each deck's committed
+    spellbook-combos.json is on the index's corpus and that its two-card,
+    quantity-1 entries are these two-card rows (the same ids, each once, with
+    the same two card names). Call after check_matcher_index has passed the
+    index.
+    """
+    all_keys, commander_keys = deck_card_keys(deck)
+    card_keys = {card_id: name_keys(card["n"]) for card_id, card in index["cards"].items()}
+    rows = []
+    for row in index["variants"]:
+        if row["r"]:
+            continue
+        must_be_commander = {str(card_id) for card_id in row["c"]}
+        if all(card_keys[str(card_id)] & (commander_keys if str(card_id) in must_be_commander else all_keys)
+               for card_id in row["u"]):
+            rows.append(row)
+    return rows
+
+
 # ─── writers ──────────────────────────────────────────────────────────────────
 
 def write_json(path: Path, obj: dict, compact: bool = False) -> int:

@@ -8,7 +8,7 @@
 // split / adventure cards reconcile against `priv_data` owned-card entries
 // (see web/src/data/cardName.ts).
 
-import type { DeckFull } from './types';
+import type { BracketDisplay, DeckFull } from './types';
 import { frontFace } from './cardName';
 import { readOwnedEntries } from './ownedCards';
 import { ROLE_LABEL } from './roleLabels';
@@ -20,7 +20,7 @@ export interface CardUsage {
   commander: string;
   partner?: string;
   colors: string;
-  bracket: string;
+  bracket: BracketDisplay;
   /** "Commander" / "Partner" / role label (e.g. "Card Draw"). */
   role: string;
   /** Quantity in the deck (1 for non-basics; basics may exceed 1). */

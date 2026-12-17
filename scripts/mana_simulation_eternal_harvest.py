@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Eternal Harvest (Meren of Clan Nel Toth).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 3 Golgari decklist.
+efficiency turns 1-10 for the Golgari decklist.
 
 Commander: Meren of Clan Nel Toth ({2}{B}{G}, CMC 4)
 """
@@ -713,7 +713,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
 def print_static_analysis(decklist: list[str], metadata: dict, classified: dict):
     """Print pre-simulation static analysis."""
     print("=" * 65)
-    print("STATIC ANALYSIS — ETERNAL HARVEST (BRACKET 3)")
+    print("STATIC ANALYSIS — ETERNAL HARVEST")
     print("=" * 65)
 
     print(f"\n--- Deck Composition ---")

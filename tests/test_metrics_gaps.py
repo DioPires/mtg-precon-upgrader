@@ -174,17 +174,21 @@ class ComputeGapsJoinTests(unittest.TestCase):
             ],
         )
 
-    def test_protection_shortfall_appears_once_at_bracket_5(self):
+    def test_protection_shortfall_at_label_5_reads_row_4(self):
+        # Label 5 reads target row 4 (TARGET_ROW; there is no row 5): the
+        # protection target is 4 on both tables, so the shortfall appears once,
+        # with the figures of a label-4 deck (2.5 / 4 = 62 of the role row;
+        # 25 x 2.5 / 4 = 15.6 of the resilience component).
         deck = _protection_short_deck()
         deck["bracket"] = "5"
         payload = m.compute(deck, "test-deck-gaps", {}, "test")
         self.assertEqual(
             _named(payload["gaps"], "protection"),
-            [{"role": "protection", "actual": 2.5, "target": 5, "score": 50}],
+            [{"role": "protection", "actual": 2.5, "target": 4, "score": 62}],
         )
         self.assertEqual(
             payload["metrics"]["resilience_health"]["components"]["protection"],
-            {"score": 12.5, "actual": 2.5, "target": 5, "max": 25},
+            {"score": 15.6, "actual": 2.5, "target": 4, "max": 25},
         )
 
 

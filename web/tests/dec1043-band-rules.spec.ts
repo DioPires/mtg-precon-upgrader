@@ -46,11 +46,12 @@ async function resize(page: Page, width: number): Promise<void> {
 }
 
 type Cell = { label: string; left: number; right: number; top: number; padL: number; padR: number };
-type Strip = { left: number; right: number; cells: Cell[]; bracketGaps: number[]; past: string[] };
+type Strip = { left: number; right: number; cells: Cell[]; bracketRows: number; bracketGaps: number[]; past: string[] };
 
-// The stats strip's content box, its cells, the space between the rows of
-// bracket counts, and every cell or text that passes the strip's content edge
-// or its own cell's content edge.
+// The stats strip's content box, its cells, the number of bracket counts, the
+// space between the rows they sit on, and every cell or text that passes the
+// strip's content edge or its own cell's content edge, and every bracket count
+// that passes the content edge of the counts' box.
 async function readStrip(page: Page): Promise<Strip> {
   return page.evaluate(() => {
     const strip = document.querySelector('.gv1-codex-stats')!;
@@ -84,16 +85,24 @@ async function readStrip(page: Page): Promise<Strip> {
         padR: parseFloat(cs.paddingRight),
       };
     });
-    const rows = [...document.querySelectorAll('.gv1-codex-stat-brackets > .gv1-codex-bracket-row')].map((el) =>
-      el.getBoundingClientRect(),
-    );
+    const box = document.querySelector('.gv1-codex-stat-brackets')!;
+    const br = box.getBoundingClientRect();
+    const bcs = getComputedStyle(box);
+    const boxEdge = br.right - parseFloat(bcs.borderRightWidth) - parseFloat(bcs.paddingRight);
+    const counts = [...box.querySelectorAll(':scope > .gv1-codex-bracket-row')];
+    const rows = counts.map((el) => el.getBoundingClientRect());
+    counts.forEach((el, i) => {
+      if (rows[i].right > boxEdge + 0.5) {
+        past.push(`BRACKETS: "${(el.textContent ?? '').trim()}" ends at ${rows[i].right.toFixed(1)}, counts box edge ${boxEdge.toFixed(1)}`);
+      }
+    });
     const tops = [...new Set(rows.map((r) => Math.round(r.top)))].sort((a, b) => a - b);
     const bracketGaps = tops.slice(1).map((top, i) => {
       const above = Math.max(...rows.filter((r) => Math.round(r.top) === tops[i]).map((r) => r.bottom));
       const below = Math.min(...rows.filter((r) => Math.round(r.top) === top).map((r) => r.top));
       return Math.round((below - above) * 10) / 10;
     });
-    return { left, right, cells, bracketGaps, past };
+    return { left, right, cells, bracketRows: rows.length, bracketGaps, past };
   });
 }
 
@@ -188,9 +197,27 @@ test.describe('DEC-1101 kill cases, web fonts', () => {
       for (const c of strip.cells) {
         if (c.padL !== 16 || c.padR !== 16) faults.push(`${width}px: ${c.label} cell has ${c.padL}px / ${c.padR}px sides`);
       }
-      if (strip.bracketGaps.length === 0) faults.push(`${width}px: the bracket counts sit on one row`);
       for (const gap of strip.bracketGaps) if (Math.abs(gap - 8) > 0.5) faults.push(`${width}px: bracket rows ${gap}px apart`);
       faults.push(...strip.past.map((p) => `${width}px: ${p}`));
+    }
+    // Since the brackets of 2026-12-14 the labels are '3', '4' and '5' (and
+    // '?' for a stored value that is none of them): at most four one-character
+    // counts, which fit on one row in the band, so the committed fleet never
+    // wraps them. The band still declares the wrap and its 8px row gap; narrow
+    // the counts' box so that they must wrap, one count a row, and read the gap
+    // and that nothing passes an edge. With the web fonts the widest count,
+    // "5 11", is 16.4px wide, and two counts with the 16px gap between them
+    // need at least 35.6px ("3 2" and "4 6": 10.3 + 16 + 9.3): 24px holds one
+    // count and not two.
+    await page.addStyleTag({ content: '.gv1-codex-stat-brackets { max-width: 24px; }' });
+    for (const width of [769, 787, 824]) {
+      await resize(page, width);
+      const strip = await readStrip(page);
+      if (strip.bracketGaps.length !== strip.bracketRows - 1) {
+        faults.push(`${width}px, narrowed: ${strip.bracketRows} bracket counts on ${strip.bracketGaps.length + 1} row(s)`);
+      }
+      for (const gap of strip.bracketGaps) if (Math.abs(gap - 8) > 0.5) faults.push(`${width}px, narrowed: bracket rows ${gap}px apart`);
+      faults.push(...strip.past.map((p) => `${width}px, narrowed: ${p}`));
     }
     expect(faults, 'Codex stats strip in the band').toEqual([]);
   });

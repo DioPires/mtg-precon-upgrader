@@ -113,7 +113,7 @@ test('Compare shows Vitals + bracket-normalized columns (DEC-390)', async ({ pag
   await expect(firstNorm).toHaveText(/\d+|—/);
 
   // Footer explains the two-score semantics.
-  await expect(page.locator('.gv1-cmp-foot')).toContainText(/bracket bar/i);
+  await expect(page.locator('.gv1-cmp-foot')).toContainText(/own bracket label/i);
   await expect(page.locator('.gv1-cmp-foot')).toContainText(/apples-to-apples/i);
 });
 

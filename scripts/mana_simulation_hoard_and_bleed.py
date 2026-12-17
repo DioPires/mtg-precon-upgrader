@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Hoard and Bleed (Smaug, Wicked Worm).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 4- Rakdos Treasure-aristocrats decklist.
+efficiency turns 1-10 for the Rakdos Treasure-aristocrats decklist.
 
 Commander: Smaug, Wicked Worm ({3}{B}{R}, CMC 5). Its ETB makes X Treasures where
 X counts artifacts OPPONENTS control, so a solitaire model cannot credit it any

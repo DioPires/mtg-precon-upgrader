@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for The White Forge (Gandalf the White).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 4 mono-white artifact ETB/LTB decklist.
+efficiency turns 1-10 for the mono-white artifact ETB/LTB decklist.
 
 Commander: Gandalf the White ({3}{W}{W}, CMC 5)
 

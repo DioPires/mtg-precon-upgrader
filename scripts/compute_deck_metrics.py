@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bracket_lib
 import gate_tags_lib
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -42,28 +43,35 @@ GLOBAL_WEIGHT_OPTIONS: dict[str, tuple[float, float, float, float, float, float]
 DEFAULT_WEIGHT_OPTION = "A"
 
 # DEC-389 — global_health_normalized scores every deck against this one fixed
-# reference bracket's target tables, so cross-deck comparison doesn't mix bars
-# (a bracket redeclaration alone must not move the normalized score).
+# reference target row, so cross-deck comparison doesn't mix bars (a bracket
+# relabel alone must not move the normalized score).
 NORMALIZED_REFERENCE_BRACKET = 3
+
+# The target row each label reads (owner-approved plan "Adopt the official
+# Commander brackets of 2026-12-14", step 2): label 3 reads row 3, labels 4 and
+# 5 read row 4. There is no row 5: no deck reads it and no fleet deck is cEDH.
+# Applied once in compute(); every target table below is indexed by row,
+# strictly.
+TARGET_ROW = {3: 3, 4: 4, 5: 4}
 
 # The closed role set (docs/role-taxonomy.md), defined once in gate_tags_lib,
 # which the deck validator and the simulation export check every decklist
 # entry against.
 VALID_ROLES = gate_tags_lib.ROLES
 
-# docs/deck-metrics.md — per-role targets per bracket
+# docs/deck-metrics.md — per-role targets per target row (TARGET_ROW)
 ROLE_TARGETS = {
-    "ramp":          {3: 10, 4: 10, 5: 12},
-    "card-draw":     {3:  8, 4: 10, 5: 12},
-    "removal-spot":  {3:  6, 4:  8, 5:  8},
-    "removal-board": {3:  2, 4:  3, 5:  3},
-    "protection":    {3:  2, 4:  4, 5:  5},
-    "tutor":         {3:  2, 4:  4, 5:  6},
-    "wincon":        {3:  2, 4:  3, 5:  3},
-    "counterspell":  {3:  4, 4:  6, 5:  8},
+    "ramp":          {3: 10, 4: 10},
+    "card-draw":     {3:  8, 4: 10},
+    "removal-spot":  {3:  6, 4:  8},
+    "removal-board": {3:  2, 4:  3},
+    "protection":    {3:  2, 4:  4},
+    "tutor":         {3:  2, 4:  4},
+    "wincon":        {3:  2, 4:  3},
+    "counterspell":  {3:  4, 4:  6},
 }
 
-INTERACTION_TARGETS = {3: 10, 4: 14, 5: 18}
+INTERACTION_TARGETS = {3: 10, 4: 14}
 
 # Deck-level `wincon_style` adjusts the wincon row in role_coverage. See
 # docs/deck-metrics.md §role_coverage_health/wincon_style for rationale.
@@ -96,14 +104,14 @@ COHESION_BASE_ROLES = {"payoff", "engine", "wincon", "threat"}
 # DEC-308 — resilience_health targets keyed by deck-level `wincon_style`.
 # Rationale lives in docs/deck-metrics.md §resilience_health.
 RESILIENCE_RECURSION_TARGETS: dict[str | None, dict[int, int]] = {
-    "combo":             {3: 1, 4: 2, 5: 2},
-    "value-incremental": {3: 3, 4: 4, 5: 5},
-    "discrete-threats":  {3: 2, 4: 3, 5: 3},
-    "combat":            {3: 2, 4: 3, 5: 4},
-    "drain":             {3: 2, 4: 3, 5: 4},
-    "drain-x":           {3: 2, 4: 3, 5: 4},
-    "mixed":             {3: 2, 4: 3, 5: 4},
-    None:                {3: 2, 4: 3, 5: 4},
+    "combo":             {3: 1, 4: 2},
+    "value-incremental": {3: 3, 4: 4},
+    "discrete-threats":  {3: 2, 4: 3},
+    "combat":            {3: 2, 4: 3},
+    "drain":             {3: 2, 4: 3},
+    "drain-x":           {3: 2, 4: 3},
+    "mixed":             {3: 2, 4: 3},
+    None:                {3: 2, 4: 3},
 }
 RESILIENCE_WINCON_LINE_FLOOR: dict[str | None, int] = {
     "combo": 1,
@@ -118,7 +126,7 @@ RESILIENCE_WINCON_LINE_FLOOR: dict[str | None, int] = {
 # winConditions[] lines above the floor that earn full redundancy credit. The
 # score ratio and the emitted `target` (floor + this) share the one number.
 RESILIENCE_REDUNDANCY_EXTRA_LINES = 2
-RESILIENCE_PROTECTION_TARGETS = {3: 2, 4: 4, 5: 5}
+RESILIENCE_PROTECTION_TARGETS = {3: 2, 4: 4}
 RESILIENCE_GY_TARGET = 6
 RESILIENCE_GY_ROLES = {"recursion", "engine"}
 
@@ -130,7 +138,7 @@ RESILIENCE_GY_ROLES = {"recursion", "engine"}
 # (fast payoff CL@T6) without changing either number here.
 WIN_TURN_BEST_THRESHOLD = 15.0
 WIN_TURN_TYPICAL_THRESHOLD = 50.0
-WIN_TURN_DRAG = {3: 0, 4: 1, 5: 2}
+WIN_TURN_DRAG = {3: 0, 4: 1}
 
 ARCHETYPE_COHESION_EXT = {
     "graveyard-reanimator": {"recursion"},
@@ -511,7 +519,7 @@ def role_count(deck: dict) -> dict[str, float]:
     return counts
 
 
-def role_coverage_health(deck: dict, deck_ci: set[str], bracket: int) -> tuple[dict, list[dict]]:
+def role_coverage_health(deck: dict, deck_ci: set[str], row: int) -> tuple[dict, list[dict]]:
     counts = role_count(deck)
     by_role: dict[str, dict] = {}
     per_scores = []
@@ -521,10 +529,10 @@ def role_coverage_health(deck: dict, deck_ci: set[str], bracket: int) -> tuple[d
     wincon_target_override = WINCON_STYLE_TARGET.get(wincon_style)
     engine_substitutes = wincon_style in WINCON_STYLE_ENGINE_SUB
 
-    for role, by_bracket in ROLE_TARGETS.items():
+    for role, by_row in ROLE_TARGETS.items():
         if role == "counterspell" and "U" not in deck_ci:
             continue
-        target = by_bracket.get(bracket, by_bracket[4])
+        target = by_row[row]
         actual = counts.get(role, 0.0)
 
         if role == "wincon":
@@ -613,7 +621,7 @@ def curve_health(deck: dict, mirror: dict[str, dict]) -> dict:
 
 # ---- Interaction density ----------------------------------------------------
 
-def interaction_density(deck: dict, bracket: int) -> dict:
+def interaction_density(deck: dict, row: int) -> dict:
     counts = role_count(deck)  # primary 1.0, secondary 0.5
     rs = counts.get("removal-spot", 0.0)
     rb = counts.get("removal-board", 0.0)
@@ -627,7 +635,7 @@ def interaction_density(deck: dict, bracket: int) -> dict:
     bonus = 1.0 if cmd_roles & {"removal-spot", "removal-board", "counterspell", "protection"} else 0.0
     weighted += bonus
 
-    target = INTERACTION_TARGETS.get(bracket, INTERACTION_TARGETS[4])
+    target = INTERACTION_TARGETS[row]
     score = round(min(weighted / target, 1.2) * 100)
     return {
         "score": score,
@@ -645,9 +653,10 @@ def interaction_density(deck: dict, bracket: int) -> dict:
 
 # ---- Gameplan cohesion ------------------------------------------------------
 
-def gameplan_cohesion(
-    deck: dict, mirror: dict[str, dict], bracket: int, apply_bracket_penalty: bool = True
-) -> dict:
+def gameplan_cohesion(deck: dict, mirror: dict[str, dict]) -> dict:
+    """Share of the nonland spells whose primary role is in the cohesion set.
+    It reads no bracket: the label's combo penalties were removed with the
+    official brackets of 2026-12-14 (owner ruling R6, 2026-12-16)."""
     archetypes = deck.get("archetypes") or []
     cohesion_set = set(COHESION_BASE_ROLES)
     extensions: list[str] = []
@@ -707,16 +716,7 @@ def gameplan_cohesion(
     in_set_pct = (in_set / nonland_total) if nonland_total else 0.0
     raw = in_set_pct * 100
 
-    # The combo penalty judges fit against the deck's *declared* bracket, not
-    # construction quality — the normalized companion score (DEC-389) skips it.
-    penalty = 0.0
-    if apply_bracket_penalty:
-        if combo_wincons >= 1 and bracket == 3:
-            penalty += 15
-        if combo_wincons >= 2 and bracket == 4:
-            penalty += 10
-
-    score = max(0.0, raw - penalty)
+    score = raw
     if not has_wincon:
         score = min(score, 50.0)
 
@@ -727,7 +727,6 @@ def gameplan_cohesion(
         "combo_wincons": combo_wincons,
         "has_wincon": has_wincon,
         "tutor_count": round(tutor_count, 1),
-        "penalty": round(penalty, 1),
     }
 
 
@@ -772,18 +771,16 @@ def _gy_second_hand_count(deck: dict) -> float:
     return total
 
 
-def resilience_health(deck: dict, bracket: int) -> tuple[dict, list[dict]]:
+def resilience_health(deck: dict, row: int) -> tuple[dict, list[dict]]:
     wincon_style = deck.get("wincon_style")
     recursion_target = (
         RESILIENCE_RECURSION_TARGETS.get(wincon_style)
         or RESILIENCE_RECURSION_TARGETS[None]
-    ).get(bracket, RESILIENCE_RECURSION_TARGETS[None][4])
+    )[row]
     wincon_floor = RESILIENCE_WINCON_LINE_FLOOR.get(
         wincon_style, RESILIENCE_WINCON_LINE_FLOOR[None]
     )
-    protection_target = RESILIENCE_PROTECTION_TARGETS.get(
-        bracket, RESILIENCE_PROTECTION_TARGETS[4]
-    )
+    protection_target = RESILIENCE_PROTECTION_TARGETS[row]
 
     recursion_count = _role_count_weighted(deck, "recursion")
     protection_count = _role_count_weighted(deck, "protection")
@@ -836,7 +833,7 @@ def resilience_health(deck: dict, bracket: int) -> tuple[dict, list[dict]]:
             "components": components,
             "inputs": {
                 "wincon_style": wincon_style,
-                "bracket_effective": bracket,
+                "bracket_effective": row,
             },
         },
         gaps,
@@ -904,14 +901,15 @@ def _read_simulation(deck_id: str) -> dict | None:
         return None
 
 
-def win_turn_triple(deck: dict, deck_id: str, bracket: int) -> dict | None:
+def win_turn_triple(deck: dict, deck_id: str, row: int) -> dict | None:
     """Derive a Best/Typical/Contested win-turn triple from simulation.json.
 
     Returns None when the triple should be entirely suppressed (no sim, or the
     selected payoff curve is flat at zero). Otherwise returns a dict with
     `best`, `typical`, `contested` (any may be None when the threshold is not
     reached inside the simulated window), plus the curve `source` and the
-    `bracket_drag` actually applied so the math is reproducible.
+    `bracket_drag` (WIN_TURN_DRAG of the deck's target row) actually applied so
+    the math is reproducible.
     """
     sim = _read_simulation(deck_id)
     if sim is None:
@@ -947,7 +945,7 @@ def win_turn_triple(deck: dict, deck_id: str, bracket: int) -> dict | None:
 
     best = next((t for t, v in curve if v >= WIN_TURN_BEST_THRESHOLD), None)
     typical = next((t for t, v in curve if v >= WIN_TURN_TYPICAL_THRESHOLD), None)
-    drag = WIN_TURN_DRAG.get(bracket, WIN_TURN_DRAG[4])
+    drag = WIN_TURN_DRAG[row]
     contested = (typical + drag) if typical is not None else None
 
     return {
@@ -972,22 +970,6 @@ def commander_color_identity(deck: dict, mirror: dict[str, dict]) -> set[str]:
     if card:
         return set(card.get("color_identity") or [])
     return set()
-
-
-def parse_bracket(deck: dict) -> int:
-    # Canonical mapping: "3+" → 3, "4+" → 4 (DEC-308). The "+" suffix is a
-    # display flourish meaning "slightly above" — target tables collapse it to
-    # the base bracket. See docs/deck-metrics.md §bracket-mapping.
-    raw = str(deck.get("bracket", 4)).strip().rstrip("+")
-    try:
-        b = int(raw)
-    except (TypeError, ValueError):
-        return 4
-    if b not in (3, 4, 5):
-        if b < 3:
-            return 3
-        return 5
-    return b
 
 
 def validate_roles(deck: dict, deck_id: str) -> list[str]:
@@ -1165,14 +1147,16 @@ def compute(
             print(f"  WARN {e}", file=sys.stderr)
 
     deck_ci = commander_color_identity(deck, mirror)
-    bracket = parse_bracket(deck)
+    # Raises bracket_lib.LabelError on a label other than "3", "4" or "5".
+    label = bracket_lib.parse_label(deck.get("bracket"))
+    row = TARGET_ROW[label]
 
     manabase = manabase_health(deck, mirror, deck_ci)
-    role_cov, role_gaps = role_coverage_health(deck, deck_ci, bracket)
+    role_cov, role_gaps = role_coverage_health(deck, deck_ci, row)
     curve = curve_health(deck, mirror)
-    interaction = interaction_density(deck, bracket)
-    cohesion = gameplan_cohesion(deck, mirror, bracket)
-    resilience, resilience_gaps = resilience_health(deck, bracket)
+    interaction = interaction_density(deck, row)
+    cohesion = gameplan_cohesion(deck, mirror)
+    resilience, resilience_gaps = resilience_health(deck, row)
 
     weights = GLOBAL_WEIGHT_OPTIONS[weight_option]
     global_health = blend_global_health(
@@ -1181,19 +1165,17 @@ def compute(
         weights,
     )
 
-    # DEC-389 — companion score against the fixed reference bracket's targets.
-    # Manabase + curve are bracket-independent and reused as-is; the cohesion
-    # bracket-fit combo penalty is excluded (declared-bracket concern, not
-    # construction quality). Gaps from the normalized pass are discarded —
-    # gaps[] stays scored against the deck's own declared bar.
+    # DEC-389 — companion score against the fixed reference row's targets.
+    # Manabase, curve and cohesion read no target row and are reused as-is.
+    # Gaps from the normalized pass are discarded — gaps[] stays scored
+    # against the deck's own row.
     norm_bracket = NORMALIZED_REFERENCE_BRACKET
     role_cov_norm, _ = role_coverage_health(deck, deck_ci, norm_bracket)
     interaction_norm = interaction_density(deck, norm_bracket)
-    cohesion_norm = gameplan_cohesion(deck, mirror, norm_bracket, apply_bracket_penalty=False)
     resilience_norm, _ = resilience_health(deck, norm_bracket)
     global_health_normalized = blend_global_health(
         manabase["score"], role_cov_norm["score"], curve["score"],
-        interaction_norm["score"], cohesion_norm["score"], resilience_norm["score"],
+        interaction_norm["score"], cohesion["score"], resilience_norm["score"],
         weights,
     )
 
@@ -1203,15 +1185,15 @@ def compute(
         resilience_components=resilience.get("components", {}),
     )
 
-    win_turn = win_turn_triple(deck, deck_id, bracket)
+    win_turn = win_turn_triple(deck, deck_id, row)
 
     return {
         "version": 2,
         "methodology": METHODOLOGY_VERSION,
         "deck_id": deck_id,
         "commander": deck.get("commander", ""),
-        "bracket": str(deck.get("bracket", bracket)),
-        "bracket_effective": bracket,
+        "bracket": deck["bracket"],
+        "bracket_effective": row,
         "color_identity": sorted(deck_ci),
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "scryfall_mirror_updated_at": mirror_updated_at,
@@ -1241,7 +1223,7 @@ def compute(
                 "role":        role_cov_norm["score"],
                 "curve":       curve["score"],
                 "interaction": interaction_norm["score"],
-                "cohesion":    cohesion_norm["score"],
+                "cohesion":    cohesion["score"],
                 "resilience":  resilience_norm["score"],
             },
         },
@@ -1356,6 +1338,15 @@ def main(argv: list[str]) -> int:
             return 1
     else:
         paths = sorted(DECKS_DIR.glob("*/deck.json"))
+
+    # Every label is read before anything is written: one that is not "3",
+    # "4" or "5" stops the run, naming its deck.
+    for p in paths:
+        try:
+            bracket_lib.parse_label(json.loads(p.read_text()).get("bracket"))
+        except bracket_lib.LabelError as e:
+            print(f"  [{p.parent.name}] {e}; no metrics written", file=sys.stderr)
+            return 1
 
     mirror, mirror_updated_at = load_mirror()
 

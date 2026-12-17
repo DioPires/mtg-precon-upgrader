@@ -2,7 +2,7 @@
 """Monte Carlo mana base simulation for Eternal Agony (Valgavoth, Harrower of Souls).
 
 Simulates 100,000 games measuring mana production, color balance, and curve
-efficiency turns 1-10 for the Bracket 4 Rakdos decklist.
+efficiency turns 1-10 for the Rakdos decklist.
 
 Commander: Valgavoth, Harrower of Souls ({2}{B}{R}, CMC 4) — DEC-362 swap;
 The Lord of Pain moved into the 99.
@@ -678,7 +678,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
 def print_static_analysis(decklist: list[str], metadata: dict, classified: dict):
     """Print pre-simulation static analysis."""
     print("=" * 65)
-    print("STATIC ANALYSIS — ETERNAL AGONY (BRACKET 4)")
+    print("STATIC ANALYSIS — ETERNAL AGONY")
     print("=" * 65)
 
     # Deck composition
