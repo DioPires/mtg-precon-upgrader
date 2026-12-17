@@ -23,7 +23,7 @@ function makeBundle(over: Partial<RawDeckBundle> = {}): RawDeckBundle {
       lastUpdatedSet: 'Tarkir: Dragonstorm',
       sources: [
         { type: 'edhrec', name: 'EDHREC' },
-        { type: 'ai-inferred', name: 'Claude analysis' },
+        { type: 'ai-inferred', name: 'Card-text analysis' },
       ],
       guideContent: { strategyOverview: 'Cascade. Win. Repeat.' },
       categories: [

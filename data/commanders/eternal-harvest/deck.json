@@ -63,7 +63,7 @@
     },
     {
       "type": "ai-inferred",
-      "name": "Claude analysis",
+      "name": "Card-text analysis",
       "detail": "Bracket 3 optimization, synergy identification, and card selection"
     },
     {
@@ -144,7 +144,7 @@
     }
   ],
   "guideContent": {
-    "strategyOverview": "Golgari reanimation engine that accumulates experience counters through sacrifice, then uses Meren's end-step trigger to return creatures from graveyard to hand or battlefield. Early turns deploy mana dorks for acceleration, plus Overlord of the Balemurk via impending to start milling immediately. Mid-game establishes sacrifice loops with Spore Frog for protection, Sakura-Tribe Elder for ramp, Bitterblossom for consistent token fodder, and Priest of Forgotten Gods for a multi-axis sac outlet that draws, drains, generates mana, and forces opponent sacrifices. Bloodghast provides self-recurring sac fodder that returns whenever a land enters under your control, Braids, Arisen Nightmare turns spare fodder into cards or opponent life loss at each end step, and Plaguecrafter loops with Meren for a repeating no-target edict. The drain package — Blood Artist, Zulaport Cutthroat, Bastion of Remembrance, and Sephiroth's permanent emblem — converts every death into opponent life loss. Bloodline Recollector turns any turn with three deaths into a repeatable draw-three for one black mana, and Meren returns it when it is sacrificed. Black Market Connections compounds the engine with Treasure ramp, card draw, and changeling bodies every turn. Griselbrand is the top reanimation target: Entomb or Buried Alive puts it into the graveyard, Reanimate, Animate Dead or Victimize returns it, and on the battlefield it pays 7 life to draw seven cards, with no tap and at instant speed, as often as life allows. Mikaeus, the Unhallowed gives all non-Human creatures undying, doubling the value of every sacrifice. With Yawgmoth's -1/-1 counters canceling undying's +1/+1 counters, the deck achieves infinite loops — draw the deck, drain all opponents with Blood Artist or Bastion of Remembrance, or repeatedly reanimate Gray Merchant and Kokusho for lethal drain. Avacyn, Angel of Horror returns every nontoken creature that dies at the next end step, so with a free outlet each creature can die once per end step, four times per turn cycle; Kokusho alone drains 20 per cycle that way, 40 with Drivnod. Walking Ballista at X=0 with Mikaeus creates the most compact infinite death trigger loop — Entomb + Reanimate assembles it. Gravecrawler provides a parallel infinite combo line with Phyrexian Altar and any other Zombie (Warren Soultrader or Gray Merchant of Asphodel). Simulacrum Shaper fetches a basic land on every entry and draws a card when it dies, so one sacrifice plus Meren's end-step return nets a land and a card each turn cycle. Late-game cheats in Archon of Cruelty for devastating value, or casts Living Death to reanimate an entire graveyard at once. Grave Pact locks opponents out of creatures while the drain battery closes the game."
+    "strategyOverview": "Golgari reanimation engine that accumulates experience counters through sacrifice, then uses Meren's end-step trigger to return creatures from graveyard to hand or battlefield. Early turns deploy mana dorks for acceleration, plus Overlord of the Balemurk via impending to start milling immediately. Mid-game establishes sacrifice loops with Spore Frog for protection, Sakura-Tribe Elder for ramp, Bitterblossom for consistent token fodder, and Priest of Forgotten Gods for a multi-axis sac outlet that draws, drains, generates mana, and forces opponent sacrifices. Bloodghast provides self-recurring sac fodder that returns whenever a land enters under your control, Braids, Arisen Nightmare turns spare fodder into cards or opponent life loss at each end step, and Plaguecrafter loops with Meren for a repeating no-target edict. The drain package — Blood Artist, Zulaport Cutthroat, Bastion of Remembrance, and Sephiroth's permanent emblem — converts every death into opponent life loss. Bloodline Recollector turns any turn with three deaths into a repeatable draw-three for one black mana, and Meren's end-step trigger returns it after it is sacrificed. Black Market Connections compounds the engine with Treasure ramp, card draw, and changeling bodies every turn. Griselbrand is the top reanimation target: Entomb or Buried Alive puts it into the graveyard, Reanimate, Animate Dead or Victimize returns it, and on the battlefield it pays 7 life to draw seven cards, with no tap and at instant speed, as often as life allows. Mikaeus, the Unhallowed gives all non-Human creatures undying, doubling the value of every sacrifice. With Yawgmoth's -1/-1 counters canceling undying's +1/+1 counters, the deck achieves infinite loops — draw the deck, drain all opponents with Blood Artist or Bastion of Remembrance, or repeatedly reanimate Gray Merchant and Kokusho for lethal drain. Avacyn, Angel of Horror returns every nontoken creature that dies at the next end step, so with a free outlet each creature can die once per end step, four times per turn cycle; Kokusho alone drains 20 per cycle that way, 40 with Drivnod. Walking Ballista at X=0 with Mikaeus creates the most compact infinite death trigger loop — Entomb + Reanimate assembles it. Gravecrawler provides a parallel infinite combo line with Phyrexian Altar and any other Zombie (Warren Soultrader or Gray Merchant of Asphodel). Simulacrum Shaper fetches a basic land on every entry and draws a card when it dies, so one sacrifice plus Meren's end-step return at 3+ experience nets a land and a card each turn cycle. Late-game cheats in Archon of Cruelty for devastating value, or casts Living Death to reanimate an entire graveyard at once. Grave Pact makes each opponent sacrifice a creature for every creature of ours that dies while the drain battery closes the game."
   },
   "categories": [
     {
@@ -256,11 +256,11 @@
         "Gray Merchant of Asphodel",
         "Meren of Clan Nel Toth"
       ],
-      "description": "Meren reanimates Gray Merchant at each end step once you have enough experience counters. Each ETB drains 6-10 life from each opponent based on black devotion. Over 2-3 turn cycles, cumulative drain reaches 40+ life across the table, killing all opponents without needing combat.",
+      "description": "Meren reanimates Gray Merchant at each of your end steps once you have enough experience counters. Each ETB drains 6-10 life from each opponent based on black devotion. Over 2-3 turn cycles, with Gray Merchant sacrificed before each of your end steps so Meren can target it again, her returns alone drain 12-30 life from each opponent (36-90 across the table); at that rate a full table at 40 life falls in four to seven cycles, without needing combat.",
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Strategic win path identification"
         }
       ]
@@ -283,7 +283,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Strategic win path identification"
         }
       ]
@@ -295,27 +295,27 @@
         "Meren of Clan Nel Toth",
         "Ashnod's Altar"
       ],
-      "description": "Sacrifice Kokusho to drain 5 life from each opponent and gain 15. Meren reanimates Kokusho at end step. Repeat each turn cycle. With a sacrifice outlet like Ashnod's Altar, each loop is a 15-life swing across the table. Three cycles from a full table is lethal.",
+      "description": "Sacrifice Kokusho to drain 5 life from each opponent and gain 15. Meren reanimates Kokusho at your end step once you have six experience counters. Repeat each turn cycle. With a sacrifice outlet like Ashnod's Altar, each loop is a 15-life swing across the table. Eight cycles from a full table at 40 life is lethal, four with Drivnod, Carnage Dominus doubling the death trigger.",
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Strategic win path identification"
         }
       ]
     },
     {
-      "title": "Grave Pact Board Lock",
+      "title": "Grave Pact Edict Loop",
       "cards": [
         "Grave Pact",
         "Bloodghast",
         "Ashnod's Altar"
       ],
-      "description": "Sacrifice Bloodghast to Ashnod's Altar. Grave Pact forces each opponent to sacrifice a creature. Play a land to return Bloodghast for free. Repeat every turn to strip all opposing creatures. With the board clear, attack freely with Meren's reanimated threats to close the game.",
+      "description": "Sacrifice Bloodghast to Ashnod's Altar. Grave Pact forces each opponent to sacrifice a creature. Play a land to return Bloodghast for free. Repeat each time a land you control enters (your land drop included) to strip one creature from each opponent each time. With the board clear, attack freely with Meren's reanimated threats to close the game.",
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Strategic win path identification"
         }
       ]
@@ -331,7 +331,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Strategic win path identification"
         }
       ]
@@ -348,7 +348,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Drain battery win condition"
         }
       ]
@@ -499,12 +499,12 @@
   ],
   "synergies": [
     {
-      "title": "Fog Lock",
+      "title": "Recurring Fog",
       "cards": [
         "Meren of Clan Nel Toth",
         "Spore Frog"
       ],
-      "description": "Fog every turn for free at 1+ experience counters. Spore Frog sacrifices to prevent combat damage, Meren returns it at end step. Repeatable fog lock that shuts down combat-focused decks.",
+      "description": "One fog per turn cycle for free at 1+ experience counters. Spore Frog sacrifices to prevent combat damage, Meren returns it at your end step. Repeatable fog that blanks one opponent's combat each turn cycle; with Meren alone, the other two opponents' combats are not covered.",
       "sources": [
         {
           "type": "edhrec",
@@ -519,7 +519,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Core defensive loop"
         }
       ]
@@ -530,7 +530,7 @@
         "Meren of Clan Nel Toth",
         "Sakura-Tribe Elder"
       ],
-      "description": "Sacrifice Sakura-Tribe Elder for a basic land, then Meren returns it at end step with 1+ XP. Net result: free land every turn cycle plus an experience counter each sacrifice.",
+      "description": "Sacrifice Sakura-Tribe Elder for a basic land, then Meren returns it at your end step with 2+ XP. Net result: free land every turn cycle plus an experience counter each sacrifice.",
       "sources": [
         {
           "type": "edhrec",
@@ -540,7 +540,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis"
+          "name": "Card-text analysis"
         }
       ]
     },
@@ -550,7 +550,7 @@
         "Buried Alive",
         "Victimize"
       ],
-      "description": "Buried Alive tutors 3 creatures to graveyard. Victimize sacrifices 1 creature to reanimate 2 of those targets. Net: pay 6 mana across 2 spells, get 2 premium creatures on battlefield plus an experience counter from the sacrifice.",
+      "description": "Buried Alive tutors 3 creatures to graveyard. Victimize sacrifices 1 creature to reanimate 2 of those targets. Net: pay 6 mana across 2 spells, get 2 premium creatures on battlefield plus an experience counter from the sacrifice if Meren is on the battlefield and is not the creature sacrificed.",
       "sources": [
         {
           "type": "edhrec",
@@ -565,18 +565,18 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis"
+          "name": "Card-text analysis"
         }
       ]
     },
     {
-      "title": "Board Lock",
+      "title": "Bloodghast Edict Loop",
       "cards": [
         "Grave Pact",
         "Bloodghast",
         "Ashnod's Altar"
       ],
-      "description": "Sacrifice Bloodghast to Ashnod's Altar. Opponents each sacrifice a creature (Grave Pact). Play a land, Bloodghast returns for free. Repeat every turn. Strips all opposing creatures at no card cost.",
+      "description": "Sacrifice Bloodghast to Ashnod's Altar. Opponents each sacrifice a creature (Grave Pact). Play a land, Bloodghast returns for free. Repeat each time a land you control enters, your land drop included. Strips one creature from each opponent per land at no card cost.",
       "sources": [
         {
           "type": "edhrec",
@@ -585,7 +585,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis"
+          "name": "Card-text analysis"
         }
       ]
     },
@@ -599,18 +599,18 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Self-recurring fodder + Priest synergy"
         }
       ]
     },
     {
-      "title": "XP Proliferate",
+      "title": "Sac Draw and Proliferate",
       "cards": [
         "Yawgmoth, Thran Physician",
         "Bloodghast"
       ],
-      "description": "Sacrifice a creature to Yawgmoth: draw a card, put -1/-1 counter on a creature, AND proliferate (choose experience counters). With Bloodghast recurring for free, each land drop = sac draw + proliferate XP.",
+      "description": "Pay 1 life and sacrifice another creature to Yawgmoth: put a -1/-1 counter on up to one target creature and draw a card. Proliferate is a separate ability: {B}{B} and a discard, choosing yourself to add an experience counter (you need one already). With Bloodghast recurring for free, each land drop = a sac draw for 1 life, plus an experience counter if Meren is on the battlefield; proliferating XP costs {B}{B} and a card each time.",
       "sources": [
         {
           "type": "youtube",
@@ -619,7 +619,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis"
+          "name": "Card-text analysis"
         }
       ]
     },
@@ -629,7 +629,7 @@
         "Gray Merchant of Asphodel",
         "Meren of Clan Nel Toth"
       ],
-      "description": "Meren reanimates Gray Merchant each end step. Each ETB drains 6-10 life from each opponent based on black devotion. 2-3 cycles = 40+ total drain across the table. Primary win condition.",
+      "description": "Meren reanimates Gray Merchant at each of your end steps at 5+ XP. Each ETB drains 6-10 life from each opponent based on black devotion. 2-3 cycles, with Gray Merchant sacrificed before each of your end steps = 36-90 total drain across the table (12-30 from each opponent). Primary win condition.",
       "sources": [
         {
           "type": "edhrec",
@@ -644,7 +644,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis"
+          "name": "Card-text analysis"
         }
       ]
     },
@@ -659,7 +659,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Self-recurring creature + equipment synergy"
         }
       ]
@@ -670,11 +670,11 @@
         "Sephiroth, Fabled SOLDIER",
         "Meren of Clan Nel Toth"
       ],
-      "description": "Meren reanimates Sephiroth each end step at 3+ XP. ETB optionally sacs a creature for draw. Each creature death drains an opponent. After 4 deaths in one turn, Sephiroth transforms and grants a permanent emblem that drains on every future death — stacking with Blood Artist and Zulaport Cutthroat.",
+      "description": "Meren reanimates Sephiroth at your end step at 3+ XP whenever it is in your graveyard. ETB optionally sacs a creature for draw. Each creature death drains an opponent. After 4 deaths in one turn, Sephiroth transforms and grants a permanent emblem that drains on every future death — stacking with Blood Artist and Zulaport Cutthroat.",
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Multi-role engine synergy"
         }
       ]
@@ -690,7 +690,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Token-fueled sacrifice engine"
         }
       ]
@@ -706,7 +706,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Drain redundancy package"
         }
       ]
@@ -717,11 +717,11 @@
         "Archon of Cruelty",
         "Meren of Clan Nel Toth"
       ],
-      "description": "Reanimate Archon from the graveyard; its ETB forces an opponent to sacrifice a creature/planeswalker, discard, and lose 3 while you draw a card and gain 3 life. Sacrifice it for a Meren experience counter, then return it at end step and reanimate again next turn for a recurring beating.",
+      "description": "Reanimate Archon from the graveyard; its ETB forces an opponent to sacrifice a creature/planeswalker, discard, and lose 3 while you draw a card and gain 3 life. Sacrifice it for a Meren experience counter, then Meren returns it at your end step — to the battlefield at 8+ XP, otherwise to your hand — for a recurring beating.",
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Premium reanimation value"
         }
       ]
@@ -736,7 +736,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Parallel graveyard fill + recursion engines"
         }
       ]
@@ -800,7 +800,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Primary combo engine"
         }
       ]
@@ -898,7 +898,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Liliana synergy with existing sacrifice infrastructure"
         }
       ]
@@ -913,7 +913,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Haste enabler + untap synergy"
         }
       ]
@@ -941,7 +941,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Combo-assembly tutor synergy"
         }
       ]
@@ -957,7 +957,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Mini-Meren reanimation without XP"
         }
       ]
@@ -973,7 +973,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Multi-trigger value engine with existing recursion loops"
         }
       ]
@@ -995,7 +995,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-945 board-approved swap for Harvester of Souls (verdict card c8a17383, 2026-10-07)"
         }
       ]
@@ -1006,7 +1006,7 @@
         "Emeritus of Woe",
         "Meren of Clan Nel Toth"
       ],
-      "description": "Emeritus enters prepared — immediately cast Demonic Tutor copy for {1}{B} to find any card. In Meren, 2+ creature deaths per turn cycle is nearly guaranteed, so Emeritus re-prepares at end step. Meren reanimates Emeritus at 4+ XP if it dies. Each turn cycle: sacrifice creatures, Emeritus repreps, cast Demonic Tutor, find combo pieces or answers. Non-Human for Mikaeus undying — if both are in play, Emeritus loops infinitely with Yawgmoth.",
+      "description": "Emeritus enters prepared — cast its Demonic Tutor copy for {1}{B} in a main phase of yours (it is a sorcery) to find any card. In Meren, 2+ creature deaths on your own turn is nearly guaranteed, so Emeritus re-prepares at your end step. Meren reanimates Emeritus at 4+ XP if it dies. Each turn cycle: sacrifice creatures, Emeritus repreps, cast Demonic Tutor, find combo pieces or answers. Non-Human for Mikaeus undying — with Mikaeus, Yawgmoth and a second nontoken non-Human creature, the two alternate: each sacrifice to Yawgmoth costs 1 life, draws a card and puts its -1/-1 counter on the other creature, cancelling the +1/+1 counter undying gives it. A draw from an empty library or a life total of 0 loses the game, so count every draw and life payment (a second creature with its own draw trigger empties the library faster); Emeritus returns on every second sacrifice, and Blood Artist or Zulaport Cutthroat pays the life back.",
       "sources": [
         {
           "type": "scryfall",
@@ -1015,7 +1015,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Repeatable tutor synergy with Meren recursion"
         }
       ]
@@ -1035,7 +1035,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Dual reanimation engine synergy"
         }
       ]
@@ -1047,7 +1047,7 @@
         "Phyrexian Altar",
         "Blood Artist"
       ],
-      "description": "Sacrifice Forsaken Miner to Phyrexian Altar for {B}. Blood Artist's death trigger targets an opponent — a crime — so Miner's ability lets you pay the floating {B} to return it to the battlefield. Net-zero mana loop: infinite death triggers and infinite drain with Blood Artist alone. Warren Soultrader works as an alternate outlet, Zulaport Cutthroat and Bastion of Remembrance multiply the drain, each iteration gives Meren an experience counter, and Altar of Dementia converts the loop to mill instead.",
+      "description": "Sacrifice Forsaken Miner to Phyrexian Altar for {B}. Blood Artist's death trigger targets an opponent — a crime — so Miner's ability lets you pay the floating {B} to return it to the battlefield. Net-zero mana loop: infinite death triggers and infinite drain with Blood Artist alone. Warren Soultrader works as an alternate outlet (each sacrifice costs 1 life and its Treasure pays the next return, so the first return needs {B} available), Zulaport Cutthroat and Bastion of Remembrance multiply the drain, and each iteration gives you an experience counter while Meren is on the battlefield. Altar of Dementia as the outlet mills instead but makes no mana, so each return then needs {B} from another source.",
       "sources": [
         {
           "type": "commanderspellbook",
@@ -1069,7 +1069,7 @@
         "Grave Pact",
         "Massacre Wurm"
       ],
-      "description": "Drivnod doubles every death-caused triggered ability of our permanents. With Grave Pact and Massacre Wurm out, one sacrifice makes each opponent sacrifice two creatures, and each of those deaths drains its controller twice — 8 life per opponent, 24 total at a vanilla 4-player table. Meren also gains two experience counters per creature death. Her end-step return is not doubled: it triggers at the end step, not on a death. Activated sacrifice outlets (e.g. Priest of Forgotten Gods) are not doubled either — only death-caused triggered abilities.",
+      "description": "Drivnod doubles every death-caused triggered ability of our permanents. With Grave Pact and Massacre Wurm out, one sacrifice makes each opponent sacrifice two creatures, and each of those deaths drains its controller twice — 8 life per opponent, 24 total at a vanilla 4-player table. With Meren on the battlefield, you also get two experience counters per death of another creature you control. Her end-step return is not doubled: it triggers at the end step, not on a death. Activated sacrifice outlets (e.g. Priest of Forgotten Gods) are not doubled either — only death-caused triggered abilities.",
       "sources": [
         {
           "type": "scryfall",
@@ -1079,18 +1079,18 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-558 assessment, board-approved 2026-08-25"
         }
       ]
     },
     {
-      "title": "Recurring Edict Lock",
+      "title": "Recurring Edict",
       "cards": [
         "Plaguecrafter",
         "Meren of Clan Nel Toth"
       ],
-      "description": "Plaguecrafter enters and each player sacrifices a creature or planeswalker of their choice; a player who can't discards a card. The effect targets nothing, so it answers hexproof and shroud commanders. Sacrifice Plaguecrafter, then Meren's end-step trigger returns it — to the battlefield at 3+ experience — for a repeat edict on all 3 opponents each turn cycle. Your own sacrifice feeds experience and the drain package.",
+      "description": "Plaguecrafter enters and each player sacrifices a creature or planeswalker of their choice; a player who can't discards a card. The effect targets nothing, so hexproof and shroud do not stop it, but each player chooses what to sacrifice: it forces out a commander only when that player has no other creature or planeswalker. Sacrifice Plaguecrafter, then Meren's end-step trigger returns it — to the battlefield at 3+ experience — for a repeat edict on all 3 opponents each turn cycle. Your own sacrifice feeds experience and the drain package.",
       "sources": [
         {
           "type": "edhrec",
@@ -1100,7 +1100,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-572 board-approved swap"
         }
       ]
@@ -1122,7 +1122,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-572 board-approved swap"
         }
       ]
@@ -1143,7 +1143,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-929 placement rationale"
         }
       ]
@@ -1164,7 +1164,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-931 board-approved swap for Culling the Weak (verdict card 682b6545, 2026-09-29)"
         }
       ]
@@ -1185,7 +1185,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-945 board-approved swap for Harvester of Souls (verdict card c8a17383, 2026-10-07)"
         }
       ]
@@ -1206,7 +1206,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-949 line D."
         }
       ]
@@ -1260,7 +1260,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Demonic Tutor (DEC-72)"
         }
       ]
@@ -1315,7 +1315,7 @@
     {
       "name": "Grave Pact",
       "isGameChanger": false,
-      "reason": "Opponents sacrifice a creature whenever yours dies. With free sacrifice outlets and self-recurring creatures, locks opponents out of creatures entirely.",
+      "reason": "Opponents sacrifice a creature whenever yours dies. With free sacrifice outlets and self-recurring creatures, each death strips a creature from every opponent; Gravecrawler with Phyrexian Altar and another Zombie repeats that without limit in your main phase, emptying their boards, though they can rebuild on their own turns.",
       "sources": [
         {
           "type": "edhrec",
@@ -1327,7 +1327,7 @@
     {
       "name": "Spore Frog",
       "isGameChanger": false,
-      "reason": "Recurring fog lock with Meren. Sacrifice to prevent all combat damage, Meren brings it back every end step. Shuts down combat-focused decks.",
+      "reason": "Recurring fog with Meren. Sacrifice to prevent all combat damage, Meren brings it back at each of your end steps (to the battlefield at 1+ experience). With Meren alone, blanks one opponent's combat each turn cycle.",
       "sources": [
         {
           "type": "edhrec",
@@ -1354,7 +1354,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Chthonian Nightmare (DEC-88)"
         }
       ]
@@ -1394,7 +1394,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-945 board-approved swap for Harvester of Souls (verdict card c8a17383, 2026-10-07)"
         }
       ]
@@ -1406,7 +1406,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Multi-role engine piece for sacrifice/drain strategy"
         }
       ]
@@ -1418,7 +1418,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Token generation for sacrifice engine"
         }
       ]
@@ -1459,7 +1459,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Insidious Roots (DEC-72)"
         }
       ]
@@ -1483,7 +1483,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Early graveyard fill + backup recursion engine"
         }
       ]
@@ -1525,7 +1525,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Combo engine + global value multiplier"
         }
       ]
@@ -1581,7 +1581,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-572 board-approved swap for Nether Traitor"
         }
       ]
@@ -1599,7 +1599,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-572 board-approved swap for Sidisi, Regent of the Mire"
         }
       ]
@@ -1607,7 +1607,7 @@
     {
       "name": "Bloodline Recollector // Ancestral Craving",
       "isGameChanger": false,
-      "reason": "2-mana body that prepares at any end step in which three or more creatures died (any player's, tokens included). Each preparation lets you cast Ancestral Craving for {B}: draw three, lose 3. Fourteen sacrifice outlets make three deaths a normal turn, and Meren returns the 2-MV body at the end step. Cast the Craving before sacrificing it: the exiled copy exists only while it stays on the battlefield prepared.",
+      "reason": "2-mana body that prepares at any end step in which three or more creatures died (any player's, tokens included). Each preparation lets you cast Ancestral Craving for {B}: draw three, lose 3. Fourteen sacrifice outlets make three deaths a normal turn, and Meren returns the 2-MV body at your end step. Cast the Craving before sacrificing it: the exiled copy exists only while it stays on the battlefield prepared.",
       "sources": [
         {
           "type": "scryfall",
@@ -1617,7 +1617,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-949 line D: replaces Plumb the Forbidden (one-shot draw, 0 Combo Lab uses)."
         }
       ]
@@ -1629,7 +1629,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Braids, Arisen Nightmare"
         }
       ]
@@ -1641,7 +1641,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Shriekmaw"
         }
       ]
@@ -1653,7 +1653,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Stitcher's Supplier"
         }
       ]
@@ -1670,7 +1670,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Cauldron of Essence (DEC-192) — raises land count 36→37 and adds 6th spot removal; replaces a 14th sac outlet/redundant reanimator the deck did not need"
         }
       ]
@@ -1695,7 +1695,7 @@
       "sources": [
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Caustic Caterpillar — addresses go-wide vulnerability while preserving drain battery"
         }
       ]
@@ -1718,7 +1718,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "Board-approved swap for Fauna Shaman (DEC-326)"
         }
       ]
@@ -1741,7 +1741,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-348 board-approved swap for Immoral Bargain"
         }
       ]
@@ -1763,7 +1763,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-348 board-approved swap for Twilight Diviner; addresses ramp + card-advantage gaps"
         }
       ]
@@ -1780,7 +1780,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-348 board-approved swap for Witherbloom Charm; fills protection gap (metrics 2/4)"
         }
       ]
@@ -1797,7 +1797,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-348 board-approved swap for Arcane Signet (round 2); indestructible ramp + late reanimation engine"
         }
       ]
@@ -1820,7 +1820,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-436 board-approved swap for Necromancy"
         }
       ]
@@ -1828,7 +1828,7 @@
     {
       "name": "Drivnod, Carnage Dominus",
       "isGameChanger": false,
-      "reason": "Doubles every death-caused triggered ability of our permanents — a build-specific multiplier, not a crowd pick. Eleven cards in the 99 plus the commander gain real value: Grave Pact and Massacre Wurm fire twice per death (one sacrifice with both out = 24 total opponent life at a 4-player table), Meren banks two experience counters per death, and the drain suite (Blood Artist, Zulaport Cutthroat, Bastion of Remembrance) doubles. Meren's end-step return and sacrifice-worded triggers are not doubled. Warning: the activated ability exiles three creature cards from our graveyard — Meren's fuel — so treat it as an emergency-only line.",
+      "reason": "Doubles every death-caused triggered ability of our permanents — a build-specific multiplier, not a crowd pick. Eleven cards in the 99 plus the commander gain real value: Grave Pact and Massacre Wurm fire twice per death (one sacrifice with both out = 24 total opponent life at a 4-player table when each opponent has two creatures to sacrifice), with Meren on the battlefield you bank two experience counters per death of another creature you control, and the drain suite (Blood Artist, Zulaport Cutthroat, Bastion of Remembrance) doubles. Meren's end-step return and sacrifice-worded triggers are not doubled. Warning: the activated ability exiles three creature cards from our graveyard — Meren's fuel — so treat it as an emergency-only line.",
       "sources": [
         {
           "type": "scryfall",
@@ -1837,7 +1837,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-558 assessment, board-approved 2026-08-25; replaced Currency Converter"
         }
       ]
@@ -1854,7 +1854,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-931 board-approved swap for Culling the Weak (verdict card 682b6545, 2026-09-29)"
         }
       ]
@@ -1872,7 +1872,7 @@
         },
         {
           "type": "ai-inferred",
-          "name": "Claude analysis",
+          "name": "Card-text analysis",
           "detail": "DEC-949 line C: replaces one Swamp (5 to 4); Karsten B 25.1/20 after the cut."
         }
       ]
