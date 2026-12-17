@@ -19,10 +19,14 @@ in the order below; `--offline` skips the first and runs the rest.
    must contain the exact same card set as the JSON source of truth.
 3. **Fleet recount** — every deck's `gameChangers` field must equal the count
    of its `commander`, `partner` and `decklist` names on the GC list (front
-   face for MDFCs). A commander that is not a non-empty string (absent
-   included), or a partner that is neither absent, null nor a non-empty
-   string, is reported; whether a name is a real card is
-   `validate_deck_json.py`'s check.
+   face for MDFCs). A name that is not a card name is reported instead, one
+   line per name, and that deck is checked no further
+   (bracket_lib.name_errors, which validate_deck_json.py reports too: a
+   commander that is absent or not a non-empty string, a decklist that is
+   present and not a list, a decklist entry that is not an object or whose
+   name is missing or not a non-empty string, a
+   partner that is neither absent, null nor a non-empty string); whether a
+   name is a real card is `validate_deck_json.py`'s check.
 4. **Floor check** (owner-approved plan "Adopt the official Commander brackets
    of 2026-12-14", step 2) — each deck's label (bracket_lib.parse_label) must
    be at or above its floor (bracket_lib.floor_bracket) over printed,
@@ -114,14 +118,6 @@ def fleet_decks() -> list[tuple[str, dict | None]]:
     return decks
 
 
-def root_problems(deck_id: str, deck: dict) -> list[str]:
-    """The commander must be a non-empty string; a partner may also be absent
-    or null. validate_deck_json.py checks that a name is a real card."""
-    roots = {"commander": deck.get("commander"), "partner": deck.get("partner")}
-    return [f"{deck_id}: {key} {value!r} is not a card name" for key, value in roots.items()
-            if not (isinstance(value, str) and value) and not (key == "partner" and value is None)]
-
-
 def deck_game_changers(deck: dict, gc_names: set[str]) -> list[str]:
     """The deck's cards on the list, sorted: the commander and a partner are
     part of the 100-card deck, and one the decklist also lists counts once
@@ -139,9 +135,9 @@ def check_fleet(gc_names: set[str]) -> list[str]:
         if deck is None:
             problems.append(f"{deck_id}: missing deck.json")
             continue
-        bad = root_problems(deck_id, deck)
+        bad = bracket_lib.name_errors(deck)
         if bad:
-            problems.extend(bad)
+            problems.extend(f"{deck_id}: {error}" for error in bad)
             continue
         actual = deck_game_changers(deck, gc_names)
         field = deck.get("gameChangers")
@@ -178,7 +174,7 @@ def check_floors(
     problems: list[str] = []
     advisories: list[str] = []
     for deck_id, deck in fleet_decks():
-        if deck is None or root_problems(deck_id, deck):
+        if deck is None or bracket_lib.name_errors(deck):
             continue  # reported by the fleet recount
         try:
             label = bracket_lib.parse_label(deck.get("bracket"))

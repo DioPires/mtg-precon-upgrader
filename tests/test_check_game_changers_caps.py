@@ -116,7 +116,7 @@ class FleetCapTests(unittest.TestCase):
 
     def test_absent_commander_is_reported(self):
         problems = self._fleet({"bad": {"bracket": "4", "gameChangers": 1, "commander": ABSENT, "cards": ["Alpha"]}})
-        self.assertEqual(problems, ["bad: commander None is not a card name"])
+        self.assertEqual(problems, ["bad: commander is missing"])
 
     def test_null_partner_is_fine(self):
         problems = self._fleet({"solo": {"bracket": "4", "gameChangers": 1, "partner": None, "cards": ["Alpha"]}})

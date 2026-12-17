@@ -298,8 +298,29 @@ class CheckFloorCommandLineTests(unittest.TestCase):
         ])
 
     def test_a_name_that_is_not_a_card_name_is_reported_and_the_other_decks_are_checked(self):
-        self.assertOutcome({"bad": _deck("4", partner=[]), "good": _deck("4")}, 1,
-                           {"good": self._floor(4, 3)}, fails=["bad: partner [] is not a card name"])
+        # One FAIL line per defect, naming the deck and the entry; the deck is
+        # neither recounted nor floor-checked, and the good deck still is.
+        def entries(*bad):
+            return _deck("4", decklist=[{"name": "Plain Card"}, *bad])
+
+        self.assertOutcome({
+            "bad": _deck("4", partner=[]),
+            "null-name": entries({"name": None}),
+            "no-name": entries({"primary_role": "utility"}),
+            "number-name": entries({"name": 5}),
+            "not-object": entries("Plain Card"),
+            "no-commander": {k: v for k, v in _deck("4").items() if k != "commander"},
+            "object-decklist": _deck("4", decklist={"name": "Plain Card"}),
+            "good": _deck("4"),
+        }, 1, {"good": self._floor(4, 3)}, fails=[
+            "bad: partner [] is not a card name",
+            "null-name: decklist[1] name None is not a card name",
+            "no-name: decklist[1] name is missing",
+            "number-name: decklist[1] name 5 is not a card name",
+            "not-object: decklist[1] 'Plain Card' is not an object",
+            "no-commander: commander is missing",
+            "object-decklist: decklist is dict, not a list",
+        ])
 
     # ── order of the reasons ──
 
@@ -397,7 +418,15 @@ class ValidatorBracketCommandLineTests(unittest.TestCase):
             "n-no-name": {**base, "bracket": "4", "landDenialRulings": [],
                           "decklist": [*base["decklist"], {"primary_role": "utility"}]},
             "o-null-partner": {**base, "bracket": "4", "landDenialRulings": [], "partner": None},
-            "valid": {**base, "bracket": "5", "landDenialRulings": ruled},
+            "p-no-commander": {**{k: v for k, v in base.items() if k != "commander"}, "bracket": "4",
+                               "landDenialRulings": []},
+            "q-not-object": {**base, "bracket": "4", "landDenialRulings": [],
+                             "decklist": [*base["decklist"], "Known Spell"]},
+            # A name defect is reported even when the rulings are missing too.
+            "r-no-rulings-no-commander": {"decklist": base["decklist"], "bracket": "4"},
+            "s-object-decklist": {**base, "bracket": "4", "landDenialRulings": [],
+                                  "decklist": {"name": "Known Spell", "primary_role": "utility"}},
+            "valid":{**base, "bracket": "5", "landDenialRulings": ruled},
         }
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
@@ -434,6 +463,11 @@ class ValidatorBracketCommandLineTests(unittest.TestCase):
             ("l-null-commander", "invalid_land_denial_ruling", "commander None is not a card name"),
             ("m-null-name", "invalid_land_denial_ruling", "decklist[2] name None is not a card name"),
             ("n-no-name", "invalid_land_denial_ruling", "decklist[2] name is missing"),
+            ("p-no-commander", "invalid_land_denial_ruling", "commander is missing"),
+            ("q-not-object", "invalid_land_denial_ruling", "decklist[2] 'Known Spell' is not an object"),
+            ("r-no-rulings-no-commander", "invalid_land_denial_ruling", "commander is missing"),
+            ("r-no-rulings-no-commander", "invalid_land_denial_ruling", "landDenialRulings is missing"),
+            ("s-object-decklist", "invalid_land_denial_ruling", "decklist is dict, not a list"),
         ]
         self.assertEqual([(deck_id, kind) for deck_id, kind, _ in got], [(d, k) for d, k, _ in expected])
         for (deck_id, _kind, detail), (_d, _k, fragment) in zip(got, expected):

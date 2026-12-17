@@ -12,6 +12,9 @@ steps 1 and 2. Each abstraction is declared here once:
   one reason per breached class.
 - ``landDenialRulings`` (``land_denial_errors``, ``present_rulings``): the
   owner's stored land-denial rulings, required on every deck.
+- ``name_errors``: the deck's names that are not card names (the commander,
+  the partner, each decklist entry), the one report of them that
+  scripts/validate_deck_json.py and scripts/check_game_changers.py print.
 
 The Game Changers list:
 
@@ -283,31 +286,48 @@ RULING_VALUES = ("present", "none")
 _ABSENT = object()
 
 
+@dataclass(frozen=True)
+class _NotAnObject:
+    """A decklist entry that is not an object, as written."""
+
+    entry: object
+
+
 def _named_cards(deck: dict) -> list[tuple[str, object]]:
     """(where, value) for the commander, the partner and each decklist entry's
-    name, as written; the value is _ABSENT where the key is absent."""
+    name, as written; the value is _ABSENT where the key is absent, and a
+    decklist entry that is not an object is (``decklist[i]``, _NotAnObject)."""
     named = [(key, deck.get(key, _ABSENT)) for key in ("commander", "partner")]
     decklist = deck.get("decklist")
     if isinstance(decklist, list):
-        named += [(f"decklist[{i}] name", entry.get("name", _ABSENT)) for i, entry in enumerate(decklist)
-                  if isinstance(entry, dict)]
+        named += [(f"decklist[{i}] name", entry.get("name", _ABSENT)) if isinstance(entry, dict)
+                  else (f"decklist[{i}]", _NotAnObject(entry)) for i, entry in enumerate(decklist)]
     return named
 
 
-def _name_errors(deck: dict) -> list[str]:
-    """A commander or decklist name that is present and not a non-empty string
-    (null included), a decklist entry with no name, and a partner that is
-    neither absent, null nor a non-empty string. An absent commander is not
-    reported here."""
+def name_errors(deck: dict) -> list[str]:
+    """Each name of the deck that is not a card name, worded for a report: a
+    commander that is absent or not a non-empty string (null included), a
+    decklist that is present and not a list, a decklist entry that is not an
+    object, a decklist entry whose name is missing or not a non-empty string
+    (null included), and a partner that is neither absent, null nor a
+    non-empty string. scripts/validate_deck_json.py
+    reports them through land_denial_errors; scripts/check_game_changers.py
+    reports them in its fleet recount and checks such a deck no further."""
     errors = []
     for where, value in _named_cards(deck):
         if isinstance(value, str) and value:
             continue
-        if value is _ABSENT:
-            if where.startswith("decklist"):
-                errors.append(f"{where} is missing, so no ruling can name it")
+        if isinstance(value, _NotAnObject):
+            errors.append(f"{where} {value.entry!r} is not an object")
+        elif value is _ABSENT:
+            if where != "partner":
+                errors.append(f"{where} is missing")
         elif not (where == "partner" and value is None):
-            errors.append(f"{where} {value!r} is not a card name, so no ruling can name it")
+            errors.append(f"{where} {value!r} is not a card name")
+    decklist = deck.get("decklist", [])
+    if not isinstance(decklist, list):
+        errors.append(f"decklist is {type(decklist).__name__}, not a list")
     return errors
 
 
@@ -324,20 +344,20 @@ def land_denial_errors(deck: dict) -> list[str]:
     "present" or "none", a "cards" value that is not a non-empty list of
     strings, a card named twice in one entry, a card not in the deck and a card
     set already ruled in an earlier entry (in any order). The names no ruling
-    can name are reported too (``_name_errors``): a commander that is present
-    and not a non-empty string (null included), a decklist entry whose name is
-    missing, null or not a non-empty string, and a partner that is present and
-    neither null nor a non-empty string. An absent commander is the recount's
-    report (check_game_changers.root_problems); a null or absent partner is
-    allowed.
+    can name come first, whatever the field holds (``name_errors``): a
+    commander that is absent or not a non-empty string (null included), a
+    decklist that is present and not a list, a decklist entry that is not an
+    object, a decklist entry whose name is missing, null or not a non-empty
+    string, and a partner that is present and neither null nor a non-empty
+    string; a null or absent partner is allowed.
     """
+    errors = name_errors(deck)
     if RULINGS_FIELD not in deck:
-        return [f"{RULINGS_FIELD} is missing; write [] when nothing is ruled"]
+        return [*errors, f"{RULINGS_FIELD} is missing; write [] when nothing is ruled"]
     rulings = deck[RULINGS_FIELD]
     if not isinstance(rulings, list):
-        return [f"{RULINGS_FIELD} is {type(rulings).__name__}, not a list"]
+        return [*errors, f"{RULINGS_FIELD} is {type(rulings).__name__}, not a list"]
     in_deck = deck_card_names(deck)
-    errors = _name_errors(deck)
     seen: dict[frozenset[str], int] = {}
     for index, entry in enumerate(rulings):
         where = f"{RULINGS_FIELD}[{index}]"

@@ -13,10 +13,10 @@ deck a `cost` key (hand-typed prices removed on 2026-12-01); the deck's `bracket
 must be one of the strings "3", "4" and "5" (bracket_lib.parse_label); and its
 `landDenialRulings` must be present and well formed (bracket_lib.land_denial_errors:
 a list of {"cards", "ruling"} objects, ruling "present" or "none", each card set
-non-empty, unique and in the deck; reported there too: a commander that is
-present and not a non-empty string, null included, a decklist entry whose name
-is missing, null or not a non-empty string, and a partner that is present and
-neither null nor a non-empty string; an absent commander is not reported).
+non-empty, unique and in the deck; reported there too, by bracket_lib.name_errors:
+a commander that is absent or not a non-empty string, a decklist that is present
+and not a list, a decklist entry that is not an object or whose name is missing or
+not a non-empty string, and a partner present and neither null nor a non-empty string).
 """
 
 from __future__ import annotations
