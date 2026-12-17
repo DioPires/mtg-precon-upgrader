@@ -10030,8 +10030,8 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # Splendid Reclamation 5. Gamble ({R}) puts any card into the hand:
         # Splendid Reclamation 5, Zuran Orb ({0}) with it 5. What a tutor
         # cannot find (a sorcery or an artifact for a green creature card)
-        # and Worldly Tutor (the card goes on top of the library) supply
-        # nothing: never.
+        # and Crop Rotation (a held tutor outside the tutor table: it finds
+        # a land) supply nothing: never.
         never = [0] * 10
         cases = [("Green Sun's Zenith", "Lumra, Bellow of the Woods", "return", self.READY_TURN_7),
                  ("Green Sun's Zenith", "Aftermath Analyst", "return", self.READY_TURN_7),
@@ -10046,7 +10046,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                  ("Gamble", "Zuran Orb", "outlet", self.READY_TURN_7),
                  ("Green Sun's Zenith", "Splendid Reclamation", "return", never),
                  ("Summoner's Pact", "Zuran Orb", "outlet", never),
-                 ("Worldly Tutor", "Lumra, Bellow of the Woods", "return", never)]
+                 ("Crop Rotation", "Lumra, Bellow of the Woods", "return", never)]
         for tutor, target, kind, expected in cases:
             with self.subTest(tutor=tutor, target=target):
                 hand = ["Zuran Orb", "Splendid Reclamation"] + self.LINE_A_HAND[2:]
@@ -11132,15 +11132,16 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
     def test_a_paid_mulligan_bottoms_held_cards_first_and_the_kill_cards_last(self):
         # The real mulligan with the shuffle pinned: every seven has two
         # lands and no cheap ramp, so the third is kept and one card is
-        # bottomed. Worldly Tutor ({G}, a held tutor that supplies nothing)
+        # bottomed. Crop Rotation ({G}, a held tutor that supplies nothing;
+        # Worldly Tutor's place here until swap round 5 of 2026-12-17)
         # goes first, as held interaction does: before Genesis Device
         # ({2}{G}, cast as an ordinary spell, which by mana value would go)
         # and before the kill cards and the five tutors that supply a piece
         # (by mana value Will of the Sultai, {4}{G}). Gamble ({R}) is one of
         # those five (part 1): Genesis Device goes, not Gamble. With no held
         # card outside them, Zuran Orb ({0}) goes, not Lumra ({4}{G}{G}).
-        cases = [(["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Worldly Tutor", "Genesis Device",
-                   "Will of the Sultai"], "Worldly Tutor"),
+        cases = [(["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Crop Rotation", "Genesis Device",
+                   "Will of the Sultai"], "Crop Rotation"),
                  (["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Gamble", "Genesis Device",
                    "Will of the Sultai"], "Genesis Device"),
                  (["Forest", "Swamp", "Scapeshift", "Splendid Reclamation", "Zuran Orb", "Will of the Sultai",
@@ -12074,7 +12075,7 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
              "entryMills": {"Aftermath Analyst": 3}, "landfallMills": {"Icetill Explorer": 1},
              "held": ("Crop Rotation", "Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
                       "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
-                      "Will of the Sultai", "Worldly Tutor"),
+                      "Will of the Sultai"),
              "mulliganKeep": ("Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
                               "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
                               "Will of the Sultai")})
@@ -12100,6 +12101,39 @@ class LandSacrificeEngineLiveConfigTests(unittest.TestCase):
              "Fraying Omnipotence" in c["held"] + c["mulliganKeep"],
              [name for name, _, _ in c["credited"] if name == "Fraying Omnipotence"]),
             ([(reason, (("Fraying Omnipotence", "Fraying Omnipotence", (fragment,)),))], True, False, []))
+
+    def test_mole_man_s_replay_and_moloids_are_listed_not_credited(self):
+        # Swap round 5 of 2026-12-17 (Mole Man, Moloid Master back in the
+        # list for Worldly Tutor; no rule is built for either ability). Its
+        # text: "You may play lands from your graveyard." and "Landfall —
+        # Whenever a land you control enters, create a 1/1 green Minion
+        # creature token named Moloid with "Whenever this token attacks, you
+        # may mill a card."" The first is listed beside Crucible of Worlds,
+        # the second in the landfall group; the card is credited nowhere,
+        # neither held nor kept by the mulligan, and Worldly Tutor is in
+        # neither list any more. The method text names both listings and
+        # no longer names Worldly Tutor.
+        replay, token = "You may play lands from your graveyard.", "create a 1/1 green Minion creature token"
+        name = "Mole Man, Moloid Master"
+        c = exporter.LAND_SACRIFICE_ENGINE["scorched-orbit"]
+        listed = [(group_reason, entry) for group_reason, group in c["notCredited"] for entry in group]
+        text = FLEET_METADATA[name]["oracle_text"]
+        method = exporter.land_engine_methodology(c, "Hearthhull, the Worldseed")
+        self.assertEqual(
+            ["Mole Man's lands from the graveyard" in method, "Mole Man's Moloids" in method,
+             "Worldly Tutor" in method], [True, True, False])
+        self.assertEqual(
+            ([pair for pair in listed if pair[1][0] == name],
+             [text.count(replay), text.count(token)],
+             name in c["held"] + c["mulliganKeep"],
+             [credited for credited in c["credited"] if credited[0] == name],
+             [entry[0] for _, entry in listed if entry[0] == "Worldly Tutor"],
+             "Worldly Tutor" in c["held"] + c["mulliganKeep"]),
+            ([("no land is played from the graveyard or returned to the hand",
+               (name, "Mole Man's lands from the graveyard", (replay,))),
+              ("landfall and land-entry effects other than the mana and the mill credited are not modelled",
+               (name, "Mole Man's Moloids", (token,)))],
+             [1, 1], False, [], [], False))
 
     def test_sabotender_is_listed_beside_tannuk(self):
         # Swap round 3 of 2026-12-14 (owner decision: listed like Tannuk,

@@ -1967,7 +1967,7 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                              "Lwaxana Troi, Charming Guest": {"kind": "extraTrigger", "cost": "{2}"}},
         "held": ("Crop Rotation", "Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
                  "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
-                 "Will of the Sultai", "Worldly Tutor"),
+                 "Will of the Sultai"),
         "mulliganKeep": ("Diabolic Intent", "Finale of Devastation", "Gamble", "Green Sun's Zenith",
                          "Lumra, Bellow of the Woods", "Scapeshift", "Splendid Reclamation", "Summoner's Pact",
                          "Will of the Sultai"),
@@ -2047,10 +2047,9 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
         ),
         "notCredited": (
             ("never cast: held in the hand, and it supplies no piece of a line (Crop Rotation gives up a land for "
-             "one land; Worldly Tutor puts the card on top of the library)", (
+             "one land)", (
                 ("Crop Rotation", "Crop Rotation", ("As an additional cost to cast this spell, sacrifice a land.",
                                                     "Search your library for a land card")),
-                ("Worldly Tutor", "Worldly Tutor", ("Search your library for a creature card, reveal it",)),
             )),
             ("never cast: held back as interaction", (
                 ("Assassin's Trophy", "Assassin's Trophy's land for the opponent",
@@ -2079,6 +2078,10 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 ("Icetill Explorer", "Icetill Explorer's lands from the graveyard",
                  ("You may play lands from your graveyard.",)),
                 ("Crucible of Worlds", "Crucible of Worlds", ("You may play lands from your graveyard.",)),
+                # Swap round 5 of 2026-12-17 (the card is back; no rule is
+                # built for lands played from the graveyard).
+                ("Mole Man, Moloid Master", "Mole Man's lands from the graveyard",
+                 ("You may play lands from your graveyard.",)),
                 ("Life from the Loam", "Life from the Loam's return", ("Return up to three target land cards",)),
                 ("Titania, Protector of Argoth", "Titania's return", ("return target land card from your graveyard",)),
             )),
@@ -2124,6 +2127,12 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
                 # deals 1 damage to each opponent."
                 ("Koth, the Geomancer", "Koth's damage", ("Koth deals 1 damage to each opponent.",)),
                 ("Field of the Dead", "Field of the Dead's Zombies", ("create a 2/2 black Zombie creature token",)),
+                # Swap round 5 of 2026-12-17: "Landfall — Whenever a land you
+                # control enters, create a 1/1 green Minion creature token
+                # named Moloid with "Whenever this token attacks, you may
+                # mill a card."" Tokens are not seen, so their station
+                # counters are not counted either.
+                ("Mole Man, Moloid Master", "Mole Man's Moloids", ("create a 1/1 green Minion creature token",)),
                 ("Valakut Exploration", "Valakut Exploration's exiled cards (they stay in the library: reads "
                  "high)", ("exile the top card of your library.",)),
                 ("Will Riker, First in the Field", "Will Riker's lands",
