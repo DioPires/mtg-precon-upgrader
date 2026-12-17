@@ -109,7 +109,9 @@ Compute the target curve from the archetype alone (`archetype_curve_target`; no 
 | `tokens-go-wide`, `aristocrats` | 2.8 |
 | `voltron`, `infect-poison` | 2.5 |
 | `graveyard-reanimator`, `spellslinger` | 3.0 |
-| (default / mixed) | 3.2 |
+| (default: no archetype in this table) | 3.2 |
+
+A deck with several archetypes in this table gets the mean of their targets, rounded to two decimals; an archetype not in the table is ignored. `graveyard-reanimator` + `aristocrats`: (3.0 + 2.8) / 2 = 2.9.
 
 Score:
 
