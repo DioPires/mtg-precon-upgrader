@@ -16,6 +16,8 @@ npm run lint
 npm run typecheck
 ```
 
+`web/tests/console-errors.spec.ts` opens `/`, each route that takes no parameter, an unknown path, and every deck's `/deck/:id` and `/scrying/:id`, a page each, and fails, naming the route, on an uncaught exception or error-level console message before the page's loaded signal and Playwright's network idle (the document's first 500 ms with no request in flight) have both come, on a navigation, loaded signal or network idle that never comes, or on a page that ends on another path (`/` ends on `/codex`).
+
 The Python test suite runs from the repository root:
 
 ```bash
