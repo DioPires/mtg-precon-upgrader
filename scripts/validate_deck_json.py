@@ -3,7 +3,8 @@
 
 Checks that every card-name reference resolves against the local Scryfall
 oracle mirror and that category/highlight/synergy/win-condition references
-point at cards in the deck; `candidate_pins` must list objects with a non-empty
+point at cards in the deck; the deck's `id` must be its folder name
+(iter_deck_id_issues); `candidate_pins` must list objects with a non-empty
 `name`, the win conditions must pass gate_tags_lib.win_conditions_errors,
 and a decklist entry's roles and tutor and recursion tags must pass gate_tags_lib.entry_errors,
 the checks the simulation exporter runs; no printed cost of the commander or a
@@ -16,7 +17,11 @@ a list of {"cards", "ruling"} objects, ruling "present" or "none", each card set
 non-empty, unique and in the deck; reported there too, by bracket_lib.name_errors:
 a commander that is absent or not a non-empty string, a decklist that is present
 and not a list, a decklist entry that is not an object or whose name is missing or
-not a non-empty string, and a partner present and neither null nor a non-empty string).
+not a non-empty string, and a partner present and neither null nor a non-empty string); and its
+`lastUpdatedSet` must be present, a non-empty string with no leading or trailing space, not end in
+" Commander", and equal the lastUpdatedSet of the data/index.json entry whose id is the deck's folder
+name (iter_last_updated_set_issues; data/index.json must load, load_index_entries). It does not check
+that the value names a real set or a main set.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ import gate_tags_lib
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 COMMANDERS_DIR = PROJECT_ROOT / "data" / "commanders"
 MIRROR_FILE = PROJECT_ROOT / "priv_data" / "scryfall-oracle.json"
+INDEX_FILE = PROJECT_ROOT / "data" / "index.json"
 ROOT_CARD_FIELDS = ("commander", "partner")
 DECKLIST_FIELDS = ("decklist",)
 CARD_OBJECT_LIST_FIELDS = ("adds", "highlights")
@@ -163,7 +169,7 @@ def iter_card_references(
     deck_file: Path,
 ) -> Iterator[CardReference]:
     """Yield card-name references from the deck schema."""
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
 
     for field in ROOT_CARD_FIELDS:
         value = deck.get(field)
@@ -223,6 +229,19 @@ def iter_deck_core_references(
             yield reference
 
 
+def iter_deck_id_issues(
+    deck: Mapping[str, object],
+    deck_file: Path,
+) -> Iterator[ValidationIssue]:
+    """Yield an issue when the deck's `id` is not its folder name under data/commanders/ (the id the site
+    loads the deck by, and the name every report gives the deck)."""
+    folder = deck_file.parent.name
+    if deck.get("id") != folder:
+        reference = CardReference(folder, deck_file, "id", repr(deck.get("id")), False)
+        yield ValidationIssue("invalid_deck_id", reference,
+                              f"Deck {folder}: id {deck.get('id')!r} is not the deck's folder name {folder!r}")
+
+
 def iter_candidate_pin_issues(
     deck: Mapping[str, object],
     deck_file: Path,
@@ -233,7 +252,7 @@ def iter_candidate_pin_issues(
     """
     if "candidate_pins" not in deck:
         return
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
     detail = f"Deck {deck_id}: candidate_pins must be a list of objects, each with a non-empty string name."
     pins = deck["candidate_pins"]
     if not isinstance(pins, list):
@@ -258,7 +277,7 @@ def iter_removed_price_issues(
 ) -> Iterator[ValidationIssue]:
     """Yield an issue for a deck-root `cost` key and for a `price` key on a highlight, whatever their value
     (owner decision 2026-12-01: deck records hold no hand-typed price)."""
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
     detail = f"Deck {deck_id}: {REMOVED_PRICE_DETAIL}"
     if "cost" in deck:
         reference = CardReference(deck_id, deck_file, "cost", repr(deck["cost"]), False)
@@ -280,7 +299,7 @@ def iter_bracket_issues(
     an old sub-label such as "4-", or a number outside 3-5) and one per error bracket_lib.land_denial_errors
     finds in `landDenialRulings` (owner-approved plan "Adopt the official Commander brackets of
     2026-12-14", step 2). scripts/check_game_changers.py runs the same two checks."""
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
     try:
         bracket_lib.parse_label(deck.get("bracket"))
     except bracket_lib.LabelError as error:
@@ -290,6 +309,94 @@ def iter_bracket_issues(
         reference = CardReference(deck_id, deck_file, bracket_lib.RULINGS_FIELD,
                                   repr(deck.get(bracket_lib.RULINGS_FIELD)), False)
         yield ValidationIssue("invalid_land_denial_ruling", reference, f"Deck {deck_id}: {error}")
+
+
+LAST_UPDATED_SET_FIELD = "lastUpdatedSet"
+# A Commander companion set's name ends so (Scryfall's set list, 2026-12-21: every set whose
+# name ends so is a commander set, and no expansion or core set's name holds "Commander"). The
+# check reads no set list: it does not check that a value names a real set or a main set.
+COMPANION_SUFFIX = " Commander"
+_MISSING = object()
+
+
+class DeckIndexError(ValueError):
+    """data/index.json is missing or malformed."""
+
+
+def load_index_entries(index_file: Path = INDEX_FILE) -> dict[str, Mapping[str, object]]:
+    """The data/index.json entries by id.
+
+    Raises DeckIndexError naming the defect when the file is missing, cannot be read, is not
+    UTF-8 or not JSON, is not an object, has no `commanders` list, or holds a row that is not an
+    object, whose id is not a non-empty string, or whose id an earlier row holds.
+    """
+    name = relative_path(index_file)
+    if not index_file.exists():
+        raise DeckIndexError(f"missing deck index: {name}")
+    try:
+        text = index_file.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        raise DeckIndexError(f"{name}: not valid UTF-8 ({e})") from e
+    except OSError as e:
+        raise DeckIndexError(f"{name}: cannot be read ({type(e).__name__}: {e})") from e
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise DeckIndexError(f"{name}: not valid JSON ({e})") from e
+    if not isinstance(data, dict):
+        raise DeckIndexError(f"{name}: top level is {type(data).__name__}, not an object")
+    rows = data.get("commanders")
+    if not isinstance(rows, list):
+        raise DeckIndexError(f"{name}: 'commanders' is missing or not a list")
+    entries: dict[str, Mapping[str, object]] = {}
+    for position, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise DeckIndexError(f"{name}: commanders[{position}] {row!r} is not an object")
+        deck_id = row.get("id")
+        if not isinstance(deck_id, str) or not deck_id:
+            raise DeckIndexError(f"{name}: commanders[{position}] id {deck_id!r} is not a non-empty string")
+        if deck_id in entries:
+            raise DeckIndexError(f"{name}: commanders[{position}] repeats the id {deck_id!r}")
+        entries[deck_id] = row
+    return entries
+
+
+def iter_last_updated_set_issues(
+    deck: Mapping[str, object],
+    deck_file: Path,
+    index_entries: Mapping[str, Mapping[str, object]],
+) -> Iterator[ValidationIssue]:
+    """Yield an issue for a `lastUpdatedSet` that is missing or not a non-empty string with no leading or
+    trailing space; else one for a value that ends in " Commander" and one for a value that differs from
+    the lastUpdatedSet of the data/index.json entry whose id is the deck's folder name (the id the site
+    loads the deck by; the deck's own "id" is not read), or whose entry or entry field is missing. It does
+    not check that the value names a real set or a main set (owner decision 2026-12-21: the newest main set
+    released at the deck's last card-pool review, held alike by both files; the site shows the index copy
+    as "Last verified")."""
+    deck_id = deck_file.parent.name
+    value = deck.get(LAST_UPDATED_SET_FIELD, _MISSING)
+    if value is _MISSING:
+        errors = [f"{LAST_UPDATED_SET_FIELD} is missing"]
+    elif not isinstance(value, str) or not value or value != value.strip():
+        errors = [f"{LAST_UPDATED_SET_FIELD} {value!r} is not a non-empty string with no leading or trailing space"]
+    else:
+        errors = []
+        if value.endswith(COMPANION_SUFFIX):
+            errors.append(f"{LAST_UPDATED_SET_FIELD} {value!r} ends in {COMPANION_SUFFIX!r}, the name of a "
+                          "Commander companion set; name its main set")
+        entry = index_entries.get(deck_id)
+        if entry is None:
+            errors.append("data/index.json has no entry whose id is the deck's folder name")
+        elif LAST_UPDATED_SET_FIELD not in entry:
+            errors.append(f"{LAST_UPDATED_SET_FIELD} {value!r} differs from its data/index.json entry's, "
+                          "which is missing")
+        elif entry[LAST_UPDATED_SET_FIELD] != value:
+            errors.append(f"{LAST_UPDATED_SET_FIELD} {value!r} differs from its data/index.json entry's "
+                          f"{entry[LAST_UPDATED_SET_FIELD]!r}")
+    for message in errors:
+        reference = CardReference(deck_id, deck_file, LAST_UPDATED_SET_FIELD, repr(deck.get(LAST_UPDATED_SET_FIELD)),
+                                  False)
+        yield ValidationIssue("invalid_last_updated_set", reference, f"Deck {deck_id}: {message}")
 
 
 def iter_combo_line_issues(
@@ -304,7 +411,7 @@ def iter_combo_line_issues(
     deck lists them; a face name does not match; a partner is refused by name),
     read with their front faces' type lines and mana costs. The exporter
     (export_simulation_results.extract_combo_lines) raises on the same errors."""
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
     decklist = deck.get("decklist")
     names = [entry["name"] for entry in decklist if isinstance(entry, Mapping) and isinstance(entry.get("name"), str)
              ] if isinstance(decklist, list) else []
@@ -339,7 +446,7 @@ def iter_tag_issues(
     on a recursion entry whose front face is known and is not a land, in a deck
     with a combo win condition, an "X" cap on a card that pays no
     {X}. The exporter (substitute_tables) runs the same check and raises."""
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
     decklist = deck.get("decklist")
     if not isinstance(decklist, list):
         return
@@ -364,7 +471,7 @@ def iter_commander_cost_issues(
     symbol the goldfish does not price (gate_tags_lib.refused_cost_error); a
     decklist card's printed cost is checked with its tags (iter_tag_issues).
     The exporter's cost reader raises on the same symbols."""
-    deck_id = str(deck.get("id") or deck_file.parent.name)
+    deck_id = deck_file.parent.name
     commander = deck.get("commander")
     if not isinstance(commander, str):
         return
@@ -391,8 +498,10 @@ def _canonical_deck_card_names(
 def validate_deck_json(
     deck_paths: Iterable[Path],
     scryfall_index: ScryfallNameIndex,
+    index_entries: Mapping[str, Mapping[str, object]],
 ) -> list[ValidationIssue]:
-    """Return all unresolved or inconsistent deck JSON card references."""
+    """Return all unresolved or inconsistent deck JSON card references and field errors; ``index_entries``
+    are the data/index.json entries by id (load_index_entries)."""
     issues: list[ValidationIssue] = []
     for deck_file in sorted(deck_paths):
         deck = json.loads(deck_file.read_text())
@@ -419,9 +528,11 @@ def validate_deck_json(
                     )
                 )
 
+        issues.extend(iter_deck_id_issues(deck, deck_file))
         issues.extend(iter_candidate_pin_issues(deck, deck_file))
         issues.extend(iter_removed_price_issues(deck, deck_file))
         issues.extend(iter_bracket_issues(deck, deck_file))
+        issues.extend(iter_last_updated_set_issues(deck, deck_file, index_entries))
         issues.extend(iter_combo_line_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_tag_issues(deck, deck_file, scryfall_index))
         issues.extend(iter_commander_cost_issues(deck, deck_file, scryfall_index))
@@ -444,11 +555,13 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Fail if deck.json card references are absent from the local Scryfall "
-            "mirror or point outside the decklist, if candidate_pins, a "
+            "mirror or point outside the decklist, if the deck's id is not its folder name, if candidate_pins, a "
             "win condition's combo-line fields or a decklist entry's "
             "tutor/recursion tags are malformed, if a highlight has a price "
             "or the deck a cost (removed on 2026-12-01), or if the bracket label "
-            "or the land-denial rulings are malformed."
+            "or the land-denial rulings are malformed, or if lastUpdatedSet is missing, not a non-empty "
+            "string with no leading or trailing space, ends in ' Commander' or differs from the copy in the "
+            "data/index.json entry whose id is the deck's folder name. Exits 2 if data/index.json does not load."
         )
     )
     parser.add_argument(
@@ -482,8 +595,14 @@ def main(argv: list[str]) -> int:
         print("run: python scripts/refresh_scryfall_mirror.py", file=sys.stderr)
         return 2
 
+    try:
+        index_entries = load_index_entries()
+    except DeckIndexError as error:
+        print(error, file=sys.stderr)
+        return 2
+
     scryfall_index = load_scryfall_name_index(args.mirror_file)
-    issues = validate_deck_json(deck_paths, scryfall_index)
+    issues = validate_deck_json(deck_paths, scryfall_index, index_entries)
     if issues:
         if args.json:
             print(json.dumps([issue.to_report_dict() for issue in issues], indent=2))

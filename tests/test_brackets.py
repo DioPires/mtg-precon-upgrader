@@ -391,7 +391,7 @@ class ValidatorBracketCommandLineTests(unittest.TestCase):
     """validate_deck_json.py with --mirror-file on a temporary fleet: the label and the rulings."""
 
     def test_each_malformed_label_and_ruling_is_refused_and_a_valid_deck_passes(self):
-        base = {"commander": "Known Commander",
+        base = {"commander": "Known Commander", "lastUpdatedSet": "Star Trek",
                 "decklist": [{"name": "Known Spell", "primary_role": "utility"},
                              {"name": "Other Spell", "primary_role": "utility"}]}
         ruled = [{"cards": ["Known Spell"], "ruling": "none"}]
@@ -423,7 +423,8 @@ class ValidatorBracketCommandLineTests(unittest.TestCase):
             "q-not-object": {**base, "bracket": "4", "landDenialRulings": [],
                              "decklist": [*base["decklist"], "Known Spell"]},
             # A name defect is reported even when the rulings are missing too.
-            "r-no-rulings-no-commander": {"decklist": base["decklist"], "bracket": "4"},
+            "r-no-rulings-no-commander": {"decklist": base["decklist"], "bracket": "4",
+                                          "lastUpdatedSet": "Star Trek"},
             "s-object-decklist": {**base, "bracket": "4", "landDenialRulings": [],
                                   "decklist": {"name": "Known Spell", "primary_role": "utility"}},
             "valid":{**base, "bracket": "5", "landDenialRulings": ruled},
@@ -434,6 +435,8 @@ class ValidatorBracketCommandLineTests(unittest.TestCase):
             for deck_id, deck in decks.items():
                 (root / "data" / "commanders" / deck_id).mkdir(parents=True)
                 (root / "data" / "commanders" / deck_id / "deck.json").write_text(json.dumps({"id": deck_id, **deck}))
+            (root / "data" / "index.json").write_text(json.dumps(
+                {"commanders": [{"id": deck_id, "lastUpdatedSet": "Star Trek"} for deck_id in decks]}))
             mirror = root / "mirror.json"
             mirror.write_text(json.dumps([
                 {"name": name, "mana_cost": "{1}", "type_line": "Artifact"}

@@ -20,8 +20,11 @@ exporter = importlib.import_module("scripts.export_simulation_results")
 # reads utility as none of interaction, tutor or recursion.
 FIXTURE_ROLE = {"primary_role": "utility"}
 # The deck fields the validator requires beside the ones a check below reads: a
-# label and the land-denial rulings (bracket_lib.parse_label, land_denial_errors).
-FIXTURE_BRACKET = {"bracket": "4", "landDenialRulings": []}
+# label, the land-denial rulings (bracket_lib.parse_label, land_denial_errors)
+# and the newest set, which FIXTURE_INDEX_ENTRIES holds as the deck index's copy
+# for "test-deck" (validate_deck_json.iter_last_updated_set_issues).
+FIXTURE_BRACKET = {"bracket": "4", "landDenialRulings": [], "lastUpdatedSet": "Star Trek"}
+FIXTURE_INDEX_ENTRIES = {"test-deck": {"id": "test-deck", "lastUpdatedSet": "Star Trek"}}
 # The fleet's card data, for fixtures that use real cards' text.
 FLEET_METADATA = json.loads((Path(__file__).resolve().parent.parent / "data" / "card-metadata.json").read_text())
 # The commander deploy engine (DEC-405) as armory-protocol shipped it, the
@@ -13981,9 +13984,10 @@ class ComboLineMinXTests(unittest.TestCase):
                 deck = {"id": "test-deck", "commander": self.COMMANDER, "winConditions": [wincon],
                         "decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], **FIXTURE_BRACKET}
                 with tempfile.TemporaryDirectory() as tmpdir:
-                    deck_file = Path(tmpdir) / "deck.json"
+                    deck_file = Path(tmpdir) / "test-deck" / "deck.json"
+                    deck_file.parent.mkdir()
                     deck_file.write_text(json.dumps(deck))
-                    issues = validator.validate_deck_json([deck_file], index)
+                    issues = validator.validate_deck_json([deck_file], index, FIXTURE_INDEX_ENTRIES)
                 try:
                     exporter.extract_combo_lines(deck, profiles)
                     exported = True
@@ -14627,9 +14631,10 @@ class ComboLineCheckTests(unittest.TestCase):
         if win_conditions is not self.OMITTED:
             deck["winConditions"] = win_conditions
         with tempfile.TemporaryDirectory() as tmpdir:
-            deck_file = Path(tmpdir) / "deck.json"
+            deck_file = Path(tmpdir) / "test-deck" / "deck.json"
+            deck_file.parent.mkdir()
             deck_file.write_text(json.dumps(deck))
-            issues = validator.validate_deck_json([deck_file], index)
+            issues = validator.validate_deck_json([deck_file], index, FIXTURE_INDEX_ENTRIES)
         # The exporter's profiles: the decklist and the commander
         # (build_goldfish_context through gate_tags_lib.combo_line_cards).
         profiles = {name: exporter.build_goldfish_profile(name, metadata[name], set(), "utility",
@@ -15748,9 +15753,11 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             mirror_file = Path(tmpdir) / "scryfall-oracle.json"
             mirror_file.write_text(json.dumps(self.mirror_cards()))
-            deck_file = Path(tmpdir) / "deck.json"
+            deck_file = Path(tmpdir) / "test-deck" / "deck.json"
+            deck_file.parent.mkdir()
             deck_file.write_text(json.dumps(deck))
-            issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file))
+            issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file),
+                                                FIXTURE_INDEX_ENTRIES)
         try:
             exporter.build_goldfish_context(names, deck, self.METADATA, self.COMMANDER, ["B"], "test-deck")
             error = None
@@ -15852,9 +15859,11 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             mirror_file = Path(tmpdir) / "scryfall-oracle.json"
             mirror_file.write_text(json.dumps(self.mirror_cards()))
-            deck_file = Path(tmpdir) / "deck.json"
+            deck_file = Path(tmpdir) / "test-deck" / "deck.json"
+            deck_file.parent.mkdir()
             deck_file.write_text(json.dumps(deck))
-            issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file))
+            issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file),
+                                                FIXTURE_INDEX_ENTRIES)
         with self.assertRaises(ValueError) as raised:
             exporter.build_goldfish_context(["Blood Artist"], deck, self.METADATA, commander, ["B"], "test-deck")
         self.assertEqual(len(issues), 1)
