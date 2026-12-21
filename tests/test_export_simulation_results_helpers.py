@@ -21244,7 +21244,12 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         # (Arcane Signet, Birds of Paradise, Delighted Halfling, Elvish
         # Mystic, Fyndhorn Elves, Llanowar Elves, Prosperous Innkeeper's
         # Treasure), white 5 (Arcane Signet, Avacyn's Pilgrim, Birds,
-        # Halfling, Innkeeper). Before the fix: green 29, white 30.
+        # Halfling, Innkeeper). The two spell // land cards count by their
+        # land faces (the face rule, owner-approved 2026-12-21): Bala Ged
+        # Sanctuary ("{T}: Add {G}.") one more green land, Witch-Blessed
+        # Meadow ("{T}: Add {W}.") one more white: green 32, white 33. Before
+        # the face rule: green 31, white 32; before the fetchland rule too
+        # (the mana-table fix): green 29, white 30.
         # A known gap of the reader (it predates this change): it reads
         # "mana of any color" in any case, but a mana symbol only in a clause
         # after a capitalised "Add", and neither "of that color" nor "of any
@@ -21255,11 +21260,9 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         # and Transdimensional Bovine ("Add two mana of any one color") (mana
         # value 3). Utopia
         # Sprawl is left out by another rule: an Aura is no mana permanent
-        # here. Bala Ged Recovery // Bala Ged Sanctuary and Witch Enchanter //
-        # Witch-Blessed Meadow are read by their fronts (a sorcery; a creature
-        # with no mana ability).
+        # here.
         self.assertEqual(self.by_color(exporter.export_perpetual_bloom),
-                         {"G": (31, 31, 31), "W": (32, 32, 32)})
+                         {"G": (32, 32, 32), "W": (33, 33, 33)})
 
     def test_scorched_orbit_counts_each_fetchland_for_the_colours_it_finds(self):
         # Counted by hand, by the same rules (the commander's colours: B, R,
@@ -21306,7 +21309,7 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         """A board no single export isolates. In the fleet the rule moves
         creeping-corruption's white row alone (the next test): without it,
         white turn-3, turn-4 and turn-5 sources 22, 23, 23 -> 23, 24, 24,
-        white weighted adequacy 91.0 -> 92.1, overall 90.7 -> 90.8."""
+        white weighted adequacy 91.0 -> 92.1, overall 90.9 -> 91.0."""
         # Fabled Passage and Evolving Wilds: "Search your library for a basic
         # land card". Beside an Island ("{T}: Add {U}.") and Stomping Ground
         # (Land — Mountain Forest, not basic: "{T}: Add {R} or {G}."), each
@@ -21325,6 +21328,117 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         # counts for no white. The published white turn-3, turn-4 and turn-5
         # sources: 22, 23, 23 (23, 24, 24 if it counted).
         self.assertEqual(self.by_color(exporter.export_wubg_poison)["W"], (22, 23, 23))
+
+
+class SpellLandFaceColourTests(unittest.TestCase):
+    """The colour-source count reads a modal card with a land back by the
+    faces it can be played as (owner-approved 2026-12-21): a spell // land
+    card by its land face, a Pathway by both faces; a land a library search
+    finds counts by its front face only. The decks' exports pin each face a
+    deck holds (perpetual-bloom's two spell // land cards in
+    ColoredSourceAdequacyFetchlandTests, and the pins below, a Pathway's
+    front and back included); the unit tests after them cover the two cases
+    no deck's export reaches: a search finding a Pathway, and a spell // land
+    card whose front makes mana."""
+
+    def by_color(self, export) -> dict:
+        result = small_export(export)["reliabilityMetrics"]["coloredSourceAdequacy"]
+        return {colour: (row["turn3Sources"], row["turn4Sources"], row["turn5Sources"])
+                for colour, row in result["byColor"].items()}
+
+    def test_eternal_agony_counts_its_pathway_s_red_back(self):
+        # Counted by hand from the deck's 99 and each card's text, by the
+        # reader's rules (a land counts for a colour its "Add" clauses name,
+        # "any color" reading as the commander's colours B and R; a
+        # fetchland for the deck's lands it can find; an artifact or creature
+        # of mana value 2 or less by turn 3, 3 by turn 4, 4 by turn 5).
+        # Red lands 20: Mountain x5; Blackcleave Cliffs; Blood Crypt;
+        # Bloodstained Mire (finds a Swamp or Mountain); Command Tower;
+        # Dragonskull Summit; Exotic Orchard; Graven Cairns ("Add {B}{B},
+        # {B}{R}, or {R}{R}"); Haunted Ridge; Luxury Suite; Mount Doom;
+        # Smoldering Marsh; Sulfurous Springs; Tainted Peak; Turbulent
+        # Crater; and Blightstep Pathway // Searstep Pathway, whose back
+        # Searstep Pathway is "{T}: Add {R}." (its front: "{T}: Add {B}.").
+        # Mana permanents: Arcane Signet, Rakdos Signet, Talisman of
+        # Indulgence (mana value 2) and Rubble Rouser (3: "{T}, Exile a card
+        # from your graveyard: Add {R}."). Red 23, 24, 24; without the
+        # Pathway's back 22, 23, 23.
+        self.assertEqual(self.by_color(exporter.export_rakdos)["R"], (23, 24, 24))
+
+    def test_hoard_and_bleed_counts_its_spell_land_cards_named_by_their_fronts(self):
+        # The deck lists Malakir Rebirth and Fell the Profane by their front
+        # names (no " // "); their land backs are "{T}: Add {B}.". By the
+        # rules above: black lands 28: Swamp x5; Blood Crypt; Blackcleave
+        # Cliffs; Bloodstained Mire; Bojuka Bog; City of Brass; Command Tower;
+        # Dragonskull Summit; Exotic Orchard; Fabled Passage and Prismatic
+        # Vista (a basic: a Swamp); Haunted Ridge; Luxury Suite; Mana
+        # Confluence; Mount Doom; Shadowblood Ridge ("Add {B}{R}"); Smoldering
+        # Marsh; Spire of Industry; Sulfurous Springs; The Mycosynth Gardens;
+        # Turbulent Crater; Vault of Whispers; and the two land backs. Mana
+        # permanents: Arcane Signet, Fellwar Stone, Lotus Petal, Talisman of
+        # Indulgence (mana value 2 or less); Warren Soultrader (3) and
+        # Pitiless Plunderer, Storm-Kiln Artist (4), whose Treasure reminder
+        # text reads "Add one mana of any color". Black 32, 33, 35; without
+        # the two backs 30, 31, 33.
+        self.assertEqual(self.by_color(exporter.export_hoard_and_bleed)["B"], (32, 33, 35))
+
+    def test_eternal_harvest_counts_both_faces_of_its_pathway_named_by_its_front(self):
+        # The deck lists Darkbore Pathway by its front name; its back,
+        # Slitherbore Pathway, is "{T}: Add {G}." (the front: "{T}: Add
+        # {B}."). By the rules above (commander colours B and G): green
+        # lands 22: Forest x6; Boseiju, Who Endures; Blooming Marsh; Command
+        # Tower; Deathcap Glade; Dryad Arbor; Llanowar Wastes; Nurturing
+        # Peatland; Overgrown Tomb; Turbulent Fen; Twilight Mire ("Add {B}{B},
+        # {B}{G}, or {G}{G}"); Underground Mortuary; Undergrowth Stadium;
+        # Verdant Catacombs (finds a Swamp or Forest); Vernal Fen; Woodland
+        # Cemetery; and the Pathway. Mana permanents: Birds of Paradise and
+        # Llanowar Elves (1); Phyrexian Altar and Warren Soultrader (3).
+        # Green 24, 26, 26; without the Pathway's back 23, 25, 25.
+        # Black lands 25: Swamp x4; Agadeem, the Undercrypt and Hagra
+        # Broodpit (the land backs of the deck's two spell // land cards,
+        # each "{T}: Add {B}."); Blooming Marsh; Bojuka Bog; Castle
+        # Locthwain; Command Tower; Crypt of Agadeem; Deathcap Glade;
+        # Llanowar Wastes; Nurturing Peatland; Overgrown Tomb; Phyrexian
+        # Tower ("Add {B}{B}"); Takenuma, Abandoned Mire; Turbulent Fen;
+        # Twilight Mire; Underground Mortuary; Undergrowth Stadium; Verdant
+        # Catacombs; Vernal Fen; Woodland Cemetery; and the Pathway's front.
+        # Mana permanents: Birds of Paradise (1) and The Soul Stone (2:
+        # "{T}: Add {B}."); Phyrexian Altar and Warren Soultrader (3). Black
+        # 27, 29, 29; without the Pathway's front 26, 28, 28.
+        by_color = self.by_color(exporter.export_golgari)
+        self.assertEqual((by_color["G"], by_color["B"]), ((24, 26, 26), (27, 29, 29)))
+
+    def sources(self, decklist: list, metadata: dict, colours: list) -> dict:
+        return {colour: exporter.source_count_for_color(decklist, metadata, colours, colour, 3)
+                for colour in colours}
+
+    def test_a_land_a_search_finds_counts_by_its_front_face_only(self):
+        """No deck reaches the search half: no deck holds both a land that
+        searches for "a land card" and a Pathway (Urza's Cave is in
+        titan-convergence, which publishes no adequacy). The Pathway alone
+        (both faces, which the exports also pin) is the control that makes
+        the combined count unambiguous: a reading that got the Pathway wrong
+        and the search wrong in opposite ways could still give the combined
+        figure."""
+        # Riverglide Pathway ("{T}: Add {U}.") // Lavaglide Pathway ("{T}: Add
+        # {R}."): blue and red. Urza's Cave ("Search your library for a land
+        # card, put it onto the battlefield tapped") finds the Pathway, which
+        # enters as its front face: blue only.
+        pathway = "Riverglide Pathway // Lavaglide Pathway"
+        self.assertEqual((self.sources([pathway], FLEET_METADATA, ["U", "R"]),
+                          self.sources([pathway, "Urza's Cave"], FLEET_METADATA, ["U", "R"])),
+                         ({"U": 1, "R": 1}, {"U": 2, "R": 1}))
+
+    def test_a_spell_land_card_whose_front_makes_mana_counts_its_land_face_only(self):
+        """No deck reaches this: no deck holds a spell // land card whose
+        front face has a mana ability. A made-up card: a creature front
+        "{T}: Add {G}." with a land back "{T}: Add {W}."; played as a land,
+        it makes only {W}."""
+        name = "Test Grower // Test Meadow"
+        metadata = {**FLEET_METADATA, name: {
+            "type_line": "Creature — Elf Druid // Land", "oracle_text": "{T}: Add {G}.", "cmc": 1.0,
+            "layout": "modal_dfc", "back_face": {"type_line": "Land", "oracle_text": "{T}: Add {W}."}}}
+        self.assertEqual(self.sources([name], metadata, ["G", "W"]), {"G": 0, "W": 1})
 
 
 class TransformLandBackFrontFaceTests(unittest.TestCase):

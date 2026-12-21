@@ -533,96 +533,96 @@
       "methodology": "Tutor/redundancy-aware Monte-Carlo assembly (DEC-363): share of 10,000 seeded goldfish games in which every combo slot is filled by the given turn. A slot is filled by a drawn member (hand or battlefield) or by a tutor in hand whose tags (combo-check step 1, owner-approved 2026-11-24) allow a member still in the library: one that puts the card into the hand (Final Parting's hand half; Beseech the Mirror by its route to the hand) or onto the battlefield (a permanent member). Each tutor and each member fills one slot (no card is listed in two slots of a line), every assignment is tried, and the tutors' cost must be payable: the tutor's use (its cast, plus a separate search cost when it is a permanent; that cost alone when it is used another way, such as cycling) and X = the member's mana value, never the member itself. Each extra cost takes its own object (never the commander or a permanent whose mana comes from sacrificing it; a land or a token is never sacrificed or bargained, but a land creature card in hand can be discarded; a Theros god is a creature to sacrifice only once its devotion, read as the check starts, is met: a cast that would add devotion that turn is not counted, which reads too little, nor a sacrifice that would remove it, which reads too much; below it, it is the bargain object as an enchantment), and every filled slot keeps one drawn member that pays nothing: a member may be sacrificed, discarded or bargained, or cast as an instant or sorcery tutor, only if another drawn member of its slot is left; a member that is a permanent tutor stays when cast and pays its cast. The commander slot is auto-filled from the command zone. Recursion cards fill no slot, and neither do tutors that put the card on top of the library or into the graveyard, abilities that cannot act the turn the card is cast, lands in hand and no-credit cards."
     },
     "coloredSourceAdequacy": {
-      "overallScore": 87.9,
+      "overallScore": 90.8,
       "byColor": {
         "U": {
-          "turn3Sources": 28,
-          "turn4Sources": 28,
-          "turn5Sources": 29,
-          "weightedAdequacy": 90.6,
+          "turn3Sources": 30,
+          "turn4Sources": 30,
+          "turn5Sources": 31,
+          "weightedAdequacy": 92.6,
           "weakSpells": [
             {
               "card": "Mana Drain",
               "pips": 2,
               "deadlineTurn": 2,
-              "sources": 26,
-              "probability": 74.2
+              "sources": 28,
+              "probability": 78.5
             },
             {
               "card": "Muddle the Mixture",
               "pips": 2,
               "deadlineTurn": 2,
-              "sources": 26,
-              "probability": 74.2
+              "sources": 28,
+              "probability": 78.5
             },
             {
               "card": "Niv-Mizzet, Parun",
               "pips": 3,
               "deadlineTurn": 6,
-              "sources": 29,
-              "probability": 80.0
+              "sources": 31,
+              "probability": 84.3
             },
             {
               "card": "Force of Negation",
               "pips": 2,
               "deadlineTurn": 3,
-              "sources": 28,
-              "probability": 83.7
+              "sources": 30,
+              "probability": 86.9
             },
             {
               "card": "Spirit Water Revival",
               "pips": 2,
               "deadlineTurn": 3,
-              "sources": 28,
-              "probability": 83.7
+              "sources": 30,
+              "probability": 86.9
             }
           ]
         },
         "R": {
-          "turn3Sources": 24,
-          "turn4Sources": 24,
-          "turn5Sources": 25,
-          "weightedAdequacy": 83.2,
+          "turn3Sources": 27,
+          "turn4Sources": 27,
+          "turn5Sources": 28,
+          "weightedAdequacy": 87.7,
           "weakSpells": [
             {
               "card": "Torbran, Thane of Red Fell",
               "pips": 3,
               "deadlineTurn": 4,
-              "sources": 24,
-              "probability": 52.8
+              "sources": 27,
+              "probability": 62.4
             },
             {
               "card": "Crackle with Power",
               "pips": 2,
               "deadlineTurn": 2,
-              "sources": 22,
-              "probability": 63.9
+              "sources": 25,
+              "probability": 71.8
             },
             {
               "card": "Niv-Mizzet, Parun",
               "pips": 3,
               "deadlineTurn": 6,
-              "sources": 25,
-              "probability": 69.2
+              "sources": 28,
+              "probability": 77.6
             },
             {
               "card": "Ojer Axonil, Deepest Might // Temple of Power",
               "pips": 2,
               "deadlineTurn": 4,
-              "sources": 24,
-              "probability": 80.3
+              "sources": 27,
+              "probability": 86.1
             },
             {
               "card": "Chandra's Ignition",
               "pips": 2,
               "deadlineTurn": 5,
-              "sources": 25,
-              "probability": 86.3
+              "sources": 28,
+              "probability": 90.9
             }
           ]
         }
       },
-      "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find."
+      "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find (by their front faces); a modal card with a land back counts by the faces it can be played as (a spell // land card by its land face, a Pathway by both). The count is of the deck's potential sources: a modal card with a land back counts even where the mana simulation or the goldfish does not play it as a land."
     },
     "commanderDependency": {
       "score": 61.9,
@@ -633,10 +633,10 @@
     }
   },
   "deckHealthScore": {
-    "score": 67.5,
+    "score": 67.8,
     "grade": "B",
     "components": {
-      "manaReliability": 74.0,
+      "manaReliability": 74.8,
       "threatDeployment": 72.2,
       "interactionDensity": 86.0,
       "comboConsistency": 53.3,

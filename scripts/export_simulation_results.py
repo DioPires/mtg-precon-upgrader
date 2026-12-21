@@ -12287,8 +12287,14 @@ def produced_colors_for_card(name: str, meta: dict, commander_colors: list[str],
     """Best-effort color production / fixing derived from oracle text. A land
     whose own search puts a land onto the battlefield (a fetchland) also
     counts the colours of the deck's lands it can find (land_search_finds;
-    mana-table fix, owner-approved 2026-11-30)."""
+    mana-table fix, owner-approved 2026-11-30). A modal card with a land back
+    (``back_face``) is read by the faces it can be played as: a spell // land
+    card by its land face, a Pathway by both faces."""
     oracle = meta.get("oracle_text", "")
+    back = meta.get("back_face")
+    if back and "Land" in back.get("type_line", ""):
+        front_is_land = "Land" in meta.get("type_line", "").split(" // ")[0]
+        oracle = (oracle + "\n" if front_is_land else "") + back.get("oracle_text", "")
     lower = oracle.lower()
     colors = set()
 
@@ -12302,7 +12308,9 @@ def produced_colors_for_card(name: str, meta: dict, commander_colors: list[str],
         colors.update(symbol for symbol in re.findall(r"\{([WUBRG])\}", clause))
 
     for found in land_search_finds(meta, deck_lands or {}):
-        colors |= produced_colors_for_card(found, deck_lands[found], commander_colors)
+        # A land a search puts onto the battlefield enters as its front face.
+        front = {key: value for key, value in deck_lands[found].items() if key != "back_face"}
+        colors |= produced_colors_for_card(found, front, commander_colors)
 
     return colors
 
@@ -12444,7 +12452,10 @@ def compute_colored_source_adequacy(decklist: list[str], metadata: dict,
                    "step of their first turn, CR 103.8c) and source counts from lands plus "
                    "low-CMC mana permanents; a land that searches for a land and puts it onto "
                    "the battlefield (a fetchland) counts for the colours of the deck's lands it "
-                   "can find."),
+                   "can find (by their front faces); a modal card with a land back counts by the faces "
+                   "it can be played as (a spell // land card by its land face, a Pathway by both). "
+                   "The count is of the deck's potential sources: a modal card with a land back counts "
+                   "even where the mana simulation or the goldfish does not play it as a land."),
     }
 
 
