@@ -6,7 +6,7 @@ the Worldseed castability across turns 1-10.
 
 Commander: Hearthhull, the Worldseed — {1}{B}{R}{G} (MV 4), the cast target. The
 commander metric of interest is the first turn the {1}{B}{R}{G} cost is payable
-from the mana the board makes that turn.
+from the mana spendable at one point of that turn (below).
 
 This is a thin colored-mana sim (no bespoke engine-readiness block), built from
 the perpetual-bloom module: the exporter calls `_export_colored`, which consumes
@@ -23,9 +23,12 @@ resolves. Generic costs are paid with colourless mana first, then the narrowest
 colours. A two-colour hybrid symbol ({B/G}) is one mana that either of its
 colours pays (the fleet's other mana simulations with a cost parser read it
 the same way or stop on it; titan-convergence's has none). Any symbol this
-parser does not price stops it. As in every fleet sim, the turn's mana record
-is the board's mana at the end of the turn: mana spent on that turn's mana
-cards is not taken off it (see "reads high" below).
+parser does not price stops it.
+
+The turn's record is read at its points (spendable mana, 2026-12-21): after the
+land drop, and after each mana card paid for, the pool left plus what the new
+card makes this turn. Total and each colour: their highest point; Hearthhull
+and "a spell castable": payable at one point, from that point's pool and hand.
 
 Manabase model (39 lands; oracle text from data/card-metadata.json):
 - 10 basics: Forest x5, Swamp x2, Mountain x3.
@@ -116,10 +119,6 @@ Not modeled (the numbers read low for these):
   castable-spell checks skip a cost of 0 the same way).
 
 Reads high:
-- The end-of-turn mana record keeps the mana spent that turn on mana cards:
-  for Hearthhull it reads high by each one's cost (Sol Ring and Birds of
-  Paradise one; Nature's Lore, Three Visits and Farseek two; Harrow and
-  Genesis Device three, Harrow's net reading taking one back).
 - Fetchlands (and Riveteers Overlook) stay on the battlefield as a land that
   can stand, on every later turn, for any basic they could find (whichever the
   next condition needs), and take nothing from the library.
@@ -524,7 +523,10 @@ class GameState:
         self.battlefield_dorks: list[dict] = []
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Per turn, its points: (the pool spendable then, a spell in the hand
+        # castable from it then).
+        self.mana_per_turn: list[list[tuple[ManaPool, bool]]] = []
+        self.points: list[tuple[ManaPool, bool]] = []
         self.mulligan_attempt = 0
         self.turn = 0
         # The battlefield index of this turn's land drop (None: no land played).
@@ -589,6 +591,12 @@ class GameState:
 
         return ManaPool(pool_sources)
 
+    def _point(self, pool: ManaPool) -> ManaPool:
+        """Record a point of the turn: the pool spendable now, and whether a
+        spell in the hand now is castable from it."""
+        self.points.append((pool, bool(can_cast_from_hand(self, pool))))
+        return pool
+
     def play_turn(self, turn_number: int):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -602,13 +610,15 @@ class GameState:
 
         self._play_best_land()
 
-        # One pool for the turn's mana cards: each is paid once.
-        pool = self.compute_mana_pool(turn_number)
+        # One pool for the turn's mana cards: each is paid once. A point after
+        # the land drop and after each card paid for.
+        self.points = []
+        pool = self._point(self.compute_mana_pool(turn_number))
         pool = self._try_cast_rocks(pool)
         pool = self._try_cast_ramp(pool)
         self._try_cast_dorks(pool, turn_number)
 
-        self.mana_per_turn.append(self.compute_mana_pool(turn_number))
+        self.mana_per_turn.append(self.points)
 
     def _play_best_land(self):
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -632,7 +642,7 @@ class GameState:
                 self.hand.remove(name)
                 self.battlefield_rocks.append(name)
                 rdef = ROCK_DEFS[name]
-                pool = ManaPool(pool.sources + [rdef["colors"]] * rdef["count"])
+                pool = self._point(ManaPool(pool.sources + [rdef["colors"]] * rdef["count"]))
         return pool
 
     def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
@@ -653,7 +663,7 @@ class GameState:
             self.library.remove(target)
             tapped = rdef["tapped"] or land_enters_tapped(target, self.battlefield_lands)
             added = self._put_land(target, tapped)
-            pool = ManaPool(pool.sources + added)
+            pool = self._point(ManaPool(pool.sources + added))
         return pool
 
     def _try_cast_dorks(self, pool: ManaPool, turn: int):
@@ -670,6 +680,7 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
+                self._point(pool)
 
     def _find_best_land(self, finds: set[str], search_taps: bool) -> str | None:
         have_colors = set()
@@ -780,33 +791,36 @@ def run_simulation(decklist: list[str], metadata: dict,
         for t in range(1, NUM_TURNS + 1):
             state.play_turn(t)
 
-            pool = state.mana_per_turn[-1]
+            # The turn's points: the total and each colour at their own
+            # highest point; the commander and a castable spell at one point.
+            points = state.mana_per_turn[-1]
+            pools = [pool for pool, _ in points]
+            colour = {c: max(pool.count_color(c) for pool in pools) for c in "WUBRG"}
 
-            mana_by_turn[t].append(pool.total)
-            w_by_turn[t].append(pool.count_color("W"))
-            u_by_turn[t].append(pool.count_color("U"))
-            b_by_turn[t].append(pool.count_color("B"))
-            r_by_turn[t].append(pool.count_color("R"))
-            g_by_turn[t].append(pool.count_color("G"))
+            mana_by_turn[t].append(max(pool.total for pool in pools))
+            w_by_turn[t].append(colour["W"])
+            u_by_turn[t].append(colour["U"])
+            b_by_turn[t].append(colour["B"])
+            r_by_turn[t].append(colour["R"])
+            g_by_turn[t].append(colour["G"])
 
-            if pool.count_color("W") == 0:
+            if colour["W"] == 0:
                 zero_w_by_turn[t] += 1
-            if pool.count_color("U") == 0:
+            if colour["U"] == 0:
                 zero_u_by_turn[t] += 1
-            if pool.count_color("B") == 0:
+            if colour["B"] == 0:
                 zero_b_by_turn[t] += 1
-            if pool.count_color("R") == 0:
+            if colour["R"] == 0:
                 zero_r_by_turn[t] += 1
-            if pool.count_color("G") == 0:
+            if colour["G"] == 0:
                 zero_g_by_turn[t] += 1
 
             # Commander cast tracking: first turn Hearthhull is castable.
-            if cmd_cast_turn is None and pool.can_cast(HEARTHHULL_PIPS):
+            if cmd_cast_turn is None and any(pool.can_cast(HEARTHHULL_PIPS) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
-            if castable:
+            if any(castable for _, castable in points):
                 castable_spell_by_turn[t] += 1
             elif t <= 4:
                 cast_every_turn = False

@@ -115,11 +115,13 @@ class LandTests(unittest.TestCase):
         # Turn 2 draws Three Visits; the land drop is Indatha Triome ("This
         # land enters tapped."); Forest and Sol Ring pay Three Visits, which
         # puts the library's basic Forest onto the battlefield untapped. The
-        # turn's land drop entered tapped: counted on turn 2. Turn 2's mana:
-        # two Forests and Sol Ring's {C}{C}.
+        # turn's land drop entered tapped: counted on turn 2. The mana (the
+        # turn's highest point): turn 1, {C}{C} after Sol Ring, 2; turn 2,
+        # the Forest and Sol Ring before Three Visits, 3 (the found Forest
+        # and a {C} after it, 2).
         stats = pinned_game(["Forest", "Indatha Triome", "Sol Ring"] + [FILLER] * 4,
                             ["Forest"] + [FILLER] * 10 + ["Three Visits", FILLER])
-        self.assertEqual((turns(stats, 1, 2), stats["tapped_land_turns"]), ([3, 4], {1: 0, 2: 1}))
+        self.assertEqual((turns(stats, 1, 2), stats["tapped_land_turns"]), ([2, 3], {1: 0, 2: 1}))
 
     def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
         # A made-up land at the bottom of the library, under thirteen
@@ -190,6 +192,201 @@ class BloomTenderTests(unittest.TestCase):
         self.assertEqual(got, cases)
 
 
+ATARKA = "Atarka, World Render"   # {5}{R}{G}, a Dragon ({4}{R}{G} after eminence): never castable here
+
+
+def drawn_game(seven, draws=()):
+    """pinned_game with ``seven`` padded with Atarka as the opening hand and
+    ``draws`` drawn on turns 1, 2, ... in that order, Atarka after them."""
+    return pinned_game(list(seven) + [ATARKA] * (7 - len(seven)),
+                       [ATARKA] * (14 - len(draws)) + list(reversed(draws)))
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points: after the land drop (a fetch
+    land's find included), and after each card the module pays for (rocks,
+    a land search, mana creatures, cost reducers, changelings), from what is
+    left of the turn's one pool plus the mana of what entered. The Ur-Dragon
+    figures (castable this turn; castable with a changeling out) and "a spell
+    castable" each hold at one point, with that point's pool, creatures,
+    hand and cost reducers. Card texts: The Ur-Dragon {4}{W}{U}{B}{R}{G}
+    ("Other Dragon spells you cast cost {1} less"); Sol Ring {1}, "{T}: Add
+    {C}{C}."; Arcane Signet {2}, one mana of the commander's colours;
+    Changeling Outcast {B}, changeling (a Dragon: {B} after eminence); Sinew
+    Sliver {1}{W}; Sylvia Brightspear {2}{W}, a Human Knight (no Dragon, no
+    discount), never cast by the module; basics one mana of their colour.
+    Equal land-drop ranks go by name, last name first: Swamp, Plains,
+    Mountain, Island, Forest. Generic mana is paid with the narrowest
+    sources, in the order the lands were played. The deck's basics: one
+    Swamp, two Plains, two Mountains, one Island, three Forests."""
+
+    # Five lands in the seven, three Forests drawn on turns 5 to 7: eight
+    # lands by turn 8, played Swamp, Plains, Plains, Mountain, Island,
+    # Forest x3; every colour, the Swamp the only black.
+    LANDS = ["Swamp", "Plains", "Plains", "Mountain", "Island"]
+    LAND_DRAWS = [ATARKA] * 4 + ["Forest"] * 3
+
+    def test_lands_that_pay_for_a_signet_do_not_also_cast_the_ur_dragon(self):
+        # Turn 8: eight lands, one short of nine; Arcane Signet drawn, paid
+        # with the Swamp and a Plains: six lands and the Signet's one, 7. The
+        # Ur-Dragon is castable at neither point (old reading: eight lands
+        # and the Signet, 9); the total is 8. Turn 9 (no land left): eight
+        # lands and the Signet, 9 with every colour: castable.
+        stats = drawn_game(self.LANDS, draws=self.LAND_DRAWS + ["Arcane Signet"])
+        self.assertEqual((turns(stats, 8, 9), stats["commander_castable_turn"],
+                          [stats["ur_castable_by_turn"][t] for t in (8, 9)]),
+                         ([8, 9], [9], [0, 1]))
+
+    def test_sol_ring_cast_off_one_land_casts_the_ur_dragon_that_turn(self):
+        # The kept seven: Plains, Plains, Mountain, Island, Forest, Changeling
+        # Outcast; the Swamp is drawn on turn 5, Forests on turns 6 and 7,
+        # Sol Ring on turn 8. Lands: Plains, Plains, Mountain, Island, the
+        # Swamp (turn 5, it pays the Outcast), Forest x3. Turn 8: eight lands
+        # (8); Sol Ring is paid with the first Plains: seven lands (every
+        # colour) and {C}{C}, 9: the Ur-Dragon is castable on turn 8, with a
+        # changeling out at that point. The total: 9 (not 10).
+        stats = drawn_game(["Plains", "Plains", "Mountain", "Island", "Forest", "Changeling Outcast"],
+                           draws=[ATARKA] * 4 + ["Swamp", "Forest", "Forest", "Sol Ring"])
+        self.assertEqual((turns(stats, 8), stats["commander_castable_turn"], stats["ur_castable_by_turn"][8],
+                          stats["engine_ready_by_turn"][8]),
+                         ([9], [8], 1, 1))
+
+    def test_lands_that_pay_for_a_changeling_do_not_also_ready_the_engine(self):
+        # The second Mountain is drawn on turn 8 and played then (Mountain
+        # before Forest by name), the last Forest on turn 9: nine lands. Turn
+        # 9: the Ur-Dragon castable after the land drop with no changeling
+        # out; Changeling Outcast, drawn, is paid with the Swamp, which
+        # leaves 8. No point has both: the engine figure is 0 on turn 9; the
+        # Ur-Dragon figure 1.
+        stats = drawn_game(self.LANDS, draws=self.LAND_DRAWS + ["Mountain", "Changeling Outcast"])
+        self.assertEqual((turns(stats, 9), stats["ur_castable_by_turn"][9], stats["engine_ready_by_turn"][9],
+                          stats["changelings_by_turn"][9]),
+                         ([9], 1, 0, [1]))
+
+    def test_each_colour_is_taken_at_its_own_highest_point(self):
+        # Turn 2: Swamp, Plains, then Arcane Signet paid with both: {B} and
+        # {W} before it, one mana of any colour after it. The record: 2
+        # mana, one of each colour.
+        stats = drawn_game(["Swamp", "Plains", "Arcane Signet"])
+        self.assertEqual((turns(stats, 2), colours(stats, 2)), ([2], (1, 1, 1, 1, 1)))
+
+    def test_a_spell_castable_before_the_turn_s_changeling_counts(self):
+        # Turn 1: Swamp (before the Plains by name), Changeling Outcast.
+        # After the land drop {B} casts the Outcast: the turn has a castable
+        # spell, though none is left in the hand once it is cast.
+        stats = drawn_game(["Swamp", "Plains", "Changeling Outcast"])
+        self.assertEqual(stats["castable_spell_by_turn"][1], 1)
+
+    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
+        # Turn 1: Plains, Sol Ring, Sinew Sliver ({1}{W}, not a Dragon).
+        # After the land drop: {W}, one short; after Sol Ring, paid with the
+        # Plains: {C}{C}, no {W}. No point casts the Sliver.
+        stats = drawn_game(["Plains", "Sol Ring", "Sinew Sliver"])
+        self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
+
+    def test_a_spell_payable_only_after_sol_ring_counts(self):
+        # The kept seven: Swamp, Plains, Sylvia Brightspear ({2}{W}); turn 2
+        # draws Sol Ring. Turn 2: {B}{W} (2) cannot pay Sylvia; the Swamp
+        # pays Sol Ring: {W}{C}{C} (3) can. Turn 1: {B}, no.
+        stats = drawn_game(["Swamp", "Plains", "Sylvia Brightspear"], draws=[ATARKA, "Sol Ring"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+
+
+class UrDragonCostReducerTests(unittest.TestCase):
+    """The Ur-Dragon is checked at each point with the cost reducers on the
+    battlefield at that point. Dragonlord's Servant ({1}{R}): "Dragon spells
+    you cast cost {1} less to cast." Morophon, the Boundless ({7}), its type
+    the module's Dragon: "Spells of the chosen type you cast cost
+    {W}{U}{B}{R}{G} less to cast. This effect reduces only the amount of
+    colored mana you pay." Morophon is a changeling, so a Dragon spell: the
+    Ur-Dragon's eminence makes it {6}, {5} with the Servant out. The
+    Ur-Dragon is a Dragon spell ({4}{W}{U}{B}{R}{G}; its eminence reduces
+    only other Dragons): {3}{W}{U}{B}{R}{G} with the Servant, {4} with
+    Morophon, {3} with both. Lands: as SpendableManaTests (eight lands,
+    every colour, by turn 8; none after), or the boards each test names,
+    from the deck's basics, Hallowed Fountain ({W} or {U}, untapped for 2
+    life, ranked first) and Bonders' Enclave ({C}). No green on a board
+    keeps the Ur-Dragon's own {G} unpayable until Morophon is out."""
+
+    LANDS = SpendableManaTests.LANDS
+    LAND_DRAWS = SpendableManaTests.LAND_DRAWS
+
+    def test_dragonlord_s_servant_makes_the_ur_dragon_castable_with_eight_lands(self):
+        # The Servant is cast on turn 4 (Swamp, Plains, Plains, Mountain: its
+        # {R} from the Mountain). Turn 8: eight lands, every colour, pay
+        # {3}{W}{U}{B}{R}{G}: castable on turn 8 (without the Servant it
+        # needs nine mana, which no turn has).
+        stats = drawn_game(self.LANDS + ["Dragonlord's Servant"], draws=self.LAND_DRAWS)
+        self.assertEqual((turns(stats, 8, 9), stats["commander_castable_turn"],
+                          [stats["ur_castable_by_turn"][t] for t in (7, 8, 9)]),
+                         ([8, 8], [8], [0, 1, 1]))
+
+    def test_dragonlord_s_servant_still_needs_every_colour(self):
+        # The same with the Island left out and the second Mountain in its
+        # place: eight lands (Swamp, Plains, Plains, Mountain, Mountain,
+        # Forest x3), no blue. The Servant on turn 4; eight mana pay no
+        # {3}{W}{U}{B}{R}{G} on any turn.
+        stats = drawn_game(["Swamp", "Plains", "Plains", "Mountain", "Mountain", "Dragonlord's Servant"],
+                           draws=self.LAND_DRAWS)
+        self.assertEqual((turns(stats, 8), stats["commander_castable_turn"],
+                          [stats["ur_castable_by_turn"][t] for t in (8, 9, 10)]),
+                         ([8], [], [0, 0, 0]))
+
+    def test_morophon_makes_the_ur_dragon_cost_four_from_the_point_after_it(self):
+        # Morophon ({6} after eminence). Turn 6: six lands pay it; nothing is
+        # left at the point after it. Turn 7: seven lands pay the Ur-Dragon's
+        # {4} (its coloured mana reduced away): castable on turn 7 (without
+        # Morophon it needs nine mana, which no turn has).
+        stats = drawn_game(self.LANDS + ["Morophon, the Boundless"], draws=self.LAND_DRAWS)
+        self.assertEqual((stats["commander_castable_turn"],
+                          [stats["ur_castable_by_turn"][t] for t in (6, 7)]),
+                         ([7], [0, 1]))
+
+    # No green. The kept seven: Hallowed Fountain, Swamp, Plains, Plains,
+    # Mountain, Sol Ring and a filler (five lands: six would be a
+    # mulligan). Turn 1: the Fountain, Sol Ring off it. Turns 2 to 4: Swamp,
+    # Plains, Plains; the second Mountain is drawn on turn 4, the Island on
+    # turn 5: turns 5 to 7 Mountain, Mountain, Island.
+    NO_GREEN = ["Hallowed Fountain", "Swamp", "Plains", "Plains", "Mountain", "Sol Ring"]
+
+    def test_with_morophon_out_the_ur_dragon_is_payable_with_exactly_four(self):
+        # (A) Bonders' Enclave drawn on turn 6 and played on turn 8, Morophon
+        # drawn on turn 8: eight lands and Sol Ring, 10, no green (no
+        # Ur-Dragon). Morophon's {6} leaves 4: the Ur-Dragon's {4} is payable
+        # at that point. (B) No Enclave, Morophon drawn on turn 7: seven
+        # lands and Sol Ring, 9; Morophon leaves 3: not payable on turn 7;
+        # turn 8 (no land): 9 with Morophon out, payable.
+        four = drawn_game(self.NO_GREEN, draws=[ATARKA] * 3 + ["Mountain", "Island", "Bonders' Enclave", ATARKA,
+                                                              "Morophon, the Boundless"])
+        three = drawn_game(self.NO_GREEN, draws=[ATARKA] * 3 + ["Mountain", "Island", ATARKA,
+                                                               "Morophon, the Boundless"])
+        self.assertEqual(((turns(four, 8), [four["ur_castable_by_turn"][t] for t in (7, 8)],
+                           four["commander_castable_turn"]),
+                          (turns(three, 7), [three["ur_castable_by_turn"][t] for t in (7, 8)],
+                           three["commander_castable_turn"])),
+                         (([10], [0, 1], [8]), ([9], [0, 1], [8])))
+
+    def test_with_the_servant_and_morophon_out_the_ur_dragon_is_payable_with_exactly_three(self):
+        # The kept seven: Swamp, Plains, Mountain, Island, Sol Ring,
+        # Dragonlord's Servant and a filler; no green. Turn 1: Swamp, Sol
+        # Ring. Turn 2: Plains (4, no red). Turn 3: Mountain; the Servant
+        # ({1}{R}). The second Mountain is drawn on turn 4 and played then
+        # (before the Island by name). (A) The second Plains drawn on turn 5,
+        # Morophon on turn 6: turns 5 and 6 Plains and Island, six lands and
+        # Sol Ring, 8; Morophon's {5} leaves 3: the Ur-Dragon's {3} is
+        # payable on turn 6. (B) Morophon drawn on turn 5, no sixth land:
+        # five lands and Sol Ring, 7; Morophon leaves 2: not payable on turn
+        # 5; turn 6 (no land): 7 with both out, payable.
+        seven = ["Swamp", "Plains", "Mountain", "Island", "Sol Ring", "Dragonlord's Servant"]
+        three = drawn_game(seven, draws=[ATARKA] * 3 + ["Mountain", "Plains", "Morophon, the Boundless"])
+        two = drawn_game(seven, draws=[ATARKA] * 3 + ["Mountain", "Morophon, the Boundless"])
+        self.assertEqual(((turns(three, 6), [three["ur_castable_by_turn"][t] for t in (5, 6)],
+                           three["commander_castable_turn"]),
+                          (turns(two, 5), [two["ur_castable_by_turn"][t] for t in (5, 6)],
+                           two["commander_castable_turn"])),
+                         (([8], [0, 1], [6]), ([7], [0, 1], [6])))
+
+
 class OnePoolTests(unittest.TestCase):
     """Legal casts (spendable-mana plan, stage 2): the turn's plays (rocks,
     ramp, mana creatures, cost reducers, changelings) are paid from one pool,
@@ -202,16 +399,18 @@ class OnePoolTests(unittest.TestCase):
     {G} for each Elf on the battlefield.", from the turn after it enters;
     Realmwalker {2}{G} and Changeling Outcast {B}, changelings, so Dragon
     spells, which the Ur-Dragon's eminence makes cost {1} less ({1}{G} and
-    {B}); Forest {G}, Plains {W}. The turn's mana record is still the board
-    at the end of the turn (stage 3 changes that reading)."""
+    {B}); Forest {G}, Plains {W}. The turn's record is its highest point
+    (stage 3): after the land drop, or after a card, from what is left."""
 
     def test_mana_spent_on_a_rock_does_not_pay_for_a_ramp_spell(self):
         # Turn 1: the Forest pays Sol Ring; its {C}{C} cannot pay Nature's
-        # Lore's {G}: 3. Turn 2: no land; {G}{C} pay Nature's Lore, which
-        # finds the library's Forest: 4.
+        # Lore's {G}: {C}{C} after Sol Ring, 2. Turn 2: no land; the Forest
+        # and Sol Ring, 3; {G}{C} pay Nature's Lore, which finds the
+        # library's Forest: {C}{G}, 2. Had the Lore been cast on turn 1,
+        # turn 2 would start at 4.
         stats = pinned_game(["Forest", "Sol Ring", "Nature's Lore"] + [FILLER] * 4,
                             ["Forest"] + [FILLER] * 12)
-        self.assertEqual(turns(stats, 1, 2), [3, 4])
+        self.assertEqual(turns(stats, 1, 2), [2, 3])
 
     def test_mana_spent_on_a_rock_does_not_pay_for_a_changeling(self):
         # Turn 1: the Forest pays Sol Ring; {C}{C} cannot pay Realmwalker's

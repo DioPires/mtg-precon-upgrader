@@ -78,9 +78,10 @@ class DarksteelMonolithTests(unittest.TestCase):
 
 class LandAndRockReadingTests(unittest.TestCase):
     """The rows of the mana-table fix (owner-approved 2026-11-30), each
-    through one pinned game of run_simulation: mana_by_turn is the board's
-    mana at the end of each turn, the lands and rocks that paid for that
-    turn's casts included (the module's convention)."""
+    through one pinned game of run_simulation: mana_by_turn is the turn's
+    highest point (stage 3 of the spendable-mana plan): after the land drop,
+    or after a card paid for, the mana left plus what entered that turn
+    makes."""
 
     def test_ancient_tomb_makes_two_and_is_played_as_a_two_mana_land(self):
         # The kept seven: Ancient Tomb, Wastes and five fillers. Ancient Tomb
@@ -124,10 +125,118 @@ class LandAndRockReadingTests(unittest.TestCase):
 
     def test_extraplanar_lens_doubles_the_other_wastes_once_one_is_exiled(self):
         # The kept seven: four Wastes, Extraplanar Lens and two fillers.
-        # Turn 3: the three Wastes pay for the Lens, which exiles one; the
-        # two left make {C} and one more each: 4. Turn 4: a third Wastes, 6.
+        # Turn 3: the three Wastes (3, point 0) pay for the Lens, which
+        # exiles one (the module adds no mana for the Lens the turn it is
+        # cast, a floor). Turn 4: a third Wastes; the three make {C} and one
+        # more each: 6.
         stats = pinned_game(["Wastes"] * 4 + ["Extraplanar Lens"] + [FILLER] * 2)
+        self.assertEqual(mana(stats, 4), [1, 2, 3, 6])
+
+
+# A card of the deck ({13}) that is neither a land nor a mana card, and that
+# no board of these games can cast.
+COSTLY = "Emrakul, the Promised End"
+
+
+def milestones(stats):
+    """The turns Zhulodok (6 mana) and cascade readiness (7) were first
+    reached, as the exporter reads them."""
+    return stats["zhulodok_turns"], stats["cascade_ready_turns"]
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The reading (spendable-mana plan, stage 3, decisions 2 and 3, owner-
+    approved 2026-11-30): a turn's figures are read at its points, point 0
+    after the land drop and one after each card the module pays for (a
+    rock, an amplifier, Wayfarer's Bauble and its crack), each the mana
+    left plus what entered that turn makes. Total mana is the highest point;
+    Zhulodok, Void Gorger ({5}{C}: six mana, all colourless here), cascade
+    readiness (seven) and a spell in the hand count when one point reaches
+    them. The module has no colours, so no colour figure. Card texts:
+    Wastes "{T}: Add {C}."; Thran Dynamo {4}, "{T}: Add {C}{C}{C}."; Sol
+    Ring {1}, "{T}: Add {C}{C}."; Mana Vault {1}, "doesn't untap during your
+    untap step", "{T}: Add {C}{C}{C}." (the module counts it the turn it is
+    cast only); Worn Powerstone {3}, "This artifact enters tapped." and
+    "{T}: Add {C}{C}."; Mind Stone {2}, "{T}: Add {C}."; Thought Vessel {2},
+    "{T}: Add {C}."; Lightning Greaves {2}; Titan's Presence {3}; Emrakul,
+    the Promised End {13}."""
+
+    def dynamo_game(self):
+        # The kept seven: four Wastes and three Emrakuls; turn 4 draws Thran
+        # Dynamo, turn 5 a fifth Wastes.
+        return pinned_game(["Wastes"] * 4 + [COSTLY] * 3,
+                           rest=[COSTLY] * 7 + ["Wastes", "Thran Dynamo", COSTLY, COSTLY, COSTLY])
+
+    def test_lands_that_pay_for_a_rock_do_not_count_beside_it(self):
+        # Turn 4: four Wastes (4, point 0) pay Thran Dynamo, which adds
+        # {C}{C}{C}: 3. Highest point 4, not the seven the board makes at
+        # the end of the turn; neither milestone that turn.
+        stats = self.dynamo_game()
+        self.assertEqual((mana(stats, 4)[3], 4 in milestones(stats)[0]), (4, False))
+
+    def test_the_rocks_mana_counts_from_the_next_turn(self):
+        # Turn 5: five Wastes and the Dynamo, 8 at point 0: Zhulodok and
+        # cascade readiness on turn 5.
+        stats = self.dynamo_game()
+        self.assertEqual((mana(stats, 5)[4], milestones(stats)), (8, ([5], [5])))
+
+    def test_sol_ring_cast_this_turn_casts_the_commander(self):
+        # The kept seven: five Wastes and two Emrakuls; turn 5 draws Sol
+        # Ring. Turn 5: five Wastes (point 0); one pays Sol Ring, which adds
+        # {C}{C}: 6, Zhulodok's six. Turn 6 (no land drop): five Wastes and
+        # Sol Ring, 7: cascade readiness.
+        stats = pinned_game(["Wastes"] * 5 + [COSTLY] * 2,
+                            rest=[COSTLY] * 7 + ["Sol Ring", COSTLY, COSTLY, COSTLY, COSTLY])
+        self.assertEqual((mana(stats, 6)[4:], milestones(stats)), ([6, 7], ([5], [6])))
+
+    def test_mana_vault_counts_the_turn_it_is_cast_only(self):
+        # The kept seven: five Wastes and two Emrakuls; turn 5 draws Mana
+        # Vault. Turn 5: five Wastes (point 0); one pays the Vault, which
+        # adds {C}{C}{C}: 7, Zhulodok and cascade readiness. Turn 6 (no land
+        # drop): the Vault does not untap: 5.
+        stats = pinned_game(["Wastes"] * 5 + [COSTLY] * 2,
+                            rest=[COSTLY] * 7 + ["Mana Vault", COSTLY, COSTLY, COSTLY, COSTLY])
+        self.assertEqual((mana(stats, 6)[4:], milestones(stats)), ([7, 5], ([5], [5])))
+
+    def test_worn_powerstone_counts_from_the_next_turn(self):
+        # The kept seven: four Wastes and three Emrakuls; turn 4 draws Worn
+        # Powerstone, turn 5 a fifth Wastes. Turn 4: four Wastes (4, point 0)
+        # pay three for the Powerstone, which enters tapped: 1. Turn 5: five
+        # Wastes and its {C}{C}, 7: Zhulodok and cascade readiness.
+        stats = pinned_game(["Wastes"] * 4 + [COSTLY] * 3,
+                            rest=[COSTLY] * 7 + ["Wastes", "Worn Powerstone", COSTLY, COSTLY, COSTLY])
+        self.assertEqual((mana(stats, 5)[3:], milestones(stats)), ([4, 7], ([5], [5])))
+
+    def test_worn_powerstone_entering_tapped_leaves_too_little_for_the_next_rock(self):
+        # The kept seven: three Wastes, Mind Stone, Worn Powerstone and two
+        # Emrakuls; turn 3 draws Thought Vessel. Turn 2: two Wastes pay Mind
+        # Stone. Turn 3: three Wastes and Mind Stone (4) pay the Powerstone
+        # ({3}), which enters tapped: 1 left, short of the Vessel ({2}).
+        # Turn 4 (no land drop): three Wastes, Mind Stone and the
+        # Powerstone's {C}{C}, 6. (A Powerstone that made mana the turn it
+        # was cast would have paid for the Vessel on turn 3: 7 on turn 4.)
+        stats = pinned_game(["Wastes"] * 3 + ["Mind Stone", "Worn Powerstone"] + [COSTLY] * 2,
+                            rest=[COSTLY] * 9 + ["Thought Vessel", COSTLY, COSTLY])
         self.assertEqual(mana(stats, 4), [1, 2, 4, 6])
+
+    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
+        # The kept seven: two Wastes, Mind Stone, Titan's Presence ({3}) and
+        # three Emrakuls. Turn 2: {C}{C} (point 0) pay Mind Stone, which adds
+        # {C}: neither point pays the Presence. Turn 3 (no land drop): two
+        # Wastes and Mind Stone do.
+        stats = pinned_game(["Wastes", "Wastes", "Mind Stone", "Titan's Presence"] + [COSTLY] * 3,
+                            rest=[COSTLY] * 12)
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_sol_ring_cast_this_turn_makes_a_spell_castable(self):
+        # The kept seven: Wastes, Sol Ring, one spell and four Emrakuls. Turn
+        # 1: the Wastes pays Sol Ring: {C}{C}, 2, pays Lightning Greaves
+        # ({2}) but not Titan's Presence ({3}).
+        found = {}
+        for spell in ("Lightning Greaves", "Titan's Presence"):
+            stats = pinned_game(["Wastes", "Sol Ring", spell] + [COSTLY] * 4, rest=[COSTLY] * 12)
+            found[spell] = (mana(stats, 1), stats["castable_spell_by_turn"][1])
+        self.assertEqual(found, {"Lightning Greaves": ([2], 1), "Titan's Presence": ([2], 0)})
 
 
 class LandTableTests(unittest.TestCase):

@@ -20,6 +20,11 @@ How the lands are read (mana-table fix, owner-approved 2026-11-30):
 - Kept (plan decision 3): Barad-dûr always tapped (legendary creatures are
   not tracked); Cascade Bluffs as one free mana of U or R; Chrome Mox
   credited with no card exiled; The Black Gate's 3 life always paid.
+
+The turn's record is read at its points (spendable mana, 2026-12-21): after the
+land drop, and after each rock paid for, the pool left plus the rock's mana.
+Total and each colour: their highest point; Sauron and "a spell castable":
+payable at one point, from that point's pool and hand.
 """
 
 import argparse
@@ -418,7 +423,10 @@ class GameState:
         self.battlefield_rocks: list[str] = []
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Per turn, its points: (the pool spendable then, a spell in the hand
+        # castable from it then).
+        self.mana_per_turn: list[list[tuple[ManaPool, bool]]] = []
+        self.points: list[tuple[ManaPool, bool]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -527,6 +535,12 @@ class GameState:
 
         return ManaPool(pool_sources)
 
+    def _point(self, pool: ManaPool) -> ManaPool:
+        """Record a point of the turn: the pool spendable now, and whether a
+        spell in the hand now is castable from it."""
+        self.points.append((pool, bool(can_cast_from_hand(self, pool))))
+        return pool
+
     def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
@@ -553,12 +567,13 @@ class GameState:
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Cast rocks from hand
-        pool = self.compute_mana_pool()
+        # Cast rocks from hand. A point after the land drop and after each
+        # rock paid for.
+        self.points = []
+        pool = self._point(self.compute_mana_pool())
         self._try_cast_rocks(pool)
 
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
+        self.mana_per_turn.append(self.points)
 
     def _try_cast_rocks(self, pool: ManaPool):
         """Try to cast mana rocks from hand, priority order (lowest CMC first)."""
@@ -581,8 +596,7 @@ class GameState:
                 self.hand.remove(rock_name)
                 self.battlefield_rocks.append(rock_name)
                 # Add rock's mana production to pool for subsequent casts
-                for _ in range(rdef["count"]):
-                    pool.sources.append(rdef["colors"])
+                pool = self._point(ManaPool(pool.sources + [rdef["colors"]] * rdef["count"]))
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,
@@ -805,28 +819,31 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
+            # The turn's points: the total and each colour at their own
+            # highest point; Sauron and a castable spell at one point.
+            points = state.mana_per_turn[-1]
+            pools = [pool for pool, _ in points]
+            colour = {c: max(pool.count_color(c) for pool in pools) for c in "UBR"}
 
-            mana_by_turn[t].append(pool.total)
-            u_by_turn[t].append(pool.count_color("U"))
-            b_by_turn[t].append(pool.count_color("B"))
-            r_by_turn[t].append(pool.count_color("R"))
+            mana_by_turn[t].append(max(pool.total for pool in pools))
+            u_by_turn[t].append(colour["U"])
+            b_by_turn[t].append(colour["B"])
+            r_by_turn[t].append(colour["R"])
 
-            if pool.count_color("U") == 0:
+            if colour["U"] == 0:
                 zero_u_by_turn[t] += 1
-            if pool.count_color("B") == 0:
+            if colour["B"] == 0:
                 zero_b_by_turn[t] += 1
-            if pool.count_color("R") == 0:
+            if colour["R"] == 0:
                 zero_r_by_turn[t] += 1
 
             # Commander: Sauron, the Dark Lord {3}{U}{B}{R}
             cmd_pips = {"generic": 3, "U": 1, "B": 1, "R": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(pool.can_cast(cmd_pips) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
-            if castable:
+            if any(castable for _, castable in points):
                 castable_spell_by_turn[t] += 1
             elif t <= 4:
                 cast_every_turn = False

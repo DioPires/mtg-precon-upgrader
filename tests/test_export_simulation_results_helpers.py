@@ -2554,9 +2554,10 @@ class TurnOneDrawTests(unittest.TestCase):
         # the land drop plays it, and a rock of mana value 2 or more cannot be
         # cast from one land: one mana on turn 1. zada-hedron-grinder's and
         # scorched-orbit's only rock is Sol Ring ({1}: "{T}: Add {C}{C}."): the
-        # land casts one (each module's rock loop tries each rock once) and
-        # each simulation counts untapped lands and rocks on the battlefield:
-        # 1 + 2 = 3. With a filler on top and the basic under
+        # land casts one (each module's rock loop tries each rock once), and
+        # each simulation counts the mana spendable at the turn's highest
+        # point: before the cast, the basic (1); after it, the basic spent on
+        # the {1} and Sol Ring's {C}{C} (2): 2. With a filler on top and the basic under
         # it (the control), the one turn-1 draw takes the filler and turn 1
         # has no land: 0. Skipping the turn-1 draw, drawing it after the land
         # drop or drawing two on turn 2 would leave turn 1 at 0 too; drawing
@@ -2588,7 +2589,7 @@ class TurnOneDrawTests(unittest.TestCase):
                     with patch("random.shuffle"):
                         stats = module.run_simulation(*args, num_games=1)
                     turn_one[top] = stats["mana_by_turn"][1]
-                expected = [3] if deck_id in ("zada-hedron-grinder", "scorched-orbit") else [1]
+                expected = [2] if deck_id in ("zada-hedron-grinder", "scorched-orbit") else [1]
                 self.assertEqual(turn_one, {land: expected, self.FILLER: [0]})
 
 
@@ -2788,21 +2789,24 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         # mana) and Sol Ring ({1}: "{T}: Add {C}{C}", cast as soon as one mana
         # is free, its mana usable at once); the rest of the deck Probe
         # Blanks. The bottomed card is the library's last card, drawn on turn
-        # 10.
+        # 10. A turn's mana is the most spendable at one point of it: each
+        # Sol Ring cast spends {1} of the pool and adds {C}{C}, one more.
         #  - Seven Sol Rings, a Wastes on top of eight Blanks: a Sol Ring goes
         #    to the bottom (6 sources, no land). Turn 1 draws the Wastes and
-        #    casts the six: 1 + 6 x 2 = 13 a turn; turn 10 draws and casts the
-        #    seventh: 15.
+        #    casts the six: 1 + 6 = 7 after the last; turns 2-9: 1 + 6 x 2 =
+        #    13; turn 10 draws and casts the seventh: 14.
         #  - Six Sol Rings and a Wastes over nine Blanks: a Sol Ring goes (6
-        #    sources, 1 land). Turn 1 plays the Wastes and casts five: 11;
-        #    turn 10: 13.
+        #    sources, 1 land). Turn 1 plays the Wastes and casts five: 1 + 5 =
+        #    6; turns 2-9: 1 + 5 x 2 = 11; turn 10: 12.
         #  - Four Wastes and three Sol Rings over nine Blanks: four lands are
         #    fewer than five, so a Sol Ring goes (6 sources, 4 lands). Turn 1:
-        #    Wastes and both Sol Rings, 1 + 4 = 5; one more Wastes a turn to 8
-        #    on turn 4; turn 10 draws and casts the third Sol Ring: 10.
+        #    Wastes and both Sol Rings, 1 + 2 = 3; turn 2: two Wastes and
+        #    {C}{C} twice, 6; one more Wastes a turn to 8 on turn 4; turn 10
+        #    draws and casts the third Sol Ring: 9.
         #  - Five Wastes and two Sol Rings over nine Blanks: a Wastes goes (6
-        #    sources, 4 lands). Turn 1: Wastes and both Sol Rings, 1 + 4 = 5;
-        #    one more Wastes a turn to 8 on turn 4; turn 10 draws the fifth: 9.
+        #    sources, 4 lands). Turn 1: Wastes and both Sol Rings, 3; turn 2,
+        #    6; one more Wastes a turn to 8 on turn 4; turn 10 draws the fifth:
+        #    9.
         # On top instead, the Sol Ring would come back on turn 1 (the first
         # case: no land, 0 mana); dropped, turn 10 would add nothing.
         module = importlib.import_module("mana_simulation_titan_convergence")
@@ -2810,13 +2814,13 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                     self.BLANK: self.BLANK_CARD}
         cases = (
             ("sources", ["Sol Ring"] * 7, [self.BLANK] * 8 + ["Wastes"],
-             {6: 1}, {0: 1}, [13] * 9 + [15]),
+             {6: 1}, {0: 1}, [7] + [13] * 8 + [14]),
             ("one land", ["Sol Ring"] * 6 + ["Wastes"], [self.BLANK] * 9,
-             {6: 1}, {1: 1}, [11] * 9 + [13]),
+             {6: 1}, {1: 1}, [6] + [11] * 8 + [12]),
             ("four lands", ["Wastes"] * 4 + ["Sol Ring"] * 3, [self.BLANK] * 9,
-             {6: 1}, {4: 1}, [5, 6, 7, 8, 8, 8, 8, 8, 8, 10]),
+             {6: 1}, {4: 1}, [3, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
             ("five lands", ["Wastes"] * 5 + ["Sol Ring"] * 2, [self.BLANK] * 9,
-             {6: 1}, {4: 1}, [5, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
+             {6: 1}, {4: 1}, [3, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
         )
         for label, seven, under, sources, lands, mana in cases:
             with self.subTest(seven=label):

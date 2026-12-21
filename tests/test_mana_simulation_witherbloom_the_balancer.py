@@ -21,10 +21,23 @@ Expected values are read off the card texts (data/card-metadata.json,
 - High Market, Phyrexian Tower: "{T}: Add {C}." (their sacrifice abilities
   need a creature to sacrifice).
 
-The module records each turn's mana as what its untapped lands, rocks and
-ready dorks make at the end of the turn, and counts {B}, {G}, {C} and
-flexible ({B} or {G}) mana; the colour figures are black plus flexible and
-green plus flexible.
+- Witherbloom, the Balancer costs {6}{B}{G}, "Affinity for creatures (This
+  spell costs {1} less to cast for each creature you control.)"; the module
+  counts its mana creatures and, for the others, an estimate of min(t - 2,
+  5) creatures on turn t (its stated heuristic). Sol Ring {1}: "{T}: Add
+  {C}{C}."; Arcane Signet {2}: one mana of the commander's colours; Llanowar
+  Elves {G}: "{T}: Add {G}.", summoning sick the turn it is cast. Bastion of
+  Remembrance costs {2}{B} and Swiftfoot Boots {2}: spells the module never
+  casts, read by its "a spell castable" figure. Forest adds {G}.
+
+The module counts {B}, {G}, {C} and flexible ({B} or {G}) mana; the colour
+figures are black plus flexible and green plus flexible. Under the
+spendable-mana reading (owner-approved plan, decisions 2 and 3, 2026-11-30)
+the pool is looked at after the land drop and after each card paid for; the
+turn's total and each colour are the highest over those points, and
+Witherbloom (with the creatures out at that point) and "a spell castable"
+count when payable at one of them. A generic cost is paid with {C} first,
+then {B}, then {G}, then mana of either colour.
 
 Each case runs the module's simulation (``_run_chunk``, the function the
 exporter's ``run_parallel`` runs for each chunk) with the random generator
@@ -89,6 +102,81 @@ class TappedLandTests(unittest.TestCase):
                      stats["tapped_land_turns"], dict(stats["mulligan_attempts"])),
                     ([[0] * GAMES, [1] * GAMES, [2] * GAMES, [3] * GAMES],
                      [black] * GAMES, [green] * GAMES, {1: GAMES, 2: GAMES}, {0: GAMES}))
+
+
+FOUR_LANDS = ["Swamp", "Forest", "Swamp", "Forest"] + [FILLER] * 3
+
+
+def turn_five_draws(card):
+    """A library whose turn-5 draw is ``card``, every other draw a filler."""
+    return [FILLER] * 7 + [card] + [FILLER] * 4
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points (module docstring). On turn
+    5 the module counts three creatures besides its mana creatures (min(5 -
+    2, 5)): Witherbloom costs {3}{B}{G} with none of them; on turn 6, four:
+    {2}{B}{G}."""
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_witherbloom_that_turn(self):
+        # Four lands ({B}{B}{G}{G}) by turn 4; turn 5 draws Arcane Signet.
+        # Turn 5: the lands (4) pay the Signet, which adds one (3): the
+        # {3}{B}{G} is payable at neither point. Turn 6 (no land): the lands
+        # and the Signet, 5, payable: the Signet counts from the next turn.
+        stats = pinned_game(FOUR_LANDS, turn_five_draws("Arcane Signet"))
+        self.assertEqual((turns(stats, "mana_by_turn", 6)[3:], stats["commander_castable_turn"]),
+                         ([[4], [4], [5]], [6]))
+
+    def test_sol_ring_cast_off_one_land_casts_witherbloom_that_turn(self):
+        # Turn 5 draws Sol Ring. Turn 5: four lands (4); a Swamp pays Sol
+        # Ring, which adds {C}{C}: {B}{G}{G}{C}{C} (5) pay {3}{B}{G} that
+        # turn. Turn 6: the lands and Sol Ring, 6.
+        stats = pinned_game(FOUR_LANDS, turn_five_draws("Sol Ring"))
+        self.assertEqual((turns(stats, "mana_by_turn", 6)[3:], stats["commander_castable_turn"]),
+                         ([[4], [5], [6]], [5]))
+
+    def test_a_mana_creature_lowers_the_cost_only_from_the_point_it_is_paid_for(self):
+        # Turn 5 draws Llanowar Elves. Turn 5: four lands (4) and no mana
+        # creature: {3}{B}{G} (5) is not payable. A Forest pays the Elves:
+        # 3 left, one creature more: {2}{B}{G} (4) is not payable either.
+        # Turn 6: the lands and the Elves ({G}), 5, one mana creature:
+        # {1}{B}{G}, payable.
+        stats = pinned_game(FOUR_LANDS, turn_five_draws("Llanowar Elves"))
+        self.assertEqual((turns(stats, "mana_by_turn", 6)[3:], stats["commander_castable_turn"]),
+                         ([[4], [4], [5]], [6]))
+
+    def test_each_colour_is_read_at_its_own_highest_point(self):
+        # The kept seven: Swamp, Swamp, Arcane Signet and four fillers. Turn
+        # 2: two Swamps ({B}{B}: 2 black, no green) pay the Signet, which
+        # adds {B} or {G} (1 black, 1 green): 2 mana, 2 black, 1 green, at
+        # different points. Turn 3: two Swamps and the Signet: 3, 3 black,
+        # 1 green.
+        stats = pinned_game(["Swamp", "Swamp", "Arcane Signet"] + [FILLER] * 4)
+        self.assertEqual(
+            (turns(stats, "mana_by_turn", 3), turns(stats, "b_by_turn", 3), turns(stats, "g_by_turn", 3)),
+            ([[1], [2], [3]], [[1], [2], [3]], [[0], [1], [1]]))
+
+    def test_black_is_read_at_its_highest_point_when_a_rock_raises_it(self):
+        # The kept seven: Forest, Sol Ring, Arcane Signet and four fillers.
+        # Turn 1: the Forest ({G}, no black) pays Sol Ring ({C}{C}), which
+        # pays the Signet ("one mana of any color in your commander's color
+        # identity": {B} or {G}). The record: 2 mana (after Sol Ring), 1
+        # black (after the Signet).
+        stats = pinned_game(["Forest", "Sol Ring", "Arcane Signet"] + [FILLER] * 4)
+        self.assertEqual((stats["mana_by_turn"][1], stats["b_by_turn"][1]), ([2], [1]))
+
+    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
+        # (A) The kept seven: Swamp, Forest, Arcane Signet, Bastion of
+        # Remembrance ({2}{B}) and three fillers. Turn 2: {B}{G} (2) pay the
+        # Signet (1): the Bastion is payable at neither point. Turn 3 (no
+        # land): the lands and the Signet, 3 with black: it is. (B) The kept
+        # seven: Forest, Sol Ring, Swiftfoot Boots ({2}) and four fillers.
+        # Turn 1: the Forest (1) cannot pay the Boots; it pays Sol Ring,
+        # whose {C}{C} can.
+        signet = pinned_game(["Swamp", "Forest", "Arcane Signet", "Bastion of Remembrance"] + [FILLER] * 3)
+        sol_ring = pinned_game(["Forest", "Sol Ring", "Swiftfoot Boots"] + [FILLER] * 4)
+        self.assertEqual((turns(signet, "castable_spell_by_turn", 3), sol_ring["castable_spell_by_turn"][1]),
+                         ([0, 0, 1], 1))
 
 
 class ExoticOrchardTests(unittest.TestCase):

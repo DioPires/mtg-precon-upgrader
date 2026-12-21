@@ -14,6 +14,16 @@ Kept stand-ins (read high): Ugin's Labyrinth always makes {C}{C}; Urza's
 Workshop scales with Urza's lands without counting artifacts. Darksteel
 Monolith makes no mana and is not a rock here (its {0} cast is not modelled,
 a floor).
+
+The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
+at its points, after the land drop and after each card or crack paid for, each
+the mana left plus what entered this turn makes (Mana Vault and Basalt
+Monolith that turn; Worn Powerstone from the next). The turn Forsaken
+Monument or Extraplanar Lens is cast, the extra mana it would give the lands
+and rocks already on the battlefield and not yet spent is not added, a floor;
+a rock cast after Forsaken Monument that turn makes its mana with the
+Monument's extra {C}. The total, the Zhulodok (6) and cascade (7) milestones
+and a castable spell read the turn's highest point.
 """
 
 import argparse
@@ -261,7 +271,9 @@ class GameState:
         # rock with "tapped"): on the battlefield, no mana until next turn.
         self.lands_entered_tapped: list[str] = []
         self.rocks_entered_tapped: list[str] = []
-        self.mana_per_turn: list[int] = []
+        # Each turn's points: (the mana spendable then, the hand then).
+        self.mana_per_turn: list[list[tuple[int, tuple[str, ...]]]] = []
+        self.points: list[tuple[int, tuple[str, ...]]] = []
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -313,11 +325,14 @@ class GameState:
 
         return 3  # default 1-mana land
 
-    def play_turn(self) -> int:
-        """Simulate one turn: untap, draw, play land, cast rocks/amplifiers, record mana.
+    def _point(self, available: int):
+        """Record a point of the turn: the mana spendable now and the hand."""
+        self.points.append((available, tuple(self.hand)))
 
-        Returns pre-deployment available mana (after land drop, before casting rocks).
-        """
+    def play_turn(self):
+        """Simulate one turn: untap, draw, play land, cast rocks/amplifiers,
+        record the turn's points."""
+        self.points = []
         # Move pending lands (entered tapped last turn) to battlefield
         self.battlefield_lands.extend(self.pending_lands)
         self.pending_lands = []
@@ -356,9 +371,9 @@ class GameState:
                 self.lands_entered_tapped.append(land_name)
             break
 
-        # Calculate available mana before casting (used for milestone checks)
+        # Point 0: the mana available before casting
         available = self._total_mana()
-        pre_deployment = available
+        self._point(available)
 
         # Try to cast rocks/amplifiers, highest value first
         castable = self._get_castable_from_hand(available)
@@ -389,6 +404,7 @@ class GameState:
                 else:
                     # Non-burst rock can be tapped immediately
                     available += rock_mana(name, self.has_forsaken)
+            self._point(available)
             castable = self._get_castable_from_hand(available)
 
         # Crack baubles on battlefield (costs 2, adds Wastes tapped — no mana this turn)
@@ -398,6 +414,7 @@ class GameState:
                 available -= fetch["crack_cost"]
                 self.battlefield_baubles.remove(bname)
                 self.pending_lands.append(fetch["fetches"])
+                self._point(available)
 
         # Deploy baubles from hand (costs 1, no immediate mana — investment)
         for card in list(self.hand):
@@ -407,10 +424,10 @@ class GameState:
                     available -= fetch["cmc"]
                     self.hand.remove(card)
                     self.battlefield_baubles.append(card)
+                    self._point(available)
 
-        # Record total mana available this turn (recalculate with all permanents)
-        self.mana_per_turn.append(self._total_mana())
-        return pre_deployment
+        # The turn's record: its points
+        self.mana_per_turn.append(self.points)
 
     def _total_mana(self) -> int:
         """Calculate total mana from all sources. A land or rock that entered
@@ -468,10 +485,10 @@ class GameState:
 _land_set: set[str] = set()
 
 
-def can_cast_from_hand(state: "GameState", available_mana: int, metadata: dict) -> list[str]:
-    """Return list of castable non-rock, non-amplifier spells from hand."""
+def can_cast_from_hand(state: "GameState", available_mana: int, metadata: dict, hand) -> list[str]:
+    """Return list of castable non-rock, non-amplifier spells from ``hand``."""
     castable = []
-    for card in state.hand:
+    for card in hand:
         if card in ROCK_DEFS or card in LAND_FETCH_DEFS or card in AMPLIFIER_DEFS or card in _land_set:
             continue
         meta = metadata.get(card, {})
@@ -570,19 +587,19 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cascade_turn = None
         cast_every_turn = True
         for t in range(1, NUM_TURNS + 1):
-            castable_mana = state.play_turn()
-            mana_by_turn[t].append(state.mana_per_turn[-1])
+            state.play_turn()
+            # The turn's points: the total is the highest; each milestone and
+            # a castable spell is met when one point reaches it.
+            points = state.mana_per_turn[-1]
+            best = max(available for available, _ in points)
+            mana_by_turn[t].append(best)
 
-            # Milestone checks use pre-deployment mana (what you could
-            # actually spend on a spell instead of deploying rocks)
-            if zhulodok_turn is None and castable_mana >= 6:
+            if zhulodok_turn is None and best >= 6:
                 zhulodok_turn = t
-            if cascade_turn is None and castable_mana >= 7:
+            if cascade_turn is None and best >= 7:
                 cascade_turn = t
 
-            # Castable spell check (use total board mana for "could I cast a spell")
-            board_mana = state.mana_per_turn[-1]
-            castable = can_cast_from_hand(state, board_mana, metadata)
+            castable = any(can_cast_from_hand(state, available, metadata, hand) for available, hand in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

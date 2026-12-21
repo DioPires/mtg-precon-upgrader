@@ -109,13 +109,14 @@ class LandRuleTests(unittest.TestCase):
                 self.assertEqual(sim.compute_land_sources(name, lands), want)
 
     def test_urzas_saga_makes_colourless_on_two_turns_then_leaves(self):
-        # Played on turn 1: chapter I's "{T}: Add {C}." on turns 1 and 2;
-        # chapter III resolves after turn 3's draw step and the Saga is
-        # sacrificed: no land and no mana on turn 3.
-        st = state(["Urza's Saga"])
-        for turn in (1, 2, 3):
-            st.play_turn(turn)
-        self.assertEqual(([pool.total for pool in st.mana_per_turn], st.battlefield_lands), ([1, 1, 0], []))
+        # Through run_simulation (drawn_game, below): the kept seven hold a
+        # Forest and Urza's Saga. Turn 1: the Forest (12: untapped, one
+        # colour; the Saga 10): 1. Turn 2: the Saga, chapter I's "{T}: Add
+        # {C}.": 2. Turn 3: chapter II, the Saga still taps for {C}: 2. Turn
+        # 4: chapter III resolves after the draw step and the Saga is
+        # sacrificed: the Forest alone, 1. (Read as a land that stays: 2.)
+        stats = drawn_game(["Forest", "Urza's Saga"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4)], [1, 2, 2, 1])
 
     def test_glacial_chasm_and_lotus_field_are_never_played(self):
         # The kept seven: Glacial Chasm, Lotus Field, Swamp, Mountain and three
@@ -197,10 +198,15 @@ class RampTests(unittest.TestCase):
 class CreatureManaTests(unittest.TestCase):
     def test_birds_of_paradise_makes_mana_from_the_next_turn(self):
         # "{T}: Add one mana of any color." Cast on turn 2 off a Forest, it
-        # adds nothing that turn and one mana of B/R/G on turn 3.
+        # adds nothing that turn (the turn's points: the Forest's {G}, then
+        # nothing) and one mana of B/R/G on turn 3. This reads the module's
+        # point list: the point after the Birds (nothing) is a state no run
+        # result shows, since the turn's total is its highest point (the
+        # next test reads the run).
         st = state(["Birds of Paradise"], lands=["Forest"])
         st.play_turn(2)
-        self.assertEqual((st.mana_per_turn[-1].sources, st.compute_mana_pool(3).sources), ([G], [G, BRG]))
+        self.assertEqual(([pool.sources for pool, _ in st.mana_per_turn[-1]], st.compute_mana_pool(3).sources),
+                         ([[G], []], [G, BRG]))
 
     def test_birds_of_paradise_through_the_turn_loop(self):
         # The kept seven: Forest, Swamp, Birds of Paradise and four fillers.
@@ -218,6 +224,92 @@ class CreatureManaTests(unittest.TestCase):
         st = state(creatures, lands=["Forest", "Forest", "Swamp", "Mountain", "Command Tower", "City of Brass"])
         st.play_turn(5)
         self.assertEqual((st.battlefield_dorks, [c for c in creatures if c in st.hand]), ([], creatures))
+
+
+COLOSSUS = "Bygone Colossus"   # {9}: a filler no turn here can cast, so it never counts as a castable spell
+
+
+def drawn_game(seven, draws=(), filler=COLOSSUS, bottom=()):
+    """run_simulation over one pinned game: ``seven`` padded with ``filler``
+    is the opening hand, ``draws`` the cards drawn on turns 1, 2, ... in that
+    order, then ``filler``; ``bottom`` lies under them all (never drawn)."""
+    later = list(draws) + [filler] * (15 - len(draws))
+    order = list(bottom) + list(reversed(later)) + list(seven) + [filler] * (7 - len(seven))
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), METADATA, 1)
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points: after the land drop, and after
+    each mana card the module pays for, from what is left of the turn's one
+    pool plus the mana of what entered. Card texts: Hearthhull, the Worldseed
+    {1}{B}{R}{G}; Sol Ring {1}, "{T}: Add {C}{C}"; Nature's Lore {1}{G}, a
+    Forest card onto the battlefield (Stomping Ground, {R} or {G}, untapped:
+    its 2 life are free here); Birds of Paradise {G} (summoning sick the turn
+    it enters); Diabolic Intent {1}{B}; Crucible of Worlds {3} (never cast
+    by the module); Swamp {B}, Mountain {R}, Forest {G}. Equal land-drop
+    ranks go by name, last name first: Swamp, Mountain, then Forest.
+
+    Sol Ring, the deck's only rock, is paid with one of the three coloured
+    sources Hearthhull needs: the first test asserts the colour its payment
+    leaves missing, beside the total it raises. A land search nets no mana
+    the turn it is cast, but the land it finds can bring the colour the
+    lands lack: Nature's Lore casts Hearthhull that turn (its own test)."""
+
+    def test_lands_that_pay_for_sol_ring_do_not_also_cast_hearthhull(self):
+        # Turn 3: Swamp, Mountain, Forest, Sol Ring drawn. Before it: 3 mana,
+        # one short. The Swamp pays for it: Mountain, Forest and {C}{C}, 4,
+        # with no {B}. The total rises to 4 (not the 5 of lands and Sol Ring
+        # together); Hearthhull is castable at neither point.
+        stats = drawn_game(["Swamp", "Mountain", "Forest"], draws=[COLOSSUS] * 2 + ["Sol Ring"])
+        self.assertEqual((stats["mana_by_turn"][3], stats["commander_by_turn"][3]), ([4], 0))
+
+    def test_sol_ring_counts_from_the_next_turn(self):
+        # Turn 4 (no land left): three lands and Sol Ring, 5 mana with
+        # {B}{R}{G}: Hearthhull is castable on turn 4.
+        stats = drawn_game(["Swamp", "Mountain", "Forest"], draws=[COLOSSUS] * 2 + ["Sol Ring"])
+        self.assertEqual((stats["mana_by_turn"][4], stats["commander_castable_turn"]), ([5], [4]))
+
+    def test_a_searched_land_counts_after_the_search_is_paid_for(self):
+        # Turn 2: Swamp, Forest; Nature's Lore, paid with both, puts Stomping
+        # Ground onto the battlefield untapped. Before it: {B}, {G}; after it:
+        # {R} or {G}. The record: 2 mana (not 3), {B} 1 (before), {R} 1
+        # (after), {G} 1.
+        stats = drawn_game(["Swamp", "Forest", "Nature's Lore"], bottom=["Stomping Ground"])
+        self.assertEqual(tuple(stats[k][2] for k in ("mana_by_turn", "b_by_turn", "r_by_turn", "g_by_turn")),
+                         ([2], [1], [1], [1]))
+
+    def test_a_spell_castable_before_the_turn_s_mana_card_counts(self):
+        # Turn 1: Forest, Birds of Paradise. After the land drop {G} casts the
+        # Birds: the turn has a castable spell (it is the Birds), though none
+        # is left in the hand once they are cast.
+        stats = drawn_game(["Forest", "Forest", "Birds of Paradise"])
+        self.assertEqual(stats["castable_spell_by_turn"][1], 1)
+
+    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
+        # Turn 1: Swamp, Sol Ring, Diabolic Intent ({1}{B}). After the land
+        # drop: {B}, one short; after Sol Ring, paid with the Swamp: {C}{C},
+        # no {B}. No point of the turn casts Diabolic Intent.
+        stats = drawn_game(["Swamp", "Sol Ring", "Diabolic Intent"])
+        self.assertEqual((stats["mana_by_turn"][1], stats["castable_spell_by_turn"][1]), ([2], 0))
+
+    def test_a_spell_payable_only_after_sol_ring_counts(self):
+        # Swamp and Mountain on turns 1 and 2; Sol Ring drawn on turn 2.
+        # Turn 2: {B}{R} (2) cannot pay Crucible of Worlds ({3}); the Swamp
+        # pays Sol Ring: {R}{C}{C} (3) can. Turn 1: {B}, no.
+        stats = drawn_game(["Swamp", "Mountain", "Crucible of Worlds"], draws=[COLOSSUS, "Sol Ring"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+
+    def test_a_land_search_that_finds_the_missing_colour_casts_hearthhull_that_turn(self):
+        # Swamp, Swamp, Forest, Forest, Forest on turns 1 to 5 (the deck's
+        # two Swamps); Nature's Lore drawn on turn 5; Stomping Ground the
+        # library's only Forest card. Turn 5: {B}{B}{G}{G}{G} (5), no {R}:
+        # Hearthhull not payable. A Forest's {G} and a Swamp pay the Lore,
+        # which puts Stomping Ground onto the battlefield untapped:
+        # {B}{G}{G} and {R} or {G}, 4, pay {1}{B}{R}{G}: castable on turn 5.
+        stats = drawn_game(["Swamp", "Swamp", "Forest", "Forest", "Forest"],
+                           draws=[COLOSSUS] * 4 + ["Nature's Lore"], bottom=["Stomping Ground"])
+        self.assertEqual((stats["mana_by_turn"][5], stats["commander_castable_turn"]), ([5], [5]))
 
 
 class CostTests(unittest.TestCase):

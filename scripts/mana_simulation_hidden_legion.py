@@ -10,20 +10,23 @@ OTHER Dragon spells (= every changeling, since changelings are Dragons)
 cost {1} less to cast from anywhere — does not discount Ur-Dragon itself.
 
 Key engine state (Hidden Legion-specific):
-- engineReadiness: probability Ur-Dragon is castable AND >=1 changeling
-  in play. This is the deck's core operating condition — Ur-Dragon on
-  the battlefield with a tribe of Dragons (real + changeling).
-- changelingsByTurn: median changelings in play across turns 1-10. Drives
-  Eminence-discount value, Vanquisher's Banner draws, and Sliver Legion
-  pump curve.
-- urDragonCastableByTurn: cumulative % of games where Ur-Dragon is
-  castable by turn t. Does not require commander to actually be cast.
+- engineReadiness: probability that, at one point of the turn (see below),
+  the Ur-Dragon's cost is payable and at least one changeling is on the
+  battlefield. The module does not cast the Ur-Dragon: readiness is that
+  cost and that changeling, not the Ur-Dragon on the battlefield.
+- changelingsByTurn: the number of changeling cards on the battlefield at
+  the end of each turn, turns 1-10 (median and mean across games).
+- urDragonCastableByTurn: % of games where Ur-Dragon is castable on turn
+  t. Does not require commander to actually be cast.
 
 Cost reduction interactions modeled:
 - Ur-Dragon Eminence (always active): changeling/Dragon spells -1 generic.
 - Dragonlord's Servant on battlefield: another -1 generic.
 - Morophon, the Boundless on battlefield with Dragon chosen: -1 of each
   color (W,U,B,R,G) on Dragon spells; reduces only colored cost.
+- The Ur-Dragon is a Dragon spell: the Servant and Morophon reduce it when
+  they are on the battlefield at the point it is checked; its own eminence
+  does not (one cost rule for every spell, _effective_cost).
 
 How the lands and mana cards are read (mana-table fix, owner-approved
 2026-11-30):
@@ -36,7 +39,11 @@ How the lands and mana cards are read (mana-table fix, owner-approved
   produce (tapped lands count, costs are ignored); alone, or beside only
   other Pools, it makes nothing. That reading is used in the pool, in the
   land drop's ranking and in the fetch and search rankings' count of the
-  colours the board makes.
+  colours the board makes. It is read at the turn's first point: a land a
+  search puts onto the battlefield later that turn does not add its types to
+  an unspent Pool that turn (a floor: Swamp, Reflecting Pool and Forest,
+  Three Visits finding Stomping Ground on turn 3 reads {R} 1; the cards
+  allow 2).
 - A land a fetch or Three Visits / Nature's Lore finds enters by its own
   rule: Triomes tapped; Fabled Passage's basic tapped below four lands.
 - The tapped-land-drop figure (turns 1 and 2) reads the land that resulted
@@ -50,8 +57,12 @@ How the lands and mana cards are read (mana-table fix, owner-approved
   untapped land's mana added to it as it resolves (legal casts, 2026-12-21).
   A mana creature's output in that pool is read at the start of the turn:
   an Elf or a creature colour that enters later that turn does not add to it
-  (a floor). The turn's mana record is still the board's mana at the end of
-  the turn.
+  (a floor).
+- The turn's record is read at its points (spendable mana, 2026-12-21):
+  after the land drop, and after each card paid for, the pool left plus what
+  the new card makes this turn. Total and each colour: their highest point;
+  the Ur-Dragon, engine readiness and "a spell castable": at one point, with
+  that point's pool, changelings, hand and cost reducers.
 - Kept (plan decision 3): Three Tree Mascot as a mana creature making one
   mana of any colour (the card only turns {1} into one mana of any colour:
   reads high); Cavern of Souls as one mana of any colour (its colours are
@@ -472,7 +483,11 @@ class GameState:
         self.changeling_set = changeling_set
         self.dragon_set = dragon_set
         self.elf_set = elf_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Per turn, its points: (the pool spendable then, a spell in the hand
+        # castable from it then, changelings on the battlefield then, the
+        # Ur-Dragon castable from it then with the cost reducers out then).
+        self.mana_per_turn: list[list[tuple[ManaPool, bool, int, bool]]] = []
+        self.points: list[tuple[ManaPool, bool, int, bool]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -570,18 +585,17 @@ class GameState:
         return ManaPool(pool_sources)
 
     def _effective_cost(self, name: str, base_pips: dict) -> dict:
-        """Apply Eminence + Dragonlord's Servant + Morophon cost reductions."""
+        """A spell's cost with the cost reducers out now. Dragon spells (the
+        changelings, the Dragons and the Ur-Dragon itself): Dragonlord's
+        Servant takes {1} off, Morophon (its type Dragon) {W}{U}{B}{R}{G}
+        (coloured mana only). The Ur-Dragon's eminence takes {1} off other
+        Dragon spells only, never the Ur-Dragon."""
         pips = dict(base_pips)
-
-        # Eminence (always): Other Dragon spells cost {1} less.
-        # Applies to: changelings (which are Dragons) and real Dragons (not Ur-Dragon itself).
-        is_dragon_spell = (name in self.changeling_set or name in self.dragon_set) and name != "The Ur-Dragon"
-        if is_dragon_spell:
+        is_dragon_spell = name in self.changeling_set or name in self.dragon_set or name == "The Ur-Dragon"
+        if is_dragon_spell and name != "The Ur-Dragon":
             pips["generic"] = max(0, pips["generic"] - 1)
-        # Dragonlord's Servant: another {1} less on Dragon spells (incl. self? no — "Dragon spells you cast" includes self technically, but Servant isn't a Dragon).
         if is_dragon_spell and self.dragonlords_servant_in_play:
             pips["generic"] = max(0, pips["generic"] - 1)
-        # Morophon: {WUBRG} less on chosen-type spells (Dragon). Reduces colored only.
         if is_dragon_spell and self.morophon_in_play:
             for c in "WUBRG":
                 if pips[c] > 0:
@@ -590,6 +604,15 @@ class GameState:
         pips["total"] = (pips["generic"] + pips["W"] + pips["U"]
                          + pips["B"] + pips["R"] + pips["G"])
         return pips
+
+    def _point(self, pool: ManaPool) -> ManaPool:
+        """Record a point of the turn: the pool spendable now, whether a
+        spell in the hand now is castable from it (with the cost reducers out
+        now), the changelings on the battlefield now, and whether the
+        Ur-Dragon is castable from it with the cost reducers out now."""
+        self.points.append((pool, bool(can_cast_from_hand(self, pool)), self.changelings_in_play(),
+                            pool.can_cast(self._effective_cost("The Ur-Dragon", UR_DRAGON_PIPS))))
+        return pool
 
     def play_turn(self, turn_number: int):
         # Draw step, turn 1 included: the simulation models a four-player
@@ -635,16 +658,17 @@ class GameState:
         # changelings (Dragon spells), cheap ones first to build the tribe.
         # A mana creature's output is read once, at the start of the turn:
         # an Elf or a colour that enters later in the turn does not add to
-        # it (a floor).
-        pool = self.compute_mana_pool(turn_number)
+        # it (a floor). A point after the land drop and after each card paid
+        # for.
+        self.points = []
+        pool = self._point(self.compute_mana_pool(turn_number))
         pool = self._try_cast_rocks(pool)
         pool = self._try_cast_ramp(pool)
         pool = self._try_cast_dorks(pool, turn_number)
         pool = self._try_cast_cost_reducers(pool)
         self._try_cast_changelings(pool)
 
-        # Record final pool
-        self.mana_per_turn.append(self.compute_mana_pool(turn_number))
+        self.mana_per_turn.append(self.points)
 
     def _try_cast_rocks(self, pool: ManaPool) -> ManaPool:
         priority = ["Sol Ring", "Arcane Signet", "Fellwar Stone"]
@@ -659,7 +683,7 @@ class GameState:
                 self.battlefield_rocks.append(name)
                 # The rock's own mana joins what is left; what was spent stays spent.
                 rdef = ROCK_DEFS[name]
-                pool = ManaPool(pool.sources + [rdef["colors"]] * rdef["count"])
+                pool = self._point(ManaPool(pool.sources + [rdef["colors"]] * rdef["count"]))
         return pool
 
     def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
@@ -686,7 +710,7 @@ class GameState:
                 self.tapped_lands.add(index)
             else:
                 pool = ManaPool(pool.sources + compute_land_sources(target, self._other_lands(index)))
-            return pool
+            return self._point(pool)
         return pool
 
     def _try_cast_dorks(self, pool: ManaPool, turn: int) -> ManaPool:
@@ -706,6 +730,7 @@ class GameState:
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
                 self.battlefield_creatures.append(name)
+                self._point(pool)
         return pool
 
     def _try_cast_cost_reducers(self, pool: ManaPool) -> ManaPool:
@@ -719,18 +744,20 @@ class GameState:
                 self.hand.remove("Dragonlord's Servant")
                 self.battlefield_creatures.append("Dragonlord's Servant")
                 self.dragonlords_servant_in_play = True
+                self._point(pool)
 
         if "Morophon, the Boundless" in self.hand and not self.morophon_in_play:
             mc = self.metadata.get("Morophon, the Boundless", {}).get("mana_cost", "")
             pips = parse_mana_cost(mc)
-            # Morophon costs {7} — no discounts (it's a changeling but Eminence
-            # discount of {1} applies to it as a Dragon spell).
+            # Morophon ({7}) is a changeling, so a Dragon spell: eminence takes
+            # {1} off, and Dragonlord's Servant another {1} when it is out.
             effective = self._effective_cost("Morophon, the Boundless", pips)
             if pool.can_cast(effective):
                 pool = pool.after_spending(effective)
                 self.hand.remove("Morophon, the Boundless")
                 self.battlefield_creatures.append("Morophon, the Boundless")
                 self.morophon_in_play = True
+                self._point(pool)
         return pool
 
     def _try_cast_changelings(self, pool: ManaPool):
@@ -758,6 +785,7 @@ class GameState:
                 pool = pool.after_spending(effective)
                 self.hand.remove(name)
                 self.battlefield_creatures.append(name)
+                self._point(pool)
 
     def _find_best_fetchable(self, typed_set: set[str]) -> str | None:
         """Best library land for a fetch: new colors first, untapped tiebreak (DEC-373)."""
@@ -899,36 +927,42 @@ def run_simulation(decklist: list[str], metadata: dict,
         for t in range(1, NUM_TURNS + 1):
             state.play_turn(t)
 
-            pool = state.mana_per_turn[-1]
+            # The turn's points: the total and each colour at their own
+            # highest point; the Ur-Dragon, the engine and a castable spell
+            # at one point.
+            points = state.mana_per_turn[-1]
+            pools = [pool for pool, _, _, _ in points]
+            colour = {c: max(pool.count_color(c) for pool in pools) for c in "WUBRG"}
 
-            mana_by_turn[t].append(pool.total)
-            w_by_turn[t].append(pool.count_color("W"))
-            u_by_turn[t].append(pool.count_color("U"))
-            b_by_turn[t].append(pool.count_color("B"))
-            r_by_turn[t].append(pool.count_color("R"))
-            g_by_turn[t].append(pool.count_color("G"))
+            mana_by_turn[t].append(max(pool.total for pool in pools))
+            w_by_turn[t].append(colour["W"])
+            u_by_turn[t].append(colour["U"])
+            b_by_turn[t].append(colour["B"])
+            r_by_turn[t].append(colour["R"])
+            g_by_turn[t].append(colour["G"])
 
-            if pool.count_color("W") == 0:
+            if colour["W"] == 0:
                 zero_w_by_turn[t] += 1
-            if pool.count_color("U") == 0:
+            if colour["U"] == 0:
                 zero_u_by_turn[t] += 1
-            if pool.count_color("B") == 0:
+            if colour["B"] == 0:
                 zero_b_by_turn[t] += 1
-            if pool.count_color("R") == 0:
+            if colour["R"] == 0:
                 zero_r_by_turn[t] += 1
-            if pool.count_color("G") == 0:
+            if colour["G"] == 0:
                 zero_g_by_turn[t] += 1
 
-            # Commander: Ur-Dragon ({4}{WUBRG}, 9 mana). Eminence doesn't reduce Ur-Dragon itself.
-            if cmd_cast_turn is None and pool.can_cast(UR_DRAGON_PIPS):
+            # Commander: Ur-Dragon ({4}{WUBRG}, 9 mana), with the cost reducers
+            # out at each point (Eminence doesn't reduce Ur-Dragon itself).
+            ur_at = [ur for _, _, _, ur in points]
+            if cmd_cast_turn is None and any(ur_at):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            if pool.can_cast(UR_DRAGON_PIPS):
+            if any(ur_at):
                 ur_castable_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
-            if castable:
+            if any(castable for _, castable, _, _ in points):
                 castable_spell_by_turn[t] += 1
             elif t <= 4:
                 cast_every_turn = False
@@ -941,8 +975,9 @@ def run_simulation(decklist: list[str], metadata: dict,
             chg_count = state.changelings_in_play()
             changelings_by_turn[t].append(chg_count)
 
-            # Engine ready: Ur-Dragon castable AND >=1 changeling in play
-            if pool.can_cast(UR_DRAGON_PIPS) and chg_count >= 1:
+            # Engine ready: Ur-Dragon castable AND >=1 changeling in play, at
+            # one point.
+            if any(ur and changelings >= 1 for _, _, changelings, ur in points):
                 engine_ready_by_turn[t] += 1
 
         if cmd_cast_turn is not None:

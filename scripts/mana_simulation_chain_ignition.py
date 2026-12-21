@@ -19,7 +19,12 @@ Modeling choices, conservative unless stated:
 
 - Treasure (Storm-Kiln Artist), rituals (Jeska's Will) and cast triggers
   (Birgi, God of Storytelling) are NOT modeled as mana.
-- Lotus Petal is a one-shot, credited on the turn it is played only.
+- Mana is read at the points of each turn (spendable-mana reading, owner-
+  approved 2026-11-30): after the land drop, and after each rock is paid for
+  (what is left, plus the new rock's mana). The turn's total and each colour
+  are the highest over those points; Vivi and "a spell castable" count when
+  payable at one of them. Lands that pay for a rock do not count again beside it.
+- Lotus Petal is a one-shot, credited at the point it is played only.
 - Mox Amber makes mana only with a legendary creature or planeswalker out;
   the model tracks no permanents but rocks and lands, so it makes none.
 - Exotic Orchard reads an opponent's board: a flexible U/R source by the
@@ -66,6 +71,7 @@ Modeling choices, conservative unless stated:
 """
 
 import argparse
+import copy
 import itertools
 import json
 import multiprocessing
@@ -461,11 +467,10 @@ class GameState:
         self.tapped_lands: set[int] = set()
         self.battlefield_rocks: list[str] = []
         self.burst_rocks_active: dict[str, bool] = {}
-        self.petal_turn: int | None = None  # turn Lotus Petal was played
-        self.current_turn = 0
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points (module docstring): the pool spendable at each.
+        self.points_per_turn: list[list[ManaPool]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -556,7 +561,7 @@ class GameState:
         for rock in self.battlefield_rocks:
             rdef = ROCK_DEFS[rock]
             if rdef.get("oneshot"):
-                continue  # Lotus Petal is credited below, on its own turn only.
+                continue  # Lotus Petal is credited at the point it is played only.
             pool.C += rdef.get("C", 0)
             if rdef.get("flexible"):
                 pool.flexible += 1
@@ -586,15 +591,14 @@ class GameState:
             else:
                 pool.C += bluffs_count
 
-        # Lotus Petal: one flexible mana, on the turn it was played only.
-        if self.petal_turn is not None and self.petal_turn == self.current_turn:
-            pool.flexible += 1
-
         return pool
 
-    def play_turn(self, turn_number: int):
+    def _record_point(self, pool: ManaPool):
+        """A point of the turn (module docstring): the pool spendable now."""
+        self.points_per_turn[-1].append(copy.copy(pool))
+
+    def play_turn(self):
         """Simulate one turn."""
-        self.current_turn = turn_number
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
@@ -620,12 +624,12 @@ class GameState:
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
+        self.points_per_turn.append([])
         pool = self.compute_mana_pool()
-        self._try_cast_ramp(pool, turn_number)
+        self._record_point(pool)
+        self._try_cast_ramp(pool)
 
-        self.mana_per_turn.append(self.compute_mana_pool())
-
-    def _try_cast_ramp(self, pool: ManaPool, turn_number: int):
+    def _try_cast_ramp(self, pool: ManaPool):
         """Cast mana rocks from hand in priority order."""
         priority_order = [
             PETAL_NAME,           # free, so always first
@@ -649,7 +653,6 @@ class GameState:
             self.battlefield_rocks.append(name)
 
             if rdef.get("oneshot"):
-                self.petal_turn = turn_number
                 pool.flexible += 1
             else:
                 pool.C += rdef.get("C", 0)
@@ -658,6 +661,7 @@ class GameState:
                 else:
                     pool.U += rdef.get("U", 0)
                     pool.R += rdef.get("R", 0)
+            self._record_point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,
@@ -744,13 +748,15 @@ def run_simulation(decklist: list[str], metadata: dict,
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            total = pool.total
-            u_avail = pool.U + pool.flexible
-            r_avail = pool.R + pool.flexible
+            # The turn's points (module docstring): the total and each colour
+            # at their highest point.
+            points = state.points_per_turn[-1]
+            total = max(p.total for p in points)
+            u_avail = max(p.U + p.flexible for p in points)
+            r_avail = max(p.R + p.flexible for p in points)
 
             mana_by_turn[t].append(total)
             u_by_turn[t].append(u_avail)
@@ -763,11 +769,13 @@ def run_simulation(decklist: list[str], metadata: dict,
 
             # Vivi Ornitier — {1}{U}{R}, CMC 3.
             cmd_pips = {"generic": 1, "U": 1, "R": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(p.can_cast(cmd_pips) for p in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            # Payable at one point. The hand is the turn's last: only mana
+            # cards leave it during the turn, and can_cast_from_hand skips them.
+            castable = any(can_cast_from_hand(state, p) for p in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

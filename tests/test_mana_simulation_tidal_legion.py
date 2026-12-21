@@ -44,20 +44,26 @@ def state(hand, lands=(), library=(FILLER,) * 5):
 class RockCastTests(unittest.TestCase):
     def test_every_rock_the_deck_runs_is_cast(self):
         # Three Islands, no land drop. Each rock of the rock table that the
-        # deck lists, alone in the hand, is cast. The module records the
-        # turn's mana as everything the board makes, the Islands that paid for
-        # the rock included (its convention, not the card text): the three
-        # Islands ({U} each) plus the rock's mana, as ({U}, {C}) counts.
+        # deck lists, alone in the hand, is cast. The turn's record is its
+        # points (stage 3 of the spendable-mana plan), as ({U}, {C}) counts:
+        # point 0 the three Islands, then what is left once the rock's cost
+        # is paid plus the rock's mana; after Sol Ring, {U}{U}{C}{C} also pay
+        # Namor the Sub-Mariner ({1}{U}{U}), a third point. It reads the
+        # module's point list, not a run result: the points after the rock
+        # are the state no run result shows (a turn's figures are its
+        # highest points), and they are what each rock's cost and mana come
+        # down to.
         deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
-        expected = {"Arcane Signet": (4, 0), "Commander's Sphere": (4, 0), "Patchwork Banner": (4, 0),
-                    "Sol Ring": (3, 2), "Thought Vessel": (3, 1)}
+        expected = {"Arcane Signet": [(3, 0), (2, 0)], "Commander's Sphere": [(3, 0), (1, 0)],
+                    "Patchwork Banner": [(3, 0), (1, 0)], "Sol Ring": [(3, 0), (2, 2), (0, 1)],
+                    "Thought Vessel": [(3, 0), (1, 1)]}
         self.assertEqual(deck_rocks, sorted(expected))
         for rock in deck_rocks:
             with self.subTest(rock=rock):
                 st = state([rock], lands=["Island"] * 3)
                 st.play_turn()
-                pool = st.mana_per_turn[-1]
-                self.assertEqual((st.battlefield_rocks, rock in st.hand, (pool.U, pool.C)),
+                points = [(pool.U, pool.C) for pool, _ in st.mana_per_turn[-1]]
+                self.assertEqual((st.battlefield_rocks, rock in st.hand, points),
                                  ([rock], False, expected[rock]))
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
@@ -133,17 +139,16 @@ class OnePoolTests(unittest.TestCase):
     "enters tapped unless you control a legendary creature. {T}: Add {U}.";
     Deeproot Pilgrimage {1}{U}, an enchantment; Lullmage Mentor {1}{U}{U}, a
     creature; Island {U}. The module casts Namor once it can pay for him after
-    its rocks; the turn's mana record is still the board at the end of the
-    turn (stage 3 changes that reading)."""
+    its rocks; the turn's mana is its highest point (stage 3)."""
 
     def test_mana_spent_on_a_rock_does_not_pay_for_the_commander(self):
         # Turns 1-3: an Island each (Rivendell would enter tapped). Turn 3
-        # draws Arcane Signet: two Islands pay it; the third Island and the
-        # Signet are {U}{U}, one short of Namor. Turn 4: Rivendell enters
-        # tapped (no legendary creature): three Islands and the Signet, 4;
-        # they pay Namor. Turn 5: Rivendell too, 5.
+        # draws Arcane Signet: {U}{U}{U} (point 0); two Islands pay it; the
+        # third Island and the Signet are {U}{U}, one short of Namor: 3.
+        # Turn 4: Rivendell enters tapped (no legendary creature): three
+        # Islands and the Signet, 4; they pay Namor. Turn 5: Rivendell too, 5.
         stats = pinned_game(["Island", "Island", "Island", "Rivendell"], draws=[COSTLY, COSTLY, "Arcane Signet"])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (3, 4, 5)], [4, 4, 5])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (3, 4, 5)], [3, 4, 5])
 
     def test_mana_spent_on_the_commander_does_not_pay_for_a_payoff(self):
         # Turn 2: two Islands pay Deeproot Pilgrimage (one payoff). Turn 3:
@@ -154,11 +159,77 @@ class OnePoolTests(unittest.TestCase):
         self.assertEqual([stats["engine_ready_by_turn"][t] for t in (2, 3, 4)], [0, 0, 1])
 
     def test_a_payoff_that_was_cast_leaves_the_hand(self):
-        # Turn 2: two Islands pay Deeproot Pilgrimage. From then on the hand
-        # holds only Harmonized Crescendo ({4}{U}{U}), which two Islands
-        # cannot cast: no castable spell on turns 1 to 3.
+        # Turn 2: at point 0 the hand holds Deeproot Pilgrimage, which the two
+        # Islands pay for (castable that turn). From then on the hand holds
+        # only Harmonized Crescendo ({4}{U}{U}), which two Islands cannot
+        # cast: no castable spell on turns 1 and 3.
         stats = pinned_game(["Island", "Island", "Deeproot Pilgrimage"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 0])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 1, 0])
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The reading (spendable-mana plan, stage 3, decisions 2 and 3, owner-
+    approved 2026-11-30): a turn's figures are read at its points, point 0
+    after the land drop and one after each card the module pays for (a rock,
+    Namor, a payoff), each the pool left plus the mana of what entered that
+    turn. Total mana and {U} each take their own highest point; Namor the
+    Sub-Mariner ({1}{U}{U}) and a spell in the hand of that moment count as
+    castable when one point pays for them. Card texts: Island "{T}: Add
+    {U}."; Arcane Signet {2}, one mana of the commander's colour identity
+    ({U}); Sol Ring {1}, "{T}: Add {C}{C}."; Tishana's Tidebinder {2}{U};
+    Sapphire Medallion {2}; Hydro-Channeler {1}{U}; Harmonized Crescendo
+    {4}{U}{U}; Reliquary Tower "{T}: Add {C}."."""
+
+    def signet_game(self):
+        # The kept seven: three Islands, Arcane Signet and three Crescendos.
+        return pinned_game(["Island", "Island", "Island", "Arcane Signet"])
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_the_commander(self):
+        # Turn 2: {U}{U} (point 0) pay the Signet, which adds {U}: no point
+        # pays Namor's three; the board's end-of-turn three would have.
+        stats = self.signet_game()
+        self.assertEqual((stats["mana_by_turn"][2][0], stats["commander_by_turn"][2]), (2, 0))
+
+    def test_the_rocks_mana_counts_from_the_next_turn(self):
+        # Turn 3: three Islands and the Signet, 4 at point 0, which pays Namor.
+        stats = self.signet_game()
+        self.assertEqual((stats["mana_by_turn"][3][0], stats["u_by_turn"][3][0], stats["commander_by_turn"][3]),
+                         (4, 4, 1))
+
+    def test_sol_ring_cast_this_turn_raises_the_total_but_leaves_one_blue(self):
+        # Turn 2 draws Sol Ring: {U}{U} (point 0); one pays Sol Ring:
+        # {U}{C}{C}, 3, one {U} short of Namor. {U} is read at its own
+        # highest point, point 0: 2. Turn 3 (no land drop): {U}{U}{C}{C} pay
+        # him.
+        stats = pinned_game(["Island", "Island"], draws=[COSTLY, "Sol Ring"])
+        self.assertEqual(([stats["mana_by_turn"][t][0] for t in (2, 3)], stats["u_by_turn"][2][0],
+                          [stats["commander_by_turn"][t] for t in (2, 3)]), ([3, 4], 2, [0, 1]))
+
+    def test_a_signet_paid_with_colourless_mana_casts_namor_that_turn(self):
+        # The kept seven: Island, Sol Ring, Reliquary Tower and four
+        # Crescendos; turn 2 draws Arcane Signet. Turn 1: the Island pays Sol
+        # Ring. Turn 2: Reliquary Tower: {U}{C}{C}{C} (point 0: 4, one {U},
+        # not Namor). Two {C} pay the Signet: {U}{C} and its {U},
+        # {U}{U}{C}, 3, which pay Namor ({1}{U}{U}). The record: 4 mana,
+        # {U} 2 (after the Signet), Namor castable.
+        stats = pinned_game(["Island", "Sol Ring", "Reliquary Tower"], draws=[COSTLY, "Arcane Signet"])
+        self.assertEqual((stats["mana_by_turn"][2][0], stats["u_by_turn"][2][0], stats["commander_by_turn"][2]),
+                         (4, 2, 1))
+
+    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
+        # The kept seven: two Islands, Arcane Signet, Tishana's Tidebinder
+        # ({2}{U}) and three Crescendos. Turn 2: {U}{U} (point 0) pay the
+        # Signet: {U}. Neither point pays the Tidebinder. Turn 3 (no land):
+        # two Islands and the Signet do.
+        stats = pinned_game(["Island", "Island", "Arcane Signet", "Tishana's Tidebinder"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
+        # Turn 1: the Island pays Sol Ring: {C}{C} pays Sapphire Medallion
+        # ({2}) but not Hydro-Channeler ({1}{U}): the {U} is spent.
+        found = {spell: pinned_game(["Island", "Sol Ring", spell])["castable_spell_by_turn"][1]
+                 for spell in ("Sapphire Medallion", "Hydro-Channeler")}
+        self.assertEqual(found, {"Sapphire Medallion": 1, "Hydro-Channeler": 0})
 
 
 class LandEntryTests(unittest.TestCase):

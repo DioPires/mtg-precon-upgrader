@@ -30,8 +30,13 @@ spell put onto the battlefield.
 
 The turn's mana cards are cast from one pool in a fixed order, each paid once,
 with a rock's or a found untapped Forest's mana added to that pool as it
-resolves (legal casts, 2026-12-21). The turn's mana record is still the
-board's mana at the end of the turn.
+resolves (legal casts, 2026-12-21).
+
+The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
+at its points, after the land drop and after each mana card paid for, each the
+pool left plus what entered this turn makes (a mana creature makes nothing
+that turn); total and {G} take their own highest point, and Eladamri or a
+spell counts as castable when one point pays.
 
 Land-drop ranking (the module's choice): an untapped land before a tapped
 one; among them a Forest, then The Shire, then Nykthos, then any other land
@@ -316,7 +321,9 @@ class GameState:
         self.dorks_active: list[str] = []  # dorks that can tap for mana this turn
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points: (the pool spendable then, the hand then).
+        self.mana_per_turn: list[list[tuple[ManaPool, tuple[str, ...]]]] = []
+        self.points: list[tuple[ManaPool, tuple[str, ...]]] = []
         self.mulligan_attempt = 0
         self.burst_rocks_active: dict[str, bool] = {}
         # Index of this turn's land drop in battlefield_lands (None: no land played).
@@ -399,6 +406,12 @@ class GameState:
 
         return pool
 
+    def _point(self, pool: ManaPool):
+        """Record a point of the turn: the pool spendable now and the hand."""
+        snapshot = ManaPool()
+        snapshot.G, snapshot.C = pool.G, pool.C
+        self.points.append((snapshot, tuple(self.hand)))
+
     def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
@@ -408,6 +421,7 @@ class GameState:
 
         # Untap all
         self.tapped_lands.clear()
+        self.points = []
         for name in list(self.burst_rocks_active.keys()):
             self.burst_rocks_active[name] = False
 
@@ -428,12 +442,13 @@ class GameState:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
             self.land_drop_idx = len(self.battlefield_lands) - 1
 
-        # Cast ramp from hand
+        # Point 0, then cast ramp from hand (a point after each card paid for)
         pool = self.compute_mana_pool()
+        self._point(pool)
         self._try_cast_ramp(pool)
 
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
+        # The turn's record: its points
+        self.mana_per_turn.append(self.points)
 
     def _try_cast_ramp(self, pool: ManaPool):
         """Try to cast ramp from hand in priority order.
@@ -471,6 +486,7 @@ class GameState:
                     # stays spent (one pool for the turn's mana cards).
                     pool.G += rdef.get("G", 0)
                     pool.C += rdef.get("C", 0)
+                    self._point(pool)
 
             elif ramp_type == "dork":
                 ddef = DORK_DEFS[name]
@@ -480,6 +496,7 @@ class GameState:
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
                     # Dorks have summoning sickness — mana available next turn
+                    self._point(pool)
 
             elif ramp_type == "sorcery_ramp":
                 sramp = SORCERY_RAMP[name]
@@ -495,6 +512,7 @@ class GameState:
                         g, c = compute_land_mana(self.battlefield_lands[found])
                         pool.G += g
                         pool.C += c
+                    self._point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,
@@ -524,11 +542,11 @@ def commander_mulligan(decklist: list[str], metadata: dict,
     return state
 
 
-def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
-    """Return list of castable non-ramp spells from hand."""
+def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
+    """Return list of castable non-ramp spells from ``hand``."""
     ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | set(SORCERY_RAMP)
     castable = []
-    for card in state.hand:
+    for card in hand:
         if card in ramp_cards or card in state.land_set:
             continue
         meta = state.metadata.get(card, {})
@@ -583,9 +601,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         for t in range(1, NUM_TURNS + 1):
             state.play_turn()
 
-            pool = state.mana_per_turn[-1]
-            total_mana = pool.total
-            g_avail = pool.G
+            # The turn's points: total and {G} each at their highest point;
+            # a cost is checked at one point.
+            points = state.mana_per_turn[-1]
+            total_mana = max(pool.total for pool, _ in points)
+            g_avail = max(pool.G for pool, _ in points)
 
             mana_by_turn[t].append(total_mana)
             g_by_turn[t].append(g_avail)
@@ -595,11 +615,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
             # Commander: Eladamri, Korvecdal {1}{G}{G}
             cmd_pips = {"generic": 1, "G": 2}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(pool.can_cast(cmd_pips) for pool, _ in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            castable = any(can_cast_from_hand(state, pool, hand) for pool, hand in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

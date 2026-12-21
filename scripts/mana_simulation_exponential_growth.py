@@ -27,9 +27,22 @@ Stand-ins, each a stated simplification:
   the library the Passage stays as a land that makes no mana. The land-drop
   ranking (and the mulligan's, which reads it) keeps the Passage's rank: an
   untapped land of both colours.
+
+Mana is read at the points of each turn (spendable-mana reading, owner-
+approved 2026-11-30): after the land drop, and after each rock, mana creature
+and search spell is paid for (what is left, plus a new rock's mana, an
+untapped land the search found, or the untapped basic Kodama's Reach played
+as the land drop; a mana creature adds nothing that turn). The turn's total
+and each colour are the highest over those points; Zimone and "a spell
+castable" count when payable at one of them. Simic Signet ("{1}, {T}: Add
+{G}{U}.") adds mana on the turn it is cast only when one mana is left after
+its cost to pay its {1}, which it turns into {G}{U} (signet_on_its_cast_turn);
+with none left it adds nothing that turn. Later turns keep the stand-in: one
+mana of either colour.
 """
 
 import argparse
+import copy
 import itertools
 import json
 import multiprocessing
@@ -84,7 +97,7 @@ def parse_mana_cost(mana_cost: str) -> dict:
 ROCK_DEFS = {
     "Sol Ring":       {"cmc": 1, "U": 0, "G": 0, "C": 2, "burst": False},
     "Arcane Signet":  {"cmc": 2, "U": 1, "G": 1, "C": 0, "burst": False, "flexible": True},
-    "Simic Signet":   {"cmc": 2, "U": 1, "G": 1, "C": 0, "burst": False, "flexible": True},
+    "Simic Signet":   {"cmc": 2, "U": 1, "G": 1, "C": 0, "burst": False, "flexible": True, "signet": True},
 }
 
 # --- Mana dork definitions ---
@@ -308,6 +321,26 @@ class ManaPool:
         return pool
 
 
+def signet_on_its_cast_turn(pool: ManaPool) -> ManaPool:
+    """Simic Signet ("{1}, {T}: Add {G}{U}.") at the point after it is cast:
+    one mana left in the pool pays its {1} and becomes {G}{U}; with none
+    left it adds nothing that turn. The mana paid is {C} first; with no {C}
+    and both a {U} and a {G} left, either may pay, so the one kept is
+    mana of either colour (whichever pays, the pool keeps {U}, {G} and the
+    other half of {G}{U}); otherwise after_spending's generic order.
+    Later turns keep the stand-in of compute_mana_pool (one mana of either
+    colour)."""
+    if pool.total == 0:
+        return pool
+    if pool.C == 0 and pool.U and pool.G:
+        pool.flexible += 1
+        return pool
+    pool = pool.after_spending({"generic": 1, "U": 0, "G": 0})
+    pool.U += 1
+    pool.G += 1
+    return pool
+
+
 def compute_land_mana(name: str) -> tuple[int, int, int, int]:
     """Return (U, G, C, flexible) mana a single untapped land produces. A land
     with no entry here stops the run."""
@@ -383,7 +416,8 @@ class GameState:
         self.land_drop_idx: int | None = None
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points (module docstring): the pool spendable at each.
+        self.points_per_turn: list[list[ManaPool]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -471,6 +505,10 @@ class GameState:
 
         return pool
 
+    def _record_point(self, pool: ManaPool):
+        """A point of the turn (module docstring): the pool spendable now."""
+        self.points_per_turn[-1].append(copy.copy(pool))
+
     def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -503,10 +541,10 @@ class GameState:
             # turn's land drop.
             self.land_drop_idx = len(self.battlefield_lands) - 1
 
+        self.points_per_turn.append([])
         pool = self.compute_mana_pool()
+        self._record_point(pool)
         self._try_cast_ramp(pool)
-
-        self.mana_per_turn.append(self.compute_mana_pool())
 
     def _try_cast_ramp(self, pool: ManaPool):
         priority_order = [
@@ -537,11 +575,14 @@ class GameState:
                     self.hand.remove(name)
                     self.battlefield_rocks.append(name)
                     pool.C += rdef.get("C", 0)
-                    if rdef.get("flexible"):
+                    if rdef.get("signet"):
+                        pool = signet_on_its_cast_turn(pool)
+                    elif rdef.get("flexible"):
                         pool.flexible += 1
                     else:
                         pool.U += rdef.get("U", 0)
                         pool.G += rdef.get("G", 0)
+                    self._record_point(pool)
 
             elif ramp_type == "dork":
                 pips = {"generic": 0, "U": 0, "G": 1}
@@ -550,6 +591,7 @@ class GameState:
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
                     # Summoning sickness — produces mana from next turn.
+                    self._record_point(pool)
 
             elif ramp_type == "creature_ramp":
                 cramp = CREATURE_RAMP[name]
@@ -574,6 +616,13 @@ class GameState:
                         self._fetch_basic_land("basic", False)
                         if len(self.battlefield_lands) > before:
                             self.land_drop_idx = before
+                            # The untapped basic adds its mana at this point (the
+                            # Reach is the last card the module casts).
+                            u, g, c, f = compute_land_mana(self.battlefield_lands[before])
+                            pool.U += u
+                            pool.G += g
+                            pool.C += c
+                            pool.flexible += f
                     elif cramp.get("to_hand"):
                         # Kodama's Reach after the land drop: the second basic goes
                         # to the hand (the first one in library order).
@@ -581,6 +630,7 @@ class GameState:
                         if extra is not None:
                             self.library.remove(extra)
                             self.hand.append(extra)
+                    self._record_point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -749,10 +799,12 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         for t in range(1, NUM_TURNS + 1):
             state.play_turn()
 
-            pool = state.mana_per_turn[-1]
-            total = pool.total
-            u_avail = pool.U + pool.flexible
-            g_avail = pool.G + pool.flexible
+            # The turn's points (module docstring): the total and each colour
+            # at their highest point.
+            points = state.points_per_turn[-1]
+            total = max(p.total for p in points)
+            u_avail = max(p.U + p.flexible for p in points)
+            g_avail = max(p.G + p.flexible for p in points)
 
             mana_by_turn[t].append(total)
             u_by_turn[t].append(u_avail)
@@ -765,11 +817,13 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
             # Commander: Zimone, Infinite Analyst {1}{G}{U} = 3 total, 1 U, 1 G.
             cmd_pips = {"generic": 1, "U": 1, "G": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(p.can_cast(cmd_pips) for p in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            # Payable at one point. The hand is the turn's last: only mana
+            # cards leave it during the turn, and can_cast_from_hand skips them.
+            castable = any(can_cast_from_hand(state, p) for p in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

@@ -28,6 +28,17 @@ card texts in the same file (2026-12-21):
   nothing of tapped: the land enters as its own text says.
 - Bojuka Bog: "This land enters tapped." and "{T}: Add {B}."
 - Hall of Echoes: "{T}: Add {C}."
+- Meren of Clan Nel Toth costs {2}{B}{G}. Sol Ring {1}: "{T}: Add {C}{C}.";
+  The Soul Stone {1}{B}: "{T}: Add {B}." Bastion of Remembrance costs {2}{B}
+  and Altar of Dementia {2}: spells the module never casts, read by its "a
+  spell castable" figure. Swamp adds {B}, Forest {G}.
+
+The spendable-mana reading (owner-approved plan, decisions 2 and 3,
+2026-11-30): the pool is looked at after the land drop and after each card
+paid for; the turn's total and each colour are the highest over those
+points, and Meren and "a spell castable" count when payable at one of them.
+A generic cost is paid with {C} first, then {B}, then {G}, then mana of
+either colour.
 
 The "tapped land drop" figure (etbTapped) counts the land the turn's land
 drop put onto the battlefield (a fetched land included) when it entered
@@ -173,10 +184,10 @@ class RampSearchTests(unittest.TestCase):
         # mana: the two Forests, 2; black 0. Turn 3: three lands, 3. No land
         # drop entered tapped: 0 and 0.
         # (B) Forest, Forest, Sol Ring, Simulacrum Shaper; a Swamp in the
-        # library. Turn 1: a Forest and Sol Ring. Turn 2: the other Forest
-        # (untapped) and the Shaper ({1}{G}{G}), whose Swamp enters tapped.
-        # Turn 2 mana: two Forests and Sol Ring, 4. No land drop entered
-        # tapped: 0 and 0.
+        # library. Turn 1: a Forest (1) pays Sol Ring, which adds {C}{C}
+        # (2). Turn 2: the other Forest (untapped): two Forests and Sol Ring
+        # (4) pay the Shaper ({1}{G}{G}), whose Swamp enters tapped. No land
+        # drop entered tapped: 0 and 0.
         a = pinned_game(["Forest", "Forest", "Sakura-Tribe Elder"] + [FILLER] * 4,
                         rest=["Swamp"] + [FILLER] * 12)
         b = pinned_game(["Forest", "Forest", "Sol Ring", "Simulacrum Shaper"] + [FILLER] * 3,
@@ -185,7 +196,67 @@ class RampSearchTests(unittest.TestCase):
             ((first_turns(a, "mana_by_turn", 3), a["b_by_turn"][2], a["tapped_land_turns"]),
              (first_turns(b, "mana_by_turn", 2), b["tapped_land_turns"])),
             (([1, 2, 3], [0], {1: 0, 2: 0}),
-             ([3, 4], {1: 0, 2: 0})))
+             ([2, 4], {1: 0, 2: 0})))
+
+
+def turn_three_draws(card):
+    """A library whose turn-3 draw is ``card``, every other draw a filler."""
+    return [FILLER] * 9 + [card, FILLER, FILLER]
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points (module docstring).
+
+    No hand of this deck shows a colour at a higher point after a cast than
+    before it: its one coloured rock, The Soul Stone, costs the {B} it adds,
+    and its mana creatures make nothing the turn they are cast. The colour
+    test asserts the black that only the lands which paid for the Stone
+    could add."""
+
+    THREE_LANDS = ["Swamp", "Forest", "Swamp"] + [FILLER] * 4
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_meren_that_turn(self):
+        # Swamp, Forest, Swamp by turn 3; turn 3 draws The Soul Stone.
+        # Turn 3: {B}{B}{G} (3) pay the Stone, which adds {B}: {G}{B} (2):
+        # Meren's {2}{B}{G} is payable at neither point. Turn 4 (no land):
+        # the lands and the Stone, 4, Meren payable: the Stone's mana counts
+        # from the following turn.
+        stats = pinned_game(self.THREE_LANDS, turn_three_draws("The Soul Stone"))
+        self.assertEqual((first_turns(stats, "mana_by_turn", 4), stats["commander_castable_turn"]),
+                         ([1, 2, 3, 4], [4]))
+
+    def test_sol_ring_cast_off_one_land_casts_meren_that_turn(self):
+        # Turn 3 draws Sol Ring. Turn 3: {B}{B}{G} (3); a Swamp pays Sol
+        # Ring, which adds {C}{C}: {B}{G}{C}{C} (4) pay Meren that turn.
+        # Turn 4: the lands and Sol Ring, 5.
+        stats = pinned_game(self.THREE_LANDS, turn_three_draws("Sol Ring"))
+        self.assertEqual((first_turns(stats, "mana_by_turn", 4), stats["commander_castable_turn"]),
+                         ([1, 2, 4, 5], [3]))
+
+    def test_the_lands_that_pay_for_the_soul_stone_add_no_black_beside_it(self):
+        # Swamp, Forest, Forest by turn 3; turn 3 draws The Soul Stone.
+        # Turn 3: {B}{G}{G} (3: black 1, green 2); the Swamp pays the
+        # Stone's {B} and a Forest its {1}; the Stone adds {B}: {G}{B} (2:
+        # black 1, green 1). Turn 3: 3 mana, black 1, green 2. Turn 4 (no
+        # land): the lands and the Stone, 4: black 2, green 2.
+        stats = pinned_game(["Swamp", "Forest", "Forest"] + [FILLER] * 4, turn_three_draws("The Soul Stone"))
+        self.assertEqual(
+            ([stats[key][t] for t in (3, 4) for key in ("mana_by_turn", "b_by_turn", "g_by_turn")]),
+            [[3], [1], [2], [4], [2], [2]])
+
+    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
+        # (A) The kept seven: Swamp, Forest, The Soul Stone, Bastion of
+        # Remembrance ({2}{B}) and three fillers. Turn 2: {B}{G} (2) pay the
+        # Stone, which adds {B} (1): the Bastion is payable at neither
+        # point. Turn 3 (no land): the lands and the Stone, 3 with black: it
+        # is. (B) The kept seven: Forest, Sol Ring, Altar of Dementia ({2})
+        # and four fillers. Turn 1: the Forest (1) cannot pay the Altar; it
+        # pays Sol Ring, whose {C}{C} can.
+        stone = pinned_game(["Swamp", "Forest", "The Soul Stone", "Bastion of Remembrance"] + [FILLER] * 3)
+        sol_ring = pinned_game(["Forest", "Sol Ring", "Altar of Dementia"] + [FILLER] * 4)
+        self.assertEqual(([stone["castable_spell_by_turn"][t] for t in (1, 2, 3)],
+                          sol_ring["castable_spell_by_turn"][1]),
+                         ([0, 0, 1], 1))
 
 
 class DryadArborTests(unittest.TestCase):

@@ -16,10 +16,12 @@ land put into the hand can be the turn's land drop if none was played.
 
 Pools are read as the module's (U, G, C, flexible) counts, flexible being one
 mana of {U} or {G}. Arcane Signet and Birds of Paradise each add one flexible
-(card text: any one colour, here {U} or {G}). Simic Signet also adds one
-flexible: that is the module's model of its text (it takes {1} and adds
-{G}{U}, one mana more than it takes), not the text itself. For Nature's Lore
-and Three Visits the module finds only a basic Forest, which enters untapped.
+(card text: any one colour, here {U} or {G}). Simic Signet on the turn it is
+cast: one mana left after its {2} pays its {1} and becomes {G}{U}; with none
+left it adds nothing. On later turns it adds one flexible: that is the
+module's stand-in for its text (it takes {1} and adds {G}{U}, one mana more
+than it takes), not the text itself. For Nature's Lore and Three Visits the
+module finds only a basic Forest, which enters untapped.
 
 How the module plays Kodama's Reach (its choices, where the card leaves them
 to the player): it takes as many basics as the library holds, up to two. The
@@ -28,6 +30,17 @@ make {U} are no more than those that make {G}, else a Forest, falling back to
 the other. If no land was played this turn, the second is played as the land
 drop, untapped, chosen the same way; otherwise it goes to the hand, the first
 basic in library order. The module never shuffles after a search.
+
+The spendable-mana reading (owner-approved plan, decisions 2 and 3,
+2026-11-30): the pool is looked at after the land drop and after each card
+paid for (what is left, plus what entered and can make mana that turn: a
+rock, an untapped land a search found or the land drop Kodama's Reach
+played; a creature cast that turn adds nothing). The turn's total and each
+colour are the highest over those points, and Zimone and "a spell castable"
+count when payable at one of them. The module pays a generic cost with {C}
+first, then {U}, then {G}, then mana of either colour. Beast Within costs
+{2}{G}: a spell the module never casts, read by its "a spell castable"
+figure.
 """
 
 import importlib
@@ -62,25 +75,31 @@ def counts(pool):
 
 
 class RampCastTests(unittest.TestCase):
+    """These tests read the module's point list of a turn, not a run result:
+    the point after a ramp card is the state no run result shows (a turn's
+    figures are its highest points), and it is what each card's cost and
+    mana come down to."""
+
     def test_every_ramp_card_the_deck_runs_is_cast(self):
         # Forest, Island, Forest, no land in hand; each ramp card of the
-        # module's tables that the deck lists, alone in the hand, is cast. The
-        # module records the turn's mana as everything the board makes, the
-        # lands that paid for the card included (its convention, not the card
-        # text): the three lands ({U}, {G}{G}) plus what the card adds this
-        # turn: a rock its mana, a creature nothing (it entered this turn),
-        # Nature's Lore and Three Visits the basic Forest the module finds
-        # (untapped), Kodama's
-        # Reach a tapped basic and, as the turn's land drop, an untapped one.
-        # Which basics are the module's choice (docstring): the tapped one is
-        # the library's only Island, so the untapped one is a Forest.
+        # module's tables that the deck lists, alone in the hand, is cast.
+        # The turn's points: the three lands ({U}, {G}{G}), then what is
+        # left after the card's cost plus what it adds this turn: a rock its
+        # mana (Simic Signet: its {2} takes {U} and {G}, the {G} left pays its
+        # {1} and becomes {G}{U}), a creature nothing (it entered this turn), Nature's Lore and
+        # Three Visits the basic Forest the module finds (untapped), Kodama's
+        # Reach, as the turn's land drop, an untapped basic (its other basic
+        # enters tapped). Which basics are the module's choice (docstring):
+        # the tapped one is the library's only Island, so the untapped one is
+        # a Forest.
         tables = set(sim.ROCK_DEFS) | set(sim.DORK_DEFS) | set(sim.CREATURE_RAMP)
         deck_ramp = sorted({c["name"] for c in DECK["decklist"]} & tables)
+        lands = (1, 2, 0, 0)
         expected = {
-            "Arcane Signet": (1, 2, 0, 1), "Birds of Paradise": (1, 2, 0, 0),
-            "Kodama's Reach": (1, 3, 0, 0), "Llanowar Elves": (1, 2, 0, 0),
-            "Nature's Lore": (1, 3, 0, 0), "Simic Signet": (1, 2, 0, 1),
-            "Sol Ring": (1, 2, 2, 0), "Three Visits": (1, 3, 0, 0),
+            "Arcane Signet": [lands, (0, 1, 0, 1)], "Birds of Paradise": [lands, (1, 1, 0, 0)],
+            "Kodama's Reach": [lands, (0, 1, 0, 0)], "Llanowar Elves": [lands, (1, 1, 0, 0)],
+            "Nature's Lore": [lands, (0, 2, 0, 0)], "Simic Signet": [lands, (1, 1, 0, 0)],
+            "Sol Ring": [lands, (0, 2, 2, 0)], "Three Visits": [lands, (0, 2, 0, 0)],
         }
         self.assertEqual(deck_ramp, sorted(expected))
         for card in deck_ramp:
@@ -88,7 +107,8 @@ class RampCastTests(unittest.TestCase):
                 st = state([card], lands=["Forest", "Island", "Forest"],
                            library=[FILLER, "Forest", "Island", FILLER, FILLER])
                 st.play_turn()
-                self.assertEqual((card in st.hand, counts(st.mana_per_turn[-1])), (False, expected[card]))
+                self.assertEqual((card in st.hand, [counts(p) for p in st.points_per_turn[-1]]),
+                                 (False, expected[card]))
 
     def test_a_ramp_card_is_cast_only_when_its_cost_is_paid(self):
         cases = [
@@ -185,39 +205,44 @@ class RampCastTests(unittest.TestCase):
 
     def test_a_mana_creature_makes_no_mana_the_turn_it_is_cast(self):
         # One Forest, no land drops: turn 1 the creature is cast with the
-        # Forest's {G} and adds nothing; turn 2 it adds its mana: Birds one of
-        # any colour, Llanowar Elves {G}.
-        cases = [("Birds of Paradise", [(0, 1, 0, 0), (0, 1, 0, 1)]),
-                 ("Llanowar Elves", [(0, 1, 0, 0), (0, 2, 0, 0)])]
+        # Forest's {G} and adds nothing (points: the Forest, then nothing);
+        # turn 2 it adds its mana: Birds one of any colour, Llanowar Elves
+        # {G}.
+        cases = [("Birds of Paradise", [[(0, 1, 0, 0), (0, 0, 0, 0)], [(0, 1, 0, 1)]]),
+                 ("Llanowar Elves", [[(0, 1, 0, 0), (0, 0, 0, 0)], [(0, 2, 0, 0)]])]
         for card, want in cases:
             with self.subTest(card=card):
                 st = state([card], lands=["Forest"])
                 st.play_turn()
                 st.play_turn()
-                self.assertEqual([counts(p) for p in st.mana_per_turn], want)
+                self.assertEqual([[counts(p) for p in turn] for turn in st.points_per_turn], want)
 
     def test_kodamas_reach_basic_is_the_land_drop_when_none_was_played(self):
         # Forest, Island, Forest, no land in hand; the library's only basics
         # are two Islands. One enters tapped (index 3), the other is the
-        # turn's land drop (index 4), untapped: four mana, nothing new in the
-        # hand.
+        # turn's land drop (index 4), untapped; nothing new in the hand. The
+        # turn's points: the three lands ({U}{G}{G}); then the Reach's
+        # {2}{G} has spent them and the untapped Island adds {U}.
         st = state(["Kodama's Reach"], lands=["Forest", "Island", "Forest"],
                    library=["Island", "Island", FILLER, FILLER, FILLER])
         st.play_turn()
         self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, st.hand,
-                          st.mana_per_turn[-1].total),
-                         (["Forest", "Island", "Forest", "Island", "Island"], {3}, 4, [FILLER], 4))
+                          [counts(p) for p in st.points_per_turn[-1]]),
+                         (["Forest", "Island", "Forest", "Island", "Island"], {3}, 4, [FILLER],
+                          [(1, 2, 0, 0), (1, 0, 0, 0)]))
 
     def test_kodamas_reach_basic_stays_in_hand_after_a_land_drop(self):
         # As above, with a Forest in the hand: the Forest is the land drop
         # (index 3), one Island enters tapped (index 4) and the other stays in
-        # the hand.
+        # the hand. The turn's points: the four lands ({U}{G}{G}{G}), then
+        # the {G} the Reach's {2}{G} leaves.
         st = state(["Kodama's Reach", "Forest"], lands=["Forest", "Island", "Forest"],
                    library=["Island", "Island", FILLER, FILLER, FILLER])
         st.play_turn()
         self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, sorted(st.hand),
-                          st.mana_per_turn[-1].total),
-                         (["Forest", "Island", "Forest", "Forest", "Island"], {4}, 3, sorted(["Island", FILLER]), 4))
+                          [counts(p) for p in st.points_per_turn[-1]]),
+                         (["Forest", "Island", "Forest", "Forest", "Island"], {4}, 3, sorted(["Island", FILLER]),
+                          [(1, 3, 0, 0), (0, 1, 0, 0)]))
 
     def test_a_land_played_last_turn_leaves_this_turns_land_drop_free(self):
         # Island out; Forest, Llanowar Elves and Kodama's Reach in hand; the
@@ -285,6 +310,95 @@ def figures(stats, turn):
     available, and whether Zimone ({1}{G}{U}) was castable by then."""
     return (stats["mana_by_turn"][turn][0], stats["u_by_turn"][turn][0], stats["g_by_turn"][turn][0],
             stats["commander_by_turn"][turn])
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points (module docstring), through
+    run_simulation. No hand of this deck has a rock that nets mana the turn
+    it is cast cast Zimone that turn: Sol Ring off one of two lands leaves
+    one of the two colours Zimone needs, three lands pay Zimone before any
+    rock, and the deck's other mana cards net no mana on their turn. The Sol
+    Ring test asserts the missing colour."""
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_zimone_that_turn(self):
+        # The kept seven: Island, Forest, Arcane Signet. Turn 1: Island; the
+        # Signet's {2} is not payable. Turn 2: Forest ({U}{G}, 2) pays the
+        # Signet, which adds one (1): Zimone's {1}{G}{U} is payable at
+        # neither point. Turn 3 (no land): the lands and the Signet, 3,
+        # Zimone payable: the Signet counts from the following turn.
+        stats = one_game(["Island", "Forest", "Arcane Signet"])
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 1, 1, 0), (3, 2, 2, 1)))
+
+    def test_sol_ring_off_one_land_raises_the_total_and_leaves_zimone_a_colour_short(self):
+        # The kept seven: Island, Forest; turn 2 draws Sol Ring. Turn 2:
+        # {U}{G} (2); the Island pays Sol Ring, which adds {C}{C}: {G}{C}{C}
+        # (3), no blue, so Zimone is not payable. Turn 3 (no land):
+        # {U}{G}{C}{C}, 4, Zimone payable.
+        stats = one_game(["Island", "Forest"], draws=[FILLER, "Sol Ring"])
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((3, 1, 1, 0), (4, 1, 1, 1)))
+
+    def test_each_colour_is_read_at_its_own_highest_point(self):
+        # The kept seven: Island, Island, Arcane Signet. Turn 2: two Islands
+        # ({U}{U}: 2 blue, no green) pay the Signet, which adds {G} or {U}
+        # (1 blue, 1 green): 2 mana, 2 blue, 1 green, at different points.
+        # Turn 3: two Islands and the Signet: 3, 3 blue, 1 green.
+        stats = one_game(["Island", "Island", "Arcane Signet"])
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 2, 1, 0), (3, 3, 1, 1)))
+
+    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
+        # (A) The kept seven: Island, Forest, Arcane Signet, Beast Within
+        # ({2}{G}). Turn 2: {U}{G} (2) pay the Signet (1): Beast Within is
+        # payable at neither point (nor is a filler's {U}{U}). Turn 3 (no
+        # land): the lands and the Signet, 3 with green: it is. (B) The kept
+        # seven: Island, Forest, Beast Within; turn 2 draws Sol Ring. Turn 2:
+        # {U}{G} (2) cannot pay Beast Within; the Island pays Sol Ring:
+        # {G}{C}{C} can.
+        signet = one_game(["Island", "Forest", "Arcane Signet", "Beast Within"])
+        sol_ring = one_game(["Island", "Forest", "Beast Within"], draws=[FILLER, "Sol Ring"])
+        self.assertEqual(([signet["castable_spell_by_turn"][t] for t in (1, 2, 3)],
+                          sol_ring["castable_spell_by_turn"][2]),
+                         ([0, 0, 1], 1))
+
+    def test_simic_signet_adds_nothing_the_turn_no_mana_is_left_to_pay_its_one(self):
+        # Simic Signet: "{1}, {T}: Add {G}{U}." Mystic Remora costs {U}.
+        # The kept seven: Forest, Forest, Simic Signet, Mystic Remora. Turn 2:
+        # two Forests ({G}{G}, 2) pay the Signet; nothing is left for its
+        # {1}: no blue that turn, and the Remora is payable at no point.
+        # Turn 3 (no land): the Forests and the Signet (the module's stand-in,
+        # one mana of either colour): 3, 1 blue, the Remora payable.
+        stats = one_game(["Forest", "Forest", "Simic Signet", "Mystic Remora"])
+        self.assertEqual(([figures(stats, t)[:3] for t in (2, 3)],
+                          [stats["castable_spell_by_turn"][t] for t in (2, 3)]),
+                         ([(2, 0, 2), (3, 1, 3)], [0, 1]))
+
+    def test_simic_signet_turns_a_spare_mana_into_green_and_blue_the_turn_it_is_cast(self):
+        # The kept seven: Forest, Forest, Forest, Mystic Remora; turn 3 draws
+        # Simic Signet. Turn 3: three Forests ({G}{G}{G}, 3, no blue) pay the
+        # Signet's {2}; the {G} left pays its {1}: {G}{U} (2, 1 blue), and
+        # the Remora is payable at that point.
+        stats = one_game(["Forest", "Forest", "Forest", "Mystic Remora"],
+                         draws=[FILLER, FILLER, "Simic Signet"])
+        self.assertEqual((figures(stats, 3)[:3], stats["castable_spell_by_turn"][3]), ((3, 1, 3), 1))
+
+    def test_simic_signet_turns_a_colourless_mana_left_into_green_and_blue(self):
+        # Reliquary Tower ("{T}: Add {C}.") and Sol Ring ({1}; "{T}: Add
+        # {C}{C}.") in the kept seven; turn 2 draws Simic Signet ({2}; "{1},
+        # {T}: Add {G}{U}.") and no land. Turn 1: the Tower pays Sol Ring.
+        # Turn 2: {C}{C}{C} (3, no colour) pay the Signet's {2}; the {C} left
+        # pays its {1}: {G}{U} (2, 1 blue, 1 green). Turn 2: 3, 1 blue, 1
+        # green.
+        stats = one_game(["Reliquary Tower", "Sol Ring"], draws=[FILLER, "Simic Signet"])
+        self.assertEqual(figures(stats, 2)[:3], (3, 1, 1))
+
+    def test_simic_signet_with_green_and_blue_left_keeps_either_colour(self):
+        # Forest, Island and Sol Ring in the kept seven; turn 2 draws Simic
+        # Signet. Turn 1: a land pays Sol Ring. Turn 2: both lands and Sol
+        # Ring ({G}{U}{C}{C}, 4) before the Signet; its {2} takes {C}{C},
+        # leaving {G}{U}; either pays its {1} for {G}{U}: {G}{G}{U} or
+        # {G}{U}{U} (3), so 2 blue or 2 green at that point. Turn 2: 4, 2
+        # blue, 2 green.
+        stats = one_game(["Forest", "Island", "Sol Ring"], draws=[FILLER, "Simic Signet"])
+        self.assertEqual(figures(stats, 2)[:3], (4, 2, 2))
 
 
 class LandTableTests(unittest.TestCase):

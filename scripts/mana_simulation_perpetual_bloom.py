@@ -6,7 +6,7 @@ Vigorbloom castability across turns 1-10.
 
 Commander: Kwia Vigorbloom — {3}{G}{W}{W} (MV 6), the cast target. The
 commander metric of interest is the first turn the {3}{G}{W}{W} cost is payable
-from the mana the board makes that turn.
+from the mana spendable at one point of that turn (below).
 
 This is a thin colored-mana sim (no bespoke engine-readiness block), built from
 the stampede-acres module: the exporter calls `_export_colored`, which consumes
@@ -25,9 +25,12 @@ then the narrowest colours (the template took the narrowest only, which could
 spend a Forest's {G} and leave Sol Ring's {C}). A hybrid symbol ({G/W},
 Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the
 fleet's other mana simulations with a cost parser read it the same way or stop on it;
-titan-convergence's has none). Any symbol this parser does not price stops it. As in every fleet sim, the
-turn's mana record is the board's mana at the end of the turn: mana spent on
-that turn's mana cards is not taken off it (see "reads high" below).
+titan-convergence's has none). Any symbol this parser does not price stops it.
+
+The turn's record is read at its points (spendable mana, 2026-12-21): after the
+land drop, and after each mana card paid for, the pool left plus what the new
+card makes this turn. Total and each colour: their highest point; Kwia and "a
+spell castable": payable at one point, from that point's pool and hand.
 
 Manabase model (34 lands; oracle text from the local Scryfall mirror):
 - 10 basics: Forest x4, Plains x6.
@@ -46,7 +49,11 @@ Manabase model (34 lands; oracle text from the local Scryfall mirror):
   Canopy Vista are Forest Plains.
 - Conditional colors: Hushwood Verge makes {G}, and {W} only with a Forest or a
   Plains; Gathering Place makes {C}, and {G} or {W} only on the turn it entered
-  or with a basic land.
+  or with a basic land. Both are read at the turn's first point: a Forest or
+  Plains a search puts onto the battlefield later that turn does not give an
+  unspent Verge its {W} that turn (a floor: Boseiju, Hushwood Verge and
+  Winding Canyons, Three Visits finding Temple Garden on turn 3 reads {W} 1;
+  the cards allow 2).
 - Fetches (Windswept Heath, Verdant Catacombs, Flooded Strand, Prismatic
   Vista) are modeled as untapped G/W sources, the union of what each finds in
   this deck (each reaches a basic Forest or Plains, and each but Prismatic
@@ -74,8 +81,8 @@ Ramp model:
 - Rocks, mana from the turn they enter: Sol Ring ({C}{C}), Arcane Signet (G/W).
 - Utopia Sprawl ({G}) enchants a Forest-typed land on the battlefield (a fetch
   that can find a Forest counts); the chosen color is {W}, Kwia's double pip.
-  It adds {W} on each turn the enchanted land is untapped, from the turn's
-  mana record on; the turn it is cast, its {W} pays for no other mana card.
+  It adds {W} on each turn the enchanted land is untapped, from the next
+  turn on; the turn it is cast, its {W} is not counted (a floor).
 - Three Visits ({1}{G}) puts a Forest card onto the battlefield: Temple
   Garden, Canopy Vista (tapped unless two basics) or a Forest; one that
   enters untapped first, then the one that adds a colour the lands lack, then
@@ -107,10 +114,6 @@ Not modeled (the numbers read low for these):
   included, at {1}{G}{W}{W}): he is not a mana card and is never cast here.
 
 Reads high:
-- The end-of-turn mana record keeps the mana spent that turn on mana cards:
-  for Kwia it reads two high for each Arcane Signet or land search cast that
-  turn, one for Sol Ring, up to two for Utopia Sprawl (its cost, and its {W}
-  when the enchanted land paid for it), and each mana creature's cost.
 - "Any one color" mana (Bovine, Sage) may split between {G} and {W}.
 - Restricted mana (Somberwald Sage, Delighted Halfling, Plaza of Heroes) pays
   for noncreature and nonlegendary mana cards in play_turn, and counts toward
@@ -542,7 +545,10 @@ class GameState:
         self.sprawl_land: int | None = None
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Per turn, its points: (the pool spendable then, a spell in the hand
+        # castable from it then).
+        self.mana_per_turn: list[list[tuple[ManaPool, bool]]] = []
+        self.points: list[tuple[ManaPool, bool]] = []
         self.mulligan_attempt = 0
         self.turn = 0
         self.life = 40
@@ -618,6 +624,12 @@ class GameState:
 
         return ManaPool(pool_sources)
 
+    def _point(self, pool: ManaPool) -> ManaPool:
+        """Record a point of the turn: the pool spendable now, and whether a
+        spell in the hand now is castable from it."""
+        self.points.append((pool, bool(can_cast_from_hand(self, pool))))
+        return pool
+
     def play_turn(self, turn_number: int):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -630,14 +642,16 @@ class GameState:
 
         self._play_best_land()
 
-        # One pool for the turn's mana cards: each is paid once.
-        pool = self.compute_mana_pool(turn_number)
+        # One pool for the turn's mana cards: each is paid once. A point after
+        # the land drop and after each card paid for.
+        self.points = []
+        pool = self._point(self.compute_mana_pool(turn_number))
         pool = self._try_cast_rocks(pool)
         pool = self._try_cast_ramp(pool)
         pool = self._try_cast_sprawl(pool)
         self._try_cast_dorks(pool, turn_number)
 
-        self.mana_per_turn.append(self.compute_mana_pool(turn_number))
+        self.mana_per_turn.append(self.points)
 
     def _play_best_land(self):
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -664,7 +678,7 @@ class GameState:
                 self.hand.remove(name)
                 self.battlefield_rocks.append(name)
                 rdef = ROCK_DEFS[name]
-                pool = ManaPool(pool.sources + [rdef["colors"]] * rdef["count"])
+                pool = self._point(ManaPool(pool.sources + [rdef["colors"]] * rdef["count"]))
         return pool
 
     def _try_cast_sprawl(self, pool: ManaPool) -> ManaPool:
@@ -682,7 +696,7 @@ class GameState:
         # that paid for it (then it adds nothing this turn).
         self.hand.remove(SPRAWL)
         self.sprawl_land = target
-        return pool.after_spending(pips)
+        return self._point(pool.after_spending(pips))
 
     def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
         for name in list(self.hand):
@@ -702,7 +716,7 @@ class GameState:
                 # Three Visits — the land follows its own rule
                 # (Canopy Vista enters tapped unless two basics).
                 added = self._put_land(target, land_enters_tapped(target, self.battlefield_lands))
-                pool = ManaPool(pool.sources + added)
+                pool = self._point(ManaPool(pool.sources + added))
         return pool
 
     def _try_cast_dorks(self, pool: ManaPool, turn: int):
@@ -719,6 +733,7 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
+                self._point(pool)
 
     def _find_best_typed(self, typed_set: set[str]) -> str | None:
         have_colors = set()
@@ -839,33 +854,36 @@ def run_simulation(decklist: list[str], metadata: dict,
         for t in range(1, NUM_TURNS + 1):
             state.play_turn(t)
 
-            pool = state.mana_per_turn[-1]
+            # The turn's points: the total and each colour at their own
+            # highest point; Kwia and a castable spell at one point.
+            points = state.mana_per_turn[-1]
+            pools = [pool for pool, _ in points]
+            colour = {c: max(pool.count_color(c) for pool in pools) for c in "WUBRG"}
 
-            mana_by_turn[t].append(pool.total)
-            w_by_turn[t].append(pool.count_color("W"))
-            u_by_turn[t].append(pool.count_color("U"))
-            b_by_turn[t].append(pool.count_color("B"))
-            r_by_turn[t].append(pool.count_color("R"))
-            g_by_turn[t].append(pool.count_color("G"))
+            mana_by_turn[t].append(max(pool.total for pool in pools))
+            w_by_turn[t].append(colour["W"])
+            u_by_turn[t].append(colour["U"])
+            b_by_turn[t].append(colour["B"])
+            r_by_turn[t].append(colour["R"])
+            g_by_turn[t].append(colour["G"])
 
-            if pool.count_color("W") == 0:
+            if colour["W"] == 0:
                 zero_w_by_turn[t] += 1
-            if pool.count_color("U") == 0:
+            if colour["U"] == 0:
                 zero_u_by_turn[t] += 1
-            if pool.count_color("B") == 0:
+            if colour["B"] == 0:
                 zero_b_by_turn[t] += 1
-            if pool.count_color("R") == 0:
+            if colour["R"] == 0:
                 zero_r_by_turn[t] += 1
-            if pool.count_color("G") == 0:
+            if colour["G"] == 0:
                 zero_g_by_turn[t] += 1
 
             # Commander cast tracking: first turn Kwia Vigorbloom is castable.
-            if cmd_cast_turn is None and pool.can_cast(KWIA_PIPS):
+            if cmd_cast_turn is None and any(pool.can_cast(KWIA_PIPS) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
-            if castable:
+            if any(castable for _, castable in points):
                 castable_spell_by_turn[t] += 1
             elif t <= 4:
                 cast_every_turn = False

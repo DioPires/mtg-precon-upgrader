@@ -175,17 +175,21 @@ class LandTests(unittest.TestCase):
         self.assertEqual((turns(stats, 1, 2, 3), colours(stats, 3)), ([1, 2, 3], (0, 0, 0, 0)))
 
     def test_a_fetch_land_is_played_before_a_basic_by_name(self):
-        # Each fetch land and a Swamp in the kept seven; the library's one
-        # land is a basic the fetch can find ("Search your library for an
-        # Island or Swamp card" and so on; Fabled Passage "a basic land
-        # card ... onto the battlefield tapped", with fewer than four lands
-        # out). Turn 1 plays the fetch, which finds that basic; turn 2 the
+        # Each fetch land and the deck's one Swamp in the kept seven; the
+        # library's one land is one of the deck's lands the fetch can find
+        # ("Search your library for an Island or Swamp card" and so on; Fabled
+        # Passage "a basic land card ... onto the battlefield tapped", with
+        # fewer than four lands out). The deck holds no Plains: Flooded Strand
+        # ("a Plains or Island card") finds Hallowed Fountain (Land — Plains
+        # Island, "{T}: Add {W} or {U}"; untapped for 2 life) and Marsh Flats
+        # ("a Plains or Swamp card") Godless Shrine (Land — Plains Swamp, {W}
+        # or {B}). Turn 1 plays the fetch, which finds that land; turn 2 the
         # Swamp. Turn 1's (W, U, B, G), and the mana of turns 1 and 2.
         cases = {"Polluted Delta": ("Island", (0, 1, 0, 0), [1, 2]),
-                 "Flooded Strand": ("Plains", (1, 0, 0, 0), [1, 2]),
+                 "Flooded Strand": ("Hallowed Fountain", (1, 1, 0, 0), [1, 2]),
                  "Verdant Catacombs": ("Forest", (0, 0, 0, 1), [1, 2]),
                  "Windswept Heath": ("Forest", (0, 0, 0, 1), [1, 2]),
-                 "Marsh Flats": ("Plains", (1, 0, 0, 0), [1, 2]),
+                 "Marsh Flats": ("Godless Shrine", (1, 0, 1, 0), [1, 2]),
                  "Fabled Passage": ("Island", (0, 0, 0, 0), [0, 2])}
         for fetch, (find, turn_one, mana) in cases.items():
             with self.subTest(fetch=fetch):
@@ -211,6 +215,17 @@ class RockAndCreatureTests(unittest.TestCase):
         stats = pinned_game(["Swamp", "Island", "Forest", "Glistening Sphere"] + [FILLER] * 3)
         self.assertEqual(turns(stats, 1, 2, 3, 4), [1, 2, 3, 4])
 
+    def test_glistening_sphere_adds_no_colour_the_turn_it_is_cast_with_a_land_spare(self):
+        # Watery Grave ({U} or {B}, untapped for 2 life; it ranks first),
+        # Swamp, Island, Forest on turns 1 to 4; Glistening Sphere ({3})
+        # drawn on turn 4. Turn 4: four lands (4, no white); the Swamp, the
+        # Island and the Forest pay the Sphere, the Grave is left (1); the
+        # Sphere entered tapped: no white that turn. Turn 5 (no land): the
+        # lands and the Sphere's one mana of any colour: 5, white 1.
+        stats = pinned_game(["Watery Grave", "Swamp", "Island", "Forest"] + [FILLER] * 3,
+                            [FILLER] * 9 + ["Glistening Sphere"] + [FILLER] * 3)
+        self.assertEqual((turns(stats, 4, 5), [colours(stats, t)[0] for t in (4, 5)]), ([4, 5], [0, 1]))
+
     def test_bloom_tender_makes_the_colours_of_the_creatures_out(self):
         # "Vivid — {T}: For each color among permanents you control, add one
         # mana of that color." Lands and the rocks here are colourless; Bloom
@@ -226,6 +241,95 @@ class RockAndCreatureTests(unittest.TestCase):
         self.assertEqual(
             (turns(alone, 3), colours(alone, 3), turns(elves, 3, 4), colours(elves, 4)),
             ([3], (0, 0, 1, 2), [3, 4], (0, 0, 2, 2)))
+
+
+SWARMLORD = "Phyrexian Swarmlord"   # {4}{G}{G}: a filler no turn here can cast, never a castable spell
+
+
+def drawn_game(seven, draws=()):
+    """pinned_game with ``seven`` padded with the filler SWARMLORD as the
+    opening hand and ``draws`` drawn on turns 1, 2, ... in that order,
+    SWARMLORD after them."""
+    return pinned_game(list(seven) + [SWARMLORD] * (7 - len(seven)),
+                       [SWARMLORD] * (14 - len(draws)) + list(reversed(draws)))
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points: after the land drop (a fetch
+    land's find included), and after each rock or mana creature the module
+    pays for, from what is left of the turn's pool plus the rock's mana (a
+    mana creature, and Glistening Sphere, make none that turn). Card texts:
+    Atraxa, Praetors' Voice {G}{W}{U}{B}; Arcane Signet {2}, one mana of the
+    commander's colours; Sol Ring {1}, "{T}: Add {C}{C}."; Plague Stinger
+    {1}{B}; Glistener Elf {G}; Lightning Greaves {2} (never cast by the
+    module); Swamp {B}, Island {U}, Forest {G} (the deck's one of each);
+    Hallowed Fountain {W} or {U}, Godless Shrine {W} or {B}, Watery Grave
+    {U} or {B} (each untapped for 2 life, which the module pays). Land-drop
+    ranks: a two-colour untapped land 14, a basic 12; equal ranks go by
+    name, last name first. Generic mana is paid with the narrowest sources,
+    in the order the lands were played.
+
+    No hand of this deck casts Atraxa with mana a rock nets the turn it is
+    cast: her cost is all coloured and Sol Ring, the rock that nets mana,
+    makes {C}. A test asserts that missing colour; another that Arcane
+    Signet casts her the turn it is cast by making the {G} the lands lack.
+    The castable-spell check skips rocks and mana creatures; a spell can
+    still be castable only before the module's own casts, when a rock is
+    paid with its colour (Glistener Elf before Sol Ring)."""
+
+    def test_lands_that_pay_for_a_signet_do_not_also_cast_atraxa(self):
+        # Turn 3: Hallowed Fountain, Swamp, Island, no {G}; Arcane Signet
+        # drawn, paid with the Swamp and the Island: the Fountain and the
+        # Signet's one, 2. Not castable on turn 3; the total is 3 (not 4).
+        # Turn 4 (no land left): the three lands and the Signet, 4 with
+        # {G}{W}{U}{B}.
+        stats = drawn_game(["Hallowed Fountain", "Swamp", "Island"], draws=[SWARMLORD] * 2 + ["Arcane Signet"])
+        self.assertEqual((turns(stats, 3, 4), [stats["commander_by_turn"][t] for t in (3, 4)]),
+                         ([3, 4], [0, 1]))
+
+    def test_sol_ring_raises_the_total_but_makes_no_colour_for_atraxa(self):
+        # Turn 3: Hallowed Fountain, Swamp, Island; Sol Ring drawn, paid with
+        # the Swamp: the Fountain, the Island and {C}{C}, 4. No point has
+        # {G}: Atraxa is not castable.
+        stats = drawn_game(["Hallowed Fountain", "Swamp", "Island"], draws=[SWARMLORD] * 2 + ["Sol Ring"])
+        self.assertEqual((turns(stats, 3), colours(stats, 3)[3], stats["commander_by_turn"][3]), ([4], 0, 0))
+
+    def test_a_signet_cast_that_turn_makes_the_missing_green(self):
+        # Turns 1 to 5: Watery Grave, Hallowed Fountain, Godless Shrine,
+        # Swamp, Island, no {G}; Arcane Signet drawn on turn 5, paid with the
+        # Swamp and the Island: the three shock lands ({U}{B}, {W}{U},
+        # {W}{B}) and the Signet's one mana, {G} among it: Atraxa is
+        # castable on turn 5, not on turn 4. The total: 5.
+        stats = drawn_game(["Watery Grave", "Hallowed Fountain", "Godless Shrine", "Swamp", "Island"],
+                           draws=[SWARMLORD] * 4 + ["Arcane Signet"])
+        self.assertEqual((turns(stats, 5), [stats["commander_by_turn"][t] for t in (4, 5)]), ([5], [0, 1]))
+
+    def test_each_colour_is_taken_at_its_own_highest_point(self):
+        # Turn 2: Swamp, Island, then Arcane Signet paid with both: {B} and
+        # {U} before it, one of W/U/B/G after it. The record: 2 mana, one of
+        # each colour.
+        stats = drawn_game(["Swamp", "Island", "Arcane Signet"])
+        self.assertEqual((turns(stats, 2), colours(stats, 2)), ([2], (1, 1, 1, 1)))
+
+    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
+        # Turn 1: Swamp, Sol Ring, Plague Stinger ({1}{B}). After the land
+        # drop: {B}, one short; after Sol Ring, paid with the Swamp: {C}{C},
+        # no {B}. No point casts the Stinger.
+        stats = drawn_game(["Swamp", "Sol Ring", "Plague Stinger"])
+        self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
+
+    def test_a_spell_payable_only_after_sol_ring_counts(self):
+        # Turn 1: Swamp, Sol Ring, Lightning Greaves ({2}). After the land
+        # drop: {B}, one short; after Sol Ring: {C}{C} pays the Greaves.
+        stats = drawn_game(["Swamp", "Sol Ring", "Lightning Greaves"])
+        self.assertEqual(stats["castable_spell_by_turn"][1], 1)
+
+    def test_a_spell_payable_only_before_sol_ring_counts(self):
+        # Turn 1: Forest, Sol Ring, Glistener Elf ({G}). After the land drop
+        # the Forest's {G} pays the Elf; the Forest then pays Sol Ring:
+        # {C}{C}, no {G}. The turn has a castable spell at its first point.
+        stats = drawn_game(["Forest", "Sol Ring", "Glistener Elf"])
+        self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 1))
 
 
 if __name__ == "__main__":

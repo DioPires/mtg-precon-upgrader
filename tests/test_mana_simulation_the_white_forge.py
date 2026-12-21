@@ -69,20 +69,23 @@ def state(hand, lands=(), rocks=(), library=(FILLER,) * 5):
 class RockCastTests(unittest.TestCase):
     def test_every_rock_the_deck_runs_is_cast(self):
         # Four Plains, no land drop. Each rock of the rock table that the deck
-        # lists, alone in the hand, is cast. The module records the turn's
-        # mana as everything the board makes, the Plains that paid for the
-        # rock included (its convention, not the card text): the four Plains
-        # ({W} each) plus the rock's mana from its text, as ({W}, {C}) counts.
+        # lists, alone in the hand, is cast. The turn's record is its points
+        # (stage 3 of the spendable-mana plan), as ({W}, {C}) counts: point 0
+        # the four Plains, then what is left once the rock's cost is paid
+        # plus the rock's mana from its text. It reads the module's point
+        # list, not a run result: the point after the rock is the state no
+        # run result shows (a turn's figures are its highest points), and it
+        # is what each rock's cost and mana come down to.
         deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
-        expected = {"Arcane Signet": (5, 0), "Sol Ring": (4, 2), "The Mind Stone": (5, 0),
-                    "White Auracite": (5, 0)}
+        expected = {"Arcane Signet": [(4, 0), (3, 0)], "Sol Ring": [(4, 0), (3, 2)],
+                    "The Mind Stone": [(4, 0), (3, 0)], "White Auracite": [(4, 0), (1, 0)]}
         self.assertEqual(deck_rocks, sorted(expected))
         for rock in deck_rocks:
             with self.subTest(rock=rock):
                 st = state([rock], lands=["Plains"] * 4)
                 st.play_turn(4)
-                pool = st.mana_per_turn[-1]
-                self.assertEqual((st.battlefield_rocks, rock in st.hand, (pool.W, pool.C)),
+                points = [(pool.W, pool.C) for pool, _ in st.mana_per_turn[-1]]
+                self.assertEqual((st.battlefield_rocks, rock in st.hand, points),
                                  ([rock], False, expected[rock]))
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
@@ -137,8 +140,9 @@ class RockCastTests(unittest.TestCase):
 class LandRowTests(unittest.TestCase):
     """The rows of the mana-table fix (owner-approved 2026-11-30), each
     through one pinned game of run_simulation: mana_by_turn and w_by_turn are
-    the board's mana at the end of each turn, lands sacrificed that turn
-    included for the mana tapped from them first; tapped_land_turns counts
+    the turn's highest point (no rock is cast in these games, so the mana
+    after the land drop), lands sacrificed that turn included for the mana
+    tapped from them first; tapped_land_turns counts
     the games whose turn-1 or turn-2 land drop entered tapped."""
 
     def test_monumental_henge_enters_tapped_without_a_plains(self):
@@ -189,6 +193,97 @@ class LandRowTests(unittest.TestCase):
         stats = pinned_game(["Plains", "Ancient Den", "Urza's Saga", "Lotus Field"] + [FILLER] * 3)
         self.assertEqual((turns(stats, "mana_by_turn", 6), turns(stats, "w_by_turn", 6)),
                          ([1, 2, 3, 3, 3, 3], [1, 2, 2, 2, 3, 3]))
+
+
+# A card of the deck ({9}) that is neither a land nor a rock, and that no
+# board of these games can cast.
+COSTLY = "Portal to Phyrexia"
+
+
+def figures(stats, key, turns_):
+    return [stats[key][t][0] if isinstance(stats[key][t], list) else stats[key][t] for t in turns_]
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The reading (spendable-mana plan, stage 3, decisions 2 and 3, owner-
+    approved 2026-11-30): a turn's figures are read at its points, point 0
+    after the land drop and one after each card the module pays for, each
+    the pool left plus the mana of what entered that turn. Total mana and
+    {W} each take their own highest point; Gandalf the White ({3}{W}{W}) and
+    a spell in the hand count as castable when one point pays for them.
+    Card texts: Plains "{T}: Add {W}."; Arcane Signet {2}, one mana of the
+    commander's colour identity ({W}); Sol Ring {1}, "{T}: Add {C}{C}.";
+    Generous Gift {2}{W}; Ethersworn Canonist {1}{W}; Arcbound Ravager {2};
+    Portal to Phyrexia {9}; Darksteel Citadel "{T}: Add {C}."."""
+
+    def signet_game(self):
+        # The kept seven: four Plains and three Portals; turn 4 draws Arcane
+        # Signet, turn 5 a fifth Plains.
+        return pinned_game(["Plains"] * 4 + [COSTLY] * 3,
+                           rest=[COSTLY] * 7 + ["Plains", "Arcane Signet", COSTLY, COSTLY, COSTLY])
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_the_commander(self):
+        # Turn 4: four Plains ({W}{W}{W}{W}, point 0); two pay Arcane Signet,
+        # which adds {W}: {W}{W}{W}. Highest point 4, not the five the board
+        # makes at the end of the turn, and no point pays Gandalf's five.
+        stats = self.signet_game()
+        self.assertEqual((figures(stats, "mana_by_turn", [4]), figures(stats, "w_by_turn", [4]),
+                          figures(stats, "commander_by_turn", [4])), ([4], [4], [0]))
+
+    def test_the_rocks_mana_counts_from_the_next_turn(self):
+        # Turn 5: five Plains and the Signet, 6 at point 0; {W}{W} and three
+        # more pay Gandalf: castable on turn 5.
+        stats = self.signet_game()
+        self.assertEqual((figures(stats, "mana_by_turn", [5]), figures(stats, "commander_by_turn", [4, 5])),
+                         ([6], [0, 1]))
+
+    def test_sol_ring_cast_this_turn_casts_the_commander_and_raises_the_total(self):
+        # Turn 4: four Plains (point 0: {W}{W}{W}{W}); one pays Sol Ring, which
+        # adds {C}{C}: {W}{W}{W}{C}{C}, 5, which pays Gandalf. {W} is read at
+        # its own highest point, point 0: 4. Turn 5: five Plains and Sol
+        # Ring, 7.
+        stats = pinned_game(["Plains"] * 4 + [COSTLY] * 3,
+                            rest=[COSTLY] * 7 + ["Plains", "Sol Ring", COSTLY, COSTLY, COSTLY])
+        self.assertEqual((figures(stats, "mana_by_turn", [4, 5]), figures(stats, "w_by_turn", [4]),
+                          figures(stats, "commander_by_turn", [3, 4])), ([5, 7], [4], [0, 1]))
+
+    def test_white_is_read_at_its_highest_point_when_a_rock_raises_it(self):
+        # The kept seven: Darksteel Citadel, Sol Ring, Arcane Signet and four
+        # Portals. Turn 1: the Citadel ({C}, no {W}) pays Sol Ring
+        # ({C}{C}), which pays the Signet ({W}). The record: 2 mana (after
+        # Sol Ring), {W} 1 (after the Signet).
+        stats = pinned_game(["Darksteel Citadel", "Sol Ring", "Arcane Signet"] + [COSTLY] * 4,
+                            rest=[COSTLY] * 12)
+        self.assertEqual((figures(stats, "mana_by_turn", [1]), figures(stats, "w_by_turn", [1])), ([2], [1]))
+
+    def test_the_commander_payable_before_a_rock_is_paid_counts(self):
+        # The kept seven: five Plains and two Portals; turn 5 draws Arcane
+        # Signet. Turn 5: five Plains (point 0) pay Gandalf's {3}{W}{W}; two
+        # then pay the Signet: {W}{W}{W} and its {W}, 4, which do not.
+        # Castable on turn 5 (and not on turn 4: four Plains).
+        stats = pinned_game(["Plains"] * 5 + [COSTLY] * 2,
+                            rest=[COSTLY] * 7 + ["Arcane Signet", COSTLY, COSTLY, COSTLY, COSTLY])
+        self.assertEqual(figures(stats, "commander_by_turn", [4, 5]), [0, 1])
+
+    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
+        # The kept seven: two Plains, Arcane Signet, Generous Gift ({2}{W})
+        # and three Portals. Turn 2: {W}{W} (point 0) pay the Signet: {W}.
+        # Neither point pays the Gift. Turn 3 (no land): two Plains and the
+        # Signet pay it.
+        stats = pinned_game(["Plains", "Plains", "Arcane Signet", "Generous Gift"] + [COSTLY] * 3,
+                            rest=[COSTLY] * 12)
+        self.assertEqual(figures(stats, "castable_spell_by_turn", [1, 2, 3]), [0, 0, 1])
+
+    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
+        # The kept seven: Plains, Sol Ring, one spell and four Portals. Turn
+        # 1: the Plains pays Sol Ring: {C}{C} pays Arcbound Ravager ({2}) but
+        # not Ethersworn Canonist ({1}{W}): the {W} that paid for Sol Ring is
+        # spent.
+        found = {}
+        for spell in ("Arcbound Ravager", "Ethersworn Canonist"):
+            stats = pinned_game(["Plains", "Sol Ring", spell] + [COSTLY] * 4, rest=[COSTLY] * 12)
+            found[spell] = figures(stats, "castable_spell_by_turn", [1])
+        self.assertEqual(found, {"Arcbound Ravager": [1], "Ethersworn Canonist": [0]})
 
 
 class LandTableTests(unittest.TestCase):

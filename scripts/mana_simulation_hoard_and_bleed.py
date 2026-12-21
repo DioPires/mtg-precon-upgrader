@@ -16,9 +16,17 @@ credited with mana it may not have:
 - Treasure tokens are NOT modeled as mana. The deck makes many of them, but they
   come from spells this simulation only checks for castability, not resolution.
   Read every mana number here as the floor the land base alone supports.
-- Lotus Petal is a one-shot. It is credited on the turn it is played and never
-  again. Holding it for a later turn is the stronger real line, so this
-  understates it rather than crediting a permanent +1.
+- Mana is read at the points of each turn (spendable-mana reading, owner-
+  approved 2026-11-30): after the land drop, and after each rock is paid for
+  (what is left, plus the new rock's mana). The turn's total and each colour
+  are the highest over those points; Smaug and "a spell castable" count when
+  payable at one of them. Lands that pay for a rock do not count again beside it.
+- Lotus Petal is a one-shot. It is credited at the point it is played and never
+  again, and it is sacrificed there: it is no artifact for any later check
+  (Spire of Industry's colour). Holding it for a later turn is the stronger
+  real line, so this understates it rather than crediting a permanent +1.
+- Spire of Industry's colour is read before the turn's casts: a rock cast that
+  turn does not turn its {C} into any colour until the next turn.
 - Turbulent Crater (DEC-929) enters tapped unless opponents control eight or
   more lands; modeled as untapped from the 4th land drop, conservative.
 - A land a fetch land finds enters by its own entry rule (Smoldering Marsh
@@ -44,7 +52,8 @@ credited with mana it may not have:
 - Every land has an entry in the land tables; a land with none stops the run
   (an error naming the card).
 - Spire of Industry needs an artifact for its any-color mode. It is flexible
-  while a rock is on the battlefield and colorless otherwise.
+  while a rock or an artifact land (Great Furnace, Vault of Whispers, Treasure
+  Vault) is on the battlefield and colorless otherwise.
 - The Mycosynth Gardens and Treasure Vault are counted as one colorless each.
   Their any-color and Treasure modes cost mana, so they add no net mana.
 - Life payments (City of Brass, Mana Confluence, Sulfurous Springs, Mount Doom,
@@ -53,6 +62,7 @@ credited with mana it may not have:
 """
 
 import argparse
+import copy
 import itertools
 import json
 import multiprocessing
@@ -165,6 +175,10 @@ C_ONLY_LANDS = {
 
 # Mono-coloured lands.
 B_ONLY_LANDS = {"Swamp", "Vault of Whispers", "Bojuka Bog"}
+# The deck's lands that are artifacts (type line "Artifact Land"): each turns
+# on Spire of Industry's any-colour ability while it is on the battlefield,
+# tapped or not.
+ARTIFACT_LANDS = {"Great Furnace", "Vault of Whispers", "Treasure Vault"}
 R_ONLY_LANDS = {"Mountain", "Great Furnace", "Mines of Moria"}
 
 # The types of mana (WUBRG and C) each land's mana abilities could produce,
@@ -393,7 +407,7 @@ def compute_land_mana(name: str, has_rock: bool) -> tuple[int, int, int, int]:
     """Return (B, R, C, flexible) mana a single untapped land produces.
 
     ``has_rock`` gates Spire of Industry's any-color mode, which needs an
-    artifact. Shadowblood Ridge and Reflecting Pool are handled by the caller,
+    artifact: a rock or an artifact land on the battlefield. Shadowblood Ridge and Reflecting Pool are handled by the caller,
     which knows the rest of the board. A land with no entry in the land
     tables stops the run.
     """
@@ -464,11 +478,10 @@ class GameState:
         self.tapped_lands: set[int] = set()
         self.battlefield_rocks: list[str] = []
         self.burst_rocks_active: dict[str, bool] = {}
-        self.petal_turn: int | None = None  # turn Lotus Petal was played
-        self.current_turn = 0
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points (module docstring): the pool spendable at each.
+        self.points_per_turn: list[list[ManaPool]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -545,7 +558,7 @@ class GameState:
     def compute_mana_pool(self) -> ManaPool:
         """Total available mana from untapped lands + rocks."""
         pool = ManaPool()
-        has_rock = bool(self.battlefield_rocks)
+        has_rock = bool(self.battlefield_rocks) or any(land in ARTIFACT_LANDS for land in self.battlefield_lands)
 
         ridge_count = 0
         pool_types: list[frozenset] = []
@@ -566,8 +579,6 @@ class GameState:
 
         for rock in self.battlefield_rocks:
             rdef = ROCK_DEFS[rock]
-            if rdef.get("oneshot"):
-                continue  # Lotus Petal is credited below, on its own turn only.
             pool.C += rdef.get("C", 0)
             if rdef.get("flexible"):
                 pool.flexible += 1
@@ -597,15 +608,14 @@ class GameState:
                     break
                 pool.flexible += 1
 
-        # Lotus Petal: one flexible mana, on the turn it was played only.
-        if self.petal_turn is not None and self.petal_turn == self.current_turn:
-            pool.flexible += 1
-
         return pool
 
-    def play_turn(self, turn_number: int):
+    def _record_point(self, pool: ManaPool):
+        """A point of the turn (module docstring): the pool spendable now."""
+        self.points_per_turn[-1].append(copy.copy(pool))
+
+    def play_turn(self):
         """Simulate one turn."""
-        self.current_turn = turn_number
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
@@ -631,12 +641,12 @@ class GameState:
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
+        self.points_per_turn.append([])
         pool = self.compute_mana_pool()
-        self._try_cast_ramp(pool, turn_number)
+        self._record_point(pool)
+        self._try_cast_ramp(pool)
 
-        self.mana_per_turn.append(self.compute_mana_pool())
-
-    def _try_cast_ramp(self, pool: ManaPool, turn_number: int):
+    def _try_cast_ramp(self, pool: ManaPool):
         """Cast mana rocks from hand in priority order."""
         priority_order = [
             PETAL_NAME,           # free, so always first
@@ -657,18 +667,20 @@ class GameState:
 
             pool = pool.after_spending(pips)
             self.hand.remove(name)
-            self.battlefield_rocks.append(name)
 
             if rdef.get("oneshot"):
-                self.petal_turn = turn_number
+                # Lotus Petal: sacrificed for its one mana at this point, so
+                # it never joins the battlefield's rocks.
                 pool.flexible += 1
             else:
+                self.battlefield_rocks.append(name)
                 pool.C += rdef.get("C", 0)
                 if rdef.get("flexible"):
                     pool.flexible += 1
                 else:
                     pool.B += rdef.get("B", 0)
                     pool.R += rdef.get("R", 0)
+            self._record_point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,
@@ -761,13 +773,15 @@ def run_simulation(decklist: list[str], metadata: dict,
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
-            state.play_turn(t)
+            state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            total = pool.total
-            b_avail = pool.B + pool.flexible
-            r_avail = pool.R + pool.flexible
+            # The turn's points (module docstring): the total and each colour
+            # at their highest point.
+            points = state.points_per_turn[-1]
+            total = max(p.total for p in points)
+            b_avail = max(p.B + p.flexible for p in points)
+            r_avail = max(p.R + p.flexible for p in points)
 
             mana_by_turn[t].append(total)
             b_by_turn[t].append(b_avail)
@@ -780,11 +794,13 @@ def run_simulation(decklist: list[str], metadata: dict,
 
             # Smaug, Wicked Worm — {3}{B}{R}, CMC 5.
             cmd_pips = {"generic": 3, "B": 1, "R": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(p.can_cast(cmd_pips) for p in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            # Payable at one point. The hand is the turn's last: only mana
+            # cards leave it during the turn, and can_cast_from_hand skips them.
+            castable = any(can_cast_from_hand(state, p) for p in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

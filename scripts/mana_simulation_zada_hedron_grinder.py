@@ -8,11 +8,11 @@ Commander: Zada, Hedron Grinder ({3}{R}, CMC 4). Single-target instant/sorcery
 copying triggered by casts. Mana sim treats Zada as a CMC-4 commander; her
 ability matters strategically but not for mana modeling.
 
-Mono-R Boros-storm-style ramp profile differs from Pyre & Panic — Zada uses
-spell rituals (Brightstone, Pyretic, Rite of Flame, Seething Song, Mana Geyser,
-Jeska's Will, Battle Hymn) for burst mana plus Sol Ring + Ruby Medallion
-(cost reducer). Rituals are not modeled as permanent rocks; they're cast
-as spells and their mana benefit appears only on the turn cast.
+The deck's burst mana comes from spell rituals (Brightstone, Pyretic, Rite of
+Flame, Seething Song, Mana Geyser, Jeska's Will, Battle Hymn) and its one rock
+is Sol Ring; Ruby Medallion reduces costs. The module casts no ritual and
+credits none of their mana, and it does not read the Medallion's reduction
+(floors): its only mana card is Sol Ring.
 
 Lands (mana-table fix, owner-approved 2026-11-30): every land the module
 plays has an entry read off its text, and a land with none stops the run,
@@ -23,8 +23,13 @@ Glory and Castle Embereth untapped beside a Mountain, Kher Keep makes {C}.
 
 Sol Ring, Zada and the engine payoffs are paid from one pool, each once, Sol
 Ring's mana added to it as it resolves, and a payoff that was cast leaves the
-hand (legal casts, 2026-12-21). The turn's mana record is still the board's
-mana at the end of the turn.
+hand (legal casts, 2026-12-21).
+
+The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
+at its points, after the land drop and after Sol Ring, Zada and each payoff
+paid for, each the pool left plus what entered this turn makes; total and {R}
+take their own highest point, and Zada or a spell in the hand of that moment
+counts as castable when one point pays.
 """
 
 import argparse
@@ -282,7 +287,9 @@ class GameState:
         self.commander_in_play = False
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points: (the pool spendable then, the hand then).
+        self.mana_per_turn: list[list[tuple[ManaPool, tuple[str, ...]]]] = []
+        self.points: list[tuple[ManaPool, tuple[str, ...]]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -324,6 +331,12 @@ class GameState:
                 pool.C += rdef.get("C", 0)
         return pool
 
+    def _point(self, pool: ManaPool):
+        """Record a point of the turn: the pool spendable now and the hand."""
+        snapshot = ManaPool()
+        snapshot.R, snapshot.C = pool.R, pool.C
+        self.points.append((snapshot, tuple(self.hand)))
+
     def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -332,6 +345,7 @@ class GameState:
 
         # Untap all
         self.tapped_lands.clear()
+        self.points = []
 
         # Play best land from hand
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -347,8 +361,9 @@ class GameState:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
         # One pool for the turn's plays (ramp, the commander, the payoffs):
-        # each is paid once.
+        # each is paid once. Point 0, then a point after each card paid for.
         pool = self.compute_mana_pool()
+        self._point(pool)
         pool = self._try_cast_ramp(pool)
 
         # Cast commander if available (Zada {3}{R} = 4 mana, 1 R pip)
@@ -356,6 +371,7 @@ class GameState:
         if not self.commander_in_play and pool.can_cast(zada):
             self.commander_in_play = True
             pool = pool.after_spending(zada)
+            self._point(pool)
 
         # Track payoffs cast (assume cast when castable from hand); a payoff
         # that was cast leaves the hand.
@@ -368,9 +384,10 @@ class GameState:
                         self.hand.remove(card)
                         self.battlefield_payoffs.add(card)
                         pool = pool.after_spending(pips)
+                        self._point(pool)
 
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
+        # The turn's record: its points
+        self.mana_per_turn.append(self.points)
 
     def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
         """Cast mana rocks from hand in priority order and return the mana
@@ -388,6 +405,7 @@ class GameState:
                 # The rock's own mana joins what is left; what was spent stays spent.
                 pool.R += rdef.get("R", 0)
                 pool.C += rdef.get("C", 0)
+                self._point(pool)
         return pool
 
 
@@ -418,11 +436,11 @@ def commander_mulligan(decklist: list[str], metadata: dict,
     return state
 
 
-def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
-    """Return castable non-ramp spells from hand."""
+def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
+    """Return castable non-ramp spells from ``hand``."""
     ramp_cards = set(ROCK_DEFS)
     castable = []
-    for card in state.hand:
+    for card in hand:
         if card in ramp_cards or card in state.land_set:
             continue
         meta = state.metadata.get(card, {})
@@ -468,8 +486,9 @@ def run_simulation(decklist: list[str], metadata: dict,
 
     tapped_land_turns = {1: 0, 2: 0}
 
-    # Norin-specific: flicker triggers per game (proxy = number of turns Norin
-    # is in play after he was cast, since he triggers every combat).
+    # flicker_triggers_per_game: for each game, the number of turns after the
+    # one Zada became castable (a figure kept from the module this one was
+    # copied from; no export reads it).
     # Engine readiness: % games where T6 has 3+ engine pieces on battlefield.
     flicker_triggers_per_game = []
     engine_ready_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
@@ -488,9 +507,11 @@ def run_simulation(decklist: list[str], metadata: dict,
             state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            total_mana = pool.total
-            r_avail = pool.R
+            # The turn's points: total and {R} each at their highest point;
+            # a cost is checked at one point.
+            points = state.mana_per_turn[-1]
+            total_mana = max(pool.total for pool, _ in points)
+            r_avail = max(pool.R for pool, _ in points)
 
             mana_by_turn[t].append(total_mana)
             r_by_turn[t].append(r_avail)
@@ -500,11 +521,11 @@ def run_simulation(decklist: list[str], metadata: dict,
 
             # Commander: Zada, Hedron Grinder {3}{R} = CMC 4
             cmd_pips = {"generic": 3, "R": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(pool.can_cast(cmd_pips) for pool, _ in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            castable = any(can_cast_from_hand(state, pool, hand) for pool, hand in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:
@@ -515,8 +536,7 @@ def run_simulation(decklist: list[str], metadata: dict,
                 if new_idx in state.tapped_lands:
                     tapped_land_turns[t] += 1
 
-            # Count flicker triggers: each turn Norin is alive he triggers
-            # at start of combat. Approximate 1 self-flicker per turn after cast.
+            # One for each turn after the one Zada became castable.
             if cmd_cast_turn is not None and t > cmd_cast_turn:
                 flicker_count += 1
 

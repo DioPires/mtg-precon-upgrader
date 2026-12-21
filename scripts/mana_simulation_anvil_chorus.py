@@ -22,8 +22,12 @@ Manabase model notes (DEC-686 board-approved 38-land plan):
   every land of the decklist before the first shuffle, whether or not a game
   draws it.
 - The turn's rocks are paid from one pool, each once, a rock's mana added to
-  it as it resolves (legal casts, 2026-12-21). The turn's mana record is still
-  the board's mana at the end of the turn.
+  it as it resolves (legal casts, 2026-12-21).
+- The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is
+  read at its points, after the land drop and after each rock paid for, each
+  the pool left plus what entered this turn makes; total and {W} take their
+  own highest point, and Fíli or a spell counts as castable when one point
+  pays.
 """
 
 import argparse
@@ -276,7 +280,9 @@ class GameState:
         self.battlefield_rocks: list[str] = []
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points: (the pool spendable then, the hand then).
+        self.mana_per_turn: list[list[tuple[ManaPool, tuple[str, ...]]]] = []
+        self.points: list[tuple[ManaPool, tuple[str, ...]]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -329,6 +335,12 @@ class GameState:
 
         return pool
 
+    def _point(self, pool: ManaPool):
+        """Record a point of the turn: the pool spendable now and the hand."""
+        snapshot = ManaPool()
+        snapshot.W, snapshot.C = pool.W, pool.C
+        self.points.append((snapshot, tuple(self.hand)))
+
     def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
@@ -338,6 +350,7 @@ class GameState:
 
         # Untap all
         self.tapped_lands.clear()
+        self.points = []
 
         # Play best land from hand
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -352,12 +365,13 @@ class GameState:
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Cast ramp from hand
+        # Point 0, then cast ramp from hand (a point after each rock)
         pool = self.compute_mana_pool()
+        self._point(pool)
         self._try_cast_ramp(pool)
 
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
+        # The turn's record: its points
+        self.mana_per_turn.append(self.points)
 
     def _try_cast_ramp(self, pool: ManaPool):
         """Try to cast mana rocks from hand."""
@@ -373,6 +387,7 @@ class GameState:
                 # The rock's own mana joins what is left; what was spent stays spent.
                 pool.W += rdef.get("W", 0)
                 pool.C += rdef.get("C", 0)
+                self._point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,
@@ -402,11 +417,11 @@ def commander_mulligan(decklist: list[str], metadata: dict,
     return state
 
 
-def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
-    """Return list of castable non-ramp spells from hand."""
+def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
+    """Return list of castable non-ramp spells from ``hand``."""
     ramp_cards = set(ROCK_DEFS)
     castable = []
-    for card in state.hand:
+    for card in hand:
         if card in ramp_cards or card in state.land_set:
             continue
         meta = state.metadata.get(card, {})
@@ -465,20 +480,23 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            mana_by_turn[t].append(pool.total)
-            w_by_turn[t].append(pool.W)
+            # The turn's points: total and {W} each at their highest point;
+            # a cost is checked at one point.
+            points = state.mana_per_turn[-1]
+            w_avail = max(pool.W for pool, _ in points)
+            mana_by_turn[t].append(max(pool.total for pool, _ in points))
+            w_by_turn[t].append(w_avail)
 
-            if pool.W == 0:
+            if w_avail == 0:
                 zero_w_by_turn[t] += 1
 
             # Commander: Fíli the Pathfinder {3}{W}
             cmd_pips = {"generic": 3, "W": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(pool.can_cast(cmd_pips) for pool, _ in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            castable = any(can_cast_from_hand(state, pool, hand) for pool, hand in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

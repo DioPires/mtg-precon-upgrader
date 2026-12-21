@@ -35,15 +35,15 @@ FOREST = "Snow-Covered Forest"
 FILLER = "Beast Within"
 
 
-def one_game(seven, draws=(), bottom=(), metadata=METADATA):
+def one_game(seven, draws=(), bottom=(), metadata=METADATA, filler=FILLER):
     """run_simulation (the function the exporter runs for this deck, twice)
     over one pinned game: ``seven`` padded with fillers is the opening hand
     (the deck's last seven cards), ``draws`` are the draws of turns 1, 2, ...
     in order, and ``bottom`` sits at the library's bottom under twelve
     fillers. Every game the run deals (a mulligan too) is dealt from this
     order."""
-    seven = list(seven) + [FILLER] * (7 - len(seven))
-    order = list(bottom) + [FILLER] * 12 + list(reversed(draws)) + seven
+    seven = list(seven) + [filler] * (7 - len(seven))
+    order = list(bottom) + [filler] * 12 + list(reversed(draws)) + seven
     with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
         return sim.run_simulation(list(order), metadata, 1)
 
@@ -129,11 +129,11 @@ class LandTableTests(unittest.TestCase):
         # Turn 1: Forest, Llanowar Elves. Turn 2: Oran-Rief (tapped) is the
         # land drop; Forest and the Elves pay Nature's Lore, which puts the
         # library's Snow-Covered Forest onto the battlefield untapped. The
-        # land drop entered tapped: turn 2 counts one. (The turn's mana
-        # record is the board at the end of the turn, the mana that paid for
-        # Nature's Lore included: two Forests and the Elves, {G}{G}{G}.)
+        # land drop entered tapped: turn 2 counts one. (The turn's highest
+        # point is point 0, the Forest and the Elves, {G}{G}; after the Lore
+        # only the found Forest's {G} is left, so Eladamri waits.)
         stats = one_game([FOREST, "Llanowar Elves", "Nature's Lore", "Oran-Rief, the Vastwood"], bottom=[FOREST])
-        self.assertEqual((stats["tapped_land_turns"], figures(stats, 2)), ({1: 0, 2: 1}, (3, 3, 1)))
+        self.assertEqual((stats["tapped_land_turns"], figures(stats, 2)), ({1: 0, 2: 1}, (2, 2, 0)))
 
     def test_kept_readings_are_unchanged(self):
         # Kept stand-ins (decision 3): Elven Passage, Fabled Passage and
@@ -169,24 +169,94 @@ class OnePoolTests(unittest.TestCase):
     (the module's stand-in: two {G} from the turn after it enters); Nature's
     Lore {1}{G}, "Search your library for a Forest card, put that card onto
     the battlefield" (a Snow-Covered Forest enters untapped). The turn's
-    mana record is still the board at the end of the turn (stage 3 changes
-    that reading)."""
+    mana is its highest point (stage 3)."""
 
     def test_a_forest_that_paid_for_sol_ring_does_not_pay_for_a_mana_creature(self):
         # Turn 1: the Forest pays Sol Ring; {C}{C} cannot pay Llanowar
-        # Elves' {G}. Turn 2: the Forest pays the Elves, which make nothing
-        # that turn: 3. Turn 3: the Forest, Sol Ring and the Elves, 4.
+        # Elves' {G}: points {G}, then {C}{C}: 2. Turn 2: the Forest and Sol
+        # Ring (3, point 0); the Forest pays the Elves, which make nothing
+        # that turn. Turn 3: the Forest, Sol Ring and the Elves, 4.
         stats = one_game([FOREST, "Sol Ring", "Llanowar Elves"])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [3, 3, 4])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [2, 3, 4])
 
     def test_an_untapped_forest_a_ramp_spell_finds_pays_for_the_next_card(self):
         # Turn 1: Forest pays Llanowar Elves. Turn 2: the second Forest; the
-        # two Forests and the Elves ({G}{G}{G}) pay Nature's Lore ({1}{G}),
-        # which finds the library's Forest untapped; its {G} and the {G} left
-        # pay Priest of Titania: three Forests and the Elves, 4. Turn 3: the
-        # Priest's two {G} too, 6.
+        # two Forests and the Elves ({G}{G}{G}, point 0) pay Nature's Lore
+        # ({1}{G}), which finds the library's Forest untapped; its {G} and the
+        # {G} left pay Priest of Titania: highest point 3. Turn 3: three
+        # Forests, the Elves and the Priest's two {G}, 6.
         stats = one_game([FOREST, FOREST, "Llanowar Elves", "Nature's Lore", "Priest of Titania"], bottom=[FOREST])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 4, 6])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 3, 6])
+
+
+# A card of the deck ({5}{G}{G}{G}) that is neither a land nor a mana card,
+# and that no board of these games can cast.
+COSTLY = "Craterhoof Behemoth"
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The reading (spendable-mana plan, stage 3, decisions 2 and 3, owner-
+    approved 2026-11-30): a turn's figures are read at its points, point 0
+    after the land drop and one after each mana card the module pays for,
+    each the pool left plus the mana of what entered that turn (a rock, an
+    untapped Forest a ramp spell found; a mana creature makes nothing the
+    turn it enters). Total mana and {G} each take their own highest point;
+    Eladamri, Korvecdal ({1}{G}{G}) and a spell in the hand count as castable
+    when one point pays for them. Card texts: Snow-Covered Forest "{T}: Add
+    {G}."; Necklace of Girion {2}{G}, "{T}: Add {G}."; Sol Ring {1}, "{T}:
+    Add {C}{C}."; Nature's Lore {1}{G} (an untapped Forest from the library);
+    Beast Within {2}{G}; Lightning Greaves {2}; Heroic Intervention {1}{G};
+    Craterhoof Behemoth {5}{G}{G}{G}.
+
+    The deck has no hand in which a rock cast that turn casts Eladamri: its
+    one rock that nets mana, Sol Ring, is paid with a {G} unless a {C} is
+    out, and a point 0 that leaves {G}{G} and one more after that payment
+    already pays for him. Its test asserts the missing {G} instead."""
+
+    def test_lands_that_pay_for_a_rock_do_not_count_beside_it(self):
+        # The kept seven: three Forests, Necklace of Girion and three
+        # Craterhoofs. Turn 3: {G}{G}{G} (point 0) pay the Necklace, which
+        # adds {G}: highest point 3, not the four the board makes at the end
+        # of the turn.
+        stats = one_game([FOREST] * 3 + ["Necklace of Girion"], filler=COSTLY)
+        self.assertEqual(figures(stats, 3), (3, 3, 1))
+
+    def test_the_rocks_mana_counts_from_the_next_turn(self):
+        # Turn 4 (no land drop): three Forests and the Necklace, 4.
+        stats = one_game([FOREST] * 3 + ["Necklace of Girion"], filler=COSTLY)
+        self.assertEqual(figures(stats, 4), (4, 4, 1))
+
+    def test_lands_that_pay_for_a_ramp_spell_do_not_also_cast_the_commander(self):
+        # The kept seven: two Forests, Nature's Lore and four Craterhoofs; a
+        # Forest at the library's bottom. Turn 2: {G}{G} (point 0) pay the
+        # Lore; the Forest it finds adds {G}: no point pays Eladamri. Turn 3
+        # (no land drop): three Forests pay him.
+        stats = one_game([FOREST, FOREST, "Nature's Lore"], bottom=[FOREST], filler=COSTLY)
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 2, 0), (3, 3, 1)))
+
+    def test_sol_ring_cast_this_turn_raises_the_total_but_leaves_one_green(self):
+        # The kept seven: two Forests and five Craterhoofs; turn 2 draws Sol
+        # Ring. Turn 2: {G}{G} (point 0); one pays Sol Ring: {G}{C}{C}, 3,
+        # one {G} short of Eladamri. {G} is read at its own highest point,
+        # point 0: 2. Turn 3 (no land drop): {G}{G}{C}{C} pay him.
+        stats = one_game([FOREST, FOREST], draws=[COSTLY, "Sol Ring"], filler=COSTLY)
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((3, 2, 0), (4, 2, 1)))
+
+    def test_lands_that_pay_for_a_ramp_spell_do_not_also_make_a_spell_castable(self):
+        # The kept seven: two Forests, Nature's Lore, Beast Within ({2}{G})
+        # and three Craterhoofs; a Forest at the library's bottom. Turn 2:
+        # {G}{G}, then the found Forest's {G}: neither point pays Beast
+        # Within. Turn 3: three Forests do.
+        stats = one_game([FOREST, FOREST, "Nature's Lore", "Beast Within"], bottom=[FOREST], filler=COSTLY)
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
+        # The kept seven: a Forest, Sol Ring, one spell and four Craterhoofs.
+        # Turn 1: the Forest pays Sol Ring: {C}{C} pays Lightning Greaves
+        # ({2}) but not Heroic Intervention ({1}{G}): the {G} is spent.
+        found = {spell: one_game([FOREST, "Sol Ring", spell], filler=COSTLY)["castable_spell_by_turn"][1]
+                 for spell in ("Lightning Greaves", "Heroic Intervention")}
+        self.assertEqual(found, {"Lightning Greaves": 1, "Heroic Intervention": 0})
 
 
 if __name__ == "__main__":

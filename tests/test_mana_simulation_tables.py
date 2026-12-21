@@ -120,8 +120,9 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # run (_run_chunk, the function the exporter calls) with the shuffle pinned.
 # The guard plays fixed games and compares, per probe, selected figures of the
 # module's record with the same figures read off the table: the total mana of
-# each turn the probe reads, the colours of one of those turns (per colour it
-# reports, how many of those mana can be that colour), and the tapped-land-
+# each turn the probe reads, the colours of one of those turns (both turns a
+# cast probe reads; per colour it reports, how many of those mana can be that
+# colour), and the tapped-land-
 # drop figure where the probe reads one (the list below names each probe's
 # turns). A cast probe casts its card on the turn of its mana value (a
 # zero-mana card on turn 1); a card the module never casts (The Great Henge,
@@ -149,9 +150,11 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # - "search": a land with a search ability ("fetch" in the table), played on
 #   turn 4 after three basics with its finds in the library: turns 4, 5, 6.
 # - "cast": a non-land card of the table (a note-only one included) with
-#   mana value M, cast on turn c = max(M, 1) from basics that pay its colours,
-#   a land drop each turn up to c + 1: turns c and c + 1, the colours of turn
-#   c + 1, and turn c + 2 when it searches for lands (its finds in the
+#   mana value M, cast on turn c = max(M, 1) from basics that pay its colours
+#   (on turn 1 the hand's two lands are the same basic, so the module's choice
+#   of which to play cannot move turn 1's colours), a land drop each turn up
+#   to c + 1: turns c (read at its points, below) and c + 1, the colours of
+#   both, and turn c + 2 when it searches for lands (its finds in the
 #   library); the turns past the modules' last (NUM_TURNS, 10) are left out,
 #   and a card is cast only when two turns are left to read (mana value 9 at
 #   most: The Great Henge on turns 9 and 10).
@@ -160,7 +163,8 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 #   of the deck played on turn 1: turns 2 and 3, the colours of turn 3 and the
 #   tapped-land-drop figure of turn 2.
 # - EXTRA_BOARDS: named boards for single cards (a land after given lands, a
-#   card cast with given lands or a coloured card in hand), where the probes
+#   card cast with given lands or a coloured card in hand, or drawn and cast
+#   a turn later with a land left unspent: "spare"), where the probes
 #   above cannot show a card's mana or a kept reading; the table's reading of
 #   each is pinned to a value worked from the card's text
 #   (EXTRA_BOARD_READINGS).
@@ -168,7 +172,11 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # The guard does not see: a card cast after turn 9, the commander's own
 # mana, a land beside other non-basic lands (except on EXTRA_BOARDS and
 # Reflecting Pool's boards), creature cards the probe does not supply, and
-# mana a spell cast after the card makes (Birgi). A cast probe supplies the
+# mana a spell cast after the card makes (Birgi), nor the cast turn of a card
+# a module casts for less than its printed cost (the probe reads the turn of
+# the printed mana value, a later turn than the module's) or, though it casts
+# it in other games, never casts on the probe's game (CAST_TURN_NOT_OBSERVED
+# names each; the turns the probe reads are compared). A cast probe supplies the
 # creature it casts (an Elf, Llanowar Elves among them, or a legendary
 # creature such as Dionus, Elvish Archdruid); a land probe supplies no
 # separate creature card, but a land that is itself a creature (eternal-
@@ -177,11 +185,21 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # can be on the board.
 #
 # How a turn is read off the table: the mana the permanents on the
-# battlefield at the end of the turn make, lands that paid for the turn's
-# spells included (the modules' record; when in the turn mana is counted is
-# the spendable-mana change's, not this guard's), a land that entered tapped
-# making nothing on its turn, one-shot and landfall mana counted on the turn
-# it is made. Each table field reads as its _about defines it; a board term
+# battlefield make that turn, a land that entered tapped making nothing on
+# its turn, one-shot and landfall mana counted on the turn it is made. The
+# turn a cast probe casts its card is read as the modules read a turn
+# (spendable mana, 2026-12-21: the highest point of the turn): at two points,
+# the turn's lands before the cast (point 0) and the board once the card is
+# paid for (its cost, and its search's when used that turn, paid from those
+# lands in play order, one mana each; the card and what it brings in beside
+# them), the total and each colour at its own highest of the two; every
+# other turn is read with all its permanents untapped. On the cast turn two
+# readings come from the card's text, not the table: an Aura whose mana comes
+# from tapping the land it enchants (Utopia Sprawl) adds nothing unless a land
+# of that type is left untapped, and a noncreature card whose mana ability
+# costs mana (a Signet's "{1}, {T}: Add {B}{R}.") makes its printed mana from
+# that many lands left unspent, nothing when none is left. Each table field
+# reads as its _about defines it; a board term
 # that makes more mana replaces the card's own mana, one of equal size and one
 # mana joins its colours (the goldfish's reading, M4 and M5). The rules the
 # table leaves to the goldfish: a Pathway enters as the face that adds a
@@ -473,6 +491,26 @@ def turn_reading(reader: TableReader, board: list, keys: list) -> tuple:
     return (len(atoms),) + tuple(sum(1 for a in atoms if colour in a) for colour in keys)
 
 
+def spendable_reading(reader: TableReader, before: list, after: list, keys: list) -> tuple:
+    """A turn with a cast, read as the modules read it (spendable mana): the
+    board before the cast (point 0) and the board after it is paid for (its
+    payers tapped, the card and what it brings in), the total and each colour
+    at their own highest of the two points."""
+    return tuple(max(a, b) for a, b in zip(turn_reading(reader, before, keys), turn_reading(reader, after, keys)))
+
+
+def mana_paid(cost: str) -> int:
+    """The mana a printed cost takes from the pool: its generic number and
+    one for each coloured, hybrid or {C} symbol; {X} at 0 and a Phyrexian
+    symbol (paid with 2 life) take none."""
+    paid = 0
+    for symbol in re.findall(r"\{([^}]+)\}", cost):
+        if "/P" in symbol or symbol == "X":
+            continue
+        paid += int(symbol) if symbol.isdigit() else 1
+    return paid
+
+
 def deck_basics(deck: dict, metadata: dict) -> list:
     """The deck's basic lands, sorted."""
     return sorted({e["name"] for e in deck["decklist"] if "Basic" in metadata[e["name"]]["type_line"]})
@@ -541,16 +579,29 @@ class DeckGuard:
                 f"{MODULE_CHANNELS[self.deck_id]}")
         return stats
 
-    def got(self, stats: dict, totals: tuple, colours_at: int, flag_at=None) -> tuple:
+    def got(self, stats: dict, totals: tuple, colours_at, flag_at=None) -> tuple:
+        """``colours_at``: the turn whose colours are read, or a tuple of them."""
         out = tuple(stats["mana_by_turn"][t][0] for t in totals)
-        out += tuple(stats[f"{c.lower()}_by_turn"][colours_at][0] for c in self.keys)
+        for t in (colours_at if isinstance(colours_at, tuple) else (colours_at,)):
+            out += tuple(stats[f"{c.lower()}_by_turn"][t][0] for c in self.keys)
         if flag_at is not None and self.flag:
             out += (stats["tapped_land_turns"][flag_at],)
         return out
 
-    def want(self, boards: dict, totals: tuple, colours_at: int, flag=None) -> tuple:
-        out = tuple(turn_reading(self.reader, boards[t], [])[0] for t in totals)
-        out += turn_reading(self.reader, boards[colours_at], self.keys)[1:]
+    def want(self, boards: dict, totals: tuple, colours_at, flag=None, spent: dict = None) -> tuple:
+        """The table's reading of ``boards``; a turn in ``spent`` (turn ->
+        the board after the turn's cast is paid for) is read at its two
+        points: the board before the cast and that one, each figure at its
+        own highest (spendable_reading)."""
+        spent = spent or {}
+
+        def reading(t, keys):
+            if t in spent:
+                return spendable_reading(self.reader, spent[t][0], spent[t][1], keys)
+            return turn_reading(self.reader, boards[t], keys)
+        out = tuple(reading(t, [])[0] for t in totals)
+        for t in (colours_at if isinstance(colours_at, tuple) else (colours_at,)):
+            out += reading(t, self.keys)[1:]
         if flag is not None and self.flag:
             out += (int(flag),)
         return out
@@ -691,7 +742,8 @@ class DeckGuard:
                     out[(card, board["probe"])] = self.after(card, board["after"], filler,
                                                               board.get("colours") == "entry")
                 else:
-                    out[(card, board["probe"])] = self.cast(card, filler, board.get("padding"))
+                    out[(card, board["probe"])] = self.cast(card, filler, board.get("padding"),
+                                                            board.get("spare", 0))
         return out
 
     def after_one(self, land: str, first: str) -> tuple:
@@ -808,10 +860,12 @@ class DeckGuard:
             return self.want(boards, (4, 5, 6), 6)
         return self.got(stats, (4, 5, 6), 6), want
 
-    def cast(self, card: str, filler: str = GUARD_FILLER, padding: str = None):
+    def cast(self, card: str, filler: str = GUARD_FILLER, padding: str = None, spare: int = 0):
         """None when the deck's basics cannot pay the card's colours.
         ``padding``: the land that pays its generic mana (the deck's basics
-        otherwise); ``filler``: the hand's other cards."""
+        otherwise); ``filler``: the hand's other cards; ``spare``: lands left
+        unspent on the cast turn (the card is then drawn that turn, so the
+        module cannot cast it earlier)."""
         meta, spec = self.metadata[card], self.reader.spec(card)
         cost = (meta.get("mana_cost") or "").split(" // ")[0]
         pay = []
@@ -828,9 +882,14 @@ class DeckGuard:
         if " // " in meta["type_line"] and meta.get("layout") == "modal_dfc":
             value = sum(int(s) if s.isdigit() else (0 if s == "X" else 1)
                         for s in re.findall(r"\{([^}]+)\}", cost))
-        turn = max(value, 1)
+        turn = max(value, 1) + spare
         padding = [padding] if padding else (pay or self.basics)
         lands = (pay + padding * 20)[:turn + 1]
+        if turn == 1:
+            # The hand holds two lands on turn 1 and the module picks which to
+            # play: both the same, so the cast turn's colours do not depend
+            # on that choice.
+            lands[1] = lands[0]
         if spec.get("landfallIf"):
             lands[turn] = next((b for b in self.basics if spec["landfallIf"] in self.reader.types(b, [])),
                                lands[turn])
@@ -842,11 +901,69 @@ class DeckGuard:
                       if t <= self.sim.NUM_TURNS)
         if len(reads) < 2:
             return None
-        stats = self.run(fill(in_hand + [card], 7, filler), library(drawn, bottom=finds, filler=filler))
+        if spare:
+            assert turn not in drawn, f"guard: {card}'s spare-land probe draws a land on its cast turn"
+            drawn[turn] = card
+            stats = self.run(fill(in_hand, 7, filler), library(drawn, bottom=finds, filler=filler))
+        else:
+            stats = self.run(fill(in_hand + [card], 7, filler), library(drawn, bottom=finds, filler=filler))
 
         def want():
-            return self.want(self.cast_boards(card, lands, turn, reads[-1], finds, filler), reads, turn + 1)
-        return self.got(stats, reads, turn + 1), want
+            boards = self.cast_boards(card, lands, turn, reads[-1], finds, filler)
+            return self.want(boards, reads, (turn, turn + 1),
+                             spent={turn: self.cast_points(card, lands, turn, boards)})
+        return self.got(stats, reads, (turn, turn + 1)), want
+
+    def cast_points(self, card: str, lands: list, turn: int, boards: dict) -> tuple:
+        """The cast turn's two points, read off the table: point 0, the turn's
+        lands before the cast; and the turn's board once the card is paid for,
+        its cost (and, when it is used that turn, its search's) taken from the
+        lands played before it, tapped in play order, one mana each (the
+        deck's basics or the board's padding; a land an additional cost
+        sacrifices is tapped for mana first), the card and what it brings in
+        beside them. Read off the card's text on that turn only: an Aura whose
+        mana comes from the land it enchants being tapped (Utopia Sprawl:
+        "Enchant Forest"; its table gate) adds nothing unless a land of that
+        type is left untapped; a noncreature card whose mana ability costs
+        mana ("{1}, {T}: Add {B}{R}.", a Signet) makes its printed mana once,
+        from that many lands left untapped, and nothing when none is left."""
+        meta, spec = self.metadata[card], self.reader.spec(card)
+        before = [{"name": name, "tapped": False} for name in lands[:turn]]
+        paid = mana_paid((meta.get("mana_cost") or "").split(" // ")[0])
+        paid -= (spec.get("ramp") or {}).get("givesUp", 0)
+        search = spec.get("fetch")
+        if search and not spec.get("landSwap"):
+            creature = "Creature" in self.reader.face(card)
+            spare = turn - int(meta.get("cmc") or 0)
+            if not (search["tapsSelf"] and creature) and spare >= search["cost"]:
+                paid += search["cost"]
+        after = []
+        for p in boards[turn]:
+            p = dict(p)
+            if paid > 0 and p["name"] in lands[:turn] and p.get("turn") != turn and not p.get("tapped") \
+                    and self.reader.is_land(p["name"]):
+                atoms = self.reader.atoms(p, boards[turn])
+                assert len(atoms) == 1, f"guard: {p['name']} pays {card}'s cost with {len(atoms)} mana, not one"
+                paid -= 1
+                p["tapped"] = True
+            after.append(p)
+        mine = next((p for p in after if p["name"] == card), None)
+        unspent = [p for p in after if p["name"] in lands[:turn] and not p.get("tapped")
+                   and self.reader.is_land(p["name"])]
+        if mine is not None and "Aura" in self.reader.face(card):
+            for text in spec.get("board", []):
+                parts = text.split(":")
+                if parts[:2] == ["gate", "anyType"] and not any(
+                        set(parts[2].split("|")) & self.reader.types(p["name"], after) for p in unspent):
+                    mine["offline"] = True
+        ability = re.search(r"\{(\d+)\}, \{T\}: Add ((?:\{[WUBRGC]\})+)\.", meta.get("oracle_text") or "")
+        if mine is not None and ability and "Creature" not in self.reader.face(card) and mine.get("offline"):
+            cost = int(ability.group(1))
+            if len(unspent) >= cost:
+                for p in unspent[:cost]:
+                    p["tapped"] = True
+                mine["once"] = [frozenset(c) for c in re.findall(r"\{([WUBRGC])\}", ability.group(2))]
+        return before, after
 
     def cast_boards(self, card: str, lands: list, turn: int, last: int, finds: list,
                     filler: str = GUARD_FILLER) -> dict:
@@ -1073,14 +1190,8 @@ ACCEPTED_DIFFERENCES = {
     ("creeping-corruption", "Agadeem's Awakening // Agadeem, the Undercrypt"): {
         "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
     ("creeping-corruption", "The Seedcore"): {"reads": {"mana": ["C"]}, "why": "kept: counted as {C} only"},
-    ("eternal-agony", "Crypt Ghast"): {
-        "reads": {"board": ["extra:swampsTapped:B:0"], "from": "now"},
-        "why": "kept: credited the turn it is cast (left to the spendable-mana change)"},
     ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
-    ("eternal-agony", "Rakdos Signet"): {
-        "reads": {"mana": ["BR"], "from": "now"},
-        "why": "kept: credited the turn it is cast (left to the spendable-mana change)"},
     ("eternal-agony", "Urborg, Tomb of Yawgmoth"): {
         "reads": {"mana": ["B"], "eachLandIs": "Swamp"},
         "why": "every land is a Swamp for Crypt Ghast and Cabal Coffers, but no land gains {B}; found by the guard, "
@@ -1090,9 +1201,6 @@ ACCEPTED_DIFFERENCES = {
     ("exponential-growth", "Kami of Whispered Hopes"): {"reads": {}, "why": NOT_MODELLED},
     ("exponential-growth", "Simic Growth Chamber"): {
         "reads": {"mana": ["G", "U"], "entry": "tapped"}, "why": "kept: its return of a land is not played"},
-    ("exponential-growth", "Simic Signet"): {
-        "reads": {"mana": ["UG"], "from": "now"},
-        "why": "kept: credited the turn it is cast (left to the spendable-mana change)"},
     ("exponential-growth", "Turbulent Wilderness"): {
         "reads": {"mana": ["UG"], "entry": "tapped"}, "why": "kept: always enters tapped"},
     ("exponential-growth", "Vineglimmer Snarl"): {
@@ -1106,10 +1214,11 @@ ACCEPTED_DIFFERENCES = {
     ("hidden-legion", "Firdoch Core"): {"reads": {}, "why": NOT_MODELLED + " (cast as a changeling)"},
     ("hidden-legion", "Manaweft Sliver"): {"reads": {}, "why": NOT_MODELLED},
     ("hidden-legion", "Three Tree Mascot"): {
-        # Cast on turn 1 for {1} (The Ur-Dragon's eminence) from Forest; one
-        # mana of any colour from turn 2. Turn 2: Forest, Island, Mascot (3);
-        # turn 3: Mountain too (4): W 1, U 2, B 1, R 2, G 2.
-        "values": {"cast": (3, 4, 1, 2, 1, 2, 2)},
+        # Cast on turn 1 for {1} (The Ur-Dragon's eminence) from the first
+        # land; one mana of any colour from turn 2. Turn 2: Forest, Island,
+        # Mascot (3): W 1, U 2, B 1, R 1, G 2; turn 3: Mountain too (4): W 1,
+        # U 2, B 1, R 2, G 2.
+        "values": {"cast": (3, 4, 1, 2, 1, 1, 2, 1, 2, 1, 2, 2)},
         "why": "kept: a mana creature making one mana of any colour (the card only turns {1} into one)"},
     ("hoard-and-bleed", "Fell the Profane"): {
         "reads": {"neverPlayed": True},
@@ -1128,7 +1237,13 @@ ACCEPTED_DIFFERENCES = {
     ("perpetual-bloom", "Windswept Heath"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH},
     ("perpetual-bloom", "Utopia Sprawl"): {
         "reads": {"board": ["gate:anyType:Forest:W"], "from": "now"},
-        "why": "the chosen colour is {W} (the module's notes); the table credits either commander colour"},
+        # The module's stated floor: no {W} the turn it is cast. Turn 2: two
+        # Forests before it, one after it: 2, G 2, W 0. Turn 3: three
+        # Forests and the Sprawl's {W}: 4, W 1, G 3.
+        "values": {"cast with a second Forest untapped": (2, 4, 0, 0, 0, 0, 2, 1, 0, 0, 0, 3)},
+        "why": "the chosen colour is {W} (the module's notes), and, its stated floor, no {W} the turn it is cast "
+               "(the card: the enchanted Forest's extra mana when that Forest is tapped later that turn); the "
+               "table credits either commander colour"},
     ("scorched-orbit", "Bloodstained Mire"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
     ("scorched-orbit", "Marsh Flats"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
     ("scorched-orbit", "Prismatic Vista"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
@@ -1169,10 +1284,12 @@ ACCEPTED_DIFFERENCES = {
         "values": {"fourth": (4, 4, 4)},
         "why": "kept: the commander is its legendary creature"},
     ("titan-convergence", "Extraplanar Lens"): {
-        # Turn 3: the Lens, paid by three Wastes, exiles a Wastes; each other
-        # Wastes then makes {C}{C}: 4. Turn 4: three Wastes, 6.
-        "values": {"cast": (4, 6)},
-        "why": "decision 1: credited when it exiles a Wastes (the table credits neither the exile nor the mana)"},
+        # Turn 3: three Wastes pay the Lens, which exiles one: no Wastes is
+        # left to tap that turn, 3 (point 0). Turn 4: three Wastes, each
+        # {C}{C}: 6.
+        "values": {"cast": (3, 6)},
+        "why": "decision 1: credited when it exiles a Wastes, from the turn after it is cast (the table credits "
+               "neither the exile nor the mana)"},
     ("titan-convergence", "Ugin, Eye of the Storms"): {"reads": {}, "why": NOT_MODELLED + " (its 0: {C}{C}{C})"},
     ("titan-convergence", "Urza's Cave"): {
         "reads": {"mana": ["C"]}, "why": "its search is not modelled; found by the guard, not a plan row"},
@@ -1227,6 +1344,18 @@ EXTRA_BOARDS = {
     # G4: what a land could produce, its activation condition unmet.
     ("chain-ignition", "Reflecting Pool"): [
         {"probe": "after Riverpyre Verge, no Island or Mountain", "after": ["Riverpyre Verge"]}],
+    # A Signet's "{1}, {T}: Add" on its cast turn: nothing with no land left
+    # to pay the {1}, its two colours with one left (review round 1).
+    ("eternal-agony", "Rakdos Signet"): [
+        {"probe": "cast from two Mountains", "padding": "Mountain"},
+        {"probe": "cast from three Mountains, one spare", "padding": "Mountain", "spare": 1}],
+    ("exponential-growth", "Simic Signet"): [
+        {"probe": "cast from two Forests", "padding": "Forest"},
+        {"probe": "cast from three Forests, one spare", "padding": "Forest", "spare": 1}],
+    # Utopia Sprawl's colour on its cast turn needs a Forest left untapped to
+    # enchant and tap (review round 1).
+    ("perpetual-bloom", "Utopia Sprawl"): [
+        {"probe": "cast with a second Forest untapped", "padding": "Forest", "spare": 1}],
 }
 
 # The deck's cards the table gives mana to that no probe shows, with the
@@ -1239,6 +1368,11 @@ NOT_PROBED = {
         "{R} for each spell cast; no guard board casts a spell after it and the module does not model it"),
     ("zada-hedron-grinder", "Birgi, God of Storytelling // Harnfel, Horn of Bounty"): (
         "{R} for each spell cast; no guard board casts a spell after it and the module does not model it"),
+    ("titan-convergence", "Basalt Monolith"): (
+        "on its cast probe (Wastes only) its {C}{C}{C} on the turn it is cast repays its {3} exactly, and it does "
+        "not untap ({3}: untap) on later turns, so no point of a turn on that board holds more mana with it than "
+        "without; beside other mana sources it can (with Forsaken Monument out the module nets one more), which "
+        "no guard board shows"),
 }
 
 # Kept readings of the plan's kept table (tablefix-recheck.md B, 48 rows of
@@ -1250,7 +1384,28 @@ FILTER_NETTED = ("kept: one free mana of either colour, as the table nets a filt
 NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary creature' is always read unmet (the "
              "guard supplies no legendary creature beside a land, and the deck's commander is not out when the land "
              "enters on any probe), so the two agree on every probe")
+# Cast probes whose cast turn the guard does not observe (review round 2): the
+# module casts the card before the turn of its printed mana value, which is
+# the turn the probe reads as the cast turn, or never casts it on the probe's
+# game. The guard does not model these costs; the turns it reads are still
+# compared. Each was checked by running its probe (2026-12-21).
+EMINENCE = ("hidden-legion's module casts it a turn early for {1} less (The Ur-Dragon's eminence: \"other Dragon "
+            "spells you cast cost {1} less\", a changeling is a Dragon)")
+CAST_TURN_NOT_OBSERVED = {
+    ("hidden-legion", "Three Tree Mascot"): EMINENCE + ": on turn 1, not the probe's turn 2",
+    ("hidden-legion", "Firdoch Core"): EMINENCE + ": on turn 2, not the probe's turn 3",
+    ("hidden-legion", "Mutable Explorer"): EMINENCE + ": on turn 2, not the probe's turn 3",
+    ("hidden-legion", "Morophon, the Boundless"): (
+        "its probe's hand (Morophon and six basics) is mulliganed twice (the module mulligans six or more lands) "
+        "and the paid mulligan bottoms Morophon, so the module never casts it on that game"),
+}
+
 KEPT_NOT_PROBED = {
+    ("eternal-agony", "Crypt Ghast"): (
+        "floor: its extra {B} from the turn after it is cast (the card: each Swamp tapped for mana once it is out, "
+        "later that turn too); its cast probe pays its exact cost and leaves no Swamp unspent, so no guard board "
+        "can show the floor (the table's 'from: next' reads the same); the deck's own test pins it on a game with "
+        "a Swamp spare"),
     ("gathering-shadow", "Barad-dûr"): NO_LEGEND,
     ("hoard-and-bleed", "Mines of Moria"): NO_LEGEND,
     ("gathering-shadow", "Cascade Bluffs"): FILTER_NETTED,
@@ -1276,13 +1431,38 @@ EXTRA_BOARD_READINGS = {
     ("perpetual-bloom", "Gathering Place", "drop, colours the turn it enters"): (1, 1, 0, 0, 0, 0, 0, 0),
     # {2} from two Swamps, {B}{B}{B} for three Swamps, the third Swamp's {B}.
     ("eternal-agony", "Cabal Coffers", "after three Swamps"): (4, 4, 4, 0),
-    # Cast on turn 1 from an Island; a U/B/R filler exiled: one mana of U, B or R.
-    ("gathering-shadow", "Chrome Mox", "cast, a coloured card to imprint"): (2, 3, 2, 1, 2),
-    # Five, then six Buried Ruins tapped for {C}, each adding an additional {C}.
-    ("the-white-forge", "Forsaken Monument", "cast, paid by Buried Ruin"): (10, 12, 0),
+    # Cast on turn 1 from an Island (the probe's second land is an Island
+    # too); a U/B/R filler exiled: one mana of U, B or R. Turn 1: 2, U 2, B 1,
+    # R 1. Turn 2: two Islands and the Mox: 3, U 3, B 1, R 1.
+    ("gathering-shadow", "Chrome Mox", "cast, a coloured card to imprint"): (2, 3, 2, 1, 1, 3, 1, 1),
+    # Turn 5: five Buried Ruins ({T}: Add {C}) pay the Monument's {5}: 5
+    # before it, nothing untapped after it. Turn 6: six Ruins, each tapped
+    # for {C} adding an additional {C}: 12. W 0 on both turns.
+    ("the-white-forge", "Forsaken Monument", "cast, paid by Buried Ruin"): (5, 12, 0, 0),
     # Riverpyre Verge could produce {U} (an ability's activation condition is
     # not read: CR 106.7), so the Pool makes {U} or {R}: U 1, R 2 on turn 3.
     ("chain-ignition", "Reflecting Pool", "after Riverpyre Verge, no Island or Mountain"): (2, 2, 1, 2, 0),
+    # Rakdos Signet ({2}; "{1}, {T}: Add {B}{R}."): turn 2, two Mountains pay
+    # it and none is left for its {1}: 2, B 0, R 2. Turn 3: three Mountains
+    # and the Signet's one netted mana of B or R (the table's stand-in): 4,
+    # B 1, R 4.
+    ("eternal-agony", "Rakdos Signet", "cast from two Mountains"): (2, 4, 0, 2, 1, 4),
+    # Turn 3: two of three Mountains pay it; the third pays its {1} for
+    # {B}{R}: 2 then, 3 before the cast: 3, B 1, R 3. Turn 4: four Mountains
+    # and the stand-in: 5, B 1, R 5.
+    ("eternal-agony", "Rakdos Signet", "cast from three Mountains, one spare"): (3, 5, 1, 3, 1, 5),
+    # Simic Signet ({2}; "{1}, {T}: Add {G}{U}."), the same from Forests: U
+    # then G.
+    ("exponential-growth", "Simic Signet", "cast from two Forests"): (2, 4, 0, 2, 1, 4),
+    ("exponential-growth", "Simic Signet", "cast from three Forests, one spare"): (3, 5, 1, 3, 1, 5),
+    # Utopia Sprawl ({G}; "Enchant Forest ... Whenever enchanted Forest is
+    # tapped for mana, its controller adds an additional one mana of the
+    # chosen color."), the table's gate crediting a commander colour (G or
+    # W): turn 2, one Forest pays it and the other, enchanted, is tapped for
+    # {G} and one more: 2, W 1, G 2. Turn 3: three Forests and the Sprawl: 4,
+    # W 1, G 4.
+    ("perpetual-bloom", "Utopia Sprawl", "cast with a second Forest untapped"): (
+        2, 4, 1, 0, 0, 0, 2, 1, 0, 0, 0, 4),
 }
 
 
@@ -1338,6 +1518,44 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
             "probe shows it: probe it or list it in NOT_PROBED",
             "chain-ignition: Mox Amber: the table gives it mana and no probe shows it: probe it or list it in "
             "NOT_PROBED"])
+
+    def test_the_table_reads_a_cast_turn_at_its_highest_point(self):
+        # The cast turn's total and each colour: the higher of the lands
+        # before the cast and the board once the card is paid for; the next
+        # turn, every permanent untapped. Each reading: the totals of both
+        # turns, then the colours of the cast turn, then of the next turn.
+        # Sol Ring ({1}; {T}: Add {C}{C}), zada-hedron-grinder, from
+        # Mountains: turn 1, the Mountain pays {1}, then {C}{C}: 2, {R} 1
+        # (before the cast). Turn 2: two Mountains and {C}{C}: 4, {R} 2.
+        # Mana Vault ({1}; doesn't untap; {T}: Add {C}{C}{C}), titan-
+        # convergence, from Wastes: turn 1, {C}{C}{C} after the Wastes pays
+        # {1}: 3. Turn 2: two Wastes, the Vault still tapped: 2.
+        # Thran Dynamo ({4}; {T}: Add {C}{C}{C}): turn 4, four Wastes before
+        # it (3 after it): 4. Turn 5: five Wastes and {C}{C}{C}: 8.
+        # Rakdos Signet ({2}; {1}, {T}: Add {B}{R}), eternal-agony, paid by
+        # its basics in name order (Mountain, Swamp): turn 2, two lands
+        # before it, nothing after it (no land left for its {1}): 2, {B} 1,
+        # {R} 1. Turn 3: Mountain, Swamp, Mountain and the Signet's one mana
+        # of {B} or {R} (the table nets its {1}): 4, {B} 2, {R} 3.
+        # Arcane Signet ({2}; {T}: Add one mana of any color in your
+        # commander's color identity), gathering-shadow (U, B, R), paid by
+        # its basics in name order: turn 2, Island and Mountain before it
+        # ({B} 0), the Signet after them ({B} 1): 2, {U} 1, {B} 1, {R} 1.
+        # Turn 3: Island, Mountain, Swamp and the Signet: 4, {U} 2, {B} 2,
+        # {R} 2. The cast turn's {B} 1 is neither point 0's nor the next
+        # turn's.
+        cases = {("zada-hedron-grinder", "Sol Ring"): (2, 4, 1, 2),
+                 ("titan-convergence", "Mana Vault"): (3, 2),
+                 ("titan-convergence", "Thran Dynamo"): (4, 8),
+                 ("eternal-agony", "Rakdos Signet"): (2, 4, 1, 1, 2, 3),
+                 ("gathering-shadow", "Arcane Signet"): (2, 4, 1, 1, 1, 2, 2, 2)}
+        got = {key: self.guard(key[0]).probes()[(key[1], "cast")][1]() for key in cases}
+        self.assertEqual(got, cases)
+
+    def test_cast_turn_not_observed_names_cast_probes(self):
+        for deck_id, card in CAST_TURN_NOT_OBSERVED:
+            with self.subTest(deck=deck_id, card=card):
+                self.assertIn((card, "cast"), self.guard(deck_id).probes())
 
     def test_the_guard_names_a_stale_accepted_difference(self):
         # An accepted difference for a card the module reads as the table

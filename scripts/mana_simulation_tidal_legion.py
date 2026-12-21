@@ -27,8 +27,13 @@ with none stops the run (an error naming the card).
 
 The turn's rocks, Namor and the engine payoffs are paid from one pool, each
 once, a rock's mana added to it as it resolves, and a payoff that was cast
-leaves the hand (legal casts, 2026-12-21). The turn's mana record is still
-the board's mana at the end of the turn.
+leaves the hand (legal casts, 2026-12-21).
+
+The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
+at its points, after the land drop and after each rock, Namor and payoff paid
+for, each the pool left plus what entered this turn makes; total and {U} take
+their own highest point, and Namor or a spell in the hand of that moment
+counts as castable when one point pays.
 """
 
 import argparse
@@ -320,7 +325,9 @@ class GameState:
         self.life = 40
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points: (the pool spendable then, the hand then).
+        self.mana_per_turn: list[list[tuple[ManaPool, tuple[str, ...]]]] = []
+        self.points: list[tuple[ManaPool, tuple[str, ...]]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -369,6 +376,12 @@ class GameState:
                 pool.C += rdef.get("C", 0)
         return pool
 
+    def _point(self, pool: ManaPool):
+        """Record a point of the turn: the pool spendable now and the hand."""
+        snapshot = ManaPool()
+        snapshot.U, snapshot.C = pool.U, pool.C
+        self.points.append((snapshot, tuple(self.hand)))
+
     def play_turn(self):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -377,6 +390,7 @@ class GameState:
 
         # Untap all
         self.tapped_lands.clear()
+        self.points = []
 
         # Play best land from hand
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -395,8 +409,9 @@ class GameState:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
         # One pool for the turn's plays (ramp, the commander, the payoffs):
-        # each is paid once.
+        # each is paid once. Point 0, then a point after each card paid for.
         pool = self.compute_mana_pool()
+        self._point(pool)
         pool = self._try_cast_ramp(pool)
 
         # Cast commander if available (Namor {1}{U}{U} = 3 mana, 2 U pips)
@@ -404,6 +419,7 @@ class GameState:
         if not self.commander_in_play and pool.can_cast(namor):
             self.commander_in_play = True
             pool = pool.after_spending(namor)
+            self._point(pool)
 
         # Track payoffs on battlefield (assume played when castable on hand);
         # a payoff that was cast leaves the hand.
@@ -416,9 +432,10 @@ class GameState:
                         self.hand.remove(card)
                         self.battlefield_payoffs.add(card)
                         pool = pool.after_spending(pips)
+                        self._point(pool)
 
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
+        # The turn's record: its points
+        self.mana_per_turn.append(self.points)
 
     def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
         """Cast mana rocks from hand in priority order (cheap first); return
@@ -437,6 +454,7 @@ class GameState:
                 # The rock's own mana joins what is left; what was spent stays spent.
                 pool.U += rdef.get("U", 0)
                 pool.C += rdef.get("C", 0)
+                self._point(pool)
         return pool
 
 
@@ -467,11 +485,11 @@ def commander_mulligan(decklist: list[str], metadata: dict,
     return state
 
 
-def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
-    """Return castable non-ramp spells from hand."""
+def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
+    """Return castable non-ramp spells from ``hand``."""
     ramp_cards = set(ROCK_DEFS)
     castable = []
-    for card in state.hand:
+    for card in hand:
         # The MDFC counts as a castable spell while in hand (front face is a
         # live {1}{U}{U} instant) even though it also sits in land_set.
         if card in ramp_cards or (card in state.land_set
@@ -541,9 +559,11 @@ def run_simulation(decklist: list[str], metadata: dict,
             state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            total_mana = pool.total
-            u_avail = pool.U
+            # The turn's points: total and {U} each at their highest point;
+            # a cost is checked at one point.
+            points = state.mana_per_turn[-1]
+            total_mana = max(pool.total for pool, _ in points)
+            u_avail = max(pool.U for pool, _ in points)
 
             mana_by_turn[t].append(total_mana)
             u_by_turn[t].append(u_avail)
@@ -553,11 +573,11 @@ def run_simulation(decklist: list[str], metadata: dict,
 
             # Commander: Namor the Sub-Mariner {1}{U}{U} = CMC 3
             cmd_pips = {"generic": 1, "U": 2}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(pool.can_cast(cmd_pips) for pool, _ in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            castable = any(can_cast_from_hand(state, pool, hand) for pool, hand in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

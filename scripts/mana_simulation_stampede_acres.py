@@ -40,8 +40,11 @@ Manabase model (37 lands):
 
 The turn's mana cards are cast from one pool in a fixed order (rocks, Nature's
 Lore, dorks), each paid once, with a rock's or a found untapped land's mana
-added to that pool as it resolves (legal casts, 2026-12-21). The turn's mana
-record is still the board's mana at the end of the turn.
+added to that pool as it resolves (legal casts, 2026-12-21). The turn's record
+is read at its points (spendable mana, 2026-12-21): after the land drop, and
+after each mana card paid for, the pool left plus what the new card makes this
+turn. Total and each colour: their highest point; Baylen and "a spell
+castable": payable at one point, from that point's pool and hand.
 """
 
 import argparse
@@ -357,7 +360,10 @@ class GameState:
         self.battlefield_dorks: list[dict] = []
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Per turn, its points: (the pool spendable then, a spell in the hand
+        # castable from it then).
+        self.mana_per_turn: list[list[tuple[ManaPool, bool]]] = []
+        self.points: list[tuple[ManaPool, bool]] = []
         self.mulligan_attempt = 0
         # Index of this turn's land drop in battlefield_lands (None: no land played).
         self.land_drop_idx: int | None = None
@@ -414,6 +420,12 @@ class GameState:
 
         return ManaPool(pool_sources)
 
+    def _point(self, pool: ManaPool) -> ManaPool:
+        """Record a point of the turn: the pool spendable now, and whether a
+        spell in the hand now is castable from it."""
+        self.points.append((pool, bool(can_cast_from_hand(self, pool))))
+        return pool
+
     def play_turn(self, turn_number: int):
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -426,13 +438,15 @@ class GameState:
         self._play_best_land()
 
         # One pool for the turn's mana cards (rocks, then ramp, then dorks):
-        # each is paid once.
-        pool = self.compute_mana_pool(turn_number)
+        # each is paid once. A point after the land drop and after each card
+        # paid for.
+        self.points = []
+        pool = self._point(self.compute_mana_pool(turn_number))
         pool = self._try_cast_rocks(pool)
         pool = self._try_cast_ramp(pool)
         self._try_cast_dorks(pool, turn_number)
 
-        self.mana_per_turn.append(self.compute_mana_pool(turn_number))
+        self.mana_per_turn.append(self.points)
 
     def _play_best_land(self):
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -460,7 +474,7 @@ class GameState:
                 self.battlefield_rocks.append(name)
                 # The rock's own mana joins what is left; what was spent stays spent.
                 rdef = ROCK_DEFS[name]
-                pool = ManaPool(pool.sources + [rdef["colors"]] * rdef["count"])
+                pool = self._point(ManaPool(pool.sources + [rdef["colors"]] * rdef["count"]))
         return pool
 
     def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
@@ -482,7 +496,7 @@ class GameState:
                 self.library.remove(target)
                 self.battlefield_lands.append(target)
                 # Nature's Lore — enters untapped; its mana joins the pool.
-                pool = ManaPool(pool.sources + compute_land_sources(target))
+                pool = self._point(ManaPool(pool.sources + compute_land_sources(target)))
             return pool  # only one ramp spell per turn
         return pool
 
@@ -500,6 +514,7 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
+                self._point(pool)
 
     def _find_best_typed(self, typed_set: set[str]) -> str | None:
         have_colors = self.colors_present()
@@ -610,33 +625,36 @@ def run_simulation(decklist: list[str], metadata: dict,
         for t in range(1, NUM_TURNS + 1):
             state.play_turn(t)
 
-            pool = state.mana_per_turn[-1]
+            # The turn's points: the total and each colour at their own
+            # highest point; the commander and a castable spell at one point.
+            points = state.mana_per_turn[-1]
+            pools = [pool for pool, _ in points]
+            colour = {c: max(pool.count_color(c) for pool in pools) for c in "WUBRG"}
 
-            mana_by_turn[t].append(pool.total)
-            w_by_turn[t].append(pool.count_color("W"))
-            u_by_turn[t].append(pool.count_color("U"))
-            b_by_turn[t].append(pool.count_color("B"))
-            r_by_turn[t].append(pool.count_color("R"))
-            g_by_turn[t].append(pool.count_color("G"))
+            mana_by_turn[t].append(max(pool.total for pool in pools))
+            w_by_turn[t].append(colour["W"])
+            u_by_turn[t].append(colour["U"])
+            b_by_turn[t].append(colour["B"])
+            r_by_turn[t].append(colour["R"])
+            g_by_turn[t].append(colour["G"])
 
-            if pool.count_color("W") == 0:
+            if colour["W"] == 0:
                 zero_w_by_turn[t] += 1
-            if pool.count_color("U") == 0:
+            if colour["U"] == 0:
                 zero_u_by_turn[t] += 1
-            if pool.count_color("B") == 0:
+            if colour["B"] == 0:
                 zero_b_by_turn[t] += 1
-            if pool.count_color("R") == 0:
+            if colour["R"] == 0:
                 zero_r_by_turn[t] += 1
-            if pool.count_color("G") == 0:
+            if colour["G"] == 0:
                 zero_g_by_turn[t] += 1
 
             # Commander cast tracking: first turn Baylen, the Haymaker is castable.
-            if cmd_cast_turn is None and pool.can_cast(BAYLEN_PIPS):
+            if cmd_cast_turn is None and any(pool.can_cast(BAYLEN_PIPS) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
-            if castable:
+            if any(castable for _, castable in points):
                 castable_spell_by_turn[t] += 1
             elif t <= 4:
                 cast_every_turn = False

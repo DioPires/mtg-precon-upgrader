@@ -39,9 +39,17 @@ The "tapped land drop" figure (etbTapped, turns 1 and 2) counts the land the
 turn's land drop put onto the battlefield, a fetched land included, when it
 entered tapped; a land a creature's search finds and a summoning-sick Dryad
 Arbor do not count.
+
+Mana is read at the points of each turn (spendable-mana reading, owner-
+approved 2026-11-30): after the land drop, and after each rock, mana creature
+and land-search creature is paid for (what is left, plus a new rock's mana; a
+mana creature and a basic found tapped add nothing that turn). The turn's
+total and each colour are the highest over those points; Meren and "a spell
+castable" count when payable at one of them.
 """
 
 import argparse
+import copy
 import itertools
 import json
 import multiprocessing
@@ -503,7 +511,8 @@ class GameState:
         self.burst_rocks_active: dict[str, bool] = {}
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points (module docstring): the pool spendable at each.
+        self.points_per_turn: list[list[ManaPool]] = []
         self.mulligan_attempt = 0
         self.pathway_face: str | None = None   # "B" or "G" once Darkbore Pathway is played
         self.sick_lands: set[int] = set()   # land creatures that entered this turn
@@ -680,6 +689,10 @@ class GameState:
 
         return pool
 
+    def _record_point(self, pool: ManaPool):
+        """A point of the turn (module docstring): the pool spendable now."""
+        self.points_per_turn[-1].append(copy.copy(pool))
+
     def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
@@ -710,12 +723,11 @@ class GameState:
             else:
                 self._put_land(land_name)
 
-        # Calculate mana, try to cast rocks/dorks/creature ramp
+        # Point 0, then try to cast rocks/dorks/creature ramp
+        self.points_per_turn.append([])
         pool = self.compute_mana_pool()
+        self._record_point(pool)
         self._try_cast_ramp(pool)
-
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
 
     def _try_cast_ramp(self, pool: ManaPool):
         """Try to cast mana rocks, dorks, and creature ramp from hand, priority order."""
@@ -750,6 +762,7 @@ class GameState:
                         else:
                             pool.B += rdef.get("B", 0)
                             pool.G += rdef.get("G", 0)
+                    self._record_point(pool)
 
             elif ramp_type == "dork":
                 # Dorks cost {G} (CMC 1).
@@ -759,6 +772,7 @@ class GameState:
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
                     # Dorks have summoning sickness — mana available next turn
+                    self._record_point(pool)
 
             elif ramp_type == "creature_ramp":
                 cramp = CREATURE_RAMP[name]
@@ -768,6 +782,7 @@ class GameState:
                     self.hand.remove(name)
                     for _ in range(cramp.get("count", 1)):
                         self._fetch_basic_land(cramp["tapped"])
+                    self._record_point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -947,10 +962,12 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         for t in range(1, NUM_TURNS + 1):
             state.play_turn()
 
-            pool = state.mana_per_turn[-1]
-            total = pool.total
-            b_avail = pool.B + pool.flexible
-            g_avail = pool.G + pool.flexible
+            # The turn's points (module docstring): the total and each colour
+            # at their highest point.
+            points = state.points_per_turn[-1]
+            total = max(p.total for p in points)
+            b_avail = max(p.B + p.flexible for p in points)
+            g_avail = max(p.G + p.flexible for p in points)
 
             mana_by_turn[t].append(total)
             b_by_turn[t].append(b_avail)
@@ -963,11 +980,13 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
             # Commander castable: Meren {2}{B}{G} = 4 total, 1B, 1G
             cmd_pips = {"generic": 2, "B": 1, "G": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(p.can_cast(cmd_pips) for p in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            # Payable at one point. The hand is the turn's last: only mana
+            # cards leave it during the turn, and can_cast_from_hand skips them.
+            castable = any(can_cast_from_hand(state, p) for p in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

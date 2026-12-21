@@ -136,5 +136,68 @@ class LandTests(unittest.TestCase):
                 self.assertEqual((colours(stats, 1), turns(stats, 2)), (turn_one, [2]))
 
 
+LORD = "Sauron, Lord of the Rings"   # {5}{U}{B}{R}: a filler no turn here can cast, never a castable spell
+
+
+def drawn_game(seven, draws=()):
+    """pinned_game with ``seven`` padded with the filler LORD as the opening
+    hand and ``draws`` drawn on turns 1, 2, ... in that order, LORD after."""
+    return pinned_game(list(seven) + [LORD] * (7 - len(seven)),
+                       [LORD] * (14 - len(draws)) + list(reversed(draws)))
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points: after the land drop (a fetch
+    land's find included), and after each rock the module pays for, from
+    what is left of the turn's pool plus the rock's mana. Card texts:
+    Sauron, the Dark Lord {3}{U}{B}{R}; Arcane Signet {2}, one mana of the
+    commander's colours; Sol Ring {1}, "{T}: Add {C}{C}."; Talisman of
+    Dominance {2}, "{T}: Add {U} or {B}."; Orcish Bowmasters {1}{B};
+    Palantír of Orthanc {3} (an artifact with no mana ability, never cast by
+    the module); Swamp {B}, Mountain {R}, Island {U} (the deck holds two
+    Swamps, two Mountains, one Island). Equal land-drop ranks go by name,
+    last name first: Swamp, Mountain, then Island. Generic mana is paid with
+    the narrowest sources, in the order the lands were played. This module
+    casts no mana card but rocks, which the castable-spell check skips."""
+
+    FIVE_LANDS = ["Swamp", "Swamp", "Mountain", "Mountain", "Island"]
+
+    def test_lands_that_pay_for_a_signet_do_not_also_cast_sauron(self):
+        # Turn 5: five lands, one short of Sauron; Arcane Signet drawn, paid
+        # with the two Swamps: two Mountains, the Island and the Signet's one, 4.
+        # Not castable on turn 5; the total is 5 (not 6). Turn 6 (no land
+        # left): five lands and the Signet, 6 with {U}{B}{R}: castable.
+        stats = drawn_game(self.FIVE_LANDS, draws=[LORD] * 4 + ["Arcane Signet"])
+        self.assertEqual((turns(stats, 5, 6), stats["commander_castable_turn"]), ([5, 6], [6]))
+
+    def test_sol_ring_cast_off_one_land_casts_sauron_that_turn(self):
+        # Turn 5: five lands; Sol Ring drawn, paid with the first Swamp:
+        # Swamp, two Mountains, the Island and {C}{C}, 6 with {U}{B}{R}: Sauron
+        # is castable on turn 5. The total is 6 (not 7).
+        stats = drawn_game(self.FIVE_LANDS, draws=[LORD] * 4 + ["Sol Ring"])
+        self.assertEqual((turns(stats, 5), stats["commander_castable_turn"]), ([6], [5]))
+
+    def test_each_colour_is_taken_at_its_own_highest_point(self):
+        # Turn 2: Swamp, Mountain, then Talisman of Dominance paid with both:
+        # {B}{R} before it, {U} or {B} after it. The record: 2 mana, {U} 1
+        # (after), {B} 1, {R} 1 (before).
+        stats = drawn_game(["Swamp", "Mountain", "Talisman of Dominance"])
+        self.assertEqual((turns(stats, 2), colours(stats, 2)), ([2], (1, 1, 1)))
+
+    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
+        # Turn 1: Swamp, Sol Ring, Orcish Bowmasters ({1}{B}). After the land
+        # drop: {B}, one short; after Sol Ring, paid with the Swamp:
+        # {C}{C}, no {B}. No point casts the Bowmasters.
+        stats = drawn_game(["Swamp", "Sol Ring", "Orcish Bowmasters"])
+        self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
+
+    def test_a_spell_payable_only_after_sol_ring_counts(self):
+        # Swamp and Mountain on turns 1 and 2; Sol Ring drawn on turn 2.
+        # Turn 2: {B}{R} (2) cannot pay Palantír of Orthanc ({3}); the Swamp
+        # pays Sol Ring: {R}{C}{C} (3) can. Turn 1: {B}, no.
+        stats = drawn_game(["Swamp", "Mountain", "Palantír of Orthanc"], draws=[LORD, "Sol Ring"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+
+
 if __name__ == "__main__":
     unittest.main()

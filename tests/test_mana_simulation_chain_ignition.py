@@ -21,7 +21,16 @@ stated reading, kept: flexible while another coloured source is untapped,
 colourless otherwise). Polluted Delta: "Search your library for an Island or
 Swamp card, put it onto the battlefield". Vivi Ornitier costs {1}{U}{R};
 Hullbreaker Horror ({5}{U}{U}) is the filler of the whole-run games, never a
-land and never cast there.
+land and never cast there. Mountain adds {R}. Chaos Warp costs {2}{R} and
+Isochron Scepter {2}: spells the module never casts, read by its "a spell
+castable" figure.
+
+The spendable-mana reading (owner-approved plan, decisions 2 and 3,
+2026-11-30): the pool is looked at after the land drop and after each card
+paid for; the turn's total and each colour are the highest over those
+points, and Vivi and "a spell castable" count when payable at one of them.
+The module pays a generic cost with {C} first, then {U}, then {R}, then mana
+of either colour.
 """
 
 import copy
@@ -56,21 +65,24 @@ def state(hand, lands=(), library=(FILLER,) * 5):
 class RockCastTests(unittest.TestCase):
     def test_every_rock_the_deck_runs_is_cast(self):
         # Three Islands, no land drop. Each rock of the rock table that the
-        # deck lists, alone in the hand, is cast. The module records the
-        # turn's mana as everything the board makes, the Islands that paid for
-        # the rock included (its convention, not the card text): the three
-        # Islands ({U} each) plus the rock's mana, as ({U}, {C}, either
-        # colour) counts.
+        # deck lists, alone in the hand, is cast. The turn's points, as
+        # ({U}, {C}, either colour) counts: the three Islands, then what is
+        # left of them after the rock's cost plus the rock's mana. It reads
+        # the module's point list, not a run result: the point after the
+        # rock is the state no run result shows (a turn's figures are its
+        # highest points), and it is what each rock's cost and mana come
+        # down to.
         deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
-        expected = {"Arcane Signet": (3, 0, 1), "Lotus Petal": (3, 0, 1), "Sol Ring": (3, 2, 0),
-                    "Talisman of Creativity": (3, 0, 1), "Thought Vessel": (3, 1, 0)}
+        expected = {"Arcane Signet": [(3, 0, 0), (1, 0, 1)], "Lotus Petal": [(3, 0, 0), (3, 0, 1)],
+                    "Sol Ring": [(3, 0, 0), (2, 2, 0)], "Talisman of Creativity": [(3, 0, 0), (1, 0, 1)],
+                    "Thought Vessel": [(3, 0, 0), (1, 1, 0)]}
         self.assertEqual(deck_rocks, sorted(expected))
         for rock in deck_rocks:
             with self.subTest(rock=rock):
                 st = state([rock], lands=["Island"] * 3)
-                st.play_turn(3)
-                pool = st.mana_per_turn[-1]
-                self.assertEqual((st.battlefield_rocks, rock in st.hand, (pool.U, pool.C, pool.flexible)),
+                st.play_turn()
+                points = [(p.U, p.C, p.flexible) for p in st.points_per_turn[-1]]
+                self.assertEqual((st.battlefield_rocks, rock in st.hand, points),
                                  ([rock], False, expected[rock]))
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
@@ -90,7 +102,7 @@ class RockCastTests(unittest.TestCase):
         for rock, islands, cast in cases:
             with self.subTest(rock=rock, islands=islands):
                 st = state([rock], lands=["Island"] * islands)
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual(rock in st.battlefield_rocks, cast)
 
     def test_mana_spent_on_a_rock_does_not_pay_for_the_next(self):
@@ -106,7 +118,7 @@ class RockCastTests(unittest.TestCase):
         for islands, hand, want in cases:
             with self.subTest(islands=islands, hand=hand):
                 st = state(hand, lands=["Island"] * islands)
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual(st.battlefield_rocks, want)
 
     def test_a_card_outside_the_rock_table_is_not_cast_as_a_rock(self):
@@ -116,7 +128,7 @@ class RockCastTests(unittest.TestCase):
         for card in ("Mox Amber", "Fellwar Stone"):
             with self.subTest(card=card):
                 st = state([card], lands=["Island"] * 3)
-                st.play_turn(3)
+                st.play_turn()
                 self.assertEqual((st.battlefield_rocks, card in st.hand), ([], True))
 
 
@@ -161,13 +173,14 @@ class ReflectingPoolTests(unittest.TestCase):
     def test_a_rock_is_not_a_land_the_pool_copies(self):
         # The kept seven: Reflecting Pool, Lotus Petal, Sol Ring, Arcane
         # Signet and three fillers; no land is drawn. Turn 1: the Pool, which
-        # makes nothing with no other land; Lotus Petal ({0}) pays Sol Ring
-        # ({1}), whose {C}{C} pay Arcane Signet ({2}). The turn's record (the
-        # module's end-of-turn board): Sol Ring {C}{C}, Signet one, Petal one
-        # (its own turn): 4. Turn 2: Sol Ring and Signet, 3, one of them blue.
+        # makes nothing with no other land (0); Lotus Petal ({0}) adds one
+        # mana of either colour (1, blue possible); it pays Sol Ring ({1}),
+        # which adds {C}{C} (2, no blue); they pay Arcane Signet ({2}), which
+        # adds one of either colour (1). Highest: 2 mana, 1 blue. Turn 2:
+        # Sol Ring and Signet, 3, one of them blue.
         stats = pinned_game([POOL, "Lotus Petal", "Sol Ring", "Arcane Signet"] + [RUN_FILLER] * 3)
         self.assertEqual((by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "u_by_turn", (1, 2))),
-                         ([[4], [3]], [[2], [1]]))
+                         ([[2], [3]], [[1], [1]]))
 
     def test_the_pool_reads_the_types_a_land_could_produce_not_what_it_is_counted_as(self):
         # Cavern of Souls: "{T}: Add {C}." and "{T}: Add one mana of any
@@ -200,6 +213,75 @@ class CascadeBluffsTests(unittest.TestCase):
             with self.subTest(other=other):
                 stats = pinned_game(["Cascade Bluffs", other] + [RUN_FILLER] * 5)
                 self.assertEqual((stats["mana_by_turn"][2], stats["u_by_turn"][2], stats["r_by_turn"][2]), want)
+
+
+def turn_two_draws(card):
+    """A library whose turn-2 draw is ``card``, every other draw a filler."""
+    return [RUN_FILLER] * 10 + [card, RUN_FILLER]
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points (module docstring).
+
+    A rock that nets mana the turn it is cast can cast Vivi that turn: Lotus
+    Petal, beside an Island and a Mountain, does (its test). Sol Ring paid
+    with one of an Island and a Mountain leaves Vivi a colour short (its
+    test)."""
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_vivi_that_turn(self):
+        # The kept seven: Island, Mountain, Arcane Signet and four fillers.
+        # Turn 1: Mountain; the Signet's {2} is not payable. Turn 2: Island
+        # ({U}{R}, 2) pays the Signet, which adds one (1): Vivi's {1}{U}{R}
+        # is payable at neither point. Turn 3 (no land): the lands and the
+        # Signet, 3, Vivi payable: the Signet counts from the following turn.
+        stats = pinned_game(["Island", "Mountain", "Arcane Signet"] + [RUN_FILLER] * 4)
+        self.assertEqual((by_turn(stats, "mana_by_turn", (2, 3)), stats["commander_castable_turn"]),
+                         ([[2], [3]], [3]))
+
+    def test_sol_ring_off_one_land_raises_the_total_and_leaves_vivi_a_colour_short(self):
+        # The kept seven: Island, Mountain and five fillers; turn 2 draws Sol
+        # Ring. Turn 2: Island and Mountain ({U}{R}, 2); the Island pays Sol
+        # Ring, which adds {C}{C}: {R}{C}{C} (3), no blue, so Vivi is not
+        # payable. Turn 3 (no land): {U}{R}{C}{C}, 4, Vivi payable.
+        stats = pinned_game(["Island", "Mountain"] + [RUN_FILLER] * 5, turn_two_draws("Sol Ring"))
+        self.assertEqual(
+            ((by_turn(stats, "mana_by_turn", (2, 3)), stats["u_by_turn"][2], stats["r_by_turn"][2]),
+             stats["commander_castable_turn"]),
+            (([[3], [4]], [1], [1]), [3]))
+
+    def test_lotus_petal_counts_on_the_turn_it_is_used(self):
+        # The kept seven: Island, Mountain and five fillers; turn 2 draws
+        # Lotus Petal ({0}). Turn 2: {U}{R} (2), then the Petal's one mana of
+        # either colour (3): Vivi is payable. Turn 3: the Petal is gone, 2.
+        stats = pinned_game(["Island", "Mountain"] + [RUN_FILLER] * 5, turn_two_draws("Lotus Petal"))
+        self.assertEqual((by_turn(stats, "mana_by_turn", (2, 3)), stats["commander_castable_turn"]),
+                         ([[3], [2]], [2]))
+
+    def test_each_colour_is_read_at_its_own_highest_point(self):
+        # The kept seven: Island, Island, Talisman of Creativity and four
+        # fillers. Turn 1: Island (1 mana, 1 blue, no red). Turn 2: two
+        # Islands ({U}{U}: 2 blue, no red) pay the Talisman, which adds {U}
+        # or {R} (1, 1 blue, 1 red): 2 mana, 2 blue, 1 red, at different
+        # points. Turn 3: two Islands and the Talisman: 3, 3 blue, 1 red.
+        stats = pinned_game(["Island", "Island", "Talisman of Creativity"] + [RUN_FILLER] * 4)
+        self.assertEqual(
+            (by_turn(stats, "mana_by_turn", (1, 2, 3)), by_turn(stats, "u_by_turn", (1, 2, 3)),
+             by_turn(stats, "r_by_turn", (1, 2, 3))),
+            ([[1], [2], [3]], [[1], [2], [3]], [[0], [1], [1]]))
+
+    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
+        # (A) The kept seven: Island, Mountain, Arcane Signet, Chaos Warp
+        # ({2}{R}) and three fillers. Turn 2: Island and Mountain (2) pay the
+        # Signet (1): Chaos Warp is payable at neither point. Turn 3 (no
+        # land): the lands and the Signet, 3 with red: it is. (B) The kept
+        # seven: Island, Sol Ring, Isochron Scepter ({2}) and four fillers.
+        # Turn 1: the Island (1) cannot pay the Scepter; it pays Sol Ring,
+        # whose {C}{C} can.
+        signet = pinned_game(["Island", "Mountain", "Arcane Signet", "Chaos Warp"] + [RUN_FILLER] * 3)
+        sol_ring = pinned_game(["Island", "Sol Ring", "Isochron Scepter"] + [RUN_FILLER] * 4)
+        self.assertEqual((by_turn(signet, "castable_spell_by_turn", (1, 2, 3)),
+                          sol_ring["castable_spell_by_turn"][1]),
+                         ([0, 0, 1], 1))
 
 
 class LandEntryTests(unittest.TestCase):

@@ -13086,19 +13086,22 @@ def export_hidden_legion(metadata: dict) -> dict:
 
     result["specialMetrics"]["engineReadiness"] = {
         "description": (
-            "Probability Ur-Dragon is castable (9 mana with WUBRG) AND at least one "
-            "changeling is in play. Core engine state — Ur-Dragon as a Dragon with "
-            "the tribe assembled enables Eminence-discounted casts, attack triggers, "
-            "and Sliver Legion / Dragon Tempest payoffs."
+            "Probability that, at one point of the turn, The Ur-Dragon's cost is payable from "
+            "the mana spendable then ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's Servant "
+            "and {W}{U}{B}{R}{G} while Morophon is on the battlefield) and at least one "
+            "changeling is on the battlefield. The simulation does not cast The Ur-Dragon; "
+            "its eminence works from the command zone and needs neither."
         ),
         "byTurn": engine_ready,
     }
     result["specialMetrics"]["urDragonCastable"] = {
-        "description": "Ur-Dragon (9 CMC, {4}{W}{U}{B}{R}{G}) castable by turn",
+        "description": ("Probability The Ur-Dragon's cost ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's "
+                        "Servant and {W}{U}{B}{R}{G} while Morophon is on the battlefield) is payable at one "
+                        "point of the turn from the mana spendable then; the simulation does not cast it"),
         "byTurn": ur_castable,
     }
     result["specialMetrics"]["changelingsInPlay"] = {
-        "description": "Changelings on battlefield per turn (median/mean). Drives Eminence-discount value and tribal scaling.",
+        "description": "Changeling cards on the battlefield at the end of each turn (median and mean across games).",
         "byTurn": changelings_curve,
     }
 

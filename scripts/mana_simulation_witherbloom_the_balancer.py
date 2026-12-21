@@ -25,9 +25,17 @@ first shuffle, whether or not a game draws it. The readings, from the card texts
 - Verdant Catacombs is cracked as it is played; the land it finds enters as
   its own text says (Underground Mortuary tapped), and that land is the
   turn's land drop.
+
+Mana is read at the points of each turn (spendable-mana reading, owner-
+approved 2026-11-30): after the land drop, and after each rock and mana
+creature is paid for (what is left, plus a new rock's mana; a mana creature
+adds nothing that turn). The turn's total and each colour are the highest
+over those points; the commander (its affinity counting the mana creatures
+out at that point) and "a spell castable" count when payable at one of them.
 """
 
 import argparse
+import copy
 import itertools
 import json
 import multiprocessing
@@ -387,7 +395,9 @@ class GameState:
         self.burst_rocks_active: dict[str, bool] = {}
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points (module docstring): the pool spendable at each,
+        # with the number of mana creatures out then (the commander's affinity).
+        self.points_per_turn: list[list[tuple[ManaPool, int]]] = []
         self.mulligan_attempt = 0
 
     def draw(self, n: int = 1):
@@ -502,6 +512,11 @@ class GameState:
 
         return pool
 
+    def _record_point(self, pool: ManaPool):
+        """A point of the turn (module docstring): the pool spendable now and
+        the mana creatures out."""
+        self.points_per_turn[-1].append((copy.copy(pool), len(self.battlefield_dorks)))
+
     def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
@@ -533,12 +548,11 @@ class GameState:
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Calculate mana, try to cast rocks and dorks
+        # Point 0, then try to cast rocks and dorks
+        self.points_per_turn.append([])
         pool = self.compute_mana_pool()
+        self._record_point(pool)
         self._try_cast_ramp(pool)
-
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
 
     def _try_cast_ramp(self, pool: ManaPool):
         """Try to cast mana rocks and dorks from hand, priority order."""
@@ -572,6 +586,7 @@ class GameState:
                         else:
                             pool.B += rdef.get("B", 0)
                             pool.G += rdef.get("G", 0)
+                    self._record_point(pool)
 
             elif ramp_type == "dork":
                 # Dorks cost {G} (CMC 1).
@@ -581,6 +596,7 @@ class GameState:
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
                     # Dorks have summoning sickness — mana available next turn
+                    self._record_point(pool)
 
 
 
@@ -762,10 +778,12 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            total = pool.total
-            b_avail = pool.B + pool.flexible
-            g_avail = pool.G + pool.flexible
+            # The turn's points (module docstring): the total and each colour
+            # at their highest point.
+            points = state.points_per_turn[-1]
+            total = max(p.total for p, _ in points)
+            b_avail = max(p.B + p.flexible for p, _ in points)
+            g_avail = max(p.G + p.flexible for p, _ in points)
 
             mana_by_turn[t].append(total)
             b_by_turn[t].append(b_avail)
@@ -780,16 +798,17 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             # Sim only tracks mana dorks on battlefield; approximate non-dork creatures with a
             # turn-based heuristic (deck has 30 creatures / 99 cards = ~30% density, draw 1 +
             # 1/turn => est ~min(t-2, 5) non-dork creatures by turn t in addition to dorks).
-            dork_count = len(state.battlefield_dorks)
+            # Payable at one point, with the dorks out at that point.
             non_dork_est = max(0, min(t - 2, 5))
-            creatures_in_play = dork_count + non_dork_est
-            cmd_generic = max(0, 6 - creatures_in_play)
-            cmd_pips = {"generic": cmd_generic, "B": 1, "G": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(
+                    p.can_cast({"generic": max(0, 6 - dorks - non_dork_est), "B": 1, "G": 1})
+                    for p, dorks in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            castable = can_cast_from_hand(state, pool)
+            # Payable at one point. The hand is the turn's last: only mana
+            # cards leave it during the turn, and can_cast_from_hand skips them.
+            castable = any(can_cast_from_hand(state, p) for p, _ in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

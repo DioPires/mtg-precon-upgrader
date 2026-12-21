@@ -131,10 +131,16 @@ class TurnTests(unittest.TestCase):
         self.assertEqual([d["name"] for d in st.battlefield_dorks], ["Avacyn's Pilgrim", "Llanowar Elves"])
 
     def test_a_summoning_sick_creature_makes_no_mana(self):
-        # Llanowar Elves cast on turn 2 adds nothing that turn, {G} on turn 3.
-        st = state(["Llanowar Elves"], lands=["Forest", "Plains"])
-        st.play_turn(2)
-        self.assertEqual((st.mana_per_turn[-1].total, st.compute_mana_pool(3).total), (2, 3))
+        # Through run_simulation (drawn_game, below): Llanowar Elves and
+        # Elvish Mystic ({G} each, "{T}: Add {G}.") beside one Forest; a
+        # Plains drawn on turn 2. Turn 1: the Forest's {G} pays the Elves
+        # (the module's order), which add nothing that turn: the Mystic waits
+        # (1). Turn 2: Forest, Plains and the Elves (3) pay the Mystic, which
+        # adds nothing: 3. Turn 3 (no land): Forest, Plains, the Elves and
+        # the Mystic, 4. (Elves making mana the turn they enter would cast
+        # both on turn 1 and give 4 on turn 2.)
+        stats = drawn_game(["Forest", "Llanowar Elves", "Elvish Mystic"], draws=[HERD, "Plains"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 3, 4])
 
     def test_spell_land_cards_are_played_only_with_no_other_land(self):
         with_plains = state([WITCH, "Plains"])
@@ -190,6 +196,85 @@ def one_game(seven, metadata=METADATA, bottom=()):
     order = list(bottom) + [FILLER] * 15 + list(seven) + [FILLER] * (7 - len(seven))
     with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
         return sim.run_simulation(list(order), metadata, 1)
+
+
+HERD = "Storm Herd"   # {8}{W}{W}: a filler no turn here can cast, so it never counts as a castable spell
+
+
+def drawn_game(seven, draws=(), filler=HERD):
+    """run_simulation over one pinned game: ``seven`` padded with ``filler``
+    is the opening hand, ``draws`` the cards drawn on turns 1, 2, ... in that
+    order, then ``filler`` for every later draw."""
+    later = list(draws) + [filler] * (15 - len(draws))
+    order = list(reversed(later)) + list(seven) + [filler] * (7 - len(seven))
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), METADATA, 1)
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points: after the land drop, and after
+    each mana card the module pays for, from what is left of the turn's one
+    pool plus the mana of what entered. Card texts: Kwia Vigorbloom
+    {3}{G}{W}{W}; Arcane Signet {2}, "{T}: Add one mana of any color in your
+    commander's color identity"; Sol Ring {1}, "{T}: Add {C}{C}"; Llanowar
+    Elves {G}, "{T}: Add {G}" (summoning sick the turn it enters); Ajani's
+    Pridemate {1}{W}; The Gaffer {2}{W} (no other cost; never cast by the
+    module); Plains {W}, Forest {G}. The land drop ranks Plains above
+    Forest (equal ranks go by name, last name first), so Plains are played
+    first."""
+
+    FIVE_LANDS = ["Plains", "Plains", "Plains", "Forest", "Forest"]
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_kwia(self):
+        # Turn 5: five lands, Arcane Signet drawn. Before the Signet: 5 mana,
+        # one short of Kwia. Two lands pay for the Signet: Plains, Forest,
+        # Forest and the Signet's one mana, 4. Kwia is not castable on turn 5
+        # and the turn's total is 5, not the 6 of lands and Signet together.
+        stats = drawn_game(self.FIVE_LANDS, draws=[HERD] * 4 + ["Arcane Signet"])
+        self.assertEqual((stats["mana_by_turn"][5], stats["commander_by_turn"][5]), ([5], 0))
+
+    def test_the_rock_counts_from_the_next_turn(self):
+        # Turn 6 (no land left in the hand): five lands and the Signet, 6 mana
+        # with {G} and {W}{W}: Kwia is castable on turn 6.
+        stats = drawn_game(self.FIVE_LANDS, draws=[HERD] * 4 + ["Arcane Signet"])
+        self.assertEqual((stats["mana_by_turn"][6], stats["commander_castable_turn"]), ([6], [6]))
+
+    def test_sol_ring_cast_off_one_land_casts_kwia_that_turn(self):
+        # Turn 5: five lands, Sol Ring drawn. One Plains pays for it; Plains,
+        # Plains, Forest, Forest and {C}{C} are 6, with {G}{W}{W}: Kwia is
+        # castable on turn 5, and the turn's total is 6 (not 7: the Plains
+        # that paid for Sol Ring is spent).
+        stats = drawn_game(self.FIVE_LANDS, draws=[HERD] * 4 + ["Sol Ring"])
+        self.assertEqual((stats["mana_by_turn"][5], stats["commander_castable_turn"]), ([6], [5]))
+
+    def test_each_colour_is_taken_at_its_own_highest_point(self):
+        # Turn 2: Plains, Plains, then Arcane Signet paid with both. After the
+        # land drop: {W}{W}, no {G}; after the Signet: one mana of either. The
+        # turn's record: 2 mana, 2 white (before the Signet), 1 green (after).
+        stats = drawn_game(["Plains", "Plains", "Arcane Signet"])
+        self.assertEqual((stats["mana_by_turn"][2], stats["w_by_turn"][2], stats["g_by_turn"][2]),
+                         ([2], [2], [1]))
+
+    def test_a_spell_castable_before_the_turn_s_mana_card_counts(self):
+        # Turn 1: Forest, Llanowar Elves in the hand. After the land drop {G}
+        # casts the Elves: the turn has a castable spell (it is the Elves),
+        # though none is left in the hand once they are cast.
+        stats = drawn_game(["Forest", "Forest", "Llanowar Elves"])
+        self.assertEqual(stats["castable_spell_by_turn"][1], 1)
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_a_spell(self):
+        # Turn 1: Plains, Sol Ring, Ajani's Pridemate ({1}{W}). After the land
+        # drop: {W}, one short; after Sol Ring, paid with the Plains: {C}{C},
+        # no {W}. No point of the turn casts the Pridemate.
+        stats = drawn_game(["Plains", "Sol Ring", "Ajani's Pridemate"])
+        self.assertEqual(stats["castable_spell_by_turn"][1], 0)
+
+    def test_a_spell_payable_only_after_sol_ring_counts(self):
+        # Plains, Plains on turns 1 and 2; Sol Ring drawn on turn 2. Turn 2:
+        # {W}{W} (2) cannot pay The Gaffer ({2}{W}); a Plains pays Sol Ring:
+        # {W}{C}{C} (3) can. Turn 1: {W}, no.
+        stats = drawn_game(["Plains", "Plains", "The Gaffer"], draws=[HERD, "Sol Ring"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
 
 
 class LandEntryTests(unittest.TestCase):

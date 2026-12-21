@@ -28,15 +28,27 @@ texts:
   lands (Swamp, Leechridden Swamp, Blood Crypt, Smoldering Marsh, Turbulent
   Crater) and, while Urborg, Tomb of Yawgmoth is out, every land. Kept as
   they read: Cabal Coffers (its own count of Swamps, never doubled) and
-  Graven Cairns ({C} only, "conservative"); Crypt Ghast's mana from the turn
-  it is cast (left to the spendable-mana change).
+  Graven Cairns ({C} only, "conservative").
 - Bloodstained Mire is cracked as it is played; the land it finds enters as
   its own text says (Smoldering Marsh tapped below two basic lands,
   Leechridden Swamp tapped, Turbulent Crater tapped before the fourth land).
-- Kept: Rakdos Signet's mana from the turn it is cast.
+- Rakdos Signet ("{1}, {T}: Add {B}{R}."): on the turn it is cast it adds
+  mana only when one mana is left after its cost to pay its {1}, which it
+  turns into {B}{R} (signet_on_its_cast_turn); with none left it adds
+  nothing that turn. Later turns keep the stand-in: one mana of either
+  colour.
+
+Mana is read at the points of each turn (spendable-mana reading, owner-
+approved 2026-11-30): after the land drop, and after each rock and Crypt
+Ghast are paid for (what is left, plus a new rock's mana). The turn's total
+and each colour are the highest over those points; Valgavoth and "a spell
+castable" count when payable at one of them. Crypt Ghast's extra {B} counts
+from the turn after it is cast: the pool does not track which lands paid for
+it, so a Swamp left untapped that turn gets none (a floor).
 """
 
 import argparse
+import copy
 import itertools
 import json
 import multiprocessing
@@ -96,7 +108,7 @@ def parse_mana_cost(mana_cost: str) -> dict:
 ROCK_DEFS = {
     "Sol Ring":              {"cmc": 1, "B": 0, "R": 0, "C": 2, "burst": False},
     "Arcane Signet":         {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True},
-    "Rakdos Signet":         {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True},
+    "Rakdos Signet":         {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True, "signet": True},
     "Talisman of Indulgence": {"cmc": 2, "B": 1, "R": 1, "C": 0, "burst": False, "flexible": True},
 }
 
@@ -346,6 +358,26 @@ def is_swamp(name: str, battlefield_lands: list[str]) -> bool:
     return name in SWAMP_TYPED_LANDS or has_urborg(battlefield_lands)
 
 
+def signet_on_its_cast_turn(pool: ManaPool) -> ManaPool:
+    """Rakdos Signet ("{1}, {T}: Add {B}{R}.") at the point after it is cast:
+    one mana left in the pool pays its {1} and becomes {B}{R}; with none
+    left it adds nothing that turn. The mana paid is {C} first; with no {C}
+    and both a {B} and a {R} left, either may pay, so the one kept is
+    mana of either colour (whichever pays, the pool keeps {B}, {R} and the
+    other half of {B}{R}); otherwise after_spending's generic order.
+    Later turns keep the stand-in of compute_mana_pool (one mana of either
+    colour)."""
+    if pool.total == 0:
+        return pool
+    if pool.C == 0 and pool.B and pool.R:
+        pool.flexible += 1
+        return pool
+    pool = pool.after_spending({"generic": 1, "B": 0, "R": 0})
+    pool.B += 1
+    pool.R += 1
+    return pool
+
+
 def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: bool,
                       pathway_face: str | None = None) -> tuple[int, int, int, int]:
     """Return (B, R, C, flexible) mana a single untapped land produces, given
@@ -463,7 +495,8 @@ class GameState:
         self.has_crypt_ghast = False
         self.metadata = metadata
         self.land_set = land_set
-        self.mana_per_turn: list[ManaPool] = []
+        # Each turn's points (module docstring): the pool spendable at each.
+        self.points_per_turn: list[list[ManaPool]] = []
         self.mulligan_attempt = 0  # 0=kept, 1=free, 2=paid
         self.pathway_face: str | None = None   # "B" or "R" once the Pathway is played
 
@@ -614,6 +647,10 @@ class GameState:
 
         return pool
 
+    def _record_point(self, pool: ManaPool):
+        """A point of the turn (module docstring): the pool spendable now."""
+        self.points_per_turn[-1].append(copy.copy(pool))
+
     def play_turn(self):
         """Simulate one turn."""
         # Draw step, turn 1 included: the simulation models a four-player
@@ -640,12 +677,11 @@ class GameState:
             else:
                 self._put_land(land_name)
 
-        # Calculate mana, try to cast rocks/Crypt Ghast
+        # Point 0, then try to cast rocks/Crypt Ghast
+        self.points_per_turn.append([])
         pool = self.compute_mana_pool()
+        self._record_point(pool)
         self._try_cast_rocks(pool)
-
-        # Record final mana pool
-        self.mana_per_turn.append(self.compute_mana_pool())
 
     def _try_cast_rocks(self, pool: ManaPool):
         """Try to cast mana rocks and Crypt Ghast from hand, priority order."""
@@ -666,11 +702,14 @@ class GameState:
                     pool.C += rdef["C"]
                 else:
                     pool.C += rdef.get("C", 0)
-                    if rdef.get("flexible"):
+                    if rdef.get("signet"):
+                        pool = signet_on_its_cast_turn(pool)
+                    elif rdef.get("flexible"):
                         pool.flexible += 1
                     else:
                         pool.B += rdef.get("B", 0)
                         pool.R += rdef.get("R", 0)
+                self._record_point(pool)
 
         # Try Crypt Ghast (4 CMC, {3}{B})
         if "Crypt Ghast" in self.hand:
@@ -679,6 +718,7 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove("Crypt Ghast")
                 self.has_crypt_ghast = True
+                self._record_point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -876,10 +916,12 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             state.play_turn()
             lands_after = len(state.battlefield_lands)
 
-            pool = state.mana_per_turn[-1]
-            total = pool.total
-            b_avail = pool.B + pool.flexible  # flexible can be B
-            r_avail = pool.R + pool.flexible  # flexible can be R
+            # The turn's points (module docstring): the total and each colour
+            # at their highest point; flexible mana can be B or R.
+            points = state.points_per_turn[-1]
+            total = max(p.total for p in points)
+            b_avail = max(p.B + p.flexible for p in points)
+            r_avail = max(p.R + p.flexible for p in points)
 
             mana_by_turn[t].append(total)
             b_by_turn[t].append(b_avail)
@@ -892,12 +934,14 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
             # Commander castable: 4+ total AND 1+ B AND 1+ R (Valgavoth {2}{B}{R})
             cmd_pips = {"generic": 2, "B": 1, "R": 1}
-            if cmd_cast_turn is None and pool.can_cast(cmd_pips):
+            if cmd_cast_turn is None and any(p.can_cast(cmd_pips) for p in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 
-            # Castable spell check
-            castable = can_cast_from_hand(state, pool)
+            # Castable spell check: payable at one point. The hand is the
+            # turn's last: only mana cards and Crypt Ghast leave it during the
+            # turn, and can_cast_from_hand skips them.
+            castable = any(can_cast_from_hand(state, p) for p in points)
             if castable:
                 castable_spell_by_turn[t] += 1
             elif t <= 4:

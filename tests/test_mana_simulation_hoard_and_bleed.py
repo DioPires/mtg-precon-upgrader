@@ -19,6 +19,21 @@ readings (its docstring):
   any colour, credited on the turn it is cast only (the module's docstring).
 - Smaug, Wicked Worm costs {3}{B}{R}. Mycosynth Lattice ({6}) is the filler:
   never a land and never cast here.
+- Talisman of Indulgence {2}: "{T}: Add {C}." and "{T}: Add {B} or {R}."
+  (the module counts it as {B} or {R}). Ashnod's Altar costs {3} and
+  Lightning Greaves {2}: spells the module never casts, read by its "a spell
+  castable" figure. Swamp adds {B}, Mountain {R}.
+- Spire of Industry: "{T}: Add {C}." and "{T}, Pay 1 life: Add one mana of
+  any color. Activate only if you control an artifact." Lotus Petal: "{T},
+  Sacrifice this artifact: Add one mana of any color." Phyrexian Reclamation
+  costs {B}: never cast here, read by "a spell castable".
+
+The spendable-mana reading (owner-approved plan, decisions 2 and 3,
+2026-11-30): the pool is looked at after the land drop and after each card
+paid for; the turn's total and each colour are the highest over those
+points, and Smaug and "a spell castable" count when payable at one of them.
+The module pays a generic cost with {C} first, then {B}, then {R}, then
+mana of either colour.
 """
 
 import copy
@@ -75,16 +90,17 @@ class ReflectingPoolTests(unittest.TestCase):
     def test_a_rock_is_not_a_land_the_pool_copies(self):
         # The kept seven: Reflecting Pool, Lotus Petal, Sol Ring, Arcane
         # Signet and three fillers; no land is drawn. Turn 1: the Pool, which
-        # makes nothing with no other land; Lotus Petal ({0}) pays Sol Ring
-        # ({1}), whose {C}{C} pay Arcane Signet ({2}). The turn's record (the
-        # module's end-of-turn board): Sol Ring {C}{C}, Signet one, Petal one
-        # (its own turn): 4, which cannot pay Smaug's {3}{B}{R}. Turn 2: Sol
-        # Ring and Signet, 3. Smaug is never castable.
+        # makes nothing with no other land (0); Lotus Petal ({0}) adds one
+        # mana of either colour (1, black possible); it pays Sol Ring ({1}),
+        # which adds {C}{C} (2, no black); they pay Arcane Signet ({2}),
+        # which adds one of either colour (1). Highest: 2 mana, 1 black.
+        # Turn 2: Sol Ring and Signet, 3, one of them black. Smaug's
+        # {3}{B}{R} is never payable.
         stats = pinned_game([POOL, "Lotus Petal", "Sol Ring", "Arcane Signet"] + [FILLER] * 3)
         self.assertEqual(
             (by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "b_by_turn", (1, 2)),
              stats["commander_castable_turn"]),
-            ([[4], [3]], [[2], [1]], []))
+            ([[2], [3]], [[1], [1]], []))
 
     def test_the_pool_reads_the_types_a_land_could_produce_not_what_it_is_counted_as(self):
         # The Mycosynth Gardens: "{T}: Add {C}." and "{1}, {T}: Add one mana
@@ -135,6 +151,124 @@ class FetchedLandEntryTests(unittest.TestCase):
             (by_turn(first, "mana_by_turn", (1, 2)), first["tapped_land_turns"],
              by_turn(second, "mana_by_turn", (1, 2, 3, 4))),
             ([[0], [2]], {1: 1, 2: 0}, [[1], [2], [3], [4]]))
+
+
+FOUR_LANDS = ["Swamp", "Mountain", "Swamp", "Mountain"] + [FILLER] * 3
+
+
+def turn_four_draws(card):
+    """The library under FOUR_LANDS: turn 4 draws ``card``, every other draw
+    is a filler."""
+    return [FILLER] * 8 + [card] + [FILLER] * 3
+
+
+class SpendableManaTests(unittest.TestCase):
+    """The turn's record is read at its points (module docstring)."""
+
+    def test_lands_that_pay_for_a_rock_do_not_also_cast_smaug_that_turn(self):
+        # FOUR_LANDS: Swamp, Swamp, Mountain, Mountain on turns 1-4; turn 4
+        # draws Arcane Signet. Turn 4: four lands (4), two of them pay the
+        # Signet, which adds one (3): Smaug's {3}{B}{R} is payable at
+        # neither point. Turn 5 (no land): four lands and the Signet, 5,
+        # Smaug payable: the Signet's mana counts from the following turn.
+        stats = pinned_game(FOUR_LANDS, turn_four_draws("Arcane Signet"))
+        self.assertEqual((by_turn(stats, "mana_by_turn", (4, 5)), stats["commander_castable_turn"]),
+                         ([[4], [5]], [5]))
+
+    def test_sol_ring_cast_off_one_land_casts_smaug_that_turn(self):
+        # FOUR_LANDS; turn 4 draws Sol Ring. Turn 4: four lands (4); a
+        # Swamp pays Sol Ring, which adds {C}{C}: {B}, {R}{R}, {C}{C} (5)
+        # pay Smaug's {3}{B}{R} that turn. Turn 5: four lands and Sol Ring, 6.
+        stats = pinned_game(FOUR_LANDS, turn_four_draws("Sol Ring"))
+        self.assertEqual((by_turn(stats, "mana_by_turn", (4, 5)), stats["commander_castable_turn"]),
+                         ([[5], [6]], [4]))
+
+    def test_lotus_petal_counts_on_the_turn_it_is_used(self):
+        # FOUR_LANDS; turn 4 draws Lotus Petal ({0}). Turn 4: four lands
+        # (4), then the Petal's one mana of either colour (5): Smaug is
+        # payable. Turn 5: the Petal is gone, 4.
+        stats = pinned_game(FOUR_LANDS, turn_four_draws("Lotus Petal"))
+        self.assertEqual((by_turn(stats, "mana_by_turn", (4, 5)), stats["commander_castable_turn"]),
+                         ([[5], [4]], [4]))
+
+    def test_a_sacrificed_lotus_petal_is_no_artifact_for_spire_of_industry_later(self):
+        # The kept seven: Spire of Industry, Mountain, Lotus Petal, Phyrexian
+        # Reclamation and three fillers. Turn 1: Spire (it makes both colours
+        # and outranks the Mountain). By the card, Spire's "{T}, Pay 1 life:
+        # Add one mana of any color. Activate only if you control an
+        # artifact." works while the Petal is out: Spire's {B}, then the
+        # Petal's {B} (2, 2 black). The module's stated floor reads Spire's
+        # gate before the turn's casts, with no artifact: {C} (1); the Petal
+        # ({0}) is sacrificed for one mana of either colour: {C} and {B} or
+        # {R} (2, 1 black), the Reclamation payable. Turn 2: the Mountain; the
+        # Petal is gone, so no artifact: Spire {C} and {R} (2, no black), the
+        # Reclamation payable at no point.
+        stats = pinned_game(["Spire of Industry", "Mountain", "Lotus Petal", "Phyrexian Reclamation"]
+                            + [FILLER] * 3)
+        self.assertEqual((by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "b_by_turn", (1, 2)),
+                          by_turn(stats, "castable_spell_by_turn", (1, 2))),
+                         ([[2], [2]], [[1], [0]], [1, 0]))
+
+    def test_an_artifact_land_turns_on_spire_of_industry(self):
+        # As above with Great Furnace (Artifact Land, "{T}: Add {R}.") for
+        # the Mountain. Turn 1 as above (2, 1 black, the Reclamation
+        # payable). Turn 2: the Furnace is an artifact, so Spire makes one
+        # mana of any colour: Spire's {B} and the Furnace's {R} (2, 1 black),
+        # Phyrexian Reclamation ({B}) payable.
+        stats = pinned_game(["Spire of Industry", "Great Furnace", "Lotus Petal", "Phyrexian Reclamation"]
+                            + [FILLER] * 3)
+        self.assertEqual((by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "b_by_turn", (1, 2)),
+                          by_turn(stats, "castable_spell_by_turn", (1, 2))),
+                         ([[2], [2]], [[1], [1]], [1, 1]))
+
+    def test_the_artifact_lands_are_the_deck_s_artifact_lands(self):
+        # Spire of Industry's gate counts the lands whose type line has
+        # Artifact: Great Furnace, Vault of Whispers, Treasure Vault.
+        deck = json.loads((ROOT / "data" / "commanders" / "hoard-and-bleed" / "deck.json").read_text())
+        artifact_lands = {e["name"] for e in deck["decklist"]
+                          if {"Artifact", "Land"} <= set(METADATA[e["name"]]["type_line"].split())}
+        self.assertEqual((artifact_lands, getattr(sim, "ARTIFACT_LANDS", None)),
+                         ({"Great Furnace", "Vault of Whispers", "Treasure Vault"},) * 2)
+
+    def test_each_colour_is_read_at_its_own_highest_point(self):
+        # The kept seven: Swamp, Swamp, Talisman of Indulgence and four
+        # fillers. Turn 1: Swamp (1 mana, 1 black, no red); the Talisman's
+        # {2} is not payable. Turn 2: two Swamps ({B}{B}: 2 black, no red)
+        # pay the Talisman, which adds {B} or {R} (1, 1 black, 1 red): 2
+        # mana, 2 black, 1 red, at different points. Turn 3: two Swamps and
+        # the Talisman: 3, 3 black, 1 red.
+        stats = pinned_game(["Swamp", "Swamp", "Talisman of Indulgence"] + [FILLER] * 4)
+        self.assertEqual(
+            (by_turn(stats, "mana_by_turn", (1, 2, 3)), by_turn(stats, "b_by_turn", (1, 2, 3)),
+             by_turn(stats, "r_by_turn", (1, 2, 3))),
+            ([[1], [2], [3]], [[1], [2], [3]], [[0], [1], [1]]))
+
+    def test_smaug_is_payable_at_one_point_never_from_colours_of_two(self):
+        # The kept seven: five Swamps and two fillers; turn 5 draws Talisman
+        # of Indulgence. Turn 5: five Swamps (5 mana, no red), two of them
+        # pay the Talisman ({B}{B}{B} and {B} or {R}: 4 mana, 1 red). The
+        # turn's highest figures (5 mana, 5 black, 1 red) would pay Smaug's
+        # {3}{B}{R}; neither point does. Turn 6 (no land): five Swamps and
+        # the Talisman, 6 with red: payable.
+        stats = pinned_game(["Swamp"] * 5 + [FILLER] * 2, [FILLER] * 7 + ["Talisman of Indulgence"] + [FILLER] * 4)
+        self.assertEqual(
+            ((stats["mana_by_turn"][5], stats["b_by_turn"][5], stats["r_by_turn"][5]),
+             stats["commander_castable_turn"]),
+            (([5], [5], [1]), [6]))
+
+    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
+        # (A) The kept seven: Swamp, Mountain, Arcane Signet, Ashnod's Altar
+        # ({3}) and three fillers. Turn 2: Swamp and Mountain (2) pay the
+        # Signet (1): the Altar is payable at neither point. Turn 3 (no
+        # land): the lands and the Signet, 3: the Altar is. (B) The kept
+        # seven: Swamp, Sol Ring, Lightning Greaves ({2}) and four fillers.
+        # Turn 1: the Swamp (1) cannot pay the Greaves; it pays Sol Ring,
+        # whose {C}{C} can.
+        signet = pinned_game(["Swamp", "Mountain", "Arcane Signet", "Ashnod's Altar"] + [FILLER] * 3)
+        sol_ring = pinned_game(["Swamp", "Sol Ring", "Lightning Greaves"] + [FILLER] * 4)
+        self.assertEqual((by_turn(signet, "castable_spell_by_turn", (1, 2, 3)),
+                          sol_ring["castable_spell_by_turn"][1]),
+                         ([0, 0, 1], 1))
 
 
 class LandEntryTests(unittest.TestCase):
