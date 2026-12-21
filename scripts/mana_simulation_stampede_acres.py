@@ -37,6 +37,11 @@ Manabase model (37 lands):
 - Ramp: Nature's Lore fetches a Forest-typed land untapped; Sol Ring (x2 C) +
   Arcane Signet (R/G/W) rocks; dorks Birds / Fyndhorn Elves / Elvish Mystic /
   Delighted Halfling.
+
+The turn's mana cards are cast from one pool in a fixed order (rocks, Nature's
+Lore, dorks), each paid once, with a rock's or a found untapped land's mana
+added to that pool as it resolves (legal casts, 2026-12-21). The turn's mana
+record is still the board's mana at the end of the turn.
 """
 
 import argparse
@@ -420,16 +425,11 @@ class GameState:
 
         self._play_best_land()
 
-        # Mana rocks first
+        # One pool for the turn's mana cards (rocks, then ramp, then dorks):
+        # each is paid once.
         pool = self.compute_mana_pool(turn_number)
-        self._try_cast_rocks(pool)
-
-        # Ramp spells
-        pool = self.compute_mana_pool(turn_number)
-        self._try_cast_ramp(pool)
-
-        # Mana dorks
-        pool = self.compute_mana_pool(turn_number)
+        pool = self._try_cast_rocks(pool)
+        pool = self._try_cast_ramp(pool)
         self._try_cast_dorks(pool, turn_number)
 
         self.mana_per_turn.append(self.compute_mana_pool(turn_number))
@@ -447,7 +447,7 @@ class GameState:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
         self.land_drop_idx = len(self.battlefield_lands) - 1
 
-    def _try_cast_rocks(self, pool: ManaPool):
+    def _try_cast_rocks(self, pool: ManaPool) -> ManaPool:
         priority = ["Sol Ring", "Arcane Signet"]
         for name in priority:
             if name not in self.hand:
@@ -458,8 +458,12 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.battlefield_rocks.append(name)
+                # The rock's own mana joins what is left; what was spent stays spent.
+                rdef = ROCK_DEFS[name]
+                pool = ManaPool(pool.sources + [rdef["colors"]] * rdef["count"])
+        return pool
 
-    def _try_cast_ramp(self, pool: ManaPool):
+    def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
         for name in list(self.hand):
             if name not in RAMP_DEFS:
                 continue
@@ -477,8 +481,10 @@ class GameState:
                 self.hand.remove(name)
                 self.library.remove(target)
                 self.battlefield_lands.append(target)
-                # Nature's Lore — enters untapped
-            return  # only one ramp spell per turn
+                # Nature's Lore — enters untapped; its mana joins the pool.
+                pool = ManaPool(pool.sources + compute_land_sources(target))
+            return pool  # only one ramp spell per turn
+        return pool
 
     def _try_cast_dorks(self, pool: ManaPool, turn: int):
         candidates = []

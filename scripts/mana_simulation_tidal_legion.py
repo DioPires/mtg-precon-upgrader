@@ -24,6 +24,11 @@ entry was dead code and the land face never contributed mana.
 
 Every land has an entry in the land tables (U_LANDS, C_ONLY_LANDS); a land
 with none stops the run (an error naming the card).
+
+The turn's rocks, Namor and the engine payoffs are paid from one pool, each
+once, a rock's mana added to it as it resolves, and a payoff that was cast
+leaves the hand (legal casts, 2026-12-21). The turn's mana record is still
+the board's mana at the end of the turn.
 """
 
 import argparse
@@ -389,31 +394,35 @@ class GameState:
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Cast ramp from hand
+        # One pool for the turn's plays (ramp, the commander, the payoffs):
+        # each is paid once.
         pool = self.compute_mana_pool()
-        self._try_cast_ramp(pool)
+        pool = self._try_cast_ramp(pool)
 
         # Cast commander if available (Namor {1}{U}{U} = 3 mana, 2 U pips)
-        pool = self.compute_mana_pool()
-        if not self.commander_in_play and pool.can_cast({"generic": 1, "U": 2}):
+        namor = {"generic": 1, "U": 2}
+        if not self.commander_in_play and pool.can_cast(namor):
             self.commander_in_play = True
+            pool = pool.after_spending(namor)
 
-        # Track payoffs on battlefield (assume played when castable on hand)
-        pool = self.compute_mana_pool()
+        # Track payoffs on battlefield (assume played when castable on hand);
+        # a payoff that was cast leaves the hand.
         for card in list(self.hand):
             if card in ENGINE_PAYOFFS and card not in self.battlefield_payoffs:
                 mc = self.metadata.get(card, {}).get("mana_cost", "")
                 if mc:
                     pips = parse_mana_cost(mc)
                     if pool.can_cast(pips):
+                        self.hand.remove(card)
                         self.battlefield_payoffs.add(card)
                         pool = pool.after_spending(pips)
 
         # Record final mana pool
         self.mana_per_turn.append(self.compute_mana_pool())
 
-    def _try_cast_ramp(self, pool: ManaPool):
-        """Cast mana rocks from hand in priority order (cheap first)."""
+    def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
+        """Cast mana rocks from hand in priority order (cheap first); return
+        the mana left."""
         rock_priority = ["Sol Ring", "Arcane Signet", "Thought Vessel",
                          "Commander's Sphere", "Patchwork Banner"]
         for rock_name in rock_priority:
@@ -428,6 +437,7 @@ class GameState:
                 # The rock's own mana joins what is left; what was spent stays spent.
                 pool.U += rdef.get("U", 0)
                 pool.C += rdef.get("C", 0)
+        return pool
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,

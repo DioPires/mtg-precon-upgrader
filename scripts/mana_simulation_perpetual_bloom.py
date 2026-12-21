@@ -19,8 +19,8 @@ One change from the template's turn loop, needed for a six-mana commander fed
 by sixteen mana cards: the turn's mana cards are cast from one pool in a fixed
 order (rocks, land-search sorceries, Utopia Sprawl, mana creatures), each paid
 once, with a rock's or a fetched untapped land's mana added to that pool as it
-resolves (the template refills the pool before each group, so one mana could
-pay for several cards). Generic costs are paid with colourless mana first,
+resolves (the template refilled the pool before each group, so one mana could
+pay for several cards, until it took this one pool on 2026-12-21). Generic costs are paid with colourless mana first,
 then the narrowest colours (the template took the narrowest only, which could
 spend a Forest's {G} and leave Sol Ring's {C}). A hybrid symbol ({G/W},
 Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the

@@ -45,6 +45,13 @@ How the lands and mana cards are read (mana-table fix, owner-approved
 - Bloom Tender: one mana of each colour among the creature cards on the
   battlefield (its own green included). Other coloured permanents are not
   tracked: a floor.
+- The turn's plays (rocks, one land search, mana creatures, cost reducers,
+  changelings) are paid from one pool, each once, with a rock's or a found
+  untapped land's mana added to it as it resolves (legal casts, 2026-12-21).
+  A mana creature's output in that pool is read at the start of the turn:
+  an Elf or a creature colour that enters later that turn does not add to it
+  (a floor). The turn's mana record is still the board's mana at the end of
+  the turn.
 - Kept (plan decision 3): Three Tree Mascot as a mana creature making one
   mana of any colour (the card only turns {1} into one mana of any colour:
   reads high); Cavern of Souls as one mana of any colour (its colours are
@@ -622,30 +629,24 @@ class GameState:
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Mana rocks first (cheapest priority)
+        # One pool for the turn's plays, each paid once: rocks (cheapest
+        # priority), ramp spells (Three Visits / Nature's Lore), mana dorks,
+        # cost reducers + Morophon (these matter for engine readiness), then
+        # changelings (Dragon spells), cheap ones first to build the tribe.
+        # A mana creature's output is read once, at the start of the turn:
+        # an Elf or a colour that enters later in the turn does not add to
+        # it (a floor).
         pool = self.compute_mana_pool(turn_number)
-        self._try_cast_rocks(pool)
-
-        # Ramp spells (Three Visits / Nature's Lore)
-        pool = self.compute_mana_pool(turn_number)
-        self._try_cast_ramp(pool)
-
-        # Mana dorks
-        pool = self.compute_mana_pool(turn_number)
-        self._try_cast_dorks(pool, turn_number)
-
-        # Cost reducers + Morophon (these matter for engine readiness)
-        pool = self.compute_mana_pool(turn_number)
-        self._try_cast_cost_reducers(pool)
-
-        # Changelings (Dragon spells) — cast cheap ones to build tribe
-        pool = self.compute_mana_pool(turn_number)
+        pool = self._try_cast_rocks(pool)
+        pool = self._try_cast_ramp(pool)
+        pool = self._try_cast_dorks(pool, turn_number)
+        pool = self._try_cast_cost_reducers(pool)
         self._try_cast_changelings(pool)
 
         # Record final pool
         self.mana_per_turn.append(self.compute_mana_pool(turn_number))
 
-    def _try_cast_rocks(self, pool: ManaPool):
+    def _try_cast_rocks(self, pool: ManaPool) -> ManaPool:
         priority = ["Sol Ring", "Arcane Signet", "Fellwar Stone"]
         for name in priority:
             if name not in self.hand:
@@ -656,8 +657,12 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.battlefield_rocks.append(name)
+                # The rock's own mana joins what is left; what was spent stays spent.
+                rdef = ROCK_DEFS[name]
+                pool = ManaPool(pool.sources + [rdef["colors"]] * rdef["count"])
+        return pool
 
-    def _try_cast_ramp(self, pool: ManaPool):
+    def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
         for name in list(self.hand):
             if name not in RAMP_DEFS:
                 continue
@@ -675,12 +680,16 @@ class GameState:
             self.battlefield_lands.append(target)
             # Nature's Lore / Three Visits put the land onto the battlefield
             # with no word on tapped: it enters by its own rule (Triomes
-            # tapped).
+            # tapped). An untapped land's mana joins the pool.
+            index = len(self.battlefield_lands) - 1
             if rdef["tapped"] or land_enters_tapped(target):
-                self.tapped_lands.add(len(self.battlefield_lands) - 1)
-            return
+                self.tapped_lands.add(index)
+            else:
+                pool = ManaPool(pool.sources + compute_land_sources(target, self._other_lands(index)))
+            return pool
+        return pool
 
-    def _try_cast_dorks(self, pool: ManaPool, turn: int):
+    def _try_cast_dorks(self, pool: ManaPool, turn: int) -> ManaPool:
         # Sort by mana cost ascending
         candidates = []
         for name in self.hand:
@@ -697,8 +706,9 @@ class GameState:
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
                 self.battlefield_creatures.append(name)
+        return pool
 
-    def _try_cast_cost_reducers(self, pool: ManaPool):
+    def _try_cast_cost_reducers(self, pool: ManaPool) -> ManaPool:
         """Cast Dragonlord's Servant (2 CMC), Morophon (7 CMC) if affordable."""
         if "Dragonlord's Servant" in self.hand and not self.dragonlords_servant_in_play:
             mc = self.metadata.get("Dragonlord's Servant", {}).get("mana_cost", "")
@@ -721,6 +731,7 @@ class GameState:
                 self.hand.remove("Morophon, the Boundless")
                 self.battlefield_creatures.append("Morophon, the Boundless")
                 self.morophon_in_play = True
+        return pool
 
     def _try_cast_changelings(self, pool: ManaPool):
         """Cast changelings from hand cheapest-first to build the tribe."""

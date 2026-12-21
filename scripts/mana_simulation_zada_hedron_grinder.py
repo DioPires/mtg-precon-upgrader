@@ -20,6 +20,11 @@ checked for every land of the decklist before the first shuffle, whether or
 not a game draws it.
 Den of the Bugbear enters tapped with two or more other lands out, Arena of
 Glory and Castle Embereth untapped beside a Mountain, Kher Keep makes {C}.
+
+Sol Ring, Zada and the engine payoffs are paid from one pool, each once, Sol
+Ring's mana added to it as it resolves, and a payoff that was cast leaves the
+hand (legal casts, 2026-12-21). The turn's mana record is still the board's
+mana at the end of the turn.
 """
 
 import argparse
@@ -341,31 +346,35 @@ class GameState:
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
-        # Cast ramp from hand
+        # One pool for the turn's plays (ramp, the commander, the payoffs):
+        # each is paid once.
         pool = self.compute_mana_pool()
-        self._try_cast_ramp(pool)
+        pool = self._try_cast_ramp(pool)
 
         # Cast commander if available (Zada {3}{R} = 4 mana, 1 R pip)
-        pool = self.compute_mana_pool()
-        if not self.commander_in_play and pool.can_cast({"generic": 3, "R": 1}):
+        zada = {"generic": 3, "R": 1}
+        if not self.commander_in_play and pool.can_cast(zada):
             self.commander_in_play = True
+            pool = pool.after_spending(zada)
 
-        # Track payoffs on battlefield (assume played when castable on hand)
-        pool = self.compute_mana_pool()
+        # Track payoffs cast (assume cast when castable from hand); a payoff
+        # that was cast leaves the hand.
         for card in list(self.hand):
             if card in ENGINE_PAYOFFS and card not in self.battlefield_payoffs:
                 mc = self.metadata.get(card, {}).get("mana_cost", "")
                 if mc:
                     pips = parse_mana_cost(mc)
                     if pool.can_cast(pips):
+                        self.hand.remove(card)
                         self.battlefield_payoffs.add(card)
                         pool = pool.after_spending(pips)
 
         # Record final mana pool
         self.mana_per_turn.append(self.compute_mana_pool())
 
-    def _try_cast_ramp(self, pool: ManaPool):
-        """Cast mana rocks from hand in priority order. Zada only has Sol Ring."""
+    def _try_cast_ramp(self, pool: ManaPool) -> ManaPool:
+        """Cast mana rocks from hand in priority order and return the mana
+        left. Zada only has Sol Ring."""
         rock_priority = ["Sol Ring"]
         for rock_name in rock_priority:
             if rock_name not in self.hand:
@@ -376,7 +385,10 @@ class GameState:
                 self.hand.remove(rock_name)
                 self.battlefield_rocks.append(rock_name)
                 pool = pool.after_spending(rock_pips)
-                pool = self.compute_mana_pool()
+                # The rock's own mana joins what is left; what was spent stays spent.
+                pool.R += rdef.get("R", 0)
+                pool.C += rdef.get("C", 0)
+        return pool
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,

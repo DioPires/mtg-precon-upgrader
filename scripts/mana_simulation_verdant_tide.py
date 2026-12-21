@@ -28,6 +28,11 @@ simplification:
 The tapped-land-drop figure reads the turn's land drop, never a land a search
 spell put onto the battlefield.
 
+The turn's mana cards are cast from one pool in a fixed order, each paid once,
+with a rock's or a found untapped Forest's mana added to that pool as it
+resolves (legal casts, 2026-12-21). The turn's mana record is still the
+board's mana at the end of the turn.
+
 Land-drop ranking (the module's choice): an untapped land before a tapped
 one; among them a Forest, then The Shire, then Nykthos, then any other land
 that makes {G} (Garden of Freyalise, and Elven Passage and Fabled Passage
@@ -462,7 +467,10 @@ class GameState:
                     pool = pool.after_spending(rock_pips)
                     if rdef["burst"]:
                         self.burst_rocks_active[name] = True
-                    pool = self.compute_mana_pool()
+                    # The rock's own mana joins what is left; what was spent
+                    # stays spent (one pool for the turn's mana cards).
+                    pool.G += rdef.get("G", 0)
+                    pool.C += rdef.get("C", 0)
 
             elif ramp_type == "dork":
                 ddef = DORK_DEFS[name]
@@ -479,7 +487,14 @@ class GameState:
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
+                    found = len(self.battlefield_lands)
                     self._fetch_forest(sramp["tapped"])
+                    if not sramp["tapped"] and len(self.battlefield_lands) > found:
+                        # The untapped Forest found adds its mana for the next
+                        # card this turn.
+                        g, c = compute_land_mana(self.battlefield_lands[found])
+                        pool.G += g
+                        pool.C += c
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,

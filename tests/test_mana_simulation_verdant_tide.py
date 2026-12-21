@@ -160,5 +160,34 @@ class LandTableTests(unittest.TestCase):
             one_game([FOREST] * 3, bottom=["Probe Land"], metadata=metadata)
 
 
+class OnePoolTests(unittest.TestCase):
+    """Legal casts (spendable-mana plan, stage 2): the turn's mana cards are
+    paid from one pool, so mana spent on one card does not pay for another,
+    and a rock's or an untapped found Forest's mana joins that pool as it
+    enters. Card texts: Sol Ring {1}, "{T}: Add {C}{C}."; Llanowar Elves {G},
+    "{T}: Add {G}.", from the turn after it enters; Priest of Titania {1}{G}
+    (the module's stand-in: two {G} from the turn after it enters); Nature's
+    Lore {1}{G}, "Search your library for a Forest card, put that card onto
+    the battlefield" (a Snow-Covered Forest enters untapped). The turn's
+    mana record is still the board at the end of the turn (stage 3 changes
+    that reading)."""
+
+    def test_a_forest_that_paid_for_sol_ring_does_not_pay_for_a_mana_creature(self):
+        # Turn 1: the Forest pays Sol Ring; {C}{C} cannot pay Llanowar
+        # Elves' {G}. Turn 2: the Forest pays the Elves, which make nothing
+        # that turn: 3. Turn 3: the Forest, Sol Ring and the Elves, 4.
+        stats = one_game([FOREST, "Sol Ring", "Llanowar Elves"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [3, 3, 4])
+
+    def test_an_untapped_forest_a_ramp_spell_finds_pays_for_the_next_card(self):
+        # Turn 1: Forest pays Llanowar Elves. Turn 2: the second Forest; the
+        # two Forests and the Elves ({G}{G}{G}) pay Nature's Lore ({1}{G}),
+        # which finds the library's Forest untapped; its {G} and the {G} left
+        # pay Priest of Titania: three Forests and the Elves, 4. Turn 3: the
+        # Priest's two {G} too, 6.
+        stats = one_game([FOREST, FOREST, "Llanowar Elves", "Nature's Lore", "Priest of Titania"], bottom=[FOREST])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 4, 6])
+
+
 if __name__ == "__main__":
     unittest.main()

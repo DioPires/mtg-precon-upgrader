@@ -190,5 +190,59 @@ class BloomTenderTests(unittest.TestCase):
         self.assertEqual(got, cases)
 
 
+class OnePoolTests(unittest.TestCase):
+    """Legal casts (spendable-mana plan, stage 2): the turn's plays (rocks,
+    ramp, mana creatures, cost reducers, changelings) are paid from one pool,
+    so mana spent on one card does not pay for another, and a rock's or an
+    untapped found land's mana joins that pool as it enters. Card texts:
+    Sol Ring {1}, "{T}: Add {C}{C}."; Nature's Lore {1}{G}, "Search your
+    library for a Forest card, put that card onto the battlefield" (a basic
+    Forest enters untapped; Overgrown Tomb, a Swamp Forest, enters untapped
+    for 2 life, which the module pays); Priest of Titania {1}{G}, "{T}: Add
+    {G} for each Elf on the battlefield.", from the turn after it enters;
+    Realmwalker {2}{G} and Changeling Outcast {B}, changelings, so Dragon
+    spells, which the Ur-Dragon's eminence makes cost {1} less ({1}{G} and
+    {B}); Forest {G}, Plains {W}. The turn's mana record is still the board
+    at the end of the turn (stage 3 changes that reading)."""
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_a_ramp_spell(self):
+        # Turn 1: the Forest pays Sol Ring; its {C}{C} cannot pay Nature's
+        # Lore's {G}: 3. Turn 2: no land; {G}{C} pay Nature's Lore, which
+        # finds the library's Forest: 4.
+        stats = pinned_game(["Forest", "Sol Ring", "Nature's Lore"] + [FILLER] * 4,
+                            ["Forest"] + [FILLER] * 12)
+        self.assertEqual(turns(stats, 1, 2), [3, 4])
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_a_changeling(self):
+        # Turn 1: the Forest pays Sol Ring; {C}{C} cannot pay Realmwalker's
+        # {1}{G}: no changeling out. Turn 2: the Forest and a {C} pay it.
+        stats = pinned_game(["Forest", "Sol Ring", "Realmwalker"] + [FILLER] * 4)
+        self.assertEqual([stats["changelings_by_turn"][t][0] for t in (1, 2)], [0, 1])
+
+    def test_mana_spent_on_a_mana_creature_does_not_pay_for_a_changeling(self):
+        # Turn 1: Forest, {G}: neither card. Turn 2: the second Forest; {G}{G}
+        # pay Priest of Titania, nothing is left for Realmwalker. Turn 3: no
+        # land; the two Forests and the Priest (one Elf: {G}) pay it.
+        stats = pinned_game(["Forest", "Forest", "Priest of Titania", "Realmwalker"] + [FILLER] * 3)
+        self.assertEqual([stats["changelings_by_turn"][t][0] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_mana_spent_on_a_cost_reducer_does_not_pay_for_a_changeling(self):
+        # Dragonlord's Servant {1}{R}: "Dragon spells you cast cost {1} less
+        # to cast." Turn 1: Mountain (ranked above the Forest by name), {R}:
+        # neither card. Turn 2: the Forest; {R}{G} pay the Servant, nothing
+        # is left for Realmwalker (now {G}). Turn 3: no land; the Forest's
+        # {G} pays it.
+        stats = pinned_game(["Forest", "Mountain", "Dragonlord's Servant", "Realmwalker"] + [FILLER] * 3)
+        self.assertEqual([stats["changelings_by_turn"][t][0] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_an_untapped_land_a_ramp_spell_finds_pays_for_the_next_card(self):
+        # Turn 1: Plains (ranked above the Forest by name): {W}. Turn 2: the
+        # Forest; {W}{G} pay Nature's Lore, which finds Overgrown Tomb,
+        # untapped; its {B} pays Changeling Outcast.
+        stats = pinned_game(["Forest", "Plains", "Nature's Lore", "Changeling Outcast"] + [FILLER] * 3,
+                            ["Overgrown Tomb"] + [FILLER] * 12)
+        self.assertEqual([stats["changelings_by_turn"][t][0] for t in (1, 2)], [0, 1])
+
+
 if __name__ == "__main__":
     unittest.main()

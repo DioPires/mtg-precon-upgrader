@@ -21,6 +21,9 @@ Manabase model notes (DEC-686 board-approved 38-land plan):
   none stops the run (mana-table fix, owner-approved 2026-11-30), checked for
   every land of the decklist before the first shuffle, whether or not a game
   draws it.
+- The turn's rocks are paid from one pool, each once, a rock's mana added to
+  it as it resolves (legal casts, 2026-12-21). The turn's mana record is still
+  the board's mana at the end of the turn.
 """
 
 import argparse
@@ -367,7 +370,9 @@ class GameState:
                 self.hand.remove(rock_name)
                 self.battlefield_rocks.append(rock_name)
                 pool = pool.after_spending(rock_pips)
-                pool = self.compute_mana_pool()
+                # The rock's own mana joins what is left; what was spent stays spent.
+                pool.W += rdef.get("W", 0)
+                pool.C += rdef.get("C", 0)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict,

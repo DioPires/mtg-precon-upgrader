@@ -85,6 +85,57 @@ class LandRowTests(unittest.TestCase):
                          ([1, 2], [0, 0], 1, 1))
 
 
+# A card of the deck ({3}{R}{R}) that is neither a land, a rock nor a payoff,
+# and that one to four Mountains cannot cast.
+COSTLY = "Siege-Gang Commander"
+
+
+class OnePoolTests(unittest.TestCase):
+    """Legal casts (spendable-mana plan, stage 2): the turn's Sol Ring, the
+    commander and the payoffs are paid from one pool, so mana spent on one
+    does not pay for another, and a payoff that was cast leaves the hand.
+    Card texts: Zada, Hedron Grinder {3}{R}; Sol Ring {1}, "{T}: Add
+    {C}{C}."; Expedite, Crimson Wisps and Ancestral Anger {R}; Fists of Flame
+    and Ancestors' Aid {1}{R}; Mountain {R}. The module casts Zada once it can
+    pay for her after Sol Ring; the engine figure counts the turns with three
+    payoffs cast; the turn's mana record is still the board at the end of the
+    turn (stage 3 changes that reading)."""
+
+    def test_mana_spent_on_the_commander_does_not_pay_for_a_payoff(self):
+        # Turn 1: Mountain pays Expedite. Turn 3 (three Mountains) draws
+        # Fists of Flame and pays it. Turn 4 draws Ancestors' Aid: four
+        # Mountains pay Zada and nothing is left for the Aid. Turn 5: no
+        # land; the four Mountains pay it, the third payoff.
+        stats = pinned_game(["Mountain"] * 4 + ["Expedite"] + [COSTLY] * 2,
+                            rest=[COSTLY] * 10 + ["Ancestors' Aid", "Fists of Flame", COSTLY, COSTLY])
+        self.assertEqual([stats["engine_ready_by_turn"][t] for t in (3, 4, 5)], [0, 0, 1])
+
+    def test_mana_spent_on_sol_ring_and_the_commander_does_not_pay_for_a_payoff(self):
+        # Turn 1: Mountain pays Sol Ring; {C}{C} cannot pay a {R} payoff.
+        # Turn 2: two Mountains and Sol Ring ({R}{R}{C}{C}) pay Zada, nothing
+        # is left. Turn 3: no land; {R}{R} pay Expedite and Crimson Wisps.
+        # Turn 4: the third, Ancestral Anger.
+        stats = pinned_game(["Mountain", "Mountain", "Sol Ring", "Expedite", "Crimson Wisps", "Ancestral Anger",
+                             COSTLY], rest=[COSTLY] * 12)
+        self.assertEqual([stats["engine_ready_by_turn"][t] for t in (1, 2, 3, 4)], [0, 0, 0, 1])
+
+    def test_sol_rings_mana_pays_for_the_commander_the_turn_it_enters(self):
+        # Turn 1: Mountain pays Expedite. Turn 2: two Mountains pay Fists of
+        # Flame. Turn 3 draws Sol Ring: a Mountain pays it; the other two and
+        # its {C}{C} pay Zada, and nothing is left for Ancestors' Aid. Turn
+        # 4: no land; the Aid is the third payoff.
+        stats = pinned_game(["Mountain"] * 3 + ["Expedite", "Fists of Flame", "Ancestors' Aid", COSTLY],
+                            rest=[COSTLY] * 9 + ["Sol Ring", COSTLY, COSTLY])
+        self.assertEqual([stats["engine_ready_by_turn"][t] for t in (2, 3, 4)], [0, 0, 1])
+
+    def test_a_payoff_that_was_cast_leaves_the_hand(self):
+        # Turn 1: Mountain pays Expedite. From then on the hand holds only
+        # Siege-Gang Commander, which two Mountains cannot cast: no castable
+        # spell on turns 1 and 2.
+        stats = pinned_game(["Mountain", "Mountain", "Expedite"] + [COSTLY] * 4, rest=[COSTLY] * 12)
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 0])
+
+
 class LandTableTests(unittest.TestCase):
     """A land with no entry stops the run (owner decision 2, 2026-11-30).
     Every land of the deck is played through the run by the mana-table guard

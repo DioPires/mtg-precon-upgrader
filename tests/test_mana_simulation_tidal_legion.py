@@ -109,6 +109,58 @@ class RockCastTests(unittest.TestCase):
 
 
 
+# A card of the deck ({4}{U}{U}) that is neither a land, a rock nor a payoff,
+# and that two or three Islands cannot cast.
+COSTLY = "Harmonized Crescendo"
+
+
+def pinned_game(seven, draws=()):
+    """run_simulation (the function the exporter's chunks run), one game, the
+    shuffle pinned: ``seven`` padded with COSTLY is the opening hand and
+    ``draws`` the draws of turns 1, 2, ... in order, then COSTLY."""
+    seven = list(seven) + [COSTLY] * (7 - len(seven))
+    order = [COSTLY] * 12 + list(reversed(draws)) + seven
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), METADATA, 1)
+
+
+class OnePoolTests(unittest.TestCase):
+    """Legal casts (spendable-mana plan, stage 2): the turn's rocks, the
+    commander and the payoffs are paid from one pool, so mana spent on one
+    does not pay for another, and a payoff that was cast leaves the hand.
+    Card texts: Namor the Sub-Mariner {1}{U}{U}, a legendary creature;
+    Arcane Signet {2}, one mana of the commander's colours ({U}); Rivendell
+    "enters tapped unless you control a legendary creature. {T}: Add {U}.";
+    Deeproot Pilgrimage {1}{U}, an enchantment; Lullmage Mentor {1}{U}{U}, a
+    creature; Island {U}. The module casts Namor once it can pay for him after
+    its rocks; the turn's mana record is still the board at the end of the
+    turn (stage 3 changes that reading)."""
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_the_commander(self):
+        # Turns 1-3: an Island each (Rivendell would enter tapped). Turn 3
+        # draws Arcane Signet: two Islands pay it; the third Island and the
+        # Signet are {U}{U}, one short of Namor. Turn 4: Rivendell enters
+        # tapped (no legendary creature): three Islands and the Signet, 4;
+        # they pay Namor. Turn 5: Rivendell too, 5.
+        stats = pinned_game(["Island", "Island", "Island", "Rivendell"], draws=[COSTLY, COSTLY, "Arcane Signet"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (3, 4, 5)], [4, 4, 5])
+
+    def test_mana_spent_on_the_commander_does_not_pay_for_a_payoff(self):
+        # Turn 2: two Islands pay Deeproot Pilgrimage (one payoff). Turn 3:
+        # three Islands pay Namor; nothing is left for Lullmage Mentor, drawn
+        # that turn. Turn 4: four Islands pay the Mentor (two payoffs). The
+        # engine figure counts the turns with two payoffs out.
+        stats = pinned_game(["Island"] * 4 + ["Deeproot Pilgrimage"], draws=[COSTLY, COSTLY, "Lullmage Mentor"])
+        self.assertEqual([stats["engine_ready_by_turn"][t] for t in (2, 3, 4)], [0, 0, 1])
+
+    def test_a_payoff_that_was_cast_leaves_the_hand(self):
+        # Turn 2: two Islands pay Deeproot Pilgrimage. From then on the hand
+        # holds only Harmonized Crescendo ({4}{U}{U}), which two Islands
+        # cannot cast: no castable spell on turns 1 to 3.
+        stats = pinned_game(["Island", "Island", "Deeproot Pilgrimage"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 0])
+
+
 class LandEntryTests(unittest.TestCase):
     """Every land of the deck is played through the run by the mana-table
     guard (tests/test_mana_simulation_tables.py)."""

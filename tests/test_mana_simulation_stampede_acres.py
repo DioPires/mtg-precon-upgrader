@@ -87,6 +87,51 @@ def one_game(seven, draws=(), bottom=(), metadata=METADATA):
         return sim.run_simulation(list(order), metadata, 1)
 
 
+class OnePoolTests(unittest.TestCase):
+    """Legal casts (spendable-mana plan, stage 2): the turn's mana cards are
+    paid from one pool, so mana spent on one card does not pay for another,
+    and a rock's or an untapped found land's mana joins that pool as it
+    enters. Card texts (data/card-metadata.json): Sol Ring {1}, "{T}: Add
+    {C}{C}."; Arcane Signet {2}, one mana of the commander's colours ({R},
+    {G} or {W}); Nature's Lore {1}{G}, "Search your library for a Forest
+    card, put that card onto the battlefield" (a basic Forest enters
+    untapped); Elvish Mystic {G}, "{T}: Add {G}.", from the turn after it
+    enters; Forest {G}, Plains {W}. The turn's mana record is still the board
+    at the end of the turn (stage 3 changes that reading)."""
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_a_ramp_spell(self):
+        # Turn 1: the Forest's {G} pays Sol Ring; its {C}{C} cannot pay
+        # Nature's Lore's {G}: the Forest and Sol Ring, 3 ({G} 1). Turn 2:
+        # no land; {G} and {C} pay Nature's Lore, which finds the library's
+        # Forest: two Forests and Sol Ring, 4 ({G} 2).
+        stats = one_game(["Forest", "Sol Ring", "Nature's Lore"], bottom=["Forest"])
+        self.assertEqual(([stats["mana_by_turn"][t][0] for t in (1, 2)],
+                          [stats["g_by_turn"][t][0] for t in (1, 2)]),
+                         ([3, 4], [1, 2]))
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_a_mana_creature(self):
+        # Turn 1: the Forest pays Sol Ring; {C}{C} cannot pay Elvish Mystic's
+        # {G}. Turn 2: the Forest pays the Mystic, which makes no mana that
+        # turn: 3. Turn 3: the Forest, Sol Ring and the Mystic, 4.
+        stats = one_game(["Forest", "Sol Ring", "Elvish Mystic"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [3, 3, 4])
+
+    def test_a_rocks_mana_pays_for_the_next_rock(self):
+        # Turn 1: the Forest pays Sol Ring and Sol Ring's {C}{C} pays Arcane
+        # Signet: the Forest, Sol Ring and the Signet, 4.
+        stats = one_game(["Forest", "Sol Ring", "Arcane Signet"])
+        self.assertEqual(stats["mana_by_turn"][1], [4])
+
+    def test_an_untapped_land_a_ramp_spell_finds_pays_for_the_next_card(self):
+        # Turn 1: Plains (ranked above the Forest by name): {W}, no {G} for
+        # the Mystic. Turn 2: the Forest; {W}{G} pay Nature's Lore, which
+        # finds the library's Forest untapped; its {G} pays Elvish Mystic: 3
+        # (the Mystic makes nothing yet). Turn 3: Plains, two Forests and the
+        # Mystic, 4.
+        stats = one_game(["Forest", "Plains", "Nature's Lore", "Elvish Mystic"], bottom=["Forest"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 3, 4])
+
+
 class LandTableTests(unittest.TestCase):
     """Lands through the whole simulation run. Card texts: Castle Ardenvale
     "enters tapped unless you control a Plains. {T}: Add {W}."; Plains adds

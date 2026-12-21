@@ -72,6 +72,54 @@ class TappedLandDropTests(unittest.TestCase):
                          ([1, 3, 4], {1: 0, 2: 1}))
 
 
+def mana(stats, *ts):
+    return [stats["mana_by_turn"][t][0] for t in ts]
+
+
+class OnePoolTests(unittest.TestCase):
+    """Legal casts (spendable-mana plan, stage 2): the turn's mana cards are
+    paid from one pool, so mana spent on one card does not pay for another,
+    and a rock's or an untapped found land's mana joins that pool as it
+    enters. Card texts (data/card-metadata.json): Sol Ring {1}, "{T}: Add
+    {C}{C}."; Arcane Signet {2}, one mana of the commander's colours ({R},
+    {G} or {W}); Three Visits {1}{G}, "Search your library for a Forest
+    card, put it onto the battlefield" (a basic Forest enters untapped);
+    Llanowar Elves {G}, "{T}: Add {G}.", from the turn after it enters;
+    Forest {G}, Mountain {R}. The turn's mana record is still the board at
+    the end of the turn (stage 3 changes that reading)."""
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_a_ramp_spell(self):
+        # Turn 1: the Forest's {G} pays Sol Ring; its {C}{C} cannot pay Three
+        # Visits' {G}: 3 ({G} 1). Turn 2: no land; {G} and {C} pay Three
+        # Visits, which finds the library's Forest: 4 ({G} 2).
+        stats = pinned_game(["Forest", "Sol Ring", "Three Visits"] + [FILLER] * 4,
+                            rest=["Forest"] + [FILLER] * 13)
+        self.assertEqual((mana(stats, 1, 2), [stats["g_by_turn"][t][0] for t in (1, 2)]),
+                         ([3, 4], [1, 2]))
+
+    def test_mana_spent_on_a_rock_does_not_pay_for_a_mana_creature(self):
+        # Turn 1: the Forest pays Sol Ring; {C}{C} cannot pay Llanowar
+        # Elves' {G}. Turn 2: the Forest pays the Elves, which make nothing
+        # that turn: 3. Turn 3: 4.
+        stats = pinned_game(["Forest", "Sol Ring", "Llanowar Elves"] + [FILLER] * 4)
+        self.assertEqual(mana(stats, 1, 2, 3), [3, 3, 4])
+
+    def test_a_rocks_mana_pays_for_the_next_rock(self):
+        # Turn 1: the Forest pays Sol Ring and its {C}{C} pays Arcane Signet:
+        # the Forest, Sol Ring and the Signet, 4.
+        stats = pinned_game(["Forest", "Sol Ring", "Arcane Signet"] + [FILLER] * 4)
+        self.assertEqual(mana(stats, 1), [4])
+
+    def test_an_untapped_land_a_ramp_spell_finds_pays_for_the_next_card(self):
+        # Turn 1: the Mountain (ranked above the Forest by name): {R}, no
+        # {G} for the Elves. Turn 2: the Forest; {R}{G} pay Three Visits,
+        # which finds the library's Forest untapped; its {G} pays Llanowar
+        # Elves: 3. Turn 3: Mountain, two Forests and the Elves, 4.
+        stats = pinned_game(["Forest", "Mountain", "Three Visits", "Llanowar Elves"] + [FILLER] * 3,
+                            rest=["Forest"] + [FILLER] * 13)
+        self.assertEqual(mana(stats, 1, 2, 3), [1, 3, 4])
+
+
 class LandEntryTests(unittest.TestCase):
     """Every land of the deck is played through the run by the mana-table
     guard (tests/test_mana_simulation_tables.py)."""
