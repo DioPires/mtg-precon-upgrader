@@ -37,9 +37,16 @@ Modeling choices, conservative unless stated:
   counted as a flexible U/R source (the face the pilot lacks): optimistic.
 - Riverpyre Verge always makes {R}; its {U} needs an Island or a Mountain, so it
   is flexible only with an Island- or Mountain-typed land out.
-- Cascade Bluffs makes {C}; its filter turns one U/R mana into two, so like
-  Reflecting Pool it is flexible while another coloured source is untapped,
-  colourless otherwise.
+- Reflecting Pool makes one mana of a type another land on the battlefield
+  could produce (LAND_MANA_TYPES, read off each card: costs, activation
+  conditions and spending restrictions ignored, tapped lands counted, rocks
+  not lands; the Pathway either face, as above): {U} or {R} when those lands
+  could produce both, else the one they could, else {C} when they could
+  produce only other types, and nothing with no other land. The land drop's
+  ranking and the fetch land's colour count read it the same way.
+- Cascade Bluffs makes {C}; its filter turns one U/R mana into two, so it is
+  flexible while another coloured source (a land, Reflecting Pool included,
+  or a rock other than Lotus Petal) is untapped, colourless otherwise.
 - Cavern of Souls' coloured mana only casts creatures of the chosen type: {C}.
 - Spell // land modal cards (Valakut Awakening // Valakut Stoneforge, Sink into
   Stupor // Soporific Springs, Pinnacle Monk // Mystic Peak, Hydroelectric
@@ -54,6 +61,8 @@ Modeling choices, conservative unless stated:
 - Life payments (City of Brass, Mana Confluence, Steam Vents, Shivan Reef,
   Fiery Islet, the fetch land, the pay-life modal lands, Talisman of
   Creativity) are not tracked.
+- Every land has an entry in the land tables; a land with none stops the run
+  (an error naming the card).
 """
 
 import argparse
@@ -157,16 +166,76 @@ U_ONLY_LANDS = {"Island", "Otawara, Soaring City", "Sink into Stupor // Soporifi
                 "Hydroelectric Specimen // Hydroelectric Laboratory"}
 R_ONLY_LANDS = {"Mountain", "Valakut Awakening // Valakut Stoneforge", "Pinnacle Monk // Mystic Peak"}
 
-# Lands that produce U (used for land-play priority and fetch colour need).
-U_PRODUCING_LANDS = FLEXIBLE_LANDS | U_ONLY_LANDS | {"Reflecting Pool", "Cascade Bluffs",
-                                                     "Riverpyre Verge"}
+# Lands that produce U (used for land-play priority and fetch colour need;
+# Reflecting Pool is read off the board, produces_colours).
+U_PRODUCING_LANDS = FLEXIBLE_LANDS | U_ONLY_LANDS | {"Cascade Bluffs", "Riverpyre Verge"}
 
 # Lands that produce R.
-R_PRODUCING_LANDS = FLEXIBLE_LANDS | R_ONLY_LANDS | {"Reflecting Pool", "Cascade Bluffs",
-                                                     "Riverpyre Verge"}
+R_PRODUCING_LANDS = FLEXIBLE_LANDS | R_ONLY_LANDS | {"Cascade Bluffs", "Riverpyre Verge"}
 
 # Colorless-only lands.
 C_ONLY_LANDS = {"Riptide Laboratory", "Cavern of Souls"}
+
+REFLECTING_POOL = "Reflecting Pool"
+CASCADE_BLUFFS = "Cascade Bluffs"
+
+# The types of mana (WUBRG and C) each land's mana abilities could produce,
+# read off the card: costs, activation conditions and spending restrictions
+# ignored (Cascade Bluffs' {U/R}, Riverpyre Verge's Island-or-Mountain
+# condition, Cavern of Souls' creature-only mana). Reflecting Pool reads it
+# for the other lands on the battlefield (reflecting_pool_types). Exotic
+# Orchard: the commander's colours, the fleet's reading; the Pathway: either
+# face, the module's reading (docstring). A modal card: its land face. A
+# fetch land has no mana ability, and another Reflecting Pool copies nothing
+# of its own.
+LAND_MANA_TYPES: dict[str, frozenset] = {
+    "Island": frozenset("U"), "Otawara, Soaring City": frozenset("U"),
+    "Sink into Stupor // Soporific Springs": frozenset("U"),
+    "Hydroelectric Specimen // Hydroelectric Laboratory": frozenset("U"),
+    "Mountain": frozenset("R"), "Valakut Awakening // Valakut Stoneforge": frozenset("R"),
+    "Pinnacle Monk // Mystic Peak": frozenset("R"),
+    "Command Tower": frozenset("UR"), "Steam Vents": frozenset("UR"), "Sulfur Falls": frozenset("UR"),
+    "Training Center": frozenset("UR"), "Stormcarved Coast": frozenset("UR"),
+    "Riverglide Pathway // Lavaglide Pathway": frozenset("UR"), "Exotic Orchard": frozenset("UR"),
+    "Spirebluff Canal": frozenset("UR"), "Fiery Islet": frozenset("UR"), "Frostboil Snarl": frozenset("UR"),
+    "Turbulent Springs": frozenset("UR"), "Riverpyre Verge": frozenset("UR"),
+    "Shivan Reef": frozenset("URC"), "Cascade Bluffs": frozenset("URC"),
+    "City of Brass": frozenset("WUBRG"), "Mana Confluence": frozenset("WUBRG"),
+    "Cavern of Souls": frozenset("WUBRGC"),
+    "Riptide Laboratory": frozenset("C"),
+    "Polluted Delta": frozenset(), "Reflecting Pool": frozenset(),
+}
+
+
+def land_mana_types(name: str) -> frozenset:
+    """The types of mana a land could produce (LAND_MANA_TYPES); a land with
+    no entry stops the run."""
+    if name not in LAND_MANA_TYPES:
+        raise ValueError(f"mana_simulation_chain_ignition: {name} has no entry in the land tables; "
+                         "add one read off the card's text")
+    return LAND_MANA_TYPES[name]
+
+
+def reflecting_pool_types(battlefield_lands: list[str], pool_idx: int) -> frozenset:
+    """The types the Reflecting Pool at ``pool_idx`` could make: those the
+    other lands on the battlefield could produce, tapped ones included."""
+    types = set()
+    for i, land in enumerate(battlefield_lands):
+        if i != pool_idx:
+            types |= land_mana_types(land)
+    return frozenset(types)
+
+
+def produces_colours(name: str, battlefield_lands: list[str]) -> tuple[bool, bool]:
+    """Whether a land produces {U} and {R}, for the land drop's ranking and
+    the fetch land's colour count: the land tables' reading; Reflecting Pool
+    the types of the lands in ``battlefield_lands`` (the board it is on, or
+    would enter)."""
+    if name == REFLECTING_POOL:
+        types = reflecting_pool_types(battlefield_lands, battlefield_lands.index(name)
+                                      if name in battlefield_lands else -1)
+        return "U" in types, "R" in types
+    return name in U_PRODUCING_LANDS, name in R_PRODUCING_LANDS
 
 # Lands that always enter tapped in this model.
 ALWAYS_TAPPED_LANDS = {"Valakut Awakening // Valakut Stoneforge"}
@@ -322,7 +391,8 @@ def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int
     """Return (U, R, C, flexible) mana a single untapped land produces.
 
     Reflecting Pool and Cascade Bluffs are handled by the caller, which knows
-    the rest of the board.
+    the rest of the board. A land with no entry in the land tables stops the
+    run.
     """
     if name in C_ONLY_LANDS:
         return (0, 0, 1, 0)
@@ -344,11 +414,11 @@ def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int
     if name in R_ONLY_LANDS:
         return (0, 1, 0, 0)
 
-    if name in {"Reflecting Pool", "Cascade Bluffs"}:
+    if name in {REFLECTING_POOL, CASCADE_BLUFFS}:
         return (0, 0, 0, 0)
 
-    # Fallback: colorless.
-    return (0, 0, 1, 0)
+    raise ValueError(f"mana_simulation_chain_ignition: {name} has no entry in the land tables; "
+                     "add one read off the card's text")
 
 
 MAX_MULLIGANS = 2
@@ -420,9 +490,10 @@ class GameState:
         tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
         base = 0 if tapped else 10
 
-        if name in U_PRODUCING_LANDS and name in R_PRODUCING_LANDS:
+        makes_u, makes_r = produces_colours(name, self.battlefield_lands)
+        if makes_u and makes_r:
             base += 5
-        elif name in U_PRODUCING_LANDS or name in R_PRODUCING_LANDS:
+        elif makes_u or makes_r:
             base += 2
 
         return base
@@ -430,8 +501,9 @@ class GameState:
     def _resolve_fetch(self):
         """Resolve a fetch land: search for a land matching the colour we need.
         Polluted Delta finds an Island or Swamp card: the Island-typed lands."""
-        u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
-        r_sources = sum(1 for l in self.battlefield_lands if l in R_PRODUCING_LANDS)
+        colours = [produces_colours(l, self.battlefield_lands) for l in self.battlefield_lands]
+        u_sources = sum(1 for makes_u, _ in colours if makes_u)
+        r_sources = sum(1 for _, makes_r in colours if makes_r)
         valid = ISLAND_TYPED_LANDS
 
         fetchable = [(i, card) for i, card in enumerate(self.library) if card in valid]
@@ -464,13 +536,16 @@ class GameState:
         """Total available mana from untapped lands + rocks."""
         pool = ManaPool()
 
-        untapped = [l for i, l in enumerate(self.battlefield_lands)
-                    if i not in self.tapped_lands]
-
-        filter_count = 0
-        for land in untapped:
-            if land in {"Reflecting Pool", "Cascade Bluffs"}:
-                filter_count += 1
+        bluffs_count = 0
+        pool_types: list[frozenset] = []
+        for i, land in enumerate(self.battlefield_lands):
+            if i in self.tapped_lands:
+                continue
+            if land == CASCADE_BLUFFS:
+                bluffs_count += 1
+                continue
+            if land == REFLECTING_POOL:
+                pool_types.append(reflecting_pool_types(self.battlefield_lands, i))
                 continue
             u, r, c, f = compute_land_mana(land, self.battlefield_lands)
             pool.U += u
@@ -489,14 +564,27 @@ class GameState:
                 pool.U += rdef.get("U", 0)
                 pool.R += rdef.get("R", 0)
 
-        # Reflecting Pool copies a type another land could produce, and
-        # Cascade Bluffs filters one U/R mana into two: each is a flexible U/R
-        # source as long as one other coloured source is untapped.
-        if filter_count:
+        # Reflecting Pool: one mana of a type another land could produce
+        # (reflecting_pool_types): U or R when both are among them, else the
+        # one that is, else {C} (any other type pays only generic costs), and
+        # nothing when no other land could produce any.
+        for types in pool_types:
+            if "U" in types and "R" in types:
+                pool.flexible += 1
+            elif "U" in types:
+                pool.U += 1
+            elif "R" in types:
+                pool.R += 1
+            elif types:
+                pool.C += 1
+
+        # Cascade Bluffs filters one U/R mana into two: a flexible U/R source
+        # as long as one other coloured source is untapped, {C} otherwise.
+        if bluffs_count:
             if pool.U or pool.R or pool.flexible:
-                pool.flexible += filter_count
+                pool.flexible += bluffs_count
             else:
-                pool.C += filter_count
+                pool.C += bluffs_count
 
         # Lotus Petal: one flexible mana, on the turn it was played only.
         if self.petal_turn is not None and self.petal_turn == self.current_turn:
@@ -624,6 +712,10 @@ def run_simulation(decklist: list[str], metadata: dict,
                    num_games: int = NUM_GAMES) -> dict:
     """Run num_games simulations and collect stats."""
     land_set = {name for name in set(decklist) if is_land_card(name, metadata)}
+    # Every land has an entry in the land tables: one with none stops the run.
+    for name in sorted(land_set):
+        compute_land_mana(name, [])
+        land_mana_types(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     u_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

@@ -6,18 +6,58 @@ be paid with either {G} or 2 life"). A two-colour hybrid symbol is one mana
 that either of its colours pays, a Phyrexian symbol is paid with 2 life, free
 in mana (owner decision 2026-11-30). The module's pool counts black, green,
 colourless and flexible (black or green) mana.
+
+The land and land-search cases (approved mana-table fix, 2026-11-30) read the
+card texts in the same file (2026-12-21):
+- Crypt of Agadeem, Hagra Broodpit (the land face of Hagra Mauling // Hagra
+  Broodpit): "This land enters tapped." and "{T}: Add {B}."
+- Darkbore Pathway: front face "{T}: Add {B}.", back face "{T}: Add {G}.";
+  one face is played, and it stays that face. The face is the goldfish's
+  rule (approved plan): the one that adds a commander colour ({B} or {G})
+  the lands on the battlefield lack, the front face on a tie.
+- Sakura-Tribe Elder ({1}{G}): "Search your library for a basic land card,
+  put that card onto the battlefield tapped". Simulacrum Shaper ({1}{G}{G}):
+  the same search, "onto the battlefield tapped".
+- Dryad Arbor: a Land Creature, "affected by summoning sickness": no mana the
+  turn it enters, and it does not enter tapped.
+- Underground Mortuary: "This land enters tapped." Vernal Fen: "enters
+  tapped unless you control two or more basic lands." Turbulent Fen: "enters
+  tapped unless your opponents control eight or more lands", which the module
+  reads as untapped once two other lands are out (its kept third-land rule).
+  Verdant Catacombs puts the land it finds "onto the battlefield" and says
+  nothing of tapped: the land enters as its own text says.
+- Bojuka Bog: "This land enters tapped." and "{T}: Add {B}."
+- Hall of Echoes: "{T}: Add {C}."
+
+The "tapped land drop" figure (etbTapped) counts the land the turn's land
+drop put onto the battlefield (a fetched land included) when it entered
+tapped; a land a ramp card finds and a summoning-sick Dryad Arbor do not
+count (approved plan).
+
+Each simulation case runs the module's simulation (``_run_chunk``, the
+function the exporter's ``run_parallel`` runs for each chunk) with the random
+generator seeded, or with the shuffle pinned where the library order decides
+the case.
 """
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_eternal_harvest")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 ARTISAN, POD = "Fiend Artisan", "Birthing Pod"
+# A planeswalker the deck runs, {4}{B}{B}: never a land drop or a mana card here.
+FILLER = "Liliana, Dreadhorde General"
+HAGRA = "Hagra Mauling // Hagra Broodpit"
+PATHWAY = "Darkbore Pathway"
+SEED = 0xDEC1115
+GAMES = 10
 
 
 def pool(B=0, G=0, C=0, flexible=0):
@@ -53,6 +93,171 @@ class SymbolCostTests(unittest.TestCase):
         for label, mana, want in (("three C", pool(C=3), True), ("two C", pool(C=2), False)):
             with self.subTest(pool=label):
                 self.assertEqual(castable([POD], mana) == [POD], want)
+
+
+def seeded_run(deck, games=GAMES, metadata=METADATA):
+    """The module's simulation run on ``deck``, the random generator seeded."""
+    random.seed(SEED)
+    return sim._run_chunk((list(deck), metadata, games))
+
+
+def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
+    """The module's simulation run, one game, the shuffle pinned: ``seven`` is
+    the opening hand and ``rest`` the library, drawn from its end."""
+    order = list(rest) + list(seven)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim._run_chunk((list(order), metadata, 1))
+
+
+def first_turns(stats, key, upto):
+    return [stats[key][t][0] for t in range(1, upto + 1)]
+
+
+class TappedLandTests(unittest.TestCase):
+    def test_a_land_that_enters_tapped_makes_no_mana_the_turn_it_enters(self):
+        # A deck of 99 copies: every hand keeps seven of them, one is played
+        # each turn, tapped. Turn t has t - 1 untapped lands, each {B}: 0, 1,
+        # 2, 3 mana on turns 1 to 4, black 1 and green 0 on turn 2, both land
+        # drops tapped, in every game.
+        for card in ("Crypt of Agadeem", HAGRA):
+            with self.subTest(card=card):
+                stats = seeded_run([card] * 99)
+                self.assertEqual(
+                    ([stats["mana_by_turn"][t] for t in range(1, 5)], stats["b_by_turn"][2],
+                     stats["g_by_turn"][2], stats["tapped_land_turns"], dict(stats["mulligan_attempts"])),
+                    ([[0] * GAMES, [1] * GAMES, [2] * GAMES, [3] * GAMES],
+                     [1] * GAMES, [0] * GAMES, {1: GAMES, 2: GAMES}, {0: GAMES}))
+
+
+class PathwayTests(unittest.TestCase):
+    def test_darkbore_pathway_is_played_as_one_face_for_the_game(self):
+        # (A) Darkbore Pathway and a Forest: turn 1 plays the Pathway (it
+        # ranks first) on an empty battlefield: both colours lacking, the
+        # front face, {B}. Turn 2 adds the Forest: black 1, green 1.
+        # (B) Two Swamps; turn 2 draws the Pathway. Turn 1: a Swamp. Turn 2:
+        # the Pathway beside {B}: the back face, {G}: black 1, green 1. Turn
+        # 3 adds the other Swamp; the Pathway stays {G}: black 2, green 1.
+        # (C) Swamp and Forest; turn 3 draws the Pathway. Both colours are
+        # out: the front face, {B}: black 2, green 1 on turn 3.
+        a = pinned_game([PATHWAY, "Forest"] + [FILLER] * 5)
+        b = pinned_game(["Swamp", "Swamp"] + [FILLER] * 5, rest=[FILLER] * 10 + [PATHWAY, FILLER])
+        c = pinned_game(["Swamp", "Forest"] + [FILLER] * 5, rest=[FILLER] * 9 + [PATHWAY, FILLER, FILLER])
+        self.assertEqual(
+            ((first_turns(a, "b_by_turn", 2), first_turns(a, "g_by_turn", 2)),
+             (first_turns(b, "b_by_turn", 3), first_turns(b, "g_by_turn", 3)),
+             (first_turns(c, "b_by_turn", 3), first_turns(c, "g_by_turn", 3))),
+            (([1, 1], [0, 1]),
+             ([1, 1, 2], [0, 1, 1]),
+             ([1, 1, 2], [0, 1, 1])))
+
+    def test_the_pathway_reads_what_the_lands_on_the_battlefield_make(self):
+        # Takenuma, Abandoned Mire ("{T}: Add {B}."), Bojuka Bog and
+        # Llanowar Elves ({G}, "{T}: Add {G}."); turn 2 draws the Pathway.
+        # Turn 1: Takenuma (untapped; the Bog enters tapped): {B}, and the
+        # Elves wait for {G}. Turn 2: the Pathway beside {B}: green is the
+        # commander colour the lands lack, the back face, {G}: black 1,
+        # green 1, and the Elves are cast. Turn 3: the Bog, tapped; the
+        # Elves add {G}: 3 mana, green 2.
+        stats = pinned_game(["Takenuma, Abandoned Mire", "Bojuka Bog", "Llanowar Elves"] + [FILLER] * 4,
+                            rest=[FILLER] * 10 + [PATHWAY, FILLER])
+        self.assertEqual((first_turns(stats, "mana_by_turn", 3), first_turns(stats, "b_by_turn", 3),
+                          first_turns(stats, "g_by_turn", 3)),
+                         ([1, 2, 3], [1, 1, 1], [0, 1, 2]))
+
+
+class RampSearchTests(unittest.TestCase):
+    def test_the_basic_a_creature_finds_enters_tapped_and_is_not_the_land_drop(self):
+        # (A) Forest, Forest, Sakura-Tribe Elder; the library's one basic
+        # under it is a Swamp. Turn 1: a Forest. Turn 2: the other Forest
+        # (untapped), then the Elder ({1}{G}) finds the Swamp, tapped. Turn 2
+        # mana: the two Forests, 2; black 0. Turn 3: three lands, 3. No land
+        # drop entered tapped: 0 and 0.
+        # (B) Forest, Forest, Sol Ring, Simulacrum Shaper; a Swamp in the
+        # library. Turn 1: a Forest and Sol Ring. Turn 2: the other Forest
+        # (untapped) and the Shaper ({1}{G}{G}), whose Swamp enters tapped.
+        # Turn 2 mana: two Forests and Sol Ring, 4. No land drop entered
+        # tapped: 0 and 0.
+        a = pinned_game(["Forest", "Forest", "Sakura-Tribe Elder"] + [FILLER] * 4,
+                        rest=["Swamp"] + [FILLER] * 12)
+        b = pinned_game(["Forest", "Forest", "Sol Ring", "Simulacrum Shaper"] + [FILLER] * 3,
+                        rest=["Swamp"] + [FILLER] * 12)
+        self.assertEqual(
+            ((first_turns(a, "mana_by_turn", 3), a["b_by_turn"][2], a["tapped_land_turns"]),
+             (first_turns(b, "mana_by_turn", 2), b["tapped_land_turns"])),
+            (([1, 2, 3], [0], {1: 0, 2: 0}),
+             ([3, 4], {1: 0, 2: 0})))
+
+
+class DryadArborTests(unittest.TestCase):
+    def test_dryad_arbor_makes_no_mana_the_turn_it_enters(self):
+        # Forest and Dryad Arbor: turn 1 the Forest (equal rank, the module
+        # breaks the tie by name), turn 2 the Arbor, summoning sick: turn 2
+        # makes the Forest's {G} only, 1; turn 3 both, 2. The Arbor does not
+        # enter tapped: no tapped land drop.
+        stats = pinned_game(["Forest", "Dryad Arbor"] + [FILLER] * 5)
+        self.assertEqual((first_turns(stats, "mana_by_turn", 3), stats["tapped_land_turns"]),
+                         ([1, 1, 2], {1: 0, 2: 0}))
+
+
+class FetchTests(unittest.TestCase):
+    def test_a_fetched_land_enters_as_its_own_text_says(self):
+        # Hand: Verdant Catacombs and Bojuka Bog. Turn 1 plays the Catacombs,
+        # which finds the library's one Swamp or Forest card, on an empty
+        # battlefield (no basic land, no other land). Turn 2 plays Bojuka
+        # Bog, tapped: the found land's one mana. Underground Mortuary,
+        # Vernal Fen and Turbulent Fen enter tapped: 0 mana on turn 1, a
+        # tapped land drop. Dryad Arbor enters untapped but summoning sick:
+        # 0 mana, no tapped drop. A Swamp: 1 mana.
+        cases = {"Underground Mortuary": ([0, 1], {1: 1, 2: 1}),
+                 "Vernal Fen": ([0, 1], {1: 1, 2: 1}),
+                 "Turbulent Fen": ([0, 1], {1: 1, 2: 1}),
+                 "Dryad Arbor": ([0, 1], {1: 0, 2: 1}),
+                 "Swamp": ([1, 1], {1: 0, 2: 1})}
+        for found, (mana, tapped) in cases.items():
+            with self.subTest(found=found):
+                stats = pinned_game(["Verdant Catacombs", "Bojuka Bog"] + [FILLER] * 5,
+                                    rest=[found] + [FILLER] * 12)
+                self.assertEqual((first_turns(stats, "mana_by_turn", 2), stats["tapped_land_turns"]),
+                                 (mana, tapped))
+
+    def test_a_fetched_fen_enters_untapped_once_its_condition_holds(self):
+        # Swamp and Forest on turns 1 and 2; turn 3 draws the Catacombs and
+        # plays it. Two basic lands are out (Vernal Fen untapped) and two
+        # other lands (Turbulent Fen untapped under the module's third-land
+        # rule): turn 3 makes 3.
+        for found in ("Vernal Fen", "Turbulent Fen"):
+            with self.subTest(found=found):
+                stats = pinned_game(["Swamp", "Forest"] + [FILLER] * 5,
+                                    rest=[found] + [FILLER] * 9 + ["Verdant Catacombs", FILLER, FILLER])
+                self.assertEqual(first_turns(stats, "mana_by_turn", 3), [1, 2, 3])
+
+
+class LandEntryTests(unittest.TestCase):
+    def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
+        # A made-up land, held by no table of the module, at the bottom of
+        # the library under thirteen fillers: the seven and ten draws never
+        # reach it. The run stops on it all the same. (Every land of the
+        # deck is played through the run by the mana-table guard,
+        # tests/test_mana_simulation_tables.py.)
+        probe = {"type_line": "Land", "mana_cost": "", "cmc": 0.0,
+                 "oracle_text": "{T}: Add {C}.", "colors": []}
+        metadata = dict(METADATA, **{"Probe Land": probe})
+        with self.assertRaisesRegex(ValueError, "mana_simulation_eternal_harvest.*Probe Land"):
+            pinned_game(["Swamp"] * 3 + [FILLER] * 4, rest=["Probe Land"] + [FILLER] * 13, metadata=metadata)
+
+    def test_a_colourless_land_still_reads(self):
+        stats = seeded_run(["Hall of Echoes"] * 99)
+        self.assertEqual((stats["mana_by_turn"][1], stats["b_by_turn"][1], stats["g_by_turn"][1]),
+                         ([1] * GAMES, [0] * GAMES, [0] * GAMES))
+
+    def test_verdant_catacombs_is_still_played_first_by_name(self):
+        # Hand: Swamp and Verdant Catacombs; the library's one Swamp or Forest
+        # card is a Forest. Turn 1 plays the Catacombs and finds the Forest:
+        # {G}, no {B}. Turn 2 adds the Swamp.
+        stats = pinned_game(["Swamp", "Verdant Catacombs"] + [FILLER] * 5,
+                            rest=["Forest"] + [FILLER] * 12)
+        self.assertEqual((stats["b_by_turn"][1], stats["g_by_turn"][1], stats["mana_by_turn"][2]),
+                         ([0], [1], [2]))
 
 
 if __name__ == "__main__":

@@ -21,6 +21,9 @@ v1.7 (DEC-471): Sink into Stupor // Soporific Springs is now modeled as an
 MDFC backup land with pay-3-life untapped entry. Previously its front-face
 Instant type excluded it from the land pool entirely, so the ALWAYS_TAPPED
 entry was dead code and the land face never contributed mana.
+
+Every land has an entry in the land tables (U_LANDS, C_ONLY_LANDS); a land
+with none stops the run (an error naming the card).
 """
 
 import argparse
@@ -202,13 +205,19 @@ class ManaPool:
 
 
 def compute_land_mana(name: str) -> tuple[int, int]:
-    """Return (U, C) mana production for an untapped land."""
+    """Return (U, C) mana production for an untapped land; a land with no
+    entry in the land tables stops the run."""
 
     if name in U_LANDS:
         return (1, 0)
 
-    # Fountainport, Reliquary Tower, Command Beacon, Ash Barrens: {C}
-    return (0, 1)
+    # Fountainport, Reliquary Tower, Command Beacon, Ash Barrens, Three Tree
+    # City: {C}
+    if name in C_ONLY_LANDS:
+        return (0, 1)
+
+    raise ValueError(f"mana_simulation_tidal_legion: {name} has no entry in the land tables; "
+                     "add one read off the card's text")
 
 
 # --- Decklist builder ---
@@ -483,6 +492,9 @@ def run_simulation(decklist: list[str], metadata: dict,
     # MDFC spell//land: front-face classification misses the land face
     # (DEC-471) — count it as a mana source for mulligans and land drops.
     land_set |= MDFC_PAY_LIFE_LANDS.intersection(decklist)
+    # Every land has an entry in the land tables: one with none stops the run.
+    for name in sorted(land_set):
+        compute_land_mana(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     u_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

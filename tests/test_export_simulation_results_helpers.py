@@ -21193,3 +21193,245 @@ class CreatureEntryTableTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"CREATURE_ENTRY_TRIGGERS Probe Henge Bear: no method text"):
                 exporter.build_goldfish_context(["Forest", "Probe Henge Bear"], {"decklist": []}, HENGE_METADATA,
                                                 "Probe Dragon Commander", ["G"], "synthetic-henge")
+
+
+def small_export(export, metadata=FLEET_METADATA) -> dict:
+    """A deck's export as the fleet run makes it, with few games: only figures
+    that do not depend on the number of games are read."""
+    with patch.object(exporter, "NUM_GAMES", exporter.MANA_SIM_CHUNKS), \
+            patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+        return export(metadata)
+
+
+class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
+    """The published coloredSourceAdequacy counts a fetchland for the colours
+    of the lands it can find in the deck (the mana-table fix's addition,
+    owner-approved 2026-11-30), not the basic land types printed on it."""
+
+    def by_color(self, export) -> dict:
+        # The deck's export: the turn-3, turn-4 and turn-5 source counts it
+        # publishes for each colour (read from deck text, not from games).
+        result = small_export(export)["reliabilityMetrics"]["coloredSourceAdequacy"]
+        return {colour: (row["turn3Sources"], row["turn4Sources"], row["turn5Sources"])
+                for colour, row in result["byColor"].items()}
+
+    def test_perpetual_bloom_counts_each_fetchland_for_the_colours_it_finds(self):
+        # Counted by hand from the deck's 99 and each card's text, by the
+        # reader's rules: a land counts for a colour its "Add" clauses name
+        # ("any color" reads as the commander's colours, G and W); a fetchland
+        # for the colours of the deck's lands it can find; an artifact or
+        # creature of mana value 2 or less by turn 3 (3 by turn 4, 4 by turn
+        # 5) the same way.
+        # Green lands 24: Forest x4; Boseiju, Who Endures; Bountiful
+        # Promenade; Brushland; Canopy Vista; Command Tower; Forbidden
+        # Orchard; Gathering Place; Horizon Canopy; Hushwood Verge; Mana
+        # Confluence; Overgrown Farmland; Plaza of Heroes; Razorverge Thicket;
+        # Sunpetal Grove; Temple Garden; Wooded Bastion; and the fetchlands
+        # Verdant Catacombs and Windswept Heath (a Forest), Flooded Strand (a
+        # Plains: Canopy Vista, Temple Garden) and Prismatic Vista (a basic: a
+        # Forest). White lands 27: Plains x6; Bountiful Promenade;
+        # Brushland; Canopy Vista; Castle Ardenvale; Command Tower; Eiganjo,
+        # Seat of the Empire; Forbidden Orchard; Gathering Place; Horizon
+        # Canopy; Hushwood Verge; Mana Confluence; Overgrown Farmland; Plaza
+        # of Heroes; Razorverge Thicket; Sunpetal Grove; Temple Garden; Wooded
+        # Bastion; and the four fetchlands (Verdant Catacombs and Windswept Heath find Canopy
+        # Vista or Temple Garden, Flooded Strand a Plains, Prismatic Vista a
+        # basic Plains). Mana permanents of mana value 2 or less: green 7
+        # (Arcane Signet, Birds of Paradise, Delighted Halfling, Elvish
+        # Mystic, Fyndhorn Elves, Llanowar Elves, Prosperous Innkeeper's
+        # Treasure), white 5 (Arcane Signet, Avacyn's Pilgrim, Birds,
+        # Halfling, Innkeeper). Before the fix: green 29, white 30.
+        # A known gap of the reader (it predates this change): it reads
+        # "mana of any color" in any case, but a mana symbol only in a clause
+        # after a capitalised "Add", and neither "of that color" nor "of any
+        # one color". Left out though their text makes mana: Jadzia Dax,
+        # Living Legacy (mana value 2: "add an amount of {G}", lower case);
+        # Bloom Tender (mana value 2) and Faeburrow Elder (3) ("add one mana
+        # of that color"); Somberwald Sage ("Add three mana of any one color")
+        # and Transdimensional Bovine ("Add two mana of any one color") (mana
+        # value 3). Utopia
+        # Sprawl is left out by another rule: an Aura is no mana permanent
+        # here. Bala Ged Recovery // Bala Ged Sanctuary and Witch Enchanter //
+        # Witch-Blessed Meadow are read by their fronts (a sorcery; a creature
+        # with no mana ability).
+        self.assertEqual(self.by_color(exporter.export_perpetual_bloom),
+                         {"G": (31, 31, 31), "W": (32, 32, 32)})
+
+    def test_scorched_orbit_counts_each_fetchland_for_the_colours_it_finds(self):
+        # Counted by hand, by the same rules (the commander's colours: B, R,
+        # G). The fetchlands: Bloodstained Mire, Marsh Flats, Verdant
+        # Catacombs, Windswept Heath, Wooded Foothills, Prismatic Vista and
+        # Fabled Passage, and Riveteers Overlook's entering search; each finds
+        # a black, a red and a green land in this deck (the basics, Blood
+        # Crypt, Overgrown Tomb, Stomping Ground, Ziatora's Proving Ground):
+        # 8. Black lands 20: Blood Crypt, Bojuka Bog, City of Brass, Command
+        # Tower, Dakmor Salvage, Luxury Suite, Nurturing Peatland, Overgrown
+        # Tomb, Swamp x2, Undergrowth Stadium, Ziatora's Proving Ground and
+        # the 8 (16 before the fix: Prismatic Vista and Fabled Passage had no
+        # colour, Windswept Heath and Wooded Foothills no black). Red 18:
+        # Blood Crypt, City of Brass, Command Tower, Luxury Suite, Mountain x3,
+        # Spire Garden, Stomping Ground, Ziatora's Proving Ground and the 8
+        # (13 before: also Marsh Flats, Verdant Catacombs, Windswept Heath).
+        # Green 23: Boseiju, Who Endures, City of Brass, Command Tower, Forest
+        # x5, Nurturing Peatland, Overgrown Tomb, Shifting Woodland, Spire
+        # Garden, Stomping Ground, Undergrowth Stadium, Ziatora's Proving
+        # Ground and the 8 (19 before: also Bloodstained Mire, Marsh Flats).
+        # Mana permanents: Birds of Paradise and Lotus Cobra (mana value 1 and
+        # 2, any colour), Nissa, Resurgent Animist (3, any colour) and Evendo
+        # Brushrazer (3, {R}{R}).
+        # A known gap of the reader (it predates this change), left out
+        # though their text makes mana or puts a land onto the battlefield:
+        # Lotus Field ("Add three mana of any one color": "of any one color"
+        # is not read); Koth, the Geomancer (mana value 3: "add {R}", a
+        # symbol after a lower-case "add", which the symbol scan does not
+        # read; Lotus Cobra's and Nissa's lower-case "add one mana of any
+        # color" is read, in any case); Yavimaya, Cradle of Growth (a Forest
+        # by its own text, with no "Add" clause); Genesis Device (mana value
+        # 3: an artifact's search for a basic land is not read) and Elvish
+        # Reclaimer (mana value 1: a creature's land search is not read).
+        # Outside the reader's scope: Will Riker, First in the Field (mana
+        # value 4: puts two land cards onto the battlefield until the next
+        # end step) and Horizon Explorer (mana value 3: its Lander token's
+        # search for a basic land). Squandered Resources is left out by
+        # another rule: an enchantment is no mana permanent here.
+        self.assertEqual(self.by_color(exporter.export_scorched_orbit),
+                         {"B": (22, 23, 23), "R": (20, 22, 22), "G": (25, 26, 26)})
+
+
+    def test_a_basic_land_search_does_not_count_a_nonbasic_land_s_colours(self):
+        """A board no single export isolates. In the fleet the rule moves
+        creeping-corruption's white row alone (the next test): without it,
+        white turn-3, turn-4 and turn-5 sources 22, 23, 23 -> 23, 24, 24,
+        white weighted adequacy 91.0 -> 92.1, overall 90.7 -> 90.8."""
+        # Fabled Passage and Evolving Wilds: "Search your library for a basic
+        # land card". Beside an Island ("{T}: Add {U}.") and Stomping Ground
+        # (Land — Mountain Forest, not basic: "{T}: Add {R} or {G}."), each
+        # finds only the Island: blue sources 3 (the Island and both
+        # searches), red 1 (Stomping Ground alone).
+        decklist = ["Fabled Passage", "Evolving Wilds", "Island", "Stomping Ground"]
+        self.assertEqual({colour: exporter.source_count_for_color(decklist, FLEET_METADATA, ["U", "R"], colour, 3)
+                          for colour in ("U", "R")}, {"U": 3, "R": 1})
+
+
+    def test_creeping_corruption_s_fabled_passage_finds_no_white_source(self):
+        # Fabled Passage: "Search your library for a basic land card". The
+        # deck's basic lands are one Forest, one Island and one Swamp, no
+        # Plains; its white lands (Temple Garden, Hallowed Fountain, Godless
+        # Shrine, Indatha Triome and the others) are not basic. The Passage
+        # counts for no white. The published white turn-3, turn-4 and turn-5
+        # sources: 22, 23, 23 (23, 24, 24 if it counted).
+        self.assertEqual(self.by_color(exporter.export_wubg_poison)["W"], (22, 23, 23))
+
+
+class TransformLandBackFrontFaceTests(unittest.TestCase):
+    """A transforming card with a land back (Growing Rites of Itlimoc, Ojer
+    Axonil) is a spell in the export's deck readers: it is cast as its front."""
+
+    def verdant(self) -> tuple:
+        deck = json.loads((Path(__file__).resolve().parent.parent / "data" / "commanders" / "verdant-tide"
+                           / "deck.json").read_text())
+        return deck, exporter.sim_mono_green.build_decklist(deck)
+
+    def test_the_published_composition_reads_growing_rites_as_a_spell(self):
+        """The exact average, which the export cannot show: it publishes one
+        decimal, 3.4 both for 219 / 64 and for 216 / 63 (Growing Rites read
+        as a land)."""
+        # Counted by hand from verdant-tide's 99: 35 lands (25 Snow-Covered
+        # Forests, nine other lands, Disciple of Freyalise played as Garden of
+        # Freyalise), 64 other cards whose mana values sum to 219, Growing
+        # Rites of Itlimoc's 3 among them.
+        deck, decklist = self.verdant()
+        classified = exporter.sim_mono_green.classify_cards(decklist, FLEET_METADATA)
+        self.assertEqual((len(classified["lands"]), exporter.compute_avg_cmc(decklist, FLEET_METADATA)),
+                         (35, 219 / 64))
+
+    def test_the_export_publishes_growing_rites_as_a_spell(self):
+        # verdant-tide's export: the composition counted by hand (99 cards,
+        # 35 lands, mana value 219 / 64 = 3.42 over the 64 others).
+        result = small_export(exporter.export_verdant_tide)
+        composition = result["deckComposition"]
+        self.assertEqual((composition["totalCards"], composition["lands"], composition["avgCmc"]), (99, 35, 3.4))
+
+    def test_the_colour_adequacy_prices_growing_rites_as_a_spell(self):
+        """A case the export cannot show: the published adequacy keeps only
+        the five weakest rows of each colour, and Growing Rites of Itlimoc's
+        row is never among them in verdant-tide. Alone beside ten Forests it
+        is the only row: {2}{G}, one green pip, due on turn 3 (its mana
+        value), ten green sources."""
+        rows = exporter.compute_colored_source_adequacy(
+            ["Growing Rites of Itlimoc"] + ["Forest"] * 10, FLEET_METADATA, "", ["G"])["byColor"]["G"]["weakSpells"]
+        self.assertEqual([(row["card"], row["pips"], row["deadlineTurn"], row["sources"]) for row in rows],
+                         [("Growing Rites of Itlimoc", 1, 3, 10)])
+
+    def test_chain_ignition_publishes_ojer_axonil_as_a_threat(self):
+        # Ojer Axonil, Deepest Might // Temple of Power is cast as its front:
+        # "Legendary Creature — God", mana value 4, a threat by its type and
+        # cost. Read as a land it is no card of the curve at all. The deck's
+        # published threat count is 15: the 14 the export published before
+        # the fix (HEAD 3f0b7732's threatDensity count) and Ojer Axonil, which
+        # the published examples (the first eight threats) name.
+        density = small_export(exporter.export_chain_ignition)["reliabilityMetrics"]["threatDensity"]
+        self.assertEqual((density["count"], "Ojer Axonil, Deepest Might // Temple of Power" in density["examples"]),
+                         (15, True))
+
+
+class TransformFrontManaSourceTests(unittest.TestCase):
+    """A transforming card with a land back is a colour source by its front
+    face (is_static_source_card, source_count_for_color). No export shows it:
+    the fleet's two such cards (Growing Rites of Itlimoc, Ojer Axonil) have
+    no mana text on their fronts, so they are no source either way. Made-up
+    cards, worked by hand: the count for green by turn 3 (a land counts; a
+    mana permanent counts at mana value 2 or less)."""
+
+    def sources(self, front_type: str, cmc: float) -> int:
+        card = {"type_line": f"{front_type} // Land", "layout": "transform", "mana_cost": "{G}",
+                "cmc": cmc, "colors": ["G"], "oracle_text": "{T}: Add {G}."}
+        return exporter.source_count_for_color(["Probe Front"], {"Probe Front": card}, ["G"], "G", 3)
+
+    def test_an_enchantment_front_is_no_mana_permanent(self):
+        # An enchantment that taps for {G}, mana value 1: neither a land nor
+        # an artifact or creature on the battlefield, so not counted.
+        self.assertEqual(self.sources("Enchantment", 1.0), 0)
+
+    def test_a_creature_front_counts_by_its_mana_value_not_as_a_land(self):
+        # A creature that taps for {G}, mana value 5: a mana permanent, too
+        # dear by turn 3 (2 or less), so not counted.
+        self.assertEqual(self.sources("Creature — Elf", 5.0), 0)
+
+
+class TitanAncientTombExportTests(unittest.TestCase):
+    """Ancient Tomb at titan-convergence's export, which goes through the
+    module's own land tables (LAND_MANA and the land drop's ranking), not the
+    goldfish's: "{T}: Add {C}{C}. Ancient Tomb deals 2 damage to you." """
+
+    HAND = ["Ancient Tomb", "Wastes", "Wastes", "Kozilek, Butcher of Truth", "Ulamog, the Ceaseless Hunger",
+            "Void Winnower", "Kozilek, the Great Distortion"]
+    DRAWS = ["Ulamog, the Defiler", "Blightsteel Colossus", "Emrakul, the World Anew", "Spine of Ish Sah"]
+
+    def test_the_export_reads_ancient_tomb_as_two_mana_and_plays_it_first(self):
+        # One mana-simulation game of the deck's own 99, its shuffle pinned:
+        # the kept seven are Ancient Tomb, two Wastes ("{T}: Add {C}.") and
+        # four Eldrazi of mana value 9 or 10; turns 1 to 4 draw four more
+        # cards of mana value 7 or more, none a land or a mana source. The
+        # Tomb is played on turn 1 (a two-mana land ranks above Wastes): 2
+        # mana; turn 2 adds a Wastes: 3; turn 3 the other: 4. The published
+        # medians of that one game.
+        deck = json.loads((Path(__file__).resolve().parent.parent / "data" / "commanders" / "titan-convergence"
+                           / "deck.json").read_text())
+        rest = exporter.sim_titan.build_decklist(deck)
+        for card in self.HAND + self.DRAWS:
+            rest.remove(card)
+        order = rest + list(reversed(self.DRAWS)) + self.HAND
+        real_run = exporter.run_parallel
+
+        def pinned_run(*args):
+            def pinned(cards):
+                self.assertEqual(sorted(cards), sorted(order))
+                cards[:] = order
+            with patch.object(exporter.sim_titan.random, "shuffle", pinned):
+                return real_run(*args)
+
+        with patch.object(exporter, "NUM_GAMES", 1), patch.object(exporter, "GOLDFISH_GAMES", 16), \
+                patch("multiprocessing.Pool", SerialPool), patch.object(exporter, "run_parallel", pinned_run):
+            result = exporter.export_titan(FLEET_METADATA)
+        self.assertEqual([result["manaByTurn"][str(turn)]["median"] for turn in (1, 2, 3)], [2.0, 3.0, 4.0])

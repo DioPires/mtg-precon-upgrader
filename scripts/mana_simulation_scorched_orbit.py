@@ -34,6 +34,8 @@ Manabase model (39 lands; oracle text from data/card-metadata.json):
   Luxury Suite (untapped with two or more opponents: always in the four-player
   pod); Nurturing Peatland ({B} or {G}, 1 life); Command Tower and City of
   Brass (B/R/G); Boseiju, Who Endures {G}; Strip Mine and Command Beacon {C}.
+- Every land has an entry in LAND_COLORS, or is one of the two never played
+  (below); a land with none stops the run (an error naming the card).
 - Enters tapped: Ziatora's Proving Ground (B/R/G), Field of the Dead {C},
   Bojuka Bog and Dakmor Salvage {B}; Shifting Woodland ({G}) unless a Forest is
   out.
@@ -285,9 +287,22 @@ LAND_COLORS: dict[str, frozenset] = {
     "Boseiju, Who Endures":       frozenset({"G"}),
     "Bojuka Bog":                 frozenset({"B"}),
     "Dakmor Salvage":             frozenset({"B"}),
-    # Field of the Dead, Strip Mine, Command Beacon and Urza's Saga make {C}
-    # (the default).
+
+    # Colourless: "{T}: Add {C}." (Urza's Saga: the ability chapter I grants;
+    # see SAGA for its turns)
+    "Field of the Dead": COLORLESS,
+    "Strip Mine":        COLORLESS,
+    "Command Beacon":    COLORLESS,
+    "Urza's Saga":       COLORLESS,
 }
+
+
+def land_colors(name: str) -> frozenset:
+    """A land's entry in LAND_COLORS; a land with none stops the run."""
+    if name not in LAND_COLORS:
+        raise ValueError(f"mana_simulation_scorched_orbit: {name} has no entry in the land tables; "
+                         "add one read off the card's text")
+    return LAND_COLORS[name]
 
 
 def land_types(name: str) -> set[str]:
@@ -315,7 +330,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
 def compute_land_sources(name: str, battlefield_lands: list[str]) -> list[frozenset]:
     """The mana a land on the battlefield makes: its own, or {G} while
     Yavimaya is out (every land is a Forest)."""
-    sources = [LAND_COLORS.get(name, COLORLESS)]
+    sources = [land_colors(name)]
     if YAVIMAYA in battlefield_lands:
         return [source | GREEN for source in sources]
     return sources
@@ -666,7 +681,7 @@ class GameState:
             return None
 
         def score(name: str) -> tuple:
-            colors = LAND_COLORS.get(name, frozenset()) & frozenset("WUBRG")
+            colors = land_colors(name) & frozenset("WUBRG")
             new_colors = len(colors - have_colors)
             tapped = search_taps or land_enters_tapped(name, self.battlefield_lands)
             return (-int(tapped), new_colors, len(colors), name)
@@ -727,6 +742,9 @@ def run_simulation(decklist: list[str], metadata: dict,
                    num_games: int = NUM_GAMES) -> dict:
     # Lands by their front face, as in classify_cards, but those never played.
     land_set = {name for name in set(decklist) if is_land_card(metadata.get(name, {}))} - UNPLAYED_LANDS
+    # Every land has an entry in the land tables: one with none stops the run.
+    for name in sorted(land_set):
+        land_colors(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

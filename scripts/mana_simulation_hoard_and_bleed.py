@@ -21,6 +21,10 @@ credited with mana it may not have:
   understates it rather than crediting a permanent +1.
 - Turbulent Crater (DEC-929) enters tapped unless opponents control eight or
   more lands; modeled as untapped from the 4th land drop, conservative.
+- A land a fetch land finds enters by its own entry rule (Smoldering Marsh
+  tapped unless two basic lands are out, Turbulent Crater tapped before the
+  fourth land drop); Fabled Passage's basic enters tapped and untaps with four
+  or more lands out, by the Passage's text.
 - Haunted Ridge (DEC-931, replaces Foreboding Ruins) enters tapped unless two
   or more other lands are already on the battlefield; modeled exactly.
 - Mines of Moria enters tapped unless you control a legendary creature. This
@@ -31,6 +35,14 @@ credited with mana it may not have:
   so both are modeled as flexible B/R sources.
 - Shadowblood Ridge costs {1} to make {B}{R}, a net gain of one colored mana. It
   produces nothing unless another untapped source can pay the {1}.
+- Reflecting Pool makes one mana of a type another land on the battlefield
+  could produce (LAND_MANA_TYPES, read off each card: costs and activation
+  conditions ignored, tapped lands counted, rocks not lands): {B} or {R} when
+  those lands could produce both, else the one they could, else {C} when they
+  could produce only other types, and nothing with no other land. The land
+  drop's ranking and the fetch land's colour count read it the same way.
+- Every land has an entry in the land tables; a land with none stops the run
+  (an error naming the card).
 - Spire of Industry needs an artifact for its any-color mode. It is flexible
   while a rock is on the battlefield and colorless otherwise.
 - The Mycosynth Gardens and Treasure Vault are counted as one colorless each.
@@ -132,16 +144,17 @@ FLEXIBLE_LANDS = {
     "Exotic Orchard", "Turbulent Crater",
 }
 
-# Lands that produce B (used for land-play priority and fetch colour need).
+# Lands that produce B (used for land-play priority and fetch colour need;
+# Reflecting Pool is read off the board, produces_colours).
 B_PRODUCING_LANDS = FLEXIBLE_LANDS | {
     "Swamp", "Vault of Whispers", "Bojuka Bog", "Shadowblood Ridge",
-    "Reflecting Pool", "Spire of Industry",
+    "Spire of Industry",
 }
 
 # Lands that produce R.
 R_PRODUCING_LANDS = FLEXIBLE_LANDS | {
     "Mountain", "Great Furnace", "Mines of Moria", "Shadowblood Ridge",
-    "Reflecting Pool", "Spire of Industry",
+    "Spire of Industry",
 }
 
 # Colorless-only utility lands.
@@ -149,6 +162,67 @@ C_ONLY_LANDS = {
     "High Market", "Dragon-Cursed Halls", "Treasure Vault", "The Mycosynth Gardens",
     "Volatile Fault",
 }
+
+# Mono-coloured lands.
+B_ONLY_LANDS = {"Swamp", "Vault of Whispers", "Bojuka Bog"}
+R_ONLY_LANDS = {"Mountain", "Great Furnace", "Mines of Moria"}
+
+# The types of mana (WUBRG and C) each land's mana abilities could produce,
+# read off the card: costs and activation conditions ignored (Spire of
+# Industry's any colour with no artifact out, The Mycosynth Gardens' {1}
+# filter, Shadowblood Ridge's {1}). Reflecting Pool reads it for the other
+# lands on the battlefield (reflecting_pool_types). Exotic Orchard: the
+# commander's colours, the fleet's reading. A fetch land has no mana ability,
+# and another Reflecting Pool copies nothing of its own.
+LAND_MANA_TYPES: dict[str, frozenset] = {
+    "Swamp": frozenset("B"), "Vault of Whispers": frozenset("B"), "Bojuka Bog": frozenset("B"),
+    "Mountain": frozenset("R"), "Great Furnace": frozenset("R"), "Mines of Moria": frozenset("R"),
+    "Blood Crypt": frozenset("BR"), "Command Tower": frozenset("BR"), "Luxury Suite": frozenset("BR"),
+    "Blackcleave Cliffs": frozenset("BR"), "Dragonskull Summit": frozenset("BR"),
+    "Smoldering Marsh": frozenset("BR"), "Haunted Ridge": frozenset("BR"), "Mount Doom": frozenset("BR"),
+    "Exotic Orchard": frozenset("BR"), "Turbulent Crater": frozenset("BR"),
+    "Shadowblood Ridge": frozenset("BR"),
+    "Sulfurous Springs": frozenset("BRC"),
+    "City of Brass": frozenset("WUBRG"), "Mana Confluence": frozenset("WUBRG"),
+    "Spire of Industry": frozenset("WUBRGC"), "The Mycosynth Gardens": frozenset("WUBRGC"),
+    "High Market": frozenset("C"), "Dragon-Cursed Halls": frozenset("C"), "Treasure Vault": frozenset("C"),
+    "Volatile Fault": frozenset("C"),
+    "Bloodstained Mire": frozenset(), "Prismatic Vista": frozenset(), "Fabled Passage": frozenset(),
+    "Reflecting Pool": frozenset(),
+}
+
+REFLECTING_POOL = "Reflecting Pool"
+
+
+def land_mana_types(name: str) -> frozenset:
+    """The types of mana a land could produce (LAND_MANA_TYPES); a land with
+    no entry stops the run."""
+    if name not in LAND_MANA_TYPES:
+        raise ValueError(f"mana_simulation_hoard_and_bleed: {name} has no entry in the land tables; "
+                         "add one read off the card's text")
+    return LAND_MANA_TYPES[name]
+
+
+def reflecting_pool_types(battlefield_lands: list[str], pool_idx: int) -> frozenset:
+    """The types the Reflecting Pool at ``pool_idx`` could make: those the
+    other lands on the battlefield could produce, tapped ones included."""
+    types = set()
+    for i, land in enumerate(battlefield_lands):
+        if i != pool_idx:
+            types |= land_mana_types(land)
+    return frozenset(types)
+
+
+def produces_colours(name: str, battlefield_lands: list[str]) -> tuple[bool, bool]:
+    """Whether a land produces {B} and {R}, for the land drop's ranking and
+    the fetch land's colour count: the land tables' reading; Reflecting Pool
+    the types of the lands in ``battlefield_lands`` (the board it is on, or
+    would enter)."""
+    if name == REFLECTING_POOL:
+        types = reflecting_pool_types(battlefield_lands, battlefield_lands.index(name)
+                                      if name in battlefield_lands else -1)
+        return "B" in types, "R" in types
+    return name in B_PRODUCING_LANDS, name in R_PRODUCING_LANDS
 
 # Lands that always enter tapped in this model.
 ALWAYS_TAPPED_LANDS = {"Bojuka Bog", "Mines of Moria"}
@@ -320,7 +394,8 @@ def compute_land_mana(name: str, has_rock: bool) -> tuple[int, int, int, int]:
 
     ``has_rock`` gates Spire of Industry's any-color mode, which needs an
     artifact. Shadowblood Ridge and Reflecting Pool are handled by the caller,
-    which knows the rest of the board.
+    which knows the rest of the board. A land with no entry in the land
+    tables stops the run.
     """
     if name in C_ONLY_LANDS:
         return (0, 0, 1, 0)
@@ -335,18 +410,18 @@ def compute_land_mana(name: str, has_rock: bool) -> tuple[int, int, int, int]:
     if name in FLEXIBLE_LANDS:
         return (0, 0, 0, 1)
 
-    if name in {"Swamp", "Vault of Whispers", "Bojuka Bog"}:
+    if name in B_ONLY_LANDS:
         return (1, 0, 0, 0)
 
-    if name in {"Mountain", "Great Furnace", "Mines of Moria"}:
+    if name in R_ONLY_LANDS:
         return (0, 1, 0, 0)
 
     # Shadowblood Ridge and Reflecting Pool are resolved in compute_mana_pool.
-    if name in {"Shadowblood Ridge", "Reflecting Pool"}:
+    if name in {"Shadowblood Ridge", REFLECTING_POOL}:
         return (0, 0, 0, 0)
 
-    # Fallback: colorless.
-    return (0, 0, 1, 0)
+    raise ValueError(f"mana_simulation_hoard_and_bleed: {name} has no entry in the land tables; "
+                     "add one read off the card's text")
 
 
 MAX_MULLIGANS = 2
@@ -415,17 +490,19 @@ class GameState:
         tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
 
-        if name in B_PRODUCING_LANDS and name in R_PRODUCING_LANDS:
+        makes_b, makes_r = produces_colours(name, self.battlefield_lands)
+        if makes_b and makes_r:
             base += 5
-        elif name in B_PRODUCING_LANDS or name in R_PRODUCING_LANDS:
+        elif makes_b or makes_r:
             base += 2
 
         return base
 
     def _resolve_fetch(self, fetch_name: str):
         """Resolve a fetch land: search for a land matching the colour we need."""
-        b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
-        r_sources = sum(1 for l in self.battlefield_lands if l in R_PRODUCING_LANDS)
+        colours = [produces_colours(l, self.battlefield_lands) for l in self.battlefield_lands]
+        b_sources = sum(1 for makes_b, _ in colours if makes_b)
+        r_sources = sum(1 for _, makes_r in colours if makes_r)
 
         if fetch_name == "Bloodstained Mire":
             # Any Swamp or Mountain card, so the duals are legal targets.
@@ -453,9 +530,16 @@ class GameState:
         self._put_fetched(card, fetch_name)
 
     def _put_fetched(self, card: str, fetch_name: str):
+        """The land a fetch land found enters by its own entry rule (a
+        Smoldering Marsh with fewer than two basic lands out, or a Turbulent
+        Crater before the fourth land drop, is tapped); Fabled Passage puts
+        it onto the battlefield tapped and untaps it with four or more lands
+        out."""
+        tapped = land_enters_tapped(card, self.battlefield_lands)
         self.battlefield_lands.append(card)
-        # Fabled Passage puts the land in tapped, then untaps it with 4+ lands.
-        if fetch_name == "Fabled Passage" and len(self.battlefield_lands) < 4:
+        if fetch_name == "Fabled Passage":
+            tapped = len(self.battlefield_lands) < 4
+        if tapped:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
     def compute_mana_pool(self) -> ManaPool:
@@ -463,17 +547,16 @@ class GameState:
         pool = ManaPool()
         has_rock = bool(self.battlefield_rocks)
 
-        untapped = [l for i, l in enumerate(self.battlefield_lands)
-                    if i not in self.tapped_lands]
-
         ridge_count = 0
-        pool_count = 0
-        for land in untapped:
+        pool_types: list[frozenset] = []
+        for i, land in enumerate(self.battlefield_lands):
+            if i in self.tapped_lands:
+                continue
             if land == "Shadowblood Ridge":
                 ridge_count += 1
                 continue
-            if land == "Reflecting Pool":
-                pool_count += 1
+            if land == REFLECTING_POOL:
+                pool_types.append(reflecting_pool_types(self.battlefield_lands, i))
                 continue
             b, r, c, f = compute_land_mana(land, has_rock)
             pool.B += b
@@ -492,13 +575,19 @@ class GameState:
                 pool.B += rdef.get("B", 0)
                 pool.R += rdef.get("R", 0)
 
-        # Reflecting Pool copies a type another land could produce. It is a
-        # flexible B/R source as long as one other colored source is untapped.
-        if pool_count:
-            if pool.B or pool.R or pool.flexible:
-                pool.flexible += pool_count
-            else:
-                pool.C += pool_count
+        # Reflecting Pool: one mana of a type another land could produce
+        # (reflecting_pool_types): B or R when both are among them, else the
+        # one that is, else {C} (any other type pays only generic costs), and
+        # nothing when no other land could produce any.
+        for types in pool_types:
+            if "B" in types and "R" in types:
+                pool.flexible += 1
+            elif "B" in types:
+                pool.B += 1
+            elif "R" in types:
+                pool.R += 1
+            elif types:
+                pool.C += 1
 
         # Shadowblood Ridge converts {1} into {B}{R}: net one extra colored
         # mana, and only when something else can pay the {1}.
@@ -639,6 +728,11 @@ def run_simulation(decklist: list[str], metadata: dict,
         front = meta.get("type_line", "").split("//")[0]
         if "Land" in front:
             land_set.add(name)
+
+    # Every land has an entry in the land tables: one with none stops the run.
+    for name in sorted(land_set):
+        compute_land_mana(name, False)
+        land_mana_types(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     b_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

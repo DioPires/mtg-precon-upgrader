@@ -5,6 +5,40 @@ Simulates 100,000 games measuring mana production, color balance, and curve
 efficiency turns 1-10 for the Golgari decklist.
 
 Commander: Meren of Clan Nel Toth ({2}{B}{G}, CMC 4)
+
+Lands (approved mana-table fix, 2026-11-30): every land of the deck has its
+own entry in `land_enters_tapped` (how it enters) and `compute_land_mana`
+(what it makes untapped); a land with no entry in either stops the run with
+an error naming the card, checked for every land of the decklist before the
+first shuffle, whether or not a game draws it. The readings, from the card
+texts:
+- Crypt of Agadeem and Hagra Broodpit enter tapped and make {B} (Crypt of
+  Agadeem's graveyard ability is not modelled: a floor).
+- Darkbore Pathway is played as one face, kept for the game: the face that
+  adds a commander colour the lands on the battlefield lack, the front face
+  ({B}) on a tie (the goldfish's rule). A land's colours there are what it
+  makes on that battlefield, tapped or not, as the pool reads it
+  (compute_land_mana: Twilight Mire, a free {B} or {G}, counts for both;
+  Bojuka Bog, Takenuma and Boseiju, which the colour sets leave out, count
+  by what they make). Its land-drop ranking still reads it
+  as a land of both colours: the face is chosen as it is played.
+- Dryad Arbor is summoning sick: it enters untapped and makes no mana the
+  turn it enters.
+- Verdant Catacombs is cracked as it is played; the land it finds enters as
+  its own text says (Underground Mortuary tapped, Vernal Fen tapped below two
+  basic lands, Turbulent Fen by the rule below, Dryad Arbor summoning sick)
+  and is the turn's land drop.
+- Sakura-Tribe Elder and Simulacrum Shaper put the basic they find onto the
+  battlefield tapped.
+- Kept as they read (decision 3 of the approved plan): Agadeem, the
+  Undercrypt never pays its 3 life (always tapped); Twilight Mire is a free
+  {B} or {G} (the card makes {C} alone, and two mana of its colours for
+  {B/G}); Turbulent Fen enters untapped once two other lands are out.
+
+The "tapped land drop" figure (etbTapped, turns 1 and 2) counts the land the
+turn's land drop put onto the battlefield, a fetched land included, when it
+entered tapped; a land a creature's search finds and a summoning-sick Dryad
+Arbor do not count.
 """
 
 import argparse
@@ -87,7 +121,8 @@ DORK_DEFS = {
 # These fetch lands when cast. Modeled as delayed land additions.
 
 CREATURE_RAMP = {
-    "Sakura-Tribe Elder":  {"cmc": 2, "pips": {"generic": 1, "B": 0, "G": 1}, "tapped": False},
+    # "put that card onto the battlefield tapped"; the sacrifice is read as part of the cast.
+    "Sakura-Tribe Elder":  {"cmc": 2, "pips": {"generic": 1, "B": 0, "G": 1}, "tapped": True},
     # DEC-929: ETB basic fetch (tapped); the dies-draw is outside a mana model.
     "Simulacrum Shaper":   {"cmc": 3, "pips": {"generic": 1, "B": 0, "G": 2}, "tapped": True},
 }
@@ -100,7 +135,7 @@ B_PRODUCING_LANDS = {
     "Darkbore Pathway", "Deathcap Glade", "Underground Mortuary",
     "Castle Locthwain", "Urborg, Tomb of Yawgmoth",
     "Twilight Mire", "Vernal Fen", "Turbulent Fen",
-    "Undergrowth Stadium",
+    "Undergrowth Stadium", "Crypt of Agadeem", "Hagra Mauling // Hagra Broodpit",
 }
 
 G_PRODUCING_LANDS = {
@@ -115,6 +150,34 @@ G_PRODUCING_LANDS = {
 C_ONLY_LANDS = {
     "Phyrexian Tower", "High Market", "Volrath's Stronghold", "Hall of Echoes",
 }
+
+HAGRA = "Hagra Mauling // Hagra Broodpit"   # played as its land face, Hagra Broodpit
+AGADEEM = "Agadeem's Awakening // Agadeem, the Undercrypt"   # played as its land face
+
+# Darkbore Pathway: front face {B}, back face {G}; the colour sets above hold
+# it as both (its land-drop ranking); its face is chosen as it is played.
+PATHWAY = "Darkbore Pathway"
+PATHWAY_FACES = ("B", "G")   # front, back
+COMMANDER_COLOURS = {"B", "G"}
+
+# Lands that enter tapped, with no condition. Agadeem, the Undercrypt: its 3
+# life is never paid (kept reading).
+ALWAYS_TAPPED_LANDS = {"Bojuka Bog", "Underground Mortuary", "Crypt of Agadeem", HAGRA, AGADEEM}
+
+# Lands that enter untapped, with no condition. Overgrown Tomb: its 2 life is
+# paid. Undergrowth Stadium: a four-player game has two or more opponents.
+# Verdant Catacombs is cracked as it is played (play_turn). Dryad Arbor
+# enters untapped, summoning sick (GameState.sick_lands).
+UNTAPPED_LANDS = {
+    "Swamp", "Forest", "Command Tower", "Overgrown Tomb", "Llanowar Wastes",
+    "Nurturing Peatland", "Verdant Catacombs", PATHWAY, "Undergrowth Stadium",
+    "Phyrexian Tower", "High Market", "Boseiju, Who Endures",
+    "Urborg, Tomb of Yawgmoth", "Dryad Arbor", "Takenuma, Abandoned Mire",
+    "Twilight Mire", "Volrath's Stronghold", "Hall of Echoes",
+}
+
+# Lands that are creatures: summoning sick the turn they enter.
+LAND_CREATURES = {"Dryad Arbor"}
 
 # Lands with Swamp subtype (for Urborg, Woodland Cemetery checks, fetch targets)
 SWAMP_TYPED_LANDS = {"Swamp", "Overgrown Tomb", "Underground Mortuary", "Vernal Fen", "Turbulent Fen"}
@@ -165,15 +228,15 @@ def count_basics(battlefield_lands: list[str]) -> int:
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     """Determine if a land enters tapped, given the lands already on the
-    battlefield."""
+    battlefield. A land with no entry here stops the run."""
     urborg = has_urborg(battlefield_lands)
     other_count = len(battlefield_lands)
 
-    if name == "Bojuka Bog":
+    if name in ALWAYS_TAPPED_LANDS:
         return True
 
-    if name == "Underground Mortuary":
-        return True
+    if name in UNTAPPED_LANDS:
+        return False
 
     if name == "Deathcap Glade":
         return other_count < 2
@@ -194,9 +257,11 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         return count_basics(battlefield_lands) < 2
 
     if name == "Turbulent Fen":
-        # In 4-player, opponents collectively reach 8 lands by ~turn 3.
-        # Model: tapped on T1, untapped from T2+ (conservative: opponents have ~6-8 lands by T2-3).
-        # Use other_count as proxy — if you have 2+ lands, opponents likely have 8+ collectively.
+        # "Enters tapped unless your opponents control eight or more lands."
+        # Opponent boards are not tracked; the module reads it as untapped once
+        # two other lands of ours are out (the third land, kept reading: the
+        # goldfish's table reads the fourth land, DEC-688 / DEC-929). The same
+        # rule applies when Verdant Catacombs finds it.
         return other_count < 2
 
     if name == "Castle Locthwain":
@@ -205,10 +270,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         swamp_in_play = any(l in SWAMP_TYPED_LANDS for l in battlefield_lands)
         return not swamp_in_play
 
-    if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
-        return True
-
-    return False
+    raise ValueError(f"mana_simulation_eternal_harvest: no land entry for {name}")
 
 
 class ManaPool:
@@ -320,18 +382,25 @@ class ManaPool:
         return pool
 
 
-def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int, int, int]:
-    """Return (B, G, C, flexible) mana a single untapped land produces."""
+def compute_land_mana(name: str, battlefield_lands: list[str],
+                      pathway_face: str | None = None) -> tuple[int, int, int, int]:
+    """Return (B, G, C, flexible) mana a single untapped land produces, given
+    the lands on the battlefield and the face Darkbore Pathway was played as
+    ("B" or "G"). A land with no entry here stops the run."""
     urborg = has_urborg(battlefield_lands)
 
-    if name == "Phyrexian Tower":
+    # {C} only: Phyrexian Tower, High Market, Volrath's Stronghold, Hall of
+    # Echoes (their other abilities make no mana or are not modelled).
+    if name in C_ONLY_LANDS:
         return (0, 0, 1, 0)
 
-    if name == "High Market":
-        return (0, 0, 1, 0)
-
-    if name == "Volrath's Stronghold":
-        return (0, 0, 1, 0)
+    if name == PATHWAY:
+        if pathway_face == "B":
+            return (1, 0, 0, 0)
+        if pathway_face == "G":
+            # With Urborg the face is also a Swamp: {B} or {G}, as a Forest.
+            return (0, 0, 0, 1) if urborg else (0, 1, 0, 0)
+        raise ValueError(f"mana_simulation_eternal_harvest: {PATHWAY} has no face ({pathway_face!r})")
 
     if name == "Urborg, Tomb of Yawgmoth":
         return (1, 0, 0, 0)
@@ -356,14 +425,15 @@ def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int
     if name == "Dryad Arbor":
         return (0, 1, 0, 0)
 
-    if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
+    if name in {AGADEEM, HAGRA, "Crypt of Agadeem"}:
+        # {B} (Crypt of Agadeem's graveyard ability is not modelled).
         return (1, 0, 0, 0)
 
     # Dual lands (produce B or G -> flexible)
     if name in {
         "Overgrown Tomb", "Command Tower", "Blooming Marsh",
         "Woodland Cemetery", "Llanowar Wastes", "Nurturing Peatland",
-        "Darkbore Pathway", "Deathcap Glade", "Underground Mortuary",
+        "Deathcap Glade", "Underground Mortuary",
         "Twilight Mire", "Vernal Fen", "Turbulent Fen",
         "Undergrowth Stadium",
     }:
@@ -386,8 +456,7 @@ def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int
             return (0, 0, 0, 1)
         return (0, g, 0, 0)
 
-    # Fallback: colorless
-    return (0, 0, 1, 0)
+    raise ValueError(f"mana_simulation_eternal_harvest: no land entry for {name}")
 
 
 MAX_MULLIGANS = 2
@@ -436,6 +505,9 @@ class GameState:
         self.land_set = land_set
         self.mana_per_turn: list[ManaPool] = []
         self.mulligan_attempt = 0
+        self.pathway_face: str | None = None   # "B" or "G" once Darkbore Pathway is played
+        self.sick_lands: set[int] = set()   # land creatures that entered this turn
+        self.land_drop_idx: int | None = None   # the land this turn's land drop put out
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -470,10 +542,47 @@ class GameState:
 
         return base
 
+    def _land_colours(self, land: str) -> set[str]:
+        """The colours a land on the battlefield adds: Darkbore Pathway its
+        played face's; any other land by the colour sets."""
+        if land == PATHWAY:
+            return {self.pathway_face}
+        return ({"B"} if land in B_PRODUCING_LANDS else set()) | ({"G"} if land in G_PRODUCING_LANDS else set())
+
+    def _colour_sources(self) -> tuple[int, int]:
+        """(black, green) lands on the battlefield."""
+        colours = [self._land_colours(l) for l in self.battlefield_lands]
+        return sum("B" in c for c in colours), sum("G" in c for c in colours)
+
+    def _choose_pathway_face(self) -> str:
+        """The goldfish's rule: the face that adds a commander colour the lands
+        on the battlefield lack, the front face on a tie. A land's colours are
+        what it makes on this battlefield (compute_land_mana, the pool's
+        reading), so a land outside the colour sets counts too."""
+        present = set()
+        for land in self.battlefield_lands:
+            b, g, _, flexible = compute_land_mana(land, self.battlefield_lands, self.pathway_face)
+            present |= ({"B"} if b or flexible else set()) | ({"G"} if g or flexible else set())
+        front = PATHWAY_FACES[0]
+        return max(PATHWAY_FACES, key=lambda face: (face in COMMANDER_COLOURS - present, face == front))
+
+    def _put_land(self, card: str):
+        """Put a land onto the battlefield as the turn's land drop (played, or
+        found by the fetch land played), as its own text says."""
+        if card == PATHWAY:
+            self.pathway_face = self._choose_pathway_face()
+        tapped = land_enters_tapped(card, self.battlefield_lands)
+        self.battlefield_lands.append(card)
+        self.land_drop_idx = len(self.battlefield_lands) - 1
+        if tapped:
+            self.tapped_lands.add(self.land_drop_idx)
+        if card in LAND_CREATURES:
+            self.sick_lands.add(self.land_drop_idx)
+
     def _resolve_fetch(self):
-        """Resolve a fetch land: search library for a land card."""
-        b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
-        g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
+        """Resolve a fetch land: search library for a land card, which enters
+        as the turn's land drop (_put_land)."""
+        b_sources, g_sources = self._colour_sources()
 
         fetchable = []
         for i, card in enumerate(self.library):
@@ -488,7 +597,7 @@ class GameState:
         if tomb and len(self.battlefield_lands) <= 2:
             idx, card = tomb[0]
             self.library.pop(idx)
-            self.battlefield_lands.append(card)
+            self._put_land(card)
             return
 
         if b_sources <= g_sources:
@@ -496,26 +605,26 @@ class GameState:
             if swamps:
                 idx, card = swamps[0]
                 self.library.pop(idx)
-                self.battlefield_lands.append(card)
+                self._put_land(card)
                 return
         else:
             forests = [(i, c) for i, c in fetchable if c == "Forest"]
             if forests:
                 idx, card = forests[0]
                 self.library.pop(idx)
-                self.battlefield_lands.append(card)
+                self._put_land(card)
                 return
 
         # Fallback: fetch first available
         idx, card = fetchable[0]
         self.library.pop(idx)
-        self.battlefield_lands.append(card)
+        self._put_land(card)
 
     def _fetch_basic_land(self, enters_tapped: bool):
         """Fetch a basic land from library and put it on battlefield: a
-        Swamp or a Forest, whichever colour has fewer sources."""
-        b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
-        g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
+        Swamp or a Forest, whichever colour has fewer sources. It is not the
+        turn's land drop."""
+        b_sources, g_sources = self._colour_sources()
 
         if b_sources <= g_sources:
             targets = [i for i, c in enumerate(self.library) if c == "Swamp"]
@@ -538,9 +647,9 @@ class GameState:
         pool = ManaPool()
 
         for i, land in enumerate(self.battlefield_lands):
-            if i in self.tapped_lands:
+            if i in self.tapped_lands or i in self.sick_lands:
                 continue
-            b, g, c, f = compute_land_mana(land, self.battlefield_lands)
+            b, g, c, f = compute_land_mana(land, self.battlefield_lands, self.pathway_face)
             pool.B += b
             pool.G += g
             pool.C += c
@@ -578,8 +687,10 @@ class GameState:
         # of their first turn (CR 103.8c).
         self.draw(1)
 
-        # Untap all
+        # Untap all; land creatures that entered last turn are no longer sick
         self.tapped_lands.clear()
+        self.sick_lands.clear()
+        self.land_drop_idx = None
         for name in list(self.burst_rocks_active.keys()):
             self.burst_rocks_active[name] = False
 
@@ -597,10 +708,7 @@ class GameState:
             if land_name == "Verdant Catacombs":
                 self._resolve_fetch()
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands)
-                self.battlefield_lands.append(land_name)
-                if tapped:
-                    self.tapped_lands.add(len(self.battlefield_lands) - 1)
+                self._put_land(land_name)
 
         # Calculate mana, try to cast rocks/dorks/creature ramp
         pool = self.compute_mana_pool()
@@ -805,6 +913,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        land_enters_tapped(name, [])
+        compute_land_mana(name, [], "B")
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     b_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -832,9 +945,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn()
-            lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]
             total = pool.total
@@ -862,10 +973,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The land drop's land, when it entered tapped (not a land a
+            # creature's search found, nor a summoning-sick Dryad Arbor).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)

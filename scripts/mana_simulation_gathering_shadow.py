@@ -6,6 +6,20 @@ efficiency turns 1-10 for the Grixis amass + Ring-temptation decklist
 (DEC-533 remake).
 
 Commander: Sauron, the Dark Lord ({3}{U}{B}{R}, CMC 6)
+
+How the lands are read (mana-table fix, owner-approved 2026-11-30):
+- Every land of the deck has its own entry in compute_land_sources; a land
+  with none stops the run (ValueError naming the card and this module),
+  checked for every land of the decklist before the first shuffle, whether
+  or not a game draws it.
+  Fetch lands make no mana of their own: each is cracked as it is played.
+- The land a fetch finds enters by its own rule (land_enters_tapped, on the
+  lands out before it): Smoldering Marsh tapped unless two or more basic
+  lands are out; Turbulent Springs and Turbulent Wetlands tapped before the
+  fourth land drop (DEC-688 / DEC-946); shock lands untapped (2 life paid).
+- Kept (plan decision 3): Barad-dûr always tapped (legendary creatures are
+  not tracked); Cascade Bluffs as one free mana of U or R; Chrome Mox
+  credited with no card exiled; The Black Gate's 3 life always paid.
 """
 
 import argparse
@@ -91,6 +105,8 @@ ISLAND_TYPED_LANDS = {"Island", "Watery Grave", "Steam Vents", "Turbulent Wetlan
 SWAMP_TYPED_LANDS = {"Swamp", "Watery Grave", "Blood Crypt", "Turbulent Wetlands", "Smoldering Marsh"}
 MOUNTAIN_TYPED_LANDS = {"Mountain", "Blood Crypt", "Steam Vents", "Smoldering Marsh", "Turbulent Springs"}
 
+BASIC_LANDS = {"Island", "Swamp", "Mountain"}
+
 FETCH_LANDS = {"Bloodstained Mire", "Polluted Delta"}
 
 ALWAYS_TAPPED = {
@@ -131,10 +147,10 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     if name in {"Turbulent Springs", "Turbulent Wetlands"}:
         return len(battlefield_lands) < 3
 
-    # Battle land (needs 2+ basics with the right types)
+    # Battle land: "enters tapped unless you control two or more basic lands"
+    # (basic lands of any type; Urborg makes no land basic).
     if name == "Smoldering Marsh":
-        basics = sum(1 for l in battlefield_lands
-                     if l in SWAMP_TYPED_LANDS or l in MOUNTAIN_TYPED_LANDS)
+        basics = sum(1 for l in battlefield_lands if l in BASIC_LANDS)
         return basics < 2
 
     # Gloomlake Verge: always enters untapped (color production is conditional, not ETB)
@@ -205,12 +221,17 @@ def compute_land_sources(name: str, battlefield_lands: list[str]) -> list[frozen
     if name == "Takenuma, Abandoned Mire":
         return [frozenset({"B"})]
 
-    # Fetches should be cracked; if somehow on board, no mana
+    # "{T}: Add {C}." The Grey Havens' other colours come from legendary
+    # creature cards in the graveyard, which is not tracked (a floor).
+    if name in {"The Grey Havens", "Rogue's Passage"}:
+        return [frozenset({"C"})]
+
+    # Fetch lands make no mana: each is cracked as it is played.
     if name in FETCH_LANDS:
         return []
 
-    # Fallback: colorless
-    return [frozenset({"C"})]
+    raise ValueError(f"mana_simulation_gathering_shadow: no land entry for {name!r}; "
+                     "add one to compute_land_sources from the card's text")
 
 
 # --- ManaPool (source-based for 3-color mana) ---
@@ -461,9 +482,7 @@ class GameState:
             for target in shock_pref:
                 matches = [(i, c) for i, c in fetchable if c == target]
                 if matches:
-                    idx, card = matches[0]
-                    self.library.pop(idx)
-                    self.battlefield_lands.append(card)
+                    self._put_fetched(*matches[0])
                     return
 
         # Fetch basic matching worst color deficit
@@ -475,15 +494,21 @@ class GameState:
             basics = [(i, c) for i, c in fetchable if c == "Mountain"]
 
         if basics:
-            idx, card = basics[0]
-            self.library.pop(idx)
-            self.battlefield_lands.append(card)
+            self._put_fetched(*basics[0])
             return
 
         # Fallback: first available
-        idx, card = fetchable[0]
+        self._put_fetched(*fetchable[0])
+
+    def _put_fetched(self, idx: int, card: str):
+        """Put the library card at ``idx`` onto the battlefield as a fetch
+        land's find: "put it onto the battlefield", so it enters by its own
+        rule, read on the lands out before it (the fetch land is gone)."""
         self.library.pop(idx)
+        tapped = land_enters_tapped(card, self.battlefield_lands)
         self.battlefield_lands.append(card)
+        if tapped:
+            self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
     def compute_mana_pool(self) -> ManaPool:
         """Calculate total available mana from all untapped lands + rocks."""
@@ -743,6 +768,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        compute_land_sources(name, [])
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     u_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

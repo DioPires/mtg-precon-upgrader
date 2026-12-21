@@ -17,6 +17,10 @@ Manabase model notes (DEC-686 board-approved 38-land plan):
   proxies that with "fewer than 2 lands on battlefield = tapped" (the deck's
   14 legendaries include several 1-3 drops, so the condition is usually met
   from turn 3 on).
+- Every land of the deck has an entry read off its text, and a land with
+  none stops the run (mana-table fix, owner-approved 2026-11-30), checked for
+  every land of the decklist before the first shuffle, whether or not a game
+  draws it.
 """
 
 import argparse
@@ -82,6 +86,10 @@ ROCK_DEFS = {
 
 # --- Land definitions ---
 
+# Every land of the deck has an entry in W_LANDS or C_LANDS and an entry rule
+# below, read off its text (mana-table fix, owner-approved 2026-11-30); a land
+# with no entry stops the run (compute_land_mana and land_enters_tapped raise).
+
 ALWAYS_TAPPED = {"Emeria, the Sky Ruin", "Windbrisk Heights"}
 
 # Pay-life MDFCs: back face enters untapped for 3 life (life untracked in sim).
@@ -91,9 +99,24 @@ MDFC_LANDS = {
     "Razorgrass Ambush // Razorgrass Field",
 }
 
+UNTAPPED = {"Plains", "Eiganjo, Seat of the Empire", "Three Tree City", "War Room"} | MDFC_LANDS
+
+# Mana each land makes once untapped: {W} or {C}. Three Tree City's {2}
+# ability is not read (a floor).
+W_LANDS = {"Plains", "Eiganjo, Seat of the Empire", "Minas Tirith", "Windbrisk Heights",
+           "Emeria, the Sky Ruin", "Castle Ardenvale"} | MDFC_LANDS
+C_LANDS = {"Three Tree City", "War Room"}
+
+
+def _no_entry(name: str) -> ValueError:
+    return ValueError(
+        f"mana_simulation_anvil_chorus: {name} has no land entry; "
+        "read its mana and how it enters off its text and add them")
+
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
-    """Determine if a land enters tapped given board state."""
+    """Determine if a land enters tapped given board state. A land with no
+    entry stops the run."""
     if name in ALWAYS_TAPPED:
         return True
 
@@ -107,11 +130,11 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     if name == "Minas Tirith":
         return len(battlefield_lands) < 2
 
-    # MDFC back faces enter untapped for 3 life
-    if name in MDFC_LANDS:
+    # MDFC back faces enter untapped for 3 life; the rest have no entry condition.
+    if name in UNTAPPED:
         return False
 
-    return False
+    raise _no_entry(name)
 
 
 # --- Mana pool ---
@@ -161,23 +184,13 @@ class ManaPool:
 
 
 def compute_land_mana(name: str) -> tuple[int, int]:
-    """Return (W, C) mana production for an untapped land."""
-
-    if name == "Plains":
-        return (1, 0)
-
-    if name in {"Eiganjo, Seat of the Empire", "Minas Tirith",
-                "Windbrisk Heights", "Emeria, the Sky Ruin", "Castle Ardenvale"}:
-        return (1, 0)
-
-    if name in MDFC_LANDS:
-        return (1, 0)  # All three back faces tap for {W}
-
-    if name in {"Three Tree City", "War Room"}:
+    """Return (W, C) mana production for an untapped land. A land with no
+    entry stops the run."""
+    if name in W_LANDS:
+        return (1, 0)   # the three MDFCs' back faces tap for {W} too
+    if name in C_LANDS:
         return (0, 1)
-
-    # Fallback: colorless
-    return (0, 1)
+    raise _no_entry(name)
 
 
 # --- Decklist builder ---
@@ -413,6 +426,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        land_enters_tapped(name, [])
+        compute_land_mana(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

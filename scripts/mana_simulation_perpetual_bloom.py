@@ -57,6 +57,11 @@ Manabase model (34 lands; oracle text from the local Scryfall mirror):
   Plains).
 - Mono / colorless utility: Boseiju, Who Endures {G}; Eiganjo, Seat of the
   Empire {W}; Winding Canyons and Gavony Township {C}.
+- Every land of the deck has its own entry (LAND_COLORS, or a branch of
+  compute_land_sources for the conditional ones); a land with no entry stops
+  the run (ValueError naming the card and this module) instead of being read
+  as colourless, checked for every land of the decklist before the first
+  shuffle, whether or not a game draws it.
 - Two spell // land cards as backup lands (DEC-471, the tidal-legion pattern):
   Witch Enchanter // Witch-Blessed Meadow ({W}; untapped when the pilot pays 3
   life, which it does with fewer than six lands down and 13 or more life,
@@ -319,7 +324,8 @@ LAND_COLORS: dict[str, frozenset] = {
     "Boseiju, Who Endures":        frozenset({"G"}),
     "Eiganjo, Seat of the Empire": frozenset({"W"}),
     "Castle Ardenvale":            frozenset({"W"}),
-    # Winding Canyons and Gavony Township make {C} (the default).
+    "Winding Canyons":             COLORLESS,
+    "Gavony Township":             COLORLESS,
 
     # MDFC land faces (backup lands, see MDFC_LANDS)
     "Witch Enchanter // Witch-Blessed Meadow": frozenset({"W"}),
@@ -373,7 +379,8 @@ def compute_land_sources(name: str, battlefield_lands: list[str],
         return [frozenset({"C"})]
     if name in LAND_COLORS:
         return [LAND_COLORS[name]]
-    return [frozenset({"C"})]
+    raise ValueError(f"mana_simulation_perpetual_bloom: no land entry for {name}; "
+                     "add one to LAND_COLORS")
 
 
 # --- ManaPool with multi-color allocator ---
@@ -789,6 +796,10 @@ def run_simulation(decklist: list[str], metadata: dict,
     # MDFC spell//land: front-face classification misses the land face
     # (DEC-471) — count it as a mana source for mulligans and land drops.
     land_set |= MDFC_LANDS.intersection(decklist)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        compute_land_sources(name, [])
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

@@ -5,6 +5,28 @@ Simulates 100,000 games measuring mana production, color balance, and curve
 efficiency turns 1-10 for the Simic +1/+1 counters / Hydra go-big decklist.
 
 Commander: Zimone, Infinite Analyst ({1}{G}{U}, CMC 3); X-creature counters engine.
+
+Lands: every land of the deck has its own entry in compute_land_mana, read
+from its card; a land with no entry stops the run (ValueError naming the card
+and this module) instead of being read as colourless, checked for every land
+of the decklist before the first shuffle, whether or not a game draws it.
+Stand-ins, each a stated simplification:
+- Filter lands (Flooded Grove, Overflowing Basin) are netted: one free {G} or
+  {U}, as the hand-read mana table reads them (high alone: the Basin alone
+  makes nothing, the Grove alone only {C}).
+- Exotic Orchard makes the commander's colours ({G} or {U}): a goldfish has
+  no opponents.
+- Simic Growth Chamber makes {G}{U}; its return of a land to the hand is not
+  played.
+- Vineglimmer Snarl enters untapped once one other land is out (in place of
+  its reveal of a Forest or Island card).
+- Turbulent Wilderness always enters tapped (no opponents).
+- Fabled Passage is cracked as it is played: the basic search below finds an
+  Island or a Forest, which enters tapped unless four or more lands are out
+  once it is there; that basic is the turn's land drop. With no basic left in
+  the library the Passage stays as a land that makes no mana. The land-drop
+  ranking (and the mulligan's, which reads it) keeps the Passage's rank: an
+  untapped land of both colours.
 """
 
 import argparse
@@ -88,7 +110,9 @@ CREATURE_RAMP = {
 
 
 # --- Land definitions ---
-# U-producing lands in deck (excludes pure C lands):
+# U-producing lands in deck (excludes pure C lands); the land drop's ranking
+# reads these two sets. Fabled Passage is in both: it finds an Island or a
+# Forest.
 U_PRODUCING_LANDS = {
     "Island", "Breeding Pool", "Command Tower", "Botanical Sanctum",
     "Yavimaya Coast", "Hinterland Harbor", "Dreamroot Cascade",
@@ -120,6 +144,17 @@ ISLAND_TYPED_LANDS = {"Island", "Breeding Pool", "Sodden Verdure", "Turbulent Wi
 
 BASIC_FORESTS = {"Forest"}
 BASIC_ISLANDS = {"Island"}
+
+# Lands that add one mana of {U} or {G}: the duals, Command Tower, and (read as
+# the module docstring says) Exotic Orchard and the netted filter lands.
+FLEX_UG_LANDS = {
+    "Breeding Pool", "Command Tower", "Botanical Sanctum", "Yavimaya Coast",
+    "Hinterland Harbor", "Turbulent Wilderness", "Dreamroot Cascade",
+    "Sodden Verdure", "Vineglimmer Snarl", "Exotic Orchard", "Flooded Grove",
+    "Overflowing Basin",
+}
+
+FABLED_PASSAGE = "Fabled Passage"
 
 
 def build_decklist(deck_data: dict) -> list[str]:
@@ -171,13 +206,16 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         # as untapped once you control at least one other land.
         return other_count < 1
 
-    if name in ("Simic Growth Chamber", "Sodden Verdure"):
-        # Karoo bounce / tapped dual — always enter tapped.
+    if name == "Sodden Verdure":
+        # Enters tapped unless you control two or more basic lands.
+        return sum(1 for l in battlefield_lands if l in BASIC_FORESTS | BASIC_ISLANDS) < 2
+
+    if name == "Simic Growth Chamber":
+        # "This land enters tapped." Its return of a land is not played.
         return True
 
     if name == "Overflowing Basin":
-        # Filter land: enters untapped, then {1},{T}: GU. Activation cost is
-        # abstracted (same simplification as Simic Growth Chamber's karoo bounce).
+        # Filter land: enters untapped; netted (see the module docstring).
         return False
 
     if name == "Turbulent Wilderness":
@@ -187,7 +225,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         return True
 
     # Breeding Pool, Flooded Grove, Yavimaya Coast, Command Tower, Exotic Orchard,
-    # Otawara, basics, and C-only utility lands enter untapped.
+    # Otawara, Fabled Passage, basics, and C-only utility lands enter untapped.
     return False
 
 
@@ -271,7 +309,8 @@ class ManaPool:
 
 
 def compute_land_mana(name: str) -> tuple[int, int, int, int]:
-    """Return (U, G, C, flexible) mana a single untapped land produces."""
+    """Return (U, G, C, flexible) mana a single untapped land produces. A land
+    with no entry here stops the run."""
     if name == "Island":
         return (1, 0, 0, 0)
     if name == "Forest":
@@ -283,17 +322,20 @@ def compute_land_mana(name: str) -> tuple[int, int, int, int]:
     if name in C_ONLY_LANDS:
         return (0, 0, 1, 0)
 
-    # UG dual lands (Breeding Pool, Command Tower, Botanical Sanctum, Yavimaya
-    # Coast, Hinterland Harbor, Turbulent Wilderness) all produce flex U/G.
-    if name in {
-        "Breeding Pool", "Command Tower", "Botanical Sanctum",
-        "Yavimaya Coast", "Hinterland Harbor",
-        "Turbulent Wilderness",
-    }:
+    # One mana of {U} or {G} (see FLEX_UG_LANDS).
+    if name in FLEX_UG_LANDS:
         return (0, 0, 0, 1)
 
-    # Defensive fallback for unmodeled lands.
-    return (0, 0, 1, 0)
+    # "{T}: Add {G}{U}."
+    if name == "Simic Growth Chamber":
+        return (1, 1, 0, 0)
+
+    # No mana ability: stays only when no basic was left to find.
+    if name == FABLED_PASSAGE:
+        return (0, 0, 0, 0)
+
+    raise ValueError(f"mana_simulation_exponential_growth: no land entry for {name}; "
+                     "add one to compute_land_mana")
 
 
 MAX_MULLIGANS = 2
@@ -371,7 +413,10 @@ class GameState:
         return base
 
     def _fetch_basic_land(self, fetch_type: str, enters_tapped: bool):
-        """Ramp-spell fetch (Three Visits / Nature's Lore)."""
+        """Basic land search (Three Visits, Nature's Lore, Kodama's Reach,
+        Fabled Passage): "forest" takes a Forest; "basic" an Island while the
+        lands out that make {U} are no more than those that make {G}, else a
+        Forest, falling back to the other."""
         u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
 
@@ -443,11 +488,19 @@ class GameState:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
 
-            tapped = land_enters_tapped(land_name, self.battlefield_lands)
-            self.battlefield_lands.append(land_name)
-            if tapped:
-                self.tapped_lands.add(len(self.battlefield_lands) - 1)
-            # The land just played is this turn's land drop.
+            before = len(self.battlefield_lands)
+            if land_name == FABLED_PASSAGE:
+                # Cracked as it is played: the basic enters tapped unless four
+                # or more lands are out once it is there (the Passage is gone).
+                self._fetch_basic_land("basic", before + 1 < 4)
+            if len(self.battlefield_lands) == before:
+                # Any other land, or a Passage with no basic left to find.
+                tapped = land_enters_tapped(land_name, self.battlefield_lands)
+                self.battlefield_lands.append(land_name)
+                if tapped:
+                    self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            # The land just played (or the basic its Passage found) is this
+            # turn's land drop.
             self.land_drop_idx = len(self.battlefield_lands) - 1
 
         pool = self.compute_mana_pool()
@@ -663,6 +716,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        compute_land_mana(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     u_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -718,8 +775,9 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
-            # The turn's land drop entered tapped (a land a search put onto
-            # the battlefield is not the land drop).
+            # The turn's land drop entered tapped (a land a search spell put
+            # onto the battlefield is not the land drop; the basic a Fabled
+            # Passage played as the drop found is).
             if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
                 tapped_land_turns[t] += 1
 

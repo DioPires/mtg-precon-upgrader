@@ -6,6 +6,34 @@ efficiency turns 1-10 for the Rakdos decklist.
 
 Commander: Valgavoth, Harrower of Souls ({2}{B}{R}, CMC 4) — DEC-362 swap;
 The Lord of Pain moved into the 99.
+
+Lands (approved mana-table fix, 2026-11-30): every land of the deck has its
+own entry in `land_enters_tapped` (how it enters) and `compute_land_mana`
+(what it makes untapped); a land with no entry in either stops the run with
+an error naming the card, checked for every land of the decklist before the
+first shuffle, whether or not a game draws it. The readings, from the card
+texts:
+- Blightstep Pathway // Searstep Pathway is played as one face, kept for the
+  game: the face that adds a commander colour the lands on the battlefield
+  lack, the front face ({B}) on a tie (the goldfish's rule). A land's colours
+  there are what it makes on that battlefield, tapped or not, as the pool
+  reads it (compute_land_mana: Tainted Peak beside a Swamp makes {B} or {R};
+  Crypt Ghast's extra {B} is not a land's colour). Its land-drop
+  ranking reads it as an untapped land of both colours: the face is chosen as
+  it is played.
+- Mount Doom and Exotic Orchard make {B} or {R} (Exotic Orchard: the
+  commander's colours; a goldfish has no opponents). Turbulent Crater makes
+  {B} or {R} and enters untapped from the fourth land drop (DEC-946).
+- Crypt Ghast adds one {B} for each Swamp tapped for mana: the Swamp-typed
+  lands (Swamp, Leechridden Swamp, Blood Crypt, Smoldering Marsh, Turbulent
+  Crater) and, while Urborg, Tomb of Yawgmoth is out, every land. Kept as
+  they read: Cabal Coffers (its own count of Swamps, never doubled) and
+  Graven Cairns ({C} only, "conservative"); Crypt Ghast's mana from the turn
+  it is cast (left to the spendable-mana change).
+- Bloodstained Mire is cracked as it is played; the land it finds enters as
+  its own text says (Smoldering Marsh tapped below two basic lands,
+  Leechridden Swamp tapped, Turbulent Crater tapped before the fourth land).
+- Kept: Rakdos Signet's mana from the turn it is cast.
 """
 
 import argparse
@@ -74,7 +102,22 @@ ROCK_DEFS = {
 
 # --- Land definitions ---
 
-ALWAYS_UNTAPPED_DUALS = {"Blood Crypt", "Command Tower", "Luxury Suite", "Sulfurous Springs", "Blightstep Pathway"}
+PATHWAY = "Blightstep Pathway // Searstep Pathway"
+PATHWAY_FACES = ("B", "R")   # front, back
+COMMANDER_COLOURS = {"B", "R"}
+
+# Blood Crypt: its 2 life is paid. Luxury Suite: a four-player game has two
+# or more opponents. Exotic Orchard: the commander's colours. The Pathway is
+# here for its land-drop ranking; its mana is the face it was played as.
+ALWAYS_UNTAPPED_DUALS = {"Blood Crypt", "Command Tower", "Luxury Suite", "Sulfurous Springs", PATHWAY,
+                         "Mount Doom", "Exotic Orchard"}
+
+# Single-colour, colourless and other lands that enter untapped with no
+# condition. Bloodstained Mire is cracked as it is played (play_turn).
+UNTAPPED_LANDS = {
+    "Swamp", "Mountain", "Ash Barrens", "Graven Cairns", "Tainted Peak", "Shivan Gorge",
+    "Phyrexian Tower", "Bloodstained Mire", "Urborg, Tomb of Yawgmoth", "Cabal Coffers",
+}
 
 BASIC_SWAMPS = {"Swamp"}
 BASIC_MOUNTAINS = {"Mountain"}
@@ -87,15 +130,15 @@ MOUNTAIN_TYPED_LANDS = {"Mountain", "Blood Crypt", "Smoldering Marsh", "Turbulen
 B_PRODUCING_LANDS = {
     "Swamp", "Blood Crypt", "Command Tower", "Luxury Suite", "Sulfurous Springs",
     "Blackcleave Cliffs", "Dragonskull Summit", "Turbulent Crater", "Smoldering Marsh",
-    "Haunted Ridge", "Blightstep Pathway", "Castle Locthwain",
-    "Urborg, Tomb of Yawgmoth", "Leechridden Swamp",
+    "Haunted Ridge", PATHWAY, "Castle Locthwain",
+    "Urborg, Tomb of Yawgmoth", "Leechridden Swamp", "Mount Doom", "Exotic Orchard",
 }
 
 # Lands that produce R
 R_PRODUCING_LANDS = {
     "Mountain", "Blood Crypt", "Command Tower", "Luxury Suite", "Sulfurous Springs",
     "Blackcleave Cliffs", "Dragonskull Summit", "Turbulent Crater", "Smoldering Marsh",
-    "Haunted Ridge", "Blightstep Pathway", "Mount Doom",
+    "Haunted Ridge", PATHWAY, "Mount Doom", "Exotic Orchard",
 }
 
 # Colorless-only lands
@@ -160,7 +203,7 @@ def count_basics(battlefield_lands: list[str]) -> int:
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     """Determine if a land enters tapped, given the lands already on the
-    battlefield."""
+    battlefield. A land with no entry here stops the run."""
     urborg = has_urborg(battlefield_lands)
     other_count = len(battlefield_lands)  # the new land isn't on board yet
     basics = count_basics(battlefield_lands)
@@ -173,6 +216,9 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
 
     if name == "Leechridden Swamp":
         return True  # always enters tapped
+
+    if name in ALWAYS_UNTAPPED_DUALS or name in UNTAPPED_LANDS:
+        return False
 
     if name == "Blackcleave Cliffs":
         return other_count >= 3
@@ -202,7 +248,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         swamp_in_play = any(l in SWAMP_TYPED_LANDS for l in battlefield_lands)
         return not swamp_in_play
 
-    return False  # All other lands enter untapped
+    raise ValueError(f"mana_simulation_eternal_agony: no land entry for {name}")
 
 
 class ManaPool:
@@ -294,14 +340,25 @@ class ManaPool:
         return pool
 
 
-def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: bool) -> tuple[int, int, int, int]:
-    """Return (B, R, C, flexible) mana a single untapped land produces.
+def is_swamp(name: str, battlefield_lands: list[str]) -> bool:
+    """A land with the Swamp type: printed (SWAMP_TYPED_LANDS), or any land
+    while Urborg, Tomb of Yawgmoth is on the battlefield."""
+    return name in SWAMP_TYPED_LANDS or has_urborg(battlefield_lands)
+
+
+def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: bool,
+                      pathway_face: str | None = None) -> tuple[int, int, int, int]:
+    """Return (B, R, C, flexible) mana a single untapped land produces, given
+    the lands on the battlefield, whether Crypt Ghast is out, and the face
+    Blightstep Pathway // Searstep Pathway was played as ("B" or "R"). A land
+    with no entry here stops the run.
 
     flexible = can produce B or R (dual lands, Command Tower, etc.)
+    Crypt Ghast: one extra {B} for each Swamp tapped for mana (is_swamp).
     """
     urborg = has_urborg(battlefield_lands)
 
-    # Special cases first
+    # Special cases first (kept readings: no Crypt Ghast bonus)
     if name == "Cabal Coffers":
         swamps = count_swamps(battlefield_lands)
         net = max(0, swamps - 2)
@@ -321,76 +378,47 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
         # Model as C-only for simplicity (conservative).
         return (0, 0, 1, 0)
 
-    if name == "Phyrexian Tower":
-        # {C} only (sac mode excluded)
-        return (0, 0, 1, 0)
+    if name == "Bloodstained Mire":
+        # Should already be cracked; if somehow on board, treat as 0
+        return (0, 0, 0, 0)
 
-    if name == "Urborg, Tomb of Yawgmoth":
-        # Produces {B}
-        b = 1
-        if has_crypt_ghast:
-            b += 1
-        return (b, 0, 0, 0)
+    ghast = 1 if has_crypt_ghast and is_swamp(name, battlefield_lands) else 0
+
+    if name == PATHWAY:
+        if pathway_face == "B":
+            return (1 + ghast, 0, 0, 0)
+        if pathway_face == "R":
+            return (ghast, 1, 0, 0)
+        raise ValueError(f"mana_simulation_eternal_agony: {PATHWAY} has no face ({pathway_face!r})")
+
+    if name in {"Phyrexian Tower", "Ash Barrens", "Shivan Gorge"}:
+        # {C} only (Phyrexian Tower's sacrifice mode, Ash Barrens'
+        # landcycling and Shivan Gorge's damage are outside the mana model)
+        return (ghast, 0, 1, 0)
+
+    if name in {"Urborg, Tomb of Yawgmoth", "Swamp", "Leechridden Swamp", "Castle Locthwain"}:
+        # {B}
+        return (1 + ghast, 0, 0, 0)
 
     if name == "Tainted Peak":
         # Always untapped. {C} always; {B} or {R} only if Swamp in play.
         swamp_in_play = any(l in SWAMP_TYPED_LANDS for l in battlefield_lands) or urborg
         if swamp_in_play:
-            return (0, 0, 0, 1)  # flexible B/R
-        return (0, 0, 1, 0)
-
-    if name == "Bloodstained Mire":
-        # Should already be cracked; if somehow on board, treat as 0
-        return (0, 0, 0, 0)
-
-    if name == "Ash Barrens":
-        return (0, 0, 1, 0)
-
-    if name == "Shivan Gorge":
-        # {C} only; damage activation is outside the mana model
-        return (0, 0, 1, 0)
-
-    if name == "Leechridden Swamp":
-        # Swamp-typed, produces {B}; Crypt Ghast bonus applies
-        b = 1
-        if has_crypt_ghast:
-            b += 1
-        return (b, 0, 0, 0)
-
-    if name == "Castle Locthwain":
-        # Produces {B}. With Urborg, Castle is a Swamp -> Crypt Ghast adds extra {B}.
-        b = 1
-        if urborg and has_crypt_ghast:
-            b += 1
-        return (b, 0, 0, 0)
+            return (ghast, 0, 0, 1)  # flexible B/R
+        return (ghast, 0, 1, 0)
 
     # Dual lands (produce B or R -> flexible)
     if name in ALWAYS_UNTAPPED_DUALS or name in {
         "Blackcleave Cliffs", "Dragonskull Summit",
-        "Smoldering Marsh", "Haunted Ridge",
+        "Smoldering Marsh", "Haunted Ridge", "Turbulent Crater",
     }:
-        f = 1
-        if urborg and has_crypt_ghast:
-            f += 1  # Urborg makes it a Swamp -> Crypt Ghast bonus
-        return (0, 0, 0, f)
+        return (ghast, 0, 0, 1)
 
-    # Basic Swamp
-    if name == "Swamp":
-        b = 1
-        if has_crypt_ghast:
-            b += 1
-        return (b, 0, 0, 0)
-
-    # Basic Mountain
+    # Basic Mountain ({R}; a Swamp too while Urborg is out)
     if name == "Mountain":
-        r = 1
-        if urborg and has_crypt_ghast:
-            # Urborg makes Mountain a Swamp -> Crypt Ghast adds B
-            return (1, r, 0, 0)  # 1B from Crypt Ghast + 1R from Mountain
-        return (0, r, 0, 0)
+        return (ghast, 1, 0, 0)
 
-    # Fallback: colorless
-    return (0, 0, 1, 0)
+    raise ValueError(f"mana_simulation_eternal_agony: no land entry for {name}")
 
 
 MAX_MULLIGANS = 2  # attempt 0 = initial, 1 = free, 2 = paid (bottom 1)
@@ -437,6 +465,7 @@ class GameState:
         self.land_set = land_set
         self.mana_per_turn: list[ManaPool] = []
         self.mulligan_attempt = 0  # 0=kept, 1=free, 2=paid
+        self.pathway_face: str | None = None   # "B" or "R" once the Pathway is played
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -477,13 +506,44 @@ class GameState:
 
         return base
 
+    def _land_colours(self, land: str) -> set[str]:
+        """The colours a land on the battlefield adds: the Pathway its played
+        face's; any other land by the colour sets."""
+        if land == PATHWAY:
+            return {self.pathway_face}
+        return ({"B"} if land in B_PRODUCING_LANDS else set()) | ({"R"} if land in R_PRODUCING_LANDS else set())
+
+    def _choose_pathway_face(self) -> str:
+        """The goldfish's rule: the face that adds a commander colour the lands
+        on the battlefield lack, the front face on a tie. A land's colours are
+        what it makes on this battlefield (compute_land_mana, the pool's
+        reading: Tainted Peak beside a Swamp makes {B} or {R}); Crypt Ghast's
+        extra {B} is not a land's colour."""
+        present = set()
+        for land in self.battlefield_lands:
+            b, r, _, flexible = compute_land_mana(land, self.battlefield_lands, False, self.pathway_face)
+            present |= ({"B"} if b or flexible else set()) | ({"R"} if r or flexible else set())
+        front = PATHWAY_FACES[0]
+        return max(PATHWAY_FACES, key=lambda face: (face in COMMANDER_COLOURS - present, face == front))
+
+    def _put_land(self, card: str):
+        """Put a land onto the battlefield (played, or found by the fetch land
+        played), as its own text says."""
+        if card == PATHWAY:
+            self.pathway_face = self._choose_pathway_face()
+        tapped = land_enters_tapped(card, self.battlefield_lands)
+        self.battlefield_lands.append(card)
+        if tapped:
+            self.tapped_lands.add(len(self.battlefield_lands) - 1)
+
     def _resolve_fetch(self):
-        """Resolve Bloodstained Mire: search library for Swamp or Mountain card."""
+        """Resolve Bloodstained Mire: search library for Swamp or Mountain
+        card, which enters as its own text says (_put_land)."""
         # Determine color need
         b_sources = sum(1 for l in self.battlefield_lands
-                       if l in B_PRODUCING_LANDS or l in SWAMP_TYPED_LANDS)
+                       if "B" in self._land_colours(l) or l in SWAMP_TYPED_LANDS)
         r_sources = sum(1 for l in self.battlefield_lands
-                       if l in R_PRODUCING_LANDS or l in MOUNTAIN_TYPED_LANDS)
+                       if "R" in self._land_colours(l) or l in MOUNTAIN_TYPED_LANDS)
 
         # Fetchable targets in library
         fetchable = []
@@ -499,7 +559,7 @@ class GameState:
         if blood_crypt and len(self.battlefield_lands) <= 2:
             idx, card = blood_crypt[0]
             self.library.pop(idx)
-            self.battlefield_lands.append(card)
+            self._put_land(card)
             return
 
         # Fetch basic matching color deficit
@@ -509,7 +569,7 @@ class GameState:
             if swamps:
                 idx, card = swamps[0]
                 self.library.pop(idx)
-                self.battlefield_lands.append(card)
+                self._put_land(card)
                 return
         else:
             # Need R: fetch Mountain
@@ -517,13 +577,13 @@ class GameState:
             if mountains:
                 idx, card = mountains[0]
                 self.library.pop(idx)
-                self.battlefield_lands.append(card)
+                self._put_land(card)
                 return
 
         # Fallback: fetch first available
         idx, card = fetchable[0]
         self.library.pop(idx)
-        self.battlefield_lands.append(card)
+        self._put_land(card)
 
     def compute_mana_pool(self) -> ManaPool:
         """Calculate total available mana from all untapped lands + rocks."""
@@ -532,7 +592,8 @@ class GameState:
         for i, land in enumerate(self.battlefield_lands):
             if i in self.tapped_lands:
                 continue
-            b, r, c, f = compute_land_mana(land, self.battlefield_lands, self.has_crypt_ghast)
+            b, r, c, f = compute_land_mana(land, self.battlefield_lands, self.has_crypt_ghast,
+                                           self.pathway_face)
             pool.B += b
             pool.R += r
             pool.C += c
@@ -577,10 +638,7 @@ class GameState:
                 # Crack immediately
                 self._resolve_fetch()
             else:
-                tapped = land_enters_tapped(land_name, self.battlefield_lands)
-                self.battlefield_lands.append(land_name)
-                if tapped:
-                    self.tapped_lands.add(len(self.battlefield_lands) - 1)
+                self._put_land(land_name)
 
         # Calculate mana, try to cast rocks/Crypt Ghast
         pool = self.compute_mana_pool()
@@ -776,6 +834,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        land_enters_tapped(name, [])
+        compute_land_mana(name, [], False, "B")
 
     # Stats collectors
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

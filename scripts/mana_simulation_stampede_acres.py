@@ -23,9 +23,17 @@ Manabase model (37 lands):
   in a goldfish, the same precedent as the shockland treatment in the other sims.
 - 2 commander-CI rainbow producers (Command Tower, Exotic Orchard) modeled as
   R/G/W.
-- Utility / white lands: Castle Ardenvale (W token-land), Eiganjo Seat of the
-  Empire (W; removal channel), Wooded Bastion (G/W filter).
+- Utility / white lands: Castle Ardenvale (W token-land; enters tapped unless
+  you control a Plains: a basic Plains, Sacred Foundry, Temple Garden, Canopy
+  Vista or Turbulent Steppe; a standing fetchland is not a Plains), Eiganjo
+  Seat of the Empire (W; removal channel), Wooded Bastion (G/W filter).
 - 10 basics (Forest x4, Plains x5, Mountain x1).
+- Every land of the deck has its own entry in LAND_COLORS; a land with no
+  entry stops the run (ValueError naming the card and this module) instead of
+  being read as colourless, checked for every land of the decklist before the
+  first shuffle, whether or not a game draws it.
+- The tapped-land-drop figure reads the turn's land drop, never a land
+  Nature's Lore put onto the battlefield.
 - Ramp: Nature's Lore fetches a Forest-typed land untapped; Sol Ring (x2 C) +
   Arcane Signet (R/G/W) rocks; dorks Birds / Fyndhorn Elves / Elvish Mystic /
   Delighted Halfling.
@@ -176,20 +184,28 @@ LAND_COLORS: dict[str, frozenset] = {
 FOREST_TYPED = {
     "Forest", "Stomping Ground", "Temple Garden", "Canopy Vista",
 }
-
+# Lands with a Plains basic type (Castle Ardenvale's condition).
+PLAINS_TYPED = {
+    "Plains", "Sacred Foundry", "Temple Garden", "Canopy Vista", "Turbulent Steppe",
+}
 
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     if name in SLOW_LANDS:
         # The new land is not on the battlefield yet; needs two others already there.
         return len(battlefield_lands) < 2
+    if name == "Castle Ardenvale":
+        # "This land enters tapped unless you control a Plains."
+        return not any(land in PLAINS_TYPED for land in battlefield_lands)
     return name in ALWAYS_TAPPED
 
 
 def compute_land_sources(name: str) -> list[frozenset]:
+    """The mana an untapped land makes. A land with no entry stops the run."""
     if name in LAND_COLORS:
         return [LAND_COLORS[name]]
-    return [frozenset({"C"})]
+    raise ValueError(f"mana_simulation_stampede_acres: no land entry for {name}; "
+                     "add one to LAND_COLORS")
 
 
 # --- ManaPool with multi-color allocator ---
@@ -338,6 +354,8 @@ class GameState:
         self.land_set = land_set
         self.mana_per_turn: list[ManaPool] = []
         self.mulligan_attempt = 0
+        # Index of this turn's land drop in battlefield_lands (None: no land played).
+        self.land_drop_idx: int | None = None
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -398,6 +416,7 @@ class GameState:
         self.draw(1)
 
         self.tapped_lands.clear()
+        self.land_drop_idx = None
 
         self._play_best_land()
 
@@ -426,6 +445,7 @@ class GameState:
         self.battlefield_lands.append(land_name)
         if tapped:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
+        self.land_drop_idx = len(self.battlefield_lands) - 1
 
     def _try_cast_rocks(self, pool: ManaPool):
         priority = ["Sol Ring", "Arcane Signet"]
@@ -545,6 +565,10 @@ def run_simulation(decklist: list[str], metadata: dict,
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        compute_land_sources(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -578,9 +602,7 @@ def run_simulation(decklist: list[str], metadata: dict,
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn(t)
-            lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]
 
@@ -613,10 +635,10 @@ def run_simulation(decklist: list[str], metadata: dict,
             elif t <= 4:
                 cast_every_turn = False
 
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The turn's land drop entered tapped (a land Nature's Lore put
+            # onto the battlefield is not the land drop).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)

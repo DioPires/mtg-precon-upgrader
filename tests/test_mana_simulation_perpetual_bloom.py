@@ -181,6 +181,50 @@ class TurnTests(unittest.TestCase):
             ({1: 0, 2: 0}, {1: 0, 2: 0}, {1: 1, 2: 0}))
 
 
+def one_game(seven, metadata=METADATA, bottom=()):
+    """run_simulation (the function the exporter runs for this deck) over one
+    pinned game: ``seven`` padded with fillers is the opening hand (the deck's
+    last seven cards), the rest fillers, with ``bottom`` under fifteen of them
+    (never drawn in ten turns). Every game the run deals (a mulligan too) is
+    dealt from this order."""
+    order = list(bottom) + [FILLER] * 15 + list(seven) + [FILLER] * (7 - len(seven))
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), metadata, 1)
+
+
+class LandEntryTests(unittest.TestCase):
+    """Every land has an entry; a land with no entry stops the run. Card
+    texts: Winding Canyons and Gavony Township "{T}: Add {C}."; Plains adds
+    {W}, Forest {G}. How the module ranks the land drop (its choice): an
+    untapped land before a tapped one, then two points for each colour it
+    makes; equal ranks go by name, last name first."""
+
+    def test_a_colourless_land_still_makes_colourless(self):
+        # Plains, Forest, then the colourless land on turn 3: three mana, one
+        # {W} and one {G}.
+        for land in ("Winding Canyons", "Gavony Township"):
+            with self.subTest(land=land):
+                stats = one_game(["Plains", "Forest", land])
+                self.assertEqual((stats["mana_by_turn"][3], stats["w_by_turn"][3], stats["g_by_turn"][3]),
+                                 ([3], [1], [1]))
+
+    def test_a_standing_fetchland_is_still_ranked_and_read(self):
+        # Kept stand-in (decision 3): Windswept Heath stands as a land that
+        # makes {G} or {W}, and ranks above a Forest as the land drop.
+        stats = one_game(["Windswept Heath", "Forest"])
+        self.assertEqual((stats["w_by_turn"][1], stats["g_by_turn"][1]), ([1], [1]))
+
+    def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
+        # A made-up land at the bottom of the library, under fifteen
+        # fillers: the seven and ten draws never reach it. The run stops on
+        # it all the same, naming the card and the module, instead of reading
+        # it as colourless. (Every land of the deck is played through the run
+        # by the mana-table guard, tests/test_mana_simulation_tables.py.)
+        metadata = {**METADATA, "Probe Land": {"type_line": "Land", "oracle_text": "", "cmc": 0}}
+        with self.assertRaisesRegex(ValueError, "mana_simulation_perpetual_bloom: .*Probe Land"):
+            one_game(["Forest"] * 3, metadata=metadata, bottom=["Probe Land"])
+
+
 class HybridCostTests(unittest.TestCase):
     MIKEY = "Mikey & Leo, Chaos & Order"   # {G/W}{G/W}: each symbol is one mana, green or white
 

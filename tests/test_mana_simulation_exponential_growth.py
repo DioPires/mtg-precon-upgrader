@@ -268,5 +268,142 @@ class RampCastTests(unittest.TestCase):
                 self.assertEqual(card in st.hand, True)
 
 
+def one_game(seven, draws=(), bottom=(), metadata=METADATA):
+    """run_simulation (the function the exporter runs for this deck) over one
+    pinned game: ``seven`` padded with fillers is the opening hand (the deck's
+    last seven cards), ``draws`` are the draws of turns 1, 2, ... in order,
+    and ``bottom`` sits at the library's bottom under twelve fillers. Every
+    game the run deals (a mulligan too) is dealt from this order."""
+    seven = list(seven) + [FILLER] * (7 - len(seven))
+    order = list(bottom) + [FILLER] * 12 + list(reversed(draws)) + seven
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), metadata, 1)
+
+
+def figures(stats, turn):
+    """The published figures of one game on ``turn``: total mana, {U} and {G}
+    available, and whether Zimone ({1}{G}{U}) was castable by then."""
+    return (stats["mana_by_turn"][turn][0], stats["u_by_turn"][turn][0], stats["g_by_turn"][turn][0],
+            stats["commander_by_turn"][turn])
+
+
+class LandTableTests(unittest.TestCase):
+    """Each land of the deck read from its card (data/card-metadata.json) and
+    the hand-read table (tests/fixtures/goldfish_mana.json), through the whole
+    simulation run. Zimone, Infinite Analyst costs {1}{G}{U}. Island adds
+    {U}, Forest {G}. How the module ranks the land drop (its choice): an
+    untapped land before a tapped one, then a land that makes both {U} and {G}
+    before one that makes one of them; equal ranks go by name, last name
+    first (Island before Forest)."""
+
+    def test_dreamroot_cascade_makes_green_or_blue(self):
+        # Dreamroot Cascade: "enters tapped unless you control two or more
+        # other lands. {T}: Add {G} or {U}." Island, Island, then the Cascade
+        # (untapped, two other lands): {U}{U} and {G} or {U} pay Zimone on
+        # turn 3.
+        stats = one_game(["Island", "Island", "Dreamroot Cascade"])
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 2, 0, 0), (3, 3, 1, 1)))
+
+    def test_sodden_verdure_enters_untapped_with_two_basic_lands_and_makes_green_or_blue(self):
+        # Sodden Verdure: "({T}: Add {G} or {U}.) This land enters tapped
+        # unless you control two or more basic lands." Island, Forest, then
+        # the Verdure on turn 3 (two basic lands: untapped): three mana pay
+        # Zimone that turn.
+        stats = one_game(["Island", "Forest", "Sodden Verdure"])
+        self.assertEqual(figures(stats, 3), (3, 2, 2, 1))
+
+    def test_vineglimmer_snarl_makes_green_or_blue(self):
+        # Vineglimmer Snarl: "{T}: Add {G} or {U}." Its entry stays the
+        # module's stand-in for the reveal (untapped with one other land out).
+        # Island, then the Snarl (untapped), then Island: {G} from turn 2,
+        # Zimone on turn 3.
+        stats = one_game(["Island", "Island", "Vineglimmer Snarl"])
+        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 2, 1, 0), (3, 3, 1, 1)))
+
+    def test_filter_lands_are_netted_to_one_green_or_blue(self):
+        # Overflowing Basin ("{1}, {T}: Add {G}{U}.", table: one {U} or {G})
+        # and Flooded Grove ("{T}: Add {C}. {G/U}, {T}: Add {G}{G}, {G}{U}, or
+        # {U}{U}.", table: one {U}, {G} or {C}) are netted: one free mana of
+        # their colours (decision 1). Each enters untapped and makes both
+        # colours, so it is the first land drop; then two Islands, and Zimone
+        # on turn 3.
+        for land in ("Overflowing Basin", "Flooded Grove"):
+            with self.subTest(land=land):
+                stats = one_game(["Island", "Island", land])
+                self.assertEqual((figures(stats, 1), figures(stats, 3)), ((1, 1, 1, 0), (3, 3, 1, 1)))
+
+    def test_exotic_orchard_makes_the_commanders_colours(self):
+        # Exotic Orchard: "{T}: Add one mana of any color that a land an
+        # opponent controls could produce." Read as the commander's colours
+        # (table: cmd), {G} or {U}. It is the first land drop; Zimone on turn 3.
+        stats = one_game(["Island", "Island", "Exotic Orchard"])
+        self.assertEqual((figures(stats, 1), figures(stats, 3)), ((1, 1, 1, 0), (3, 3, 1, 1)))
+
+    def test_simic_growth_chamber_makes_green_and_blue(self):
+        # Simic Growth Chamber: "This land enters tapped. ... {T}: Add {G}{U}."
+        # (its return of a land stays abstracted). Island, Island, the
+        # Chamber on turn 3 (tapped: two mana), then turn 4: {U}{U}{G}{U}.
+        stats = one_game(["Island", "Island", "Simic Growth Chamber"])
+        self.assertEqual((figures(stats, 3), figures(stats, 4)), ((2, 2, 0, 0), (4, 3, 1, 1)))
+
+    def test_fabled_passage_is_cracked_for_a_basic_tapped_below_four_lands(self):
+        # Fabled Passage: "{T}, Sacrifice this land: Search your library for a
+        # basic land card, put it onto the battlefield tapped, then shuffle.
+        # Then if you control four or more lands, untap that land." The
+        # module's basic search takes an Island while the lands out that make
+        # {U} are no more than those that make {G}, else a Forest, falling
+        # back to the other; here the library's only basic is a Forest.
+        # (A) The Passage is the only land of the kept seven (Sol Ring is the
+        # second mana card the hand keeps on): the first land drop. The
+        # Forest enters tapped (one land): no mana on turn 1 and a tapped
+        # land drop.
+        first = one_game(["Fabled Passage", "Sol Ring"], bottom=["Forest"])
+        self.assertEqual((figures(first, 1), first["tapped_land_turns"][1]), ((0, 0, 0, 0), 1))
+        # (B) Island, Island, then the Passage drawn on turn 3: three lands,
+        # the Forest stays tapped; Zimone on turn 4.
+        third = one_game(["Island", "Island"], draws=[FILLER, FILLER, "Fabled Passage"], bottom=["Forest"])
+        self.assertEqual((figures(third, 3), figures(third, 4)), ((2, 2, 0, 0), (3, 2, 1, 1)))
+        # (C) Three Islands, then the Passage drawn on turn 4: four lands, the
+        # Forest is untapped: Zimone on turn 4.
+        fourth = one_game(["Island", "Island", "Island"], draws=[FILLER, FILLER, FILLER, "Fabled Passage"],
+                          bottom=["Forest"])
+        self.assertEqual((figures(fourth, 3), figures(fourth, 4)), ((3, 3, 0, 0), (4, 3, 1, 1)))
+
+    def test_fabled_passage_keeps_its_rank_as_an_untapped_land_of_both_colours(self):
+        # The module ranks Fabled Passage as an untapped land that makes {U}
+        # and {G} (the plan keeps that rank), above a Forest. Kept seven:
+        # Forest and the Passage; the library's only basic is an Island.
+        # Turn 1: the Passage, cracked for the Island, which enters tapped
+        # (one land): no mana and a tapped land drop. Turn 2: Forest, two
+        # mana, an untapped drop. Turn 3: no land, two mana.
+        stats = one_game(["Forest", "Fabled Passage"], bottom=["Island"])
+        self.assertEqual(([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3)],
+                          {turn: stats["tapped_land_turns"][turn] for turn in (1, 2)}),
+                         ([0, 2, 2], {1: 1, 2: 0}))
+
+    def test_a_fabled_passage_with_no_basic_to_find_stays_and_makes_no_mana(self):
+        # No basic land left in the library: the Passage, the only land of
+        # the kept seven, stays on the battlefield as a land and adds no mana
+        # (it has no mana ability); Sol Ring ({1}) is never paid.
+        stats = one_game(["Fabled Passage", "Sol Ring"])
+        self.assertEqual((figures(stats, 1), figures(stats, 2)), ((0, 0, 0, 0), (0, 0, 0, 0)))
+
+    def test_a_colourless_land_still_makes_colourless(self):
+        # Reliquary Tower: "{T}: Add {C}." Island, Forest, then the Tower:
+        # three mana, Zimone on turn 3.
+        stats = one_game(["Island", "Forest", "Reliquary Tower"])
+        self.assertEqual(figures(stats, 3), (3, 1, 1, 1))
+
+    def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
+        # A made-up land at the bottom of the library, under twelve fillers:
+        # the seven and ten draws never reach it. The run stops on it all the
+        # same, naming the card and the module, instead of reading it as
+        # colourless. (Every land of the deck is played through the run by
+        # the mana-table guard, tests/test_mana_simulation_tables.py.)
+        metadata = {**METADATA, "Probe Land": {"type_line": "Land", "oracle_text": "", "cmc": 0}}
+        with self.assertRaisesRegex(ValueError, "mana_simulation_exponential_growth: .*Probe Land"):
+            one_game(["Island"] * 3, bottom=["Probe Land"], metadata=metadata)
+
+
 if __name__ == "__main__":
     unittest.main()

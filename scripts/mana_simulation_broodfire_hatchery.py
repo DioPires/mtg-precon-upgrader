@@ -18,8 +18,8 @@ models Egg supply, sacrifice outlets and the reveal-and-put hatch, plus the
 on both sides.
 
 Manabase model (37 lands):
-- 18 basics: Forest x9, Plains x4, Mountain x5.
-- 19 nonbasics (Eiganjo, Seat of the Empire is an untapped mono-W legendary
+- 16 basics: Forest x7, Plains x4, Mountain x5.
+- 21 nonbasics (Eiganjo, Seat of the Empire is an untapped mono-W legendary
   land per DEC-570; its channel mode is combat interaction, not mana, and is
   out of scope here). Jetmir's Garden is the only unconditional "enters tapped" land
   (oracle-verified); everything else is modeled untapped:
@@ -33,19 +33,27 @@ Manabase model (37 lands):
     four-player pod model always satisfies.
   - Painlands (Battlefield Forge, Brushland, Karplusan Forest) — the 1 damage
     is free in a goldfish.
-- Fetches (Windswept Heath, Flooded Strand, Bloodstained Mire) are modeled as
-  flexible R/G/W sources: each one
+- Fetches (Windswept Heath, Flooded Strand, Bloodstained Mire, Wooded
+  Foothills) are modeled as flexible R/G/W sources: each one
   reaches two typed duals that between them cover all three colors — Heath gets
   Temple Garden (G/W) or Stomping Ground (R/G), Strand gets Temple Garden (G/W)
   or Sacred Foundry (R/W), Mire gets Sacred Foundry (R/W) or Stomping Ground
-  (R/G). This is optimistic in that the sim does not track the duals being
+  (R/G), Foothills gets Stomping Ground (R/G) or Sacred Foundry (R/W). This is
+  optimistic in that the sim does not track the duals being
   consumed by an earlier fetch.
 - Command Tower and Exotic Orchard are modeled as R/G/W (Exotic Orchard follows
   the fleet's conditional-any-color handling — a four-player table nearly always
   offers the colors we need).
 - Boseiju, Who Endures taps for {G} only.
-- Command Beacon and High Market tap for {C} only (C_ONLY_LANDS).
+- Command Beacon, High Market and Rogue's Passage tap for {C} only
+  (C_ONLY_LANDS).
+- Every land has an entry in LAND_COLORS or C_ONLY_LANDS; a land with none
+  stops the run (an error naming the card), checked for every land of the
+  decklist before the first shuffle, whether or not a game draws it.
 - Ramp: Nature's Lore and Three Visits fetch a Forest-typed land untapped.
+- The tapped-land-drop figure (turns 1 and 2) reads the turn's land drop,
+  never a land Nature's Lore or Three Visits put onto the battlefield after
+  it.
   Rocks: Sol Ring (x2 C) and Arcane Signet (R/G/W). Dorks: Birds of Paradise,
   Llanowar Elves.
 
@@ -147,7 +155,7 @@ ALWAYS_TAPPED = {
 }
 
 # Lands that only ever produce colorless.
-C_ONLY_LANDS = {"Command Beacon", "High Market"}
+C_ONLY_LANDS = {"Command Beacon", "High Market", "Rogue's Passage"}
 
 LAND_COLORS: dict[str, frozenset] = {
     # Basics
@@ -199,11 +207,14 @@ def land_enters_tapped(name: str) -> bool:
 
 
 def compute_land_sources(name: str) -> list[frozenset]:
+    """The mana a land makes; a land with no entry in the land tables stops
+    the run."""
     if name in C_ONLY_LANDS:
         return [frozenset({"C"})]
     if name in LAND_COLORS:
         return [LAND_COLORS[name]]
-    return [frozenset({"C"})]
+    raise ValueError(f"mana_simulation_broodfire_hatchery: {name} has no entry in the land tables; "
+                     "add one read off the card's text")
 
 
 # --- ManaPool with multi-color allocator ---
@@ -363,6 +374,7 @@ class GameState:
         self.land_set = land_set
         self.mana_per_turn: list[ManaPool] = []
         self.mulligan_attempt = 0
+        self.land_drop_idx: int | None = None   # the land this turn's land drop put out
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -423,6 +435,7 @@ class GameState:
         self.draw(1)
 
         self.tapped_lands.clear()
+        self.land_drop_idx = None
 
         self._play_best_land()
 
@@ -449,8 +462,9 @@ class GameState:
         self.hand.remove(land_name)
         tapped = land_enters_tapped(land_name)
         self.battlefield_lands.append(land_name)
+        self.land_drop_idx = len(self.battlefield_lands) - 1
         if tapped:
-            self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            self.tapped_lands.add(self.land_drop_idx)
 
     def _try_cast_rocks(self, pool: ManaPool):
         priority = ["Sol Ring", "Arcane Signet"]
@@ -574,6 +588,9 @@ def run_simulation(decklist: list[str], metadata: dict,
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run.
+    for name in sorted(land_set):
+        compute_land_sources(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -607,9 +624,7 @@ def run_simulation(decklist: list[str], metadata: dict,
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn(t)
-            lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]
 
@@ -642,10 +657,10 @@ def run_simulation(decklist: list[str], metadata: dict,
             elif t <= 4:
                 cast_every_turn = False
 
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The land drop's land, when it entered tapped (not a land a ramp
+            # spell found later in the turn).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)

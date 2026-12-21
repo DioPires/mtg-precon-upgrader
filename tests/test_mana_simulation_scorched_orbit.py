@@ -9,6 +9,7 @@ creatures whose mana is not read, and a hybrid cost (Deathrite Shaman's {B/G}, a
 deck held until swap round 1 of 2026-12-10, its text still in the card data).
 """
 
+import copy
 import importlib
 import json
 import unittest
@@ -39,12 +40,12 @@ def state(hand, lands=(), rocks=(), dorks=(), library=(FILLER,) * 5):
     return st
 
 
-def pinned_game(seven, rest=(FILLER,) * 12):
+def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     """run_simulation, one game, the shuffle pinned: ``seven`` is the opening
     hand and ``rest`` the library, drawn from its end."""
     order = list(rest) + list(seven)
     with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+        return sim.run_simulation(list(order), metadata, 1)
 
 
 class LandRuleTests(unittest.TestCase):
@@ -123,6 +124,31 @@ class LandRuleTests(unittest.TestCase):
         stats = pinned_game(["Glacial Chasm", "Lotus Field", "Swamp", "Mountain"] + [FILLER] * 3)
         self.assertEqual((dict(stats["hand_land_counts"]), [stats["mana_by_turn"][t] for t in (1, 2, 3)]),
                          ({2: 1}, [[1], [2], [2]]))
+
+
+class LandEntryTests(unittest.TestCase):
+    """Every land of the deck is played through the run by the mana-table
+    guard (tests/test_mana_simulation_tables.py)."""
+
+    def test_the_colourless_lands_make_colourless(self):
+        # Strip Mine and Command Beacon: "{T}: Add {C}."; Field of the Dead:
+        # "This land enters tapped." and "{T}: Add {C}.". The three in the
+        # kept seven: Strip Mine and Command Beacon (untapped, equal rank,
+        # the later name first) on turns 1 and 2, the Field on turn 3,
+        # tapped: 1, 2, 2, then 3 mana, none of a colour.
+        stats = pinned_game(["Strip Mine", "Command Beacon", "Field of the Dead"] + [FILLER] * 4)
+        self.assertEqual(([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4)],
+                          [stats[f"{c}_by_turn"][4][0] for c in "wubrg"]),
+                         ([1, 2, 2, 3], [0, 0, 0, 0, 0]))
+
+    def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
+        # A made-up land at the bottom of the library, under thirteen
+        # fillers: the seven and ten draws never reach it. The run stops on
+        # it all the same, naming the card and the module.
+        metadata = copy.deepcopy(METADATA)
+        metadata["Made-up Land"] = {"type_line": "Land", "oracle_text": "{T}: Add {C}.", "cmc": 0}
+        with self.assertRaisesRegex(ValueError, r"mana_simulation_scorched_orbit: Made-up Land"):
+            pinned_game(["Swamp"] * 3 + [FILLER] * 4, ["Made-up Land"] + [FILLER] * 13, metadata=metadata)
 
 
 class RampTests(unittest.TestCase):

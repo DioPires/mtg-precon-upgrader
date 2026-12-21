@@ -5,6 +5,26 @@ Simulates 100,000 games measuring mana production, color balance, and curve
 efficiency turns 1-10 for the Golgari decklist.
 
 Commander: Witherbloom, the Balancer ({6}{B}{G}, CMC 8); affinity for creatures self-discount
+
+Lands (approved mana-table fix, 2026-11-30): every land of the deck has its
+own entry in `land_enters_tapped` (how it enters) and `compute_land_mana`
+(what it makes untapped); a land with no entry in either stops the run with
+an error naming the card, checked for every land of the decklist before the
+first shuffle, whether or not a game draws it. The readings, from the card texts:
+- Crypt of Agadeem, Memorial to Folly and Hagra Broodpit enter tapped and
+  make {B}; Hissing Quagmire enters tapped and makes {B} or {G}; Krosan Verge
+  and Myriad Landscape enter tapped and make {C}. Crypt of Agadeem's
+  graveyard ability, Memorial to Folly's return and the two search abilities
+  of Krosan Verge and Myriad Landscape are not modelled (floors).
+- Exotic Orchard makes one mana of the commander's colours, {B} or {G} (a
+  goldfish has no opponents).
+- Tainted Wood makes {C}, or {B} or {G} while a Swamp-typed land is on the
+  battlefield.
+- Twilight Mire is read as a free {B} or {G} (a documented stand-in: the card
+  makes {C} alone, and two mana of its colours for {B/G}).
+- Verdant Catacombs is cracked as it is played; the land it finds enters as
+  its own text says (Underground Mortuary tapped), and that land is the
+  turn's land drop.
 """
 
 import argparse
@@ -80,22 +100,41 @@ DORK_DEFS = {
 
 # --- Land definitions ---
 
+HAGRA = "Hagra Mauling // Hagra Broodpit"   # played as its land face, Hagra Broodpit
+
+# Tainted Wood is in neither colour set: it makes {B} or {G} only beside a
+# Swamp (compute_land_mana).
 B_PRODUCING_LANDS = {
     "Swamp", "Overgrown Tomb", "Command Tower", "Blooming Marsh",
     "Woodland Cemetery", "Llanowar Wastes",
     "Deathcap Glade", "Underground Mortuary",
     "Castle Locthwain",
-    "Twilight Mire",
+    "Twilight Mire", "Exotic Orchard", "Hissing Quagmire",
+    "Crypt of Agadeem", "Memorial to Folly", HAGRA,
 }
 
 G_PRODUCING_LANDS = {
     "Forest", "Overgrown Tomb", "Command Tower", "Blooming Marsh",
     "Woodland Cemetery", "Llanowar Wastes",
     "Deathcap Glade", "Underground Mortuary",
-    "Twilight Mire",
+    "Twilight Mire", "Exotic Orchard", "Hissing Quagmire",
 }
 
 C_ONLY_LANDS = {
+    "Phyrexian Tower", "High Market", "Krosan Verge", "Myriad Landscape",
+}
+
+# Lands that enter tapped, with no condition ("This land enters tapped.").
+ALWAYS_TAPPED_LANDS = {
+    "Bojuka Bog", "Underground Mortuary", "Hissing Quagmire", "Crypt of Agadeem",
+    "Memorial to Folly", HAGRA, "Krosan Verge", "Myriad Landscape",
+}
+
+# Lands that enter untapped, with no condition. Overgrown Tomb: its 2 life is
+# paid. Verdant Catacombs is cracked as it is played (play_turn).
+UNTAPPED_LANDS = {
+    "Swamp", "Forest", "Command Tower", "Overgrown Tomb", "Verdant Catacombs",
+    "Twilight Mire", "Llanowar Wastes", "Tainted Wood", "Exotic Orchard",
     "Phyrexian Tower", "High Market",
 }
 
@@ -140,14 +179,14 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     """Determine if a land enters tapped, given the lands already on the
-    battlefield."""
+    battlefield. A land with no entry here stops the run."""
     other_count = len(battlefield_lands)
 
-    if name == "Bojuka Bog":
+    if name in ALWAYS_TAPPED_LANDS:
         return True
 
-    if name == "Underground Mortuary":
-        return True
+    if name in UNTAPPED_LANDS:
+        return False
 
     if name == "Deathcap Glade":
         return other_count < 2
@@ -166,7 +205,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         swamp_in_play = any(l in SWAMP_TYPED_LANDS for l in battlefield_lands)
         return not swamp_in_play
 
-    return False
+    raise ValueError(f"mana_simulation_witherbloom_the_balancer: no land entry for {name}")
 
 
 class ManaPool:
@@ -258,32 +297,37 @@ class ManaPool:
         return pool
 
 
-def compute_land_mana(name: str) -> tuple[int, int, int, int]:
-    """Return (B, G, C, flexible) mana a single untapped land produces."""
+def compute_land_mana(name: str, battlefield_lands: list[str]) -> tuple[int, int, int, int]:
+    """Return (B, G, C, flexible) mana a single untapped land produces, given
+    the lands on the battlefield. A land with no entry here stops the run."""
 
-    if name == "Phyrexian Tower":
-        return (0, 0, 1, 0)
-
-    if name == "High Market":
+    # {C} only (Phyrexian Tower's and High Market's sacrifice abilities, and
+    # the search abilities of Krosan Verge and Myriad Landscape, are not
+    # modelled).
+    if name in C_ONLY_LANDS:
         return (0, 0, 1, 0)
 
     if name == "Verdant Catacombs":
         # Should already be cracked; if somehow on board, treat as 0
         return (0, 0, 0, 0)
 
-    if name == "Castle Locthwain":
-        b = 1
-        return (b, 0, 0, 0)
-
-    if name == "Bojuka Bog":
+    # {B} only.
+    if name in {"Castle Locthwain", "Bojuka Bog", "Crypt of Agadeem", "Memorial to Folly", HAGRA}:
         return (1, 0, 0, 0)
 
-    # Dual lands (produce B or G -> flexible)
+    if name == "Tainted Wood":
+        # "{T}: Add {B} or {G}. Activate only if you control a Swamp."
+        if any(l in SWAMP_TYPED_LANDS for l in battlefield_lands):
+            return (0, 0, 0, 1)
+        return (0, 0, 1, 0)
+
+    # Dual lands (produce B or G -> flexible). Exotic Orchard: the commander's
+    # colours. Twilight Mire: a free {B} or {G} (stand-in, module docstring).
     if name in {
         "Overgrown Tomb", "Command Tower", "Blooming Marsh",
         "Woodland Cemetery", "Llanowar Wastes",
         "Deathcap Glade", "Underground Mortuary",
-        "Twilight Mire",
+        "Twilight Mire", "Exotic Orchard", "Hissing Quagmire",
     }:
         f = 1
         return (0, 0, 0, f)
@@ -296,8 +340,7 @@ def compute_land_mana(name: str) -> tuple[int, int, int, int]:
     if name == "Forest":
         return (0, 1, 0, 0)
 
-    # Fallback: colorless
-    return (0, 0, 1, 0)
+    raise ValueError(f"mana_simulation_witherbloom_the_balancer: no land entry for {name}")
 
 
 MAX_MULLIGANS = 2
@@ -379,7 +422,8 @@ class GameState:
         return base
 
     def _resolve_fetch(self):
-        """Resolve a fetch land: search library for a land card."""
+        """Resolve a fetch land: search library for a land card. The land
+        found enters as its own text says (land_enters_tapped)."""
         b_sources = sum(1 for l in self.battlefield_lands if l in B_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
 
@@ -394,30 +438,31 @@ class GameState:
         # Prefer Overgrown Tomb early (both colors), then basic matching color need
         tomb = [(i, c) for i, c in fetchable if c == "Overgrown Tomb"]
         if tomb and len(self.battlefield_lands) <= 2:
-            idx, card = tomb[0]
-            self.library.pop(idx)
-            self.battlefield_lands.append(card)
+            self._put_found_land(*tomb[0])
             return
 
         if b_sources <= g_sources:
             swamps = [(i, c) for i, c in fetchable if c == "Swamp"]
             if swamps:
-                idx, card = swamps[0]
-                self.library.pop(idx)
-                self.battlefield_lands.append(card)
+                self._put_found_land(*swamps[0])
                 return
         else:
             forests = [(i, c) for i, c in fetchable if c == "Forest"]
             if forests:
-                idx, card = forests[0]
-                self.library.pop(idx)
-                self.battlefield_lands.append(card)
+                self._put_found_land(*forests[0])
                 return
 
         # Fallback: fetch first available
-        idx, card = fetchable[0]
+        self._put_found_land(*fetchable[0])
+
+    def _put_found_land(self, idx: int, card: str):
+        """Put the library's card at ``idx`` onto the battlefield, tapped if
+        its own entry rule says so."""
         self.library.pop(idx)
+        tapped = land_enters_tapped(card, self.battlefield_lands)
         self.battlefield_lands.append(card)
+        if tapped:
+            self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
     def compute_mana_pool(self) -> ManaPool:
         """Calculate total available mana from all untapped lands + rocks + dorks."""
@@ -426,7 +471,7 @@ class GameState:
         for i, land in enumerate(self.battlefield_lands):
             if i in self.tapped_lands:
                 continue
-            b, g, c, f = compute_land_mana(land)
+            b, g, c, f = compute_land_mana(land, self.battlefield_lands)
             pool.B += b
             pool.G += g
             pool.C += c
@@ -681,6 +726,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in both land tables: one with none stops the
+    # run, before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        land_enters_tapped(name, [])
+        compute_land_mana(name, [])
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     b_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

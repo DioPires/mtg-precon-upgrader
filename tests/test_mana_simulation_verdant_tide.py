@@ -1,0 +1,164 @@
+"""scripts/mana_simulation_verdant_tide.py through its public functions.
+
+Expected values are read off the card texts (data/card-metadata.json) and the
+hand-read mana table (tests/fixtures/goldfish_mana.json): Eladamri, Korvecdal
+costs {1}{G}{G}; Snow-Covered Forest adds {G}; Oran-Rief, the Vastwood "enters
+tapped. {T}: Add {G}."; Path of Ancestry "enters tapped. {T}: Add one mana of
+any color in your commander's color identity." (Eladamri is mono-green: {G});
+The Shire "enters tapped unless you control a legendary creature. {T}: Add
+{G}." (the module tracks no legendary creature: always tapped, a floor); Three
+Tree City "{T}: Add {C}." with no enters-tapped clause (its {2} ability is not
+read: a floor); Wirewood Lodge and Rogue's Passage "{T}: Add {C}."; Growing
+Rites of Itlimoc is a transform card whose front face is a Legendary
+Enchantment ({2}{G}), not a land; Llanowar Elves {G}, adds {G} from the turn
+after it enters; Nature's Lore {1}{G}, "Search your library for a Forest card,
+put that card onto the battlefield" (untapped: a Snow-Covered Forest enters
+untapped).
+
+How the module ranks the land drop (its choice): an untapped land before a
+tapped one, a Snow-Covered Forest first among them, a land that makes {G}
+before one that makes {C}; equal ranks go by name, last name first.
+"""
+
+import importlib
+import json
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest.mock import patch
+
+sim = importlib.import_module("scripts.mana_simulation_verdant_tide")
+ROOT = Path(__file__).resolve().parent.parent
+METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
+FOREST = "Snow-Covered Forest"
+# An instant of the deck's colour ({2}{G}): never a land drop or a mana card here.
+FILLER = "Beast Within"
+
+
+def one_game(seven, draws=(), bottom=(), metadata=METADATA):
+    """run_simulation (the function the exporter runs for this deck, twice)
+    over one pinned game: ``seven`` padded with fillers is the opening hand
+    (the deck's last seven cards), ``draws`` are the draws of turns 1, 2, ...
+    in order, and ``bottom`` sits at the library's bottom under twelve
+    fillers. Every game the run deals (a mulligan too) is dealt from this
+    order."""
+    seven = list(seven) + [FILLER] * (7 - len(seven))
+    order = list(bottom) + [FILLER] * 12 + list(reversed(draws)) + seven
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), metadata, 1)
+
+
+def figures(stats, turn):
+    """The published figures of one game on ``turn``: total mana, {G}
+    available, and whether Eladamri ({1}{G}{G}) was castable by then."""
+    return (stats["mana_by_turn"][turn][0], stats["g_by_turn"][turn][0], stats["commander_by_turn"][turn])
+
+
+class LandTableTests(unittest.TestCase):
+
+    def test_lands_that_enter_tapped_and_make_green(self):
+        # Oran-Rief, Path of Ancestry, The Shire: tapped, then {G}. (A) Forest,
+        # then the land on turn 2: tapped, so one mana and a tapped land drop.
+        # (B) Forest, Forest, the land on turn 3: two mana that turn, so
+        # Eladamri waits for turn 4, when three {G} pay him.
+        for land in ("Oran-Rief, the Vastwood", "Path of Ancestry", "The Shire"):
+            with self.subTest(land=land):
+                second = one_game([FOREST, land])
+                third = one_game([FOREST, FOREST, land])
+                self.assertEqual(
+                    (figures(second, 2), second["tapped_land_turns"], figures(third, 3), figures(third, 4)),
+                    ((1, 1, 0), {1: 0, 2: 1}, (2, 2, 0), (3, 3, 1)))
+
+    def test_three_tree_city_enters_untapped_and_makes_colourless(self):
+        # (A) Forest, then Three Tree City on turn 2: untapped, {G} and {C};
+        # turn 3 still one {G}. (B) Forest, Forest, the City on turn 3: {G}{G}
+        # and {C} pay Eladamri that turn.
+        second = one_game([FOREST, "Three Tree City"])
+        third = one_game([FOREST, FOREST, "Three Tree City"])
+        self.assertEqual(
+            (figures(second, 2), second["tapped_land_turns"], figures(second, 3), figures(third, 3)),
+            ((2, 1, 0), {1: 0, 2: 0}, (2, 1, 0), (3, 2, 1)))
+
+    def test_three_tree_city_ranks_below_a_land_that_makes_green(self):
+        # The module's ranking (its choice): Three Tree City, an untapped {C}
+        # land, ranks as Rogue's Passage, below Nykthos (kept as one {G}).
+        # Nykthos is the first land drop: {G} on turn 1.
+        stats = one_game(["Three Tree City", "Nykthos, Shrine to Nyx"])
+        self.assertEqual(figures(stats, 1), (1, 1, 0))
+
+    def test_an_untapped_green_land_ranks_above_three_tree_city(self):
+        # Three Tree City, Garden of Freyalise (the land face of Disciple of
+        # Freyalise: "As this land enters, you may pay 3 life. If you don't,
+        # it enters tapped." and "{T}: Add {G}."; the 3 life is always paid,
+        # the kept reading) and Llanowar Elves ({G}, "{T}: Add {G}."). The
+        # Garden ranks first: {G} casts the Elves on turn 1. Turn 2: the
+        # City's {C}, the Garden's {G} and the Elves' {G} pay Eladamri
+        # ({1}{G}{G}).
+        stats = one_game(["Three Tree City", "Disciple of Freyalise // Garden of Freyalise", "Llanowar Elves"])
+        self.assertEqual((figures(stats, 1), figures(stats, 2)), ((1, 1, 0), (3, 2, 1)))
+
+    def test_a_kept_passage_ranks_above_a_colourless_land(self):
+        # Elven Passage and Fabled Passage stand as untapped lands that make
+        # {G} (kept readings): each ranks above Three Tree City and Rogue's
+        # Passage ({C}): {G} on turn 1.
+        for passage in ("Elven Passage", "Fabled Passage"):
+            for colourless in ("Three Tree City", "Rogue's Passage"):
+                with self.subTest(passage=passage, colourless=colourless):
+                    self.assertEqual(figures(one_game([colourless, passage]), 1), (1, 1, 0))
+
+    def test_growing_rites_of_itlimoc_is_not_played_as_a_land(self):
+        # Growing Rites in the opening hand beside two Forests: two lands in
+        # the hand, two land drops, two mana on turn 3 (the Rites stay a
+        # spell in the hand).
+        stats = one_game(["Growing Rites of Itlimoc", FOREST, FOREST])
+        self.assertEqual((stats["hand_land_counts"], figures(stats, 3)), (Counter({2: 1}), (2, 2, 0)))
+
+    def test_the_published_composition_counts_growing_rites_as_a_spell(self):
+        # The exporter's deckComposition is classify_cards' count, which the
+        # simulation run does not reach (the exporter reads the deck from
+        # deck.json). Growing Rites of Itlimoc (front face a Legendary
+        # Enchantment) is a spell; Disciple of Freyalise // Garden of
+        # Freyalise (a modal card played by its land face) and a Snow-Covered
+        # Forest are lands.
+        classified = sim.classify_cards(
+            ["Growing Rites of Itlimoc", "Disciple of Freyalise // Garden of Freyalise", FOREST], METADATA)
+        self.assertEqual((classified["lands"], classified["spells"]),
+                         (["Disciple of Freyalise // Garden of Freyalise", FOREST], ["Growing Rites of Itlimoc"]))
+
+    def test_the_tapped_land_drop_figure_counts_the_land_drop(self):
+        # Turn 1: Forest, Llanowar Elves. Turn 2: Oran-Rief (tapped) is the
+        # land drop; Forest and the Elves pay Nature's Lore, which puts the
+        # library's Snow-Covered Forest onto the battlefield untapped. The
+        # land drop entered tapped: turn 2 counts one. (The turn's mana
+        # record is the board at the end of the turn, the mana that paid for
+        # Nature's Lore included: two Forests and the Elves, {G}{G}{G}.)
+        stats = one_game([FOREST, "Llanowar Elves", "Nature's Lore", "Oran-Rief, the Vastwood"], bottom=[FOREST])
+        self.assertEqual((stats["tapped_land_turns"], figures(stats, 2)), ({1: 0, 2: 1}, (3, 3, 1)))
+
+    def test_kept_readings_are_unchanged(self):
+        # Kept stand-ins (decision 3): Elven Passage, Fabled Passage and
+        # Nykthos each make one {G}, untapped. Forest, then the land: {G}{G}.
+        for land in ("Elven Passage", "Fabled Passage", "Nykthos, Shrine to Nyx"):
+            with self.subTest(land=land):
+                self.assertEqual(figures(one_game([FOREST, land]), 2), (2, 2, 0))
+
+    def test_a_colourless_land_still_makes_colourless(self):
+        # Forest, Forest, then Wirewood Lodge or Rogue's Passage ({C}): {G}{G}
+        # and {C} pay Eladamri on turn 3.
+        for land in ("Wirewood Lodge", "Rogue's Passage"):
+            with self.subTest(land=land):
+                self.assertEqual(figures(one_game([FOREST, FOREST, land]), 3), (3, 2, 1))
+
+    def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
+        # A made-up land at the bottom of the library, under twelve fillers:
+        # the seven and ten draws never reach it. The run stops on it all the
+        # same, naming the card and the module, instead of reading it as
+        # colourless. (Every land of the deck is played through the run by
+        # the mana-table guard, tests/test_mana_simulation_tables.py.)
+        metadata = {**METADATA, "Probe Land": {"type_line": "Land", "oracle_text": "", "cmc": 0}}
+        with self.assertRaisesRegex(ValueError, "mana_simulation_verdant_tide: .*Probe Land"):
+            one_game([FOREST] * 3, bottom=["Probe Land"], metadata=metadata)
+
+
+if __name__ == "__main__":
+    unittest.main()

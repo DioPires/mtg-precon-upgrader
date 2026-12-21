@@ -5,6 +5,32 @@ Simulates 100,000 games measuring mana production, color balance, and curve
 efficiency turns 1-10 for a 4-color mana base with mana dorks.
 
 Commander: Atraxa, Praetors' Voice ({G}{W}{U}{B}, CMC 4)
+
+How the cards are read (mana-table fix, owner-approved 2026-11-30):
+- Every land of the deck has its own entry in compute_land_sources; a land
+  with none stops the run (ValueError naming the card and this module),
+  checked for every land of the decklist before the first shuffle, whether
+  or not a game draws it.
+  Fetch lands make no mana of their own: each is cracked as it is played.
+- Reflecting Pool makes one mana of any type another land you control could
+  produce (tapped lands count, costs are ignored), read from the cards
+  (COULD_ALSO_PRODUCE: The Seedcore's restricted any colour, which the Pool
+  copies without the restriction); alone, or beside only other Pools, it
+  makes nothing. That reading is used in the pool, in the land drop's
+  ranking and in a fetch's ranking of its finds.
+- Exotic Orchard: one mana of the commander's colours (a goldfish has no
+  opponents). Pain lands: one mana of their two colours.
+- The land a fetch finds enters by its own rule (land_enters_tapped, on the
+  lands out before it): Triomes tapped, Turbulent Moor tapped while fewer
+  than two other lands are out (this module's third-land rule, kept), and
+  Fabled Passage's basic tapped below four lands.
+- Glistening Sphere enters tapped: no mana the turn it is cast.
+- Bloom Tender: one mana of each colour among the creature cards on the
+  battlefield (its own green included; every mana creature of this deck is
+  green, so it adds {G}). Other coloured permanents are not tracked: a floor.
+- Kept (plan decision 3): Agadeem's Awakening // Agadeem, the Undercrypt
+  always enters tapped (3 life never paid); a fetch ranks its finds by the
+  colours the board lacks before entering untapped.
 """
 
 import argparse
@@ -65,7 +91,9 @@ def parse_mana_cost(mana_cost: str) -> dict:
 ROCK_DEFS = {
     "Sol Ring":          {"cmc": 1, "colors": frozenset({"C"}), "count": 2, "burst": False},
     "Arcane Signet":     {"cmc": 2, "colors": frozenset({"W", "U", "B", "G"}), "count": 1, "burst": False},
-    "Glistening Sphere": {"cmc": 3, "colors": frozenset({"W", "U", "B", "G"}), "count": 1, "burst": False},
+    # "This artifact enters tapped.": no mana the turn it is cast.
+    "Glistening Sphere": {"cmc": 3, "colors": frozenset({"W", "U", "B", "G"}), "count": 1, "burst": False,
+                          "enters_tapped": True},
 }
 
 # --- Dork definitions (summoning sickness: produce mana turn after cast) ---
@@ -75,7 +103,9 @@ DORK_DEFS = {
     "Noble Hierarch":       {"cast_pips": {"generic": 0, "G": 1}, "colors": frozenset({"W", "U", "G"})},
     "Llanowar Elves":       {"cast_pips": {"generic": 0, "G": 1}, "colors": frozenset({"G"})},
     "Elves of Deep Shadow": {"cast_pips": {"generic": 0, "G": 1}, "colors": frozenset({"B"})},
-    "Bloom Tender":         {"cast_pips": {"generic": 1, "G": 1}, "colors": frozenset({"W", "U", "B", "G"})},
+    # Vivid: one mana of each colour among permanents you control
+    # (GameState._vivid_sources); "colors" is its own green, the floor.
+    "Bloom Tender":         {"cast_pips": {"generic": 1, "G": 1}, "colors": frozenset({"G"}), "vivid": True},
 }
 
 # --- Land subtype definitions ---
@@ -87,7 +117,7 @@ FOREST_TYPED = {"Forest", "Breeding Pool", "Temple Garden", "Overgrown Tomb", "Z
 
 BASIC_LANDS = {"Plains", "Island", "Swamp", "Forest"}
 
-ALWAYS_TAPPED = {"Zagoth Triome", "Indatha Triome"}
+ALWAYS_TAPPED = {"Zagoth Triome", "Indatha Triome", "Path of Ancestry", "Seaside Citadel"}
 
 TYPED_FETCH_LANDS = {
     "Polluted Delta":    {"targets": ISLAND_TYPED | SWAMP_TYPED},
@@ -117,18 +147,56 @@ PAIN_LANDS = {
 
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Whether a land enters tapped, given the other lands on the battlefield
+    as it enters. A land with no rule here enters untapped: basics, Command
+    Tower, Exotic Orchard, Reflecting Pool, City of Brass, the colourless
+    lands, pain lands and shock lands (2 life paid)."""
     if name in ALWAYS_TAPPED:
         return True
     if name in FAST_LANDS:
         return len(battlefield_lands) > 2
     if name == "Turbulent Moor":
+        # Card: untapped once opponents control eight or more lands. This
+        # module's reading (kept, plan decision 3): from the third land drop.
         return len(battlefield_lands) < 2
     if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
         return True
     return False
 
 
-def compute_land_sources(name: str) -> list[frozenset]:
+# Types a land could produce beyond the mana this module counts for it, which
+# Reflecting Pool copies: The Seedcore's "{T}: Add one mana of any color.
+# Spend this mana only to cast Phyrexian creature spells." is restricted mana
+# this module does not count, but the Pool copies the type, not the
+# restriction.
+COULD_ALSO_PRODUCE = {"The Seedcore": frozenset({"W", "U", "B", "G"})}
+
+
+def reflecting_pool_sources(other_lands: list[str]) -> list[frozenset]:
+    """Reflecting Pool: "{T}: Add one mana of any type that a land you control
+    could produce." One mana of the colours the other lands could produce
+    (tapped or not, costs ignored); {C} when they could produce colourless
+    mana only; nothing alone. Another Pool has no type of its own to copy."""
+    types: set[str] = set()
+    for land in other_lands:
+        if land == "Reflecting Pool":
+            continue
+        for atom in compute_land_sources(land, []):
+            types |= atom
+        types |= COULD_ALSO_PRODUCE.get(land, frozenset())
+    colours = types - {"C"}
+    if colours:
+        return [frozenset(colours)]
+    if "C" in types:
+        return [frozenset({"C"})]
+    return []
+
+
+def compute_land_sources(name: str, other_lands: list[str]) -> list[frozenset]:
+    """The mana one untapped land makes: one atom (the colours it may be)
+    per mana. ``other_lands`` are the other lands you control, which only
+    Reflecting Pool reads. Every land of the deck has an entry; any other
+    land stops the run."""
     if name == "Plains":
         return [frozenset({"W"})]
     if name == "Island":
@@ -138,8 +206,17 @@ def compute_land_sources(name: str) -> list[frozenset]:
     if name == "Forest":
         return [frozenset({"G"})]
 
-    if name in {"Command Tower", "Exotic Orchard", "Reflecting Pool", "City of Brass"}:
+    if name == "Reflecting Pool":
+        return reflecting_pool_sources(other_lands)
+
+    # Command Tower and Path of Ancestry: the commander's colours. City of
+    # Brass: any colour. Exotic Orchard: the commander's colours (a goldfish
+    # has no opponents).
+    if name in {"Command Tower", "Exotic Orchard", "City of Brass", "Path of Ancestry"}:
         return [frozenset({"W", "U", "B", "G"})]
+
+    if name == "Seaside Citadel":
+        return [frozenset({"G", "W", "U"})]
 
     if name == "Breeding Pool":
         return [frozenset({"U", "G"})]
@@ -170,10 +247,16 @@ def compute_land_sources(name: str) -> list[frozenset]:
     if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
         return [frozenset({"B"})]
 
+    # "{T}: Add {C}." (The Seedcore's restricted any colour is not counted.)
     if name in {"Karn's Bastion", "Inkmoth Nexus", "The Seedcore"}:
         return [frozenset({"C"})]
 
-    return [frozenset({"C"})]
+    # Fetch lands make no mana: each is cracked as it is played.
+    if name in FETCH_LANDS:
+        return []
+
+    raise ValueError(f"mana_simulation_creeping_corruption: no land entry for {name!r}; "
+                     "add one to compute_land_sources from the card's text")
 
 
 # --- ManaPool ---
@@ -332,6 +415,7 @@ class GameState:
         self.battlefield_lands: list[str] = []
         self.tapped_lands: set[int] = set()
         self.battlefield_rocks: list[str] = []
+        self.tapped_rocks: set[int] = set()  # indices into battlefield_rocks
         self.battlefield_dorks: list[str] = []
         self.dorks_active: list[str] = []
         self.metadata = metadata
@@ -350,6 +434,20 @@ class GameState:
     def _is_land(self, name: str) -> bool:
         return name in self.land_set
 
+    def _other_lands(self, index: int) -> list[str]:
+        """The lands on the battlefield other than the one at ``index``."""
+        return self.battlefield_lands[:index] + self.battlefield_lands[index + 1:]
+
+    def _vivid_sources(self) -> list[frozenset]:
+        """Bloom Tender: one mana of each colour among the creature cards on
+        the battlefield, its own green always among them."""
+        colours = {"G"}
+        for dork in self.battlefield_dorks:
+            meta = self.metadata.get(dork, {})
+            if "Creature" in meta.get("type_line", ""):
+                colours.update(meta.get("colors", []))
+        return [frozenset({c}) for c in "WUBRG" if c in colours]
+
     def _land_play_priority(self, name: str) -> float:
         tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
@@ -357,7 +455,7 @@ class GameState:
         if name in FETCH_LANDS:
             base += 5
 
-        sources = compute_land_sources(name)
+        sources = compute_land_sources(name, self.battlefield_lands)
         if sources:
             n_colors = sum(1 for c in "WUBG" if c in sources[0])
             base += n_colors * 2
@@ -365,8 +463,8 @@ class GameState:
 
     def _find_best_fetchable(self, typed_set: set[str]) -> str | None:
         have_colors = set()
-        for land in self.battlefield_lands:
-            for s in compute_land_sources(land):
+        for i, land in enumerate(self.battlefield_lands):
+            for s in compute_land_sources(land, self._other_lands(i)):
                 have_colors.update(c for c in s if c != "C")
 
         candidates = [c for c in self.library if c in typed_set]
@@ -374,7 +472,7 @@ class GameState:
             return None
 
         def score(name: str) -> tuple[int, int, int]:
-            sources = compute_land_sources(name)
+            sources = compute_land_sources(name, self.battlefield_lands)
             if not sources:
                 return (0, 0, 0)
             colors = {c for c in sources[0] if c != "C"}
@@ -391,16 +489,21 @@ class GameState:
         for i, land in enumerate(self.battlefield_lands):
             if i in self.tapped_lands:
                 continue
-            pool_sources.extend(compute_land_sources(land))
+            pool_sources.extend(compute_land_sources(land, self._other_lands(i)))
 
-        for rock in self.battlefield_rocks:
+        for i, rock in enumerate(self.battlefield_rocks):
+            if i in self.tapped_rocks:
+                continue
             rdef = ROCK_DEFS[rock]
             for _ in range(rdef["count"]):
                 pool_sources.append(rdef["colors"])
 
         for dork in self.dorks_active:
             ddef = DORK_DEFS[dork]
-            pool_sources.append(ddef["colors"])
+            if ddef.get("vivid"):
+                pool_sources.extend(self._vivid_sources())
+            else:
+                pool_sources.append(ddef["colors"])
 
         return ManaPool(pool_sources)
 
@@ -411,6 +514,7 @@ class GameState:
         self.draw(1)
 
         self.tapped_lands.clear()
+        self.tapped_rocks.clear()
         self.dorks_active = list(self.battlefield_dorks)
 
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -426,9 +530,13 @@ class GameState:
                 target = self._find_best_fetchable(targets)
                 if target:
                     self.library.remove(target)
+                    # The found land enters by its own rule (on the lands
+                    # out before it), and Fabled Passage's basic tapped
+                    # below four lands.
+                    tapped = land_enters_tapped(target, self.battlefield_lands)
                     self.battlefield_lands.append(target)
                     threshold = fetch_def.get("fetched_tapped_below_lands")
-                    if threshold is not None and len(self.battlefield_lands) < threshold:
+                    if tapped or (threshold is not None and len(self.battlefield_lands) < threshold):
                         self.tapped_lands.add(len(self.battlefield_lands) - 1)
             else:
                 tapped = land_enters_tapped(land_name, self.battlefield_lands)
@@ -465,6 +573,9 @@ class GameState:
                     self.hand.remove(name)
                     self.battlefield_rocks.append(name)
                     rdef = ROCK_DEFS[name]
+                    if rdef.get("enters_tapped"):
+                        self.tapped_rocks.add(len(self.battlefield_rocks) - 1)
+                        continue
                     for _ in range(rdef["count"]):
                         pool.sources.append(rdef["colors"])
 
@@ -531,6 +642,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        compute_land_sources(name, [])
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

@@ -3137,11 +3137,12 @@ def r1(val: float) -> float:
 
 
 def compute_avg_cmc(decklist: list[str], metadata: dict) -> float:
-    """Average CMC of non-land cards."""
+    """Average CMC of non-land cards (a card is a land by the face it is on
+    the battlefield as: battlefield_face)."""
     cmcs = []
     for name in decklist:
         meta = metadata.get(name, {})
-        if "Land" not in meta.get("type_line", ""):
+        if "Land" not in battlefield_face(meta)[0]:
             cmc = meta.get("cmc", 0)
             if isinstance(cmc, (int, float)):
                 cmcs.append(cmc)
@@ -3355,7 +3356,7 @@ def classify_functional_cards(decklist: list[str], deck_data: dict, metadata: di
 
     for name in decklist:
         meta = metadata.get(name, {})
-        if not meta or "Land" in meta.get("type_line", ""):
+        if not meta or "Land" in battlefield_face(meta)[0]:
             continue
 
         category_names = category_lookup.get(name, set())
@@ -3924,9 +3925,10 @@ def parse_land_entry(text: str) -> tuple | str:
     Opponents follow the vanilla four-player model of the per-deck mana
     simulations: "unless you have two or more opponents" is always met, and
     "unless your opponents control eight or more lands" is met from your
-    fourth land drop (DEC-688 / DEC-929: mana_simulation_gathering_shadow.py
-    114-120, mana_simulation_eternal_agony.py 180-186,
-    mana_simulation_hoard_and_bleed.py 223-229).
+    fourth land drop (DEC-688 / DEC-929: land_enters_tapped in
+    mana_simulation_gathering_shadow.py (Turbulent Springs, Turbulent
+    Wetlands), mana_simulation_eternal_agony.py and
+    mana_simulation_hoard_and_bleed.py (Turbulent Crater)).
     """
     lower = strip_reminder_text(text).lower()
     if "you may pay 2 life" in lower or "you may pay 3 life" in lower:
@@ -12247,8 +12249,45 @@ def combo_assembly_from_goldfish(assembly_lines: list[dict],
     }
 
 
-def produced_colors_for_card(name: str, meta: dict, commander_colors: list[str]) -> set[str]:
-    """Best-effort color production / fixing derived from oracle text."""
+# A land's search that puts what it finds onto the battlefield (a fetchland,
+# Krosan Verge, Myriad Landscape, Riveteers Overlook, Urza's Cave): the words
+# naming what it finds. Landcycling, which puts the card into the hand, is not
+# one.
+LAND_SEARCH = re.compile(r"search your library for (.+?), put (?:it|them) onto the battlefield", re.IGNORECASE)
+
+
+def land_search_finds(meta: dict, deck_lands: dict) -> list[str]:
+    """The deck's lands a land's own search can put onto the battlefield, read
+    off its text: lands of a basic land type it names ("a Swamp or Mountain
+    card", "a basic Swamp, Mountain, or Forest card", "a Forest card and a
+    Plains card"), else any land card ("a land card"), each basic only when it
+    says "basic" ("a basic land card"). ``deck_lands`` maps each land of the
+    deck to its metadata; a card in the library is its front face."""
+    if "Land" not in battlefield_face(meta)[0]:
+        return []
+    found = []
+    for match in LAND_SEARCH.finditer(meta.get("oracle_text", "")):
+        words = set(re.findall(r"[\w'-]+", match.group(1)))
+        basic = "basic" in words
+        types = {word for word in words if word in LAND_SUBTYPE_COLORS}
+        if not types and not {"land", "lands"} & words:
+            continue
+        for name, land in deck_lands.items():
+            front = type_words(land.get("type_line", "").split(" // ")[0])
+            if "Land" not in front or (basic and "Basic" not in front):
+                continue
+            if types and not types & front:
+                continue
+            found.append(name)
+    return found
+
+
+def produced_colors_for_card(name: str, meta: dict, commander_colors: list[str],
+                             deck_lands: dict | None = None) -> set[str]:
+    """Best-effort color production / fixing derived from oracle text. A land
+    whose own search puts a land onto the battlefield (a fetchland) also
+    counts the colours of the deck's lands it can find (land_search_finds;
+    mana-table fix, owner-approved 2026-11-30)."""
     oracle = meta.get("oracle_text", "")
     lower = oracle.lower()
     colors = set()
@@ -12262,43 +12301,36 @@ def produced_colors_for_card(name: str, meta: dict, commander_colors: list[str])
     for clause in add_clauses:
         colors.update(symbol for symbol in re.findall(r"\{([WUBRG])\}", clause))
 
-    # Fetchlands / land tutors that represent true source access in deck construction.
-    if "type_line" in meta and "Land" in meta.get("type_line", "") and "search your library for a" in lower:
-        for subtype, color in {
-            "plains": "W",
-            "island": "U",
-            "swamp": "B",
-            "mountain": "R",
-            "forest": "G",
-        }.items():
-            if subtype in lower:
-                colors.add(color)
+    for found in land_search_finds(meta, deck_lands or {}):
+        colors |= produced_colors_for_card(found, deck_lands[found], commander_colors)
 
     return colors
 
 
 def is_static_source_card(meta: dict) -> bool:
-    """Cards that remain on board and contribute mana after resolution."""
-    type_line = meta.get("type_line", "")
+    """Cards that remain on board and contribute mana after resolution (by the
+    face a card is on the battlefield as: battlefield_face)."""
+    type_line = battlefield_face(meta)[0]
     return "Land" in type_line or ("Artifact" in type_line or "Creature" in type_line)
 
 
 def source_count_for_color(decklist: list[str], metadata: dict, commander_colors: list[str],
                            color: str, deadline_turn: int) -> int:
     """Count sources for a color by a given turn using static board sources only."""
+    deck_lands = {name: metadata[name] for name in decklist
+                  if name in metadata and "Land" in battlefield_face(metadata[name])[0]}
     count = 0
     for name in decklist:
         meta = metadata.get(name, {})
         if not meta or not is_static_source_card(meta):
             continue
 
-        produces = produced_colors_for_card(name, meta, commander_colors)
+        produces = produced_colors_for_card(name, meta, commander_colors, deck_lands)
         if color not in produces:
             continue
 
-        type_line = meta.get("type_line", "")
         cmc = int(meta.get("cmc", 0) or 0)
-        if "Land" in type_line:
+        if "Land" in battlefield_face(meta)[0]:
             count += 1
         elif cmc <= max(1, deadline_turn - 1):
             count += 1
@@ -12370,7 +12402,7 @@ def compute_colored_source_adequacy(decklist: list[str], metadata: dict,
         rows = []
         for name in candidate_spells:
             meta = metadata.get(name, {})
-            if not meta or "Land" in meta.get("type_line", ""):
+            if not meta or "Land" in battlefield_face(meta)[0]:
                 continue
             pips = parse_generic_mana_cost(meta.get("mana_cost", ""), name)
             needed = pips.get(color, 0)
@@ -12410,7 +12442,9 @@ def compute_colored_source_adequacy(decklist: list[str], metadata: dict,
                    "opening seven and one draw a turn from turn 1: the simulators model a "
                    "four-player free-for-all Commander game, in which no player skips the draw "
                    "step of their first turn, CR 103.8c) and source counts from lands plus "
-                   "low-CMC mana permanents."),
+                   "low-CMC mana permanents; a land that searches for a land and puts it onto "
+                   "the battlefield (a fetchland) counts for the colours of the deck's lands it "
+                   "can find."),
     }
 
 

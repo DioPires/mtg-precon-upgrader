@@ -9,6 +9,31 @@ Commander: Eladamri, Korvecdal ({1}{G}{G}, CMC 3)
 Key mechanic modeled: Eladamri lets you see and cast creatures from the
 top of your library. Creature-on-top probability is tracked as a special
 metric (topcast rate).
+
+Lands: every land of the deck has its own entry in compute_land_mana, read
+from its card; a land with no entry stops the run (ValueError naming the card
+and this module) instead of being read as colourless, checked for every land
+of the decklist before the first shuffle, whether or not a game draws it. A card is a land here
+when its type line says Land, except a transform card, which is read by its
+front face (Growing Rites of Itlimoc is an enchantment; a modal card's land
+face, Garden of Freyalise, is played as a land). Stand-ins, each a stated
+simplification:
+- The Shire always enters tapped: the module tracks no legendary creature (a
+  floor).
+- Three Tree City makes {C}; its {2} ability is not read (a floor).
+- Nykthos, Shrine to Nyx makes one {G} (its devotion ability is not read).
+- Elven Passage and Fabled Passage stand as lands that make {G}, untapped,
+  and are never cracked.
+- Garden of Freyalise always enters untapped (the 3 life is always paid).
+The tapped-land-drop figure reads the turn's land drop, never a land a search
+spell put onto the battlefield.
+
+Land-drop ranking (the module's choice): an untapped land before a tapped
+one; among them a Forest, then The Shire, then Nykthos, then any other land
+that makes {G} (Garden of Freyalise, and Elven Passage and Fabled Passage
+under their kept readings), then Three Tree City and Rogue's Passage ({C}),
+then the rest; equal ranks go by name, last name first. The mulligan bottoms
+lands by the same ranking.
 """
 
 import argparse
@@ -94,7 +119,9 @@ SORCERY_RAMP = {
 
 # --- Land definitions ---
 
-ALWAYS_TAPPED = {"Three Tree City"}  # ETB tapped unless you control a 6+ power commander
+# "This land enters tapped." (Oran-Rief, Path of Ancestry); The Shire "enters
+# tapped unless you control a legendary creature" (not tracked: a floor).
+ALWAYS_TAPPED = {"Oran-Rief, the Vastwood", "Path of Ancestry", "The Shire"}
 
 
 def land_enters_tapped(name: str) -> bool:
@@ -102,6 +129,15 @@ def land_enters_tapped(name: str) -> bool:
     if name in ALWAYS_TAPPED:
         return True
     return False
+
+
+def is_land_card(meta: dict) -> bool:
+    """A land: its type line says Land, read by the front face for a transform
+    card (a modal card's land face counts)."""
+    type_line = meta.get("type_line", "")
+    if meta.get("layout") == "transform":
+        type_line = type_line.split("//")[0]
+    return "Land" in type_line
 
 
 # --- Mana pool ---
@@ -151,7 +187,8 @@ class ManaPool:
 
 
 def compute_land_mana(name: str) -> tuple[int, int]:
-    """Return (G, C) mana production for an untapped land."""
+    """Return (G, C) mana production for an untapped land. A land with no
+    entry here stops the run."""
 
     if name in ("Forest", "Snow-Covered Forest"):
         return (1, 0)
@@ -159,14 +196,20 @@ def compute_land_mana(name: str) -> tuple[int, int]:
     if name == "The Shire":
         return (1, 0)  # Legendary land, taps for G
 
+    if name == "Oran-Rief, the Vastwood":
+        return (1, 0)  # "{T}: Add {G}."
+
+    if name == "Path of Ancestry":
+        return (1, 0)  # Any color in the commander's color identity: {G}
+
     if name == "Three Tree City":
-        return (1, 0)  # Legendary land, taps for G
+        return (0, 1)  # "{T}: Add {C}."; its {2} ability is not read (a floor)
 
     if name == "Nykthos, Shrine to Nyx":
         return (1, 0)  # Conservative: devotion activation yields G in mono-green
 
-    if name == "Rogue's Passage":
-        return (0, 1)
+    if name in ("Rogue's Passage", "Wirewood Lodge"):
+        return (0, 1)  # "{T}: Add {C}."
 
     if name == "Elven Passage":
         # Produces no mana itself; behold an Elf (21 in the 99) fetches an
@@ -185,8 +228,8 @@ def compute_land_mana(name: str) -> tuple[int, int]:
         # burst is outside the mana model.
         return (1, 0)
 
-    # Fallback: colorless
-    return (0, 1)
+    raise ValueError(f"mana_simulation_verdant_tide: no land entry for {name}; "
+                     "add one to compute_land_mana")
 
 
 # --- Decklist builder ---
@@ -204,20 +247,18 @@ def build_decklist(deck_data: dict) -> list[str]:
 def classify_cards(decklist: list[str], metadata: dict) -> dict:
     """Classify each card as land, rock, or spell.
 
-    Rocks include mana rocks and mana dorks (both are ramp).
+    Rocks include mana rocks and mana dorks (both are ramp). Lands as
+    is_land_card reads them.
     """
     ramp_names = set(ROCK_DEFS) | set(DORK_DEFS)
     classified = {"lands": [], "rocks": [], "spells": []}
     for name in decklist:
         if name in ramp_names:
             classified["rocks"].append(name)
+        elif is_land_card(metadata.get(name, {})):
+            classified["lands"].append(name)
         else:
-            meta = metadata.get(name, {})
-            type_line = meta.get("type_line", "")
-            if "Land" in type_line:
-                classified["lands"].append(name)
-            else:
-                classified["spells"].append(name)
+            classified["spells"].append(name)
     return classified
 
 
@@ -273,6 +314,8 @@ class GameState:
         self.mana_per_turn: list[ManaPool] = []
         self.mulligan_attempt = 0
         self.burst_rocks_active: dict[str, bool] = {}
+        # Index of this turn's land drop in battlefield_lands (None: no land played).
+        self.land_drop_idx: int | None = None
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -295,11 +338,17 @@ class GameState:
         elif name == "The Shire":
             base += 4
         elif name == "Three Tree City":
-            base += 4
+            base += 1  # {C}: ranked as Rogue's Passage
         elif name == "Nykthos, Shrine to Nyx":
             base += 3  # High-value mana land in devotion-heavy deck
         elif name == "Rogue's Passage":
             base += 1
+        elif compute_land_mana(name)[0]:
+            # Any other land that makes {G} (Garden of Freyalise, and Elven
+            # Passage and Fabled Passage under their kept readings) ranks
+            # above a {C} land: an untapped one before Three Tree City and
+            # Rogue's Passage.
+            base += 2
 
         return base
 
@@ -359,6 +408,7 @@ class GameState:
 
         # Activate dorks from previous turn (summoning sickness resolved)
         self.dorks_active = list(self.battlefield_dorks)
+        self.land_drop_idx = None
 
         # Play best land from hand
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -371,6 +421,7 @@ class GameState:
             self.battlefield_lands.append(land_name)
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            self.land_drop_idx = len(self.battlefield_lands) - 1
 
         # Cast ramp from hand
         pool = self.compute_mana_pool()
@@ -482,11 +533,11 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
 
 def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAMES) -> dict:
     """Run num_games simulations and collect stats."""
-    land_set = set()
-    for name in set(decklist):
-        meta = metadata.get(name, {})
-        if "Land" in meta.get("type_line", ""):
-            land_set.add(name)
+    land_set = {name for name in set(decklist) if is_land_card(metadata.get(name, {}))}
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        compute_land_mana(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     g_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -515,9 +566,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn()
-            lands_after = len(state.battlefield_lands)
 
             pool = state.mana_per_turn[-1]
             total_mana = pool.total
@@ -541,10 +590,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The turn's land drop entered tapped (a land a search spell put
+            # onto the battlefield is not the land drop).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
             # Check creature on top of library (Eladamri topcast ability)
             if state.library:

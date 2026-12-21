@@ -3,6 +3,17 @@
 
 Simulates 100,000 games measuring mana production turns 1-10 with the
 decklist (commander in command zone).
+
+Land and rock readings (mana-table fix, owner-approved 2026-11-30): every
+land of the deck has a LAND_MANA entry read off its text, and a land with
+none stops the run, checked for every land of the decklist before the first
+shuffle, whether or not a game draws it. Mirrorpool and Worn Powerstone enter
+tapped: on the battlefield the turn they enter (Mirrorpool counts as a land),
+no mana until the next turn. Extraplanar Lens adds mana only once it has exiled a Wastes.
+Kept stand-ins (read high): Ugin's Labyrinth always makes {C}{C}; Urza's
+Workshop scales with Urza's lands without counting artifacts. Darksteel
+Monolith makes no mana and is not a rock here (its {0} cast is not modelled,
+a floor).
 """
 
 import argparse
@@ -25,17 +36,60 @@ NUM_TURNS = 10
 
 # --- Land mana production rules ---
 
-# Lands that always produce 0 mana
-ZERO_MANA_LANDS = {"Eye of Ugin"}
+# Every land of the deck has an entry: the {C} it makes alone, read off its
+# text. A land with no entry stops the run (land_base_mana raises; owner
+# decision 2026-11-30), so a land added to the deck is read here first.
+# Board-dependent amounts are read in land_base_mana:
+# - Eldrazi Temple: 2 (its {C}{C} is only for Eldrazi; read in full, most
+#   spells are Eldrazi)
+# - Ugin's Labyrinth: 2 (imprint trivial; a stand-in that reads high when the
+#   hand holds no colourless card of mana value 7 or more)
+# - Ancient Tomb: 2 ({C}{C}); ranked with the two-mana lands
+# - Scorched Ruins: 4 (it enters only by sacrificing two lands)
+# - Shrine of the Forsaken Gods: 1 until 7 lands, then 2
+# - Urza's Mine/Power Plant/Tower: Tron-dependent
+# - Planar Nexus: 1, enables Tron
+# - Urza's Workshop: scales with Urza land count; its metalcraft (three or
+#   more artifacts) is not counted, a stand-in that reads high below three
+# - Wastes: 2 once Extraplanar Lens has exiled a Wastes
+LAND_MANA = {
+    "Ancient Tomb": 2,
+    "Blast Zone": 1,
+    "Bonders' Enclave": 1,
+    "Buried Ruin": 1,
+    "Cavern of Souls": 1,
+    "Eldrazi Temple": 2,
+    "Emergence Zone": 1,
+    "Eye of Ugin": 0,
+    "Gemstone Caverns": 1,
+    "Hall of Echoes": 1,
+    "Inventors' Fair": 1,
+    "Mirrorpool": 1,
+    "Planar Nexus": 1,
+    "Reliquary Tower": 1,
+    "Sanctum of Ugin": 1,
+    "Scavenger Grounds": 1,
+    "Scorched Ruins": 4,
+    "Shrine of the Forsaken Gods": 1,
+    "Strip Mine": 1,
+    "Thespian's Stage": 1,
+    "Ugin's Labyrinth": 2,
+    "Urza's Cave": 1,
+    "Urza's Mine": 1,
+    "Urza's Power Plant": 1,
+    "Urza's Tower": 1,
+    "Urza's Workshop": 1,
+    "War Room": 1,
+    "Wastes": 1,
+}
 
-# Lands that produce 2+ under certain conditions (handled in code)
-# Eldrazi Temple: 2 (most spells are Eldrazi)
-# Ugin's Labyrinth: 2 (imprint trivial)
-# Scorched Ruins: 4 (ETB sacs 2 untapped lands)
-# Shrine of the Forsaken Gods: 1 until 7 lands, then 2
-# Urza's Mine/Power Plant/Tower: Tron-dependent
-# Planar Nexus: 1, enables Tron
-# Urza's Workshop: metalcraft-dependent, scales with Urza land count
+# Lands that always produce 0 mana
+ZERO_MANA_LANDS = {name for name, amount in LAND_MANA.items() if amount == 0}
+
+# Lands that enter tapped ("This land enters tapped."): on the battlefield, so
+# counted as a land, the turn they enter, with no mana that turn. Every other
+# land of LAND_MANA enters untapped.
+ENTERS_TAPPED = {"Mirrorpool"}
 
 TRON_PIECES = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower"}
 URZA_LANDS = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower", "Urza's Cave", "Urza's Workshop", "Planar Nexus"}
@@ -43,12 +97,13 @@ URZA_LANDS = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower", "Urza's Cave"
 # --- Rock definitions ---
 # (name, cmc, mana_per_turn, is_burst)
 # is_burst: produces mana on cast turn only (Mana Vault, Basalt Monolith)
+# tapped: enters tapped, so no mana the turn it is cast (Worn Powerstone)
 
 ROCK_DEFS = {
     "Sol Ring": {"cmc": 1, "mana": 2, "burst": False},
     "Mind Stone": {"cmc": 2, "mana": 1, "burst": False},
     "Thought Vessel": {"cmc": 2, "mana": 1, "burst": False},
-    "Worn Powerstone": {"cmc": 3, "mana": 2, "burst": False},
+    "Worn Powerstone": {"cmc": 3, "mana": 2, "burst": False, "tapped": True},
     "Thran Dynamo": {"cmc": 4, "mana": 3, "burst": False},
     "Hedron Archive": {"cmc": 4, "mana": 2, "burst": False},
     "Mana Vault": {"cmc": 1, "mana": 3, "burst": True},
@@ -132,19 +187,20 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
 
 
 def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, has_lens: bool) -> int:
-    """Calculate mana a land produces given current board state."""
-    if name in ZERO_MANA_LANDS:
+    """Calculate mana a land produces given current board state.
+
+    `has_lens` is true only once Extraplanar Lens has exiled a Wastes. A land
+    with no LAND_MANA entry stops the run.
+    """
+    if name not in LAND_MANA:
+        raise ValueError(
+            f"mana_simulation_titan_convergence: {name} has no entry in LAND_MANA; "
+            "read its mana off its text and add it")
+    base = LAND_MANA[name]
+    if base == 0:
         return 0
 
-    base = 1  # default
-
-    if name == "Eldrazi Temple":
-        base = 2
-    elif name == "Ugin's Labyrinth":
-        base = 2
-    elif name == "Scorched Ruins":
-        base = 4
-    elif name == "Shrine of the Forsaken Gods":
+    if name == "Shrine of the Forsaken Gods":
         total_lands = len(battlefield_lands)
         base = 2 if total_lands >= 7 else 1
     elif name in TRON_PIECES:
@@ -163,17 +219,12 @@ def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, 
                 base = 2
         else:
             base = 1
-    elif name == "Planar Nexus":
-        base = 1
     elif name == "Urza's Workshop":
         # Metalcraft trivial (3+ artifacts). Produces mana = number of Urza lands in play.
         urza_count = sum(1 for l in battlefield_lands if l in URZA_LANDS)
         base = max(1, urza_count)  # at least 1
-    elif name == "Wastes":
-        if has_lens:
-            base = 2
-        else:
-            base = 1
+    elif name == "Wastes" and has_lens:
+        base = 2
 
     # Forsaken Monument: +1 to each colorless mana produced
     if has_forsaken and base > 0:
@@ -205,7 +256,11 @@ class GameState:
         self.has_lens = False
         self.burst_rocks_active: dict[str, bool] = {}  # name -> was cast this turn
         self.battlefield_baubles: list[str] = []  # land-fetch artifacts waiting to crack
-        self.pending_lands: list[str] = []  # lands entering tapped (available next turn)
+        self.pending_lands: list[str] = []  # lands a Bauble put onto the battlefield tapped (counted from next turn)
+        # Lands and rocks that entered tapped this turn (ENTERS_TAPPED, a
+        # rock with "tapped"): on the battlefield, no mana until next turn.
+        self.lands_entered_tapped: list[str] = []
+        self.rocks_entered_tapped: list[str] = []
         self.mana_per_turn: list[int] = []
 
     def draw(self, n: int = 1):
@@ -240,7 +295,7 @@ class GameState:
                 return 10  # completing Tron
 
         # 2-mana lands
-        if name in ("Eldrazi Temple", "Ugin's Labyrinth"):
+        if name in ("Ancient Tomb", "Eldrazi Temple", "Ugin's Labyrinth"):
             return 8
 
         # Planar Nexus (enables Tron with 1 piece)
@@ -266,6 +321,9 @@ class GameState:
         # Move pending lands (entered tapped last turn) to battlefield
         self.battlefield_lands.extend(self.pending_lands)
         self.pending_lands = []
+        # Untap step: what entered tapped last turn makes mana from now on.
+        self.lands_entered_tapped = []
+        self.rocks_entered_tapped = []
 
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
@@ -294,6 +352,8 @@ class GameState:
                                     key=lambda l: land_base_mana(l, self.battlefield_lands, self.has_forsaken, self.has_lens))
                         self.battlefield_lands.remove(worst)
             self.battlefield_lands.append(land_name)
+            if land_name in ENTERS_TAPPED:
+                self.lands_entered_tapped.append(land_name)
             break
 
         # Calculate available mana before casting (used for milestone checks)
@@ -310,10 +370,12 @@ class GameState:
                 if name == "Forsaken Monument":
                     self.has_forsaken = True
                 elif name == "Extraplanar Lens":
-                    self.has_lens = True
-                    # Exile a Wastes (imprint)
+                    # Imprint: exile a Wastes, if one is on the battlefield.
+                    # Only then does each other Wastes make one more mana; with
+                    # none, the Lens adds nothing.
                     if "Wastes" in self.battlefield_lands:
                         self.battlefield_lands.remove("Wastes")
+                        self.has_lens = True
             elif name in ROCK_DEFS:
                 self.battlefield_rocks.append(name)
                 rock = ROCK_DEFS[name]
@@ -321,6 +383,9 @@ class GameState:
                     self.burst_rocks_active[name] = True
                     # Burst rock produces mana immediately
                     available += rock_mana(name, self.has_forsaken)
+                elif rock.get("tapped"):
+                    # Enters tapped: no mana until next turn
+                    self.rocks_entered_tapped.append(name)
                 else:
                     # Non-burst rock can be tapped immediately
                     available += rock_mana(name, self.has_forsaken)
@@ -348,13 +413,23 @@ class GameState:
         return pre_deployment
 
     def _total_mana(self) -> int:
-        """Calculate total mana from all sources."""
+        """Calculate total mana from all sources. A land or rock that entered
+        tapped this turn is on the battlefield (a land counts toward the
+        land-count conditions) but makes no mana."""
         total = 0
+        tapped_lands = Counter(self.lands_entered_tapped)
         for land in self.battlefield_lands:
+            if tapped_lands[land]:
+                tapped_lands[land] -= 1
+                continue
             total += land_base_mana(land, self.battlefield_lands, self.has_forsaken, self.has_lens)
 
+        tapped_rocks = Counter(self.rocks_entered_tapped)
         for rock_name in self.battlefield_rocks:
             rock = ROCK_DEFS[rock_name]
+            if tapped_rocks[rock_name]:
+                tapped_rocks[rock_name] -= 1
+                continue
             if rock["burst"]:
                 # Only produces mana on cast turn
                 if self.burst_rocks_active.get(rock_name, False):
@@ -418,6 +493,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             _land_set.add(name)
+    # Every land has an entry in LAND_MANA: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(_land_set):
+        land_base_mana(name, [name], False, False)
 
     # Stats collectors
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -584,7 +663,7 @@ def print_static_analysis(decklist: list[str], metadata: dict, classified: dict)
         suffix = f" x{count}" if count > 1 else ""
         if name in ZERO_MANA_LANDS:
             zero_mana_lands.append(f"    {name}{suffix}")
-        elif name in ("Eldrazi Temple", "Ugin's Labyrinth", "Scorched Ruins") or name in TRON_PIECES:
+        elif name in ("Ancient Tomb", "Eldrazi Temple", "Ugin's Labyrinth", "Scorched Ruins") or name in TRON_PIECES:
             two_plus_lands.append(f"    {name}{suffix}")
         elif name in ("Planar Nexus", "Urza's Workshop", "Shrine of the Forsaken Gods", "Urza's Cave"):
             special_lands.append(f"    {name}{suffix}")

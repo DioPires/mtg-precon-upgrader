@@ -13,6 +13,13 @@ spell rituals (Brightstone, Pyretic, Rite of Flame, Seething Song, Mana Geyser,
 Jeska's Will, Battle Hymn) for burst mana plus Sol Ring + Ruby Medallion
 (cost reducer). Rituals are not modeled as permanent rocks; they're cast
 as spells and their mana benefit appears only on the turn cast.
+
+Lands (mana-table fix, owner-approved 2026-11-30): every land the module
+plays has an entry read off its text, and a land with none stops the run,
+checked for every land of the decklist before the first shuffle, whether or
+not a game draws it.
+Den of the Bugbear enters tapped with two or more other lands out, Arena of
+Glory and Castle Embereth untapped beside a Mountain, Kher Keep makes {C}.
 """
 
 import argparse
@@ -79,58 +86,49 @@ ROCK_DEFS = {
 
 # --- Land definitions ---
 
-# Lands that enter tapped are evaluated in land_enters_tapped(); none
-# enters tapped unconditionally.
+# Every land the module plays has an entry in both tables below, read off its
+# text (mana-table fix, owner-approved 2026-11-30); a land with no entry stops
+# the run (compute_land_mana and land_enters_tapped raise). Valakut Awakening
+# // Valakut Stoneforge is an instant on its front face, so it is never played
+# as a land (is_land_card) and has no entry.
 
-# Static mana production for each named land (R, C). Lands that need
-# board-state queries are handled inline in compute_land_mana().
+# Mana each land makes, by colour: {R} or {C}. Cavern of Souls is read as {R}:
+# its coloured mana only casts creatures of the chosen type (Goblin), a
+# stand-in for restricted mana, which the mana-table fix leaves out.
 R_LANDS = {
     "Mountain", "Castle Embereth", "Den of the Bugbear",
-    "Sokenzan, Crucible of Defiance", "Kher Keep",
+    "Sokenzan, Crucible of Defiance",
     "Arena of Glory", "Spinerock Knoll", "Cavern of Souls",
 }
+C_LANDS = {"Kher Keep", "Buried Ruin"}
+
+# How each land enters.
+UNTAPPED_LANDS = {"Mountain", "Sokenzan, Crucible of Defiance", "Kher Keep",
+                  "Buried Ruin", "Cavern of Souls"}
+TAPPED_LANDS = {"Spinerock Knoll"}                          # "This land enters tapped."
+UNLESS_MOUNTAIN_LANDS = {"Castle Embereth", "Arena of Glory"}  # "enters tapped unless you control a Mountain"
+
+
+def _no_entry(name: str) -> ValueError:
+    return ValueError(
+        f"mana_simulation_zada_hedron_grinder: {name} has no land entry; "
+        "read its mana and how it enters off its text and add them")
 
 
 def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     """Determine if a land enters tapped, given the lands already on the
-    battlefield."""
-    other_lands = len(battlefield_lands)
-
-    # Den of the Bugbear: ETBs untapped if you control 2+ other lands
+    battlefield. A land with no entry stops the run."""
+    # Den of the Bugbear: "If you control two or more other lands, this land
+    # enters tapped."
     if name == "Den of the Bugbear":
-        return other_lands < 2
-
-    # Sokenzan: ETBs untapped (channel ability only relevant for activation).
-    if name == "Sokenzan, Crucible of Defiance":
-        return False
-
-    # Castle Embereth: ETBs untapped if you control a Mountain.
-    if name == "Castle Embereth":
-        has_mountain = any(l == "Mountain" for l in battlefield_lands)
-        return not has_mountain
-
-    # Kher Keep: ETBs untapped
-    if name == "Kher Keep":
-        return False
-
-    # Arena of Glory: ETBs tapped (per Scryfall)
-    if name == "Arena of Glory":
+        return len(battlefield_lands) >= 2
+    if name in UNLESS_MOUNTAIN_LANDS:
+        return "Mountain" not in battlefield_lands
+    if name in TAPPED_LANDS:
         return True
-
-    # Spinerock Knoll: hideaway, ETBs tapped
-    if name == "Spinerock Knoll":
-        return True
-
-    # Buried Ruin: ETBs untapped, taps for C
-    if name == "Buried Ruin":
+    if name in UNTAPPED_LANDS:
         return False
-
-    # Cavern of Souls: untapped (treated as R for sim purposes via tribal naming)
-    if name == "Cavern of Souls":
-        return False
-
-    # Basic Mountain: untapped
-    return False
+    raise _no_entry(name)
 
 
 # --- Mana pool ---
@@ -175,23 +173,13 @@ class ManaPool:
 
 
 def compute_land_mana(name: str) -> tuple[int, int]:
-    """Return (R, C) mana production for an untapped land."""
-
-    if name == "Mountain":
+    """Return (R, C) mana production for an untapped land. A land with no
+    entry stops the run."""
+    if name in R_LANDS:
         return (1, 0)
-
-    # Cavern of Souls treated as R (tribal-named for goblins; sim approximates as R)
-    if name in {"Castle Embereth", "Den of the Bugbear",
-                "Sokenzan, Crucible of Defiance", "Kher Keep",
-                "Arena of Glory", "Spinerock Knoll", "Cavern of Souls"}:
-        return (1, 0)
-
-    # Buried Ruin: taps for {C}
-    if name == "Buried Ruin":
+    if name in C_LANDS:
         return (0, 1)
-
-    # Fallback: colorless
-    return (0, 1)
+    raise _no_entry(name)
 
 
 # --- Decklist builder ---
@@ -311,7 +299,7 @@ class GameState:
             base += 5
         elif name in R_LANDS:
             base += 4
-        elif name in {"Cavern of Souls", "Buried Ruin"}:
+        elif name in C_LANDS:
             base += 2
         return base
 
@@ -447,6 +435,11 @@ def run_simulation(decklist: list[str], metadata: dict,
         meta = metadata.get(name, {})
         if is_land_card(meta.get("type_line", "")):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        land_enters_tapped(name, [])
+        compute_land_mana(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     r_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}

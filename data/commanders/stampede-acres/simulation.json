@@ -2,7 +2,7 @@
   "metadata": {
     "numGames": 100000,
     "numTurns": 10,
-    "generatedAt": "2026-12-09"
+    "generatedAt": "2026-12-21"
   },
   "deckComposition": {
     "totalCards": 99,
@@ -49,7 +49,7 @@
       "mean": 5.9
     },
     "7": {
-      "median": 7.0,
+      "median": 6.0,
       "p25": 5.0,
       "p75": 7.0,
       "mean": 6.4
@@ -58,7 +58,7 @@
       "median": 7.0,
       "p25": 6.0,
       "p75": 8.0,
-      "mean": 7.0
+      "mean": 6.9
     },
     "9": {
       "median": 7.0,
@@ -94,9 +94,9 @@
     "cmc": 3,
     "byTurn": {
       "1": 0.0,
-      "2": 29.9,
-      "3": 82.6,
-      "4": 89.5,
+      "2": 29.7,
+      "3": 82.2,
+      "4": 89.4,
       "5": 93.0,
       "6": 95.2,
       "7": 96.5,
@@ -258,22 +258,22 @@
       "1": {
         "R": 38.8,
         "G": 24.8,
-        "W": 19.1
+        "W": 19.3
       },
       "2": {
         "R": 15.0,
         "G": 10.3,
-        "W": 4.5
+        "W": 4.8
       },
       "3": {
         "R": 8.2,
         "G": 4.3,
-        "W": 1.7
+        "W": 1.8
       },
       "4": {
         "R": 5.6,
         "G": 2.5,
-        "W": 0.8
+        "W": 0.9
       },
       "5": {
         "R": 4.0,
@@ -310,7 +310,7 @@
   "curveEfficiency": {
     "castableByTurn": {
       "1": 45.7,
-      "2": 90.8,
+      "2": 90.6,
       "3": 99.1,
       "4": 99.7,
       "5": 99.9,
@@ -320,13 +320,13 @@
       "9": 100.0,
       "10": 100.0
     },
-    "curveOutRate": 45.7
+    "curveOutRate": 45.6
   },
   "specialMetrics": {
     "cascadeReadiness": null,
     "etbTapped": {
-      "1": 0.3,
-      "2": 2.5
+      "1": 0.4,
+      "2": 3.4
     }
   },
   "assessment": {
@@ -334,7 +334,7 @@
     "manaAdequacyShare": {
       "turn": 5,
       "manaTarget": 5,
-      "share": 76.0
+      "share": 75.7
     },
     "mulliganVerdict": "excellent",
     "commanderTiming": "on curve"
@@ -353,9 +353,9 @@
         "Secure the Wastes"
       ],
       "byTurn": {
-        "1": 34.8,
-        "2": 85.0,
-        "3": 97.5,
+        "1": 34.7,
+        "2": 84.7,
+        "3": 97.4,
         "4": 99.1,
         "5": 99.6,
         "6": 99.8,
@@ -466,139 +466,139 @@
       "methodology": "Tutor/redundancy-aware Monte-Carlo assembly (DEC-363): share of 10,000 seeded goldfish games in which every combo slot is filled by the given turn. A slot is filled by a drawn member (hand or battlefield) or by a tutor in hand whose tags (combo-check step 1, owner-approved 2026-11-24) allow a member still in the library: one that puts the card into the hand (Final Parting's hand half; Beseech the Mirror by its route to the hand) or onto the battlefield (a permanent member). Each tutor and each member fills one slot (no card is listed in two slots of a line), every assignment is tried, and the tutors' cost must be payable: the tutor's use (its cast, plus a separate search cost when it is a permanent; that cost alone when it is used another way, such as cycling) and X = the member's mana value, never the member itself. Each extra cost takes its own object (never the commander or a permanent whose mana comes from sacrificing it; a land or a token is never sacrificed or bargained, but a land creature card in hand can be discarded; a Theros god is a creature to sacrifice only once its devotion, read as the check starts, is met: a cast that would add devotion that turn is not counted, which reads too little, nor a sacrifice that would remove it, which reads too much; below it, it is the bargain object as an enchantment), and every filled slot keeps one drawn member that pays nothing: a member may be sacrificed, discarded or bargained, or cast as an instant or sorcery tutor, only if another drawn member of its slot is left; a member that is a permanent tutor stays when cast and pays its cast. The commander slot is auto-filled from the command zone. Recursion cards fill no slot, and neither do tutors that put the card on top of the library or into the graveyard, abilities that cannot act the turn the card is cast, lands in hand and no-credit cards."
     },
     "coloredSourceAdequacy": {
-      "overallScore": 89.2,
+      "overallScore": 91.8,
       "byColor": {
         "R": {
-          "turn3Sources": 18,
-          "turn4Sources": 18,
-          "turn5Sources": 18,
-          "weightedAdequacy": 83.3,
+          "turn3Sources": 21,
+          "turn4Sources": 21,
+          "turn5Sources": 21,
+          "weightedAdequacy": 88.4,
           "weakSpells": [
             {
               "card": "Draconic Visitor",
               "pips": 2,
               "deadlineTurn": 5,
-              "sources": 18,
-              "probability": 68.7
+              "sources": 21,
+              "probability": 77.6
             },
             {
               "card": "Artifact Mutation",
               "pips": 1,
               "deadlineTurn": 2,
-              "sources": 17,
-              "probability": 83.1
+              "sources": 20,
+              "probability": 88.1
             },
             {
               "card": "Cori-Steel Cutter",
               "pips": 1,
               "deadlineTurn": 2,
-              "sources": 17,
-              "probability": 83.1
+              "sources": 20,
+              "probability": 88.1
             },
             {
               "card": "Frontline Rush",
               "pips": 1,
               "deadlineTurn": 2,
-              "sources": 17,
-              "probability": 83.1
+              "sources": 20,
+              "probability": 88.1
             },
             {
               "card": "Impact Tremors",
               "pips": 1,
               "deadlineTurn": 2,
-              "sources": 17,
-              "probability": 83.1
+              "sources": 20,
+              "probability": 88.1
             }
           ]
         },
         "G": {
-          "turn3Sources": 26,
-          "turn4Sources": 26,
-          "turn5Sources": 26,
-          "weightedAdequacy": 91.2,
+          "turn3Sources": 28,
+          "turn4Sources": 28,
+          "turn5Sources": 28,
+          "weightedAdequacy": 93.2,
           "weakSpells": [
             {
               "card": "Craterhoof Behemoth",
               "pips": 3,
               "deadlineTurn": 8,
-              "sources": 26,
-              "probability": 81.8
+              "sources": 28,
+              "probability": 86.2
             },
             {
               "card": "Natural Order",
               "pips": 2,
               "deadlineTurn": 4,
-              "sources": 26,
-              "probability": 84.4
+              "sources": 28,
+              "probability": 87.7
             },
             {
               "card": "Seedborn Muse",
               "pips": 2,
               "deadlineTurn": 5,
-              "sources": 26,
-              "probability": 88.0
+              "sources": 28,
+              "probability": 90.9
             },
             {
               "card": "Birds of Paradise",
               "pips": 1,
               "deadlineTurn": 1,
-              "sources": 25,
-              "probability": 91.2
+              "sources": 27,
+              "probability": 93.0
             },
             {
               "card": "Delighted Halfling",
               "pips": 1,
               "deadlineTurn": 1,
-              "sources": 25,
-              "probability": 91.2
+              "sources": 27,
+              "probability": 93.0
             }
           ]
         },
         "W": {
-          "turn3Sources": 27,
-          "turn4Sources": 27,
-          "turn5Sources": 27,
-          "weightedAdequacy": 89.6,
+          "turn3Sources": 29,
+          "turn4Sources": 29,
+          "turn5Sources": 29,
+          "weightedAdequacy": 91.9,
           "weakSpells": [
             {
               "card": "Grand Crescendo",
               "pips": 2,
               "deadlineTurn": 2,
-              "sources": 26,
-              "probability": 74.2
+              "sources": 28,
+              "probability": 78.5
             },
             {
               "card": "Hour of Reckoning",
               "pips": 3,
               "deadlineTurn": 7,
-              "sources": 27,
-              "probability": 80.0
+              "sources": 29,
+              "probability": 84.5
             },
             {
               "card": "Adeline, Resplendent Cathar",
               "pips": 2,
               "deadlineTurn": 3,
-              "sources": 27,
-              "probability": 81.8
+              "sources": 29,
+              "probability": 85.3
             },
             {
               "card": "Enduring Innocence",
               "pips": 2,
               "deadlineTurn": 3,
-              "sources": 27,
-              "probability": 81.8
+              "sources": 29,
+              "probability": 85.3
             },
             {
               "card": "March of the Multitudes",
               "pips": 2,
               "deadlineTurn": 3,
-              "sources": 27,
-              "probability": 81.8
+              "sources": 29,
+              "probability": 85.3
             }
           ]
         }
       },
-      "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents."
+      "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find."
     },
     "commanderDependency": {
       "score": 38.2,
@@ -609,10 +609,10 @@
     }
   },
   "deckHealthScore": {
-    "score": 74.7,
+    "score": 74.9,
     "grade": "B",
     "components": {
-      "manaReliability": 75.4,
+      "manaReliability": 76.1,
       "threatDeployment": 99.4,
       "interactionDensity": 77.0,
       "comboConsistency": 50.2,

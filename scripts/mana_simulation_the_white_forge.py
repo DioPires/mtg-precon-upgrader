@@ -10,6 +10,18 @@ Key mechanic modeled: Gandalf grants flash to legendary and artifact spells,
 and doubles triggered abilities from legendary/artifact ETB/LTB. The flash
 ability means we model instant-speed deployment but for mana sim purposes
 this is equivalent to sorcery-speed casting (same mana requirement).
+
+Lands (mana-table fix, owner-approved 2026-11-30): every land of the deck
+has an entry read off its text, and a land with none stops the run, checked
+for every land of the decklist before the first shuffle, whether or not a
+game draws it.
+Monumental Henge enters tapped unless a Plains is out. Lotus Field is played
+as the goldfish plays it: held until two other lands are out; it enters
+tapped and its trigger sacrifices two of them (give_up_order), each tapped
+for its mana first, which counts this turn; it makes {W}{W}{W} from the next
+turn. Kept stand-ins: Minas Tirith always enters untapped (no legendary
+creature is tracked; reads high early); Nykthos's devotion ability is read
+as {C} (a floor).
 """
 
 import argparse
@@ -77,24 +89,73 @@ ROCK_DEFS = {
 
 # --- Land definitions ---
 
-ALWAYS_TAPPED = {"Emeria, the Sky Ruin"}
+# Every land of the deck has an entry in LAND_MANA and in one of the entry
+# sets below, read off its text (mana-table fix, owner-approved 2026-11-30);
+# a land with no entry stops the run (compute_land_mana and
+# land_enters_tapped raise).
+
+# (W, C) each land makes once untapped. Nykthos's devotion ability is read as
+# {C} (a floor). Lotus Field's "three mana of any one color" is {W}{W}{W}.
+LAND_MANA = {
+    "Plains": (1, 0),
+    "Ancient Den": (1, 0),
+    "Eiganjo, Seat of the Empire": (1, 0),
+    "Emeria, the Sky Ruin": (1, 0),
+    "Minas Tirith": (1, 0),
+    "Monumental Henge": (1, 0),
+    "Lotus Field": (3, 0),
+    "Darksteel Citadel": (0, 1),
+    "Nykthos, Shrine to Nyx": (0, 1),
+    "Urza's Saga": (0, 1),   # chapter I's {C}, until it is sacrificed after chapter III
+    "Buried Ruin": (0, 1),
+    "Inventors' Fair": (0, 1),
+    "Reliquary Tower": (0, 1),
+    "Scavenger Grounds": (0, 1),
+    "Tyrite Sanctum": (0, 1),
+    "War Room": (0, 1),
+}
+
+ALWAYS_TAPPED = {"Emeria, the Sky Ruin", "Lotus Field"}   # "This land enters tapped."
+UNLESS_PLAINS = {"Monumental Henge"}                       # "enters tapped unless you control a Plains"
+# Minas Tirith enters tapped unless you control a legendary creature; the
+# module tracks no creatures and reads it untapped (a stand-in that reads high
+# before Gandalf or another legend is out; kept by the mana-table fix).
+UNTAPPED = {"Plains", "Ancient Den", "Eiganjo, Seat of the Empire", "Minas Tirith",
+            "Darksteel Citadel", "Nykthos, Shrine to Nyx", "Urza's Saga", "Buried Ruin",
+            "Inventors' Fair", "Reliquary Tower", "Scavenger Grounds", "Tyrite Sanctum",
+            "War Room"}
+
+# Lands whose entering trigger sacrifices lands, and how many: played only
+# with that many other lands out, as the goldfish plays it.
+SACRIFICES_ON_ENTRY = {"Lotus Field": 2}
 
 
-def land_enters_tapped(name: str) -> bool:
-    """Whether a land enters tapped, read from its name alone."""
+def _no_entry(name: str) -> ValueError:
+    return ValueError(
+        f"mana_simulation_the_white_forge: {name} has no land entry; "
+        "read its mana and how it enters off its text and add them")
+
+
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Whether a land enters tapped, given the lands already on the
+    battlefield. A land with no entry stops the run."""
     if name in ALWAYS_TAPPED:
         return True
-
-    # Monumental Henge: enters tapped unless you control a legendary creature
-    # For sim purposes, assume untapped (Gandalf is often out before this matters)
-    if name == "Monumental Henge":
+    if name in UNLESS_PLAINS:
+        return "Plains" not in battlefield_lands
+    if name in UNTAPPED:
         return False
+    raise _no_entry(name)
 
-    # Minas Tirith: enters tapped unless you control a legendary creature
-    if name == "Minas Tirith":
-        return False  # Same assumption as Henge
 
-    return False
+def give_up_order(name: str) -> tuple:
+    """The order Lotus Field's trigger sacrifices lands in, lowest first: the
+    goldfish's (least_mana_first in export_simulation_results.py): the least
+    mana a turn (Nykthos's devotion ability counts one more, as the goldfish
+    reads it as a second ability), then the fewest colours, then by name."""
+    w, c = compute_land_mana(name)
+    abilities = 1 if name == "Nykthos, Shrine to Nyx" else 0
+    return (w + c + abilities, (w > 0) + (c > 0), name)
 
 
 # --- Mana pool ---
@@ -144,40 +205,11 @@ class ManaPool:
 
 
 def compute_land_mana(name: str) -> tuple[int, int]:
-    """Return (W, C) mana production for an untapped land."""
-
-    if name == "Plains":
-        return (1, 0)
-
-    if name == "Ancient Den":
-        return (1, 0)  # Artifact land that taps for W
-
-    if name == "Darksteel Citadel":
-        return (0, 1)
-
-    if name == "Eiganjo, Seat of the Empire":
-        return (1, 0)
-
-    if name == "Minas Tirith":
-        return (1, 0)  # Legendary, taps for W
-
-    if name == "Monumental Henge":
-        return (1, 0)  # Taps for W (or 3 life + draw with WWW)
-
-    if name == "Nykthos, Shrine to Nyx":
-        return (0, 1)  # Default C; devotion ability modeled as C
-
-    if name == "Emeria, the Sky Ruin":
-        return (1, 0)
-
-    if name == "Urza's Saga":
-        return (0, 1)
-
-    if name in {"Buried Ruin", "Inventors' Fair", "War Room", "Scavenger Grounds"}:
-        return (0, 1)
-
-    # Fallback: colorless
-    return (0, 1)
+    """Return (W, C) mana production for an untapped land. A land with no
+    entry stops the run."""
+    if name not in LAND_MANA:
+        raise _no_entry(name)
+    return LAND_MANA[name]
 
 
 # --- Decklist builder ---
@@ -261,6 +293,9 @@ class GameState:
 
         self.burst_rocks_active: dict[str, bool] = {}
         self.saga_play_turns: dict[int, int] = {}  # land index -> turn played
+        # Mana of lands sacrificed this turn, tapped for mana first (Lotus
+        # Field's trigger): this turn's only.
+        self.floating = ManaPool()
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -275,14 +310,14 @@ class GameState:
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. W-producing > utility lands."""
-        tapped = land_enters_tapped(name)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
 
         if name == "Plains":
             base += 5
         elif name == "Ancient Den":
             base += 5  # W-producing artifact land
-        elif name == "Emeria, the Sky Ruin":
+        elif name in {"Emeria, the Sky Ruin", "Lotus Field"}:
             base += 3  # W-producing but always tapped
         elif name == "Eiganjo, Seat of the Empire":
             base += 4
@@ -299,9 +334,37 @@ class GameState:
 
         return base
 
+    def _can_play(self, name: str) -> bool:
+        """A land whose entering trigger sacrifices N lands is played only
+        with N other lands out (the goldfish's rule)."""
+        return len(self.battlefield_lands) >= SACRIFICES_ON_ENTRY.get(name, 0)
+
+    def _remove_land(self, idx: int):
+        """Take the land at ``idx`` off the battlefield, keeping the tapped
+        and Saga indices pointing at the same lands."""
+        self.battlefield_lands.pop(idx)
+        self.tapped_lands = {i - 1 if i > idx else i for i in self.tapped_lands if i != idx}
+        self.saga_play_turns = {i - 1 if i > idx else i: t
+                                for i, t in self.saga_play_turns.items() if i != idx}
+
+    def _sacrifice_lands(self, count: int):
+        """Sacrifice ``count`` lands in give_up_order; each untapped one is
+        tapped for mana first, which stays this turn's (self.floating)."""
+        order = sorted(range(len(self.battlefield_lands)),
+                       key=lambda i: give_up_order(self.battlefield_lands[i]))
+        for idx in sorted(order[:count], reverse=True):
+            if idx not in self.tapped_lands:
+                w, c = compute_land_mana(self.battlefield_lands[idx])
+                self.floating.W += w
+                self.floating.C += c
+            self._remove_land(idx)
+
     def compute_mana_pool(self) -> ManaPool:
-        """Calculate total available mana from untapped lands + rocks."""
+        """Calculate total available mana from untapped lands + rocks, and
+        this turn's mana from lands sacrificed after they were tapped."""
         pool = ManaPool()
+        pool.W += self.floating.W
+        pool.C += self.floating.C
 
         # Lands
         for i, land in enumerate(self.battlefield_lands):
@@ -334,6 +397,7 @@ class GameState:
 
         # Untap all
         self.tapped_lands.clear()
+        self.floating = ManaPool()
 
         # Mark burst rocks as no longer active
         for name in list(self.burst_rocks_active.keys()):
@@ -346,31 +410,20 @@ class GameState:
                 expired_indices.append(idx)
         for idx in sorted(expired_indices, reverse=True):
             if idx < len(self.battlefield_lands) and self.battlefield_lands[idx] == "Urza's Saga":
-                self.battlefield_lands.pop(idx)
-                new_tapped = set()
-                for ti in self.tapped_lands:
-                    if ti > idx:
-                        new_tapped.add(ti - 1)
-                    elif ti < idx:
-                        new_tapped.add(ti)
-                self.tapped_lands = new_tapped
-                new_saga = {}
-                for si, st in self.saga_play_turns.items():
-                    if si == idx:
-                        continue
-                    new_si = si - 1 if si > idx else si
-                    new_saga[new_si] = st
-                self.saga_play_turns = new_saga
+                self._remove_land(idx)
 
         # Play best land from hand
-        hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
+        hand_lands = [(self._land_play_priority(c), c) for c in self.hand
+                      if self._is_land(c) and self._can_play(c)]
         hand_lands.sort(reverse=True)
 
         if hand_lands:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
 
-            tapped = land_enters_tapped(land_name)
+            tapped = land_enters_tapped(land_name, self.battlefield_lands)
+            # Lotus Field enters, then its trigger sacrifices two other lands.
+            self._sacrifice_lands(SACRIFICES_ON_ENTRY.get(land_name, 0))
             self.battlefield_lands.append(land_name)
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -468,6 +521,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         meta = metadata.get(name, {})
         if "Land" in meta.get("type_line", ""):
             land_set.add(name)
+    # Every land has an entry in the land tables: one with none stops the run,
+    # before the first shuffle, whether or not a game draws it.
+    for name in sorted(land_set):
+        land_enters_tapped(name, [])
+        compute_land_mana(name)
 
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     w_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -519,6 +577,9 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
+            # The land drop is the last land added. On turns 1-2 no land
+            # leaves the battlefield: Lotus Field needs two other lands out
+            # and Urza's Saga is sacrificed on its third turn at the earliest.
             if t <= 2 and lands_after > lands_before:
                 new_idx = lands_after - 1
                 if new_idx in state.tapped_lands:

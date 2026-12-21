@@ -10,8 +10,9 @@ import importlib
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-sim = importlib.import_module("scripts.mana_simulation_stampede_acres")
+sim =importlib.import_module("scripts.mana_simulation_stampede_acres")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 DECK = json.loads((ROOT / "data" / "commanders" / "stampede-acres" / "deck.json").read_text())
@@ -72,6 +73,66 @@ class RockCastTests(unittest.TestCase):
         st = state(["Chromatic Lantern"], lands=["Forest", "Plains", "Mountain"])
         st.play_turn(3)
         self.assertEqual((st.battlefield_rocks, "Chromatic Lantern" in st.hand), ([], True))
+
+
+def one_game(seven, draws=(), bottom=(), metadata=METADATA):
+    """run_simulation (the function the exporter runs for this deck) over one
+    pinned game: ``seven`` padded with fillers is the opening hand (the deck's
+    last seven cards), ``draws`` are the draws of turns 1, 2, ... in order,
+    and ``bottom`` sits at the library's bottom under twelve fillers. Every
+    game the run deals (a mulligan too) is dealt from this order."""
+    seven = list(seven) + [FILLER] * (7 - len(seven))
+    order = list(bottom) + [FILLER] * 12 + list(reversed(draws)) + seven
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), metadata, 1)
+
+
+class LandTableTests(unittest.TestCase):
+    """Lands through the whole simulation run. Card texts: Castle Ardenvale
+    "enters tapped unless you control a Plains. {T}: Add {W}."; Plains adds
+    {W}, Mountain {R}, Forest {G}; Sacred Foundry is a Land — Mountain Plains
+    ({R} or {W}); Elvish Mystic {G}, adds {G} from the turn after it enters;
+    Nature's Lore {1}{G}, "Search your library for a Forest card, put that
+    card onto the battlefield" (a basic Forest enters untapped). How the
+    module ranks the land drop (its choice): an untapped land before a tapped
+    one, then two points for each colour it makes; equal ranks go by name,
+    last name first."""
+
+    def test_castle_ardenvale_enters_tapped_unless_you_control_a_plains(self):
+        # Turn 1 the other land, turn 2 the Castle. Beside a Mountain it
+        # enters tapped: one mana on turn 2, and a tapped land drop. Beside a
+        # Plains or Sacred Foundry (a Plains) it enters untapped: two mana.
+        cases = [("Mountain", 1, {1: 0, 2: 1}), ("Plains", 2, {1: 0, 2: 0}), ("Sacred Foundry", 2, {1: 0, 2: 0})]
+        for first, mana, tapped in cases:
+            with self.subTest(first=first):
+                stats = one_game(["Castle Ardenvale", first])
+                self.assertEqual((stats["mana_by_turn"][2], stats["tapped_land_turns"]), ([mana], tapped))
+
+    def test_the_tapped_land_drop_figure_counts_the_land_drop(self):
+        # Turn 1: Forest, Elvish Mystic. Turn 2: Castle Ardenvale (no Plains
+        # out: tapped) is the land drop; Forest and the Mystic pay Nature's
+        # Lore, which puts the library's Forest onto the battlefield untapped.
+        # The land drop entered tapped: turn 2 counts one. (The turn's mana
+        # record is the board at the end of the turn, the mana that paid for
+        # Nature's Lore included: two Forests and the Mystic.)
+        stats = one_game(["Forest", "Elvish Mystic", "Nature's Lore", "Castle Ardenvale"], bottom=["Forest"])
+        self.assertEqual((stats["tapped_land_turns"], stats["mana_by_turn"][2]), ({1: 0, 2: 1}, [3]))
+
+    def test_a_standing_fetchland_is_still_ranked_and_read(self):
+        # Kept stand-in (decision 3): Prismatic Vista stands as a land that
+        # makes {R}, {G} or {W}, and ranks above a Forest as the land drop.
+        stats = one_game(["Prismatic Vista", "Forest"])
+        self.assertEqual([stats[f"{c}_by_turn"][1] for c in "wrg"], [[1], [1], [1]])
+
+    def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
+        # A made-up land at the bottom of the library, under twelve fillers:
+        # the seven and ten draws never reach it. The run stops on it all the
+        # same, naming the card and the module, instead of reading it as
+        # colourless. (Every land of the deck is played through the run by
+        # the mana-table guard, tests/test_mana_simulation_tables.py.)
+        metadata = {**METADATA, "Probe Land": {"type_line": "Land", "oracle_text": "", "cmc": 0}}
+        with self.assertRaisesRegex(ValueError, "mana_simulation_stampede_acres: .*Probe Land"):
+            one_game(["Forest"] * 3, bottom=["Probe Land"], metadata=metadata)
 
 
 if __name__ == "__main__":
