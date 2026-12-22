@@ -4796,6 +4796,12 @@ class LifeGainEngineTableGuardTests(unittest.TestCase):
         "opponentCastCounters": (r"^Whenever an opponent casts a spell, put a \+1/\+1 counter on this creature and "
                                  r"you gain 1 life"),
     }
+    # Wordings a key also covers on a card that is not a creature: "a creature
+    # you control" (Case of the Uneaten Feast). On a creature it would count
+    # the card's own entry, which life_gain_entry_events does not.
+    NONCREATURE_COVERS = {
+        "ownCreatureEnters": r"^Whenever a creature you control enters, you gain 1 life",
+    }
     COLOURLESS = ("a {C} pip in its cost: a Lotus cannot pay it, and the payment search slows sharply with many "
                   "Lotuses; measure the export before adding such a card")
     # perpetual-bloom's abilities with no life wording that the engine reads
@@ -4925,8 +4931,12 @@ class LifeGainEngineTableGuardTests(unittest.TestCase):
 
         def key_lines(key, name):
             # The metadata's lines only: no key credits a face line.
+            wordings = [cls.COVERS[key]]
+            if key in cls.NONCREATURE_COVERS and "Creature" not in metadata[name]["type_line"]:
+                wordings.append(cls.NONCREATURE_COVERS[key])
             return [line for line in metadata_lines(name)
-                    if re.search(cls.COVERS[key], exporter.strip_reminder_text(line).strip(), re.IGNORECASE)]
+                    if any(re.search(wording, exporter.strip_reminder_text(line).strip(), re.IGNORECASE)
+                           for wording in wordings)]
 
         def fragment_lines(name, fragment):
             return [line for line in lines(name) if fragment in line]
@@ -5023,6 +5033,22 @@ class LifeGainEngineTableGuardTests(unittest.TestCase):
 
     def test_the_fixture_table_covers_the_fixture_deck(self):
         self.assertEqual(self.fixture(), {})
+
+    def test_a_creature_that_would_gain_on_its_own_entry_is_not_covered(self):
+        # "Whenever a creature you control enters" counts the card's own entry
+        # when the card is a creature; ownCreatureEnters credits only the
+        # others', so the wording is covered on an enchantment (Case of the
+        # Uneaten Feast), not on a creature; "another" is covered on it.
+        def found(type_line, word):
+            line = f"Whenever {word} creature you control enters, you gain 1 life."
+            card = {"type_line": type_line, "mana_cost": "{1}{G}", "cmc": 2.0, "colors": ["G"], "oracle_text": line}
+            return self.fixture(cards={"Fixture Keeper": card},
+                                table=dict(self.FIXTURE_TABLE, ownCreatureEnters={"Fixture Keeper"}))
+        self.assertEqual(found("Creature — Test", "another"), {})
+        self.assertEqual(found("Enchantment — Case", "a"), {})
+        self.assertEqual(found("Creature — Test", "a"), {
+            "credits": ["ownCreatureEnters: Fixture Keeper (0 lines)"],
+            "uncovered": ["Fixture Keeper: Whenever a creature you control enters, you gain 1 life."]})
 
     def test_an_ability_dropped_from_a_card_that_keeps_another(self):
         # Fixture Dawn's draw entry deleted; its Soldier entry stays.
@@ -5215,9 +5241,9 @@ class LifeGainMethodologyTests(unittest.TestCase):
     PARAGRAPH = (
         " Life-gain engine modeled (owner-approved 2026-11-30): the goldfish tracks no life total; it counts "
         "gain events, each one instance of \"you gain life\", and credits what they trigger. Gain events: a "
-        "creature of ours entering, one for each other card on the battlefield among Auriok Champion, Essence "
-        "Warden, Liliana the Faultless, Prosperous Innkeeper, Soul Warden, Soul's Attendant; a planeswalker of "
-        "ours entering, one for each of Liliana the Faultless on the battlefield; a creature or an "
+        "creature of ours entering, one for each other card on the battlefield among Auriok Champion, Case of "
+        "the Uneaten Feast, Essence Warden, Liliana the Faultless, Prosperous Innkeeper, Soul Warden, Soul's "
+        "Attendant; a planeswalker of ours entering, one for each of Liliana the Faultless on the battlefield; a creature or an "
         "artifact of ours entering, a Lotus included, one for each of Haliya, Guided by Light on the "
         "battlefield, itself included; a creature entering under an opponent's control (only Forbidden "
         "Orchard's Spirit), one for each of Auriok Champion, Authority of the Consuls, Essence Warden, Soul "
@@ -5262,7 +5288,8 @@ class LifeGainMethodologyTests(unittest.TestCase):
         "turns can make one Lotus. Not credited: Ajani Resolute's loyalty abilities, Ajani, Strength of the "
         "Pride's loyalty abilities, Castle Ardenvale's token, Heliod, Sun-Crowned's lifelink ability, "
         "Bloombrute's lifelink ability, Dawn of Hope's lifelink Soldier, Aetherflux Reservoir's 50 damage for "
-        "50 life (the goldfish activates none); Ajani Resolute's loyalty counter on a gain (the goldfish does "
+        "50 life (the goldfish activates none); Case of the Uneaten Feast's solved ability (the goldfish does "
+        "not solve a Case); Ajani Resolute's loyalty counter on a gain (the goldfish does "
         "not model loyalty); Prosperous Innkeeper's Treasure and Haliya's gain from it (the goldfish does not "
         "make the Treasure); Serra Ascendant's +5/+5 and flying, so she keeps her combat value, Storm Herd's "
         "Pegasus tokens, so it is cast for no effect (the goldfish tracks no life total); Bloombrute's draw, "
@@ -5270,7 +5297,7 @@ class LifeGainMethodologyTests(unittest.TestCase):
         "the card it puts into the hand, Exemplar of Light's draw, Haliya's draw, Kutzil, Malamet Exemplar's "
         "draw, Mikey & Leo, Chaos & Order's draw, The Gaffer's draw, Well of Lost Dreams' draw (cards drawn "
         "or put into the hand from life gain or from its counters are a later layer); Akroma's Will, "
-        "Case of the Uneaten Feast, Restoration Magic, Swords to Plowshares, Teferi's Protection, Vigorbloom "
+        "Restoration Magic, Swords to Plowshares, Teferi's Protection, Vigorbloom "
         "Charm (never cast: the goldfish holds them in the hand).")
     # The three fleet-wide sentences, (with the engine, without it).
     SENTENCES = (
@@ -16420,9 +16447,9 @@ class GoldfishHoldTests(unittest.TestCase):
                          (["Probe Spell 8", "All Is Dust"], [(8, "Probe Partner")]))
 
     def test_a_cascade_casts_a_tutor_permanent_with_x_that_is_no_line_piece(self):
-        # Probe X Seeker ({X}{1} artifact creature, mana value 1), a tutor in
-        # a deck with a combo line, is reserved from the hand like every tutor
-        # but is no line piece: a cascade casts it free.
+        # Probe X Seeker ({X}{1} artifact creature, mana value 1), a tutor of
+        # any card in a deck with a combo line, is reserved from the hand (it
+        # can supply a piece) but is no line piece: a cascade casts it free.
         roles = {"Probe X Seeker": {"primary_role": "tutor"}}
         extra = {"Probe X Seeker": {"type_line": "Artifact Creature — Construct", "mana_cost": "{X}{1}",
                                     "cmc": 1.0, "oracle_text": "", "colors": []}}
@@ -16808,6 +16835,399 @@ class GoldfishHoldTests(unittest.TestCase):
                                  [(1, "Chrome Mox"), (4, "Probe Big Black")])
 
 
+# The nonland tutor and recursion cards of each deck with a combo check, by
+# hand from each entry's tags and the deck's combo lines and KEY_COMBOS tables
+# (slice A of the combo-check plan, owner-approved 2026-12-22; the plan's
+# released and still-held tables). "released": a permanent that can supply no
+# piece, cast like any other card: its use is on a later turn, on top of the library,
+# into the graveyard, on itself, on a death or stated as none, or it is a
+# recursion card in a deck with table lines only. "permanents": held, for a
+# route to a piece, or as a line's cast piece (Goblin Recruiter and
+# chain-ignition's Underworld Breach). "spells": held, since the front face is
+# not a permanent. "landFace": played as the land on its back.
+HELD_AND_RELEASED = {
+    "anvil-chorus": {
+        "released": ["Master Skald"], "permanents": [], "spells": ["Enlightened Tutor"], "landFace": []},
+    "broodfire-hatchery": {
+        "released": [], "permanents": [], "spells": ["Enlightened Tutor", "Natural Order", "Worldly Tutor"],
+        "landFace": []},
+    "chain-ignition": {
+        "released": [], "permanents": ["Spellseeker", "Trinket Mage", "Underworld Breach"],
+        "spells": ["Gamble", "Muddle the Mixture", "Mystical Tutor"], "landFace": ["Pinnacle Monk // Mystic Peak"]},
+    "eternal-agony": {
+        "released": ["Resurrection Orb"], "permanents": ["Animate Dead"],
+        "spells": ["Beseech the Mirror", "Demonic Tutor", "Diabolic Intent", "Grim Tutor", "Reanimate",
+                   "Vampiric Tutor"], "landFace": []},
+    "eternal-harvest": {
+        "released": ["Birthing Pod", "Fiend Artisan", "The Soul Stone"],
+        "permanents": ["Animate Dead", "Emeritus of Woe", "Eternal Witness"],
+        "spells": ["Buried Alive", "Diabolic Intent", "Entomb", "Reanimate", "Victimize"],
+        "landFace": ["Agadeem's Awakening // Agadeem, the Undercrypt"]},
+    "hoard-and-bleed": {
+        "released": ["Bloodghast", "Reassembling Skeleton"],
+        "permanents": ["Phyrexian Reclamation", "Wishclaw Talisman"],
+        "spells": ["Beseech the Mirror", "Diabolic Intent", "Grim Tutor", "Reanimate"], "landFace": []},
+    "perpetual-bloom": {
+        "released": ["Case of the Uneaten Feast"], "permanents": ["Ranger-Captain of Eos"],
+        "spells": ["Eladamri's Call", "Enlightened Tutor", "Finale of Devastation", "Green Sun's Zenith"],
+        "landFace": ["Bala Ged Recovery // Bala Ged Sanctuary"]},
+    "stampede-acres": {
+        "released": [], "permanents": [],
+        "spells": ["Enlightened Tutor", "Natural Order", "Sevinne's Reclamation", "Worldly Tutor"], "landFace": []},
+    "the-white-forge": {
+        "released": ["Junk Diver", "Myr Retriever", "Nim Deathmantle", "Oswald Fiddlebender", "Portal to Phyrexia",
+                     "Scrap Trawler", "Teshar, Ancestor's Apostle"],
+        "permanents": ["Elena, Turk Recruit", "Sun Titan", "Tezzeret, Cruel Captain"],
+        "spells": ["Enlightened Tutor"], "landFace": []},
+    "titan-convergence": {
+        "released": ["Conduit of Ruin", "Portal to Phyrexia", "Ugin, Eye of the Storms"], "permanents": [],
+        "spells": ["Desecrate Reality"], "landFace": []},
+    "witherbloom-the-balancer": {
+        "released": ["Bloodghast", "Eternal Witness", "Fauna Shaman", "Grave Researcher // Reanimate",
+                     "Reassembling Skeleton"], "permanents": [],
+        "spells": ["Afterlife from the Loam", "Buried Alive", "Diabolic Intent", "Living Death"], "landFace": []},
+    "zada-hedron-grinder": {
+        "released": ["Goblin Engineer"], "permanents": ["Goblin Matron", "Goblin Recruiter", "Underworld Breach"],
+        "spells": ["Flashback", "Gamble", "Past in Flames"], "landFace": []},
+}
+
+
+class HeldForComboTests(unittest.TestCase):
+    """Which tutor and recursion cards the goldfish holds in the hand for the
+    combo checks (slice A of the combo-check plan, owner-approved
+    2026-12-22), read off the figures the export publishes: enrich_result,
+    with every game the same deal and card text from data/card-metadata.json.
+    Of the simulation only the randomness is replaced (random.shuffle, by
+    ComboCheckSubstituteTests.pinned_deal's order); as infrastructure, 16
+    games are played, not 10,000, and in this process (SerialPool), where the
+    pinned shuffle is seen. A case that names a deck id plays under that
+    deck's shipped tables. Each deck has one combo line; a piece no case
+    draws lies at the bottom of the library. Every draw is a Probe Nine ({9}
+    creature) unless a case says otherwise, so the kept seven's lands are all
+    the mana there is. Made up: Probe Hold Commander ({9}), the Probe Pieces
+    and Probe Relics (artifacts with no text) and Probe Body (a {5}
+    creature)."""
+
+    COMMANDER = GoldfishHoldTests.COMMANDER
+    PROBES = {
+        COMMANDER: GoldfishHoldTests.PROBES[COMMANDER],
+        "Probe Body": {"type_line": "Creature — Human", "mana_cost": "{5}", "cmc": 5.0, "oracle_text": "",
+                       "colors": []},
+        **{name: {"type_line": "Artifact", "mana_cost": f"{{{cost}}}", "cmc": float(cost), "oracle_text": "",
+                  "colors": []}
+           for name, cost in (("Probe Relic One", 1), ("Probe Relic Three", 3), ("Probe Relic Four", 4),
+                              ("Probe Piece Five", 5))},
+    }
+    # As the decks tag them: The Soul Stone and Animate Dead in
+    # eternal-harvest, Reassembling Skeleton and Bloodghast in
+    # hoard-and-bleed, Fauna Shaman in witherbloom-the-balancer, Myr Retriever
+    # in the-white-forge, Trinket Mage and Underworld Breach in
+    # chain-ignition, Beseech the Mirror in eternal-agony. Kaya's Ghostform is
+    # tagged as ComboCheckSubstituteTests tags it.
+    TAGS = {
+        "The Soul Stone": {"primary_role": "ramp", "secondary_role": "recursion", "recursion_targets": ["creature"],
+                           "recursion_mode": "to_battlefield", "recursion_timing": "later"},
+        "Reassembling Skeleton": {"primary_role": "engine", "secondary_role": "recursion", "recursion_mode": "self"},
+        "Bloodghast": {"primary_role": "engine", "secondary_role": "recursion", "recursion_mode": "self"},
+        "Fauna Shaman": {"primary_role": "engine", "secondary_role": "tutor", "tutor_targets": ["creature"],
+                         "tutor_extra_cost": "discard-creature", "tutor_cost": "{G}", "tutor_timing": "later"},
+        "Myr Retriever": {"primary_role": "recursion", "recursion_mode": "on_death"},
+        "Trinket Mage": {"primary_role": "tutor", "tutor_targets": ["artifact"], "tutor_mv_cap": 1},
+        "Animate Dead": {"primary_role": "recursion", "recursion_targets": ["creature"],
+                         "recursion_mode": "to_battlefield"},
+        "Underworld Breach": {"primary_role": "recursion", "recursion_mode": "none"},
+        "Beseech the Mirror": {"primary_role": "tutor", "tutor_targets": ["any"],
+                               "tutor_free_cast_via_bargain": True},
+        "Kaya's Ghostform": {"primary_role": "recursion", "recursion_mode": "on_death"},
+        # perpetual-bloom.
+        "Bala Ged Recovery // Bala Ged Sanctuary": {"primary_role": "recursion", "recursion_mode": "to_hand"},
+        "Case of the Uneaten Feast": {"primary_role": "engine", "secondary_role": "recursion",
+                                      "recursion_mode": "cast_from_graveyard", "recursion_targets": ["creature"],
+                                      "recursion_timing": "later"},
+        # zada-hedron-grinder.
+        "Goblin Matron": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_subtypes": ["Goblin"]},
+        "Goblin Recruiter": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_subtypes": ["Goblin"],
+                             "tutor_mode": "to_top"},
+    }
+
+    def curves(self, pieces, sevens, library, *keys, commander=COMMANDER, colors=("B",), turns=6,
+               deck_id="synthetic-held"):
+        """The published goldfish figures ``keys`` (a mean where the export
+        publishes one, else the share of games) on turns 1 to ``turns``, for a
+        deck of ``sevens``' last seven over ``library`` (its last card the
+        first draw) with one combo line of ``pieces`` (a list in it is a
+        choice of one), under ``deck_id``'s tables. ``sevens``: the hands each
+        game's shuffles deal, in turn."""
+        orders = []
+        for seven in sevens:
+            # Taken off the end, so the last seven leaves ``library`` as given.
+            rest = (list(library) + list(sevens[-1]))[::-1]
+            for card in seven:
+                rest.remove(card)
+            rest.reverse()
+            orders.append(ComboCheckSubstituteTests.pinned_deal(seven, rest)[0])
+        dealt = itertools.cycle(orders)
+
+        def shuffle(cards):
+            order = next(dealt)
+            self.assertEqual(sorted(cards), sorted(order))
+            cards[:] = order
+
+        names = list(dict.fromkeys(orders[-1]))
+        metadata = {name: self.PROBES.get(name) or CARDS.get(name) or FLEET_METADATA[name]
+                    for name in names + [commander]}
+        deck_data = {"decklist": [dict({"name": name}, **self.TAGS.get(name, FIXTURE_ROLE)) for name in names],
+                     "winConditions": [{"title": "Probe line", "kind": "combo", "description": "",
+                                        "pieces": list(pieces),
+                                        "cards": [card for piece in pieces
+                                                  for card in ([piece] if isinstance(piece, str) else piece)]}]}
+        result = {
+            "deckComposition": {"avgCmc": 2.0},
+            "manaByTurn": {"4": {"median": 4.0, "p25": 4.0, "p75": 4.0, "mean": 4.0}},
+            "mulliganStats": {"paidMulligan": 0.0, "freeMulligan": 0.0},
+            "commanderTiming": {"cmc": 9, "byTurn": {"9": 0.0}},
+        }
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool), \
+                patch.object(exporter.random, "shuffle", shuffle):
+            by_turn = exporter.enrich_result(
+                result=result, deck_id=deck_id, deck_data=deck_data, decklist=orders[-1],
+                metadata=metadata, commander_name=commander, colors=list(colors),
+                mana_counts={turn: Counter({4: 1}) for turn in range(1, exporter.NUM_TURNS + 1)},
+            )["goldfish"]["byTurn"]
+        read = [[by_turn[str(turn)][key] for turn in range(1, turns + 1)] for key in keys]
+        found = [[value["mean"] if isinstance(value, dict) else value for value in curve] for curve in read]
+        return found[0] if len(found) == 1 else found
+
+    NINES = ["Probe Nine"] * 14
+
+    def test_the_soul_stone_is_cast_on_turn_two_and_makes_black(self):
+        # {1}{B}, "{T}: Add {B}."; its return is a later upkeep's, so it
+        # supplies no piece, though Probe Body is a creature. Three Swamps:
+        # mana 1; turn 2 the two Swamps pay for the Stone, which makes {B} at
+        # once: 3; then three Swamps and the Stone: 4 a turn. Held: 1, 2, 3, 3.
+        self.assertEqual(
+            self.curves(["Probe Body", "Probe Piece Five"], [["Swamp"] * 3 + ["The Soul Stone"] + ["Probe Nine"] * 3],
+                        ["Probe Body", "Probe Piece Five"] + self.NINES, "availableMana"),
+            [1, 3, 4, 4, 4, 4])
+
+    def test_reassembling_skeleton_is_cast_on_turn_two_as_the_line_piece_it_is(self):
+        # {1}{B}, mana value 2: combat 2 a turn from turn 3. It returns only
+        # itself, so it supplies no piece; it is one. Turn 3's three Swamps
+        # cast its partner, Probe Relic Three ({3}): both are on the
+        # battlefield and the line is ready on turn 3 (held: only on turn 4,
+        # when the Relic is out and {1}{B} is free).
+        self.assertEqual(
+            self.curves(["Reassembling Skeleton", "Probe Relic Three"],
+                        [["Swamp"] * 3 + ["Reassembling Skeleton", "Probe Relic Three"] + ["Probe Nine"] * 2],
+                        self.NINES, "cumulativeDamageProxy", "comboLethal"),
+            [[0, 0, 2, 4, 6, 8], [0, 0, 100, 100, 100, 100]])
+
+    def test_fauna_shaman_is_cast_on_turn_two_and_makes_witherbloom_cheaper(self):
+        # {1}{G}, mana value 2: combat 2 a turn from turn 3; her search needs
+        # {T}, so it is a later turn's, though Probe Body is a creature.
+        # Witherbloom, the Balancer costs {6}{B}{G} less {1} for each creature
+        # (the deck's shipped tables): seven mana with the Shaman out, so she
+        # is cast on turn 7 off a land a turn, not on turn 8. Damage: 2 a turn
+        # to 10 by turn 7; turn 8 adds 2 and Witherbloom's 8 + 1 (Flying): 21.
+        found = self.curves(["Probe Body", "Probe Piece Five"],
+                            [["Forest", "Swamp", "Forest", "Fauna Shaman"] + ["Probe Nine"] * 3],
+                            ["Probe Body", "Probe Piece Five"] + ["Swamp"] * 14,
+                            "commanderCast", "cumulativeDamageProxy", deck_id="witherbloom-the-balancer",
+                            commander="Witherbloom, the Balancer", colors=("B", "G"), turns=8)
+        self.assertEqual(found, [[0, 0, 0, 0, 0, 0, 100, 100], [0, 0, 2, 4, 6, 8, 10, 21]])
+
+    def test_the_case_of_the_uneaten_feast_is_cast_and_sees_our_creatures_enter(self):
+        # perpetual-bloom's shipped tables, with its commander, Kwia
+        # Vigorbloom ({3}{G}{W}{W}, never payable: three lands). {W}:
+        # "Whenever a creature you control enters, you gain 1 life."; its
+        # recursion is the solved ability's, a later turn's, so it supplies no
+        # piece. Kept seven: three Command Towers, the Case, Ajani's Pridemate
+        # ({1}{W}, combat 2; "Whenever you gain life, put a +1/+1 counter on
+        # this creature.") and two Nines; Llanowar Elves ({G}, combat 1) drawn
+        # on turn 3, Nines otherwise. Turn 1: the Case. Turn 2: the Pridemate
+        # enters, a gain, a counter (3). Turn 3: the Elves enter, a counter
+        # (4), before combat. Damage: 4 on turn 3, then 4 + 1 a turn. With the
+        # Case held: 2 on turn 3, then 2 + 1.
+        self.assertEqual(
+            self.curves(["Probe Body", "Probe Piece Five"],
+                        [["Command Tower"] * 3 + ["Case of the Uneaten Feast", "Ajani's Pridemate"]
+                         + ["Probe Nine"] * 2],
+                        ["Probe Body", "Probe Piece Five"] + self.NINES + ["Llanowar Elves"] + ["Probe Nine"] * 2,
+                        "cumulativeDamageProxy", deck_id="perpetual-bloom", commander="Kwia Vigorbloom",
+                        colors=("G", "W")),
+            [0, 0, 4, 9, 14, 19])
+
+    def test_a_permanent_tutor_is_held_by_a_table_lines_slot_alone(self):
+        # Goblin Matron ({2}{R}: a Goblin, to the hand) under
+        # zada-hedron-grinder's shipped KEY_COMBOS: she can fetch Conspicuous
+        # Snoop for "Snoop Kiki Tokens", and no piece of the deck file's line
+        # is a Goblin. Held, nothing is ever cast off three Mountains. Without
+        # Impact Tremors the table line is not in the deck: no route, so she
+        # is cast on turn 3 and attacks for 3 from turn 4.
+        found = {}
+        for payoff in ("Impact Tremors", "Probe Nine"):
+            found[payoff] = self.curves(
+                ["Probe Body", "Probe Piece Five"],
+                [["Mountain"] * 3 + ["Goblin Matron"] + ["Probe Nine"] * 3],
+                ["Probe Body", "Probe Piece Five", "Conspicuous Snoop", "Goblin Recruiter", payoff] + self.NINES,
+                "cumulativeDamageProxy", deck_id="zada-hedron-grinder", colors=("R",))
+        self.assertEqual(found, {"Impact Tremors": [0] * 6, "Probe Nine": [0, 0, 0, 3, 6, 9]})
+
+    def test_a_permanent_tutor_is_held_by_an_alternative_alone(self):
+        # The line's second piece is a choice of two. Trinket Mage ({2}{U}: an
+        # artifact of mana value 1 or less) can find Sol Ring, never Probe
+        # Piece Five or Probe Relic Four: held. With Probe Relic Three in Sol
+        # Ring's place she has no route: cast on turn 3, she attacks for 3
+        # from turn 4.
+        found = {}
+        for choice in ("Sol Ring", "Probe Relic Three"):
+            found[choice] = self.curves(
+                ["Probe Piece Five", ["Probe Relic Four", choice]],
+                [["Island"] * 3 + ["Trinket Mage"] + ["Probe Nine"] * 3],
+                ["Probe Piece Five", "Probe Relic Four", choice] + self.NINES,
+                "cumulativeDamageProxy", colors=("U",))
+        self.assertEqual(found, {"Sol Ring": [0] * 6, "Probe Relic Three": [0, 0, 0, 3, 6, 9]})
+
+    def test_an_aura_with_no_legal_target_and_a_card_gone_by_the_next_turn_stay_held(self):
+        # No route: no piece is a creature for Animate Dead ("Enchant creature
+        # card in a graveyard"), and Underworld Breach ("At the beginning of
+        # the end step, sacrifice this enchantment.") is tagged as supplying
+        # none. Neither is cast ahead of its use. Seen through Beseech the
+        # Mirror ({1}{B}{B}{B}; bargained, it casts Probe Relic Four free),
+        # payable off turn 4's four lands: it can bargain an enchantment on
+        # the battlefield, never the line's own Probe Relic One. With none
+        # there the Relic costs {4} more, eight mana, never reached. Kaya's
+        # Ghostform ("Enchant creature or planeswalker you control", returns
+        # on a death) needs no card in a graveyard: it is cast on turn 1 or 2
+        # (the goldfish does not check that an Aura has something to enchant),
+        # bargained, and the line is ready on turn 4.
+        ready = {}
+        for probe in ("Animate Dead", "Underworld Breach", "Kaya's Ghostform"):
+            ready[probe] = self.curves(
+                ["Probe Relic One", "Probe Relic Four"],
+                [["Swamp"] * 3 + ["Mountain", "Beseech the Mirror", "Probe Relic One", probe]],
+                ["Probe Relic Four"] + self.NINES, "comboLethal", colors=("B", "R"))
+        self.assertEqual(ready, {"Animate Dead": [0] * 6, "Underworld Breach": [0] * 6,
+                                 "Kaya's Ghostform": [0, 0, 0, 100, 100, 100]})
+
+    def test_one_reading_of_the_routes_decides_the_hold_and_the_paid_mulligans_keep(self):
+        # Two one-land sevens, then four Islands, Trinket Mage ({2}{U}: an
+        # artifact of mana value 1 or less, to the hand), Myr Retriever ({2},
+        # returns on its death: no route) and Probe Relic Three, a line piece;
+        # one card goes to the bottom. (a) Partner Sol Ring ({1}, in the
+        # library): the Mage has a route, so she is kept and held, and the
+        # Retriever, cheaper, goes. Turn 3 the Relic; turn 4 the Mage and Sol
+        # Ring ({2}{U} + {1}): ready. No creature is ever cast. (b) Partner
+        # Probe Relic Four (mana value 4): no route, so the Mage is not kept
+        # and, the dearer of the two, goes; the Retriever is cast on turn 2
+        # and attacks for 2 from turn 3; the line is never ready.
+        bad = ["Island"] + ["Probe Nine"] * 6
+        seven = ["Island"] * 4 + ["Trinket Mage", "Myr Retriever", "Probe Relic Three"]
+        found = {partner: self.curves(["Probe Relic Three", partner], [bad, bad, seven], [partner] + self.NINES,
+                                      "comboLethal", "cumulativeDamageProxy", colors=("U",))
+                 for partner in ("Sol Ring", "Probe Relic Four")}
+        self.assertEqual(found, {"Sol Ring": [[0, 0, 0, 100, 100, 100], [0] * 6],
+                                 "Probe Relic Four": [[0] * 6, [0, 0, 2, 4, 6, 8]]})
+
+    def test_an_imprint_never_exiles_a_released_recursion_card(self):
+        # The imprint's protection stays by role. Chrome Mox could exile only
+        # Bloodghast ({B}{B}, returns only itself: cast like any other card):
+        # it does not, so the Mox is never cast (mana 1, 2, 3, the three
+        # Swamps) and Bloodghast, cast on turn 2, attacks for 2 from turn 3.
+        self.assertEqual(
+            self.curves(["Probe Body", "Probe Piece Five"],
+                        [["Swamp"] * 3 + ["Chrome Mox", "Bloodghast"] + ["Probe Nine"] * 2],
+                        ["Probe Body", "Probe Piece Five"] + ["Probe Nine"] * 14,
+                        "availableMana", "cumulativeDamageProxy"),
+            [[1, 2, 3, 3, 3, 3], [0, 0, 2, 4, 6, 8]])
+
+    def test_a_held_spell_with_a_land_back_is_still_played_as_its_land(self):
+        # Bala Ged Recovery ({2}{G} sorcery, returns any card; its back is a
+        # land that enters tapped, "{T}: Add {G}."): held by both its route
+        # and its front face, but the land drop reads the line pieces kept in
+        # the hand, not the hold. Two Forests and it are the only lands, one
+        # played a turn, so from turn 4 three lands make 3 mana, whichever
+        # was played first. Never played, it would be the Forests' 2.
+        mana = self.curves(["Probe Body", "Probe Piece Five"],
+                           [["Forest"] * 2 + ["Bala Ged Recovery // Bala Ged Sanctuary"] + ["Probe Nine"] * 4],
+                           ["Probe Body", "Probe Piece Five"] + self.NINES, "availableMana", colors=("G",))
+        self.assertEqual(mana[3:], [3, 3, 3])
+
+    def test_the_methodology_states_the_rule_and_names_the_decks_released_cards(self):
+        # The live decks' published method text. The rule, clause by clause,
+        # in every deck: zada-hedron-grinder's Goblin Recruiter is a tutor
+        # with no route, a permanent and not wasted ahead, held as a piece a
+        # line casts during the combo (castFromHand), so the text may not say
+        # that every tutor outside the tutor clauses is cast. The released
+        # cards (HELD_AND_RELEASED) by name in a deck that has some; how a
+        # creature attacks where a creature is released (the-white-forge's
+        # Junk Diver, mana value 3 and Flying, attacks for 4), and nothing of
+        # it where none is (eternal-agony's Resurrection Orb); Ugin's readings
+        # in the deck that casts him. broodfire-hatchery has a combo check and
+        # releases none; gathering-shadow has no check.
+        rule = ("the combo-line and assembly pieces whose front face is not a permanent, that have {X} in their cost "
+                "(owner-approved 2026-11-23) or that a line casts during the combo (its castFromHand pieces, "
+                "owner-approved 2026-11-25; Goblin Recruiter, a tutor, in zada-hedron-grinder) are reserved from "
+                "filler casting from the hand, and so is a tutor or recursion card (owner-approved 2026-12-22) whose "
+                "tags can supply a piece of one of the deck's lines from the hand, whose front face is not a "
+                "permanent, or that would be wasted cast ahead of its use")
+        rest = ("; a tutor or recursion card that none of these rules reserves is a permanent that can supply no "
+                "piece, and is cast like any other card. ")
+        combat = ("a creature among them attacks, as any creature does, for its mana value (at least 1, at most 8), "
+                  "plus 1 for Flying, Trample, Menace, Double strike or First strike in its text (reads high where "
+                  "that is above its printed power)")
+        ugin = ("Ugin, Eye of the Storms makes his {C}{C}{C} and draws his card on the turn he is cast, though only "
+                "one of his loyalty abilities can be activated each turn (reads high), and as a mana source he is "
+                "cast before the commander on a turn whose mana pays for only one of the two, which delays the "
+                "commander and leaves him without the cascades it would give him (reads low)")
+        found = {}
+        for deck_id in ("titan-convergence", "the-white-forge", "eternal-agony", "zada-hedron-grinder",
+                        "broodfire-hatchery", "gathering-shadow"):
+            text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
+            named = re.search(r"is cast like any other card\. In this deck: (.*?)\. Their own searches and returns are "
+                              r"not performed \(reads low\)", text)
+            found[deck_id] = (rule in text, rest in text, named and named.group(1).split("; "), combat in text,
+                              "a creature among them attacks" in text, ugin in text,
+                              "Ugin, Eye of the Storms makes his" in text)
+        released = {deck_id: kinds["released"] for deck_id, kinds in HELD_AND_RELEASED.items()}
+        self.assertEqual(found, {
+            "titan-convergence": (True, True, released["titan-convergence"], True, True, True, True),
+            "the-white-forge": (True, True, released["the-white-forge"], True, True, False, False),
+            "eternal-agony": (True, True, released["eternal-agony"], False, False, False, False),
+            "zada-hedron-grinder": (True, True, released["zada-hedron-grinder"], True, True, False, False),
+            "broodfire-hatchery": (True, True, None, False, False, False, False),
+            "gathering-shadow": (True, True, None, False, False, False, False)})
+
+    def test_the_held_and_released_cards_of_every_deck_with_a_combo_check(self):
+        # The live decks, by goldfish_never_casts, the rule the cast loop
+        # reads: a played game shows one card's cast, not that a card is
+        # never cast. A deck with no combo check holds none for one.
+        found, unchecked = {}, []
+        for deck_id in sorted(path.name for path in (SubstituteFleetTests.ROOT / "data" / "commanders").iterdir()):
+            deck, context = SubstituteFleetTests().deck_context(deck_id)
+            if not (context["comboLines"] or context["assemblyLines"]):
+                unchecked.append(deck_id)
+                self.assertEqual(context["reservedPieces"], frozenset(), deck_id)
+                continue
+            profiles = context["profiles"]
+            kinds = {"released": [], "permanents": [], "spells": [], "landFace": []}
+            for entry in deck["decklist"]:
+                name = entry["name"]
+                front = FLEET_METADATA[name]["type_line"].split(" // ")[0]
+                if "Land" in front or not {"tutor", "recursion"} & {entry["primary_role"],
+                                                                    entry.get("secondary_role")}:
+                    continue
+                kind = ("landFace" if profiles[name]["isLand"]
+                        else "released" if not exporter.goldfish_never_casts(name, profiles[name], context)
+                        else "spells" if front in ("Instant", "Sorcery") else "permanents")
+                kinds[kind].append(name)
+            found[deck_id] = {kind: sorted(names) for kind, names in kinds.items()}
+        self.assertEqual(found, HELD_AND_RELEASED)
+        self.assertEqual(sum(len(kinds["released"]) for kinds in found.values()), 24)
+        self.assertEqual(unchecked, ["creeping-corruption", "exponential-growth", "gathering-shadow", "hidden-legion",
+                                     "scorched-orbit", "tidal-legion", "verdant-tide"])
+
+
 class EngineTableCastGuardTests(unittest.TestCase):
     """The engine tables against the decks as they stand (live
     data/commanders/{id}/deck.json and data/card-metadata.json, read through
@@ -16817,7 +17237,9 @@ class EngineTableCastGuardTests(unittest.TestCase):
     mass returns and sacrifices it counts by an activation; a land, played,
     and the commander, cast from the command zone, are left out), and every
     KEY_COMBOS or combo-line member that is a
-    permanent with no {X}, neither a tutor nor a recursion card, and not a
+    permanent with no {X}, not a tutor or recursion card held for the combo
+    checks (HELD_AND_RELEASED: a released one, Reassembling Skeleton or Nim
+    Deathmantle, is checked), and not a
     line's castFromHand piece (kept in the hand all game: owner decision 27,
     decision 2), is one the goldfish casts from the hand. A table entry the
     goldfish never casts is credited nowhere. Not read here: lands (played),
@@ -16887,14 +17309,15 @@ class EngineTableCastGuardTests(unittest.TestCase):
             context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
                                                       metadata[deck["commander"]]["colors"] or ["C"], deck_id)
             profiles = context["profiles"]
-            substitutes = exporter.role_names(deck, "tutor") | exporter.role_names(deck, "recursion")
+            held = HELD_AND_RELEASED.get(deck_id, {})
+            held_roles = set(held.get("permanents", ())) | set(held.get("spells", ()))
             # The cast pieces as the deck file declares them, not as the
             # exporter parsed them.
             cast_pieces = {piece for wincon in deck.get("winConditions") or [] if wincon.get("kind") == "combo"
                            for piece in wincon.get("castFromHand", [])}
             members = {name for name in context["lineMembers"]
                        if name in profiles and profiles[name]["isPermanent"] and not profiles[name]["manaCost"]["X"]
-                       and name not in substitutes and name not in cast_pieces}
+                       and name not in held_roles and name not in cast_pieces}
             checked = (battlefield.get(deck_id, set()) | members) & set(decklist)
             never = sorted(name for name in checked if not profiles[name]["isLand"]
                            and exporter.goldfish_never_casts(name, profiles[name], context))
@@ -19161,7 +19584,8 @@ class SpellCostReducerLiveConfigTests(unittest.TestCase):
                                                                "Urza's Incubator")},
                              **{name: STEP2[name] for name in ("Metalwork Colossus", "Darksteel Monolith")}},
                 "notModeled": ((held, ("Not of This World",)),
-                               (combo, ("Conduit of Ruin",)),
+                               ("its first-creature-each-turn reduction is not read in a deck whose commander "
+                                "cascades", ("Conduit of Ruin",)),
                                ("its reduction counts the card types in the graveyard, which the goldfish does not "
                                 "track", ("Emrakul, the Promised End",)))},
             "zada-hedron-grinder": {
