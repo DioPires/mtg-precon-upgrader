@@ -712,7 +712,7 @@ class PrintedPowerProfileTests(unittest.TestCase):
                 "mana_cost": "{3}", "cmc": 3, "colors": ["G"]}
         base.update(meta)
         return exporter.build_goldfish_profile(
-            name="Bear", meta=base, category_names=set(), primary_role=None,
+            name="Bear", meta=base, primary_role=None,
             commander_colors=["G"], commander_name="Other")
 
     def test_printed_power_is_parsed_and_defaults_to_zero(self):
@@ -1112,6 +1112,19 @@ CARDS = {
             "counters on this creature.\n"
             "This creature has trample as long as it has ten or more +1/+1 "
             "counters on it."),
+        "colors": ["G"],
+        "power": "0",
+    },
+    # data/card-metadata.json, 2026-12-22.
+    "Lifeblood Hydra": {
+        "type_line": "Creature — Hydra",
+        "mana_cost": "{X}{G}{G}{G}",
+        "cmc": 3.0,
+        "oracle_text": (
+            "Trample\n"
+            "This creature enters with X +1/+1 counters on it.\n"
+            "When this creature dies, you gain life and draw cards equal to "
+            "its power."),
         "colors": ["G"],
         "power": "0",
     },
@@ -2027,7 +2040,7 @@ class CastTimeDrawTests(unittest.TestCase):
         meta = {"name": name, "type_line": type_line, "mana_cost": mana_cost,
                 "cmc": cmc, "oracle_text": oracle_text}
         profile = exporter.build_goldfish_profile(
-            name=name, meta=meta, category_names=set(), primary_role=None,
+            name=name, meta=meta, primary_role=None,
             commander_colors=["U", "B", "R"], commander_name="Other")
         library = [f"Library {i}" for i in range(10)]
         hand = []
@@ -3027,15 +3040,12 @@ class XSpellGoldfishTests(unittest.TestCase):
     """
 
     def _run(self, hand, library, commander="The Ur-Dragon", colors=("G", "U"),
-             deck_id="synthetic-x", threats=()):
+             deck_id="synthetic-x"):
         """One pinned game: (by_turn, library size at each land choice and
-        after turn 10). `threats` go in a guide category, which makes them
-        threats as a deck's categories do."""
+        after turn 10)."""
         decklist = hand + library
-        deck_data = {"decklist": [], "guideContent": {"deckCategories": [
-            {"name": "Big Creatures", "cards": list(threats)}]}}
         context = exporter.build_goldfish_context(
-            decklist, deck_data, CARDS, commander, list(colors), deck_id)
+            decklist, {"decklist": []}, CARDS, commander, list(colors), deck_id)
         sizes = []
         choose_land = exporter.choose_land_to_play
 
@@ -3062,17 +3072,15 @@ class XSpellGoldfishTests(unittest.TestCase):
 
     def test_an_x_spell_below_x_one_stays_in_hand(self):
         # Forests only. Turn 2's {G}{G} pays the pips but leaves X = 0, so the
-        # Hydra stays in hand; turn 3 casts it with X = 1: combat and impact
-        # (a threat's impact is max(2, min(8, mana value)), nothing else on
-        # this card adds to it) read mana value 2 + 1 = 3.
+        # Hydra stays in hand; turn 3 casts it with X = 1: its combat reads
+        # mana value 2 + 1 = 3.
         by_turn, _ = self._run(["Primordial Hydra"] + ["Forest"] * 6,
-                               ["Forest"] * 92, threats=["Primordial Hydra"])
+                               ["Forest"] * 92)
         self.assertEqual(self._damage(by_turn), [0, 0, 0, 3, 6, 9, 12, 15, 18, 21])
-        self.assertEqual(by_turn[3]["pressure"], 3)
 
     def test_x_is_the_mana_left_where_the_spell_sits_in_the_cast_order(self):
         # Turn 3 draws Stonecoil Serpent with three Forests out. Neither is a
-        # threat here (mana value below 3, no category); both sort as
+        # threat here (mana value below 3); both sort as
         # permanents of impact 0 and the Hydra (mana value 2) goes first: it
         # takes all three Forests (X = 1, combat 3) and leaves the Serpent
         # X = 0, so it waits for turn 4 and four Forests (X = 4, combat 4).
@@ -5630,7 +5638,7 @@ class ManaModelRuleTests(unittest.TestCase):
                 self.assertIn("unread", [verdict for _, verdict in got["verdicts"]])
                 meta = {"type_line": "Artifact", "oracle_text": text, "mana_cost": "{0}", "cmc": 0}
                 with self.assertRaises(ValueError):
-                    exporter.build_goldfish_profile("Probe Card", meta, set(), None, ["G"], "Other")
+                    exporter.build_goldfish_profile("Probe Card", meta, None, ["G"], "Other")
 
     def test_each_rule_reads_the_card_text(self):
         keys = {"mana": "manaAtoms", "once": "manaOnce", "onCast": "manaOnCast", "board": "manaBoard"}
@@ -5814,7 +5822,7 @@ class ManaModelRuleTests(unittest.TestCase):
                 meta = {"type_line": types[name], "oracle_text": texts[name], "mana_cost": "{3}",
                         "cmc": 3, "colors": [], "power": "2"}
                 profile = exporter.build_goldfish_profile(
-                    name=name, meta=meta, category_names=set(), primary_role=None, commander_colors=["G"],
+                    name=name, meta=meta, primary_role=None, commander_colors=["G"],
                     commander_name="Other")
                 self.assertEqual(exporter.is_mana_source(profile), expected)
 
@@ -8585,12 +8593,12 @@ class ManaRoundFourParserTests(unittest.TestCase):
             with self.subTest(card=name):
                 with self.assertRaisesRegex(ValueError, re.escape(reason)):
                     exporter.build_goldfish_profile(name, ManaRoundThreeParserTests.card(type_line, text, cost),
-                                                    set(), None, ["R", "G", "W"], "Other")
+                                                    None, ["R", "G", "W"], "Other")
 
     def test_two_named_basic_types_are_read_as_two_lands(self):
         # Yasharn: "a basic Forest card and a basic Plains card", to the hand.
         meta = dict(R4_PROBES["Yasharn, Implacable Earth"])
-        profile = exporter.build_goldfish_profile("Yasharn, Implacable Earth", meta, set(), None, ["G", "W"], "Other")
+        profile = exporter.build_goldfish_profile("Yasharn, Implacable Earth", meta, None, ["G", "W"], "Other")
         ramp = profile["landRamp"]
         self.assertEqual((ramp["count"], ramp["toHand"], ramp["perType"], ramp["basicOnly"]),
                          (0, 2, ["Forest", "Plains"], True))
@@ -9074,7 +9082,7 @@ class ManaRoundFiveParserTests(unittest.TestCase):
 
     def test_a_split_between_the_battlefield_and_the_hand_is_read(self):
         profile = exporter.build_goldfish_profile("Viewpoint Synchronization",
-                                                  R5_PROBES["Viewpoint Synchronization"], set(), None, ["G"], "Other")
+                                                  R5_PROBES["Viewpoint Synchronization"], None, ["G"], "Other")
         ramp = profile["landRamp"]
         self.assertEqual((ramp["count"], ramp["toHand"], ramp["entersTapped"]), (2, 1, True))
 
@@ -9088,7 +9096,7 @@ class ManaRoundFiveParserTests(unittest.TestCase):
                            ("Embermouth Sentinel", R5_PROBES["Embermouth Sentinel"]), ("Probe Split Search", split)):
             with self.subTest(card=name):
                 with self.assertRaisesRegex(ValueError, re.escape("its land search")):
-                    exporter.build_goldfish_profile(name, meta, set(), None, ["G"], "Other")
+                    exporter.build_goldfish_profile(name, meta, None, ["G"], "Other")
 
 
 class ManaRoundTwoParserTests(unittest.TestCase):
@@ -9153,13 +9161,13 @@ class ManaRoundTwoParserTests(unittest.TestCase):
         for name, type_line, text in self.REFUSED:
             with self.subTest(card=name):
                 with self.assertRaisesRegex(ValueError, re.escape(self.REASONS[name])):
-                    exporter.build_goldfish_profile(name, self.meta(type_line, text), set(), None, ["R", "G", "W"],
+                    exporter.build_goldfish_profile(name, self.meta(type_line, text), None, ["R", "G", "W"],
                                                     "Other")
 
     def test_an_opponent_condition_inside_an_ability_is_a_floor(self):
         profile = exporter.build_goldfish_profile(
             "Probe Opponent Rock", self.meta("Artifact", "{T}: If an opponent controls more lands than you, "
-                                             "add {C}{C}."), set(), None, ["G"], "Other")
+                                             "add {C}{C}."), None, ["G"], "Other")
         self.assertEqual((profile["manaAtoms"], [v for _, v in profile["manaVerdicts"]]),
                          ([], ["condition floor"]))
 
@@ -9187,7 +9195,7 @@ class ManaRoundTwoParserTests(unittest.TestCase):
         # Harbinger of the Seas: its type-setting is a named floor, not
         # refused and not applied.
         profile = exporter.build_goldfish_profile("Harbinger of the Seas", self.meta(
-            "Creature — Merfolk Wizard", "Nonbasic lands are Islands."), set(), None, ["U"], "Other")
+            "Creature — Merfolk Wizard", "Nonbasic lands are Islands."), None, ["U"], "Other")
         self.assertEqual([v for _, v in profile["manaVerdicts"]], ["land types set, not applied"])
         # A count creature's {T} is recorded: it does not attack when tapped.
         self.assertTrue(exporter.card_mana_model("Elvish Archdruid", CARDS["Elvish Archdruid"],
@@ -9238,7 +9246,7 @@ class ManaRoundThreeParserTests(unittest.TestCase):
         for name, type_line, text, cost in self.REFUSED:
             with self.subTest(card=name):
                 with self.assertRaisesRegex(ValueError, re.escape(self.REASONS[name])):
-                    exporter.build_goldfish_profile(name, self.card(type_line, text, cost), set(), None,
+                    exporter.build_goldfish_profile(name, self.card(type_line, text, cost), None,
                                                     ["R", "G", "W"], "Other")
 
     def test_a_card_that_gives_up_a_land_is_named_in_the_refusal(self):
@@ -9248,7 +9256,7 @@ class ManaRoundThreeParserTests(unittest.TestCase):
             exporter.build_goldfish_profile("Roiling Regrowth", self.card(
                 "Instant", "Sacrifice a land. Search your library for up to two basic land cards, put them onto "
                 "the battlefield tapped, then shuffle.", "{2}{G}"),
-                set(), None, ["G"], "Other")
+                None, ["G"], "Other")
 
     def test_readings_that_replaced_a_refusal(self):
         # Harbinger of the Seas in a mono-blue deck: a named floor; Blood Moon
@@ -9256,32 +9264,32 @@ class ManaRoundThreeParserTests(unittest.TestCase):
         for name, colours in (("Harbinger of the Seas", ["U"]), ("Blood Moon", ["R"])):
             text = "Nonbasic lands are Islands." if name.startswith("Harbinger") else "Nonbasic lands are Mountains."
             profile = exporter.build_goldfish_profile(name, self.card("Creature — Merfolk Wizard", text, "{U}"),
-                                                      set(), None, colours, "Other")
+                                                      None, colours, "Other")
             self.assertEqual([v for _, v in profile["manaVerdicts"]], ["land types set, not applied"])
         # An Aura that makes another permanent a colourless land: a floor.
         profile = exporter.build_goldfish_profile("Imprisoned in the Moon", self.card(
             "Enchantment — Aura", "Enchant creature, land, or planeswalker\nEnchanted permanent is a colorless "
             "land with \"{T}: Add {C}\" and loses all other card types and abilities.", "{2}{U}"),
-            set(), None, ["U"], "Other")
+            None, ["U"], "Other")
         self.assertEqual(([v for _, v in profile["manaVerdicts"]], profile["manaAtoms"]), (["grant floor"], []))
         # "Add five mana in any combination of colors" for {5}: nets nothing.
         profile = exporter.build_goldfish_profile("Cascading Cataracts", self.card(
             "Land", "Indestructible\n{T}: Add {C}.\n{5}, {T}: Add five mana in any combination of colors.", ""),
-            set(), None, ["U", "G"], "Other")
+            None, ["U", "G"], "Other")
         self.assertEqual(mana_letters(profile["manaAtoms"]), ["C"])
         # An entering trigger worded with the card's short name.
         profile = exporter.build_goldfish_profile("Sutina, Speaker of the Tajuru", self.card(
             "Legendary Creature — Elf Scout", "When Sutina enters, search your library for a basic land card, "
             "put it onto the battlefield tapped, then shuffle.\nWhenever Sutina attacks, you may return a land "
             "you control to its owner's hand. When you do, put a +1/+1 counter on target creature.", "{2}{G}"),
-            set(), None, ["G"], "Other")
+            None, ["G"], "Other")
         self.assertEqual((profile["landRamp"]["count"], profile["landRamp"]["entersTapped"]), (1, True))
         # A land sacrificed for a search (Elvish Reclaimer) nets nothing: no
         # land fetch, not refused.
         profile = exporter.build_goldfish_profile("Elvish Reclaimer", self.card(
             "Creature — Elf Warrior", "This creature gets +2/+2 as long as there are three or more land cards in "
             "your graveyard.\n{2}, {T}, Sacrifice a land: Search your library for a land card, put it onto the "
-            "battlefield tapped, then shuffle.", "{G}"), set(), None, ["G"], "Other")
+            "battlefield tapped, then shuffle.", "{G}"), None, ["G"], "Other")
         self.assertIsNone(profile["landFetch"])
 
 
@@ -9823,7 +9831,7 @@ class LandEntryReadingsParserTests(unittest.TestCase):
         for name, type_line, text, cost, reason in self.REFUSED:
             with self.subTest(card=name):
                 with self.assertRaisesRegex(ValueError, re.escape(reason)):
-                    exporter.build_goldfish_profile(name, self.card(type_line, text, cost), set(), None,
+                    exporter.build_goldfish_profile(name, self.card(type_line, text, cost), None,
                                                     ["B", "R", "G"], "Other")
 
     @staticmethod
@@ -12988,7 +12996,7 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
                 meta = metadata[name]
                 try:
                     profile = exporter_module.build_goldfish_profile(
-                        name, meta, set(), None, sorted(cmd), deck["commander"])
+                        name, meta, None, sorted(cmd), deck["commander"])
                 except ValueError as error:
                     problems.append(f"{name} ({deck_id}): {error}")
                     continue
@@ -13978,7 +13986,7 @@ class ComboLineMinXTests(unittest.TestCase):
         metas[agadeem] = {"type_line": "Sorcery // Land", "mana_cost": "{X}{B}{B}{B} // ", "oracle_text": "",
                           "colors": ["B"], "cmc": 3, "layout": "modal_dfc",
                           "back_face": {"type_line": "Land", "oracle_text": "{T}: Add {B}."}}
-        profiles = {name: exporter.build_goldfish_profile(name, meta, set(), None, ["W", "B"], self.COMMANDER)
+        profiles = {name: exporter.build_goldfish_profile(name, meta, None, ["W", "B"], self.COMMANDER)
                     for name, meta in metas.items()}
         for label, changes, accepted in self.AGREEMENT_CASES:
             with self.subTest(label):
@@ -14641,7 +14649,7 @@ class ComboLineCheckTests(unittest.TestCase):
             issues = validator.validate_deck_json([deck_file], index, FIXTURE_INDEX_ENTRIES)
         # The exporter's profiles: the decklist and the commander
         # (build_goldfish_context through gate_tags_lib.combo_line_cards).
-        profiles = {name: exporter.build_goldfish_profile(name, metadata[name], set(), "utility",
+        profiles = {name: exporter.build_goldfish_profile(name, metadata[name], "utility",
                                                           ["W", "U", "B", "R", "G"], self.COMMANDER)
                     for name in exporter.gate_tags_lib.combo_line_cards(self.COMMANDER, cards)}
         try:
@@ -16171,8 +16179,7 @@ class GoldfishHoldTests(unittest.TestCase):
     2026-11-23): a card whose primary role in the deck is removal-spot,
     removal-board, counterspell or protection and that is an instant or
     sorcery (no permanent type on its type line) is never cast from the hand
-    (goldfish_holds_back); its secondary role, categories and text are not
-    read. Each case is one pinned game (ComboCheckSubstituteTests.pinned_deal:
+    (goldfish_holds_back); its secondary role and text are not read. Each case is one pinned game (ComboCheckSubstituteTests.pinned_deal:
     only random.shuffle is patched), read through the cards the cast loop
     resolves. The kept seven is three basic lands of the probe's colour, the
     probe and three Probe Nines ({9} creatures, never castable here); every
@@ -16268,18 +16275,18 @@ class GoldfishHoldTests(unittest.TestCase):
                 self.assertEqual(self.game("Probe Aura", "Forest", {"primary_role": role},
                                            companion="Probe Creature")[0], [2])
 
-    def test_a_card_in_a_counter_named_category_is_cast_and_still_counts_for_health(self):
+    def test_a_card_in_a_counter_named_category_is_cast_and_does_not_count_for_health(self):
         # The category name holds "counter" (exponential-growth's "Counter
-        # Doublers & Multipliers"): the goldfish no longer reads it, so the
-        # payoff instant is cast on turn 1; the health score's interaction
-        # count (classify_functional_cards) still counts it.
+        # Doublers & Multipliers"): no score reads it, so the payoff instant
+        # is cast on turn 1 and the health score's interaction count
+        # (classify_functional_cards) leaves it out.
         categories = {"guideContent": {"deckCategories": [
             {"name": "Counter Doublers & Multipliers", "cards": ["Probe Instant"]}]}}
         turns, _, _, deck_data, decklist = self.game("Probe Instant", "Forest", {"primary_role": "payoff"},
                                                      categories)
         metadata = dict(CARDS, **self.PROBES)
         self.assertEqual((turns, exporter.classify_functional_cards(decklist, deck_data, metadata)["interaction"]),
-                         ([1], ["Probe Instant"]))
+                         ([1], []))
 
     def test_a_removal_instant_is_held_in_a_deck_with_no_categories(self):
         # Swords to Plowshares ({W}, "Exile target creature."), in a deck with
@@ -17163,15 +17170,15 @@ class ManaShareFigureTests(unittest.TestCase):
         self.assertEqual(self.density_t4(["Probe Two Drop", "Probe Five Drop"], {3: 2, 5: 25}), 20.3)
 
     def test_enrich_result_hands_the_mana_counts_to_threat_density(self):
-        # A 99-card deck: the 2-drop and the 5-drop, threats by their guide
-        # category, and 97 Islands; the real goldfish runs (16 games, in this
+        # A 99-card deck: the 2-drop and the 5-drop, threats by their role,
+        # and 97 Islands; the real goldfish runs (16 games, in this
         # process). Nine games at 3 mana and one at 5 on every turn: 12.1 on
         # turn 4, as in test_threat_density_counts_games_not_mana_totals.
         threats = ["Probe Two Drop", "Probe Five Drop"]
         decklist = threats + ["Island"] * 97
         deck_data = {
-            "guideContent": {"deckCategories": [{"name": "Beaters", "cards": threats}]},
-            "decklist": [{"name": name, **FIXTURE_ROLE} for name in threats] + [{"name": "Island", "quantity": 97}],
+            "decklist": ([{"name": name, "primary_role": "threat"} for name in threats]
+                         + [{"name": "Island", "quantity": 97}]),
         }
         result = {
             "deckComposition": {"avgCmc": 3.5},
@@ -17263,6 +17270,191 @@ class ManaShareFigureTests(unittest.TestCase):
              self.label(Counter({3: 1000}), Counter({5: 520, 4: 480}), avg=3.0)),
             (("adequate", {"turn": 4, "manaTarget": 3, "share": 52.0}),
              ("strong", {"turn": 5, "manaTarget": 5, "share": 52.0})))
+
+
+class HealthFlagsFromRolesTests(unittest.TestCase):
+    """The health score's threat and interaction counts read each decklist
+    entry's roles, and the goldfish's threat flag the card's text; neither
+    reads a category (owner decisions 2026-12-22). Read off enrich_result, the
+    export's last step: threatDensity and interactionAvailability publish a
+    count and the first eight names, so no fixture expects more than eight.
+    The real goldfish runs (16 games, in this process) with ten mana on every
+    turn of the mana simulation. The commander, The Ur-Dragon, is never cast:
+    the decks' only lands are Forests, or Islands. Unless a case says
+    otherwise each card is made up, costs {2} and has no text, so the text
+    rule alone would flag none of them."""
+
+    ROLE_ORDER = ("land", "ramp", "mana-fixing", "card-draw", "tutor", "removal-spot", "removal-board",
+                  "counterspell", "protection", "recursion", "payoff", "wincon", "engine", "threat", "utility")
+
+    @staticmethod
+    def card(type_line, mana_cost="{2}", cmc=2.0, text="", **extra):
+        return {"type_line": type_line, "mana_cost": mana_cost, "cmc": cmc, "oracle_text": text, "colors": [],
+                **extra}
+
+    def export(self, entries, cards, deck_extra=None, unlisted=(), basic="Island"):
+        """The enriched result of a deck of ``entries`` (its decklist) and as
+        many ``basic`` as fill the 99; ``unlisted``: cards handed over in the
+        decklist's names with no entry of their own."""
+        names = [entry["name"] for entry in entries for _ in range(entry.get("quantity", 1))] + list(unlisted)
+        basics = 99 - len(names)
+        deck_data = {"decklist": entries + [{"name": basic, "primary_role": "land", "quantity": basics}],
+                     **(deck_extra or {})}
+        result = {
+            "deckComposition": {"avgCmc": 2.0},
+            "manaByTurn": {"4": {"median": 10.0, "p25": 10.0, "p75": 10.0, "mean": 10.0}},
+            "mulliganStats": {"paidMulligan": 0.0, "freeMulligan": 0.0},
+            "commanderTiming": {"cmc": 9, "byTurn": {"9": 0.0}},
+        }
+        with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
+            return exporter.enrich_result(
+                result=result, deck_id="synthetic-health", deck_data=deck_data, decklist=names + [basic] * basics,
+                metadata=dict(CARDS, **cards), commander_name="The Ur-Dragon", colors=["U"],
+                mana_counts={turn: Counter({10: 1}) for turn in range(1, exporter.NUM_TURNS + 1)})
+
+    def flags(self, *args, **kwargs):
+        """((threat count, names), (interaction count, names)) as published."""
+        metrics = self.export(*args, **kwargs)["reliabilityMetrics"]
+        return tuple((metrics[key]["count"], metrics[key]["examples"])
+                     for key in ("threatDensity", "interactionAvailability"))
+
+    def test_the_groupings_never_move_the_health_counts(self):
+        # One deck, its groupings under each field, under both with
+        # conflicting lists, renamed and absent. By its roles: Probe Closer
+        # (wincon) and Probe Bear (threat) are the threats, Probe Answer
+        # (counterspell) the interaction. The groups put the utility and ramp
+        # cards among the finishers and the answers, and the real threats
+        # among the lands.
+        cards = {"Probe Closer": self.card("Artifact"), "Probe Bear": self.card("Creature — Bear"),
+                 "Probe Answer": self.card("Instant"), "Probe Trinket": self.card("Artifact"),
+                 "Probe Rock": self.card("Artifact")}
+        entries = [{"name": "Probe Closer", "primary_role": "wincon"}, {"name": "Probe Bear", "primary_role": "threat"},
+                   {"name": "Probe Answer", "primary_role": "counterspell"},
+                   {"name": "Probe Trinket", "primary_role": "utility"}, {"name": "Probe Rock", "primary_role": "ramp"}]
+        first = [{"name": "Finishers", "cards": ["Probe Trinket", "Probe Rock"]},
+                 {"name": "Interaction", "cards": ["Probe Trinket"]},
+                 {"name": "Land Package", "cards": ["Probe Closer", "Probe Bear", "Probe Answer"]}]
+        second = [{"name": "Counter Doublers", "cards": ["Probe Rock", "Probe Closer"]},
+                  {"name": "Threats", "cards": ["Probe Answer"]}]
+        renamed = [dict(group, name=name) for group, name in zip(first, ("Odds and Ends", "Lock Pieces", "Stars"))]
+        for label, extra in (
+                ("root categories", {"categories": first}),
+                ("deckCategories", {"guideContent": {"deckCategories": first}}),
+                ("both, conflicting", {"categories": first, "guideContent": {"deckCategories": second}}),
+                ("both, swapped", {"categories": second, "guideContent": {"deckCategories": first}}),
+                ("renamed", {"categories": renamed, "guideContent": {"deckCategories": renamed}}),
+                ("none", {})):
+            with self.subTest(groupings=label):
+                self.assertEqual(self.flags(entries, cards, extra),
+                                 ((2, ["Probe Closer", "Probe Bear"]), (1, ["Probe Answer"])))
+
+    def test_each_role_flags_by_the_table_as_primary_and_as_secondary(self):
+        # Each of the 15 roles on a creature, a planeswalker, an artifact and
+        # an instant, one deck for each type and slot; a secondary role sits
+        # beside a utility primary. payoff, wincon and threat are threats on
+        # any card, engine on a creature or planeswalker only; the four
+        # removal, counterspell and protection roles are interaction.
+        self.assertEqual(frozenset(self.ROLE_ORDER), exporter.gate_tags_lib.ROLES)
+        permanents = ["Probe payoff", "Probe wincon", "Probe engine", "Probe threat"]
+        spells = ["Probe payoff", "Probe wincon", "Probe threat"]
+        interaction = ["Probe removal-spot", "Probe removal-board", "Probe counterspell", "Probe protection"]
+        for type_line, threats in (("Creature — Elf", permanents), ("Legendary Planeswalker — Probe", permanents),
+                                   ("Artifact", spells), ("Instant", spells)):
+            for slot in ("primary_role", "secondary_role"):
+                entries = [{"name": f"Probe {role}", "primary_role": "utility", slot: role} for role in self.ROLE_ORDER]
+                with self.subTest(type_line=type_line, slot=slot):
+                    self.assertEqual(
+                        self.flags(entries, {entry["name"]: self.card(type_line) for entry in entries}),
+                        ((len(threats), threats), (4, interaction)))
+
+    def test_the_face_on_the_battlefield_and_each_copy_decide_the_count(self):
+        # Counted: a transforming card with a land back (an engine creature,
+        # cast as its front), a two-copy threat (twice, named once), a card
+        # with two threat roles and one with two interaction roles (once
+        # each). Not counted: a spell // land card and a land, whatever their
+        # roles; an engine whose only creature face is its back; an engine
+        # Battle; a card with no decklist entry.
+        land_back = {"back_face": {"type_line": "Land", "oracle_text": "{T}: Add {U}."}, "layout": "modal_dfc"}
+        cards = {
+            "Probe Spell // Probe Shore": self.card("Instant // Land", **land_back),
+            "Probe God // Probe Temple": self.card("Legendary Creature — God // Land", layout="transform"),
+            "Probe Strip": self.card("Land", "", 0.0, "{T}: Add {C}."),
+            "Probe Egg // Probe Dragon": self.card("Artifact // Creature — Dragon", layout="transform"),
+            "Probe Siege": self.card("Battle — Siege"),
+            "Probe Twin": self.card("Creature — Bear"),
+            "Probe Both": self.card("Sorcery"),
+            "Probe Answer": self.card("Instant"),
+            "Probe Unlisted": self.card("Creature — Giant", "{7}", 7.0, "Flying"),
+        }
+        entries = [
+            {"name": "Probe Spell // Probe Shore", "primary_role": "removal-spot", "secondary_role": "threat"},
+            {"name": "Probe God // Probe Temple", "primary_role": "engine"},
+            {"name": "Probe Strip", "primary_role": "land", "secondary_role": "removal-spot"},
+            {"name": "Probe Egg // Probe Dragon", "primary_role": "engine"},
+            {"name": "Probe Siege", "primary_role": "engine"},
+            {"name": "Probe Twin", "primary_role": "threat", "quantity": 2},
+            {"name": "Probe Both", "primary_role": "wincon", "secondary_role": "payoff"},
+            {"name": "Probe Answer", "primary_role": "counterspell", "secondary_role": "protection"},
+        ]
+        self.assertEqual(self.flags(entries, cards, unlisted=["Probe Unlisted"]),
+                         ((4, ["Probe God // Probe Temple", "Probe Twin", "Probe Both"]), (1, ["Probe Answer"])))
+
+    def test_the_card_text_is_not_a_fallback(self):
+        # A seven-mana creature and an instant with removal text, both
+        # utility: no flag. The two ramp cards beside them say the roles are
+        # read, not that nothing is counted.
+        cards = {"Probe Giant": self.card("Creature — Giant", "{7}", 7.0, "Trample"),
+                 "Probe Doom": self.card("Instant", text="Destroy target creature."),
+                 "Probe Engine": self.card("Creature — Elf"), "Probe Shield": self.card("Artifact")}
+        entries = [{"name": "Probe Giant", "primary_role": "utility"}, {"name": "Probe Doom", "primary_role": "utility"},
+                   {"name": "Probe Engine", "primary_role": "ramp", "secondary_role": "engine"},
+                   {"name": "Probe Shield", "primary_role": "ramp", "secondary_role": "protection"}]
+        self.assertEqual(self.flags(entries, cards), ((1, ["Probe Engine"]), (1, ["Probe Shield"])))
+
+    def test_a_list_valued_role_stops_the_export_naming_the_card(self):
+        for roles, field in (({"primary_role": ["threat"]}, "primary_role"),
+                             ({"primary_role": "utility", "secondary_role": ["threat"]}, "secondary_role")):
+            with self.subTest(field=field), self.assertRaisesRegex(
+                    ValueError, rf"^synthetic-health: Probe Bear: {field}: \['threat'\] is not a string$"):
+                self.export([{"name": "Probe Bear", **roles}], {"Probe Bear": self.card("Creature — Bear")})
+
+    def test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role(self):
+        # 60 copies of a one-mana creature with no text and 39 Forests: mana
+        # value 1 is no threat by the text rule, so no board has a threat or
+        # any pressure on any turn, in a group named Finishers or tagged
+        # wincon. It is cast: by turn 10 it attacks in at least three quarters of the games.
+        cards = {"Probe Cub": self.card("Creature — Bear", "{G}", 1.0)}
+        for label, role, extra in (
+                ("group name", "utility",
+                 {"guideContent": {"deckCategories": [{"name": "Finishers", "cards": ["Probe Cub"]}]}}),
+                ("role", "wincon", {})):
+            with self.subTest(source=label):
+                by_turn = self.export([{"name": "Probe Cub", "primary_role": role, "quantity": 60}], cards, extra,
+                                      basic="Forest")["goldfish"]["byTurn"]
+                self.assertGreater(by_turn["10"]["combatPressure"]["p25"], 0)
+                self.assertEqual(
+                    [(by_turn[str(turn)]["firstThreat"], by_turn[str(turn)]["pressureScore"]["mean"])
+                     for turn in range(1, 11)],
+                    [(0.0, 0.0)] * 10)
+
+    def test_an_x_threat_s_pressure_reads_the_x_paid(self):
+        # Lifeblood Hydra ({X}{G}{G}{G}, printed mana value 3, a threat by its
+        # type and cost) and 98 Forests, every game the same deal (only the
+        # shuffle is pinned): the Hydra and six Forests, over Forests. The
+        # real mulligan ships six lands twice, then keeps the third seven and
+        # bottoms a Forest: five Forests and the Hydra, a Forest drawn and one
+        # played each turn. Turn 3's {G}{G}{G} leaves X = 0, so the Hydra
+        # stays in hand; turn 4 casts it with X = 1. Damage: mana value
+        # 3 + 1 = 4 and 1 for Trample = 5 a turn, from turn 5. Pressure: a
+        # threat's impact is max(2, min(8, mana value)) = 4, and 1 for its
+        # draw text = 5; read at the printed 3 it would be 4.
+        _, shuffle = ComboCheckSubstituteTests.pinned_deal(["Lifeblood Hydra"] + ["Forest"] * 6, ["Forest"] * 92)
+        with patch.object(exporter.random, "shuffle", shuffle):
+            by_turn = self.export([{"name": "Lifeblood Hydra", "primary_role": "threat"}], {},
+                                  basic="Forest")["goldfish"]["byTurn"]
+        self.assertEqual([by_turn[str(turn)]["cumulativeDamageProxy"]["mean"] for turn in range(1, 11)],
+                         [0, 0, 0, 0, 5, 10, 15, 20, 25, 30])
+        self.assertEqual([by_turn[str(turn)]["pressureScore"]["mean"] for turn in (3, 4)], [0, 5])
 
 
 class ExportManaCountsWiringTests(unittest.TestCase):
@@ -17413,7 +17605,7 @@ class HybridManaCostTests(unittest.TestCase):
         # Fiend Artisan {B/G}{B/G}, tutor_cost {X}{B/G}: a permanent, so its use
         # pays its cast and the tag, three black-or-green mana at X = 0.
         profile = exporter.build_goldfish_profile(
-            name="Fiend Artisan", meta=FLEET_METADATA["Fiend Artisan"], category_names=set(),
+            name="Fiend Artisan", meta=FLEET_METADATA["Fiend Artisan"],
             primary_role="engine", commander_colors=["B", "G"], commander_name="Other")
         use = exporter.substitute_use({"name": "Fiend Artisan", "primary_role": "engine", "secondary_role": "tutor",
                                        "tutor_cost": "{X}{B/G}"}, "tutor", profile)
@@ -17435,7 +17627,7 @@ class HybridManaCostTests(unittest.TestCase):
                 meta = {"name": name, "type_line": "Creature — Probe", "mana_cost": cost, "cmc": 3,
                         "oracle_text": ""}
                 with self.assertRaises(ValueError) as raised:
-                    exporter.build_goldfish_profile(name=name, meta=meta, category_names=set(), primary_role="threat",
+                    exporter.build_goldfish_profile(name=name, meta=meta, primary_role="threat",
                                                     commander_colors=["W"], commander_name="Other")
                 self.assertIn(name, str(raised.exception))
                 self.assertIn(symbol, str(raised.exception))
@@ -21038,7 +21230,7 @@ class GreatHengeEntryTests(unittest.TestCase):
         library = ["Command Tower"] * 33
         context = life_gain_context(hand + library, commander="The Ur-Dragon")
         context["profiles"]["The Great Henge"] = exporter.build_goldfish_profile(
-            name="The Great Henge", meta=HENGE_PROBES["The Great Henge"], category_names=set(), primary_role=None,
+            name="The Great Henge", meta=HENGE_PROBES["The Great Henge"], primary_role=None,
             commander_colors=["G", "W"], commander_name="The Ur-Dragon")
         casts, draws, combat = self._game(hand, library, context=context)
         self.assertEqual(([name for name, _ in casts.get(3, [])], dict(combat[3])["Ajani's Pridemate"]),
@@ -21482,15 +21674,20 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
                          [("Growing Rites of Itlimoc", 1, 3, 10)])
 
     def test_chain_ignition_publishes_ojer_axonil_as_a_threat(self):
-        # Ojer Axonil, Deepest Might // Temple of Power is cast as its front:
-        # "Legendary Creature — God", mana value 4, a threat by its type and
-        # cost. Read as a land it is no card of the curve at all. The deck's
-        # published threat count is 15: the 14 the export published before
-        # the fix (HEAD 3f0b7732's threatDensity count) and Ojer Axonil, which
-        # the published examples (the first eight threats) name.
+        # Ojer Axonil, Deepest Might // Temple of Power is cast as its front,
+        # a creature, and its role is payoff: a threat. Read as a land it is
+        # no card of the curve at all. The deck's threats, counted by hand
+        # from its decklist's roles: with a payoff, wincon or threat role, nine
+        # permanents (Torbran, Ojer Axonil, Artist's Talent,
+        # Coruscation Mage, Longshot, Fiery Inscription, Niv-Mizzet,
+        # Quicksilver Elemental, Hullbreaker Horror) and four spells (Dramatic
+        # Reversal, Chandra's Ignition, Crackle with Power, Brain Freeze), and
+        # six creatures with the engine role (Birgi, Storm-Kiln Artist, Tandem
+        # Lookout, Harmonic Prodigy, Veyran, Spark Double): 9 + 4 + 6 = 19.
+        # The published examples (the first eight threats) name Ojer Axonil.
         density = small_export(exporter.export_chain_ignition)["reliabilityMetrics"]["threatDensity"]
         self.assertEqual((density["count"], "Ojer Axonil, Deepest Might // Temple of Power" in density["examples"]),
-                         (15, True))
+                         (19, True))
 
 
 class TransformFrontManaSourceTests(unittest.TestCase):

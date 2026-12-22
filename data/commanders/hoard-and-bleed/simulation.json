@@ -2,7 +2,7 @@
   "metadata": {
     "numGames": 100000,
     "numTurns": 10,
-    "generatedAt": "2026-12-21"
+    "generatedAt": "2026-12-22"
   },
   "deckComposition": {
     "totalCards": 99,
@@ -291,28 +291,28 @@
   },
   "reliabilityMetrics": {
     "threatDensity": {
-      "count": 16,
+      "count": 23,
       "examples": [
         "Professional Face-Breaker",
         "Pitiless Plunderer",
         "Warren Soultrader",
+        "Bloodghast",
         "Goldspan Dragon",
         "Xorn",
         "Academy Manufactor",
-        "Mayhem Devil",
-        "Mirkwood Bats"
+        "Mayhem Devil"
       ],
       "byTurn": {
-        "1": 0.3,
-        "2": 7.6,
-        "3": 59.6,
-        "4": 76.3,
-        "5": 82.9,
-        "6": 87.7,
-        "7": 90.7,
-        "8": 92.9,
-        "9": 94.6,
-        "10": 95.8
+        "1": 6.6,
+        "2": 49.6,
+        "3": 80.2,
+        "4": 89.4,
+        "5": 93.2,
+        "6": 95.7,
+        "7": 97.2,
+        "8": 98.1,
+        "9": 98.7,
+        "10": 99.1
       },
       "medianDeploymentTurn": 3
     },
@@ -344,28 +344,28 @@
       "label": "Card draw"
     },
     "interactionAvailability": {
-      "count": 13,
+      "count": 15,
       "examples": [
-        "Bloodghast",
+        "Fake Your Own Death",
         "Goblin Bombardment",
         "Mayhem Devil",
         "Deadly Rollick",
+        "Deflecting Swat",
         "Withering Torment",
         "Fatal Push",
-        "Abrade",
-        "Vandalblast"
+        "Abrade"
       ],
       "byTurn": {
-        "1": 69.0,
-        "2": 73.4,
-        "3": 77.3,
-        "4": 80.6,
-        "5": 83.5,
-        "6": 85.9,
-        "7": 88.1,
-        "8": 89.9,
-        "9": 91.4,
-        "10": 92.8
+        "1": 74.5,
+        "2": 78.7,
+        "3": 82.3,
+        "4": 85.3,
+        "5": 87.8,
+        "6": 89.9,
+        "7": 91.6,
+        "8": 93.1,
+        "9": 94.4,
+        "10": 95.4
       },
       "medianTurn": 1,
       "label": "Interaction"
@@ -543,22 +543,22 @@
       "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find (by their front faces); a modal card with a land back counts by the faces it can be played as (a spell // land card by its land face, a Pathway by both). The count is of the deck's potential sources: a modal card with a land back counts even where the mana simulation or the goldfish does not play it as a land."
     },
     "commanderDependency": {
-      "score": 27.7,
+      "score": 27.1,
       "label": "low",
       "synergyShare": 11.1,
       "comboRequiresCommander": false,
-      "selfSufficiency": 73.3
+      "selfSufficiency": 79.4
     }
   },
   "deckHealthScore": {
-    "score": 73.2,
-    "grade": "B",
+    "score": 76.5,
+    "grade": "A",
     "components": {
       "manaReliability": 77.5,
-      "threatDeployment": 80.9,
-      "interactionDensity": 77.0,
+      "threatDeployment": 92.0,
+      "interactionDensity": 82.0,
       "comboConsistency": 50.2,
-      "commanderIndependence": 72.3
+      "commanderIndependence": 72.9
     },
     "methodology": "Weighted composite: mana 30%, threats 20%, interaction 20%, combo 15%, commander independence 15%. Combo term scaled by wincon_style confidence (DEC-365)."
   },

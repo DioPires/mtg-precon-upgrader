@@ -2,7 +2,7 @@
   "metadata": {
     "numGames": 100000,
     "numTurns": 10,
-    "generatedAt": "2026-12-21"
+    "generatedAt": "2026-12-22"
   },
   "deckComposition": {
     "totalCards": 99,
@@ -291,30 +291,30 @@
   },
   "reliabilityMetrics": {
     "threatDensity": {
-      "count": 13,
+      "count": 28,
       "examples": [
-        "Yawgmoth, Thran Physician",
+        "Witherbloom Apprentice",
+        "Blood Artist",
+        "Zulaport Cutthroat",
+        "Stensian Sanguinist // Exsanguinate",
         "Grave Researcher // Reanimate",
-        "Eternal Witness",
-        "Ophiomancer",
-        "Pawn of Ulamog",
-        "Pitiless Plunderer",
-        "Tendershoot Dryad",
-        "Avenger of Zendikar"
+        "Leech Collector // Bloodletting",
+        "Fauna Shaman",
+        "Ophiomancer"
       ],
       "byTurn": {
-        "1": 0.0,
-        "2": 11.1,
-        "3": 50.3,
-        "4": 66.9,
-        "5": 74.5,
-        "6": 79.9,
-        "7": 84.1,
-        "8": 87.3,
-        "9": 89.7,
-        "10": 91.6
+        "1": 19.0,
+        "2": 68.0,
+        "3": 88.6,
+        "4": 94.2,
+        "5": 96.4,
+        "6": 97.8,
+        "7": 98.7,
+        "8": 99.2,
+        "9": 99.5,
+        "10": 99.7
       },
-      "medianDeploymentTurn": 3
+      "medianDeploymentTurn": 2
     },
     "drawEngineReliability": {
       "count": 8,
@@ -344,28 +344,28 @@
       "label": "Card draw"
     },
     "interactionAvailability": {
-      "count": 9,
+      "count": 12,
       "examples": [
-        "Carrion Feeder",
-        "Eternal Witness",
-        "Bloodghast",
+        "Massacre Wurm",
+        "Murderous Rider // Swift End",
+        "Swiftfoot Boots",
+        "Grave Pact",
+        "Pest Infestation",
         "Go for the Throat",
         "Beast Within",
-        "Assassin's Trophy",
-        "Tear Asunder",
-        "Sheoldred's Edict"
+        "Assassin's Trophy"
       ],
       "byTurn": {
-        "1": 54.7,
-        "2": 59.2,
-        "3": 63.3,
-        "4": 67.0,
-        "5": 70.4,
-        "6": 73.4,
-        "7": 76.2,
-        "8": 78.7,
-        "9": 81.0,
-        "10": 83.1
+        "1": 65.9,
+        "2": 70.4,
+        "3": 74.3,
+        "4": 77.8,
+        "5": 80.8,
+        "6": 83.5,
+        "7": 85.8,
+        "8": 87.8,
+        "9": 89.5,
+        "10": 91.0
       },
       "medianTurn": 1,
       "label": "Interaction"
@@ -566,22 +566,22 @@
       "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find (by their front faces); a modal card with a land back counts by the faces it can be played as (a spell // land card by its land face, a Pathway by both). The count is of the deck's potential sources: a modal card with a land back counts even where the mana simulation or the goldfish does not play it as a land."
     },
     "commanderDependency": {
-      "score": 46.6,
+      "score": 45.3,
       "label": "moderate",
       "synergyShare": 40.0,
       "comboRequiresCommander": true,
-      "selfSufficiency": 64.3
+      "selfSufficiency": 77.1
     }
   },
   "deckHealthScore": {
-    "score": 68.7,
-    "grade": "B",
+    "score": 75.8,
+    "grade": "A",
     "components": {
       "manaReliability": 86.4,
-      "threatDeployment": 72.2,
-      "interactionDensity": 63.0,
+      "threatDeployment": 95.7,
+      "interactionDensity": 74.0,
       "comboConsistency": 51.7,
-      "commanderIndependence": 53.4
+      "commanderIndependence": 54.7
     },
     "methodology": "Weighted composite: mana 30%, threats 20%, interaction 20%, combo 15%, commander independence 15%. Combo term scaled by wincon_style confidence (DEC-365)."
   },

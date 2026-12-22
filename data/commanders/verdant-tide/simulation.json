@@ -2,7 +2,7 @@
   "metadata": {
     "numGames": 100000,
     "numTurns": 10,
-    "generatedAt": "2026-12-21"
+    "generatedAt": "2026-12-22"
   },
   "deckComposition": {
     "totalCards": 99,
@@ -255,30 +255,30 @@
   },
   "reliabilityMetrics": {
     "threatDensity": {
-      "count": 26,
+      "count": 24,
       "examples": [
-        "Selfless Safewright",
-        "Vivien Reid",
         "Sapling Nursery",
-        "Timeless Witness",
-        "Whiptongue Hydra",
+        "Parallel Lives",
+        "Quirion Ranger",
         "Elvish Archdruid",
-        "Marwyn, the Nurturer",
-        "Imperious Perfect"
+        "Imperious Perfect",
+        "Elvish Warmaster",
+        "Ezuri, Renegade Leader",
+        "Leaf-Crowned Visionary"
       ],
       "byTurn": {
-        "1": 0.0,
-        "2": 19.8,
-        "3": 70.4,
-        "4": 84.5,
-        "5": 90.3,
-        "6": 93.7,
-        "7": 95.9,
-        "8": 97.4,
-        "9": 98.4,
-        "10": 99.0
+        "1": 17.5,
+        "2": 51.9,
+        "3": 77.5,
+        "4": 86.3,
+        "5": 90.7,
+        "6": 93.5,
+        "7": 95.5,
+        "8": 97.0,
+        "9": 98.0,
+        "10": 98.6
       },
-      "medianDeploymentTurn": 3
+      "medianDeploymentTurn": 2
     },
     "drawEngineReliability": {
       "count": 8,
@@ -308,28 +308,30 @@
       "label": "Card draw"
     },
     "interactionAvailability": {
-      "count": 6,
+      "count": 10,
       "examples": [
+        "Selfless Safewright",
+        "Lightning Greaves",
         "Beast Within",
+        "Heroic Intervention",
         "Vivien Reid",
-        "Timeless Witness",
+        "Ezuri's Predation",
         "Whiptongue Hydra",
-        "Reclamation Sage",
-        "Haywire Mite"
+        "Reclamation Sage"
       ],
       "byTurn": {
-        "1": 40.5,
-        "2": 44.4,
-        "3": 48.1,
-        "4": 51.6,
-        "5": 54.9,
-        "6": 58.0,
-        "7": 61.0,
-        "8": 63.7,
-        "9": 66.3,
-        "10": 68.8
+        "1": 58.7,
+        "2": 63.3,
+        "3": 67.4,
+        "4": 71.0,
+        "5": 74.3,
+        "6": 77.3,
+        "7": 79.9,
+        "8": 82.3,
+        "9": 84.4,
+        "10": 86.3
       },
-      "medianTurn": 4,
+      "medianTurn": 1,
       "label": "Interaction"
     },
     "comboAssembly": {
@@ -400,22 +402,22 @@
       "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find (by their front faces); a modal card with a land back counts by the faces it can be played as (a spell // land card by its land face, a Pathway by both). The count is of the deck's potential sources: a modal card with a land back counts even where the mana simulation or the goldfish does not play it as a land."
     },
     "commanderDependency": {
-      "score": 18.4,
+      "score": 17.8,
       "label": "low",
       "synergyShare": 33.3,
       "comboRequiresCommander": false,
-      "selfSufficiency": 65.9
+      "selfSufficiency": 72.3
     }
   },
   "deckHealthScore": {
-    "score": 72.4,
-    "grade": "B",
+    "score": 76.5,
+    "grade": "A",
     "components": {
       "manaReliability": 84.8,
-      "threatDeployment": 88.4,
-      "interactionDensity": 47.9,
+      "threatDeployment": 89.3,
+      "interactionDensity": 67.1,
       "comboConsistency": 50.0,
-      "commanderIndependence": 81.6
+      "commanderIndependence": 82.2
     },
     "methodology": "Weighted composite: mana 30%, threats 20%, interaction 20%, combo 15%, commander independence 15%. Combo term scaled by wincon_style confidence (DEC-365)."
   },

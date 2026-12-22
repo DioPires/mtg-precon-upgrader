@@ -2,7 +2,7 @@
 
 Canonical role vocabulary for `decklist[].primary_role` and `decklist[].secondary_role`. Closed set — anything outside this list must be added here first.
 
-The 15 roles are deliberately coarse. They power deterministic deck metrics (manabase health, role coverage, gameplan cohesion); finer distinctions live in the candidate-pool playbook, not in roles.
+The 15 roles are deliberately coarse. They power deterministic deck metrics (manabase health, role coverage, gameplan cohesion) and the simulation health score's threat and interaction counts; finer distinctions live in the candidate-pool playbook, not in roles.
 
 ## The 15 roles
 
@@ -32,6 +32,15 @@ The 15 roles are deliberately coarse. They power deterministic deck metrics (man
 Roles are **deck-contextual**, not card-intrinsic. Eternal Witness in a graveyard-reanimator deck is `engine`; in a value midrange deck it might be `recursion`.
 
 The goldfish simulation reads the primary role (owner-approved 2026-11-23): an instant or sorcery whose `primary_role` is `removal-spot`, `removal-board`, `counterspell` or `protection` is held back and never cast, as the goldfish has no opponents' cards or spells to answer; a permanent with one of those roles is cast like any other card (a modal card with a spell front and a land back is played as that land unless it is a combo-line or assembly piece kept in the hand), and so is a card with one only as its `secondary_role`. A `primary_role` or `secondary_role` outside the 15 roles above, or a missing `primary_role` on a card whose front face is not a land or not known, is refused by `validate_deck_json.py` and the simulation export (`gate_tags_lib.entry_errors`). Tag a card by the reason the deck runs it, never to change what the goldfish casts.
+
+The health score of `simulation.json` reads both roles (owner decisions 2026-12-22; `gate_tags_lib.health_threat` and `health_interaction`). Primary and secondary count the same:
+
+| Count | Roles |
+|---|---|
+| Threat (`threatDensity`, `threatDeployment`) | `threat`, `wincon`, `payoff`; `engine` on a creature or planeswalker |
+| Interaction (`interactionAvailability`, `interactionDensity`) | `removal-spot`, `removal-board`, `counterspell`, `protection` |
+
+The type is read on the face the card is on the battlefield as: a card played as its land face, or a land, counts as neither whatever its roles, and a transforming card is its front face. Each copy counts once per row, whether one of its roles qualifies or both do. The commander is not counted. The deployment curve prices a threat at its printed mana value, so one with {X} in its cost counts as castable at X = 0, which reads high (measured 2026-12-22: priced at X = 1, the fleet's mean health moves by 0.05; with such threats left out of the curve it falls by 0.5, at most 2.3 in one deck, eternal-agony; no grade moves either way). After editing a role, re-export the deck's `simulation.json`. The interaction count is not the metrics' `interaction_density`: [`deck-metrics.md`](deck-metrics.md) says how they differ.
 
 ## Tutor classification
 

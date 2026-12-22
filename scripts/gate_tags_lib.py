@@ -13,6 +13,10 @@ call entry_errors, so a decklist entry one accepts the other accepts. What
 each value means to the checks is documented in data/bracket-philosophy.md
 ("comboLethal proxy schema") and in the exporter.
 
+It also says which roles the health score of simulation.json counts as a
+threat and as interaction (health_threat, health_interaction, owner decisions
+2026-12-22); the exporter's classify_functional_cards goes through both.
+
 The same holds for a deck's ``winConditions`` (the value, each entry's keys
 and its combo-line fields: pieces, startPiece, minX and the combo-line
 corrections' fields, owner decision 27, 2026-11-25): the exporter
@@ -46,6 +50,12 @@ ROLES = frozenset({
     "removal-spot", "removal-board", "counterspell", "protection",
     "recursion", "payoff", "wincon", "engine", "threat", "utility",
 })
+# The roles the health score of simulation.json counts (owner decisions
+# 2026-12-22), read by health_threat and health_interaction. An engine is a
+# threat only on a card of ENGINE_THREAT_TYPES.
+THREAT_ROLES = frozenset({"threat", "wincon", "payoff"})
+ENGINE_THREAT_TYPES = frozenset({"Creature", "Planeswalker"})
+INTERACTION_ROLES = frozenset({"removal-spot", "removal-board", "counterspell", "protection"})
 # Card types a target list may name, lower-case, read on the front face of the
 # card found or returned; "any" allows every card type.
 CARD_TYPES = frozenset({"artifact", "battle", "creature", "enchantment", "instant", "land",
@@ -89,6 +99,29 @@ GENERIC = re.compile(r"0|[1-9][0-9]*")
 # ({C/W}), hybrid Phyrexian ({G/W/P}) and snow ({S}). A printed cost or a cost
 # field that holds one is refused (refused_symbols).
 REFUSED_SYMBOL = re.compile(r"[0-9]+/[WUBRG]|C/[WUBRG]|[WUBRG]/[WUBRG]/P|S")
+
+
+def _entry_roles(entry: Mapping[str, object]) -> list[str]:
+    """A decklist entry's primary and secondary role. A value that is not a
+    string is left out (entry_errors refuses it)."""
+    return [role for role in (entry.get("primary_role"), entry.get("secondary_role")) if isinstance(role, str)]
+
+
+def health_threat(entry: Mapping[str, object], type_line: str) -> bool:
+    """Whether the health score counts a decklist entry as a threat: its
+    primary or secondary role is one of THREAT_ROLES, or is ``engine`` and
+    ``type_line``, the type line of the face the card is on the battlefield
+    as, holds one of ENGINE_THREAT_TYPES. The caller leaves lands out."""
+    roles = _entry_roles(entry)
+    return (any(role in THREAT_ROLES for role in roles)
+            or ("engine" in roles and not ENGINE_THREAT_TYPES.isdisjoint(re.findall(r"[\w'-]+", type_line))))
+
+
+def health_interaction(entry: Mapping[str, object]) -> bool:
+    """Whether the health score counts a decklist entry as interaction: its
+    primary or secondary role is one of INTERACTION_ROLES. The caller leaves
+    lands out."""
+    return any(role in INTERACTION_ROLES for role in _entry_roles(entry))
 
 
 def is_mana_symbol(symbol: str) -> bool:

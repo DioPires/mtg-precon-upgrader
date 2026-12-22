@@ -138,6 +138,16 @@ interaction_density = min(weighted / target, 1.2) × 100  # same 1.2 cap as role
 
 `counterspell` weight is preserved even in non-blue decks (since the count will be 0 anyway). The metric does not double-penalize.
 
+**Not the simulation's `interactionDensity`.** The health score in `simulation.json` (`deckHealthScore`, the figure the Codex and Compare show) has an interaction term of its own. Since 2026-12-22 both read the same four roles, and the health score's threat term (`threatDeployment`) comes from roles too (`threat`, `wincon`, `payoff`, and `engine` on a creature or planeswalker; [`role-taxonomy.md`](role-taxonomy.md)). They still answer different questions:
+
+| | `interaction_density` (this file) | `interactionDensity` (`simulation.json`) |
+|---|---|---|
+| Weights | by role (1.0 / 2.0 / 1.5 / 1.0) | none: each copy counts once |
+| Secondary role | half its weight, whatever the primary is; added to the primary's count when both qualify | full; a card with two qualifying roles counts once |
+| Commander | counted by its roles, and +1.0 when it has one of the four | not counted |
+| Lands and spell // land cards | counted by role | not counted |
+| Score | weighted count against the target row, capped at 1.2 | chance of having drawn at least one by turns 2, 3 and 4 (weights 0.30, 0.45, 0.25) |
+
 ### 5. `gameplan_cohesion` (0–100)
 
 Inputs: non-land card count, `primary_role` distribution, `archetypes`, `wincon_style`.

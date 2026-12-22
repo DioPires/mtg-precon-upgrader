@@ -91,32 +91,6 @@ DRAW_PATTERNS = (
     r"\bconnive\b",
 )
 
-INTERACTION_PATTERNS = (
-    r"\bcounter target\b",
-    r"\bdestroy target\b",
-    r"\bexile target\b",
-    r"\breturn target\b",
-    r"\bfight target\b",
-    # Targeted burn / removal: catches "deals 3 damage to any target" (Lightning Bolt),
-    # "to target creature/player/planeswalker", and X-damage variants. Requires a
-    # "target" so table-wide pingers ("deals 1 damage to each opponent") stay excluded.
-    r"\bdeals? (?:\d+|x) damage to (?:any )?target\b",
-    # Board wipes count as interaction. Keyed on phrasings unique to sweepers so anthems
-    # ("get +1/+1") and pingers ("to each opponent") don't match.
-    r"\bdamage to each creature\b",
-    r"\bcreatures? gets? -[\dx]",
-    r"\bdestroy all (?:creatures|nonland|other)\b",
-    r"\btarget player sacrifices\b",
-    r"\beach opponent sacrifices\b",
-    r"\bprevent all combat damage\b",
-    r"\bcan\'t attack\b",
-    r"\bcan\'t block\b",
-)
-
-THREAT_EXCLUDED_CATEGORY_TERMS = (
-    "land", "mana", "ramp", "draw", "interaction", "removal", "tutor",
-)
-
 THREAT_TYPE_MARKERS = ("Creature", "Planeswalker", "Battle")
 THREAT_ORACLE_PATTERNS = (
     r"\byou win the game\b",
@@ -3292,16 +3266,6 @@ def ordered_unique(cards: list[str]) -> list[str]:
     return ordered
 
 
-def build_card_category_lookup(deck_data: dict) -> dict[str, set[str]]:
-    """Map card name to guide category names for deck-guided threat inference."""
-    lookup: dict[str, set[str]] = {}
-    guide = deck_data.get("guideContent", {})
-    for category in guide.get("deckCategories", []):
-        for card in category.get("cards", []):
-            lookup.setdefault(card, set()).add(category.get("name", ""))
-    return lookup
-
-
 def text_matches(text: str, patterns: tuple[str, ...]) -> bool:
     """Regex convenience helper."""
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
@@ -3313,27 +3277,11 @@ def is_draw_card(meta: dict) -> bool:
     return text_matches(oracle, DRAW_PATTERNS)
 
 
-def is_health_interaction_card(meta: dict, category_names: set[str]) -> bool:
-    """The interaction count of interactionAvailability and the health
-    score's interactionDensity (classify_functional_cards): a guide category
-    name with an interaction word, or removal, stack interaction or combat
-    denial text. The goldfish does not read it: it holds cards back by role
-    and type (goldfish_holds_back)."""
-    oracle = meta.get("oracle_text", "")
-    category_blob = " ".join(category_names).lower()
-    if any(term in category_blob for term in ("interaction", "removal", "counter", "stax", "disruption", "lock")):
-        return True
-    if "Board wipe" in oracle:
-        return True
-    return text_matches(oracle, INTERACTION_PATTERNS)
-
-
-def is_threat_card(name: str, meta: dict, category_names: set[str]) -> bool:
-    """Threat classifier leaning on curated guide categories first, text second."""
-    if category_names:
-        if not any(term in cat.lower() for cat in category_names for term in THREAT_EXCLUDED_CATEGORY_TERMS):
-            return True
-
+def is_threat_card(name: str, meta: dict) -> bool:
+    """The goldfish's threat flag, read off the card's type, mana value and
+    text (build_goldfish_profile adds the commander). The health score's
+    threat count does not read it: it goes by role
+    (gate_tags_lib.health_threat)."""
     type_line = meta.get("type_line", "")
     cmc = meta.get("cmc", 0) or 0
     oracle = meta.get("oracle_text", "")
@@ -3348,23 +3296,31 @@ def is_threat_card(name: str, meta: dict, category_names: set[str]) -> bool:
 
 
 def classify_functional_cards(decklist: list[str], deck_data: dict, metadata: dict) -> dict:
-    """Classify threats, draw, and interaction cards from deck data + metadata."""
-    category_lookup = build_card_category_lookup(deck_data)
+    """The health score's threat, draw and interaction cards, each copy once
+    per list. Threats and interaction go by the roles of the card's decklist
+    entry (gate_tags_lib.health_threat, health_interaction; a name's first
+    entry, as the goldfish reads it), so a name with no entry is neither; draw
+    goes by the card's text. A card on the battlefield as a land
+    (battlefield_face) is none of the three."""
+    entries = {}
+    for entry in deck_data.get("decklist", []) or []:
+        entries.setdefault(entry.get("name"), entry)
     threats = []
     draw = []
     interaction = []
 
     for name in decklist:
         meta = metadata.get(name, {})
-        if not meta or "Land" in battlefield_face(meta)[0]:
+        face_type = battlefield_face(meta)[0]
+        if not meta or "Land" in face_type:
             continue
 
-        category_names = category_lookup.get(name, set())
-        if is_threat_card(name, meta, category_names):
+        entry = entries.get(name, {})
+        if gate_tags_lib.health_threat(entry, face_type):
             threats.append(name)
         if is_draw_card(meta):
             draw.append(name)
-        if is_health_interaction_card(meta, category_names):
+        if gate_tags_lib.health_interaction(entry):
             interaction.append(name)
 
     return {
@@ -3393,8 +3349,8 @@ def goldfish_holds_back(primary_role: str | None, meta: dict) -> bool:
     and it is an instant or sorcery, with no permanent type on its type line
     (both faces', is_permanent_card). A permanent with one of those roles (a
     creature, an Aura, an Adventure creature, a card with a land face) is not
-    held. Its secondary role, its guide categories and its text are not read;
-    the commander is never held (build_goldfish_profile). A held card is never
+    held. Its secondary role and its text are not read; the commander is
+    never held (build_goldfish_profile). A held card is never
     cast from the hand (goldfish_never_casts). Outside the cards a paid
     mulligan keeps, it is bottomed before the other spells; one the mulligan
     keeps (Muddle the Mixture, also a tutor) goes with the kept spells, the
@@ -4826,13 +4782,14 @@ def devotion_to(colours, permanents: list[dict], profiles: dict) -> int:
                for symbol in profiles[record["name"]]["devotionSymbols"] if symbol & colours)
 
 
-def build_goldfish_profile(name: str, meta: dict, category_names: set[str], primary_role: str | None,
+def build_goldfish_profile(name: str, meta: dict, primary_role: str | None,
                            commander_colors: list[str], commander_name: str) -> dict:
     """Compile per-card goldfish heuristics from metadata.
 
-    ``category_names`` (the card's guide categories) feed the threat flag;
-    ``primary_role`` (its decklist entry's, None for a card with none) the
-    interaction flag (goldfish_holds_back; the commander is never held).
+    ``primary_role`` (its decklist entry's, None for a card with none) feeds
+    the interaction flag (goldfish_holds_back; the commander is never held);
+    the threat flag reads the card alone (is_threat_card), and the commander
+    is one.
 
     Raises ValueError for a card whose mana text no rule reads (an "unread"
     verdict, entry rule or land search): nothing is read by accident.
@@ -4844,7 +4801,7 @@ def build_goldfish_profile(name: str, meta: dict, category_names: set[str], prim
     is_land = mana["isLand"]
     face_type, face_text = battlefield_face(meta)
     conditional_creature, creature_devotion = creature_condition(face_text)
-    is_threat = is_threat_card(name, meta, category_names) or name == commander_name
+    is_threat = is_threat_card(name, meta) or name == commander_name
     is_draw = is_draw_card(meta)
     is_interaction = name != commander_name and goldfish_holds_back(primary_role, meta)
     land_ramp = None if is_land else parse_land_ramp_profile(meta, name)
@@ -6123,7 +6080,6 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     if unexplained:
         raise ValueError(f"CREATURE_ENTRY_TRIGGERS {', '.join(unexplained)}: no method text "
                          "(creature_entry_methodology writes nothing for it)")
-    category_lookup = build_card_category_lookup(deck_data)
     # Each card's primary role, from its first decklist entry: the
     # interaction flag reads it (goldfish_holds_back). A role that is not a
     # string is read as none here; substitute_tables below refuses the deck
@@ -6140,7 +6096,6 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         profiles[name] = build_goldfish_profile(
             name=name,
             meta=metadata.get(name, {}),
-            category_names=category_lookup.get(name, set()),
             primary_role=primary_roles.get(name),
             commander_colors=commander_colors,
             commander_name=commander_name,
@@ -6309,7 +6264,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     life_gain = LIFE_GAIN_ENGINE.get(deck_id)
     if life_gain is not None:
         profiles[LOTUS_TOKEN] = build_goldfish_profile(
-            name=LOTUS_TOKEN, meta=LOTUS_TOKEN_META, category_names=set(), primary_role=None,
+            name=LOTUS_TOKEN, meta=LOTUS_TOKEN_META, primary_role=None,
             commander_colors=commander_colors, commander_name=commander_name)
     # SPELL_COST_REDUCERS and the ping engine's spellDrawers, read before any
     # game: a value the goldfish cannot read stops the export, named.

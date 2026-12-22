@@ -2,7 +2,7 @@
   "metadata": {
     "numGames": 100000,
     "numTurns": 10,
-    "generatedAt": "2026-12-21"
+    "generatedAt": "2026-12-22"
   },
   "deckComposition": {
     "totalCards": 99,
@@ -290,30 +290,30 @@
   },
   "reliabilityMetrics": {
     "threatDensity": {
-      "count": 37,
+      "count": 25,
       "examples": [
+        "Prosperous Innkeeper",
         "Storm Herd",
-        "Faeburrow Elder",
         "Soul Warden",
         "Soul's Attendant",
         "Essence Warden",
         "Auriok Champion",
-        "Authority of the Consuls",
-        "Case of the Uneaten Feast"
+        "Ajani Resolute",
+        "Haliya, Guided by Light"
       ],
       "byTurn": {
-        "1": 56.2,
-        "2": 85.8,
-        "3": 97.1,
-        "4": 99.1,
-        "5": 99.5,
-        "6": 99.8,
-        "7": 99.9,
-        "8": 99.9,
-        "9": 100.0,
-        "10": 100.0
+        "1": 42.7,
+        "2": 76.2,
+        "3": 89.4,
+        "4": 94.9,
+        "5": 96.7,
+        "6": 97.8,
+        "7": 98.5,
+        "8": 99.0,
+        "9": 99.3,
+        "10": 99.5
       },
-      "medianDeploymentTurn": 1
+      "medianDeploymentTurn": 2
     },
     "drawEngineReliability": {
       "count": 12,
@@ -343,29 +343,30 @@
       "label": "Card draw"
     },
     "interactionAvailability": {
-      "count": 7,
+      "count": 12,
       "examples": [
+        "Liliana the Faultless",
         "Swords to Plowshares",
         "Path to Exile",
         "Generous Gift",
         "Aura Shards",
-        "Walking Ballista",
-        "Aetherflux Reservoir",
-        "Ajani, Strength of the Pride"
+        "Teferi's Protection",
+        "Clever Concealment",
+        "Vigorbloom Charm"
       ],
       "byTurn": {
-        "1": 45.6,
-        "2": 49.8,
-        "3": 53.7,
-        "4": 57.4,
-        "5": 60.7,
-        "6": 63.9,
-        "7": 66.8,
-        "8": 69.6,
-        "9": 72.1,
-        "10": 74.5
+        "1": 65.9,
+        "2": 70.4,
+        "3": 74.3,
+        "4": 77.8,
+        "5": 80.8,
+        "6": 83.5,
+        "7": 85.8,
+        "8": 87.8,
+        "9": 89.5,
+        "10": 91.0
       },
-      "medianTurn": 3,
+      "medianTurn": 1,
       "label": "Interaction"
     },
     "comboAssembly": {
@@ -443,7 +444,7 @@
             "6": 2.6,
             "7": 4.1,
             "8": 5.8,
-            "9": 7.4,
+            "9": 7.3,
             "10": 9.0
           },
           "medianAssemblyTurn": null
@@ -558,22 +559,22 @@
       "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find (by their front faces); a modal card with a land back counts by the faces it can be played as (a spell // land card by its land face, a Pathway by both). The count is of the deck's potential sources: a modal card with a land back counts even where the mana simulation or the goldfish does not play it as a land."
     },
     "commanderDependency": {
-      "score": 69.7,
+      "score": 69.2,
       "label": "moderate",
       "synergyShare": 50.0,
       "comboRequiresCommander": true,
-      "selfSufficiency": 78.0
+      "selfSufficiency": 82.7
     }
   },
   "deckHealthScore": {
-    "score": 65.9,
+    "score": 69.4,
     "grade": "B",
     "components": {
       "manaReliability": 76.0,
-      "threatDeployment": 99.4,
-      "interactionDensity": 53.5,
+      "threatDeployment": 96.1,
+      "interactionDensity": 74.0,
       "comboConsistency": 53.3,
-      "commanderIndependence": 30.3
+      "commanderIndependence": 30.8
     },
     "methodology": "Weighted composite: mana 30%, threats 20%, interaction 20%, combo 15%, commander independence 15%. Combo term scaled by wincon_style confidence (DEC-365)."
   },
@@ -597,7 +598,7 @@
           "median": 0.0,
           "p25": 0.0,
           "p75": 0.0,
-          "mean": 0.2
+          "mean": 0
         },
         "availableMana": {
           "median": 1.0,
@@ -609,7 +610,7 @@
           "median": 0.0,
           "p25": 0.0,
           "p75": 0.0,
-          "mean": 0.4
+          "mean": 0
         },
         "combatPressure": {
           "median": 0.0,
@@ -624,7 +625,7 @@
           "mean": 0.0
         },
         "commanderCast": 0.0,
-        "firstThreat": 19.2,
+        "firstThreat": 0.0,
         "meaningfulBoard": 0.0,
         "lethalProxy": 0.0,
         "comboLethal": 0.0
@@ -643,10 +644,10 @@
           "mean": 0.9
         },
         "threats": {
-          "median": 1.0,
+          "median": 0.0,
           "p25": 0.0,
-          "p75": 1.0,
-          "mean": 0.6
+          "p75": 0.0,
+          "mean": 0.1
         },
         "availableMana": {
           "median": 2.0,
@@ -655,10 +656,10 @@
           "mean": 2.6
         },
         "pressureScore": {
-          "median": 2.0,
+          "median": 0.0,
           "p25": 0.0,
-          "p75": 3.0,
-          "mean": 1.7
+          "p75": 1.0,
+          "mean": 0.7
         },
         "combatPressure": {
           "median": 0.0,
@@ -673,8 +674,8 @@
           "mean": 0.3
         },
         "commanderCast": 0.0,
-        "firstThreat": 55.5,
-        "meaningfulBoard": 8.2,
+        "firstThreat": 11.6,
+        "meaningfulBoard": 0.1,
         "lethalProxy": 0.0,
         "comboLethal": 0.0
       },
@@ -693,9 +694,9 @@
         },
         "threats": {
           "median": 1.0,
-          "p25": 1.0,
-          "p75": 2.0,
-          "mean": 1.4
+          "p25": 0.0,
+          "p75": 1.0,
+          "mean": 0.7
         },
         "availableMana": {
           "median": 4.0,
@@ -704,10 +705,10 @@
           "mean": 4.1
         },
         "pressureScore": {
-          "median": 5.0,
-          "p25": 3.0,
-          "p75": 6.0,
-          "mean": 4.8
+          "median": 3.0,
+          "p25": 1.0,
+          "p75": 5.0,
+          "mean": 3.2
         },
         "combatPressure": {
           "median": 1.0,
@@ -719,11 +720,11 @@
           "median": 2.0,
           "p25": 0.0,
           "p75": 3.0,
-          "mean": 1.8
+          "mean": 1.7
         },
         "commanderCast": 8.1,
-        "firstThreat": 87.3,
-        "meaningfulBoard": 49.9,
+        "firstThreat": 58.0,
+        "meaningfulBoard": 15.9,
         "lethalProxy": 0.0,
         "comboLethal": 0.0
       },
@@ -741,10 +742,10 @@
           "mean": 1.5
         },
         "threats": {
-          "median": 2.0,
-          "p25": 2.0,
-          "p75": 3.0,
-          "mean": 2.4
+          "median": 1.0,
+          "p25": 1.0,
+          "p75": 2.0,
+          "mean": 1.4
         },
         "availableMana": {
           "median": 5.0,
@@ -753,26 +754,26 @@
           "mean": 6.2
         },
         "pressureScore": {
-          "median": 10.0,
-          "p25": 6.0,
-          "p75": 13.0,
-          "mean": 9.7
+          "median": 8.0,
+          "p25": 4.0,
+          "p75": 11.0,
+          "mean": 7.5
         },
         "combatPressure": {
           "median": 3.0,
           "p25": 2.0,
           "p75": 6.0,
-          "mean": 4.1
+          "mean": 4.0
         },
         "cumulativeDamageProxy": {
           "median": 5.0,
           "p25": 3.0,
           "p75": 8.0,
-          "mean": 5.8
+          "mean": 5.7
         },
         "commanderCast": 39.6,
-        "firstThreat": 96.5,
-        "meaningfulBoard": 84.7,
+        "firstThreat": 82.3,
+        "meaningfulBoard": 61.4,
         "lethalProxy": 0.0,
         "comboLethal": 0.0
       },
@@ -790,10 +791,10 @@
           "mean": 1.7
         },
         "threats": {
-          "median": 3.0,
-          "p25": 2.0,
-          "p75": 4.0,
-          "mean": 3.3
+          "median": 2.0,
+          "p25": 1.0,
+          "p75": 3.0,
+          "mean": 2.1
         },
         "availableMana": {
           "median": 9.0,
@@ -802,27 +803,27 @@
           "mean": 8.9
         },
         "pressureScore": {
-          "median": 15.0,
-          "p25": 11.0,
-          "p75": 18.0,
-          "mean": 14.5
+          "median": 12.0,
+          "p25": 8.0,
+          "p75": 16.0,
+          "mean": 11.8
         },
         "combatPressure": {
           "median": 9.0,
           "p25": 5.0,
-          "p75": 13.0,
-          "mean": 9.3
+          "p75": 12.0,
+          "mean": 9.2
         },
         "cumulativeDamageProxy": {
-          "median": 14.0,
-          "p25": 9.0,
+          "median": 13.0,
+          "p25": 8.0,
           "p75": 20.0,
-          "mean": 15.1
+          "mean": 14.9
         },
         "commanderCast": 67.7,
-        "firstThreat": 99.1,
-        "meaningfulBoard": 95.9,
-        "lethalProxy": 1.6,
+        "firstThreat": 93.4,
+        "meaningfulBoard": 85.4,
+        "lethalProxy": 1.4,
         "comboLethal": 1.1
       },
       "6": {
@@ -839,39 +840,39 @@
           "mean": 1.9
         },
         "threats": {
-          "median": 4.0,
-          "p25": 3.0,
-          "p75": 5.0,
-          "mean": 4.0
+          "median": 2.0,
+          "p25": 2.0,
+          "p75": 3.0,
+          "mean": 2.5
         },
         "availableMana": {
           "median": 12.0,
           "p25": 9.0,
           "p75": 15.0,
-          "mean": 12.1
+          "mean": 12.2
         },
         "pressureScore": {
-          "median": 18.0,
-          "p25": 14.0,
-          "p75": 21.0,
-          "mean": 17.8
+          "median": 15.0,
+          "p25": 11.0,
+          "p75": 18.0,
+          "mean": 14.7
         },
         "combatPressure": {
           "median": 14.0,
           "p25": 10.0,
           "p75": 20.0,
-          "mean": 16.0
+          "mean": 15.9
         },
         "cumulativeDamageProxy": {
-          "median": 29.0,
+          "median": 28.0,
           "p25": 19.0,
           "p75": 39.0,
-          "mean": 31.2
+          "mean": 30.8
         },
         "commanderCast": 84.4,
-        "firstThreat": 99.7,
-        "meaningfulBoard": 98.9,
-        "lethalProxy": 24.5,
+        "firstThreat": 97.6,
+        "meaningfulBoard": 94.9,
+        "lethalProxy": 23.7,
         "comboLethal": 4.4
       },
       "7": {
@@ -888,39 +889,39 @@
           "mean": 2.1
         },
         "threats": {
-          "median": 4.0,
-          "p25": 3.0,
-          "p75": 5.0,
-          "mean": 4.4
+          "median": 3.0,
+          "p25": 2.0,
+          "p75": 4.0,
+          "mean": 2.8
         },
         "availableMana": {
           "median": 16.0,
           "p25": 12.0,
           "p75": 19.0,
-          "mean": 15.9
+          "mean": 16.0
         },
         "pressureScore": {
-          "median": 20.0,
-          "p25": 16.0,
-          "p75": 23.0,
-          "mean": 19.9
+          "median": 16.0,
+          "p25": 13.0,
+          "p75": 20.0,
+          "mean": 16.3
         },
         "combatPressure": {
           "median": 19.0,
           "p25": 13.0,
           "p75": 27.0,
-          "mean": 23.1
+          "mean": 23.0
         },
         "cumulativeDamageProxy": {
           "median": 48.0,
           "p25": 34.0,
           "p75": 65.0,
-          "mean": 54.3
+          "mean": 53.8
         },
-        "commanderCast": 91.7,
-        "firstThreat": 99.9,
-        "meaningfulBoard": 99.5,
-        "lethalProxy": 65.6,
+        "commanderCast": 91.8,
+        "firstThreat": 98.9,
+        "meaningfulBoard": 97.7,
+        "lethalProxy": 65.2,
         "comboLethal": 9.7
       },
       "8": {
@@ -937,10 +938,10 @@
           "mean": 2.3
         },
         "threats": {
-          "median": 5.0,
-          "p25": 4.0,
-          "p75": 6.0,
-          "mean": 4.8
+          "median": 3.0,
+          "p25": 2.0,
+          "p75": 4.0,
+          "mean": 3.1
         },
         "availableMana": {
           "median": 19.0,
@@ -949,27 +950,27 @@
           "mean": 20.2
         },
         "pressureScore": {
-          "median": 21.0,
-          "p25": 17.0,
-          "p75": 25.0,
-          "mean": 21.4
+          "median": 17.0,
+          "p25": 14.0,
+          "p75": 21.0,
+          "mean": 17.6
         },
         "combatPressure": {
           "median": 23.0,
           "p25": 16.0,
           "p75": 34.0,
-          "mean": 30.5
+          "mean": 30.4
         },
         "cumulativeDamageProxy": {
-          "median": 72.0,
-          "p25": 52.0,
-          "p75": 98.0,
-          "mean": 84.7
+          "median": 71.0,
+          "p25": 51.0,
+          "p75": 97.0,
+          "mean": 84.2
         },
         "commanderCast": 95.2,
-        "firstThreat": 100.0,
-        "meaningfulBoard": 99.8,
-        "lethalProxy": 87.7,
+        "firstThreat": 99.5,
+        "meaningfulBoard": 98.9,
+        "lethalProxy": 87.5,
         "comboLethal": 14.4
       },
       "9": {
@@ -986,10 +987,10 @@
           "mean": 2.4
         },
         "threats": {
-          "median": 5.0,
-          "p25": 4.0,
-          "p75": 6.0,
-          "mean": 5.1
+          "median": 3.0,
+          "p25": 2.0,
+          "p75": 4.0,
+          "mean": 3.3
         },
         "availableMana": {
           "median": 23.0,
@@ -998,27 +999,27 @@
           "mean": 24.7
         },
         "pressureScore": {
-          "median": 22.0,
-          "p25": 19.0,
-          "p75": 26.8,
-          "mean": 22.8
+          "median": 18.0,
+          "p25": 15.0,
+          "p75": 22.0,
+          "mean": 18.6
         },
         "combatPressure": {
           "median": 27.0,
           "p25": 18.0,
           "p75": 43.0,
-          "mean": 38.8
+          "mean": 38.7
         },
         "cumulativeDamageProxy": {
           "median": 98.0,
           "p25": 71.0,
-          "p75": 140.0,
-          "mean": 123.5
+          "p75": 139.0,
+          "mean": 122.9
         },
         "commanderCast": 97.3,
-        "firstThreat": 100.0,
-        "meaningfulBoard": 99.9,
-        "lethalProxy": 96.0,
+        "firstThreat": 99.8,
+        "meaningfulBoard": 99.4,
+        "lethalProxy": 95.9,
         "comboLethal": 18.5
       },
       "10": {
@@ -1035,10 +1036,10 @@
           "mean": 2.6
         },
         "threats": {
-          "median": 5.0,
-          "p25": 4.0,
-          "p75": 7.0,
-          "mean": 5.5
+          "median": 3.0,
+          "p25": 3.0,
+          "p75": 4.0,
+          "mean": 3.5
         },
         "availableMana": {
           "median": 27.0,
@@ -1047,26 +1048,26 @@
           "mean": 29.5
         },
         "pressureScore": {
-          "median": 24.0,
-          "p25": 20.0,
-          "p75": 28.0,
-          "mean": 24.0
+          "median": 19.0,
+          "p25": 15.0,
+          "p75": 23.0,
+          "mean": 19.5
         },
         "combatPressure": {
           "median": 31.0,
           "p25": 20.0,
           "p75": 52.0,
-          "mean": 48.1
+          "mean": 48.0
         },
         "cumulativeDamageProxy": {
-          "median": 130.0,
+          "median": 129.0,
           "p25": 93.0,
-          "p75": 192.0,
-          "mean": 171.6
+          "p75": 191.0,
+          "mean": 170.9
         },
         "commanderCast": 98.4,
-        "firstThreat": 100.0,
-        "meaningfulBoard": 100.0,
+        "firstThreat": 99.9,
+        "meaningfulBoard": 99.7,
         "lethalProxy": 98.6,
         "comboLethal": 22.2
       }
@@ -1166,7 +1167,7 @@
           "4": 39.6,
           "5": 67.7,
           "6": 84.4,
-          "7": 91.7,
+          "7": 91.8,
           "8": 95.2,
           "9": 97.3,
           "10": 98.4
@@ -1175,31 +1176,31 @@
       },
       "firstThreat": {
         "byTurn": {
-          "1": 19.2,
-          "2": 55.5,
-          "3": 87.3,
-          "4": 96.5,
-          "5": 99.1,
-          "6": 99.7,
-          "7": 99.9,
-          "8": 100.0,
-          "9": 100.0,
-          "10": 100.0
+          "1": 0.0,
+          "2": 11.6,
+          "3": 58.0,
+          "4": 82.3,
+          "5": 93.4,
+          "6": 97.6,
+          "7": 98.9,
+          "8": 99.5,
+          "9": 99.8,
+          "10": 99.9
         },
-        "medianTurn": 2
+        "medianTurn": 3
       },
       "meaningfulBoard": {
         "byTurn": {
           "1": 0.0,
-          "2": 8.2,
-          "3": 49.9,
-          "4": 84.7,
-          "5": 95.9,
-          "6": 98.9,
-          "7": 99.5,
-          "8": 99.8,
-          "9": 99.9,
-          "10": 100.0
+          "2": 0.1,
+          "3": 15.9,
+          "4": 61.4,
+          "5": 85.4,
+          "6": 94.9,
+          "7": 97.7,
+          "8": 98.9,
+          "9": 99.4,
+          "10": 99.7
         },
         "medianTurn": 4
       },
@@ -1209,11 +1210,11 @@
           "2": 0.0,
           "3": 0.0,
           "4": 0.0,
-          "5": 1.6,
-          "6": 24.5,
-          "7": 65.6,
-          "8": 87.7,
-          "9": 96.0,
+          "5": 1.4,
+          "6": 23.7,
+          "7": 65.2,
+          "8": 87.5,
+          "9": 95.9,
           "10": 98.6
         },
         "medianTurn": 7
