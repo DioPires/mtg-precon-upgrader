@@ -1,3 +1,4 @@
+import contextlib
 import gc
 import importlib
 import itertools
@@ -3541,8 +3542,7 @@ class XSpellGoldfishTests(unittest.TestCase):
             "X = 2 (each {X} in its cost is X mana). It is supplied from the hand, by a tutor that puts it "
             "into the hand (a bargain tutor by its paid route to the hand) or by a card that returns it to "
             "the hand or lets it be cast from the graveyard, cast at that X; a card that puts it onto the "
-            "battlefield and a bargained free cast do not supply it. Known limits: an X piece a card returns "
-            "is assumed to be in the graveyard, which is not tracked (an over-read), and an X piece already "
+            "battlefield and a bargained free cast do not supply it. Known limit: an X piece already "
             "on the battlefield counts whatever X it entered with.")
         priced = self._methodology(decklist, [dict(line, minX={"Walking Ballista": 2})])
         plain = self._methodology(decklist, [line])
@@ -7603,12 +7603,13 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
         for hand, cast in (([], False), (["Probe Kill"], True)):
             with self.subTest(hand=hand):
                 library, permanents, pool = ["Swamp", "Chrome Mox"], [], exporter.GoldfishManaPool([])
-                hand = list(hand)
+                hand, exiled = list(hand), set()
                 exporter.resolve_cascade_triggers(spell, cascade, 3, pool, library, hand, permanents, [],
-                                                  profiles, ["B"], set(), context, True)
+                                                  profiles, ["B"], set(), exiled, context, True)
                 self.assertEqual([p["name"] for p in permanents], ["Chrome Mox"] if cast else [])
                 self.assertEqual(library, ["Swamp"] if cast else ["Chrome Mox", "Swamp"])
-                self.assertEqual((hand, mana_letters(pool.sources)), ([], ["B"]) if cast else ([], []))
+                self.assertEqual((hand, exiled, mana_letters(pool.sources)),
+                                 ([], {"Probe Kill"}, ["B"]) if cast else ([], set(), []))
 
     def test_a_cascaded_mana_aura_needs_a_land_to_enchant(self):
         # Cascade off a {4} spell finds Utopia Sprawl ("Enchant Forest"). With
@@ -7626,7 +7627,7 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
                 library, permanents, lands = ["Plains", "Utopia Sprawl"], [], []
                 exporter.put_land_onto_battlefield(land, 1, False, permanents, lands, profiles, ["G", "W"])
                 exporter.resolve_cascade_triggers(spell, cascade, 3, exporter.GoldfishManaPool([]), library, [],
-                                                  permanents, lands, profiles, ["G", "W"], set(), context, True)
+                                                  permanents, lands, profiles, ["G", "W"], set(), set(), context, True)
                 self.assertEqual(([p["name"] for p in permanents], library),
                                  ([land, "Utopia Sprawl"], ["Plains"]) if cast
                                  else ([land], ["Utopia Sprawl", "Plains"]))
@@ -11240,7 +11241,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # The deck's own methodology (16 games) against a deck of Forests
         # under another id: the engine's paragraph (the plan's lines and
         # costs, the drain, the reading left open, the optional parts) and
-        # the five stock sentences it qualifies, once each in the first and
+        # the four stock sentences it qualifies, once each in the first and
         # never in the second.
         def methodology(decklist, deck, deck_id):
             with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
@@ -11251,8 +11252,6 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         phrases = ("In this deck Combo lethal is the land-sacrifice engine's readiness (below)",
                    "In this deck the land-sacrifice engine holds its own cards instead (below).",
                    "from the hand, and the land-sacrifice engine's kill cards and tutors (below).",
-                   "a tutor's target in the library (the land-sacrifice engine's tutors, below, find only a piece "
-                   "still in the library).",
                    "Urza's Saga's chapter III search, except in this deck's land-sacrifice engine (below);",
                    "Line A, a free outlet and a mass return: 4L + 2g.",
                    "Line B, a mass sacrifice and a free outlet or the other mass sacrifice: 2L + 2F.",
@@ -12286,10 +12285,10 @@ class ManaPilotHelperTests(unittest.TestCase):
         for name, hand, exiled, hand_after, mana in cases:
             with self.subTest(permanent=name, hand=hand):
                 record = {"manaAtoms": list(profiles[name]["manaAtoms"])}
-                hand = list(hand)
-                got = exporter.imprint_from_hand(record, profiles[name], hand, profiles, context, False)
-                self.assertEqual((got, hand, mana_letters(record["manaAtoms"])),
-                                 (exiled, hand_after, mana))
+                hand, exile = list(hand), set()
+                got = exporter.imprint_from_hand(record, profiles[name], hand, profiles, context, False, exile)
+                self.assertEqual((got, exile, hand, mana_letters(record["manaAtoms"])),
+                                 (exiled, {exiled} - {None}, hand_after, mana))
 
     def test_an_imprint_never_exiles_a_line_member_tutor_or_reanimation_spell(self):
         # With Probe BB in a combo line and Probe Kill a tutor (by its role),
@@ -12550,11 +12549,12 @@ class GoldfishMulliganTests(unittest.TestCase):
     (counterspell, held; tutor, finding a card of mana value 2: Probe Combo
     A), and Probe Raise, Probe Revive, Probe Seek and Probe Entomb their
     roles and tags; a recursion or tutor role is not interaction. The gate decides what the mulligan keeps
-    (mulliganKeep): the line members and the tutor and recursion cards whose
-    tags can supply one of them from the hand (decision 6). "combo" is a
-    combo line of Probe Combo A and Probe Combo B, two instants (both pieces,
-    Probe Seek and Probe Raise; not Probe Revive, which matches no piece, nor
-    Probe Entomb, a to-graveyard tutor); "assembly" is the same pair as the
+    (mulliganKeep): the line members and the tutor and recursion cards that
+    can supply one of them from the hand (decision 6; slice B's reachable
+    routes). "combo" is a combo line of Probe Combo A and Probe Combo B, two
+    instants (both pieces, Probe Seek, and Probe Raise with Probe Entomb, the
+    to-graveyard tutor that feeds it; not Probe Revive, which matches no
+    piece); "assembly" is the same pair as the
     deck's only assembly line (both members and Probe Seek: assembly reads no
     recursion card); "none" has no gate (nothing); "deploy" has no gate and a
     deploy engine whose Equipment is Probe Blade (Probe Blade)."""
@@ -12782,20 +12782,22 @@ class GoldfishMulliganTests(unittest.TestCase):
             ("assembly only: the to_graveyard tutor is not kept", "assembly",
              ["Forest", "Forest", "Swamp", "Probe Entomb", "Probe Seek", "Probe Combo A", "Probe Combo B"],
              "Probe Entomb", ["Forest", "Forest", "Swamp", "Probe Seek", "Probe Combo A", "Probe Combo B"]),
-            # Decision 6: a to-graveyard tutor supplies nothing, so it is not
-            # kept; the pieces and the to-hand tutor stay.
-            ("combo: the graveyard tutor is not kept and goes", "combo",
+            # Slice B (owner-approved 2026-12-22): the deck's Probe Raise can
+            # return what Probe Entomb puts into the graveyard, so the
+            # to-graveyard tutor is kept as the pair's feeder; every spell is
+            # kept and the dearest, Probe Seek (7), goes.
+            ("combo: the graveyard tutor of a fed pair is kept", "combo",
              ["Forest", "Forest", "Swamp", "Probe Entomb", "Probe Seek", "Probe Combo A", "Probe Combo B"],
-             "Probe Entomb", ["Forest", "Forest", "Swamp", "Probe Seek", "Probe Combo A", "Probe Combo B"]),
+             "Probe Seek", ["Forest", "Forest", "Swamp", "Probe Entomb", "Probe Combo A", "Probe Combo B"]),
             # Decision 6: a recursion spell whose tags match no piece (a
             # creature to the battlefield; both pieces are instants) is not
             # kept: the dearer spell, it goes before Probe Two...
             ("combo: a recursion spell that matches no piece is not kept and goes", "combo",
              ["Forest", "Forest", "Swamp", "Probe Revive", "Probe Two", "Probe Combo A", "Probe Combo B"],
              "Probe Revive", ["Forest", "Forest", "Swamp", "Probe Two", "Probe Combo A", "Probe Combo B"]),
-            # ...and one whose tags match a piece (an instant to the hand) is
-            # kept: the spell outside the keep goes, not the dearer kept one.
-            ("combo: a recursion spell that matches a piece is kept", "combo",
+            # ...and one whose tags match a piece (an instant to the hand) that
+            # Probe Entomb, in the deck, can put into the graveyard is kept: the spell outside the keep goes, not the dearer kept one.
+            ("combo: a recursion spell that matches a piece and can be fed is kept", "combo",
              ["Forest", "Forest", "Swamp", "Probe Raise", "Probe Two", "Probe Combo A", "Probe Combo B"],
              "Probe Two", ["Forest", "Forest", "Swamp", "Probe Raise", "Probe Combo A", "Probe Combo B"]),
             ("deploy engine: its Equipment stays, the dearer other spell goes", "deploy",
@@ -13611,6 +13613,14 @@ class CastPriorityHoldTests(unittest.TestCase):
         self.assertEqual(by_turn[2]["comboLethal"], 1)
 
 
+def deck_library(context: dict, commander: str, hand, permanents, elsewhere=()) -> list[str]:
+    """The library of a combo check called directly: every card of the
+    context's deck that is not in ``hand``, on the battlefield or named in
+    ``elsewhere`` (the cards a case puts in the graveyard or in exile)."""
+    gone = {commander, *hand, *elsewhere} | {permanent["name"] for permanent in permanents}
+    return [name for name in context["profiles"] if name not in gone]
+
+
 class ComboStartPieceTests(unittest.TestCase):
     """A combo line's ``startPiece`` is cast to start the loop.
 
@@ -13623,8 +13633,9 @@ class ComboStartPieceTests(unittest.TestCase):
     that turn, and neither can a Top that only a return to the battlefield
     could deliver. Synthetic pieces: {1} start piece, {4} and {2} partners, a
     {3} unrelated artifact, a {2} recursion spell that returns a card to the
-    battlefield, a {1} to-graveyard tutor (it supplies nothing while the
-    graveyard is assumed) and a {2} to-hand tutor. Every board is built
+    battlefield, a {1} to-graveyard tutor (it supplies nothing alone) and a
+    {2} to-hand tutor. A missing piece is in the library unless its case names
+    it as in the graveyard. Every board is built
     through ``resolve_cast_effects``, the path the goldfish uses to put a cast
     permanent on the battlefield, in the order listed.
     """
@@ -13706,7 +13717,7 @@ class ComboStartPieceTests(unittest.TestCase):
     SPARE = 9
 
     # (label, win conditions, hand, battlefield [(name, cast turn)] in entry
-    #  order, mana in the pool, ready). TURN is 5.
+    #  order, mana in the pool, ready, *the pieces in the graveyard). TURN is 5.
     READY_CASES = [
         ("start piece out since turn 3, empty pool",
          [WINCON], [], EARLIER_BOARD, 0, False),
@@ -13745,7 +13756,7 @@ class ComboStartPieceTests(unittest.TestCase):
          [WINCON], ["Forge Piece"], [("Top Piece", 3), ("Raker Piece", 4)], 5,
          True),
         ("start piece only reachable by reanimation, spare mana",
-         [WINCON], ["Reanimate Piece"], PARTNERS_OUT, SPARE, False),
+         [WINCON], ["Reanimate Piece"], PARTNERS_OUT, SPARE, False, "Top Piece"),
         ("start piece only reachable by to_graveyard tutor + reanimation, "
          "spare mana",
          [WINCON], ["Entomb Piece", "Reanimate Piece"], PARTNERS_OUT, SPARE,
@@ -13759,7 +13770,7 @@ class ComboStartPieceTests(unittest.TestCase):
          [WINCON], ["Entomb Piece", "Reanimate Piece", "Tutor Piece"],
          PARTNERS_OUT, 2, False),
         ("start piece out since turn 3, partner reanimated, pool {2} + its {1}",
-         [WINCON], ["Reanimate Piece"], RAKER_MISSING, 3, True),
+         [WINCON], ["Reanimate Piece"], RAKER_MISSING, 3, True, "Raker Piece"),
         ("start piece in hand, pool holds its {1}",
          [WINCON], ["Top Piece"], PARTNERS_OUT, 1, True),
         ("start piece in hand, empty pool",
@@ -13780,24 +13791,26 @@ class ComboStartPieceTests(unittest.TestCase):
         ("no startPiece, Top cast this turn before a partner, empty pool",
          [PLAIN], [], TOP_BEFORE_PARTNER, 0, True),
         ("no startPiece, partner reanimated, pool holds exactly its {2}",
-         [PLAIN], ["Reanimate Piece"], RAKER_MISSING, 2, True),
+         [PLAIN], ["Reanimate Piece"], RAKER_MISSING, 2, True, "Raker Piece"),
         ("no startPiece, partner reanimated, pool {1} short",
-         [PLAIN], ["Reanimate Piece"], RAKER_MISSING, 1, False),
-        # The to-graveyard tutor supplies nothing, and does not stand in the
-        # way of the recursion spell alone, which pays {2}.
+         [PLAIN], ["Reanimate Piece"], RAKER_MISSING, 1, False, "Raker Piece"),
+        # A partner in the graveyard: the to-graveyard tutor does not stand in
+        # the way of the recursion spell alone, which pays {2}. (In the
+        # library: GraveyardRecursionTests, played.)
         ("no startPiece, to-graveyard tutor and recursion spell, pool exactly {2}",
-         [PLAIN], ["Entomb Piece", "Reanimate Piece"], RAKER_MISSING, 2, True),
+         [PLAIN], ["Entomb Piece", "Reanimate Piece"], RAKER_MISSING, 2, True, "Raker Piece"),
         ("no startPiece, to-graveyard tutor alone, spare mana",
          [PLAIN], ["Entomb Piece"], RAKER_MISSING, SPARE, False),
     ]
 
     def test_combo_ready_charges_a_start_piece_already_on_the_battlefield(self):
-        for label, wincons, hand, board, mana, expected in self.READY_CASES:
+        for label, wincons, hand, board, mana, expected, *graveyard in self.READY_CASES:
             with self.subTest(label):
                 context = self._context(wincons)
+                permanents = self._board(context, board)
                 ready = exporter.combo_ready_this_turn(
-                    turn=self.TURN, hand=list(hand),
-                    permanents=self._board(context, board),
+                    turn=self.TURN, hand=list(hand), permanents=permanents,
+                    library=deck_library(context, self.COMMANDER, hand, permanents, graveyard), exiled=set(),
                     combo_lines=context["comboLines"],
                     profiles=context["profiles"],
                     pool=exporter.GoldfishManaPool([frozenset({"G"})] * mana),
@@ -13899,7 +13912,8 @@ class ComboLineMinXTests(unittest.TestCase):
     SPARE = 9
 
     # (label, win condition, hand, battlefield [(name, cast turn)], mana in
-    #  the pool, ready). TURN is 5. Costs by hand: X Piece at X = 2 is 4 mana,
+    #  the pool, ready, *the pieces in the graveyard; a missing piece not
+    # named there is in the library). TURN is 5. Costs by hand: X Piece at X = 2 is 4 mana,
     # at X = 1 is 2 mana, at X = 0 nothing.
     READY_CASES = [
         ("minX 2, X piece in hand, pool 3", MINX, ["X Piece"], PARTNER_OUT, 3, False),
@@ -13910,7 +13924,7 @@ class ComboLineMinXTests(unittest.TestCase):
         ("minX 2, both pieces in hand, pool {3} + 4", MINX, ["X Piece", "Partner Piece"], [], 7, True),
         ("minX 2, to-hand tutor, pool {2} + 4 - 1", MINX, ["Tutor Piece"], PARTNER_OUT, 5, False),
         ("minX 2, to-hand tutor, pool {2} + 4", MINX, ["Tutor Piece"], PARTNER_OUT, 6, True),
-        ("minX 2, reanimation only, spare mana", MINX, ["Reanimate Piece"], PARTNER_OUT, SPARE, False),
+        ("minX 2, reanimation only, spare mana", MINX, ["Reanimate Piece"], PARTNER_OUT, SPARE, False, "X Piece"),
         ("minX 2, to-graveyard tutor and reanimation, spare mana", MINX, ["Entomb Piece", "Reanimate Piece"],
          PARTNER_OUT, SPARE, False),
         # The bargain tutor's free cast (X = 0) does not supply the piece; its
@@ -13925,13 +13939,14 @@ class ComboLineMinXTests(unittest.TestCase):
         ("minX 2 start piece out since turn 4, pool 4", START, [], PARTNER_OUT + [("X Piece", 4)], 4, True),
         ("no minX, X piece in hand, empty pool", PLAIN, ["X Piece"], PARTNER_OUT, 0, True),
         ("no minX, to-hand tutor, pool {2}", PLAIN, ["Tutor Piece"], PARTNER_OUT, 2, True),
-        ("no minX, reanimation, pool {2}", PLAIN, ["Reanimate Piece"], PARTNER_OUT, 2, True),
-        ("no minX, reanimation, pool {1}", PLAIN, ["Reanimate Piece"], PARTNER_OUT, 1, False),
-        # The to-graveyard tutor supplies nothing; the recursion spell alone pays {2}.
+        ("no minX, reanimation, pool {2}", PLAIN, ["Reanimate Piece"], PARTNER_OUT, 2, True, "X Piece"),
+        ("no minX, reanimation, pool {1}", PLAIN, ["Reanimate Piece"], PARTNER_OUT, 1, False, "X Piece"),
+        # In the graveyard already, the recursion spell alone pays {2}. (In the
+        # library: GraveyardRecursionTests, played.)
         ("no minX, to-graveyard tutor and reanimation, pool {2}", PLAIN,
-         ["Entomb Piece", "Reanimate Piece"], PARTNER_OUT, 2, True),
+         ["Entomb Piece", "Reanimate Piece"], PARTNER_OUT, 2, True, "X Piece"),
         ("no minX, to-graveyard tutor and reanimation, pool {1}", PLAIN,
-         ["Entomb Piece", "Reanimate Piece"], PARTNER_OUT, 1, False),
+         ["Entomb Piece", "Reanimate Piece"], PARTNER_OUT, 1, False, "X Piece"),
         # The missing piece is Partner Piece ({3}, mana value 3): bargained, the
         # bargain tutor casts it free with the enchantment as its object
         # (pool {1}); with no object it goes to the hand: {1} + {3}. The X
@@ -13945,11 +13960,13 @@ class ComboLineMinXTests(unittest.TestCase):
     ]
 
     def test_the_gate_prices_an_x_piece_at_its_lines_min_x(self):
-        for label, wincon, hand, board, mana, expected in self.READY_CASES:
+        for label, wincon, hand, board, mana, expected, *graveyard in self.READY_CASES:
             with self.subTest(label):
                 context = self._context([wincon])
+                permanents = self._board(context, board)
                 ready = exporter.combo_ready_this_turn(
-                    turn=self.TURN, hand=list(hand), permanents=self._board(context, board),
+                    turn=self.TURN, hand=list(hand), permanents=permanents,
+                    library=deck_library(context, self.COMMANDER, hand, permanents, graveyard), exiled=set(),
                     combo_lines=context["comboLines"], profiles=context["profiles"],
                     pool=exporter.GoldfishManaPool([frozenset({"G"})] * mana),
                     commander_name=self.COMMANDER)
@@ -14171,11 +14188,13 @@ class ComboLineFieldTests(unittest.TestCase):
         return permanents
 
     def totals(self, lines, hand, board, commander=COMMANDER) -> list[int]:
-        """The totals of every cost combo_line_costs gives, sorted."""
+        """The totals of every cost combo_line_costs gives, sorted; every
+        missing piece is in the library."""
         context = self.context(lines, list(hand) + [name for name, _ in board], commander)
+        permanents = self.board(context, board)
         return sorted(cost["total"] for cost in exporter.combo_line_costs(
-            self.TURN, list(hand), self.board(context, board), context["comboLines"], context["profiles"],
-            commander))
+            self.TURN, list(hand), permanents, deck_library(context, commander, hand, permanents), set(),
+            context["comboLines"], context["profiles"], commander))
 
     def check(self, cases, commander=COMMANDER) -> None:
         for label, lines, hand, board, expected in cases:
@@ -14269,7 +14288,8 @@ class ComboLineFieldTests(unittest.TestCase):
         for mana, expected in (("WW" + "C" * 7, True), ("WW" + "C" * 6, False)):
             with self.subTest(pool=mana):
                 self.assertEqual(exporter.combo_ready_this_turn(
-                    turn=self.TURN, hand=[heliod, ballista], permanents=[], combo_lines=context["comboLines"],
+                    turn=self.TURN, hand=[heliod, ballista], permanents=[], library=[], exiled=set(),
+                    combo_lines=context["comboLines"],
                     profiles=context["profiles"], pool=exporter.GoldfishManaPool([frozenset({c}) for c in mana]),
                     commander_name=self.COMMANDER), expected)
         # An extra cost and an equip cost with a hybrid and a Phyrexian
@@ -14292,15 +14312,15 @@ class ComboLineFieldTests(unittest.TestCase):
                 ("equip {G/W}{R/P}, pool R", equip, equip_board, "R", False)):
             with self.subTest(label):
                 self.assertEqual(exporter.combo_ready_this_turn(
-                    turn=self.TURN, hand=[], permanents=board, combo_lines=priced["comboLines"],
-                    profiles=priced["profiles"], pool=exporter.GoldfishManaPool([frozenset({c}) for c in mana]),
+                    turn=self.TURN, hand=[], permanents=board, library=[], exiled=set(),
+                    combo_lines=priced["comboLines"], profiles=priced["profiles"], pool=exporter.GoldfishManaPool([frozenset({c}) for c in mana]),
                     commander_name=self.COMMANDER), expected)
         # Both pieces out: the extra cost is {1}{W}, not two of any mana.
         out = self.board(context, [(heliod, 4), (ballista, 5)])
         for mana, expected in (("CC", False), ("WC", True)):
             with self.subTest(pool=mana, board="both out"):
                 self.assertEqual(exporter.combo_ready_this_turn(
-                    turn=self.TURN, hand=[], permanents=out, combo_lines=context["comboLines"],
+                    turn=self.TURN, hand=[], permanents=out, library=[], exiled=set(), combo_lines=context["comboLines"],
                     profiles=context["profiles"], pool=exporter.GoldfishManaPool([frozenset({c}) for c in mana]),
                     commander_name=self.COMMANDER), expected)
 
@@ -14380,7 +14400,8 @@ class ComboLineFieldTests(unittest.TestCase):
         context = self.context([kaldra_line], ["Expedite"])
         board = self.board(context, [(hidetsugu, 6), (solphim, 4), (kaldra, 3)])
         self.assertTrue(exporter.combo_ready_this_turn(
-            turn=self.TURN, hand=["Expedite"], permanents=board, combo_lines=context["comboLines"],
+            turn=self.TURN, hand=["Expedite"], permanents=board, library=[], exiled=set(),
+            combo_lines=context["comboLines"],
             profiles=context["profiles"], pool=exporter.GoldfishManaPool([frozenset({"R"})]),
             commander_name=self.COMMANDER))
 
@@ -14961,7 +14982,8 @@ class ComboCheckSubstituteTests(unittest.TestCase):
     commander of no use here) and "Probe Twofold" (a {1} sorcery that either
     finds a card or returns one to the hand). Every board is put on the
     battlefield on turn 3 through resolve_cast_effects; the check is on turn
-    5. A pool is written one letter per mana: W, U, B, R, G or C."""
+    5. A pool is written one letter per mana: W, U, B, R, G or C. A missing
+    piece is in the library unless its case names it as in the graveyard."""
 
     TURN = 5
     COMMANDER = "Probe Rule Commander"
@@ -15043,6 +15065,15 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         "Living Death": {"primary_role": "recursion", "recursion_mode": "none"},
         "Reanimate": {"primary_role": "recursion", "recursion_targets": ["creature"],
                       "recursion_mode": "to_battlefield"},
+        "Entomb": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_mode": "to_graveyard"},
+        "Buried Alive": {"primary_role": "tutor", "tutor_targets": ["creature"], "tutor_mode": "to_graveyard"},
+        "Victimize": {"primary_role": "recursion", "recursion_targets": ["creature"],
+                      "recursion_mode": "to_battlefield", "recursion_extra_cost": "sacrifice-creature"},
+        # zada-hedron-grinder.
+        "Underworld Breach": {
+            "primary_role": "recursion", "recursion_mode": "cast_from_graveyard",
+            "recursion_targets": ["artifact", "battle", "creature", "enchantment", "instant", "planeswalker",
+                                  "sorcery"]},
         "Probe Twofold": {"primary_role": "tutor", "secondary_role": "recursion", "recursion_targets": ["any"],
                           "recursion_mode": "to_hand"},
         "Probe Artifact Tutor": {"primary_role": "tutor", "tutor_extra_cost": "sacrifice-artifact"},
@@ -15081,17 +15112,25 @@ class ComboCheckSubstituteTests(unittest.TestCase):
     def pool(mana: str) -> "exporter.GoldfishManaPool":
         return exporter.GoldfishManaPool([frozenset({letter}) for letter in mana])
 
-    def combo_ready(self, line, hand, battlefield, mana) -> bool:
-        context = self.context(list(line["pieces"]) + list(hand) + list(battlefield), [line])
+    def combo_ready(self, line, hand, battlefield, mana, graveyard=()) -> bool:
+        haste = [name for sources in line.get("readyHaste", {}).values() for name in sources]
+        context = self.context(list(line["pieces"]) + haste + list(hand) + list(battlefield), [line])
+        permanents = self.board(context, battlefield)
         return exporter.combo_ready_this_turn(
-            turn=self.TURN, hand=list(hand), permanents=self.board(context, battlefield),
-            combo_lines=context["comboLines"], profiles=context["profiles"], pool=self.pool(mana),
-            commander_name=self.COMMANDER)
+            turn=self.TURN, hand=list(hand), permanents=permanents,
+            library=deck_library(context, self.COMMANDER, hand, permanents, graveyard), exiled=set(),
+            combo_lines=context["comboLines"], profiles=context["profiles"],
+            pool=self.pool(mana), commander_name=self.COMMANDER)
 
     def check(self, cases) -> None:
-        for label, line, hand, battlefield, mana, expected in cases:
+        """Each case: (label, line, hand, battlefield, mana, ready, *the
+        pieces in the graveyard). One a recursion card makes ready is not
+        ready with those pieces still in the library."""
+        for label, line, hand, battlefield, mana, expected, *graveyard in cases:
             with self.subTest(label):
-                self.assertEqual(self.combo_ready(line, hand, battlefield, mana), expected)
+                self.assertEqual(self.combo_ready(line, hand, battlefield, mana, graveyard), expected)
+                if graveyard and expected:
+                    self.assertFalse(self.combo_ready(line, hand, battlefield, mana), "still in the library")
 
     # Every line below has Heliod, Sun-Crowned on the battlefield as its
     # partner unless it says otherwise.
@@ -15121,11 +15160,11 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # Forge Anew ({2}{W}): "return target Equipment card ... to the
             # battlefield": the Sword is not paid.
             ("Forge Anew, an Equipment, pool W + 2", line("Sword of Feast and Famine", self.HELIOD),
-             ["Forge Anew"], heliod, "WCC", True),
+             ["Forge Anew"], heliod, "WCC", True, "Sword of Feast and Famine"),
             ("Forge Anew, an Equipment, pool W + 1", line("Sword of Feast and Famine", self.HELIOD),
-             ["Forge Anew"], heliod, "WC", False),
+             ["Forge Anew"], heliod, "WC", False, "Sword of Feast and Famine"),
             ("Forge Anew, an artifact that is not an Equipment", line("Isochron Scepter", self.HELIOD),
-             ["Forge Anew"], heliod, "W" + self.SPARE, False),
+             ["Forge Anew"], heliod, "W" + self.SPARE, False, "Isochron Scepter"),
             # Goblin Matron ({2}{R}): "a Goblin card", to the hand. Goblin
             # Recruiter ({1}{R}) is a Goblin; Fable of the Mirror-Breaker's
             # front face is a Saga, only its back face a Goblin.
@@ -15140,11 +15179,13 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # mana, returns "a permanent card with an odd mana value" to the
             # battlefield. Glaring Fleshraker has mana value 3, Mystic Forge 4.
             ("Desecrate Reality, an odd mana value, seven mana with three colourless",
-             line("Glaring Fleshraker", self.HELIOD), ["Desecrate Reality"], heliod, "CCCWWWW", True),
+             line("Glaring Fleshraker", self.HELIOD), ["Desecrate Reality"], heliod, "CCCWWWW", True,
+             "Glaring Fleshraker"),
             ("Desecrate Reality, an odd mana value, seven mana with two colourless",
-             line("Glaring Fleshraker", self.HELIOD), ["Desecrate Reality"], heliod, "CCWWWWW", False),
+             line("Glaring Fleshraker", self.HELIOD), ["Desecrate Reality"], heliod, "CCWWWWW", False,
+             "Glaring Fleshraker"),
             ("Desecrate Reality, an even mana value", line("Mystic Forge", self.HELIOD),
-             ["Desecrate Reality"], heliod, "CCC" + "W" * 9, False),
+             ["Desecrate Reality"], heliod, "CCC" + "W" * 9, False, "Mystic Forge"),
             # Natural Order ({2}{G}{G}): sacrifice a green creature, put a
             # green creature card onto the battlefield. Scurry Oak is green,
             # Rosie Cotton of South Lane white; Eternal Witness and Fauna
@@ -15168,9 +15209,9 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # Agadeem's Awakening keeps its spell ({X}{B}{B}{B}, a land on its
             # back): it returns Blood Artist (mana value 2) at X = 2.
             ("Agadeem's Awakening, Blood Artist, pool BBB + 2", line("Blood Artist", self.HELIOD),
-             ["Agadeem's Awakening // Agadeem, the Undercrypt"], heliod, "BBBCC", True),
+             ["Agadeem's Awakening // Agadeem, the Undercrypt"], heliod, "BBBCC", True, "Blood Artist"),
             ("Agadeem's Awakening, Blood Artist, pool BBB + 1", line("Blood Artist", self.HELIOD),
-             ["Agadeem's Awakening // Agadeem, the Undercrypt"], heliod, "BBBC", False),
+             ["Agadeem's Awakening // Agadeem, the Undercrypt"], heliod, "BBBC", False, "Blood Artist"),
         ])
 
     def test_what_the_card_costs_and_its_extra_cost_objects(self):
@@ -15244,25 +15285,25 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # Elena, Turk Recruit ({2}{W}) returns Walking Ballista, cast at
             # X = 2: {2}{W} + {4}.
             ("Elena returns Walking Ballista, pool W + 6", ballista, ["Elena, Turk Recruit"], heliod,
-             "W" + "C" * 6, True),
+             "W" + "C" * 6, True, "Walking Ballista"),
             ("Elena returns Walking Ballista, pool W + 5", ballista, ["Elena, Turk Recruit"], heliod,
-             "W" + "C" * 5, False),
+             "W" + "C" * 5, False, "Walking Ballista"),
             # Eternal Witness ({1}{G}{G}) returns the start piece: + {1}.
             ("Eternal Witness returns the start piece, pool GG + 2", top, ["Eternal Witness"], forge_out,
-             "GGCC", True),
+             "GGCC", True, "Sensei's Divining Top"),
             ("Eternal Witness returns the start piece, pool GG + 1", top, ["Eternal Witness"], forge_out,
-             "GGC", False),
+             "GGC", False, "Sensei's Divining Top"),
             # Pinnacle Monk ({3}{R}{R}) returns Twinflame ({1}{R}) to the hand.
             ("Pinnacle Monk returns Twinflame, pool RRR + 4", line("Twinflame", "Dualcaster Mage"),
-             ["Pinnacle Monk // Mystic Peak"], ["Dualcaster Mage"], "RRRCCCC", True),
+             ["Pinnacle Monk // Mystic Peak"], ["Dualcaster Mage"], "RRRCCCC", True, "Twinflame"),
             ("Pinnacle Monk returns Twinflame, pool RRR + 3", line("Twinflame", "Dualcaster Mage"),
-             ["Pinnacle Monk // Mystic Peak"], ["Dualcaster Mage"], "RRRCCC", False),
+             ["Pinnacle Monk // Mystic Peak"], ["Dualcaster Mage"], "RRRCCC", False, "Twinflame"),
             # Cast from the graveyard: Flashback ({R}) and Reiterate
             # ({1}{R}{R}) cast with flashback.
             ("Flashback casts Reiterate, pool RRR + 1", line("Reiterate", self.HELIOD), ["Flashback"], heliod,
-             "RRRC", True),
+             "RRRC", True, "Reiterate"),
             ("Flashback casts Reiterate, pool RRR", line("Reiterate", self.HELIOD), ["Flashback"], heliod,
-             "RRR", False),
+             "RRR", False, "Reiterate"),
             # Beseech the Mirror with a bargain object out (Thornbite Staff):
             # free only for a piece of mana value 4 or less that is not a
             # minX piece. Heartless Hidetsugu ({3}{R}{R}, mana value 5) and
@@ -15287,9 +15328,9 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # Sun Titan ({4}{W}{W}) cast as a piece returns Kaya's Ghostform
             # (mana value 1) with its enter trigger: one payment.
             ("Sun Titan as a piece returns Kaya's Ghostform, pool WW + 4", loop, ["Sun Titan"],
-             ["Viscera Seer", "Blood Artist"], "WWCCCC", True),
+             ["Viscera Seer", "Blood Artist"], "WWCCCC", True, "Kaya's Ghostform"),
             ("Sun Titan as a piece returns Kaya's Ghostform, pool WW + 3", loop, ["Sun Titan"],
-             ["Viscera Seer", "Blood Artist"], "WWCCC", False),
+             ["Viscera Seer", "Blood Artist"], "WWCCC", False, "Kaya's Ghostform"),
             # A sorcery piece (Demonic Tutor) is cast as the piece and is not
             # also a substitute; Fabricate is.
             ("a sorcery piece is not also a substitute", line("Demonic Tutor", "Isochron Scepter"),
@@ -15299,7 +15340,7 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # Probe Twofold has both roles and supplies one piece; with
             # Fabricate it supplies the other: {1} + {3} + {2}{U} + {2}.
             ("a card with both roles supplies one piece", line("Ashnod's Altar", "Isochron Scepter", self.HELIOD),
-             ["Probe Twofold"], heliod, "U" + self.SPARE, False),
+             ["Probe Twofold"], heliod, "U" + self.SPARE, False, "Isochron Scepter"),
             ("a card with both roles and Fabricate, pool U + 8",
              line("Ashnod's Altar", "Isochron Scepter", self.HELIOD), ["Probe Twofold", "Fabricate"], heliod,
              "U" + "C" * 8, True),
@@ -15314,11 +15355,12 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         self.check([
             ("later: Fauna Shaman, a creature card to discard", line, ["Fauna Shaman", "Viscera Seer"],
              [self.HELIOD], every, False),
-            ("self: Bloodghast", line, ["Bloodghast"], [self.HELIOD], every, False),
-            ("on_death: Gift of Immortality", line, ["Gift of Immortality"], [self.HELIOD], every, False),
-            ("none: Living Death", line, ["Living Death"], [self.HELIOD], every, False),
+            ("self: Bloodghast", line, ["Bloodghast"], [self.HELIOD], every, False, "Blood Artist"),
+            ("on_death: Gift of Immortality", line, ["Gift of Immortality"], [self.HELIOD], every, False,
+             "Blood Artist"),
+            ("none: Living Death", line, ["Living Death"], [self.HELIOD], every, False, "Blood Artist"),
             # Reanimate ({B}) puts Blood Artist onto the battlefield.
-            ("to_battlefield: Reanimate, pool B", line, ["Reanimate"], [self.HELIOD], "B", True),
+            ("to_battlefield: Reanimate, pool B", line, ["Reanimate"], [self.HELIOD], "B", True, "Blood Artist"),
         ])
 
     def test_every_payable_assignment_is_tried(self):
@@ -15509,10 +15551,11 @@ class ComboCheckSubstituteTests(unittest.TestCase):
              ["Probe Discard Tutor", self.COMMANDER], heliod, self.SPARE, False),
             ("the only creature card is used by the same assignment",
              line("Ashnod's Altar", "Isochron Scepter", self.HELIOD), ["Probe Discard Tutor", "Eternal Witness"],
-             heliod, "GG" + self.SPARE, False),
+             heliod, "GG" + self.SPARE, False, "Isochron Scepter"),
             ("a spare creature card beside the one the assignment uses",
              line("Ashnod's Altar", "Isochron Scepter", self.HELIOD),
-             ["Probe Discard Tutor", "Eternal Witness", "Viscera Seer"], heliod, "GG" + self.SPARE, True),
+             ["Probe Discard Tutor", "Eternal Witness", "Viscera Seer"], heliod, "GG" + self.SPARE, True,
+             "Isochron Scepter"),
             # A Changeling card has every creature subtype: Goblin Matron
             # ({2}{R}) finds Changeling Outcast ({B}), a Shapeshifter...
             ("Goblin Matron finds a Changeling, pool RB + 2", line("Changeling Outcast", self.HELIOD),
@@ -15532,9 +15575,9 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # ({1}{R/W}{R/W}) has mana value 3, above Shepherd of the Cosmos's
             # "mana value 2 or less"; Blood Artist (2) is not.
             ("Shepherd of the Cosmos, Zirda (mana value 3)", line("Zirda, the Dawnwaker", self.HELIOD),
-             ["Shepherd of the Cosmos"], heliod, "WW" + self.SPARE, False),
+             ["Shepherd of the Cosmos"], heliod, "WW" + self.SPARE, False, "Zirda, the Dawnwaker"),
             ("Shepherd of the Cosmos, Blood Artist (mana value 2), pool WW + 4", line("Blood Artist", self.HELIOD),
-             ["Shepherd of the Cosmos"], heliod, "WWCCCC", True),
+             ["Shepherd of the Cosmos"], heliod, "WWCCCC", True, "Blood Artist"),
         ])
 
     def test_more_destinations(self):
@@ -15544,9 +15587,9 @@ class ComboCheckSubstituteTests(unittest.TestCase):
             # A non-permanent piece never goes onto the battlefield: Probe Put
             # Back returns any card there, not Twinflame (a sorcery).
             ("onto the battlefield, a sorcery piece", line("Twinflame", self.HELIOD), ["Probe Put Back"], heliod,
-             self.SPARE, False),
+             self.SPARE, False, "Twinflame"),
             ("onto the battlefield, a permanent piece, pool 1", line("Isochron Scepter", self.HELIOD),
-             ["Probe Put Back"], heliod, "C", True),
+             ["Probe Put Back"], heliod, "C", True, "Isochron Scepter"),
             # Bargained Beseech the Mirror casts the start piece (Sensei's
             # Divining Top, mana value 1) free: its own cost only, with
             # Thornbite Staff as the bargain object; by the hand route + {1}.
@@ -16040,6 +16083,259 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
                          ["primary_role: missing on a card whose front face is not known"])
 
 
+class PieceZoneTests(unittest.TestCase):
+    """The zones a combo-line piece can be in and what each lets a substitute
+    in the hand do (slice B of the combo-check plan, owner-approved
+    2026-12-22). The expected cells are the plan's supply table, written by
+    hand."""
+
+    # zone: (a tutor, a recursion card, a to-graveyard tutor and a recursion
+    # card together), as the plan's table states them. "ready" is "if
+    # payable"; a piece in the hand or on the battlefield is not missing.
+    TABLE = {
+        "library": ("ready", "no", "ready, both paid"),
+        "graveyard": ("no", "ready", "ready, the recursion card paid"),
+        "exile": ("no", "no", "no"),
+        "hand": ("not missing", "not missing", "not missing"),
+        "battlefield": ("not missing", "not missing", "not missing"),
+        "battlefield as a land": ("no", "no", "no"),
+        "command zone": ("no", "no", "no"),
+    }
+
+    def test_the_supply_function_has_the_tables_cells(self):
+        # The third column is the function's "ready with a feeder" cell for a
+        # recursion card, or its own answer where that needs no feeder.
+        zone, supply = exporter.Zone, exporter.Supply
+        expected = {
+            (zone.LIBRARY, "tutor"): supply.READY, (zone.LIBRARY, "recursion"): supply.WITH_FEEDER,
+            (zone.GRAVEYARD, "tutor"): supply.NO, (zone.GRAVEYARD, "recursion"): supply.READY,
+            (zone.EXILE, "tutor"): supply.NO, (zone.EXILE, "recursion"): supply.NO,
+            (zone.HAND, "tutor"): supply.NO, (zone.HAND, "recursion"): supply.NO,
+            (zone.BATTLEFIELD, "tutor"): supply.NO, (zone.BATTLEFIELD, "recursion"): supply.NO,
+            (zone.COMMAND_ZONE, "tutor"): supply.NO, (zone.COMMAND_ZONE, "recursion"): supply.NO,
+        }
+        self.assertEqual({(place, role): exporter.piece_supply(place, role)
+                          for place in zone for role in ("tutor", "recursion")}, expected)
+        self.assertEqual(set(exporter.PIECE_SUPPLY), set(expected))
+
+    def test_the_check_reads_every_cell_of_the_table(self):
+        # Hydroelectric Specimen // Hydroelectric Laboratory ({2}{U}, a
+        # creature, mana value 3) is the piece, since it can be played as its
+        # land; Heliod, Sun-Crowned is out. Each column with every kind of
+        # card it names: Demonic Tutor ({1}{B}, to the hand), Probe Put Tutor
+        # ({1}, onto the battlefield), Beseech the Mirror ({1}{B}{B}{B})
+        # bargained with Thornbite Staff; Eternal Witness ({1}{G}{G}, to the
+        # hand), Reanimate ({B}, onto the battlefield), Underworld Breach
+        # ({1}{R}, cast from the graveyard); Entomb ({B}) with Eternal Witness
+        # and with Reanimate. A cell is read at the pool of the column's full
+        # cost, and a pair again without Entomb's {B}: "both paid" is then not
+        # ready, "the recursion card paid" is. Direct calls: no played game of
+        # this deck puts the Specimen into exile (an imprint never takes a
+        # card a line names outside a list) or into the graveyard (the
+        # goldfish puts a creature card there only by sacrificing it, for its
+        # own ability or as a land, and no card here does; a deck whose piece
+        # is Sakura-Tribe Elder is played in GraveyardRecursionTests).
+        rules = ComboCheckSubstituteTests()
+        piece = "Hydroelectric Specimen // Hydroelectric Laboratory"
+        heliod, staff = rules.HELIOD, "Thornbite Staff"
+        columns = [
+            [(["Demonic Tutor"], "BCCCU", None), (["Probe Put Tutor"], "C", None),
+             (["Beseech the Mirror"], "BBBC", None)],
+            [(["Eternal Witness"], "GGCCCU", None), (["Reanimate"], "B", None), (["Underworld Breach"], "RCCCU", None)],
+            [(["Entomb", "Eternal Witness"], "BGGCCCU", "GGCCCU"), (["Entomb", "Reanimate"], "BB", "B")],
+        ]
+
+        def ready(zone, hand, mana):
+            commander = piece if zone == "command zone" else rules.COMMANDER
+            names = [piece, heliod, staff, *hand]
+            metadata = {name: rules.SYNTHETIC.get(name) or FLEET_METADATA[name]
+                        for name in names + [rules.COMMANDER]}
+            deck = {"decklist": [dict({"name": name, **FIXTURE_ROLE}, **rules.TAGS.get(name, {}))
+                                 for name in names if name != commander],
+                    "winConditions": [rules.line(piece, heliod)]}
+            context = exporter.build_goldfish_context([entry["name"] for entry in deck["decklist"]], deck, metadata,
+                                                      commander, ["U", "B", "G", "R"], "synthetic-zones")
+            permanents = rules.board(context, [heliod, staff])
+            if zone == "battlefield":
+                permanents.append({"name": piece, "kind": "spell", "enteredTurn": 3})
+            if zone == "battlefield as a land":
+                exporter.put_land_onto_battlefield(piece, 3, False, permanents, [], context["profiles"], ["U"])
+            return exporter.combo_ready_this_turn(
+                turn=5, hand=hand + [piece] * (zone == "hand"), permanents=permanents,
+                library=["Island"] + [piece] * (zone == "library"), exiled={piece} if zone == "exile" else set(),
+                combo_lines=context["comboLines"], profiles=context["profiles"], pool=rules.pool(mana),
+                commander_name=commander)
+
+        found = {}
+        for zone in self.TABLE:
+            cells = []
+            for column in columns:
+                answers = set()
+                for hand, mana, unfed in column:
+                    if ready(zone, [], "CCU"):
+                        answers.add("not missing")
+                    elif not ready(zone, hand, mana):
+                        answers.add("no")
+                    elif unfed is None:
+                        answers.add("ready")
+                    else:
+                        answers.add("ready, the recursion card paid" if ready(zone, hand, unfed)
+                                    else "ready, both paid")
+                self.assertEqual(len(answers), 1, (zone, answers))
+                cells += answers
+            found[zone] = tuple(cells)
+        self.assertEqual(found, self.TABLE)
+
+    @contextlib.contextmanager
+    def audited(self, cards, commander, metadata):
+        """Every end-of-turn combo check of the games played inside: each of
+        ``cards`` (one copy each) is where the last event seen moved it, and
+        card_zone says so. The events are read off the calls that move a card,
+        all passed through unchanged, as is the check: a spell that resolves
+        (an instant or sorcery card goes to the graveyard, any other onto the
+        battlefield: its printed front face), a land put onto the battlefield,
+        a permanent that leaves (sacrificed, or returned to the hand), an
+        imprint (exile). A card no event moved is in the library or the hand
+        (the commander: the command zone), so one lost without an event fails.
+        Yields the zones seen and the events, as (card, zone). Read at the
+        calls: the export does not publish where a card is."""
+        zone, moved, seen, events = exporter.Zone, {}, set(), []
+        real = {name: getattr(exporter, name) for name in (
+            "combo_ready_this_turn", "commander_mulligan_goldfish", "resolve_cast_effects",
+            "put_land_onto_battlefield", "leave_battlefield", "imprint_from_hand")}
+
+        def move(name, place):
+            moved[name] = place
+            events.append((name, place))
+
+        def new_game(*args, **kwargs):
+            moved.clear()
+            return real["commander_mulligan_goldfish"](*args, **kwargs)
+
+        def resolve(name, *args, **kwargs):
+            if name in cards:  # not a token (a Lotus)
+                front = set(metadata[name]["type_line"].split(" // ")[0].split())
+                move(name, zone.GRAVEYARD if front & {"Instant", "Sorcery"} else zone.BATTLEFIELD)
+            return real["resolve_cast_effects"](name, *args, **kwargs)
+
+        def put_land(name, *args, **kwargs):
+            move(name, zone.BATTLEFIELD)
+            return real["put_land_onto_battlefield"](name, *args, **kwargs)
+
+        def leave(record, permanents, battlefield_lands, sacrificed=True):
+            move(record["name"], zone.GRAVEYARD if sacrificed else zone.HAND)
+            return real["leave_battlefield"](record, permanents, battlefield_lands, sacrificed=sacrificed)
+
+        def imprint(*args, **kwargs):
+            card = real["imprint_from_hand"](*args, **kwargs)
+            if card is not None:
+                move(card, zone.EXILE)
+            return card
+
+        def check(**state):
+            places = {zone.LIBRARY: Counter(state["library"]), zone.HAND: Counter(state["hand"]),
+                      zone.BATTLEFIELD: Counter(record["name"] for record in state["permanents"]),
+                      zone.EXILE: Counter(state["exiled"])}
+            for name in cards:
+                held = [place for place, names in places.items() for _ in range(names[name])]
+                if name in moved:
+                    expected = moved[name]
+                else:
+                    expected = zone.COMMAND_ZONE if name == commander else (
+                        zone.LIBRARY if name in state["library"] else zone.HAND)
+                self.assertEqual(held, [] if expected in (zone.GRAVEYARD, zone.COMMAND_ZONE) else [expected], name)
+                self.assertEqual(exporter.card_zone(name, state["library"], state["hand"], state["permanents"],
+                                                    state["exiled"], state["commander_name"]), expected, name)
+                seen.add(expected)
+            return real["combo_ready_this_turn"](**state)
+
+        with patch.multiple(exporter, combo_ready_this_turn=check, commander_mulligan_goldfish=new_game,
+                            resolve_cast_effects=resolve, put_land_onto_battlefield=put_land, leave_battlefield=leave,
+                            imprint_from_hand=imprint):
+            yield seen, events
+
+    def test_every_card_of_a_played_game_is_where_its_last_move_put_it(self):
+        # Each deck with a combo line, twelve seeded games of its shipped
+        # deck; basic lands and other repeated names are not followed.
+        seen = set()
+        for deck_id in ("broodfire-hatchery", "chain-ignition", "eternal-agony", "eternal-harvest", "hoard-and-bleed",
+                        "perpetual-bloom", "stampede-acres", "the-white-forge", "titan-convergence",
+                        "zada-hedron-grinder"):
+            deck, context = SubstituteFleetTests().deck_context(deck_id)
+            decklist = [entry["name"] for entry in deck["decklist"] for _ in range(entry.get("quantity", 1))]
+            cards = [name for name, count in Counter(decklist).items() if count == 1] + [deck["commander"]]
+            random.seed(7)
+            with self.subTest(deck_id), self.audited(cards, deck["commander"], FLEET_METADATA) as (zones, _):
+                for _ in range(12):
+                    exporter.simulate_goldfish_game(decklist, context, 8)
+                seen |= zones
+        self.assertEqual(seen, set(exporter.Zone))
+
+    def fixed_deal(self, commander, cards, hand, lands, **options):
+        """(the comboLethal curve, how often a game moved each of ``cards``,
+        as {(card, zone): times}) of the audited games of one fixed deal
+        (GraveyardRecursionTests.ready): sixteen games, all the same."""
+        with self.audited([commander, *cards], commander,
+                          {**FLEET_METADATA, **CARDS, **HeldForComboTests.PROBES}) as (_, events):
+            ready = GraveyardRecursionTests().ready(hand, lands, commander=commander, **options)
+        return ready, {event: times / 16 for event, times in Counter(events).items() if event[0] in cards}
+
+    def test_a_returned_land_is_in_the_hand(self):
+        # Buried Ruin ("{T}: Add {C}.") is a piece, its partner Probe Relic
+        # Three ({3}) is cast on turn 3 off it and two Wastes; on the
+        # battlefield as a land it is no piece. Turn 4: Simic Growth Chamber
+        # ("return a land you control to its owner's hand") returns it, first
+        # by name of the three: in the hand it is a piece, and the line is
+        # ready. Turn 5: it is the land drop again. With a Wastes drawn in the
+        # Chamber's place, never. The commander is the Chamber's colours.
+        zone, rules = exporter.Zone, GraveyardRecursionTests()
+        ruin, relic, chamber = "Buried Ruin", "Probe Relic Three", "Simic Growth Chamber"
+        found = {land: self.fixed_deal("Zimone, Infinite Analyst", [ruin, relic, *more],
+                                       [relic] + ["Probe Relic Nine"] * 3,
+                                       [ruin, "Wastes", "Wastes"] + ["Probe Relic Nine"] * 3 + [land], bottom=[],
+                                       pieces=[ruin, relic], colors=("G", "U"))
+                 for land, more in ((chamber, [chamber]), ("Wastes", []))}
+        self.assertEqual(found, {
+            chamber: (rules.from_turn(4), {(ruin, zone.BATTLEFIELD): 2, (ruin, zone.HAND): 1,
+                                           (relic, zone.BATTLEFIELD): 1, (chamber, zone.BATTLEFIELD): 1}),
+            "Wastes": (rules.NEVER, {(ruin, zone.BATTLEFIELD): 1, (relic, zone.BATTLEFIELD): 1})})
+
+    def test_a_copied_spell_is_one_card_in_the_graveyard(self):
+        # zada-hedron-grinder's shipped tables: Zada ({3}{R}, turn 4) copies
+        # Crimson Wisps ({R}, "Target creature ... Draw a card.") for each
+        # other creature: with Goblin Lackey out ({R}, turn 1), one copy. The
+        # Wisps resolve twice on turn 5 and are one card, in the graveyard.
+        # The line's two pieces are never drawn, so it is never ready and
+        # every turn is read.
+        zone, zada, wisps, lackey = exporter.Zone, "Zada, Hedron Grinder", "Crimson Wisps", "Goblin Lackey"
+        pieces = ["Probe Piece Five", "Probe Relic Seven"]
+        found = self.fixed_deal(zada, [zada, wisps, lackey, *pieces], [lackey, wisps], ["Mountain"] * 5, bottom=pieces,
+                                pieces=pieces, colors=("R",), deck_id="zada-hedron-grinder")
+        self.assertEqual(found, (GraveyardRecursionTests.NEVER, {
+            (lackey, zone.BATTLEFIELD): 1, (zada, zone.BATTLEFIELD): 1, (wisps, zone.GRAVEYARD): 2}))
+
+    def test_a_hatched_piece_is_on_the_battlefield(self):
+        # broodfire-hatchery's shipped tables: Atla Palani ({1}{R}{G}{W}: "{2},
+        # {T}: Create a 0/1 green Egg ... Whenever an Egg you control dies,
+        # reveal cards from the top of your library until you reveal a
+        # creature card. Put that card onto the battlefield") and Ashnod's
+        # Altar ("Sacrifice a creature"). The Altar ({3}) is cast on turn 3,
+        # she on turn 4, and on turn 5 {2} makes an Egg; the only creature
+        # card in the library, the colourless Probe Body at its bottom, is
+        # hatched: the line is ready. Without the Altar, never.
+        zone, rules = exporter.Zone, GraveyardRecursionTests()
+        relic, body, atla = rules.RELIC, "Probe Body", "Atla Palani, Nest Tender"
+        found = {card: self.fixed_deal(atla, [atla, relic, card, body], [relic, card], ["Command Tower"] * 8,
+                                       bottom=[body], pieces=[relic, body], colors=("R", "G", "W"),
+                                       deck_id="broodfire-hatchery")
+                 for card in ("Ashnod's Altar", "Probe Relic Three")}
+        self.assertEqual(found, {
+            "Ashnod's Altar": (rules.from_turn(5), {(name, zone.BATTLEFIELD): 1
+                                                    for name in (relic, "Ashnod's Altar", atla, body)}),
+            "Probe Relic Three": (rules.NEVER, {(name, zone.BATTLEFIELD): 1
+                                                for name in (relic, "Probe Relic Three", atla)})})
+
+
 class SubstituteFleetTests(unittest.TestCase):
     """The fleet's deck files after the step-1 tags (owner-accepted 2026-11-24;
     21 decks then, 16 since five were removed on 2026-11-27, 17 with
@@ -16050,7 +16346,8 @@ class SubstituteFleetTests(unittest.TestCase):
     (tests/fixtures/gate_substitutes.json, written by hand from its "Step 1"
     column; for the lines the combo-line corrections changed, owner decision
     27, 2026-11-25, by hand from each entry's tags and the approved line
-    blocks)."""
+    blocks; the pairs a to-graveyard tutor feeds, slice B, 2026-12-22, by hand
+    from the plan's pairing table)."""
 
     ROOT = Path(__file__).resolve().parent.parent
     FIXTURE = json.loads((Path(__file__).resolve().parent / "fixtures" / "gate_substitutes.json").read_text())
@@ -16062,6 +16359,28 @@ class SubstituteFleetTests(unittest.TestCase):
         context = exporter.build_goldfish_context(decklist, deck, FLEET_METADATA, deck["commander"],
                                                   list(index[deck_id]["colors"]) or ["C"], deck_id)
         return deck, context
+
+    def test_a_to_graveyard_tutor_of_no_known_card_type_stops_the_export(self):
+        # A feeder is an instant or sorcery (the plan's pairing rule). The
+        # export of a deck whose Entomb has its type line missing, empty or of
+        # a type the exporter does not know stops and names it; a null type
+        # line stops it sooner, in the deck's mana simulation. As an instant,
+        # a sorcery or a kindred instant the deck exports, and Entomb feeds
+        # Reanimate ({B} + {B}, turn 2: GraveyardRecursionTests).
+        export, printed = exporter.DECK_MAP["eternal-harvest"][1], FLEET_METADATA["Entomb"]
+        named = (ValueError, "eternal-harvest: Entomb: .*type line")
+        for label, entomb, (error, words) in (
+                ("missing", {key: value for key, value in printed.items() if key != "type_line"}, named),
+                ("empty", dict(printed, type_line=""), named),
+                ("unknown", dict(printed, type_line="Conspiracy"), named),
+                ("null", dict(printed, type_line=None), (TypeError, "NoneType"))):
+            with self.subTest(label), self.assertRaisesRegex(error, words):
+                small_export(export, {**FLEET_METADATA, "Entomb": entomb})
+        for type_line in ("Instant", "Sorcery", "Kindred Instant — Zombie"):
+            with self.subTest(type_line), patch.dict(FLEET_METADATA, {"Entomb": dict(printed, type_line=type_line)}):
+                small_export(export)
+                rules = GraveyardRecursionTests()
+                self.assertEqual(rules.ready([rules.RELIC, "Entomb", "Reanimate"], ["Swamp"] * 8), rules.from_turn(2))
 
     def test_every_deck_file_loads_through_the_vocabulary(self):
         gate_tags_lib = importlib.import_module("scripts.gate_tags_lib")
@@ -16102,11 +16421,14 @@ class SubstituteFleetTests(unittest.TestCase):
             with self.subTest(deck=deck_id):
                 deck, context = self.deck_context(deck_id)
                 profiles = context["profiles"]
-                got = defaultdict(lambda: {"combo": defaultdict(set), "assembly": defaultdict(set)})
+                got = defaultdict(lambda: {"combo": defaultdict(set), "assembly": defaultdict(set),
+                                           "feeds": defaultdict(set)})
                 for line in context["comboLines"]:
                     for piece, options in line["deliveries"].items():
                         for option in options:
                             got[option["card"]]["combo"][piece].add(option["route"])
+                            for feeder in option["feeders"]:
+                                got[feeder["card"]]["feeds"][option["card"]].add(piece)
                 for line in context["assemblyLines"]:
                     for options in line["fetches"]:
                         for option in options:
@@ -16764,8 +17086,9 @@ class GoldfishHoldTests(unittest.TestCase):
                 "(no permanent type on its type line) is never cast from the hand"),
              methodology.count(
                  "(a card held back as interaction, a combo-line or assembly piece whose front face is not a "
-                 "permanent or that has {X} in its cost, a reserved tutor or recursion card that is not a "
-                 "permanent, and a card the goldfish plays as its land face are declined and bottomed)")),
+                 "permanent, that has {X} in its cost or that a line casts during the combo (its castFromHand "
+                 "pieces), a reserved tutor or recursion card that is not a permanent, and a card the goldfish "
+                 "plays as its land face are declined and bottomed)")),
             (1, 1))
 
     def test_the_methodology_names_a_deploy_engine_only_in_a_deck_that_has_one(self):
@@ -16840,11 +17163,16 @@ class GoldfishHoldTests(unittest.TestCase):
 # (slice A of the combo-check plan, owner-approved 2026-12-22; the plan's
 # released and still-held tables). "released": a permanent that can supply no
 # piece, cast like any other card: its use is on a later turn, on top of the library,
-# into the graveyard, on itself, on a death or stated as none, or it is a
-# recursion card in a deck with table lines only. "permanents": held, for a
-# route to a piece, or as a line's cast piece (Goblin Recruiter and
-# chain-ignition's Underworld Breach). "spells": held, since the front face is
-# not a permanent. "landFace": played as the land on its back.
+# into the graveyard, on itself, on a death or stated as none, it is a
+# recursion card in a deck with table lines only, or (slice B) a recursion
+# card whose targets nothing in the deck can put into the graveyard: no
+# to-graveyard tutor to pair with and no one-shot permanent among them (Elena,
+# Turk Recruit and Sun Titan in the-white-forge, Phyrexian Reclamation in
+# hoard-and-bleed). "permanents": held, for a reachable route to a piece, as a
+# line's cast piece (Goblin Recruiter and chain-ignition's Underworld Breach),
+# or as wasted cast ahead (eternal-agony's Animate Dead, zada-hedron-grinder's
+# Underworld Breach). "spells": held, since the front face is not a permanent.
+# "landFace": played as the land on its back.
 HELD_AND_RELEASED = {
     "anvil-chorus": {
         "released": ["Master Skald"], "permanents": [], "spells": ["Enlightened Tutor"], "landFace": []},
@@ -16864,8 +17192,8 @@ HELD_AND_RELEASED = {
         "spells": ["Buried Alive", "Diabolic Intent", "Entomb", "Reanimate", "Victimize"],
         "landFace": ["Agadeem's Awakening // Agadeem, the Undercrypt"]},
     "hoard-and-bleed": {
-        "released": ["Bloodghast", "Reassembling Skeleton"],
-        "permanents": ["Phyrexian Reclamation", "Wishclaw Talisman"],
+        "released": ["Bloodghast", "Phyrexian Reclamation", "Reassembling Skeleton"],
+        "permanents": ["Wishclaw Talisman"],
         "spells": ["Beseech the Mirror", "Diabolic Intent", "Grim Tutor", "Reanimate"], "landFace": []},
     "perpetual-bloom": {
         "released": ["Case of the Uneaten Feast"], "permanents": ["Ranger-Captain of Eos"],
@@ -16875,9 +17203,9 @@ HELD_AND_RELEASED = {
         "released": [], "permanents": [],
         "spells": ["Enlightened Tutor", "Natural Order", "Sevinne's Reclamation", "Worldly Tutor"], "landFace": []},
     "the-white-forge": {
-        "released": ["Junk Diver", "Myr Retriever", "Nim Deathmantle", "Oswald Fiddlebender", "Portal to Phyrexia",
-                     "Scrap Trawler", "Teshar, Ancestor's Apostle"],
-        "permanents": ["Elena, Turk Recruit", "Sun Titan", "Tezzeret, Cruel Captain"],
+        "released": ["Elena, Turk Recruit", "Junk Diver", "Myr Retriever", "Nim Deathmantle", "Oswald Fiddlebender",
+                     "Portal to Phyrexia", "Scrap Trawler", "Sun Titan", "Teshar, Ancestor's Apostle"],
+        "permanents": ["Tezzeret, Cruel Captain"],
         "spells": ["Enlightened Tutor"], "landFace": []},
     "titan-convergence": {
         "released": ["Conduit of Ruin", "Portal to Phyrexia", "Ugin, Eye of the Storms"], "permanents": [],
@@ -16889,6 +17217,14 @@ HELD_AND_RELEASED = {
     "zada-hedron-grinder": {
         "released": ["Goblin Engineer"], "permanents": ["Goblin Matron", "Goblin Recruiter", "Underworld Breach"],
         "spells": ["Flashback", "Gamble", "Past in Flames"], "landFace": []},
+}
+# The "landFace" cards that are reserved as well (never deployed, bottomed as
+# a held card's rules say): a sorcery front face, or a reachable route.
+# Pinnacle Monk is a creature on its front and returns Crackle with Power,
+# which only its own cast puts into the graveyard: not reserved.
+RESERVED_LAND_FACES = {
+    "eternal-harvest": ["Agadeem's Awakening // Agadeem, the Undercrypt"],
+    "perpetual-bloom": ["Bala Ged Recovery // Bala Ged Sanctuary"],
 }
 
 
@@ -16915,8 +17251,14 @@ class HeldForComboTests(unittest.TestCase):
                        "colors": []},
         **{name: {"type_line": "Artifact", "mana_cost": f"{{{cost}}}", "cmc": float(cost), "oracle_text": "",
                   "colors": []}
-           for name, cost in (("Probe Relic One", 1), ("Probe Relic Three", 3), ("Probe Relic Four", 4),
-                              ("Probe Piece Five", 5))},
+           for name, cost in (("Probe Relic Zero", 0), ("Probe Relic One", 1), ("Probe Relic Three", 3),
+                              ("Probe Relic Four", 4), ("Probe Piece Five", 5), ("Probe Relic Seven", 7),
+                              ("Probe Relic Nine", 9))},
+        "Probe Black Nine": {"type_line": "Sorcery", "mana_cost": "{8}{B}", "cmc": 9.0, "oracle_text": "",
+                             "colors": ["B"]},
+        "Probe Discard Tutor": ComboCheckSubstituteTests.SYNTHETIC["Probe Discard Tutor"],
+        "Probe Put Tutor": ComboCheckSubstituteTests.SYNTHETIC["Probe Put Tutor"],
+        "Probe Put Back": ComboCheckSubstituteTests.SYNTHETIC["Probe Put Back"],
     }
     # As the decks tag them: The Soul Stone and Animate Dead in
     # eternal-harvest, Reassembling Skeleton and Bloodghast in
@@ -16948,15 +17290,29 @@ class HeldForComboTests(unittest.TestCase):
         "Goblin Matron": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_subtypes": ["Goblin"]},
         "Goblin Recruiter": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_subtypes": ["Goblin"],
                              "tutor_mode": "to_top"},
+        # eternal-harvest (Reanimate and Demonic Tutor also in eternal-agony).
+        "Entomb": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_mode": "to_graveyard"},
+        "Buried Alive": {"primary_role": "tutor", "tutor_targets": ["creature"], "tutor_mode": "to_graveyard"},
+        "Reanimate": {"primary_role": "recursion", "recursion_targets": ["creature"],
+                      "recursion_mode": "to_battlefield"},
+        "Victimize": {"primary_role": "recursion", "recursion_targets": ["creature"],
+                      "recursion_mode": "to_battlefield", "recursion_extra_cost": "sacrifice-creature"},
+        "Eternal Witness": {"primary_role": "recursion", "recursion_targets": ["any"], "recursion_mode": "to_hand"},
+        "Agadeem's Awakening // Agadeem, the Undercrypt": {
+            "primary_role": "recursion", "recursion_targets": ["creature"], "recursion_mv_cap": "X",
+            "recursion_mode": "to_battlefield"},
+        "Demonic Tutor": {"primary_role": "tutor", "tutor_targets": ["any"]},
+        **{name: ComboCheckSubstituteTests.TAGS[name]
+           for name in ("Probe Discard Tutor", "Probe Put Tutor", "Probe Put Back")},
     }
 
     def curves(self, pieces, sevens, library, *keys, commander=COMMANDER, colors=("B",), turns=6,
-               deck_id="synthetic-held"):
+               deck_id="synthetic-held", line=None):
         """The published goldfish figures ``keys`` (a mean where the export
         publishes one, else the share of games) on turns 1 to ``turns``, for a
         deck of ``sevens``' last seven over ``library`` (its last card the
         first draw) with one combo line of ``pieces`` (a list in it is a
-        choice of one), under ``deck_id``'s tables. ``sevens``: the hands each
+        choice of one) and the fields ``line``, under ``deck_id``'s tables. ``sevens``: the hands each
         game's shuffles deal, in turn."""
         orders = []
         for seven in sevens:
@@ -16980,7 +17336,8 @@ class HeldForComboTests(unittest.TestCase):
                      "winConditions": [{"title": "Probe line", "kind": "combo", "description": "",
                                         "pieces": list(pieces),
                                         "cards": [card for piece in pieces
-                                                  for card in ([piece] if isinstance(piece, str) else piece)]}]}
+                                                  for card in ([piece] if isinstance(piece, str) else piece)],
+                                        **(line or {})}]}
         result = {
             "deckComposition": {"avgCmc": 2.0},
             "manaByTurn": {"4": {"median": 4.0, "p25": 4.0, "p75": 4.0, "mean": 4.0}},
@@ -17143,8 +17500,9 @@ class HeldForComboTests(unittest.TestCase):
 
     def test_a_held_spell_with_a_land_back_is_still_played_as_its_land(self):
         # Bala Ged Recovery ({2}{G} sorcery, returns any card; its back is a
-        # land that enters tapped, "{T}: Add {G}."): held by both its route
-        # and its front face, but the land drop reads the line pieces kept in
+        # land that enters tapped, "{T}: Add {G}."): held by its sorcery front
+        # (nothing here puts a piece into the graveyard, so it has no
+        # reachable route), but the land drop reads the line pieces kept in
         # the hand, not the hold. Two Forests and it are the only lands, one
         # played a turn, so from turn 4 three lands make 3 mana, whichever
         # was played first. Never played, it would be the Forests' 2.
@@ -17168,11 +17526,52 @@ class HeldForComboTests(unittest.TestCase):
         rule = ("the combo-line and assembly pieces whose front face is not a permanent, that have {X} in their cost "
                 "(owner-approved 2026-11-23) or that a line casts during the combo (its castFromHand pieces, "
                 "owner-approved 2026-11-25; Goblin Recruiter, a tutor, in zada-hedron-grinder) are reserved from "
-                "filler casting from the hand, and so is a tutor or recursion card (owner-approved 2026-12-22) whose "
-                "tags can supply a piece of one of the deck's lines from the hand, whose front face is not a "
-                "permanent, or that would be wasted cast ahead of its use")
-        rest = ("; a tutor or recursion card that none of these rules reserves is a permanent that can supply no "
-                "piece, and is cast like any other card. ")
+                "filler casting from the hand, and so is a tutor or recursion card (owner-approved 2026-12-22) with a "
+                "reachable route to a piece of one of the deck's lines (a tutor that can find one in the library; a "
+                "recursion card that can return one that a to-graveyard tutor in the deck can put into the graveyard "
+                "for it, and that tutor; a recursion card that can return a one-shot permanent the goldfish uses up, "
+                "such as Lotus Petal), whose front face is not a permanent, or that would be wasted cast ahead of its "
+                "use")
+        rest = ("; a tutor or recursion card that none of these rules reserves is a permanent with no reachable "
+                "route to a piece, and is cast like any other card. ")
+        # What supplies a piece where it is, both ways it can misread, and
+        # what the owner decided is no supply (2026-12-22), and what a paid
+        # mulligan makes of a held card with no route: in every deck.
+        zones = ("Where a missing piece is decides what can supply it (owner-approved 2026-12-22), read off the game "
+                 "as it stands: a tutor supplies one from the library; a recursion card one from the graveyard, or "
+                 "one from the library together with an instant or sorcery tutor in the same hand that puts it into "
+                 "the graveyard (Entomb, Buried Alive), both cards paid and used for that one piece; nothing supplies "
+                 "a piece in exile or one on the battlefield as a land. Victimize, which needs two creature cards in "
+                 "the graveyard, pairs with Buried Alive only, while the library holds a second creature card. ")
+        limits = ("A card in none of the zones the goldfish tracks (library, hand, battlefield, command zone, an "
+                  "imprint's exile) is read as in the graveyard. Reads low: only the spells and one-shot permanents "
+                  "the goldfish itself uses up, the permanents it sacrifices to fetch a land (Sakura-Tribe Elder, "
+                  "Wayfarer's Bauble) and the lands it sacrifices get there; other deaths, and the discards and mills "
+                  "of the cards it plays, are not performed (gathering-shadow's tempt discards and scorched-orbit's "
+                  "mills are, in decks with no combo line); Buried Alive counts one card of three; Entomb with "
+                  "Victimize is not counted; Goblin Engineer's search is not performed; zada-hedron-grinder's "
+                  "Underworld Breach counts only for a piece that reached the graveyard, which none does today; "
+                  "chain-ignition's own Breach line does not count a piece that Underworld Breach could cast from the "
+                  "graveyard, so a Lotus Petal already spent for mana leaves it not ready; Finale of Devastation's "
+                  "graveyard search is not read. Reads high: Victimize for a piece already in the graveyard with no "
+                  "second creature card there; Victimize's second creature card in the library, which another card "
+                  "used in the same check (a tutor alone, or one paired with a recursion card) may take too; the "
+                  "escape of zada-hedron-grinder's Underworld Breach, whose three exiled cards are not charged; a card "
+                  "that goes to exile and is read as in the graveyard: a spell that exiles itself as it resolves (such "
+                  "as Spirit Water Revival), and scorched-orbit's warp cards at the end step (no combo line names one "
+                  "today). Reads either way: a ping engine's draw-and-discard trigger, which puts the card it drew "
+                  "into the graveyard, not the one a pilot would discard (no deck credits one today). ")
+        bottomed = ("A reserved tutor or recursion card with no reachable route to a piece (below: Reanimate where "
+                    "nothing puts a piece into the graveyard, a tutor to the top of the library) and whose place in "
+                    "that order no other rule sets (a piece of a line, such as Goblin Recruiter in "
+                    "zada-hedron-grinder, is kept; Bala Ged Recovery is ranked as a land; a card held back as "
+                    "interaction goes first) is ranked among the spells not kept by its mana value, though the "
+                    "goldfish never casts it, so a card it could cast may go to the bottom instead (reads low). ")
+        decided = ("Not modelled as supplies, by the owner's decision of 2026-12-22: tutor and recursion abilities of "
+                   "permanents on the battlefield and of lands, equip costs other than a line's listed haste "
+                   "Equipment, and discard, mill and death, beyond what the goldfish itself does, as ways to fill the "
+                   "graveyard. Agadeem's Awakening, Pinnacle Monk and Bala Ged Recovery are played as lands; while in "
+                   "the hand they supply as spells. ")
         combat = ("a creature among them attacks, as any creature does, for its mana value (at least 1, at most 8), "
                   "plus 1 for Flying, Trample, Menace, Double strike or First strike in its text (reads high where "
                   "that is above its printed power)")
@@ -17186,6 +17585,9 @@ class HeldForComboTests(unittest.TestCase):
             text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
             named = re.search(r"is cast like any other card\. In this deck: (.*?)\. Their own searches and returns are "
                               r"not performed \(reads low\)", text)
+            self.assertEqual([part in text for part in (zones, limits, decided, bottomed)], [True] * 4, deck_id)
+            self.assertNotIn("(step 3)", text)
+            self.assertNotIn("is assumed to be in", text)
             found[deck_id] = (rule in text, rest in text, named and named.group(1).split("; "), combat in text,
                               "a creature among them attacks" in text, ugin in text,
                               "Ugin, Eye of the Storms makes his" in text)
@@ -17202,7 +17604,7 @@ class HeldForComboTests(unittest.TestCase):
         # The live decks, by goldfish_never_casts, the rule the cast loop
         # reads: a played game shows one card's cast, not that a card is
         # never cast. A deck with no combo check holds none for one.
-        found, unchecked = {}, []
+        found, unchecked, reserved = {}, [], {}
         for deck_id in sorted(path.name for path in (SubstituteFleetTests.ROOT / "data" / "commanders").iterdir()):
             deck, context = SubstituteFleetTests().deck_context(deck_id)
             if not (context["comboLines"] or context["assemblyLines"]):
@@ -17222,10 +17624,319 @@ class HeldForComboTests(unittest.TestCase):
                         else "spells" if front in ("Instant", "Sorcery") else "permanents")
                 kinds[kind].append(name)
             found[deck_id] = {kind: sorted(names) for kind, names in kinds.items()}
+            land_faces = [name for name in found[deck_id]["landFace"] if name in context["reservedPieces"]]
+            if land_faces:
+                reserved[deck_id] = land_faces
         self.assertEqual(found, HELD_AND_RELEASED)
-        self.assertEqual(sum(len(kinds["released"]) for kinds in found.values()), 24)
+        self.assertEqual(reserved, RESERVED_LAND_FACES)
+        self.assertEqual(sum(len(kinds["released"]) for kinds in found.values()), 27)
         self.assertEqual(unchecked, ["creeping-corruption", "exponential-growth", "gathering-shadow", "hidden-legion",
                                      "scorched-orbit", "tidal-legion", "verdant-tide"])
+
+
+class GraveyardRecursionTests(unittest.TestCase):
+    """Where a missing piece is decides what supplies it (slice B of the
+    combo-check plan, owner-approved 2026-12-22): a recursion card counts only
+    once its target is in the graveyard, or when a to-graveyard tutor in the
+    same hand puts it there and both are paid. Read off the published
+    comboLethal of pinned games (HeldForComboTests.curves). Unless a case says
+    otherwise the line is Probe Relic Zero ({0}, cast on turn 1) and Blood
+    Artist ({1}{B}), which lies at the bottom of the library and is never
+    drawn. A land is played each turn while the hand has one, so turn N has
+    N mana; a Command Tower makes {B} or {G}, the commander's colours."""
+
+    RELIC, ARTIST = "Probe Relic Zero", "Blood Artist"
+    NEVER = [0] * 8
+    TOWERS = ["Command Tower"] * 10
+
+    @staticmethod
+    def from_turn(turn: int, turns: int = 8) -> list[int]:
+        """Not ready before ``turn``, ready from it on."""
+        return [100 if now >= turn else 0 for now in range(1, turns + 1)]
+
+    def drawing(self, *cards) -> list[str]:
+        """Three Command Towers for the kept seven (a hand of two lands is a
+        mulligan), then ``cards`` as the first draws, then more Towers."""
+        return self.TOWERS[:3] + list(cards) + self.TOWERS[3:]
+
+    def ready(self, hand, lands, bottom=(ARTIST,), pieces=(RELIC, ARTIST), sevens=None, turns=8, keys=("comboLethal",),
+              draws="Probe Relic Nine", colors=("B", "G"), **options) -> list:
+        """The published figures for the kept seven: ``hand`` plus the first
+        of ``lands`` that fit; the rest of ``lands`` are drawn in order, then
+        ``draws``. ``bottom`` is the bottom of the library."""
+        room = 7 - len(hand)
+        library = list(bottom) + [draws] * 12 + list(lands[room:])[::-1]
+        return HeldForComboTests().curves(
+            list(pieces), [*(sevens or []), list(hand) + list(lands[:room])], library, *keys, turns=turns,
+            colors=colors, **options)
+
+    def test_recursion_waits_until_its_target_is_in_the_graveyard(self):
+        # Reanimate ({B}: a creature card in a graveyard) alone, Blood Artist
+        # in the library: never. With Entomb ({B}: any card into the
+        # graveyard): {B}{B}, turn 2, not turn 1's {B}; Swamp and Wastes ({C})
+        # make one black, never both. Entomb alone supplies nothing.
+        swamps = ["Swamp"] * 8
+        self.assertEqual(
+            {"Reanimate alone": self.ready([self.RELIC, "Reanimate"], swamps),
+             "Entomb alone": self.ready([self.RELIC, "Entomb"], swamps),
+             "both": self.ready([self.RELIC, "Entomb", "Reanimate"], swamps),
+             "both, one black": self.ready([self.RELIC, "Entomb", "Reanimate"], ["Swamp"] + ["Wastes"] * 7)},
+            {"Reanimate alone": self.NEVER, "Entomb alone": self.NEVER, "both": self.from_turn(2),
+             "both, one black": self.NEVER})
+
+    def test_a_pair_that_returns_to_the_hand_pays_for_the_piece_too(self):
+        # Entomb {B}, Eternal Witness {1}{G}{G} (any card, to the hand) and
+        # Blood Artist {1}{B}: six mana. Animate Dead ({1}{B}, a creature card
+        # onto the battlefield) with Entomb: three.
+        self.assertEqual(
+            {"Eternal Witness": self.ready([self.RELIC, "Entomb", "Eternal Witness"], self.TOWERS),
+             "Animate Dead": self.ready([self.RELIC, "Entomb", "Animate Dead"], ["Swamp"] * 8)},
+            {"Eternal Witness": self.from_turn(6), "Animate Dead": self.from_turn(3)})
+
+    def test_a_fed_recursion_card_keeps_its_routes_rules(self):
+        # The piece in the library; Entomb ({B}) puts it into the graveyard,
+        # Reanimate ({B}) then onto the battlefield, Eternal Witness
+        # ({1}{G}{G}) to the hand. Onto the battlefield it is never a minX,
+        # start or castFromHand piece; to the hand it is cast and paid:
+        # Walking Ballista at X = 2 {4}, Blood Artist {1}{B}. With no minX the
+        # Ballista is any creature card for Reanimate ({B}{B}, turn 2), which
+        # alone does nothing.
+        def ready(card, piece, feeder=("Entomb",), **line):
+            return self.ready([self.RELIC, *feeder, card], self.TOWERS, bottom=[piece, "Entomb"][:2 - len(feeder)],
+                              pieces=[self.RELIC, piece], line=line)
+        ballista, witness = "Walking Ballista", "Eternal Witness"
+        min_x, start, cast = ({"minX": {ballista: 2}}, {"startPiece": self.ARTIST}, {"castFromHand": [self.ARTIST]})
+        self.assertEqual(
+            {"minX, Reanimate": ready("Reanimate", ballista, **min_x), "minX, Witness": ready(witness, ballista, **min_x),
+             "no minX, Reanimate": ready("Reanimate", ballista),
+             "no minX, Reanimate alone": ready("Reanimate", ballista, feeder=()),
+             "start, Reanimate": ready("Reanimate", self.ARTIST, **start),
+             "start, Witness": ready(witness, self.ARTIST, **start),
+             "cast, Reanimate": ready("Reanimate", self.ARTIST, **cast),
+             "cast, Witness": ready(witness, self.ARTIST, **cast)},
+            {"minX, Reanimate": self.NEVER, "minX, Witness": self.from_turn(8),
+             "no minX, Reanimate": self.from_turn(2), "no minX, Reanimate alone": self.NEVER,
+             "start, Reanimate": self.NEVER, "start, Witness": self.from_turn(6),
+             "cast, Reanimate": self.NEVER, "cast, Witness": self.from_turn(6)})
+
+    def test_a_ready_piece_a_pair_returns_needs_its_haste_source(self):
+        # Blood Artist, returned this turn, needs Swiftfoot Boots ({2}, cast
+        # on turn 2) at the equip {1}. Entomb and Reanimate: {B} + {B} + {1},
+        # turn 3. Entomb and Animate Dead: {B} + {1}{B} + {1}, so with the
+        # Boots out turn 3's three mana pay the pair and not the equip: turn
+        # 4. With the Boots in the library, never.
+        line = {"readyPieces": [self.ARTIST], "readyHaste": {"equip": {"Swiftfoot Boots": "{1}"}}}
+        pair, swamps = [self.RELIC, "Entomb", "Reanimate"], ["Swamp"] * 8
+        self.assertEqual(
+            {"in the hand": self.ready(pair + ["Swiftfoot Boots"], swamps, line=line),
+             "in the hand, a pair of three mana": self.ready([self.RELIC, "Entomb", "Animate Dead", "Swiftfoot Boots"],
+                                                             swamps, line=line),
+             "in the library": self.ready(pair, swamps, bottom=[self.ARTIST, "Swiftfoot Boots"], line=line)},
+            {"in the hand": self.from_turn(3), "in the hand, a pair of three mana": self.from_turn(4),
+             "in the library": self.NEVER})
+
+    def test_a_feeder_that_is_a_piece_of_the_line_feeds_nothing(self):
+        # Entomb as a piece is cast as the piece.
+        self.assertEqual(self.ready(["Entomb", "Reanimate"], ["Swamp"] * 8, pieces=["Entomb", self.ARTIST]), self.NEVER)
+
+    def test_agadeems_awakening_in_the_hand_is_fed_at_the_pieces_mana_value(self):
+        # {X}{B}{B}{B}, creature cards of mana value X or less onto the
+        # battlefield: Blood Artist at X = 2, and Entomb's {B}: six mana. It is
+        # drawn on turn 5 or 6, beside a Swamp for the land drop.
+        awakening = "Agadeem's Awakening // Agadeem, the Undercrypt"
+        found = {drawn: self.ready([self.RELIC, "Entomb"], ["Swamp"] * (4 + drawn) + [awakening] + ["Swamp"] * 3)
+                 for drawn in (5, 6)}
+        self.assertEqual(found, {5: self.from_turn(6), 6: self.from_turn(6)})
+
+    def test_buried_alive_feeds_a_creature_piece_only(self):
+        # Buried Alive ({2}{B}: creature cards into the graveyard) and Eternal
+        # Witness return Blood Artist: 3 + 3 + 2, turn 8. Probe Relic One, an
+        # artifact, never; Entomb finds it: {B} + {1}{G}{G} + {1}, turn 5.
+        relic = {"bottom": ["Probe Relic One"], "pieces": [self.RELIC, "Probe Relic One"]}
+        self.assertEqual(
+            {"a creature": self.ready([self.RELIC, "Buried Alive", "Eternal Witness"], self.TOWERS),
+             "an artifact": self.ready([self.RELIC, "Buried Alive", "Eternal Witness"], self.TOWERS, **relic),
+             "an artifact, Entomb": self.ready([self.RELIC, "Entomb", "Eternal Witness"], self.TOWERS, **relic)},
+            {"a creature": self.from_turn(8), "an artifact": self.NEVER, "an artifact, Entomb": self.from_turn(5)})
+
+    def test_victimize_pairs_with_buried_alive_while_the_library_holds_a_second_creature(self):
+        # Victimize ({2}{B}): "Choose two target creature cards in your
+        # graveyard. Sacrifice a creature." Viscera Seer ({B}), cast on turn
+        # 1, is the one sacrificed. Buried Alive ({2}{B}) puts Blood Artist
+        # and a second creature card (Probe Body, never drawn) there: six
+        # mana. With no second creature card in the library, never; without
+        # the Seer (Probe Relic Nine in its place), never. Entomb puts one
+        # card there: never.
+        def ready(feeder, bottom, body="Viscera Seer"):
+            return self.ready([self.RELIC, body, feeder, "Victimize"], ["Swamp"] * 8, bottom=bottom)
+        two = [self.ARTIST, "Probe Body"]
+        self.assertEqual(
+            {"Buried Alive, two creatures": ready("Buried Alive", two),
+             "Buried Alive, one creature": ready("Buried Alive", [self.ARTIST]),
+             "Buried Alive, nothing to sacrifice": ready("Buried Alive", two, body="Probe Relic Nine"),
+             "Entomb, two creatures": ready("Entomb", two)},
+            {"Buried Alive, two creatures": self.from_turn(6), "Buried Alive, one creature": self.NEVER,
+             "Buried Alive, nothing to sacrifice": self.NEVER, "Entomb, two creatures": self.NEVER})
+
+    def test_victimize_returns_a_piece_the_goldfish_sacrificed(self):
+        # Sakura-Tribe Elder ({1}{G}: "Sacrifice this creature: Search your
+        # library for a basic land card") is a piece. Turn 1: a Swamp, Viscera
+        # Seer ({B}). Turn 2: a Forest, the Elder, sacrificed at the end of the
+        # turn for the library's Forest. Turn 3: its partner, Probe Relic Zero,
+        # is drawn and cast, and four lands pay Victimize ({2}{B}), which takes
+        # the Seer and returns the Elder. It needs two creature cards in the
+        # graveyard and the Elder is the only one: the check counts it for the
+        # piece alone (a stated over-read). Without Victimize, or with nothing
+        # to sacrifice (Probe Relic Nine in their place), never.
+        def ready(body, card):
+            return self.ready([body, "Sakura-Tribe Elder", card],
+                              ["Swamp", "Forest", "Swamp", "Swamp"] + ["Probe Relic Nine"] * 2 + [self.RELIC],
+                              bottom=["Forest"], pieces=[self.RELIC, "Sakura-Tribe Elder"])
+        self.assertEqual(
+            {"Victimize": ready("Viscera Seer", "Victimize"),
+             "without Victimize": ready("Viscera Seer", "Probe Relic Nine"),
+             "nothing to sacrifice": ready("Probe Relic Nine", "Victimize")},
+            {"Victimize": self.from_turn(3), "without Victimize": self.NEVER, "nothing to sacrifice": self.NEVER})
+
+    def test_a_feeder_and_a_recursion_card_supply_one_piece_between_them(self):
+        # Two pieces in the library, Blood Artist and Zulaport Cutthroat. One
+        # feeder with two recursion cards, or two feeders with one: never.
+        # Two of each: {B} + {2}{B} + {B} + {1}{B}, seven mana.
+        pieces = {"pieces": [self.RELIC, self.ARTIST, "Zulaport Cutthroat"],
+                  "bottom": [self.ARTIST, "Zulaport Cutthroat"]}
+        found = {hand: self.ready([self.RELIC, *hand[:3]], self.drawing(*hand[3:]), **pieces)
+                 for hand in (("Entomb", "Reanimate", "Animate Dead"), ("Entomb", "Buried Alive", "Reanimate"),
+                              ("Entomb", "Buried Alive", "Reanimate", "Animate Dead"))}
+        self.assertEqual(found, {("Entomb", "Reanimate", "Animate Dead"): self.NEVER,
+                                 ("Entomb", "Buried Alive", "Reanimate"): self.NEVER,
+                                 ("Entomb", "Buried Alive", "Reanimate", "Animate Dead"): self.from_turn(7)})
+
+    def test_two_pairs_in_one_turn_complete_eternal_harvests_line(self):
+        # Mikaeus, the Unhallowed ({3}{B}{B}{B}) cast on turn 6. Entomb {B} +
+        # Eternal Witness {1}{G}{G} return Walking Ballista, cast at X = 1
+        # ({2}); Buried Alive {2}{B} + Reanimate {B} return Blood Artist: ten
+        # mana, turn 10, not turn 9's nine.
+        self.assertEqual(
+            self.ready(["Entomb", "Eternal Witness", "Buried Alive", "Reanimate"],
+                       self.drawing("Mikaeus, the Unhallowed"),
+                       bottom=["Walking Ballista", self.ARTIST],
+                       pieces=["Walking Ballista", "Mikaeus, the Unhallowed", self.ARTIST],
+                       line={"minX": {"Walking Ballista": 1}}, turns=10),
+            self.from_turn(10, turns=10))
+
+    def test_an_extra_cost_never_takes_a_card_of_the_pair(self):
+        # Probe Discard Tutor ({1}, discard a creature card: any card, to the
+        # hand) finds Probe Relic One ({1}); Entomb and Eternal Witness return
+        # Blood Artist (six): eight mana. The Witness is the pair's own card,
+        # so another creature card must be there to discard: Probe Nine.
+        def ready(spare):
+            return self.ready([self.RELIC, "Probe Discard Tutor", "Entomb", "Eternal Witness"],
+                              self.drawing(spare), bottom=[self.ARTIST, "Probe Relic One"],
+                              pieces=[self.RELIC, self.ARTIST, "Probe Relic One"])
+        self.assertEqual({spare: ready(spare) for spare in ("Probe Nine", "Probe Black Nine")},
+                         {"Probe Nine": self.from_turn(8), "Probe Black Nine": self.NEVER})
+
+    def test_a_spent_lotus_petal_is_in_the_graveyard(self):
+        # Lotus Petal ({0}: "{T}, Sacrifice this artifact: Add one mana of any
+        # color.") is a piece; its partner Probe Relic Three ({3}) is cast on
+        # turn 2 off two lands and the Petal, which is then in the graveyard.
+        # Turn 3: Eternal Witness ({1}{G}{G}) returns it ({0}). A tutor finds
+        # nothing there: Demonic Tutor ({1}{B}), and Beseech the Mirror
+        # ({1}{B}{B}{B}, turn 4, with Probe Relic One out to bargain), never.
+        def ready(card, lands, extra=()):
+            return self.ready(["Lotus Petal", "Probe Relic Three", card, *extra], lands,
+                              bottom=[], pieces=["Lotus Petal", "Probe Relic Three"])
+        self.assertEqual(
+            {"Eternal Witness": ready("Eternal Witness", ["Forest"] * 8),
+             "Demonic Tutor": ready("Demonic Tutor", ["Swamp"] * 8),
+             "Beseech the Mirror": ready("Beseech the Mirror", ["Swamp"] * 8, ["Probe Relic One"])},
+            {"Eternal Witness": self.from_turn(3), "Demonic Tutor": self.NEVER, "Beseech the Mirror": self.NEVER})
+
+    def test_a_land_piece_on_the_battlefield_is_neither_in_the_library_nor_in_the_graveyard(self):
+        # Ancient Tomb is a piece, its partner Probe Relic Three ({3}). The
+        # hand's three lands, two Wastes and the Tomb, are all played by turn
+        # 3, when the Relic is cast. A land never counts as a piece on
+        # the battlefield (the goldfish does not track when it entered), and
+        # nothing supplies a card that is there: neither Probe Put Tutor ({1},
+        # any card from the library) nor Probe Put Back ({1}, any card from
+        # the graveyard). In the library the tutor finds it: Relic Three off
+        # three Wastes on turn 3, the tutor on turn 4.
+        def ready(card, lands, bottom=()):
+            return self.ready(["Probe Relic Three", card, "Probe Relic Nine", "Probe Relic Nine"], lands,
+                              bottom=bottom, pieces=["Ancient Tomb", "Probe Relic Three"])
+        played, unplayed = ["Ancient Tomb", "Wastes", "Wastes"], ["Wastes"] * 4
+        self.assertEqual(
+            {"tutor, played": ready("Probe Put Tutor", played),
+             "recursion, played": ready("Probe Put Back", played),
+             "tutor, in the library": ready("Probe Put Tutor", unplayed, ["Ancient Tomb"]),
+             "recursion, in the library": ready("Probe Put Back", unplayed, ["Ancient Tomb"])},
+            {"tutor, played": self.NEVER, "recursion, played": self.NEVER,
+             "tutor, in the library": self.from_turn(4), "recursion, in the library": self.NEVER})
+
+    def test_an_imprinted_card_stays_in_exile_after_its_source_left(self):
+        # Turn 1: a Wastes. Turn 2: Ugin's Labyrinth exiles Probe Relic Seven
+        # (colourless, mana value 7: a choice of the line, so an imprint may
+        # take it) and makes {C}{C}: three mana. Turn 3: Lotus Field takes the
+        # Labyrinth and the Wastes, both tapped for mana first; from turn 4 it
+        # is the only land, three mana. The Relic is in exile all
+        # along: neither Probe Put Back nor Probe Put Tutor ({1} each)
+        # reaches it. The other choice, Probe Black Nine, is a sorcery (put
+        # onto no battlefield).
+        found = {card: self.ready([self.RELIC, card, "Probe Relic Seven", "Probe Black Nine"],
+                                  ["Ugin's Labyrinth", "Wastes", "Lotus Field"], bottom=[],
+                                  draws="Probe Black Nine",
+                                  pieces=[self.RELIC, ["Probe Relic Seven", "Probe Black Nine"]],
+                                  keys=("comboLethal", "availableMana"))
+                 for card in ("Probe Put Back", "Probe Put Tutor")}
+        mana = [1, 3, 3, 3, 3, 3, 3, 3]
+        self.assertEqual(found, {"Probe Put Back": [self.NEVER, mana], "Probe Put Tutor": [self.NEVER, mana]})
+
+    BAD = ["Command Tower"] + ["Probe Relic Nine"] * 6
+
+    def test_a_paid_mulligan_keeps_a_fed_pair_and_bottoms_an_unfed_recursion_card(self):
+        # Two one-land sevens, then a seven of which one spell goes to the
+        # bottom. Fed: Buried Alive ({2}{B}) and Animate Dead ({1}{B}) are
+        # both kept and Viscera Seer ({B}, attacks for 1 from turn 2) goes:
+        # five mana, turn 5. Unfed (no to-graveyard tutor in the deck):
+        # Animate Dead, the dearer, goes and the Seer stays.
+        def play(hand):
+            return self.ready(hand, self.TOWERS, sevens=[self.BAD, self.BAD],
+                              keys=("comboLethal", "cumulativeDamageProxy"))
+        self.assertEqual(
+            {"fed": play([self.RELIC, "Viscera Seer", "Buried Alive", "Animate Dead"]),
+             "unfed": play([self.RELIC, "Viscera Seer", "Animate Dead"])},
+            {"fed": [self.from_turn(5), self.NEVER], "unfed": [self.NEVER, [0, 1, 2, 3, 4, 5, 6, 7]]})
+
+    def test_a_piece_a_paid_mulligan_bottoms_is_in_the_library(self):
+        # The third seven's spells are all kept cards, so the dearest, the
+        # piece Probe Relic Four ({4}), goes to the bottom. Demonic Tutor
+        # finds it: {1}{B} + {4}, turn 6. Eternal Witness (kept for Entomb,
+        # which is in the deck and never drawn) does not return it.
+        def play(card):
+            return self.ready([self.RELIC, "Probe Relic Four", card], self.TOWERS, bottom=["Entomb"],
+                              pieces=[self.RELIC, "Probe Relic Four"], sevens=[self.BAD, self.BAD])
+        self.assertEqual(
+            {"Demonic Tutor": play("Demonic Tutor"), "Eternal Witness": play("Eternal Witness")},
+            {"Demonic Tutor": self.from_turn(6), "Eternal Witness": self.NEVER})
+
+    def test_a_recursion_permanent_nothing_can_feed_is_cast(self):
+        # No to-graveyard tutor in the deck and no one-shot piece: Eternal
+        # Witness ({1}{G}{G}) can return no piece, so she is cast on turn 3
+        # and attacks for 3 from turn 4. With Entomb in the deck she is held.
+        found = {bottom: self.ready([self.RELIC, "Eternal Witness"], self.TOWERS, bottom=[self.ARTIST, bottom],
+                                    keys=("cumulativeDamageProxy",))
+                 for bottom in ("Probe Relic Nine", "Entomb")}
+        self.assertEqual(found, {"Probe Relic Nine": [0, 0, 0, 3, 6, 9, 12, 15], "Entomb": self.NEVER})
+
+    def test_a_recursion_permanent_is_held_for_a_one_shot_piece(self):
+        # No to-graveyard tutor in the deck, but Lotus Petal is a piece the
+        # goldfish uses up: Eternal Witness ({1}{G}{G}) is held and never
+        # attacks. Turn 3: the Petal and three lands pay for Probe Relic Four
+        # ({4}); turn 4: she returns the Petal ({1}{G}{G} + {0}).
+        self.assertEqual(
+            self.ready(["Lotus Petal", "Probe Relic Four", "Eternal Witness"], ["Forest"] * 8, bottom=[],
+                       pieces=["Lotus Petal", "Probe Relic Four"], keys=("comboLethal", "cumulativeDamageProxy")),
+            [self.from_turn(4), self.NEVER])
 
 
 class EngineTableCastGuardTests(unittest.TestCase):

@@ -7,6 +7,7 @@ data/commanders/{id}/simulation.json.
 """
 
 import argparse
+import enum
 import itertools
 import json
 import math
@@ -5851,22 +5852,140 @@ def extract_combo_lines(deck_data: dict, profiles: dict) -> list[dict]:
 # A substitute is a tutor or recursion card in hand that a combo check lets
 # stand in for a missing piece. What it may supply, and what that costs, is
 # read from the tags of its decklist entry (gate_tags_lib holds the
-# vocabulary): rules B1-B10 of the plan. The graveyard is not tracked (step
-# 3): combo lethal assumes a piece a recursion card could return is in the
-# graveyard, and a tutor's target in the library. In a deck with a combo or
+# vocabulary): rules B1-B10 of the plan. Where the missing piece is decides
+# what can supply it (slice B of the combo-check plan, owner-approved
+# 2026-12-22: Zone, card_zone, PIECE_SUPPLY below): a tutor finds it in the
+# library, a recursion card returns it from the graveyard. In a deck with a combo or
 # KEY_COMBOS line the goldfish never casts a tutor or recursion card held for
 # the checks from the hand (held_for_combo_checks, reservedPieces; a cascade
 # can free-cast a permanent one); one that none of its rules holds, a
-# permanent that can supply no piece, is cast like any other card (slice A of the combo-check plan, owner-approved
-# 2026-12-22). The combo checks read substitutes only from the hand, so a use
+# permanent with no reachable route to a piece, is cast like any other card
+# (slice A of the plan). The combo checks read substitutes only from the hand, so a use
 # that needs the card on the battlefield before this turn supplies nothing,
 # even when the card was cast or a cascade put it there on an earlier turn.
 
 # The modes that supply a piece this turn; every other mode supplies nothing
-# (to_top: decision 1a; to_graveyard: while the graveyard is assumed, a
-# recursion card alone covers the piece; self, on_death, none: no credit).
+# (to_top: decision 1a; to_graveyard: by itself nothing, it feeds a recursion
+# card in the same hand, feeders_for; self, on_death, none: no credit).
 TUTOR_CREDIT_MODES = frozenset({"to_hand", "split_hand_graveyard", "to_battlefield"})
 RECURSION_CREDIT_MODES = frozenset({"to_battlefield", "to_hand", "cast_from_graveyard"})
+
+
+class Zone(enum.Enum):
+    """Where a card of the deck is, read from the goldfish's state at each
+    check (card_zone): a card is in exactly one."""
+    LIBRARY = "library"
+    HAND = "hand"
+    BATTLEFIELD = "battlefield"
+    COMMAND_ZONE = "command zone"
+    EXILE = "exile"
+    GRAVEYARD = "graveyard"
+
+
+class Supply(enum.Enum):
+    """What a substitute in the hand can do for a missing piece, its costs
+    apart: supply it, supply it only with a feeder paid too (feeders_for), or
+    not at all."""
+    READY = "ready"
+    WITH_FEEDER = "ready with a feeder"
+    NO = "no"
+
+
+# The supply table (owner-approved 2026-12-22): (the zone a combo-line piece
+# is in, the role that would supply it) -> Supply. A piece in the hand or on
+# the battlefield is not missing, so nothing supplies it; one on the
+# battlefield as a land (a land, or the land face of a card) is missing,
+# since a land never counts as a piece there, and nothing supplies it either.
+# Nothing supplies the commander from the command zone.
+PIECE_SUPPLY = {
+    (Zone.LIBRARY, "tutor"): Supply.READY,
+    (Zone.LIBRARY, "recursion"): Supply.WITH_FEEDER,
+    (Zone.HAND, "tutor"): Supply.NO,
+    (Zone.HAND, "recursion"): Supply.NO,
+    (Zone.BATTLEFIELD, "tutor"): Supply.NO,
+    (Zone.BATTLEFIELD, "recursion"): Supply.NO,
+    (Zone.COMMAND_ZONE, "tutor"): Supply.NO,
+    (Zone.COMMAND_ZONE, "recursion"): Supply.NO,
+    (Zone.EXILE, "tutor"): Supply.NO,
+    (Zone.EXILE, "recursion"): Supply.NO,
+    (Zone.GRAVEYARD, "tutor"): Supply.NO,
+    (Zone.GRAVEYARD, "recursion"): Supply.READY,
+}
+
+
+def piece_supply(zone: Zone, role: str) -> Supply:
+    """What a substitute of ``role`` ("tutor" or "recursion") in the hand can
+    do for a combo-line piece in ``zone`` (PIECE_SUPPLY)."""
+    return PIECE_SUPPLY[zone, role]
+
+
+def card_zone(name: str, library: list[str], hand: list[str], permanents: list[dict], exiled: set[str],
+              commander_name: str = "") -> Zone:
+    """The zone a card of the deck is in, read from the game as it stands:
+    the library (the cards a mulligan, a cascade or a hatch put on the bottom
+    are in the list), the hand, the battlefield (by any of its faces), exile
+    (``exiled``: the cards an imprint took from the hand this game, whether or
+    not the permanent that took them is still there), the command zone (the
+    commander, when on no battlefield), else the graveyard. That last answer
+    is by exclusion: right for a spell that resolved, a one-shot permanent
+    used up, a permanent sacrificed to fetch a land (Sakura-Tribe Elder), a
+    sacrificed land, a tempt's discarded hand and a land-sacrifice
+    engine's mill. Two kinds of card that go to exile are read there too,
+    which would read high were one a piece (no combo line names one): a spell
+    that exiles itself as it resolves (such as Spirit Water Revival), and a
+    warp card of scorched-orbit's, exiled at the end step (land_engine_leave,
+    which does not add it to ``exiled``). A ping engine's draw-and-discard
+    trigger (noCardTriggers; no deck has one above 0 today) leaves there the
+    card drawn, not the one a pilot would discard, which can read either
+    way. compute_goldfish_section's method text states the same."""
+    if name in library:
+        return Zone.LIBRARY
+    if name in hand:
+        return Zone.HAND
+    if any(permanent["name"] == name for permanent in permanents):
+        return Zone.BATTLEFIELD
+    if name in exiled:
+        return Zone.EXILE
+    return Zone.COMMAND_ZONE if name == commander_name else Zone.GRAVEYARD
+
+
+# The pairing rule (owner-approved 2026-12-22, decisions 4 and 9): a tutor
+# that puts what it finds into the graveyard (its "feeder") and a recursion
+# card, both in the hand, supply one piece from the library together. How many
+# cards one resolution puts there, and how many target cards a recursion card
+# needs there, both 1 unless listed: Buried Alive finds "up to three creature
+# cards"; Victimize chooses "two target creature cards", so Buried Alive can
+# feed it and Entomb cannot.
+FEEDER_FINDS = {"Buried Alive": 3}
+RECURSION_TARGET_COUNT = {"Victimize": 2}
+
+
+def feeders_for(piece: str, card: str, use: dict, tutor_meta: dict, profiles: dict,
+                commander_name: str = "") -> list[dict]:
+    """The deck's feeders that pair with the recursion card ``card`` to
+    supply ``piece``: each an instant or sorcery whose tags put a card it
+    finds into the graveyard (``feeds``, substitute_use), may find the piece,
+    and finds as many cards as ``card`` needs there. As dicts: ``card``,
+    ``cost`` (its use and the X paid), ``kinds`` (extra-cost objects), and,
+    for a recursion card that needs more than the piece, ``others`` (the
+    deck's other cards both cards' tags allow) of which the library must hold
+    ``othersNeeded``."""
+    needed = RECURSION_TARGET_COUNT.get(card, 1) - 1
+    feeders = []
+    for feeder, find in tutor_meta.items():
+        if (feeder == card or not find["feeds"] or not substitute_allows(find, profiles[piece])
+                or FEEDER_FINDS.get(feeder, 1) <= needed):
+            continue
+        others = frozenset(name for name, profile in profiles.items()
+                           if name not in (piece, commander_name) and substitute_allows(find, profile)
+                           and substitute_allows(use, profile)) if needed else frozenset()
+        if len(others) >= needed:
+            feeders.append({"card": feeder, "cost": combine_mana_costs([find["useCost"], x_paid(find, profiles[piece])]),
+                            "kinds": (find["extra"],) if find["extra"] else (),
+                            "others": others, "othersNeeded": needed})
+    return feeders
+
+
 # Beseech the Mirror, bargained, casts the card it finds free at mana value 4 or less.
 BARGAIN_FREE_MV = 4
 COST_KEYS = ("generic", "W", "U", "B", "R", "G", "C")
@@ -5878,6 +5997,11 @@ def is_front_permanent(profile: dict) -> bool:
     """Whether a card's front face is a permanent (what it is in the hand,
     library and graveyard)."""
     return bool(profile["libraryTypeWords"] & gate_tags_lib.PERMANENT_TYPE_WORDS)
+
+
+def is_front_instant_or_sorcery(profile: dict) -> bool:
+    """Whether a card's front face is an instant or a sorcery."""
+    return bool(profile["libraryTypeWords"] & {"Instant", "Sorcery"})
 
 
 def substitute_use(entry: dict, role: str, profile: dict) -> dict:
@@ -5893,7 +6017,10 @@ def substitute_use(entry: dict, role: str, profile: dict) -> dict:
     cost paid: each is paid as the piece's mana value. ``credits`` is false
     for a card that supplies nothing this turn: a land in hand (B2), a use
     that is ``later`` (decision 2a), and the modes outside
-    TUTOR_CREDIT_MODES / RECURSION_CREDIT_MODES.
+    TUTOR_CREDIT_MODES / RECURSION_CREDIT_MODES. ``feeds`` is true for an
+    instant or sorcery tutor that puts what it finds into the graveyard this
+    turn (Entomb, Buried Alive: feeders_for); a permanent one is cast as an
+    ordinary card and feeds nothing (Goblin Engineer, decision 3).
     """
     printed = profile["manaCost"]
     ability = entry.get(f"{role}_cost")
@@ -5925,6 +6052,8 @@ def substitute_use(entry: dict, role: str, profile: dict) -> dict:
         "frontPermanent": front_permanent,
         "credits": (not profile["libraryLand"] and entry.get(f"{role}_timing") != "later"
                     and mode in credit_modes),
+        "feeds": (role == "tutor" and mode == "to_graveyard" and is_front_instant_or_sorcery(profile)
+                  and entry.get("tutor_timing") != "later"),
     }
 
 
@@ -5940,7 +6069,10 @@ def substitute_tables(deck_data: dict, profiles: dict, metadata: dict, deck_id: 
     missing ``recursion_mode`` on a recursion entry whose front face is known
     and is not a land, in a deck with a
     ``kind: "combo"`` win condition (rule B9), or an "X" cap on a card that
-    pays no {X}, raises ValueError naming the deck and the card.
+    pays no {X}, raises ValueError naming the deck and the card. So does a
+    to-graveyard tutor whose front face is neither a permanent nor an instant
+    or sorcery (a type line missing or not recognised): it would otherwise be
+    read as a feeder (feeders_for).
     """
     has_combo_line = any(wincon.get("kind") == "combo" for wincon in deck_data.get("winConditions") or [])
     tutors, recursion = {}, {}
@@ -5956,6 +6088,10 @@ def substitute_tables(deck_data: dict, profiles: dict, metadata: dict, deck_id: 
             continue
         roles = {entry.get("primary_role"), entry.get("secondary_role")}
         if "tutor" in roles:
+            if (entry.get("tutor_mode") == "to_graveyard" and not is_front_permanent(profiles[name])
+                    and not is_front_instant_or_sorcery(profiles[name])):
+                raise ValueError(f"{deck_id}: {name}: tutor_mode to_graveyard, but the type line "
+                                 f"{profiles[name]['typeLine']!r} is no permanent, instant or sorcery")
             tutors[name] = substitute_use(entry, "tutor", profiles[name])
         if "recursion" in roles:
             recursion[name] = substitute_use(entry, "recursion", profiles[name])
@@ -6006,9 +6142,11 @@ def combo_deliveries(line: dict, profiles: dict, tutor_meta: dict, recursion_met
                      commander_name: str = "") -> dict:
     """For each piece of a combo line, every way a substitute can supply it
     when it is missing (rule B3), as dicts: ``card``, ``use``
-    (substitute_use), ``route``, ``parts`` (the costs paid on top of the use:
+    (substitute_use), ``role`` ("tutor" or "recursion": with the zone the
+    piece is in, piece_supply says whether the option counts), ``route``,
+    ``parts`` (the costs paid on top of the use:
     the X paid, and the piece when it is cast), ``kinds`` (extra-cost
-    objects).
+    objects), ``feeders`` (feeders_for: a recursion card's, none for a tutor).
 
     - into the hand (a tutor, or Final Parting's hand half), or back to the
       hand or castable from the graveyard (a recursion card, decision 5): the
@@ -6031,21 +6169,22 @@ def combo_deliveries(line: dict, profiles: dict, tutor_meta: dict, recursion_met
         min_x = piece in line["minX"]
         cast_only = piece in line["castFromHand"]
         options = []
-        for card, use in itertools.chain(tutor_meta.items(), recursion_meta.items()):
+        for role, card, use in ([("tutor", *entry) for entry in tutor_meta.items()]
+                                + [("recursion", *entry) for entry in recursion_meta.items()]):
             if piece == commander_name or not use["credits"] or not substitute_allows(use, profile):
                 continue
             kinds = (use["extra"],) if use["extra"] else ()
             x_cost = x_paid(use, profile)
+            option = {"card": card, "use": use, "role": role,
+                      "feeders": (feeders_for(piece, card, use, tutor_meta, profiles, commander_name)
+                                  if role == "recursion" else [])}
             if use["mode"] == "to_battlefield":
                 if is_front_permanent(profile) and not start and not min_x and not cast_only:
-                    options.append({"card": card, "use": use, "route": "battlefield", "parts": [x_cost],
-                                    "kinds": kinds})
+                    options.append(dict(option, route="battlefield", parts=[x_cost], kinds=kinds))
                 continue
-            options.append({"card": card, "use": use, "route": "hand", "parts": [x_cost, piece_cost],
-                            "kinds": kinds})
+            options.append(dict(option, route="hand", parts=[x_cost, piece_cost], kinds=kinds))
             if use["bargain"] and profile["cmc"] <= BARGAIN_FREE_MV and not min_x and not cast_only:
-                options.append({"card": card, "use": use, "route": "bargain", "parts": [],
-                                "kinds": kinds + ("bargain",)})
+                options.append(dict(option, route="bargain", parts=[], kinds=kinds + ("bargain",)))
         deliveries[piece] = options
     return deliveries
 
@@ -6092,25 +6231,44 @@ def x_members_refused(line: dict, profiles: dict, tutor_meta: dict,
                            and substitute_allows(use, profiles[member]) for use in tutor_meta.values())})
 
 
-# Which cards the goldfish holds in the hand for the combo checks (slice A of
-# the combo-check plan, owner-approved 2026-12-22): route_cards says which
-# tutor and recursion cards a check can use, held_for_combo_checks is the one
+# Which cards the goldfish holds in the hand for the combo checks (slices A
+# and B of the combo-check plan, owner-approved 2026-12-22): route_cards says
+# which tutor and recursion cards have a route a check can reach,
+# held_for_combo_checks is the one
 # rule for what is held. The paid mulligan's keep (mulliganKeep) reads the
 # same routes; the cards an imprint never exiles stay defined by role
 # (imprintKeep), and the land drop, the mulligan's land count and a cascade
 # read handOnlyPieces.
 
-def route_cards(combo_lines: list[dict], assembly_lines: list[dict]) -> frozenset:
-    """The tutor and recursion cards with a route to a piece: their tags let
-    them supply, from the hand, some piece of a combo line (``deliveries``,
-    combo_deliveries) or some member of a table line (``fetches``,
-    assembly_fetches). None: a land, a card that puts what it finds on top of
-    the library or into the graveyard, a ``later`` use, a no-credit mode, a
-    card that matches no piece, and a recursion card in a deck with table
-    lines only."""
-    return frozenset(
-        {option["card"] for line in combo_lines for options in line["deliveries"].values() for option in options}
-        | {option["card"] for line in assembly_lines for options in line["fetches"] for option in options})
+def route_cards(combo_lines: list[dict], assembly_lines: list[dict], profiles: dict) -> frozenset:
+    """The tutor and recursion cards with a reachable route to a piece (slice
+    B, owner-approved 2026-12-22): a route the goldfish can make true.
+
+    - A tutor whose tags let it take some piece of a combo line
+      (``deliveries``, combo_deliveries) or some member of a table line
+      (``fetches``, assembly_fetches) from the library.
+    - A recursion card whose tags let it return some piece of a combo line
+      that either is a one-shot permanent the goldfish uses up (``onceLeaves``:
+      Lotus Petal), or that a feeder of the deck can pair with it for
+      (feeders_for); that feeder too.
+
+    A piece that is a spell the goldfish casts reaches the graveyard as well,
+    and the supply table reads it there, but it makes no recursion card
+    reachable (owner-approved: today only Pinnacle Monk returning Crackle with
+    Power, and the Monk is played as its land). Nor does a piece the goldfish
+    sacrifices to fetch a land (activate_land_fetches: Sakura-Tribe Elder; no
+    line of a deck names such a card today). No route: a land, a tutor that
+    puts what it finds on top of the library, a ``later`` use, a no-credit
+    mode, a card that matches no piece, a feeder no recursion card pairs with,
+    and a recursion card in a deck with table lines only."""
+    routes = {fetch["card"] for line in assembly_lines for fetches in line["fetches"] for fetch in fetches}
+    for line in combo_lines:
+        for piece, options in line["deliveries"].items():
+            for option in options:
+                if option["role"] == "tutor" or option["feeders"] or profiles[piece]["onceLeaves"]:
+                    routes.add(option["card"])
+                routes.update(feeder["card"] for feeder in option["feeders"])
+    return frozenset(routes)
 
 
 def held_for_combo_checks(name: str, profile: dict, hand_only: frozenset, substitutes: frozenset,
@@ -6119,10 +6277,10 @@ def held_for_combo_checks(name: str, profile: dict, hand_only: frozenset, substi
     never casting it as an ordinary card: a line piece kept in the hand
     (``hand_only``, handOnlyPieces), itself a tutor or recursion card or not
     (Goblin Recruiter, a castFromHand piece that supplies none); or a tutor or recursion card
-    (``substitutes``) that has a route to a piece (``routes``, route_cards),
+    (``substitutes``) that has a reachable route to a piece (``routes``, route_cards),
     whose front face is not a permanent, or that is wasted cast ahead
     (wasted_if_cast_ahead). A tutor or recursion card that none of these
-    holds is a permanent that can supply no piece, cast like any other
+    holds is a permanent with no reachable route, cast like any other
     card."""
     return name in hand_only or (name in substitutes and (
         name in routes or not is_front_permanent(profile) or profile["wastedAhead"]))
@@ -6227,7 +6385,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # deploy, which leaves them in the hand (held_for_combo_checks): those
     # pieces, and the tutor and recursion cards held for the checks (none in a
     # deck with no combo or KEY_COMBOS line: the tables are emptied above).
-    routes = route_cards(combo_lines, assembly_lines)
+    routes = route_cards(combo_lines, assembly_lines, profiles)
     substitutes = frozenset(tutor_meta) | frozenset(recursion_meta)
     reserved_pieces = frozenset(name for name, profile in profiles.items() if held_for_combo_checks(
         name, profile, hand_only_pieces, substitutes, routes))
@@ -6243,7 +6401,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # The spells a paid mulligan bottoms last of the spells (goldfish_bottom_cards): those
     # the goldfish takes from the hand without casting them as filler. Every
     # combo-line and assembly-line member; the tutor and recursion cards with
-    # a route to a piece of one of the deck's lines (decision 6; the routes
+    # a reachable route to a piece of one of the deck's lines (decision 6; the routes
     # the hold above reads); and the deploy engine's Equipment, never cast and
     # deployed free from the hand (deploy_engine_choice). A deck with no gate and no deploy engine keeps
     # nothing. Unlike imprintKeep, which an imprint never exiles in any deck,
@@ -6456,9 +6614,9 @@ def goldfish_bottom_cards(hand: list[str], count: int, profiles: dict,
     a counterspell and a transmute tutor); lands last. ``keep`` is the deck's mulliganKeep
     (build_goldfish_context): the cards the goldfish takes from the hand
     without casting them as filler: every combo-line and assembly-line
-    member; the tutor and recursion cards whose tags can supply some piece
-    of one of the deck's lines from the hand (decision 6, 2026-11-24;
-    route_cards, the routes the hold reads); and
+    member; the tutor and recursion cards with a reachable route to some
+    piece of one of the deck's lines (decision 6, 2026-11-24, narrowed
+    2026-12-22; route_cards, the routes the hold reads); and
     the deploy engine's configured Equipment, deployed free from the hand. A card the
     goldfish never casts, such as a spell held back as interaction whose
     secondary role is recursion, is not a card it never uses. A deck with no gate and no
@@ -7165,17 +7323,17 @@ def objects_found(kinds: list[str], objects: list[tuple], used_names: set[str],
     return search(0, frozenset())
 
 
-def combo_ready_this_turn(turn: int, hand: list[str], permanents: list[dict],
-                          combo_lines: list[dict], profiles: dict,
+def combo_ready_this_turn(turn: int, hand: list[str], permanents: list[dict], library: list[str],
+                          exiled: set[str], combo_lines: list[dict], profiles: dict,
                           pool: "GoldfishManaPool", commander_name: str = "") -> bool:
     """Whether any combo line is fully assembled and payable this turn: one of
     combo_line_costs is payable from ``pool``, the mana still unspent this
     turn after the main-phase casts (DEC-937), not a fresh turn pool."""
     return any(pool.can_cast(cost) for cost in combo_line_costs(
-        turn, hand, permanents, combo_lines, profiles, commander_name))
+        turn, hand, permanents, library, exiled, combo_lines, profiles, commander_name))
 
 
-def combo_line_costs(turn: int, hand: list[str], permanents: list[dict],
+def combo_line_costs(turn: int, hand: list[str], permanents: list[dict], library: list[str], exiled: set[str],
                      combo_lines: list[dict], profiles: dict, commander_name: str = "") -> list[dict]:
     """The costs that put each combo line together this turn, the cheapest
     (payable_assignments) of every way to supply its missing pieces: the
@@ -7190,7 +7348,13 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict],
     onto the battlefield it is not paid and never supplies a minX piece, the
     startPiece or a castFromHand piece; bargained Beseech the Mirror casts a
     piece of mana value 4 or less free (not a minX or castFromHand piece);
-    nothing supplies the commander. Every assignment of the missing pieces to different cards
+    nothing supplies the commander. Where the piece is (card_zone, off
+    ``library``, ``hand``, ``permanents`` and ``exiled``) decides which of
+    them count (piece_supply): a tutor for a piece in the library; a recursion
+    card for one in the graveyard, or, with one of its ``feeders`` in the hand
+    and paid too, for one in the library (one use of both cards, one piece;
+    where the recursion card needs a second card in the graveyard, only while
+    the library holds one). Every assignment of the missing pieces to different cards
     is tried (rule B7). One use per card (B6): a card that is a piece in hand
     supplies another piece only if it is a permanent, paying only its
     ``*_cost`` on top of the cast already counted (Sun Titan cast as a piece
@@ -7319,9 +7483,13 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict],
         supplied = []
         for piece in missing:
             piece_options = []
+            zone = card_zone(piece, library, hand, permanents, exiled, commander_name)
             for delivery in line["deliveries"][piece]:
                 card, use = delivery["card"], delivery["use"]
                 if card not in hand_names:
+                    continue
+                supply = piece_supply(zone, delivery["role"])
+                if supply is Supply.NO:
                     continue
                 if card in hand_pieces:
                     if not use["frontPermanent"]:
@@ -7329,8 +7497,17 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict],
                     base = use["abilityCost"]  # its cast is already paid as the piece
                 else:
                     base = use["useCost"]
-                piece_options.append({"uses": frozenset({card}), "card": card, "kinds": delivery["kinds"],
-                                      "cost": combine_mana_costs([base] + delivery["parts"])})
+                cost = combine_mana_costs([base] + delivery["parts"])
+                if supply is Supply.READY:
+                    piece_options.append({"uses": frozenset({card}), "card": card, "kinds": delivery["kinds"],
+                                          "cost": cost})
+                    continue
+                for feeder in delivery["feeders"]:
+                    if (feeder["card"] in hand_names and feeder["card"] not in hand_pieces
+                            and sum(name in feeder["others"] for name in library) >= feeder["othersNeeded"]):
+                        piece_options.append({"uses": frozenset({card, feeder["card"]}), "card": card,
+                                              "kinds": delivery["kinds"] + feeder["kinds"],
+                                              "cost": combine_mana_costs([cost, feeder["cost"]])})
             if not piece_options:
                 break
             supplied.append(sorted(piece_options, key=lambda option: option["cost"]["total"]))
@@ -7349,8 +7526,8 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict],
                 return True
             if not line_objects:
                 line_objects.append(extra_cost_objects(permanents, hand, profiles, commander_name, set(pieces)))
-            return objects_found(kinds, line_objects[0], {option["card"] for option in chosen},
-                                 lambda taken: len(targets - taken) >= need)
+            used = {name for option in chosen for name in option["uses"] | {option["card"]}}
+            return objects_found(kinds, line_objects[0], used, lambda taken: len(targets - taken) >= need)
 
         costs.extend(payable_assignments(fixed, options, leaf_ok))
     return costs
@@ -8346,7 +8523,7 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
                              pool: "GoldfishManaPool", library: list[str], hand: list[str],
                              permanents: list[dict], battlefield_lands: list[dict],
                              profiles: dict, commander_colors: list[str],
-                             reserved_pieces: set[str], context: dict | None = None,
+                             reserved_pieces: set[str], exiled: set[str], context: dict | None = None,
                              commander_in_play: bool = True) -> None:
     """Resolve commander-granted cascade off a qualifying cast (DEC-385).
 
@@ -8357,8 +8534,9 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
     order is already random, so no reshuffle needed). "May cast" is declined
     for a card held back as interaction (goldfish_holds_back), for a
     combo-line or assembly piece the goldfish keeps in the hand
-    (handOnlyPieces: one whose front face is not a permanent, or one with {X}
-    in its cost, decision C: a free cast pays X = 0), for a reserved tutor or
+    (handOnlyPieces: one whose front face is not a permanent, one with {X}
+    in its cost, decision C: a free cast pays X = 0, or a castFromHand
+    piece), for a reserved tutor or
     recursion card whose front face is not a permanent, for a card the
     goldfish plays as its land face (it does not cast the spell face) and for
     a Chrome Mox with no card in hand to imprint (can_imprint_from_hand), for
@@ -8373,15 +8551,15 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
     strictly less than its parent.
     """
     for _ in range(cascade["triggers"]):
-        exiled = []
+        passed = []
         hit = None
         while library:
             card = library.pop()
             if not profiles[card]["libraryLand"] and profiles[card]["cmc"] < spell_profile["cmc"]:
                 hit = card
                 break
-            exiled.append(card)
-        library[:0] = exiled
+            passed.append(card)
+        library[:0] = passed
         if hit is None:
             return
         hit_profile = profiles[hit]
@@ -8402,11 +8580,11 @@ def resolve_cascade_triggers(spell_profile: dict, cascade: dict, turn: int,
                              battlefield_lands, profiles, commander_colors)
         if imprints:
             imprint_on_entry(hit, hit_profile, turn, pool, hand, permanents, profiles, context,
-                             commander_in_play)
+                             commander_in_play, exiled)
         if not cascade.get("fromHandOnly") and spell_qualifies_for_cascade(hit_profile, cascade):
             resolve_cascade_triggers(hit_profile, cascade, turn, pool, library, hand,
                                      permanents, battlefield_lands, profiles,
-                                     commander_colors, reserved_pieces, context, commander_in_play)
+                                     commander_colors, reserved_pieces, exiled, context, commander_in_play)
 
 
 def set_entry_ready_turn(permanents: list[dict], name: str, ready_turn: int) -> None:
@@ -8723,7 +8901,7 @@ def imprint_choice(profile: dict, hand: list[str], profiles: dict, context: dict
 
 
 def imprint_from_hand(record: dict, profile: dict, hand: list[str], profiles: dict,
-                      context: dict, commander_in_play: bool) -> str | None:
+                      context: dict, commander_in_play: bool, exiled: set[str]) -> str | None:
     """Imprint as the permanent enters (owner-approved 2026-11-19): exile the
     eligible card from the hand that the goldfish gets least from and set the
     permanent's mana. Ugin's Labyrinth: a colourless card with mana value 7
@@ -8744,12 +8922,13 @@ def imprint_from_hand(record: dict, profile: dict, hand: list[str], profiles: di
     front and a land back, played as its land or kept in the hand as a line
     piece (handOnlyPieces). A transforming card with a land back (Growing
     Rites of Itlimoc, an enchantment on its front) can be exiled. Returns the
-    card exiled, or None.
+    card exiled, or None; it joins ``exiled``, the game's exile (card_zone).
     """
     card = imprint_choice(profile, hand, profiles, context, commander_in_play)
     if card is None:
         return None
     hand.remove(card)
+    exiled.add(card)
     rule = profile["imprint"]
     record["manaAtoms"] = (list(rule["atoms"]) if rule["atoms"] is not None
                            else [frozenset(profiles[card]["colors"])])
@@ -8772,7 +8951,7 @@ def can_imprint_from_hand(name: str, profile: dict, hand: list[str], profiles: d
 
 def imprint_on_entry(name: str, profile: dict, turn: int, pool: "GoldfishManaPool", hand: list[str],
                      permanents: list[dict], profiles: dict, context: dict,
-                     commander_in_play: bool) -> None:
+                     commander_in_play: bool, exiled: set[str]) -> None:
     """A cast non-land imprint permanent (Chrome Mox) as it enters, paid or
     cascaded: the card it exiles from the hand sets its mana, usable at once
     (it is an artifact). A put that is not a cast (a hatch, the deploy
@@ -8780,7 +8959,7 @@ def imprint_on_entry(name: str, profile: dict, turn: int, pool: "GoldfishManaPoo
     if not profile["imprint"] or profile["isLand"]:
         return
     record = next(p for p in reversed(permanents) if p["name"] == name)
-    imprint_from_hand(record, profile, hand, profiles, context, commander_in_play)
+    imprint_from_hand(record, profile, hand, profiles, context, commander_in_play, exiled)
     refresh_pool(pool, permanents, profiles, turn)
 
 
@@ -8866,6 +9045,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     # DEC-472 activated-draw bookkeeping: activations so far per engine name.
     # The cast-turn activation is credited by immediateDraw, so it seeds at 1.
     draw_engine_activations: dict[str, int] = {}
+    # The game's exile: the cards an imprint took from the hand (card_zone).
+    exiled: set[str] = set()
     library, hand = commander_mulligan_goldfish(decklist, profiles, commander_colors, context["mulliganKeep"],
                                                 context["handOnlyPieces"])
     permanents = []
@@ -9145,7 +9326,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             board = permanents + [{"name": cast, "kind": "spell", "enteredTurn": turn}]
         gates = []
         if combo_lines and not combo_ready_ever:
-            gates.append(combo_line_costs(turn, in_hand, board, combo_lines, profiles, commander_name))
+            gates.append(combo_line_costs(turn, in_hand, board, library, exiled, combo_lines, profiles,
+                                          commander_name))
         for idx, line in enumerate(assembly_lines):
             if assembly_turn[idx] is not None:
                 continue
@@ -9231,7 +9413,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             refresh()
         if profiles[land_name]["imprint"]:
             imprint_from_hand(land_record, profiles[land_name], hand, profiles, context,
-                              commander_in_play)
+                              commander_in_play, exiled)
         # TOKEN_MAKER_ENGINE landfall makers: one token per natural land
         # drop (one creation event each); lands a fetch land or a ramp
         # spell puts onto the battlefield are a floor.
@@ -9876,7 +10058,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             if land_engine is not None:
                 battlefield_lands.cast_entered(chosen)
             imprint_on_entry(chosen, chosen_profile, turn, pool, hand, permanents, profiles, context,
-                             commander_in_play)
+                             commander_in_play, exiled)
             # LIFE_GAIN_ENGINE: the gains of a permanent entering come after
             # it resolves.
             if life_gain is not None and chosen_profile["isPermanent"]:
@@ -9952,7 +10134,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             if cascade_fires:
                 resolve_cascade_triggers(chosen_profile, cascade, turn, pool, library,
                                          hand, permanents, battlefield_lands, profiles,
-                                         commander_colors, reserved_combo_pieces, context,
+                                         commander_colors, reserved_combo_pieces, exiled, context,
                                          commander_in_play)
 
             # Copies are not cast (CR 707.10): they re-credit resolution effects
@@ -10379,6 +10561,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 turn=turn,
                 hand=hand,
                 permanents=permanents,
+                library=library,
+                exiled=exiled,
                 combo_lines=combo_lines,
                 profiles=profiles,
                 pool=pool,
@@ -11605,22 +11789,49 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "to discard. Each card supplies one piece; a permanent "
             "piece cast from the hand may also supply one other piece with its own ability (Sun "
             "Titan returning Kaya's Ghostform), paying only that ability's cost. Every assignment of "
-            "the missing pieces to different cards is tried. Supplying nothing until the goldfish "
-            "uses abilities and lands (step 2) and tracks the "
-            "graveyard (step 3): a card that puts the found card on top of the library or into the "
-            "graveyard, an ability that cannot act the turn the card is cast (tutor_timing / "
+            "the missing pieces to different cards is tried. "
+            "Where a missing piece is decides what can supply it (owner-approved 2026-12-22), read off "
+            "the game as it stands: a tutor supplies one from the library; a recursion card one from the "
+            "graveyard, or one from the library together with an instant or sorcery tutor in the same "
+            "hand that puts it into the graveyard (Entomb, Buried Alive), both cards paid and used for "
+            "that one piece; nothing supplies a piece in exile or one on the battlefield as a land. "
+            "Victimize, which needs two creature cards in the graveyard, pairs with Buried Alive only, "
+            "while the library holds a second creature card. "
+            "A card in none of the zones the goldfish tracks (library, hand, battlefield, command zone, "
+            "an imprint's exile) is read as in the graveyard. Reads low: only the spells and one-shot "
+            "permanents the goldfish itself uses up, the permanents it sacrifices to fetch a land "
+            "(Sakura-Tribe Elder, Wayfarer's Bauble) and the lands it sacrifices get there; other "
+            "deaths, and the discards and mills of the cards it plays, are not performed "
+            "(gathering-shadow's tempt discards and scorched-orbit's mills are, in decks with no combo "
+            "line); Buried Alive counts one card of three; Entomb with Victimize is not counted; Goblin "
+            "Engineer's search is not performed; zada-hedron-grinder's Underworld Breach counts only for "
+            "a piece that reached the graveyard, which none does today; chain-ignition's own Breach line "
+            "does not count a piece that Underworld Breach could cast from the graveyard, so a Lotus "
+            "Petal already spent for mana leaves it not ready; Finale of Devastation's graveyard search "
+            "is not read. Reads high: Victimize for a piece already in the graveyard with no second "
+            "creature card there; Victimize's second creature card in the library, which another card "
+            "used in the same check (a tutor alone, or one paired with a recursion card) may take too; "
+            "the escape of zada-hedron-grinder's Underworld Breach, whose three exiled cards are not "
+            "charged; a card that goes to exile and is read as in the graveyard: a spell that exiles "
+            "itself as it resolves (such as Spirit Water Revival), and scorched-orbit's warp cards at "
+            "the end step (no combo line names one today). Reads either way: a ping engine's "
+            "draw-and-discard trigger, which puts the card it drew into the graveyard, not the one a "
+            "pilot would discard (no deck credits one today). "
+            "Not modelled as supplies, by the owner's decision of 2026-12-22: tutor and recursion "
+            "abilities of permanents on the battlefield and of lands, equip costs other than a line's "
+            "listed haste Equipment, and discard, mill and death, beyond what the goldfish itself does, "
+            "as ways to fill the graveyard. Agadeem's Awakening, Pinnacle Monk and Bala Ged Recovery are "
+            "played as lands; while in the hand they supply as spells. "
+            "Supplying nothing: a card that puts the found card on top of the library, a card that puts "
+            "it into the graveyard with no recursion card in the hand to return it, an ability that "
+            "cannot act the turn the card is cast (tutor_timing / "
             "recursion_timing 'later'), a land in hand, a card that returns only itself or acts only "
             "after a permanent dies, and a no-credit card (tutor_mode or recursion_mode 'none': a "
             "restriction the tags cannot state, where crediting it would mostly be wrong). Other "
             "restrictions the tags cannot state are credited, the gap a known limit: a condition not "
-            "tested (Victimize, Unfinished Business, Gamble, Underworld Breach), several cards counted "
-            "as one (Agadeem's Awakening, Victimize), a restriction read wider than the text "
-            "(Elena, Turk Recruit's historic card). Not tracked: the graveyard (a piece a recursion "
-            "card could return is assumed to be in it, an over-read) and a tutor's target in the "
-            "library"
-            + (" (the land-sacrifice engine's tutors, below, find only a piece still in the library)"
-               if land_engine is not None and land_engine["tutors"] else "")
-            + ". Not counted: life paid, cards exiled from the graveyard, a random discard, "
+            "tested (Unfinished Business, Gamble, Underworld Breach), several cards counted "
+            "as one (Agadeem's Awakening, Victimize). Not counted: life paid, cards exiled from the "
+            "graveyard, a random discard, "
             "equip (but a combo line's listed haste Equipment, winConditions[].readyHaste, pays its "
             "equip), improvise; a card that finds or returns several counts one, and a piece put onto "
             "the battlefield does not then supply another piece with its own ability. A split card "
@@ -11643,7 +11854,14 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "then the spells it keeps (the combo checks' cards"
             + (" and a deploy engine's configured Equipment" if deploy else "")
             + ", the dearest first, a held card among them too), then lands; from five or "
-            "more, a land first. An imprint "
+            "more, a land first. "
+            "A reserved tutor or recursion card with no reachable route to a piece (below: Reanimate "
+            "where nothing puts a piece into the graveyard, a tutor to the top of the library) and whose "
+            "place in that order no other rule sets (a piece of a line, such as Goblin Recruiter in "
+            "zada-hedron-grinder, is kept; Bala Ged Recovery is ranked as a land; a card held back as "
+            "interaction goes first) is ranked among the spells not kept by its mana value, though the "
+            "goldfish never casts it, so a card it could cast may go to the bottom instead (reads low). "
+            "An imprint "
             "exiles first, if it can, a held card or an alternative a combo line or a table slot keeps "
             "in the hand and no line names plainly, ranked together (the most colours, then the highest "
             "mana value, then the name latest in the alphabet, first), ahead of the castable cards; never a "
@@ -11679,11 +11897,15 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "2026-11-23) or that a line casts during the combo (its castFromHand pieces, owner-approved "
             "2026-11-25; Goblin Recruiter, a tutor, in zada-hedron-grinder) are reserved from "
             "filler casting from the hand, and so is a tutor or recursion "
-            "card (owner-approved 2026-12-22) whose tags can supply a piece of one of the deck's lines "
-            "from the hand, whose front face is not a permanent, or that would be wasted cast ahead of "
+            "card (owner-approved 2026-12-22) with a reachable route to a piece of one of the deck's "
+            "lines (a tutor that can find one in the library; a recursion card that can return one that "
+            "a to-graveyard tutor in the deck can put into the graveyard for it, and that tutor; a "
+            "recursion card that can return a one-shot permanent the goldfish uses up, such as Lotus "
+            "Petal), whose front face is not a permanent, or that would be wasted cast ahead of "
             "its use (an Aura that enchants a card in a graveyard, Animate Dead; a card that sacrifices "
             "itself at the end step, Underworld Breach); a tutor or recursion card that none of these "
-            "rules reserves is a permanent that can supply no piece, and is cast like any other card. "
+            "rules reserves is a permanent with no reachable route to a piece, and is cast like any other "
+            "card. "
             + cast_substitutes_text(context["castSubstitutes"], context["profiles"])
             + "In a deck with neither, "
             "no tutor or recursion card is reserved, and the other rules still apply (a held instant or "
@@ -11703,8 +11925,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "positive X under the X rule (no commander in the fleet has {X}). "
             "The spells a paid mulligan keeps, bottoming them last of "
             "the spells, are the line pieces (not a card named only in a list of a combo line's pieces "
-            "or in a slot flagged noPriority), the tutor and recursion cards whose tags can supply one "
-            "of the deck's line pieces from the hand"
+            "or in a slot flagged noPriority), the tutor and recursion cards with a reachable route "
+            "(above) to one of the deck's line pieces from the hand"
             + (", and a deploy engine's configured Equipment" if deploy else "")
             + ((", and the land-sacrifice engine's kill cards" + (" and tutors" if land_engine["tutors"] else "")
                 + " (below)") if land_engine is not None else "")
@@ -11735,8 +11957,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "supplied from the hand, by a tutor that puts it into the hand (a bargain tutor by "
             "its paid route to the hand) or by a card that returns it to the hand or lets it be "
             "cast from the graveyard, cast at that X; a card that puts it onto the battlefield "
-            "and a bargained free cast do not supply it. Known limits: an X piece a card returns "
-            "is assumed to be in the graveyard, which is not tracked (an over-read), and an X piece "
+            "and a bargained free cast do not supply it. Known limit: an X piece "
             "already on the battlefield counts whatever X it entered with."
         )
     # The combo-line corrections' fields (owner decision 27, 2026-11-25), each
@@ -11853,8 +12074,9 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             f"{cascade['minValue']}+ cast from hand resolves {cascade['triggers']} cascade trigger(s) — "
             "dig the library for the first cheaper nonland card, read as it is in the library (a "
             "modal DFC whose front is a spell is one), free-cast it (a card held back as "
-            "interaction, a combo-line or assembly piece whose front face is not a permanent or "
-            "that has {X} in its cost, a reserved tutor or recursion card that is not a permanent, "
+            "interaction, a combo-line or assembly piece whose front face is not a permanent, "
+            "that has {X} in its cost or that a line casts during the combo (its castFromHand "
+            "pieces), a reserved tutor or recursion card that is not a permanent, "
             "and a card the goldfish plays as its land face are declined and bottomed), bottom the "
             "rest; "
             + ("free-casts do not re-trigger (from-hand grant)."
