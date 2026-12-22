@@ -49,6 +49,11 @@ How the lands and mana cards are read (mana-table fix, owner-approved
 - The tapped-land-drop figure (turns 1 and 2) reads the land that resulted
   from the turn's land drop (a fetch land's find included), never a land a
   search spell put onto the battlefield.
+- Manaweft Sliver makes one mana of any colour itself, from the turn after it
+  is cast; the ability it gives the other Slivers (every changeling) is not
+  read (a floor). Cavern of Souls can pay its {G} (reads high, as below).
+- Firdoch Core, cast with the changelings, makes one mana of any colour from
+  the moment it is cast (an artifact); its {4} ability is not read.
 - Bloom Tender: one mana of each colour among the creature cards on the
   battlefield (its own green included). Other coloured permanents are not
   tracked: a floor.
@@ -136,9 +141,11 @@ RAMP_DEFS = {
 
 # --- Mana dork definitions (creatures that tap for mana) ---
 # Modeled as static permanents that produce mana the turn AFTER they enter
-# (summoning sickness). All require >=1 changeling-or-Elf for full output;
-# for simulation simplicity, Priest/Archdruid/Channeler get conservative
-# estimates assuming 1 Elf-equivalent (self) at entry, growing with board.
+# (summoning sickness). Priest of Titania, Elvish Archdruid and Wirewood
+# Channeler make one mana for each Elf or changeling on the battlefield, at
+# least one (each is an Elf itself); Bloom Tender one of each colour among the
+# creature cards; Three Tree Mascot and Manaweft Sliver one of any colour,
+# whatever else is out.
 
 # Three Tree Mascot is BOTH a changeling AND a 1-mana-for-1-of-any activated
 # ability. Modeled here as a dork (mana source), AND ALSO tracked as a
@@ -150,6 +157,7 @@ DORK_NAMES = {
     "Wirewood Channeler",
     "Bloom Tender",
     "Three Tree Mascot",
+    "Manaweft Sliver",
 }
 
 
@@ -159,7 +167,7 @@ def dork_sources(name: str, board: dict) -> list[frozenset]:
     board is a dict with keys: elves, changelings, colors_present (set: the
     colours among the creature cards on the battlefield, which Bloom Tender
     reads).
-    All dorks except Three Tree Mascot are tap-for-mana (summoning sickness applies);
+    All dorks except Three Tree Mascot, Manaweft Sliver included, are tap-for-mana (summoning sickness applies);
     Three Tree Mascot's activated ability ({1}: add 1 of any) is modeled as a
     flexible color-fixer that contributes net 0 mana to the pool (costs 1 to
     produce 1) — but in practice it converts colorless to colored, which the
@@ -183,9 +191,15 @@ def dork_sources(name: str, board: dict) -> list[frozenset]:
         if not colors:
             colors = ["G"]
         return [frozenset({c}) for c in colors]
-    if name == "Three Tree Mascot":
+    if name in {"Three Tree Mascot", "Manaweft Sliver"}:
         return [frozenset({"W", "U", "B", "R", "G"})]
     return []
+
+
+# Firdoch Core, an artifact changeling: "{T}: Add one mana of any color.", also
+# the turn it is cast.
+FIRDOCH_CORE = "Firdoch Core"
+FIRDOCH_CORE_SOURCE = frozenset({"W", "U", "B", "R", "G"})
 
 
 # --- Land tables for Hidden Legion ---
@@ -582,6 +596,8 @@ class GameState:
                 continue
             pool_sources.extend(dork_sources(dork["name"], board))
 
+        pool_sources += [FIRDOCH_CORE_SOURCE] * self.battlefield_creatures.count(FIRDOCH_CORE)
+
         return ManaPool(pool_sources)
 
     def _effective_cost(self, name: str, base_pips: dict) -> dict:
@@ -719,8 +735,12 @@ class GameState:
         for name in self.hand:
             if name not in DORK_NAMES:
                 continue
-            mc = self.metadata.get(name, {}).get("mana_cost", "")
-            pips = parse_mana_cost(mc)
+            # A card whose card data gives no cost stops the run rather than
+            # being read as free.
+            mana_cost = (self.metadata.get(name, {}).get("mana_cost") or "").strip()
+            if not mana_cost:
+                raise ValueError(f"{name}: no mana cost in the card data")
+            pips = parse_mana_cost(mana_cost)
             candidates.append((pips["total"], name, pips))
         candidates.sort()
         for total, name, pips in candidates:
@@ -785,6 +805,8 @@ class GameState:
                 pool = pool.after_spending(effective)
                 self.hand.remove(name)
                 self.battlefield_creatures.append(name)
+                if name == FIRDOCH_CORE:
+                    pool = ManaPool(pool.sources + [FIRDOCH_CORE_SOURCE])
                 self._point(pool)
 
     def _find_best_fetchable(self, typed_set: set[str]) -> str | None:

@@ -42,13 +42,21 @@ credited with mana it may not have:
   pod at least one opponent almost always controls a land that makes {B} or {R},
   so both are modeled as flexible B/R sources.
 - Shadowblood Ridge costs {1} to make {B}{R}, a net gain of one colored mana. It
-  produces nothing unless another untapped source can pay the {1}.
+  produces nothing unless another untapped source can pay the {1}, read before
+  the turn's casts: with no other source out, a rock cast that turn does not
+  turn it on that turn (a floor: the Ridge and Lotus Petal make one
+  mana on turn 1; the cards allow {B}{R}).
 - Reflecting Pool makes one mana of a type another land on the battlefield
   could produce (LAND_MANA_TYPES, read off each card: costs and activation
   conditions ignored, tapped lands counted, rocks not lands): {B} or {R} when
   those lands could produce both, else the one they could, else {C} when they
   could produce only other types, and nothing with no other land. The land
   drop's ranking and the fetch land's colour count read it the same way.
+- Fell the Profane // Fell Mire (untapped, 3 life paid) and Malakir Rebirth //
+  Malakir Mire (tapped) are lands that make {B}, and count as lands for the
+  mulligan. They are the last land drops made, Fell Mire first,
+  and the first lands a paid mulligan bottoms; while in the hand each still
+  counts as a spell castable at its printed cost.
 - Every land has an entry in the land tables; a land with none stops the run
   (an error naming the card).
 - Spire of Industry needs an artifact for its any-color mode. It is flexible
@@ -57,7 +65,8 @@ credited with mana it may not have:
 - The Mycosynth Gardens and Treasure Vault are counted as one colorless each.
   Their any-color and Treasure modes cost mana, so they add no net mana.
 - Life payments (City of Brass, Mana Confluence, Sulfurous Springs, Mount Doom,
-  Blood Crypt, Bloodstained Mire, Prismatic Vista, Spire of Industry) are not
+  Blood Crypt, Bloodstained Mire, Prismatic Vista, Spire of Industry, Fell
+  Mire) are not
   tracked. This deck runs a real life clock; see the guide's life-budget note.
 """
 
@@ -139,6 +148,11 @@ ROCK_DEFS = {
 
 FETCH_LANDS = {"Bloodstained Mire", "Prismatic Vista", "Fabled Passage"}
 
+# Spell // land cards played as their land face, {B}: Fell Mire ("As this land
+# enters, you may pay 3 life. If you don't, it enters tapped.") and Malakir
+# Mire ("This land enters tapped.").
+MDFC_LAND_NAMES = {"Fell the Profane", "Malakir Rebirth"}
+
 BASIC_SWAMPS = {"Swamp"}
 BASIC_MOUNTAINS = {"Mountain"}
 
@@ -158,7 +172,7 @@ FLEXIBLE_LANDS = {
 # Reflecting Pool is read off the board, produces_colours).
 B_PRODUCING_LANDS = FLEXIBLE_LANDS | {
     "Swamp", "Vault of Whispers", "Bojuka Bog", "Shadowblood Ridge",
-    "Spire of Industry",
+    "Spire of Industry", "Fell the Profane", "Malakir Rebirth",
 }
 
 # Lands that produce R.
@@ -174,7 +188,7 @@ C_ONLY_LANDS = {
 }
 
 # Mono-coloured lands.
-B_ONLY_LANDS = {"Swamp", "Vault of Whispers", "Bojuka Bog"}
+B_ONLY_LANDS = {"Swamp", "Vault of Whispers", "Bojuka Bog", "Fell the Profane", "Malakir Rebirth"}
 # The deck's lands that are artifacts (type line "Artifact Land"): each turns
 # on Spire of Industry's any-colour ability while it is on the battlefield,
 # tapped or not.
@@ -190,6 +204,7 @@ R_ONLY_LANDS = {"Mountain", "Great Furnace", "Mines of Moria"}
 # and another Reflecting Pool copies nothing of its own.
 LAND_MANA_TYPES: dict[str, frozenset] = {
     "Swamp": frozenset("B"), "Vault of Whispers": frozenset("B"), "Bojuka Bog": frozenset("B"),
+    "Fell the Profane": frozenset("B"), "Malakir Rebirth": frozenset("B"),
     "Mountain": frozenset("R"), "Great Furnace": frozenset("R"), "Mines of Moria": frozenset("R"),
     "Blood Crypt": frozenset("BR"), "Command Tower": frozenset("BR"), "Luxury Suite": frozenset("BR"),
     "Blackcleave Cliffs": frozenset("BR"), "Dragonskull Summit": frozenset("BR"),
@@ -239,7 +254,7 @@ def produces_colours(name: str, battlefield_lands: list[str]) -> tuple[bool, boo
     return name in B_PRODUCING_LANDS, name in R_PRODUCING_LANDS
 
 # Lands that always enter tapped in this model.
-ALWAYS_TAPPED_LANDS = {"Bojuka Bog", "Mines of Moria"}
+ALWAYS_TAPPED_LANDS = {"Bojuka Bog", "Mines of Moria", "Malakir Rebirth"}
 
 
 def build_decklist(deck_data: dict) -> list[str]:
@@ -252,7 +267,7 @@ def build_decklist(deck_data: dict) -> list[str]:
 
 
 def classify_cards(decklist: list[str], metadata: dict) -> dict:
-    """Classify each card as land, rock, or spell."""
+    """Classify each card as land (a spell // land card included), rock, or spell."""
     classified = {"lands": [], "rocks": [], "spells": []}
     for name in decklist:
         if name in ROCK_DEFS:
@@ -261,7 +276,7 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
             meta = metadata.get(name, {})
             type_line = meta.get("type_line", "")
             front = type_line.split("//")[0]
-            if "Land" in front:
+            if "Land" in front or name in MDFC_LAND_NAMES:
                 classified["lands"].append(name)
             else:
                 classified["spells"].append(name)
@@ -281,8 +296,9 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
     other_count = len(battlefield_lands)
 
     if name in ALWAYS_TAPPED_LANDS:
-        # Bojuka Bog is unconditional. Mines of Moria is untapped only with a
-        # legendary creature out, which this model does not track.
+        # Bojuka Bog and Malakir Mire are unconditional. Mines of Moria is
+        # untapped only with a legendary creature out, which this model does
+        # not track.
         return True
 
     if name == "Dragonskull Summit":
@@ -315,7 +331,7 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         # Springs in gathering-shadow, DEC-688).
         return other_count < 3
 
-    # Blood Crypt (pay 2 life), Command Tower, Sulfurous Springs, Mount Doom,
+    # Blood Crypt (pay 2 life), Fell Mire (pay 3 life), Command Tower, Sulfurous Springs, Mount Doom,
     # City of Brass, Mana Confluence, Exotic Orchard, Reflecting Pool,
     # Spire of Industry, Shadowblood Ridge, The Mycosynth Gardens, Great Furnace,
     # Vault of Whispers, High Market, Dragon-Cursed Halls, Treasure Vault, basics:
@@ -496,9 +512,12 @@ class GameState:
         return name in self.land_set
 
     def _land_play_priority(self, name: str) -> float:
-        """Higher = play first. Fetches first, then untapped, then fixing."""
+        """Higher = play first. Fetches first, then untapped, then fixing;
+        the spell // land cards last, the one that enters untapped first."""
         if name in FETCH_LANDS:
             return 20
+        if name in MDFC_LAND_NAMES:
+            return -2 if name in ALWAYS_TAPPED_LANDS else -1
 
         tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
@@ -711,11 +730,11 @@ def commander_mulligan(decklist: list[str], metadata: dict,
 
 
 def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
-    """Return castable non-ramp spells from hand."""
+    """Return castable non-ramp spells from hand (a spell // land card is one)."""
     ramp_cards = set(ROCK_DEFS)
     castable = []
     for card in state.hand:
-        if card in ramp_cards or card in state.land_set:
+        if card in ramp_cards or (card in state.land_set and card not in MDFC_LAND_NAMES):
             continue
         meta = state.metadata.get(card, {})
         mc = meta.get("mana_cost", "")
@@ -738,7 +757,7 @@ def run_simulation(decklist: list[str], metadata: dict,
     for name in set(decklist):
         meta = metadata.get(name, {})
         front = meta.get("type_line", "").split("//")[0]
-        if "Land" in front:
+        if "Land" in front or name in MDFC_LAND_NAMES:
             land_set.add(name)
 
     # Every land has an entry in the land tables: one with none stops the run.

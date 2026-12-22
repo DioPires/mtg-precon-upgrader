@@ -20,6 +20,10 @@ checked for every land of the decklist before the first shuffle, whether or
 not a game draws it.
 Den of the Bugbear enters tapped with two or more other lands out, Arena of
 Glory and Castle Embereth untapped beside a Mountain, Kher Keep makes {C}.
+Valakut Awakening // Valakut Stoneforge is a land (tapped, {R}) and counts as
+one for the mulligan. It is the last land drop made and the first land a paid
+mulligan bottoms; while in the hand it still counts as a spell castable at its
+printed cost.
 
 Sol Ring, Zada and the engine payoffs are paid from one pool, each once, Sol
 Ring's mana added to it as it resolves, and a payoff that was cast leaves the
@@ -98,9 +102,11 @@ ROCK_DEFS = {
 
 # Every land the module plays has an entry in both tables below, read off its
 # text (mana-table fix, owner-approved 2026-11-30); a land with no entry stops
-# the run (compute_land_mana and land_enters_tapped raise). Valakut Awakening
-# // Valakut Stoneforge is an instant on its front face, so it is never played
-# as a land (is_land_card) and has no entry.
+# the run (compute_land_mana and land_enters_tapped raise).
+
+# Spell // land cards played as their land face: Valakut Stoneforge, "This land
+# enters tapped." and "{T}: Add {R}.".
+MDFC_LAND_NAMES = {"Valakut Awakening // Valakut Stoneforge"}
 
 # Mana each land makes, by colour: {R} or {C}. Cavern of Souls is read as {R}:
 # its coloured mana only casts creatures of the chosen type (Goblin), a
@@ -109,13 +115,14 @@ R_LANDS = {
     "Mountain", "Castle Embereth", "Den of the Bugbear",
     "Sokenzan, Crucible of Defiance",
     "Arena of Glory", "Spinerock Knoll", "Cavern of Souls",
+    "Valakut Awakening // Valakut Stoneforge",
 }
 C_LANDS = {"Kher Keep", "Buried Ruin"}
 
 # How each land enters.
 UNTAPPED_LANDS = {"Mountain", "Sokenzan, Crucible of Defiance", "Kher Keep",
                   "Buried Ruin", "Cavern of Souls"}
-TAPPED_LANDS = {"Spinerock Knoll"}                          # "This land enters tapped."
+TAPPED_LANDS = {"Spinerock Knoll", "Valakut Awakening // Valakut Stoneforge"}  # "This land enters tapped."
 UNLESS_MOUNTAIN_LANDS = {"Castle Embereth", "Arena of Glory"}  # "enters tapped unless you control a Mountain"
 
 
@@ -203,13 +210,13 @@ def build_decklist(deck_data: dict) -> list[str]:
     return cards
 
 
-def is_land_card(type_line: str) -> bool:
-    """Treat MDFCs by their front face only (split on //).
-    Catches cases like 'Valakut Awakening // Valakut Stoneforge' (front = Instant)
-    or 'Ojer Taq, Deepest Foundation // Temple of Civilization' (front = Creature).
+def is_land_card(name: str, type_line: str) -> bool:
+    """A land by its front face (split on //), or a spell // land card this
+    module plays as its land face (MDFC_LAND_NAMES). 'Ojer Taq, Deepest
+    Foundation // Temple of Civilization' (front = Creature) is no land.
     """
     front = type_line.split("//")[0].strip() if "//" in type_line else type_line
-    return "Land" in front
+    return "Land" in front or name in MDFC_LAND_NAMES
 
 
 def classify_cards(decklist: list[str], metadata: dict) -> dict:
@@ -222,7 +229,7 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
         else:
             meta = metadata.get(name, {})
             type_line = meta.get("type_line", "")
-            if is_land_card(type_line):
+            if is_land_card(name, type_line):
                 classified["lands"].append(name)
             else:
                 classified["spells"].append(name)
@@ -304,7 +311,10 @@ class GameState:
         return name in self.land_set
 
     def _land_play_priority(self, name: str) -> float:
-        """Higher = play first. Untapped R > untapped C > tapped lands."""
+        """Higher = play first. Untapped R > untapped C > tapped lands > the
+        spell // land card."""
+        if name in MDFC_LAND_NAMES:
+            return -1
         tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
         if name == "Mountain":
@@ -437,11 +447,11 @@ def commander_mulligan(decklist: list[str], metadata: dict,
 
 
 def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
-    """Return castable non-ramp spells from ``hand``."""
+    """Return castable non-ramp spells from ``hand`` (a spell // land card is one)."""
     ramp_cards = set(ROCK_DEFS)
     castable = []
     for card in hand:
-        if card in ramp_cards or card in state.land_set:
+        if card in ramp_cards or (card in state.land_set and card not in MDFC_LAND_NAMES):
             continue
         meta = state.metadata.get(card, {})
         mc = meta.get("mana_cost", "")
@@ -463,7 +473,7 @@ def run_simulation(decklist: list[str], metadata: dict,
     land_set = set()
     for name in set(decklist):
         meta = metadata.get(name, {})
-        if is_land_card(meta.get("type_line", "")):
+        if is_land_card(name, meta.get("type_line", "")):
             land_set.add(name)
     # Every land has an entry in the land tables: one with none stops the run,
     # before the first shuffle, whether or not a game draws it.

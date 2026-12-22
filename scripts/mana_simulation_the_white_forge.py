@@ -6,10 +6,11 @@ efficiency turns 1-10 for the mono-white artifact ETB/LTB decklist.
 
 Commander: Gandalf the White ({3}{W}{W}, CMC 5)
 
-Key mechanic modeled: Gandalf grants flash to legendary and artifact spells,
-and doubles triggered abilities from legendary/artifact ETB/LTB. The flash
-ability means we model instant-speed deployment but for mana sim purposes
-this is equivalent to sorcery-speed casting (same mana requirement).
+Gandalf is never cast here: only the turn his cost is payable is read. His flash
+for legendary and artifact spells changes no mana (the same cost at another
+time). His doubling of the abilities a legendary permanent or an artifact
+triggers as it enters or leaves is not modelled: Archaeomancer's Map and Solemn
+Simulacrum search once, also on a turn he could be out (a floor).
 
 Lands (mana-table fix, owner-approved 2026-11-30): every land of the deck
 has an entry read off its text, and a land with none stops the run, checked
@@ -23,8 +24,15 @@ turn. Kept stand-ins: Minas Tirith always enters untapped (no legendary
 creature is tracked; reads high early); Nykthos's devotion ability is read
 as {C} (a floor).
 
+After the turn's rocks come Archaeomancer's Map and Solemn Simulacrum
+(LAND_SEARCHES), whose Plains leave the library, and Forsaken Monument, with
+which each {C} land and rock makes one more {C} for each tap. Floors: the
+Monument adds nothing to the {C} sources unspent on the turn it is cast, the
+Map's second ability and Solemn's draw are not read, and the order Lotus Field
+sacrifices lands in is read without the Monument.
+
 The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is
-read at its points, after the land drop and after each rock paid for, each
+read at its points, after the land drop and after each mana card paid for, each
 the pool left plus what entered this turn makes; total and {W} take their own
 highest point, and Gandalf or a spell counts as castable when one point pays.
 """
@@ -92,6 +100,20 @@ ROCK_DEFS = {
 }
 
 
+# --- Land-search cards ---
+
+# Where each basic Plains a card finds goes, in order: "tapped", onto the
+# battlefield tapped; "hand", to the hand, or, with no land played this turn,
+# it is the turn's land drop.
+LAND_SEARCHES = {
+    "Archaeomancer's Map": ("hand", "hand"),
+    "Solemn Simulacrum": ("tapped",),
+}
+
+# "Whenever you tap a permanent for {C}, add an additional {C}."
+FORSAKEN_MONUMENT = "Forsaken Monument"
+
+
 # --- Land definitions ---
 
 # Every land of the deck has an entry in LAND_MANA and in one of the entry
@@ -157,7 +179,8 @@ def give_up_order(name: str) -> tuple:
     """The order Lotus Field's trigger sacrifices lands in, lowest first: the
     goldfish's (least_mana_first in export_simulation_results.py): the least
     mana a turn (Nykthos's devotion ability counts one more, as the goldfish
-    reads it as a second ability), then the fewest colours, then by name."""
+    reads it as a second ability; Forsaken Monument's extra {C} is not
+    counted), then the fewest colours, then by name."""
     w, c = compute_land_mana(name)
     abilities = 1 if name == "Nykthos, Shrine to Nyx" else 0
     return (w + c + abilities, (w > 0) + (c > 0), name)
@@ -291,12 +314,15 @@ class GameState:
         self.battlefield_lands: list[str] = []
         self.tapped_lands: set[int] = set()  # indices into battlefield_lands
         self.battlefield_rocks: list[str] = []
+        self.monument = False  # Forsaken Monument on the battlefield
         self.metadata = metadata
         self.land_set = land_set
         # Each turn's points: (the pool spendable then, the hand then).
         self.mana_per_turn: list[list[tuple[ManaPool, tuple[str, ...]]]] = []
         self.points: list[tuple[ManaPool, tuple[str, ...]]] = []
         self.mulligan_attempt = 0
+        # Index of this turn's land drop in battlefield_lands (None: no land played).
+        self.land_drop_idx: int | None = None
 
         self.burst_rocks_active: dict[str, bool] = {}
         self.saga_play_turns: dict[int, int] = {}  # land index -> turn played
@@ -363,8 +389,13 @@ class GameState:
             if idx not in self.tapped_lands:
                 w, c = compute_land_mana(self.battlefield_lands[idx])
                 self.floating.W += w
-                self.floating.C += c
+                self.floating.C += self._tapped_for_c(c)
             self._remove_land(idx)
+
+    def _tapped_for_c(self, c: int) -> int:
+        """The {C} one tap for ``c`` {C} makes: one more with Forsaken
+        Monument out."""
+        return c + 1 if self.monument and c else c
 
     def compute_mana_pool(self) -> ManaPool:
         """Calculate total available mana from untapped lands + rocks, and
@@ -379,7 +410,7 @@ class GameState:
                 continue
             w, c = compute_land_mana(land)
             pool.W += w
-            pool.C += c
+            pool.C += self._tapped_for_c(c)
 
         # Standard rocks
         for rock in self.battlefield_rocks:
@@ -387,13 +418,31 @@ class GameState:
             if rdef:
                 if rdef["burst"]:
                     if self.burst_rocks_active.get(rock, False):
-                        pool.C += rdef.get("C", 0)
+                        pool.C += self._tapped_for_c(rdef.get("C", 0))
                         pool.W += rdef.get("W", 0)
                 else:
                     pool.W += rdef.get("W", 0)
-                    pool.C += rdef.get("C", 0)
+                    pool.C += self._tapped_for_c(rdef.get("C", 0))
 
         return pool
+
+    def _search_plains(self, name: str, pool: ManaPool):
+        """Resolve a land-search card (LAND_SEARCHES): each Plains it finds
+        leaves the library; one played as the land drop adds its {W} to
+        ``pool``."""
+        for goes in LAND_SEARCHES[name]:
+            if "Plains" not in self.library:
+                break
+            self.library.remove("Plains")
+            if goes == "tapped":
+                self.battlefield_lands.append("Plains")
+                self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            elif goes == "hand" and self.land_drop_idx is None:
+                self.battlefield_lands.append("Plains")
+                self.land_drop_idx = len(self.battlefield_lands) - 1
+                pool.W += 1
+            else:
+                self.hand.append("Plains")
 
     def _point(self, pool: ManaPool):
         """Record a point of the turn: the pool spendable now and the hand."""
@@ -426,6 +475,8 @@ class GameState:
             if idx < len(self.battlefield_lands) and self.battlefield_lands[idx] == "Urza's Saga":
                 self._remove_land(idx)
 
+        self.land_drop_idx = None
+
         # Play best land from hand
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand
                       if self._is_land(c) and self._can_play(c)]
@@ -439,12 +490,13 @@ class GameState:
             # Lotus Field enters, then its trigger sacrifices two other lands.
             self._sacrifice_lands(SACRIFICES_ON_ENTRY.get(land_name, 0))
             self.battlefield_lands.append(land_name)
+            self.land_drop_idx = len(self.battlefield_lands) - 1
             if tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
             if land_name == "Urza's Saga":
                 self.saga_play_turns[len(self.battlefield_lands) - 1] = turn_number
 
-        # Point 0, then cast ramp from hand (a point after each rock)
+        # Point 0, then cast ramp from hand (a point after each card)
         pool = self.compute_mana_pool()
         self._point(pool)
         self._try_cast_ramp(pool)
@@ -453,7 +505,8 @@ class GameState:
         self.mana_per_turn.append(self.points)
 
     def _try_cast_ramp(self, pool: ManaPool):
-        """Try to cast mana rocks from hand."""
+        """Try to cast mana rocks, then the land-search cards, then Forsaken
+        Monument from hand."""
 
         # Priority order for rocks
         rock_priority = [
@@ -477,7 +530,25 @@ class GameState:
                     self.burst_rocks_active[rock_name] = True
                 # The rock's own mana joins what is left; what was spent stays spent.
                 pool.W += rdef.get("W", 0)
-                pool.C += rdef.get("C", 0)
+                pool.C += self._tapped_for_c(rdef.get("C", 0))
+                self._point(pool)
+
+        for name in (*LAND_SEARCHES, FORSAKEN_MONUMENT):
+            if name not in self.hand:
+                continue
+            # A card whose card data gives no cost stops the run rather than
+            # being read as free.
+            mana_cost = (self.metadata.get(name, {}).get("mana_cost") or "").strip()
+            if not mana_cost:
+                raise ValueError(f"{name}: no mana cost in the card data")
+            pips = parse_mana_cost(mana_cost)
+            if pool.can_cast(pips):
+                self.hand.remove(name)
+                pool = pool.after_spending(pips)
+                if name == FORSAKEN_MONUMENT:
+                    self.monument = True
+                else:
+                    self._search_plains(name, pool)
                 self._point(pool)
 
 
@@ -510,7 +581,7 @@ def commander_mulligan(decklist: list[str], metadata: dict,
 
 def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
     """Return list of castable non-ramp spells from ``hand``."""
-    ramp_cards = set(ROCK_DEFS)
+    ramp_cards = set(ROCK_DEFS) | set(LAND_SEARCHES) | {FORSAKEN_MONUMENT}
     castable = []
     for card in hand:
         if card in ramp_cards or card in state.land_set:
@@ -567,9 +638,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn(t)
-            lands_after = len(state.battlefield_lands)
 
             # The turn's points: total and {W} each at their highest point;
             # a cost is checked at one point.
@@ -595,13 +664,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
-            # The land drop is the last land added. On turns 1-2 no land
-            # leaves the battlefield: Lotus Field needs two other lands out
-            # and Urza's Saga is sacrificed on its third turn at the earliest.
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The turn's land drop entered tapped (a Plains a search put onto
+            # the battlefield is not the land drop).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)

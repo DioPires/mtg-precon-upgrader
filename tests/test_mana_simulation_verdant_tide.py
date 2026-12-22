@@ -6,7 +6,7 @@ costs {1}{G}{G}; Snow-Covered Forest adds {G}; Oran-Rief, the Vastwood "enters
 tapped. {T}: Add {G}."; Path of Ancestry "enters tapped. {T}: Add one mana of
 any color in your commander's color identity." (Eladamri is mono-green: {G});
 The Shire "enters tapped unless you control a legendary creature. {T}: Add
-{G}." (the module tracks no legendary creature: always tapped, a floor); Three
+{G}." (the module reads no legendary creature for it: always tapped, a floor); Three
 Tree City "{T}: Add {C}." with no enters-tapped clause (its {2} ability is not
 read: a floor); Wirewood Lodge and Rogue's Passage "{T}: Add {C}."; Growing
 Rites of Itlimoc is a transform card whose front face is a Legendary

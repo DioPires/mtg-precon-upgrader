@@ -18,6 +18,10 @@ How the cards are read (mana-table fix, owner-approved 2026-11-30):
   copies without the restriction); alone, or beside only other Pools, it
   makes nothing. That reading is used in the pool, in the land drop's
   ranking and in a fetch's ranking of its finds.
+- The Seedcore makes one mana of any colour for a Phyrexian creature spell
+  (Atraxa and the castable-spell check of the hand's Phyrexian creatures); for
+  every other cost, and in the colour figures, it makes {C}. Its corrupted
+  ability is not read.
 - Exotic Orchard: one mana of the commander's colours (a goldfish has no
   opponents). Pain lands: one mana of their two colours.
 - The land a fetch finds enters by its own rule (land_enters_tapped, on the
@@ -173,9 +177,14 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
 # Types a land could produce beyond the mana this module counts for it, which
 # Reflecting Pool copies: The Seedcore's "{T}: Add one mana of any color.
 # Spend this mana only to cast Phyrexian creature spells." is restricted mana
-# this module does not count, but the Pool copies the type, not the
-# restriction.
+# (PHYREXIAN_ONLY), but the Pool copies the type, not the restriction.
 COULD_ALSO_PRODUCE = {"The Seedcore": frozenset({"W", "U", "B", "G"})}
+
+
+# The Seedcore's one mana: {C}, or any colour for a Phyrexian creature spell
+# (ManaPool.for_phyrexian_creature). It matches no colour, so every other cost
+# and the colour figures read it as colourless.
+PHYREXIAN_ONLY = frozenset({"any colour for a Phyrexian creature spell"})
 
 
 def reflecting_pool_sources(other_lands: list[str]) -> list[frozenset]:
@@ -187,9 +196,10 @@ def reflecting_pool_sources(other_lands: list[str]) -> list[frozenset]:
     for land in other_lands:
         if land == "Reflecting Pool":
             continue
-        for atom in compute_land_sources(land, []):
-            types |= atom
         types |= COULD_ALSO_PRODUCE.get(land, frozenset())
+        for atom in compute_land_sources(land, []):
+            if atom != PHYREXIAN_ONLY:
+                types |= atom
     colours = types - {"C"}
     if colours:
         return [frozenset(colours)]
@@ -253,9 +263,11 @@ def compute_land_sources(name: str, other_lands: list[str]) -> list[frozenset]:
     if name == "Agadeem's Awakening // Agadeem, the Undercrypt":
         return [frozenset({"B"})]
 
-    # "{T}: Add {C}." (The Seedcore's restricted any colour is not counted.)
-    if name in {"Karn's Bastion", "Inkmoth Nexus", "The Seedcore"}:
+    # "{T}: Add {C}."
+    if name in {"Karn's Bastion", "Inkmoth Nexus"}:
         return [frozenset({"C"})]
+    if name == "The Seedcore":
+        return [PHYREXIAN_ONLY]
 
     # Fetch lands make no mana: each is cracked as it is played.
     if name in FETCH_LANDS:
@@ -344,6 +356,10 @@ class ManaPool:
     def can_cast(self, pips: dict) -> bool:
         success, _ = self._allocate(pips)
         return success
+
+    def for_phyrexian_creature(self) -> "ManaPool":
+        """The pool as it pays for a Phyrexian creature spell."""
+        return ManaPool([frozenset({"W", "U", "B", "G"}) if s == PHYREXIAN_ONLY else s for s in self.sources])
 
     def after_spending(self, pips: dict) -> "ManaPool":
         success, remaining = self._allocate(pips)
@@ -646,7 +662,9 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
         # Known limit: a cost of Phyrexian symbols only (paid with life) reads as 0 and is skipped here.
         if pips["total"] == 0 and not pips["X"]:
             continue
-        if pool.can_cast(pips):
+        front = meta["type_line"].split("//")[0]
+        paying = pool.for_phyrexian_creature() if "Creature" in front and "Phyrexian" in front else pool
+        if paying.can_cast(pips):
             castable.append(card)
     return castable
 
@@ -719,9 +737,9 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             if colour["G"] == 0:
                 zero_g_by_turn[t] += 1
 
-            # Atraxa: {G}{W}{U}{B} = 1W 1U 1B 1G
+            # Atraxa: {G}{W}{U}{B} = 1W 1U 1B 1G, a Phyrexian creature spell
             cmd_pips = {"W": 1, "U": 1, "B": 1, "G": 1}
-            if cmd_cast_turn is None and any(pool.can_cast(cmd_pips) for pool in pools):
+            if cmd_cast_turn is None and any(pool.for_phyrexian_creature().can_cast(cmd_pips) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 

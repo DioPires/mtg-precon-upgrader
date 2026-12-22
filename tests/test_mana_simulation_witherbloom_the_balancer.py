@@ -23,8 +23,8 @@ Expected values are read off the card texts (data/card-metadata.json,
 
 - Witherbloom, the Balancer costs {6}{B}{G}, "Affinity for creatures (This
   spell costs {1} less to cast for each creature you control.)"; the module
-  counts its mana creatures and, for the others, an estimate of min(t - 2,
-  5) creatures on turn t (its stated heuristic). Sol Ring {1}: "{T}: Add
+  counts its mana creatures of cost {G} and, for the others, an estimate of
+  min(t - 2, 5) creatures on turn t (its stated heuristic). Sol Ring {1}: "{T}: Add
   {C}{C}."; Arcane Signet {2}: one mana of the commander's colours; Llanowar
   Elves {G}: "{T}: Add {G}.", summoning sick the turn it is cast. Bastion of
   Remembrance costs {2}{B} and Swiftfoot Boots {2}: spells the module never
@@ -114,8 +114,8 @@ def turn_five_draws(card):
 
 class SpendableManaTests(unittest.TestCase):
     """The turn's record is read at its points (module docstring). On turn
-    5 the module counts three creatures besides its mana creatures (min(5 -
-    2, 5)): Witherbloom costs {3}{B}{G} with none of them; on turn 6, four:
+    5 the module counts three creatures besides its mana creatures of cost {G}
+    (min(5 - 2, 5)): Witherbloom costs {3}{B}{G} with none of them; on turn 6, four:
     {2}{B}{G}."""
 
     def test_lands_that_pay_for_a_rock_do_not_also_cast_witherbloom_that_turn(self):

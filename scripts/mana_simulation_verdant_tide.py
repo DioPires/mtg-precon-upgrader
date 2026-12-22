@@ -18,8 +18,8 @@ when its type line says Land, except a transform card, which is read by its
 front face (Growing Rites of Itlimoc is an enchantment; a modal card's land
 face, Garden of Freyalise, is played as a land). Stand-ins, each a stated
 simplification:
-- The Shire always enters tapped: the module tracks no legendary creature (a
-  floor).
+- The Shire always enters tapped: a legendary creature (Eladamri, Marwyn) is
+  not read for it (a floor).
 - Three Tree City makes {C}; its {2} ability is not read (a floor).
 - Nykthos, Shrine to Nyx makes one {G} (its devotion ability is not read).
 - Elven Passage and Fabled Passage stand as lands that make {G}, untapped,
@@ -28,9 +28,25 @@ simplification:
 The tapped-land-drop figure reads the turn's land drop, never a land a search
 spell put onto the battlefield.
 
-The turn's mana cards are cast from one pool in a fixed order, each paid once,
-with a rock's or a found untapped Forest's mana added to that pool as it
-resolves (legal casts, 2026-12-21).
+The turn's mana cards are cast from one pool in a fixed order (_try_cast_ramp),
+each paid once, with a rock's or a found untapped Forest's mana added to that
+pool as it resolves (legal casts, 2026-12-21).
+
+Mana cards read below what the cards say (floors):
+- Marwyn, the Nurturer makes one {G}, her printed power (her counters and the
+  deck's power bonuses are not tracked).
+- Circle of Dreams Druid counts the mana creatures out, herself included: not
+  the deck's other creatures, its tokens or Badgermole Cub's land creature. The
+  count is read at the turn's first point: a mana creature cast later that turn
+  adds nothing to a Druid still unspent (three Forests and the Druid, Llanowar
+  Elves cast on turn 4: three mana left; the cards allow four, which pay
+  Skyshroud Claim).
+- Badgermole Cub adds nothing the turn it is cast; from the next turn, one {G}
+  for its land creature and one for each other mana creature.
+Delighted Halfling's coloured mana is for legendary spells: it pays only the
+generic part of the nonlegendary cards in NO_HALFLING_GREEN. The casts the
+module made before 2026-12-22, and a castable spell, read it as any {G} (kept,
+reads high).
 
 The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
 at its points, after the land drop and after each mana card paid for, each the
@@ -103,7 +119,7 @@ def parse_mana_cost(mana_cost: str) -> dict:
 ROCK_DEFS = {
     "Sol Ring":       {"cmc": 1, "C": 2, "burst": False},
     # DEC-1226: taps for {G}; its +1/+1 counter trigger (green spell cast,
-    # Forest enters) is not modeled, so Marwyn output stays a floor.
+    # Forest enters) is not modeled, so Marwyn's mana stays a floor.
     "Necklace of Girion": {"cmc": 3, "G": 1, "burst": False, "G_pips": 1},
 }
 
@@ -111,6 +127,7 @@ ROCK_DEFS = {
 # Dorks produce mana from the turn AFTER they're cast (summoning sickness).
 # Priest of Titania and Elvish Archdruid scale with elf count; modeled as
 # producing 2G (conservative average with 2-3 other elves in play).
+# Circle of Dreams Druid and Badgermole Cub are read off the board (_dork_mana).
 
 DORK_DEFS = {
     "Llanowar Elves":    {"cmc": 1, "pips": {"generic": 0, "G": 1}, "produces": 1},
@@ -118,19 +135,39 @@ DORK_DEFS = {
     "Delighted Halfling": {"cmc": 1, "pips": {"generic": 0, "G": 1}, "produces": 1},
     "Priest of Titania":  {"cmc": 2, "pips": {"generic": 1, "G": 1}, "produces": 2},
     "Elvish Archdruid":  {"cmc": 3, "pips": {"generic": 1, "G": 2}, "produces": 2},
+    "Badgermole Cub":    {"cmc": 2, "pips": {"generic": 1, "G": 1}},
+    "Llanowar Tribe":    {"cmc": 3, "pips": {"generic": 0, "G": 3}, "produces": 3},
+    "Circle of Dreams Druid": {"cmc": 3, "pips": {"generic": 0, "G": 3}},
+    "Marwyn, the Nurturer": {"cmc": 3, "pips": {"generic": 2, "G": 1}, "produces": 1},
 }
 
+# The mana sources, beside the lands, a mulligan counts, in the keep and in the
+# bottom decision: the rocks and the mana creatures, without the four a hand is
+# not kept for (owner decision 2026-12-22).
+KEEPABLE_SOURCES = (set(ROCK_DEFS) | set(DORK_DEFS)) - {
+    "Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Marwyn, the Nurturer"}
+
 # --- Sorcery ramp definitions ---
+# "count": the Forests put onto the battlefield (one when absent). "to_hand":
+# one more basic goes to the hand, or, with no land played this turn, is the
+# land drop.
 
 SORCERY_RAMP = {
     "Nature's Lore":  {"cmc": 2, "pips": {"generic": 1, "G": 1}, "fetch": "forest", "tapped": False},
     "Three Visits":   {"cmc": 2, "pips": {"generic": 1, "G": 1}, "fetch": "forest", "tapped": False},
+    "Cultivate":      {"cmc": 3, "pips": {"generic": 2, "G": 1}, "fetch": "forest", "tapped": True,
+                       "to_hand": True},
+    "Skyshroud Claim": {"cmc": 4, "pips": {"generic": 3, "G": 1}, "fetch": "forest", "tapped": False, "count": 2},
 }
+
+# Nonlegendary cards whose {G} Delighted Halfling's mana does not pay (module
+# docstring).
+NO_HALFLING_GREEN = {"Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Cultivate", "Skyshroud Claim"}
 
 # --- Land definitions ---
 
 # "This land enters tapped." (Oran-Rief, Path of Ancestry); The Shire "enters
-# tapped unless you control a legendary creature" (not tracked: a floor).
+# tapped unless you control a legendary creature" (not read: a floor).
 ALWAYS_TAPPED = {"Oran-Rief, the Vastwood", "Path of Ancestry", "The Shire"}
 
 
@@ -159,11 +196,13 @@ class ManaPool:
     Simplified 2-bucket pool:
     - G: green mana sources
     - C: colorless-only mana sources
+    ``halfling`` is the part of G that is Delighted Halfling's unspent mana.
     """
 
     def __init__(self):
         self.G = 0
         self.C = 0
+        self.halfling = 0
 
     @property
     def total(self):
@@ -178,8 +217,14 @@ class ManaPool:
         remaining_G = self.G - need_G
         return (remaining_G + self.C) >= need_generic
 
+    def can_cast_without_halfling_green(self, pips: dict) -> bool:
+        """can_cast, Delighted Halfling's mana paying generic costs only."""
+        return self.G - self.halfling >= pips.get("G", 0) and self.can_cast(pips)
+
     def after_spending(self, pips: dict) -> "ManaPool":
-        """Return a new ManaPool after spending pips. Assumes can_cast is True."""
+        """Return a new ManaPool after spending pips. Assumes can_cast is True.
+        Delighted Halfling's mana pays {G} last and a generic cost before any
+        other {G}."""
         need_G = pips.get("G", 0)
         need_generic = pips.get("generic", 0)
 
@@ -192,6 +237,9 @@ class ManaPool:
         pool.C -= from_C
         need_generic -= from_C
         pool.G -= need_generic
+
+        halfling_for_G = max(0, need_G - (self.G - self.halfling))
+        pool.halfling = max(0, self.halfling - halfling_for_G - need_generic)
 
         return pool
 
@@ -278,9 +326,8 @@ MAX_MULLIGANS = 2
 
 
 def should_mulligan(hand: list[str], land_set: set[str]) -> bool:
-    """Mulligan if 0-1 mana sources (lands + rocks + dorks)."""
-    ramp_names = set(ROCK_DEFS) | set(DORK_DEFS)
-    sources = sum(1 for c in hand if c in land_set or c in ramp_names)
+    """Mulligan if 0-1 mana sources (lands + KEEPABLE_SOURCES)."""
+    sources = sum(1 for c in hand if c in land_set or c in KEEPABLE_SOURCES)
     return sources <= 1
 
 
@@ -295,8 +342,7 @@ def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
     drop's turn-1 ranking on an empty battlefield, as in the goldfish's
     rule.
     """
-    ramp_names = set(ROCK_DEFS) | set(DORK_DEFS)
-    candidates = [c for c in hand if c not in land_set and c not in ramp_names]
+    candidates = [c for c in hand if c not in land_set and c not in KEEPABLE_SOURCES]
     candidates.sort(key=lambda c: metadata.get(c, {}).get("cmc", 0), reverse=True)
     if len(candidates) < count:
         lands = sorted((c for c in hand if c in land_set), key=land_rank)
@@ -374,6 +420,14 @@ class GameState:
             if enters_tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
+    def _dork_mana(self, name: str) -> int:
+        """The {G} a mana creature adds this turn (module docstring)."""
+        if name == "Circle of Dreams Druid":
+            return len(self.battlefield_dorks)
+        if name == "Badgermole Cub":
+            return 1 + sum(1 for dork in self.dorks_active if dork != name)
+        return DORK_DEFS[name]["produces"]
+
     def compute_mana_pool(self) -> ManaPool:
         """Calculate total available mana from untapped lands + rocks + dorks."""
         pool = ManaPool()
@@ -400,9 +454,8 @@ class GameState:
 
         # Active dorks (summoning sickness resolved)
         for dork in self.dorks_active:
-            ddef = DORK_DEFS.get(dork)
-            if ddef:
-                pool.G += ddef["produces"]
+            pool.G += self._dork_mana(dork)
+        pool.halfling = self.dorks_active.count("Delighted Halfling")
 
         return pool
 
@@ -453,8 +506,9 @@ class GameState:
     def _try_cast_ramp(self, pool: ManaPool):
         """Try to cast ramp from hand in priority order.
 
-        Priority: Sol Ring > 1-CMC dorks > 2-CMC sorcery ramp >
-        Priest of Titania > Elvish Archdruid > Necklace of Girion
+        Priority: Sol Ring > 1-CMC dorks > 2-CMC sorcery ramp > Badgermole
+        Cub > Priest of Titania > the 3-CMC dorks > Cultivate > Skyshroud
+        Claim > Necklace of Girion
         """
         priority_order = [
             ("rock", "Sol Ring"),
@@ -463,14 +517,21 @@ class GameState:
             ("dork", "Delighted Halfling"),
             ("sorcery_ramp", "Nature's Lore"),
             ("sorcery_ramp", "Three Visits"),
+            ("dork", "Badgermole Cub"),
             ("dork", "Priest of Titania"),
             ("dork", "Elvish Archdruid"),
+            ("dork", "Llanowar Tribe"),
+            ("dork", "Circle of Dreams Druid"),
+            ("dork", "Marwyn, the Nurturer"),
+            ("sorcery_ramp", "Cultivate"),
+            ("sorcery_ramp", "Skyshroud Claim"),
             ("rock", "Necklace of Girion"),
         ]
 
         for ramp_type, name in priority_order:
             if name not in self.hand:
                 continue
+            can_cast = pool.can_cast_without_halfling_green if name in NO_HALFLING_GREEN else pool.can_cast
 
             if ramp_type == "rock":
                 rdef = ROCK_DEFS[name]
@@ -491,7 +552,7 @@ class GameState:
             elif ramp_type == "dork":
                 ddef = DORK_DEFS[name]
                 pips = ddef["pips"]
-                if pool.can_cast(pips):
+                if can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
@@ -501,17 +562,33 @@ class GameState:
             elif ramp_type == "sorcery_ramp":
                 sramp = SORCERY_RAMP[name]
                 pips = sramp["pips"]
-                if pool.can_cast(pips):
+                if can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     found = len(self.battlefield_lands)
-                    self._fetch_forest(sramp["tapped"])
-                    if not sramp["tapped"] and len(self.battlefield_lands) > found:
-                        # The untapped Forest found adds its mana for the next
-                        # card this turn.
-                        g, c = compute_land_mana(self.battlefield_lands[found])
-                        pool.G += g
-                        pool.C += c
+                    for _ in range(sramp.get("count", 1)):
+                        self._fetch_forest(sramp["tapped"])
+                    if sramp.get("to_hand") and self.land_drop_idx is None:
+                        # Cultivate, no land played this turn: the basic it puts
+                        # into the hand is the land drop (untapped).
+                        before = len(self.battlefield_lands)
+                        self._fetch_forest(False)
+                        if len(self.battlefield_lands) > before:
+                            self.land_drop_idx = before
+                    elif sramp.get("to_hand"):
+                        # Cultivate after the land drop: the second basic goes
+                        # to the hand.
+                        extra = next((c for c in self.library if c in ("Forest", "Snow-Covered Forest")), None)
+                        if extra is not None:
+                            self.library.remove(extra)
+                            self.hand.append(extra)
+                    for idx in range(found, len(self.battlefield_lands)):
+                        # Each untapped Forest that entered adds its mana for
+                        # the next card this turn.
+                        if idx not in self.tapped_lands:
+                            g, c = compute_land_mana(self.battlefield_lands[idx])
+                            pool.G += g
+                            pool.C += c
                     self._point(pool)
 
 

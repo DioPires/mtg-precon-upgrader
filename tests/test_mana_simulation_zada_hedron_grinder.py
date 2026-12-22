@@ -188,9 +188,8 @@ class SpendableManaTests(unittest.TestCase):
 class LandTableTests(unittest.TestCase):
     """A land with no entry stops the run (owner decision 2, 2026-11-30).
     Every land of the deck is played through the run by the mana-table guard
-    (tests/test_mana_simulation_tables.py), which also checks that Valakut
-    Awakening // Valakut Stoneforge (an instant on its front face) is never
-    played as a land."""
+    (tests/test_mana_simulation_tables.py), Valakut Awakening // Valakut
+    Stoneforge as its land face included."""
 
     def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
         # A made-up land with a Land type line at the bottom of the library,

@@ -168,9 +168,9 @@ class LandTests(unittest.TestCase):
 
     def test_colourless_lands_still_read(self):
         # Karn's Bastion, Inkmoth Nexus and The Seedcore: "{T}: Add {C}." (The
-        # Seedcore's any colour is for Phyrexian creature spells only:
-        # restricted mana, not read). Turns 1 to 3: one, two, three mana, none
-        # of a colour.
+        # Seedcore's any colour is for Phyrexian creature spells only: the
+        # colour figures do not count it). Turns 1 to 3: one, two, three mana,
+        # none of a colour.
         stats = pinned_game(["Karn's Bastion", "Inkmoth Nexus", "The Seedcore"] + [FILLER] * 4)
         self.assertEqual((turns(stats, 1, 2, 3), colours(stats, 3)), ([1, 2, 3], (0, 0, 0, 0)))
 

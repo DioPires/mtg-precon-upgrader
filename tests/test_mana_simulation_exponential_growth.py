@@ -4,7 +4,8 @@ Expected values are read off the card texts (scripts/card_lookup.py,
 2026-11-30): Sol Ring {1}, adds {C}{C}; Arcane Signet {2}, adds one mana of
 any color in the commander's color identity ({G} or {U}); Simic Signet {2},
 "{1}, {T}: Add {G}{U}."; Birds of Paradise {G}, adds one mana of any color;
-Llanowar Elves {G}, adds {G}; Nature's Lore {1}{G}, "Search your library for
+Llanowar Elves {G}, adds {G}; Kami of Whispered Hopes {2}{G}, adds X mana of
+any one color, X being its power (1); Nature's Lore {1}{G}, "Search your library for
 a Forest card, put that card onto the battlefield", and Three Visits {1}{G},
 "Search your library for a Forest card, put it onto the battlefield" (neither
 says tapped or untapped: the land enters as its own text says); Kodama's Reach {2}{G}, "Search your library for up to two basic land cards,
@@ -97,6 +98,7 @@ class RampCastTests(unittest.TestCase):
         lands = (1, 2, 0, 0)
         expected = {
             "Arcane Signet": [lands, (0, 1, 0, 1)], "Birds of Paradise": [lands, (1, 1, 0, 0)],
+            "Kami of Whispered Hopes": [lands, (0, 0, 0, 0)],
             "Kodama's Reach": [lands, (0, 1, 0, 0)], "Llanowar Elves": [lands, (1, 1, 0, 0)],
             "Nature's Lore": [lands, (0, 2, 0, 0)], "Simic Signet": [lands, (1, 1, 0, 0)],
             "Sol Ring": [lands, (0, 2, 2, 0)], "Three Visits": [lands, (0, 2, 0, 0)],

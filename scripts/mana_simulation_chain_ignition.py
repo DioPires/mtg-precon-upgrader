@@ -3,30 +3,34 @@
 
 Copied from mana_simulation_hoard_and_bleed.py (the cleanest two-colour module)
 with the colour pair changed to blue-red and the land and rock tables
-rewritten for this deck's cards (the 99 approved on 2026-11-30); the game
-loop, mulligan and statistics are unchanged.
+rewritten for this deck's cards (the 99 approved on 2026-11-30); the
+mulligan and statistics are unchanged, and the game loop adds Mox Amber and
+Vivi's cast.
 
 Simulates 100,000 games measuring mana production, colour balance and curve
 efficiency on turns 1-10.
 
 Commander: Vivi Ornitier ({1}{U}{R}, CMC 3). Its "{0}: Add X mana in any
 combination of {U} and/or {R}, where X is Vivi Ornitier's power" grows with
-+1/+1 counters from noncreature spells this model does not cast; it is
-measured for cast timing only (the goldfish's COMMANDER_PING_ENGINE credits
-its mana).
++1/+1 counters this model does not track, so it makes no mana here (the
+goldfish's COMMANDER_PING_ENGINE credits it). The published cast timing is the
+first turn it is payable at a point; the model casts it for Mox Amber, after
+the turn's rocks from the mana they leave, so in some games a turn later.
 
 Modeling choices, conservative unless stated:
 
 - Treasure (Storm-Kiln Artist), rituals (Jeska's Will) and cast triggers
   (Birgi, God of Storytelling) are NOT modeled as mana.
 - Mana is read at the points of each turn (spendable-mana reading, owner-
-  approved 2026-11-30): after the land drop, and after each rock is paid for
-  (what is left, plus the new rock's mana). The turn's total and each colour
+  approved 2026-11-30): after the land drop, and after Mox Amber, each rock and
+  Vivi are paid for (what is left, plus the new mana). The turn's total and each colour
   are the highest over those points; Vivi and "a spell castable" count when
   payable at one of them. Lands that pay for a rock do not count again beside it.
 - Lotus Petal is a one-shot, credited at the point it is played only.
-- Mox Amber makes mana only with a legendary creature or planeswalker out;
-  the model tracks no permanents but rocks and lands, so it makes none.
+- Mox Amber ({0}) is cast before the rocks and makes one {U} or {R} once Vivi
+  is on the battlefield, the turn it is cast included; the deck's other legendary
+  creatures and planeswalkers are not tracked (a floor). Vivi, once cast, stays
+  (reads high). A mulligan does not count the Mox as a mana source.
 - Exotic Orchard reads an opponent's board: a flexible U/R source by the
   fleet's convention.
 - Turbulent Springs enters tapped unless opponents control eight or more
@@ -51,7 +55,12 @@ Modeling choices, conservative unless stated:
   ranking and the fetch land's colour count read it the same way.
 - Cascade Bluffs makes {C}; its filter turns one U/R mana into two, so it is
   flexible while another coloured source (a land, Reflecting Pool included,
-  or a rock other than Lotus Petal) is untapped, colourless otherwise.
+  a rock other than Lotus Petal, or Mox Amber beside Vivi) is untapped,
+  colourless otherwise. It is read at the turn's first point: a coloured
+  source that comes later that turn (a rock, Lotus Petal, Mox Amber) does not
+  make an unspent Bluffs flexible that turn (a floor: Bluffs and Sol
+  Ring's {C}{C} paying Arcane Signet leave {C} and one {U} or {R}; the cards
+  allow {U}{U}, {U}{R} or {R}{R}).
 - Cavern of Souls' coloured mana only casts creatures of the chosen type: {C}.
 - Spell // land modal cards (Valakut Awakening // Valakut Stoneforge, Sink into
   Stupor // Soporific Springs, Pinnacle Monk // Mystic Peak, Hydroelectric
@@ -126,10 +135,14 @@ def parse_mana_cost(mana_cost: str) -> dict:
 
 
 # --- Rock definitions ---
-# Mox Amber is not a rock here (see the module docstring). Lotus Petal is a
-# one-shot, handled by PETAL_NAME below rather than as a standing source.
+# Mox Amber is not in the table: it makes mana only beside Vivi and is no mana
+# source for a mulligan (see the module docstring). Lotus Petal is a one-shot,
+# handled by PETAL_NAME below rather than as a standing source.
 
 PETAL_NAME = "Lotus Petal"
+MOX_AMBER = "Mox Amber"
+
+VIVI_COST = {"generic": 1, "U": 1, "R": 1}   # Vivi Ornitier {1}{U}{R}
 
 ROCK_DEFS = {
     "Sol Ring":               {"cmc": 1, "U": 0, "R": 0, "C": 2, "burst": False},
@@ -466,6 +479,8 @@ class GameState:
         self.battlefield_lands: list[str] = []
         self.tapped_lands: set[int] = set()
         self.battlefield_rocks: list[str] = []
+        self.mox_amber_out = False
+        self.vivi_out = False
         self.burst_rocks_active: dict[str, bool] = {}
         self.metadata = metadata
         self.land_set = land_set
@@ -538,7 +553,7 @@ class GameState:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
 
     def compute_mana_pool(self) -> ManaPool:
-        """Total available mana from untapped lands + rocks."""
+        """Total available mana from untapped lands + rocks + Mox Amber."""
         pool = ManaPool()
 
         bluffs_count = 0
@@ -568,6 +583,9 @@ class GameState:
             else:
                 pool.U += rdef.get("U", 0)
                 pool.R += rdef.get("R", 0)
+
+        if self.mox_amber_out and self.vivi_out:
+            pool.flexible += 1
 
         # Reflecting Pool: one mana of a type another land could produce
         # (reflecting_pool_types): U or R when both are among them, else the
@@ -630,7 +648,15 @@ class GameState:
         self._try_cast_ramp(pool)
 
     def _try_cast_ramp(self, pool: ManaPool):
-        """Cast mana rocks from hand in priority order."""
+        """Cast Mox Amber, then mana rocks from hand in priority order, then
+        Vivi from the mana left."""
+        if MOX_AMBER in self.hand:
+            self.hand.remove(MOX_AMBER)
+            self.mox_amber_out = True
+            if self.vivi_out:
+                pool.flexible += 1
+            self._record_point(pool)
+
         priority_order = [
             PETAL_NAME,           # free, so always first
             "Sol Ring",
@@ -661,6 +687,13 @@ class GameState:
                 else:
                     pool.U += rdef.get("U", 0)
                     pool.R += rdef.get("R", 0)
+            self._record_point(pool)
+
+        if not self.vivi_out and pool.can_cast(VIVI_COST):
+            pool = pool.after_spending(VIVI_COST)
+            self.vivi_out = True
+            if self.mox_amber_out:
+                pool.flexible += 1
             self._record_point(pool)
 
 
@@ -768,8 +801,7 @@ def run_simulation(decklist: list[str], metadata: dict,
                 zero_r_by_turn[t] += 1
 
             # Vivi Ornitier — {1}{U}{R}, CMC 3.
-            cmd_pips = {"generic": 1, "U": 1, "R": 1}
-            if cmd_cast_turn is None and any(p.can_cast(cmd_pips) for p in points):
+            if cmd_cast_turn is None and any(p.can_cast(VIVI_COST) for p in points):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 

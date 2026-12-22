@@ -22,13 +22,14 @@ Manabase model (37 lands):
 - 21 nonbasics (Eiganjo, Seat of the Empire is an untapped mono-W legendary
   land per DEC-570; its channel mode is combat interaction, not mana, and is
   out of scope here). Jetmir's Garden is the only unconditional "enters tapped" land
-  (oracle-verified); everything else is modeled untapped:
+  (oracle-verified); the two check lands are read by their printed condition
+  and everything else is modeled untapped:
   - Shocks (Sacred Foundry, Stomping Ground, Temple Garden) — pay 2 life is
     free in a goldfish, the standing fleet precedent.
-  - Clifftop Retreat (checkland) — 10 basics plus 4 typed duals satisfy the
-    Mountain-or-Plains condition; modeled untapped, same precedent.
-  - Rootbound Crag (checkland, DEC-931) — Mountain-or-Forest condition met by
-    14 basics plus the typed duals; modeled untapped, same precedent.
+  - Clifftop Retreat (checkland) — untapped beside a Mountain or a Plains, the
+    typed duals and Jetmir's Garden included.
+  - Rootbound Crag (checkland, DEC-931) — untapped beside a Mountain or a
+    Forest, the same way.
   - Bountiful Promenade — untapped with two or more opponents, which the
     four-player pod model always satisfies.
   - Painlands (Battlefield Forge, Brushland, Karplusan Forest) — the 1 damage
@@ -40,7 +41,8 @@ Manabase model (37 lands):
   or Sacred Foundry (R/W), Mire gets Sacred Foundry (R/W) or Stomping Ground
   (R/G), Foothills gets Stomping Ground (R/G) or Sacred Foundry (R/W). This is
   optimistic in that the sim does not track the duals being
-  consumed by an earlier fetch.
+  consumed by an earlier fetch. A fetch is never cracked here, so for the check
+  lands' conditions it has no basic land type (a floor).
 - Command Tower and Exotic Orchard are modeled as R/G/W (Exotic Orchard follows
   the fleet's conditional-any-color handling — a four-player table nearly always
   offers the colors we need).
@@ -181,9 +183,10 @@ LAND_COLORS: dict[str, frozenset] = {
     "Bloodstained Mire": frozenset({"R", "G", "W"}),
     "Wooded Foothills":  frozenset({"R", "G", "W"}),  # DEC-935 round 5: Mountain/Forest fetch; Stomping Ground, Sacred Foundry, Temple Garden, Jetmir's Garden
 
-    # Shocks / checkland / bondland / painlands — all modeled untapped
-    # (pay-2-life, checkland condition and the 1 damage are free in a goldfish;
-    # same precedent as the shockland treatment in the other sims).
+    # Shocks / checklands / bondland / painlands — untapped (pay-2-life and
+    # the 1 damage are free in a goldfish; same precedent as the shockland
+    # treatment in the other sims), the checklands by their condition
+    # (land_enters_tapped).
     "Sacred Foundry":     frozenset({"R", "W"}),
     "Stomping Ground":    frozenset({"R", "G"}),
     "Temple Garden":      frozenset({"G", "W"}),
@@ -207,10 +210,27 @@ LAND_COLORS: dict[str, frozenset] = {
 FOREST_TYPED = {
     "Forest", "Stomping Ground", "Temple Garden", "Jetmir's Garden",
 }
+# Lands with a Plains or a Mountain basic type (the check lands' conditions).
+PLAINS_TYPED = {
+    "Plains", "Sacred Foundry", "Temple Garden", "Jetmir's Garden",
+}
+MOUNTAIN_TYPED = {
+    "Mountain", "Stomping Ground", "Sacred Foundry", "Jetmir's Garden",
+}
+
+# Check lands: enter tapped unless you control one of these lands. A standing
+# fetchland is none of them.
+CHECK_LANDS = {
+    "Clifftop Retreat": MOUNTAIN_TYPED | PLAINS_TYPED,
+    "Rootbound Crag":   MOUNTAIN_TYPED | FOREST_TYPED,
+}
 
 
-
-def land_enters_tapped(name: str) -> bool:
+def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+    """Whether a land enters tapped, given the lands already on the
+    battlefield."""
+    if name in CHECK_LANDS:
+        return not any(land in CHECK_LANDS[name] for land in battlefield_lands)
     return name in ALWAYS_TAPPED
 
 
@@ -409,7 +429,7 @@ class GameState:
         return colors
 
     def _land_play_priority(self, name: str) -> float:
-        tapped = land_enters_tapped(name)
+        tapped = land_enters_tapped(name, self.battlefield_lands)
         base = 0 if tapped else 10
         sources = compute_land_sources(name)
         if sources:
@@ -474,7 +494,7 @@ class GameState:
         hand_lands.sort(reverse=True)
         _, land_name = hand_lands[0]
         self.hand.remove(land_name)
-        tapped = land_enters_tapped(land_name)
+        tapped = land_enters_tapped(land_name, self.battlefield_lands)
         self.battlefield_lands.append(land_name)
         self.land_drop_idx = len(self.battlefield_lands) - 1
         if tapped:

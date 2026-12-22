@@ -19,7 +19,12 @@ first shuffle, whether or not a game draws it. The readings, from the card texts
 - Exotic Orchard makes one mana of the commander's colours, {B} or {G} (a
   goldfish has no opponents).
 - Tainted Wood makes {C}, or {B} or {G} while a Swamp-typed land is on the
-  battlefield.
+  battlefield, read at the turn's first point: a Swamp-typed land Three Visits
+  finds later that turn (Overgrown Tomb, Underground Mortuary) does not turn an
+  unspent Wood's {C} into a colour until the next turn (a floor: Forest, Sol
+  Ring, High Market and the Wood, Three Visits paid from the first two on turn
+  3 and finding Overgrown Tomb, do not then pay Enduring Vitality; the cards
+  allow it).
 - Twilight Mire is read as a free {B} or {G} (a documented stand-in: the card
   makes {C} alone, and two mana of its colours for {B/G}).
 - Verdant Catacombs is cracked as it is played; the land it finds enters as
@@ -27,11 +32,25 @@ first shuffle, whether or not a game draws it. The readings, from the card texts
   turn's land drop.
 
 Mana is read at the points of each turn (spendable-mana reading, owner-
-approved 2026-11-30): after the land drop, and after each rock and mana
-creature is paid for (what is left, plus a new rock's mana; a mana creature
-adds nothing that turn). The turn's total and each colour are the highest
-over those points; the commander (its affinity counting the mana creatures
-out at that point) and "a spell castable" count when payable at one of them.
+approved 2026-11-30): after the land drop, and after each rock, mana creature
+and Three Visits is paid for (what is left, plus a new rock's mana or the
+untapped land Three Visits found; a mana creature adds nothing that turn).
+The turn's total and each colour are the highest over those points; the
+commander (its affinity counting the mana creatures of cost {G} out at that
+point, beside an estimate of the other creatures that takes in Badgermole
+Cub, Bloom Tender and Enduring Vitality) and "a spell castable" count when
+payable at one of them.
+
+Three Visits takes Overgrown Tomb first (untapped: the 2 life is always paid),
+then a Forest, then Underground Mortuary (tapped); with none left it is not
+cast. The land it finds is never the turn's land drop.
+
+Mana creatures read below what the cards say (floors):
+- Bloom Tender makes {G} only (a black permanent would add {B}).
+- Enduring Vitality makes one {B} or {G} itself; the ability it gives the
+  other creatures is not read.
+- Badgermole Cub adds nothing the turn it is cast; from the next turn, one {G}
+  for its land creature and one for each other mana creature.
 """
 
 import argparse
@@ -98,13 +117,32 @@ ROCK_DEFS = {
 }
 
 # --- Mana dork definitions ---
-# Dorks are cast with {G} (CMC 1), produce mana from the turn AFTER they're cast.
+# Dorks are cast for their printed cost and produce mana from the turn AFTER
+# they're cast. Badgermole Cub's {G} is read off the board (compute_mana_pool).
 
 DORK_DEFS = {
     "Birds of Paradise":    {"cmc": 1, "B": 1, "G": 1, "C": 0, "flexible": True},
     "Elves of Deep Shadow": {"cmc": 1, "B": 1, "G": 0, "C": 0, "flexible": False},
     "Llanowar Elves":       {"cmc": 1, "B": 0, "G": 1, "C": 0, "flexible": False},
+    "Badgermole Cub":       {"cmc": 2, "B": 0, "G": 0, "C": 0, "flexible": False},
+    "Bloom Tender":         {"cmc": 2, "B": 0, "G": 1, "C": 0, "flexible": False},
+    "Enduring Vitality":    {"cmc": 3, "B": 1, "G": 1, "C": 0, "flexible": True},
 }
+
+# Mana creatures a mulligan keeps no hand for, and which the commander's
+# affinity does not count one by one: its estimate of the other creatures
+# includes them (owner decisions 2026-12-22).
+ESTIMATED_DORKS = {"Badgermole Cub", "Bloom Tender", "Enduring Vitality"}
+
+# The mana sources, beside the lands, a mulligan counts, in the keep and in the
+# bottom decision.
+KEEPABLE_SOURCES = (set(ROCK_DEFS) | set(DORK_DEFS)) - ESTIMATED_DORKS
+
+# --- Sorcery ramp ---
+
+THREE_VISITS = "Three Visits"
+# The Forest cards it finds, first choice first.
+THREE_VISITS_FINDS = ("Overgrown Tomb", "Forest", "Underground Mortuary")
 
 # --- Land definitions ---
 
@@ -355,8 +393,8 @@ MAX_MULLIGANS = 2
 
 
 def should_mulligan(hand: list[str], land_set: set[str]) -> bool:
-    """Mulligan if 0-1 mana sources (lands + rocks + dorks)."""
-    sources = sum(1 for c in hand if c in land_set or c in ROCK_DEFS or c in DORK_DEFS)
+    """Mulligan if 0-1 mana sources (lands + KEEPABLE_SOURCES)."""
+    sources = sum(1 for c in hand if c in land_set or c in KEEPABLE_SOURCES)
     return sources <= 1
 
 
@@ -371,8 +409,7 @@ def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
     drop's turn-1 ranking on an empty battlefield, as in the goldfish's
     rule.
     """
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS)
-    candidates = [c for c in hand if c not in land_set and c not in ramp_cards]
+    candidates = [c for c in hand if c not in land_set and c not in KEEPABLE_SOURCES]
     candidates.sort(key=lambda c: metadata.get(c, {}).get("cmc", 0), reverse=True)
     if len(candidates) < count:
         lands = sorted((c for c in hand if c in land_set), key=land_rank)
@@ -396,9 +433,12 @@ class GameState:
         self.metadata = metadata
         self.land_set = land_set
         # Each turn's points (module docstring): the pool spendable at each,
-        # with the number of mana creatures out then (the commander's affinity).
+        # with the number of mana creatures out then (the commander's affinity;
+        # ESTIMATED_DORKS left out).
         self.points_per_turn: list[list[tuple[ManaPool, int]]] = []
         self.mulligan_attempt = 0
+        # Index of this turn's land drop in battlefield_lands (None: no land played).
+        self.land_drop_idx: int | None = None
 
     def draw(self, n: int = 1):
         for _ in range(n):
@@ -509,13 +549,17 @@ class GameState:
                 else:
                     pool.B += ddef.get("B", 0)
                     pool.G += ddef.get("G", 0)
+            if dork == "Badgermole Cub":
+                # One for its land creature, one for each other dork tapped.
+                pool.G += 1 + sum(1 for other in self.dorks_active if other != dork)
 
         return pool
 
     def _record_point(self, pool: ManaPool):
         """A point of the turn (module docstring): the pool spendable now and
-        the mana creatures out."""
-        self.points_per_turn[-1].append((copy.copy(pool), len(self.battlefield_dorks)))
+        the mana creatures out that the commander's affinity counts."""
+        dorks = sum(1 for dork in self.battlefield_dorks if dork not in ESTIMATED_DORKS)
+        self.points_per_turn[-1].append((copy.copy(pool), dorks))
 
     def play_turn(self):
         """Simulate one turn."""
@@ -531,6 +575,7 @@ class GameState:
 
         # Activate dorks that were on battlefield last turn (summoning sickness resolved)
         self.dorks_active = list(self.battlefield_dorks)
+        self.land_drop_idx = None
 
         # Play best land from hand
         hand_lands = [(self._land_play_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -540,6 +585,7 @@ class GameState:
             _, land_name = hand_lands[0]
             self.hand.remove(land_name)
 
+            before = len(self.battlefield_lands)
             if land_name == "Verdant Catacombs":
                 self._resolve_fetch()
             else:
@@ -547,22 +593,30 @@ class GameState:
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
+            # The land just played, or the one Verdant Catacombs found (none
+            # when the library holds no target).
+            if len(self.battlefield_lands) > before:
+                self.land_drop_idx = before
 
-        # Point 0, then try to cast rocks and dorks
+        # Point 0, then try to cast rocks, dorks and Three Visits
         self.points_per_turn.append([])
         pool = self.compute_mana_pool()
         self._record_point(pool)
         self._try_cast_ramp(pool)
 
     def _try_cast_ramp(self, pool: ManaPool):
-        """Try to cast mana rocks and dorks from hand, priority order."""
-        # Priority: Sol Ring > 2-CMC rock > 1-CMC dorks
+        """Try to cast mana rocks, dorks and Three Visits from hand, priority order."""
+        # Priority: Sol Ring > 2-CMC rock > 1-CMC dorks > Three Visits > the other dorks
         priority_order = [
             ("rock", "Sol Ring"),
             ("rock", "Arcane Signet"),
             ("dork", "Llanowar Elves"),
             ("dork", "Elves of Deep Shadow"),
             ("dork", "Birds of Paradise"),
+            ("sorcery_ramp", THREE_VISITS),
+            ("dork", "Badgermole Cub"),
+            ("dork", "Bloom Tender"),
+            ("dork", "Enduring Vitality"),
         ]
 
         for ramp_type, name in priority_order:
@@ -589,8 +643,12 @@ class GameState:
                     self._record_point(pool)
 
             elif ramp_type == "dork":
-                # Dorks cost {G} (CMC 1).
-                pips = {"generic": 0, "B": 0, "G": 1}
+                # A card whose card data gives no cost stops the run rather than
+                # being read as free.
+                mana_cost = (self.metadata.get(name, {}).get("mana_cost") or "").strip()
+                if not mana_cost:
+                    raise ValueError(f"{name}: no mana cost in the card data")
+                pips = parse_mana_cost(mana_cost)
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
@@ -598,6 +656,28 @@ class GameState:
                     # Dorks have summoning sickness — mana available next turn
                     self._record_point(pool)
 
+            elif ramp_type == "sorcery_ramp":
+                # A card whose card data gives no cost stops the run rather than
+                # being read as free.
+                mana_cost = (self.metadata.get(name, {}).get("mana_cost") or "").strip()
+                if not mana_cost:
+                    raise ValueError(f"{name}: no mana cost in the card data")
+                pips = parse_mana_cost(mana_cost)
+                target = next((land for land in THREE_VISITS_FINDS if land in self.library), None)
+                if target is not None and pool.can_cast(pips):
+                    pool = pool.after_spending(pips)
+                    self.hand.remove(name)
+                    found = len(self.battlefield_lands)
+                    self._put_found_land(self.library.index(target), target)
+                    if found not in self.tapped_lands:
+                        # The untapped land found adds its mana for the next
+                        # card this turn.
+                        b, g, c, f = compute_land_mana(target, self.battlefield_lands)
+                        pool.B += b
+                        pool.G += g
+                        pool.C += c
+                        pool.flexible += f
+                    self._record_point(pool)
 
 
 def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) -> GameState:
@@ -628,7 +708,7 @@ def commander_mulligan(decklist: list[str], metadata: dict, land_set: set[str]) 
 
 def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
     """Return list of castable non-ramp spells from hand."""
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS)
+    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS) | {THREE_VISITS}
     castable = []
     for card in state.hand:
         if card in ramp_cards or card in state.land_set:
@@ -774,9 +854,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         cast_every_turn = True
 
         for t in range(1, NUM_TURNS + 1):
-            lands_before = len(state.battlefield_lands)
             state.play_turn()
-            lands_after = len(state.battlefield_lands)
 
             # The turn's points (module docstring): the total and each colour
             # at their highest point.
@@ -795,9 +873,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
                 zero_g_by_turn[t] += 1
 
             # Commander castable: Witherbloom {6}{B}{G} with affinity for creatures.
-            # Sim only tracks mana dorks on battlefield; approximate non-dork creatures with a
-            # turn-based heuristic (deck has 30 creatures / 99 cards = ~30% density, draw 1 +
-            # 1/turn => est ~min(t-2, 5) non-dork creatures by turn t in addition to dorks).
+            # Sim only tracks mana dorks on battlefield; approximate the other creatures
+            # (ESTIMATED_DORKS among them) with a turn-based heuristic (deck has 30 creatures /
+            # 99 cards = ~30% density, draw 1 + 1/turn => est ~min(t-2, 5) of them by turn t in
+            # addition to the dorks counted).
             # Payable at one point, with the dorks out at that point.
             non_dork_est = max(0, min(t - 2, 5))
             if cmd_cast_turn is None and any(
@@ -814,10 +893,10 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             elif t <= 4:
                 cast_every_turn = False
 
-            if t <= 2 and lands_after > lands_before:
-                new_idx = lands_after - 1
-                if new_idx in state.tapped_lands:
-                    tapped_land_turns[t] += 1
+            # The turn's land drop entered tapped (the land Three Visits put
+            # onto the battlefield is not the land drop).
+            if t <= 2 and state.land_drop_idx is not None and state.land_drop_idx in state.tapped_lands:
+                tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)

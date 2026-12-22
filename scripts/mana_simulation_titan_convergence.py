@@ -10,6 +10,13 @@ none stops the run, checked for every land of the decklist before the first
 shuffle, whether or not a game draws it. Mirrorpool and Worn Powerstone enter
 tapped: on the battlefield the turn they enter (Mirrorpool counts as a land),
 no mana until the next turn. Extraplanar Lens adds mana only once it has exiled a Wastes.
+Ugin, Eye of the Storms ({7}, "0: Add {C}{C}{C}.") is cast after every rock and
+amplifier and makes {C}{C}{C} that turn and every later one, with no Forsaken
+Monument bonus (a loyalty ability taps nothing); he stays once cast (reads
+high), his other abilities are not read (a floor), and a mulligan does not
+count him as a mana source. Eldrazi Temple's second {C} is only for Eldrazi:
+it pays neither for him nor for the castable-spell figure's check of him
+(can_pay_ugin); every other cast and spell reads it in full.
 Kept stand-ins (read high): Ugin's Labyrinth always makes {C}{C}; Urza's
 Workshop scales with Urza's lands without counting artifacts. Darksteel
 Monolith makes no mana and is not a rock here (its {0} cast is not modelled,
@@ -51,7 +58,7 @@ NUM_TURNS = 10
 # decision 2026-11-30), so a land added to the deck is read here first.
 # Board-dependent amounts are read in land_base_mana:
 # - Eldrazi Temple: 2 (its {C}{C} is only for Eldrazi; read in full, most
-#   spells are Eldrazi)
+#   spells are Eldrazi, except for Ugin: can_pay_ugin)
 # - Ugin's Labyrinth: 2 (imprint trivial; a stand-in that reads high when the
 #   hand holds no colourless card of mana value 7 or more)
 # - Ancient Tomb: 2 ({C}{C}); ranked with the two-mana lands
@@ -130,6 +137,19 @@ AMPLIFIER_DEFS = {
     "Forsaken Monument": {"cmc": 5},
     "Extraplanar Lens": {"cmc": 3},
 }
+
+# --- Ugin, Eye of the Storms: a planeswalker with a mana ability ---
+UGIN = "Ugin, Eye of the Storms"
+UGIN_COST = 7
+UGIN_MANA = 3
+
+
+def can_pay_ugin(available: int, battlefield_lands: list[str]) -> bool:
+    """Whether ``available`` mana pays for Ugin, no Eldrazi: each Eldrazi
+    Temple's second {C} (which no rock can be paid with either, so it is still
+    unspent) does not."""
+    return available - battlefield_lands.count("Eldrazi Temple") >= UGIN_COST
+
 
 # --- Mulligan rules (Commander London mulligan) ---
 MAX_MULLIGANS = 2  # attempt 0 = initial, 1 = free, 2 = paid (bottom 1)
@@ -264,6 +284,7 @@ class GameState:
         self.battlefield_rocks: list[str] = []
         self.has_forsaken = False
         self.has_lens = False
+        self.ugin_out = False
         self.burst_rocks_active: dict[str, bool] = {}  # name -> was cast this turn
         self.battlefield_baubles: list[str] = []  # land-fetch artifacts waiting to crack
         self.pending_lands: list[str] = []  # lands a Bauble put onto the battlefield tapped (counted from next turn)
@@ -407,6 +428,13 @@ class GameState:
             self._point(available)
             castable = self._get_castable_from_hand(available)
 
+        # Then Ugin, whose {C}{C}{C} counts at once
+        if UGIN in self.hand and can_pay_ugin(available, self.battlefield_lands):
+            available += UGIN_MANA - UGIN_COST
+            self.hand.remove(UGIN)
+            self.ugin_out = True
+            self._point(available)
+
         # Crack baubles on battlefield (costs 2, adds Wastes tapped — no mana this turn)
         for bname in list(self.battlefield_baubles):
             fetch = LAND_FETCH_DEFS[bname]
@@ -433,7 +461,7 @@ class GameState:
         """Calculate total mana from all sources. A land or rock that entered
         tapped this turn is on the battlefield (a land counts toward the
         land-count conditions) but makes no mana."""
-        total = 0
+        total = UGIN_MANA if self.ugin_out else 0
         tapped_lands = Counter(self.lands_entered_tapped)
         for land in self.battlefield_lands:
             if tapped_lands[land]:
@@ -495,7 +523,11 @@ def can_cast_from_hand(state: "GameState", available_mana: int, metadata: dict, 
         cmc = meta.get("cmc", 0)
         if not isinstance(cmc, (int, float)) or cmc == 0:
             continue
-        if available_mana >= cmc:
+        if card == UGIN:
+            payable = can_pay_ugin(available_mana, state.battlefield_lands)
+        else:
+            payable = available_mana >= cmc
+        if payable:
             castable.append(card)
     return castable
 

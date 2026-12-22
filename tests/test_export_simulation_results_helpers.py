@@ -21690,6 +21690,25 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
                          (19, True))
 
 
+class SpellLandCardCompositionExportTests(unittest.TestCase):
+    """The published composition of the two decks whose mana simulation came to
+    play its spell // land cards as lands (owner-approved 2026-12-22)."""
+
+    def composition(self, export) -> tuple:
+        composition = small_export(export)["deckComposition"]
+        return composition["lands"], composition["spells"], composition["rocks"]
+
+    def test_hoard_and_bleed_publishes_fell_and_malakir_as_lands(self):
+        # Counted by hand from the 99: 38 land cards, Fell the Profane and
+        # Malakir Rebirth; five rocks; 54 others.
+        self.assertEqual(self.composition(exporter.export_hoard_and_bleed), (40, 54, 5))
+
+    def test_zada_publishes_valakut_awakening_as_a_land(self):
+        # Counted by hand from the 99: 33 land cards and Valakut Awakening;
+        # Sol Ring; 64 others.
+        self.assertEqual(self.composition(exporter.export_zada), (34, 64, 1))
+
+
 class TransformFrontManaSourceTests(unittest.TestCase):
     """A transforming card with a land back is a colour source by its front
     face (is_static_source_card, source_count_for_color). No export shows it:

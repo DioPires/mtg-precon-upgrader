@@ -17,24 +17,31 @@ Manabase model (37 lands):
 - 2 slow lands (Rockfall Vale R/G, Overgrown Farmland G/W — enter tapped
   unless two other lands are already on the battlefield; DEC-931) + 3 fetches: Fabled Passage (tapped basic), Prismatic Vista (untapped basic),
   Windswept Heath (untapped Forest/Plains).
-- 18 untapped Naya duals (shocks / fastlands / checklands / bondlands /
-  painlands / filters / battlelands / Turbulent Steppe) — all modeled untapped:
-  pay-2-life, on-curve, and opponents-8+-lands conditions are effectively free
-  in a goldfish, the same precedent as the shockland treatment in the other sims.
+- 17 other Naya duals. Shocks (2 life paid), bondlands, painlands and filters
+  enter untapped. The rest are read by their printed condition: fast lands
+  (Inspiring Vantage, Razorverge Thicket) untapped with two or fewer other
+  lands; check lands (Clifftop Retreat, Rootbound Crag, Sunpetal Grove)
+  untapped beside a land with one of their basic land types; Canopy Vista
+  untapped with two or more basic lands; Turbulent Steppe untapped from turn 4
+  (three opponents, a land a turn each: eight or more lands).
 - 2 commander-CI rainbow producers (Command Tower, Exotic Orchard) modeled as
   R/G/W.
 - Utility / white lands: Castle Ardenvale (W token-land; enters tapped unless
   you control a Plains: a basic Plains, Sacred Foundry, Temple Garden, Canopy
-  Vista or Turbulent Steppe; a standing fetchland is not a Plains), Eiganjo
+  Vista or Turbulent Steppe), Eiganjo
   Seat of the Empire (W; removal channel), Wooded Bastion (G/W filter).
 - 10 basics (Forest x4, Plains x5, Mountain x1).
+- A fetchland is never cracked here: it stands for the mana of its find and,
+  for every entry condition, has no basic land type and is no basic land (a
+  floor), only another land.
 - Every land of the deck has its own entry in LAND_COLORS; a land with no
   entry stops the run (ValueError naming the card and this module) instead of
   being read as colourless, checked for every land of the decklist before the
   first shuffle, whether or not a game draws it.
 - The tapped-land-drop figure reads the turn's land drop, never a land
   Nature's Lore put onto the battlefield.
-- Ramp: Nature's Lore fetches a Forest-typed land untapped; Sol Ring (x2 C) +
+- Ramp: Nature's Lore fetches a Forest-typed land, which enters by its own
+  rule (one that enters untapped is found first); Sol Ring (x2 C) +
   Arcane Signet (R/G/W) rocks; dorks Birds / Fyndhorn Elves / Elvish Mystic /
   Delighted Halfling.
 
@@ -154,8 +161,7 @@ LAND_COLORS: dict[str, frozenset] = {
     "Windswept Heath": frozenset({"G", "W"}),       # Forest or Plains only
 
     # Shocks / fastlands / checklands / bondlands / painlands / filters /
-    # battlelands — all modeled untapped (pay-2-life / on-curve are free in a
-    # goldfish; same precedent as the shockland treatment in other sims).
+    # battlelands (how each enters: land_enters_tapped).
     "Stomping Ground":   frozenset({"R", "G"}),
     "Sacred Foundry":    frozenset({"R", "W"}),
     "Temple Garden":     frozenset({"G", "W"}),
@@ -170,7 +176,7 @@ LAND_COLORS: dict[str, frozenset] = {
     "Spectator Seating": frozenset({"R", "W"}),
     "Karplusan Forest":  frozenset({"R", "G"}),
     "Battlefield Forge": frozenset({"R", "W"}),
-    "Turbulent Steppe":  frozenset({"R", "W"}),  # untapped once opponents have 8+ lands (~T3 in a pod)
+    "Turbulent Steppe":  frozenset({"R", "W"}),
     "Brushland":         frozenset({"G", "W"}),
     "Horizon Canopy":    frozenset({"G", "W"}),
 
@@ -192,19 +198,46 @@ LAND_COLORS: dict[str, frozenset] = {
 FOREST_TYPED = {
     "Forest", "Stomping Ground", "Temple Garden", "Canopy Vista",
 }
-# Lands with a Plains basic type (Castle Ardenvale's condition).
+# Lands with a Plains or a Mountain basic type (the check lands' conditions).
 PLAINS_TYPED = {
     "Plains", "Sacred Foundry", "Temple Garden", "Canopy Vista", "Turbulent Steppe",
 }
+MOUNTAIN_TYPED = {
+    "Mountain", "Stomping Ground", "Sacred Foundry", "Turbulent Steppe",
+}
+BASIC_LANDS = {"Plains", "Mountain", "Forest"}
+
+# Check lands: enter tapped unless you control one of these lands. A standing
+# fetchland is none of them.
+CHECK_LANDS = {
+    "Clifftop Retreat": MOUNTAIN_TYPED | PLAINS_TYPED,
+    "Rootbound Crag":   MOUNTAIN_TYPED | FOREST_TYPED,
+    "Sunpetal Grove":   FOREST_TYPED | PLAINS_TYPED,
+    "Castle Ardenvale": PLAINS_TYPED,
+}
+# Fast lands: enter tapped unless you control two or fewer other lands.
+FAST_LANDS = {"Inspiring Vantage", "Razorverge Thicket"}
+# Turbulent Steppe: "This land enters tapped unless your opponents control
+# eight or more lands." Three opponents with a land a turn each control nine
+# by our turn 4 in every seat.
+STEPPE_UNTAPPED_TURN = 4
 
 
-def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
+def land_enters_tapped(name: str, battlefield_lands: list[str], turn: int) -> bool:
+    """Whether a land enters tapped on ``turn``, given the lands already on
+    the battlefield."""
     if name in SLOW_LANDS:
         # The new land is not on the battlefield yet; needs two others already there.
         return len(battlefield_lands) < 2
-    if name == "Castle Ardenvale":
-        # "This land enters tapped unless you control a Plains."
-        return not any(land in PLAINS_TYPED for land in battlefield_lands)
+    if name in FAST_LANDS:
+        return len(battlefield_lands) > 2
+    if name in CHECK_LANDS:
+        return not any(land in CHECK_LANDS[name] for land in battlefield_lands)
+    if name == "Canopy Vista":
+        # "This land enters tapped unless you control two or more basic lands."
+        return sum(land in BASIC_LANDS for land in battlefield_lands) < 2
+    if name == "Turbulent Steppe":
+        return turn < STEPPE_UNTAPPED_TURN
     return name in ALWAYS_TAPPED
 
 
@@ -365,6 +398,7 @@ class GameState:
         self.mana_per_turn: list[list[tuple[ManaPool, bool]]] = []
         self.points: list[tuple[ManaPool, bool]] = []
         self.mulligan_attempt = 0
+        self.turn = 1
         # Index of this turn's land drop in battlefield_lands (None: no land played).
         self.land_drop_idx: int | None = None
 
@@ -390,7 +424,7 @@ class GameState:
         return colors
 
     def _land_play_priority(self, name: str) -> float:
-        tapped = land_enters_tapped(name, self.battlefield_lands)
+        tapped = land_enters_tapped(name, self.battlefield_lands, self.turn)
         base = 0 if tapped else 10
         sources = compute_land_sources(name)
         if sources:
@@ -432,6 +466,7 @@ class GameState:
         # of their first turn (CR 103.8c).
         self.draw(1)
 
+        self.turn = turn_number
         self.tapped_lands.clear()
         self.land_drop_idx = None
 
@@ -455,7 +490,7 @@ class GameState:
         hand_lands.sort(reverse=True)
         _, land_name = hand_lands[0]
         self.hand.remove(land_name)
-        tapped = land_enters_tapped(land_name, self.battlefield_lands)
+        tapped = land_enters_tapped(land_name, self.battlefield_lands, self.turn)
         self.battlefield_lands.append(land_name)
         if tapped:
             self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -494,9 +529,15 @@ class GameState:
                 pool = pool.after_spending(pips)
                 self.hand.remove(name)
                 self.library.remove(target)
+                tapped = land_enters_tapped(target, self.battlefield_lands, self.turn)
                 self.battlefield_lands.append(target)
-                # Nature's Lore — enters untapped; its mana joins the pool.
-                pool = self._point(ManaPool(pool.sources + compute_land_sources(target)))
+                # Nature's Lore — the land enters by its own rule; an untapped
+                # land's mana joins the pool.
+                if tapped:
+                    self.tapped_lands.add(len(self.battlefield_lands) - 1)
+                else:
+                    pool = ManaPool(pool.sources + compute_land_sources(target))
+                pool = self._point(pool)
             return pool  # only one ramp spell per turn
         return pool
 
@@ -525,7 +566,7 @@ class GameState:
         def score(name: str) -> tuple:
             colors = LAND_COLORS.get(name, frozenset()) & frozenset("WUBRG")
             new_colors = len(colors - have_colors)
-            tapped = name in ALWAYS_TAPPED
+            tapped = land_enters_tapped(name, self.battlefield_lands, self.turn)
             return (-int(tapped), new_colors, len(colors))
 
         candidates.sort(key=score, reverse=True)

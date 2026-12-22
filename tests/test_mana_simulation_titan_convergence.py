@@ -15,8 +15,9 @@ Whenever a land with the same name as the exiled card is tapped for mana, its
 controller adds one mana of any type that land produced."; Shrine of the
 Forsaken Gods "{T}: Add {C}{C} ... Activate only if you control seven or more
 lands."; Eye of Ugin has no mana ability; Scorched Ruins "{T}: Add
-{C}{C}{C}{C}."; Eldrazi Temple's {C}{C} (restricted to Eldrazi) and Ugin's
-Labyrinth's {C}{C} are read in full, as the module's notes state.
+{C}{C}{C}{C}."; Eldrazi Temple's {C}{C} (restricted to Eldrazi; only Ugin, Eye
+of the Storms is refused its second {C}, tests/test_mana_simulation_mana_cards.py)
+and Ugin's Labyrinth's {C}{C} are read in full, as the module's notes state.
 """
 
 import contextlib

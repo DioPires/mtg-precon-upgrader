@@ -7,8 +7,10 @@ commander's colour identity (blue or red); Talisman of Creativity {2}, {C}, or
 adds {C}; Lotus Petal {0}, sacrificed for one mana of any colour (the module
 credits it on the turn it is cast only). Island adds {U}. A rock's mana can pay
 for the next rock the turn it enters; mana spent on one rock cannot pay for
-another. Mox Amber is outside the rock table (it makes mana only with a
-legendary creature or planeswalker out, which this model does not track).
+another. Mox Amber {0}, "{T}: Add one mana of any color among legendary
+creatures and planeswalkers you control.", is outside the rock table: it makes
+{U} or {R} once Vivi is out (its games are in
+tests/test_mana_simulation_mana_cards.py).
 
 Lands (data/card-metadata.json, 2026-12-21): Reflecting Pool, "{T}: Add one
 mana of any type that a land you control could produce." By the card's
@@ -27,7 +29,7 @@ castable" figure.
 
 The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 2026-11-30): the pool is looked at after the land drop and after each card
-paid for; the turn's total and each colour are the highest over those
+paid for, Vivi last; the turn's total and each colour are the highest over those
 points, and Vivi and "a spell castable" count when payable at one of them.
 The module pays a generic cost with {C} first, then {U}, then {R}, then mana
 of either colour.
@@ -67,13 +69,15 @@ class RockCastTests(unittest.TestCase):
         # Three Islands, no land drop. Each rock of the rock table that the
         # deck lists, alone in the hand, is cast. The turn's points, as
         # ({U}, {C}, either colour) counts: the three Islands, then what is
-        # left of them after the rock's cost plus the rock's mana. It reads
+        # left of them after the rock's cost plus the rock's mana; with Lotus
+        # Petal, whose mana can be Vivi's {R}, a third: she is paid for
+        # ({1}{U}{R}) and one {U} is left. It reads
         # the module's point list, not a run result: the point after the
         # rock is the state no run result shows (a turn's figures are its
         # highest points), and it is what each rock's cost and mana come
         # down to.
         deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
-        expected = {"Arcane Signet": [(3, 0, 0), (1, 0, 1)], "Lotus Petal": [(3, 0, 0), (3, 0, 1)],
+        expected = {"Arcane Signet": [(3, 0, 0), (1, 0, 1)], "Lotus Petal": [(3, 0, 0), (3, 0, 1), (1, 0, 0)],
                     "Sol Ring": [(3, 0, 0), (2, 2, 0)], "Talisman of Creativity": [(3, 0, 0), (1, 0, 1)],
                     "Thought Vessel": [(3, 0, 0), (1, 1, 0)]}
         self.assertEqual(deck_rocks, sorted(expected))
@@ -123,13 +127,27 @@ class RockCastTests(unittest.TestCase):
 
     def test_a_card_outside_the_rock_table_is_not_cast_as_a_rock(self):
         # Mox Amber (in the deck, outside the table) and Fellwar Stone (not in
-        # the deck) are not in the rock table: with three Islands each stays
-        # in the hand.
-        for card in ("Mox Amber", "Fellwar Stone"):
+        # the deck) are not in the rock table. With three Islands the Mox
+        # ({0}) leaves the hand by its own step, with a point of its own (the
+        # same three {U}), and the Stone stays in it. The hand, the rocks out
+        # and the points are the state no run result shows: with no
+        # legendary creature out the Mox makes no mana.
+        for card, in_hand, points in (("Mox Amber", False, [3, 3]), ("Fellwar Stone", True, [3])):
             with self.subTest(card=card):
                 st = state([card], lands=["Island"] * 3)
                 st.play_turn()
-                self.assertEqual((st.battlefield_rocks, card in st.hand), ([], True))
+                self.assertEqual((st.battlefield_rocks, card in st.hand, [p.U for p in st.points_per_turn[-1]],
+                                  [p.total for p in st.points_per_turn[-1]]), ([], in_hand, points, points))
+
+    def test_mox_amber_makes_mana_the_turn_vivi_is_cast(self):
+        # Two Islands and a Mountain, 3; the Mox ({0}) adds nothing yet; Vivi
+        # ({1}{U}{R}) takes all three, and the Mox then makes one {U} or {R}.
+        # The points, as ({U}, {R}, {C}, either colour): the last is the
+        # state no run result shows, below the turn's highest.
+        st = state(["Mox Amber"], lands=["Island", "Island", "Mountain"])
+        st.play_turn()
+        self.assertEqual([(p.U, p.R, p.C, p.flexible) for p in st.points_per_turn[-1]],
+                         [(2, 1, 0, 0), (2, 1, 0, 0), (0, 0, 0, 1)])
 
 
 def pinned_game(seven, rest=(RUN_FILLER,) * 12):

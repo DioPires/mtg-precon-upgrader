@@ -227,7 +227,7 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # table gives mana to (MANA_KEYS) must have a probe whose table reading
 # changes when that mana is taken away, or be listed in NOT_PROBED with its
 # reason; a listed card that a probe shows, or that left the deck, fails.
-# KEPT_NOT_PROBED lists the plan's kept readings no probe can tell from the
+# KEPT_NOT_PROBED lists the kept readings no probe can tell from the
 # table's (not checked).
 
 TABLE_FIXTURE = ROOT / "tests" / "fixtures" / "goldfish_mana.json"
@@ -1109,17 +1109,12 @@ class DeckGuard:
 # from the module's rule), with the reason. "Kept": a stand-in plan decision
 # 3 keeps (the plan's kept table, tablefix-recheck.md B and C2). "Decision
 # 1": a reading the plan's decision 1 names. "Parked": left by the approved
-# simulator plan. "Not modelled": a mana card the module does not play, found
-# by this guard's first run (2026-12-21), not a row of the plan: a floor, kept
-# until the owner decides.
-NOT_MODELLED = "not modelled: the module does not play this card's mana (a floor); found by the guard, not a plan row"
+# simulator plan. The rows of the mana cards the modules did not play, found by
+# this guard's first run (2026-12-21), went when the modules came to play them
+# (owner-approved 2026-12-22).
 STANDING_FETCH = "kept: a standing fetch land, never cracked, one mana of the colours it can find"
 NEVER_CAST_HENGE = ("the module never casts The Great Henge, so its {T}: Add {G}{G} never counts (a floor); "
                     "found by the guard, not a plan row")
-EARTHBENT = ("not modelled: the module does not play Badgermole Cub's mana (a floor): neither \"Whenever you tap a "
-             "creature for mana, add an additional {G}\" for each creature tapped for mana, nor its earthbent land "
-             "(\"earthbend 1\": a land creature tapped for mana, which adds its own extra {G}); found by the guard, "
-             "not a plan row")
 THIRD_LAND = "kept: third-land rule (untapped from the third land drop; the card's opponents' eight lands)"
 PAY_LIFE = "kept: the 3 life is paid only while fewer than six lands are out (DEC-471)"
 ANY_COLOUR = ("any colour read as all five; the table reads one of the commander's colours (the fleet's "
@@ -1138,12 +1133,14 @@ ACCEPTED_DIFFERENCES = {
                "U/R reading, which the Pool copies; beside Cascade Bluffs the module reads as the table (the Pool "
                "is the coloured source the Bluffs' kept reading needs), which the Bluffs' stand-in cannot show"},
     ("creeping-corruption", "Reflecting Pool"): {
-        "values": {"after The Seedcore": (2, 2, 1, 1, 1, 1, 0)}, "why": "beside The Seedcore: " + POOL_RESTRICTED},
+        "values": {"after The Seedcore": (2, 2, 1, 1, 1, 1, 0)},
+        "why": "beside The Seedcore: the colour figures count the Seedcore as {C} (its colours pay for Phyrexian "
+               "creature spells only); the Pool copies those colours without the restriction, as the card reads "
+               "(CR 106.7)"},
     ("hoard-and-bleed", "Reflecting Pool"): {
         "values": {"after The Mycosynth Gardens": (2, 2, 1, 1, 0)},
         "why": "beside The Mycosynth Gardens the module reads the card (its {1}, {T}: any colour counts, CR 106.7 "
-               "ignores costs); the table nets that ability away and has no field for what a land could produce; "
-               "beside Fell the Profane and Malakir Rebirth: their land faces are never played"},
+               "ignores costs); the table nets that ability away and has no field for what a land could produce"},
     ("tidal-legion", "Sink into Stupor // Soporific Springs"): {
         "values": {"after six Islands": (6, 7, 7)}, "why": PAY_LIFE},
     ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow"): {
@@ -1157,14 +1154,11 @@ ACCEPTED_DIFFERENCES = {
         "values": {"drop, colours the turn it enters": (1, 1, 1, 0, 0, 0, 1, 0)},
         "why": "the module reads the card ({G} or {W} on the turn it entered); the table floors it, as the "
                "goldfish does not track the turn a land entered; found by the guard, not a plan row"},
-    ("the-white-forge", "Forsaken Monument"): {"reads": {}, "why": NOT_MODELLED},
     ("broodfire-hatchery", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("exponential-growth", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("perpetual-bloom", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("stampede-acres", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("verdant-tide", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
-    ("verdant-tide", "Badgermole Cub"): {"reads": {}, "why": EARTHBENT},
-    ("witherbloom-the-balancer", "Badgermole Cub"): {"reads": {}, "why": EARTHBENT},
     ("creeping-corruption", "Turbulent Moor"): {
         "reads": {"mana": ["WB"], "entry": "otherLandsAtLeast:2"}, "why": THIRD_LAND},
     ("eternal-harvest", "Turbulent Fen"): {
@@ -1172,11 +1166,6 @@ ACCEPTED_DIFFERENCES = {
     ("anvil-chorus", "Minas Tirith"): {
         "reads": {"mana": ["W"], "entry": "otherLandsAtLeast:2"},
         "why": "kept: tapped while fewer than two lands are out (the module's proxy for a legendary creature)"},
-    ("anvil-chorus", "Archaeomancer's Map"): {"reads": {}, "why": NOT_MODELLED},
-    ("anvil-chorus", "Solemn Simulacrum"): {"reads": {}, "why": NOT_MODELLED},
-    ("anvil-chorus", "Stoic Farmer"): {"reads": {}, "why": NOT_MODELLED},
-    ("broodfire-hatchery", "Clifftop Retreat"): {"reads": {"mana": ["RW"]}, "why": "kept: a check land, always untapped"},
-    ("broodfire-hatchery", "Rootbound Crag"): {"reads": {"mana": ["RG"]}, "why": "kept: a check land, always untapped"},
     ("broodfire-hatchery", "Bloodstained Mire"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("broodfire-hatchery", "Flooded Strand"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("broodfire-hatchery", "Windswept Heath"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
@@ -1189,7 +1178,10 @@ ACCEPTED_DIFFERENCES = {
         "reads": {"mana": ["UR"]}, "why": "kept: a flexible U/R source every turn"},
     ("creeping-corruption", "Agadeem's Awakening // Agadeem, the Undercrypt"): {
         "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
-    ("creeping-corruption", "The Seedcore"): {"reads": {"mana": ["C"]}, "why": "kept: counted as {C} only"},
+    ("creeping-corruption", "The Seedcore"): {
+        "reads": {"mana": ["C"]},
+        "why": "kept: the colour figures count it as {C}; its any colour pays for Phyrexian creature spells only "
+               "(tests/test_mana_simulation_mana_cards.py)"},
     ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
     ("eternal-agony", "Urborg, Tomb of Yawgmoth"): {
@@ -1198,7 +1190,6 @@ ACCEPTED_DIFFERENCES = {
                "not a plan row"},
     ("eternal-harvest", "Agadeem's Awakening // Agadeem, the Undercrypt"): {
         "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
-    ("exponential-growth", "Kami of Whispered Hopes"): {"reads": {}, "why": NOT_MODELLED},
     ("exponential-growth", "Simic Growth Chamber"): {
         "reads": {"mana": ["G", "U"], "entry": "tapped"}, "why": "kept: its return of a land is not played"},
     ("exponential-growth", "Turbulent Wilderness"): {
@@ -1211,8 +1202,13 @@ ACCEPTED_DIFFERENCES = {
     ("gathering-shadow", "Urborg, Tomb of Yawgmoth"): {
         "reads": {"mana": ["B"]},
         "why": "no land gains {B} beside it; found by the guard, not a plan row"},
-    ("hidden-legion", "Firdoch Core"): {"reads": {}, "why": NOT_MODELLED + " (cast as a changeling)"},
-    ("hidden-legion", "Manaweft Sliver"): {"reads": {}, "why": NOT_MODELLED},
+    ("hidden-legion", "Firdoch Core"): {
+        # Cast on turn 2 for {2} (The Ur-Dragon's eminence), so its mana
+        # counts on turn 3, which the probe reads as its cast turn: Forest,
+        # Island, Mountain and the Core: 4, W 1, U 2, B 1, R 2, G 2. Turn 4:
+        # Plains too: 5, W 2, U 2, B 1, R 2, G 2.
+        "values": {"cast": (4, 5, 1, 2, 1, 2, 2, 2, 2, 1, 2, 2)},
+        "why": "The Ur-Dragon's eminence casts it a turn before its printed mana value"},
     ("hidden-legion", "Three Tree Mascot"): {
         # Cast on turn 1 for {1} (The Ur-Dragon's eminence) from the first
         # land; one mana of any colour from turn 2. Turn 2: Forest, Island,
@@ -1220,14 +1216,6 @@ ACCEPTED_DIFFERENCES = {
         # U 2, B 1, R 2, G 2.
         "values": {"cast": (3, 4, 1, 2, 1, 1, 2, 1, 2, 1, 2, 2)},
         "why": "kept: a mana creature making one mana of any colour (the card only turns {1} into one)"},
-    ("hoard-and-bleed", "Fell the Profane"): {
-        "reads": {"neverPlayed": True},
-        "why": "its land face is never played (the module reads a card's front face); found by the guard, not a "
-               "plan row"},
-    ("hoard-and-bleed", "Malakir Rebirth"): {
-        "reads": {"neverPlayed": True},
-        "why": "its land face is never played (the module reads a card's front face); found by the guard, not a "
-               "plan row"},
     ("hoard-and-bleed", "Shadowblood Ridge"): {
         "reads": {"board": ["gate:atLeast:Land:2:BR"]},
         "why": "kept: nothing alone, one mana of B or R beside another source"},
@@ -1261,19 +1249,10 @@ ACCEPTED_DIFFERENCES = {
     ("scorched-orbit", "Lotus Cobra"): {"reads": {}, "why": "kept: no landfall mana"},
     ("scorched-orbit", "Nissa, Resurgent Animist"): {"reads": {}, "why": "kept: no landfall mana"},
     ("scorched-orbit", "Koth, the Geomancer"): {"reads": {}, "why": "kept: no landfall mana"},
-    ("stampede-acres", "Canopy Vista"): {"reads": {"mana": ["GW"]}, "why": "kept: a battle land, always untapped"},
-    ("stampede-acres", "Clifftop Retreat"): {"reads": {"mana": ["RW"]}, "why": "kept: a check land, always untapped"},
-    ("stampede-acres", "Rootbound Crag"): {"reads": {"mana": ["RG"]}, "why": "kept: a check land, always untapped"},
-    ("stampede-acres", "Sunpetal Grove"): {"reads": {"mana": ["GW"]}, "why": "kept: a check land, always untapped"},
-    ("stampede-acres", "Inspiring Vantage"): {"reads": {"mana": ["RW"]}, "why": "kept: a fast land, always untapped"},
-    ("stampede-acres", "Razorverge Thicket"): {"reads": {"mana": ["GW"]}, "why": "kept: a fast land, always untapped"},
-    ("stampede-acres", "Turbulent Steppe"): {"reads": {"mana": ["RW"]}, "why": "kept: always untapped"},
     ("stampede-acres", "Fabled Passage"): {
         "reads": {"mana": ["RGW"], "entry": "tapped"}, "why": STANDING_FETCH + ", always tapped"},
     ("stampede-acres", "Prismatic Vista"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("stampede-acres", "Windswept Heath"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH + " (G/W only)"},
-    ("the-white-forge", "Archaeomancer's Map"): {"reads": {}, "why": NOT_MODELLED},
-    ("the-white-forge", "Solemn Simulacrum"): {"reads": {}, "why": NOT_MODELLED},
     ("the-white-forge", "Minas Tirith"): {"reads": {"mana": ["W"]}, "why": "kept: always untapped"},
     ("the-white-forge", "Urza's Saga"): {"reads": {"mana": ["C"], "turns": 2}, "why": "kept: {C} for two turns"},
     ("tidal-legion", "Hydro-Channeler"): {"reads": {}, "why": "parked: restricted mana (simulator plan)"},
@@ -1290,29 +1269,17 @@ ACCEPTED_DIFFERENCES = {
         "values": {"cast": (3, 6)},
         "why": "decision 1: credited when it exiles a Wastes, from the turn after it is cast (the table credits "
                "neither the exile nor the mana)"},
-    ("titan-convergence", "Ugin, Eye of the Storms"): {"reads": {}, "why": NOT_MODELLED + " (its 0: {C}{C}{C})"},
     ("titan-convergence", "Urza's Cave"): {
         "reads": {"mana": ["C"]}, "why": "its search is not modelled; found by the guard, not a plan row"},
-    ("verdant-tide", "Circle of Dreams Druid"): {"reads": {}, "why": NOT_MODELLED},
-    ("verdant-tide", "Cultivate"): {"reads": {}, "why": NOT_MODELLED},
-    ("verdant-tide", "Llanowar Tribe"): {"reads": {}, "why": NOT_MODELLED},
-    ("verdant-tide", "Marwyn, the Nurturer"): {"reads": {}, "why": NOT_MODELLED},
-    ("verdant-tide", "Skyshroud Claim"): {"reads": {}, "why": NOT_MODELLED},
     ("verdant-tide", "Elven Passage"): {"reads": {"mana": ["G"]}, "why": STANDING_FETCH + " ({G})"},
     ("verdant-tide", "Fabled Passage"): {"reads": {"mana": ["G"]}, "why": STANDING_FETCH + " ({G})"},
     ("verdant-tide", "Nykthos, Shrine to Nyx"): {"reads": {"mana": ["G"]}, "why": "kept: one {G}"},
     ("verdant-tide", "Elvish Archdruid"): {"reads": {"mana": ["G", "G"], "from": "next"}, "why": "kept: two mana"},
     ("verdant-tide", "Priest of Titania"): {"reads": {"mana": ["G", "G"], "from": "next"}, "why": "kept: two mana"},
-    ("witherbloom-the-balancer", "Bloom Tender"): {"reads": {}, "why": NOT_MODELLED},
-    ("witherbloom-the-balancer", "Enduring Vitality"): {"reads": {}, "why": NOT_MODELLED},
-    ("witherbloom-the-balancer", "Three Visits"): {"reads": {}, "why": NOT_MODELLED},
     ("witherbloom-the-balancer", "Krosan Verge"): {
         "reads": {"mana": ["C"], "entry": "tapped"}, "why": "decision 1: its search is not modelled (a floor)"},
     ("witherbloom-the-balancer", "Myriad Landscape"): {
         "reads": {"mana": ["C"], "entry": "tapped"}, "why": "decision 1: its search is not modelled (a floor)"},
-    ("zada-hedron-grinder", "Valakut Awakening // Valakut Stoneforge"): {
-        "reads": {"neverPlayed": True},
-        "why": "its land face is never played (the module's notes: its front face is an instant); not a plan row"},
 }
 
 
@@ -1362,8 +1329,8 @@ EXTRA_BOARDS = {
 # reason (DeckGuard.unshown).
 NOT_PROBED = {
     ("chain-ignition", "Mox Amber"): "its mana needs a legendary creature or planeswalker; its cast probe (turn 1, "
-                                     "basics only) holds none, the commander (mana value 3) is not out by turn 2, "
-                                     "and the module never plays it",
+                                     "basics only) holds none, and the commander (mana value 3) is not out by turn 2; "
+                                     "tests/test_mana_simulation_mana_cards.py plays it beside the commander",
     ("chain-ignition", "Birgi, God of Storytelling // Harnfel, Horn of Bounty"): (
         "{R} for each spell cast; no guard board casts a spell after it and the module does not model it"),
     ("zada-hedron-grinder", "Birgi, God of Storytelling // Harnfel, Horn of Bounty"): (
@@ -1375,10 +1342,16 @@ NOT_PROBED = {
         "no guard board shows"),
 }
 
-# Kept readings of the plan's kept table (tablefix-recheck.md B, 48 rows of
-# cards still in their decks) that no probe can tell from the table's: the
-# guard checks nothing about them (no stale check). The other 40 rows are in
-# ACCEPTED_DIFFERENCES.
+# Kept readings that no probe can tell from the table's: the guard checks
+# nothing about them (no stale check). The plan's kept table
+# (tablefix-recheck.md B) had 48 rows of cards still in their decks. Nine are
+# kept no longer (stampede-acres' seven lands and broodfire-hatchery's two
+# check lands, read as printed since 2026-12-22), and the two Signets read as
+# the table on every probe; of the other 37, 29 are in ACCEPTED_DIFFERENCES and
+# 8 here (the NO_LEGEND and FILTER_NETTED rows). The entries after those are
+# readings of the change of 2026-12-22: tests/test_mana_simulation_mana_cards.py
+# pins the Steppe's, the Farmer's, the Temple's and the Halfling's on games that
+# show them; the other three are floors.
 FILTER_NETTED = ("kept: one free mana of either colour, as the table nets a filter land; the two differ only in "
                  "{C}, which the module does not report")
 NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary creature' is always read unmet (the "
@@ -1414,6 +1387,26 @@ KEPT_NOT_PROBED = {
     ("stampede-acres", "Fire-Lit Thicket"): FILTER_NETTED,
     ("stampede-acres", "Wooded Bastion"): FILTER_NETTED,
     ("perpetual-bloom", "Wooded Bastion"): FILTER_NETTED,
+    ("stampede-acres", "Turbulent Steppe"): (
+        "untapped from turn 4; the table: from the fourth land drop. A probe plays its nth land on turn n, where "
+        "the two agree"),
+    ("anvil-chorus", "Stoic Farmer"): (
+        "its Plains goes to the hand and waits for the next turn's land drop, as the table reads it; on a turn with "
+        "no land played the card allows it at once (a floor), and a cast probe plays a land every turn"),
+    ("witherbloom-the-balancer", "Bloom Tender"): (
+        "{G} only (a floor): a black permanent would add {B}, and its cast probe supplies none"),
+    ("verdant-tide", "Circle of Dreams Druid"): (
+        "counts the mana creatures only (a floor: the card counts every creature); its cast probe supplies no other "
+        "creature"),
+    ("the-white-forge", "Forsaken Monument"): (
+        "adds nothing to a {C} source left unspent on the turn it is cast (a floor); its probes pay its exact cost "
+        "and leave none"),
+    ("titan-convergence", "Eldrazi Temple"): (
+        "its second {C} does not pay for Ugin, Eye of the Storms, no Eldrazi, and is read in full for every other "
+        "cast (reads high); a land's probe holds no Ugin"),
+    ("verdant-tide", "Delighted Halfling"): (
+        "its {G} does not pay the {G} of five nonlegendary cards (the module's NO_HALFLING_GREEN) and is read in "
+        "full for every other cast (reads high); its probe casts none of the five"),
 }
 
 # The table's reading of each EXTRA_BOARDS board, worked from the cards' text

@@ -39,6 +39,10 @@ castable" count when payable at one of them. Simic Signet ("{1}, {T}: Add
 its cost to pay its {1}, which it turns into {G}{U} (signet_on_its_cast_turn);
 with none left it adds nothing that turn. Later turns keep the stand-in: one
 mana of either colour.
+
+Kami of Whispered Hopes makes one mana of either colour, her printed power,
+from the turn after she is cast: her counters and the deck's power bonuses are
+not tracked (a floor).
 """
 
 import argparse
@@ -102,11 +106,17 @@ ROCK_DEFS = {
 
 # --- Mana dork definitions ---
 # 1-mana dorks: Birds (any color → flexible UG), Llanowar Elves ({G}).
+# Kami of Whispered Hopes ({2}{G}): one flexible UG (her power, 1).
 
 DORK_DEFS = {
     "Birds of Paradise": {"cmc": 1, "U": 1, "G": 1, "C": 0, "flexible": True},
     "Llanowar Elves":    {"cmc": 1, "U": 0, "G": 1, "C": 0, "flexible": False},
+    "Kami of Whispered Hopes": {"cmc": 3, "U": 1, "G": 1, "C": 0, "flexible": True},
 }
+
+# The mana sources, beside the lands, a mulligan counts, in the keep and in the
+# bottom decision: a hand is not kept for Kami (owner decision 2026-12-22).
+KEEPABLE_SOURCES = (set(ROCK_DEFS) | set(DORK_DEFS)) - {"Kami of Whispered Hopes"}
 
 # --- Creature ramp definitions ---
 # Three Visits / Nature's Lore: {1}{G} sorceries that search for a Forest card
@@ -375,8 +385,8 @@ MAX_MULLIGANS = 2
 
 
 def should_mulligan(hand: list[str], land_set: set[str]) -> bool:
-    """Mulligan if 0-1 mana sources (lands + rocks + dorks)."""
-    sources = sum(1 for c in hand if c in land_set or c in ROCK_DEFS or c in DORK_DEFS)
+    """Mulligan if 0-1 mana sources (lands + KEEPABLE_SOURCES)."""
+    sources = sum(1 for c in hand if c in land_set or c in KEEPABLE_SOURCES)
     return sources <= 1
 
 
@@ -391,8 +401,7 @@ def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
     drop's turn-1 ranking on an empty battlefield, as in the goldfish's
     rule.
     """
-    ramp_cards = set(ROCK_DEFS) | set(DORK_DEFS)
-    candidates = [c for c in hand if c not in land_set and c not in ramp_cards]
+    candidates = [c for c in hand if c not in land_set and c not in KEEPABLE_SOURCES]
     candidates.sort(key=lambda c: metadata.get(c, {}).get("cmc", 0), reverse=True)
     if len(candidates) < count:
         lands = sorted((c for c in hand if c in land_set), key=land_rank)
@@ -556,6 +565,7 @@ class GameState:
             ("creature_ramp", "Three Visits"),
             ("creature_ramp", "Nature's Lore"),
             ("creature_ramp", "Kodama's Reach"),
+            ("dork", "Kami of Whispered Hopes"),
         ]
 
         for ramp_type, name in priority_order:
@@ -585,7 +595,7 @@ class GameState:
                     self._record_point(pool)
 
             elif ramp_type == "dork":
-                pips = {"generic": 0, "U": 0, "G": 1}
+                pips = {"generic": DORK_DEFS[name]["cmc"] - 1, "U": 0, "G": 1}
                 if pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
@@ -616,8 +626,7 @@ class GameState:
                         self._fetch_basic_land("basic", False)
                         if len(self.battlefield_lands) > before:
                             self.land_drop_idx = before
-                            # The untapped basic adds its mana at this point (the
-                            # Reach is the last card the module casts).
+                            # The untapped basic adds its mana at this point.
                             u, g, c, f = compute_land_mana(self.battlefield_lands[before])
                             pool.U += u
                             pool.G += g
