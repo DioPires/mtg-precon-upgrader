@@ -147,6 +147,11 @@
       "type": "other",
       "name": "User tag approval, combo-check step 1, 2026-11-24",
       "detail": "Tutor and recursion tags from the step-1 tag checklist of the combo-check fix (plan \"combo checks, step 1\"; this deck is rows 89-99 of the checklist's 113), accepted by the owner on 2026-11-24. No card entered or left the list and no role changed, so this is not a swap round. The combo checks now read what each tutor or recursion card may find or return and where it puts it (data/bracket-philosophy.md, comboLethal proxy schema). Tags: Myr Retriever: recursion_mode on_death (new); Teshar, Ancestor's Apostle: recursion_mode none (new); Oswald Fiddlebender: tutor_mode to_battlefield (new), tutor_cost {W} (new), tutor_timing later (new); Scrap Trawler: recursion_mode on_death (new); Elena, Turk Recruit: recursion_targets [any] (new), recursion_mode to_hand (new); Junk Diver: recursion_mode on_death (new); Sun Titan: recursion_targets [artifact, battle, creature, enchantment, land, planeswalker] (new), recursion_mv_cap 3 (new), recursion_mode to_battlefield (new); Nim Deathmantle: recursion_mode on_death (new); Enlightened Tutor: tutor_mode to_top (new); Portal to Phyrexia: recursion_targets [creature] (new), recursion_mode to_battlefield (new), recursion_timing later (new). Unchanged: 1 of the 11 checklist rows. Measured after the change (simulation re-exported with the same seed, 10,000 goldfish games; metrics recomputed): comboLethal at turn 8 18.3% -> 3.6%; best assembly at turn 8 13.2% -> 3.7%; best-of (comboLethal, lethalProxy) at turn 8 21.5% -> 22.1%; win turn best/typical/contested 8/10/11 unchanged; B2/B3 table row unchanged; simulation health score 78.0 A -> 77.7 A; metrics global_health 88 unchanged. The graveyard is still assumed, not tracked (step 3): not measured."
+    },
+    {
+      "type": "other",
+      "name": "Role retag round, approved 2026-12-23",
+      "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Loran, Disciple of History, removal-spot -> recursion: she returns an artifact card to the hand and removes nothing; recursion_targets [artifact] and recursion_mode to_hand added. Angel of the Ruins, ramp -> removal-board/threat: a 5/7 flyer that exiles up to two artifacts and enchantments on entry; its Plainscycling only puts a land into the hand. The One Ring, card-draw -> card-draw/protection: when it enters, if you cast it, you gain protection from everything until your next turn (ruling: protection covers protecting your permanents or yourself). The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
     }
   ],
   "guideContent": {
@@ -1030,7 +1035,11 @@
     {
       "name": "Loran, Disciple of History",
       "type": "Creature",
-      "primary_role": "removal-spot"
+      "primary_role": "recursion",
+      "recursion_targets": [
+        "artifact"
+      ],
+      "recursion_mode": "to_hand"
     },
     {
       "name": "Teshar, Ancestor's Apostle",
@@ -1100,7 +1109,8 @@
     {
       "name": "Angel of the Ruins",
       "type": "Creature",
-      "primary_role": "ramp"
+      "primary_role": "removal-board",
+      "secondary_role": "threat"
     },
     {
       "name": "Sun Titan",
@@ -1186,7 +1196,8 @@
     {
       "name": "The One Ring",
       "type": "Artifact",
-      "primary_role": "card-draw"
+      "primary_role": "card-draw",
+      "secondary_role": "protection"
     },
     {
       "name": "Krark-Clan Ironworks",

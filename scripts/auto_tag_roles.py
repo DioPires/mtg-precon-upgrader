@@ -415,11 +415,14 @@ def _detect_card_draw(oracle: str, type_line: str, card: dict) -> tuple[str, flo
     return ("card-draw", 0.85)
 
 
-# `protection` protects your own permanents (docs/role-taxonomy.md). The
-# patterns are narrow on purpose (DEC-1143): a false tag offers a wrong remedy,
-# and a missed card keeps its other role. A grant to the player only ("you have
-# hexproof"), a grant to the card itself and a fog are not protection; nor is a
-# grant that holds only on your turn.
+# This classifier's `protection` is narrower than the role's definition in
+# docs/role-taxonomy.md, on purpose (DEC-1143): a false tag offers a wrong
+# remedy, and a missed card keeps its other role. It detects a card that
+# protects your permanents. Since 2026-12-23 the role also covers protecting
+# yourself ("you have hexproof"), fog effects and stopping opponents from
+# casting spells during your turn: none of these is detected here. Nor is a
+# grant that holds only on your turn, or a grant to the card itself, which is
+# not `protection` in the role's definition either.
 _PROTECTION_KEYWORD = r"(?<!with )(?:hexproof|indestructible|shroud|protection from|\bward\b)"
 _PROTECTION_PATTERNS = (
     # "Permanents you control gain hexproof and indestructible until end of turn."

@@ -341,7 +341,7 @@
   },
   "reliabilityMetrics": {
     "threatDensity": {
-      "count": 23,
+      "count": 24,
       "examples": [
         "Koth, the Geomancer",
         "Bloodletter of Aclazotz",
@@ -353,16 +353,16 @@
         "Will of the Sultai"
       ],
       "byTurn": {
-        "1": 1.4,
-        "2": 24.8,
-        "3": 66.4,
-        "4": 84.3,
-        "5": 91.0,
-        "6": 94.2,
-        "7": 96.2,
-        "8": 97.5,
-        "9": 98.3,
-        "10": 98.9
+        "1": 9.3,
+        "2": 31.8,
+        "3": 70.1,
+        "4": 86.3,
+        "5": 92.3,
+        "6": 95.1,
+        "7": 96.8,
+        "8": 97.9,
+        "9": 98.7,
+        "10": 99.1
       },
       "medianDeploymentTurn": 3
     },
@@ -394,28 +394,28 @@
       "label": "Card draw"
     },
     "interactionAvailability": {
-      "count": 12,
+      "count": 13,
       "examples": [
         "Sylvan Safekeeper",
         "Fraying Omnipotence",
         "Mayhem Devil",
+        "The One Ring",
         "Assassin's Trophy",
         "Beast Within",
         "Force of Vigor",
-        "Tear Asunder",
-        "Deadly Rollick"
+        "Tear Asunder"
       ],
       "byTurn": {
-        "1": 65.9,
-        "2": 70.4,
-        "3": 74.3,
-        "4": 77.8,
-        "5": 80.8,
-        "6": 83.5,
-        "7": 85.8,
-        "8": 87.8,
-        "9": 89.5,
-        "10": 91.0
+        "1": 69.0,
+        "2": 73.4,
+        "3": 77.3,
+        "4": 80.6,
+        "5": 83.5,
+        "6": 85.9,
+        "7": 88.1,
+        "8": 89.9,
+        "9": 91.4,
+        "10": 92.8
       },
       "medianTurn": 1,
       "label": "Interaction"
@@ -574,22 +574,22 @@
       "method": "Hypergeometric source adequacy using cards seen by spell CMC turn (the opening seven and one draw a turn from turn 1: the simulators model a four-player free-for-all Commander game, in which no player skips the draw step of their first turn, CR 103.8c) and source counts from lands plus low-CMC mana permanents; a land that searches for a land and puts it onto the battlefield (a fetchland) counts for the colours of the deck's lands it can find (by their front faces); a modal card with a land back counts by the faces it can be played as (a spell // land card by its land face, a Pathway by both). The count is of the deck's potential sources: a modal card with a land back counts even where the mana simulation or the goldfish does not play it as a land."
     },
     "commanderDependency": {
-      "score": 39.0,
+      "score": 38.8,
       "label": "low",
       "synergyShare": 36.4,
       "comboRequiresCommander": false,
-      "selfSufficiency": 73.7
+      "selfSufficiency": 75.3
     }
   },
   "deckHealthScore": {
-    "score": 70.2,
+    "score": 71.2,
     "grade": "B",
     "components": {
       "manaReliability": 70.2,
-      "threatDeployment": 88.6,
-      "interactionDensity": 74.0,
+      "threatDeployment": 90.2,
+      "interactionDensity": 77.0,
       "comboConsistency": 50.0,
-      "commanderIndependence": 61.0
+      "commanderIndependence": 61.2
     },
     "methodology": "Weighted composite: mana 30%, threats 20%, interaction 20%, combo 15%, commander independence 15%. Combo term scaled by wincon_style confidence (DEC-365)."
   },

@@ -8,8 +8,9 @@
 // with the same count drew bars of different heights, and the two-line
 // columns ended 14px above the rest.
 //
-// titan-convergence has both pairs that showed it: Spot Removal and
-// Protection at 4 cards, Board Wipes and Recursion at 2.
+// titan-convergence has two pairs that show it: Win-Cons and Engine at 11
+// cards, Board Wipes and Protection at 4. At 1280px the first label of each
+// pair wraps to two lines.
 //
 // DEC-1074: each bar is 24px wide above 560px, so equal counts also draw equal
 // areas; the count's line is 14px high in every face, so the case runs with

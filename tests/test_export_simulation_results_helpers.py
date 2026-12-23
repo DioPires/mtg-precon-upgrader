@@ -16519,8 +16519,12 @@ class SubstituteFleetTests(unittest.TestCase):
         # shield-doctrine 7, 48 in all: 63. Plus perpetual-bloom's 7 (added
         # 2026-11-27, written by hand from its tags, not an owner checklist): 70.
         # Plus chain-ignition's 9 (2026-11-30): 79. Less its Step Through
-        # and Imperial Recruiter, cut in swap round 2 (2026-12-01): 77.
-        self.assertEqual(lines, 77)
+        # and Imperial Recruiter, cut in swap round 2 (2026-12-01): 77. Role
+        # retag round (2026-12-23): Loran, Disciple of History (the-white-forge)
+        # and Overlord of the Balemurk and Living Death (eternal-harvest)
+        # became recursion entries, and Ugin, Eye of the Storms
+        # (titan-convergence) is no longer a tutor: 79.
+        self.assertEqual(lines, 79)
 
     def test_a_paid_mulligan_keeps_only_the_substitutes_the_checks_use(self):
         # Decision 6, in the-white-forge (gandalf-party-guest's case until
@@ -17227,13 +17231,15 @@ class GoldfishHoldTests(unittest.TestCase):
 # piece, cast like any other card: its use is on a later turn, on top of the library,
 # into the graveyard, on itself, on a death or stated as none, it is a
 # recursion card in a deck with table lines only, or (slice B) a recursion
-# card whose targets nothing in the deck can put into the graveyard: no
-# to-graveyard tutor to pair with and no one-shot permanent among them (Elena,
-# Turk Recruit and Sun Titan in the-white-forge, Phyrexian Reclamation in
-# hoard-and-bleed). "permanents": held, for a reachable route to a piece, as a
-# line's cast piece (Goblin Recruiter and chain-ignition's Underworld Breach),
-# or as wasted cast ahead (eternal-agony's Animate Dead, zada-hedron-grinder's
-# Underworld Breach). "spells": held, since the front face is not a permanent.
+# card whose targets no route the goldfish models puts into the graveyard: no
+# to-graveyard tutor to pair with and no one-shot permanent among them (in
+# the-white-forge Elena, Turk Recruit, Sun Titan and Loran, Disciple of
+# History, for whom in play an outlet such as Krark-Clan Ironworks can
+# sacrifice an artifact piece; Phyrexian Reclamation in hoard-and-bleed).
+# "permanents": held, for a reachable route to a piece, as a line's cast piece
+# (Goblin Recruiter and chain-ignition's Underworld Breach), or as wasted cast
+# ahead (eternal-agony's Animate Dead, zada-hedron-grinder's Underworld
+# Breach). "spells": held, since the front face is not a permanent.
 # "landFace": played as the land on its back.
 HELD_AND_RELEASED = {
     "anvil-chorus": {
@@ -17249,9 +17255,9 @@ HELD_AND_RELEASED = {
         "spells": ["Beseech the Mirror", "Demonic Tutor", "Diabolic Intent", "Grim Tutor", "Reanimate",
                    "Vampiric Tutor"], "landFace": []},
     "eternal-harvest": {
-        "released": ["Birthing Pod", "Fiend Artisan", "The Soul Stone"],
+        "released": ["Birthing Pod", "Fiend Artisan", "Overlord of the Balemurk", "The Soul Stone"],
         "permanents": ["Animate Dead", "Emeritus of Woe", "Eternal Witness"],
-        "spells": ["Buried Alive", "Diabolic Intent", "Entomb", "Reanimate", "Victimize"],
+        "spells": ["Buried Alive", "Diabolic Intent", "Entomb", "Living Death", "Reanimate", "Victimize"],
         "landFace": ["Agadeem's Awakening // Agadeem, the Undercrypt"]},
     "hoard-and-bleed": {
         "released": ["Bloodghast", "Phyrexian Reclamation", "Reassembling Skeleton"],
@@ -17265,12 +17271,13 @@ HELD_AND_RELEASED = {
         "released": [], "permanents": [],
         "spells": ["Enlightened Tutor", "Natural Order", "Sevinne's Reclamation", "Worldly Tutor"], "landFace": []},
     "the-white-forge": {
-        "released": ["Elena, Turk Recruit", "Junk Diver", "Myr Retriever", "Nim Deathmantle", "Oswald Fiddlebender",
-                     "Portal to Phyrexia", "Scrap Trawler", "Sun Titan", "Teshar, Ancestor's Apostle"],
+        "released": ["Elena, Turk Recruit", "Junk Diver", "Loran, Disciple of History", "Myr Retriever",
+                     "Nim Deathmantle", "Oswald Fiddlebender", "Portal to Phyrexia", "Scrap Trawler", "Sun Titan",
+                     "Teshar, Ancestor's Apostle"],
         "permanents": ["Tezzeret, Cruel Captain"],
         "spells": ["Enlightened Tutor"], "landFace": []},
     "titan-convergence": {
-        "released": ["Conduit of Ruin", "Portal to Phyrexia", "Ugin, Eye of the Storms"], "permanents": [],
+        "released": ["Conduit of Ruin", "Portal to Phyrexia"], "permanents": [],
         "spells": ["Desecrate Reality"], "landFace": []},
     "witherbloom-the-balancer": {
         "released": ["Bloodghast", "Eternal Witness", "Fauna Shaman", "Grave Researcher // Reanimate",
@@ -17700,6 +17707,30 @@ class HeldForComboTests(unittest.TestCase):
             "broodfire-hatchery": (True, True, None, False, False, False, False),
             "gathering-shadow": (True, True, None, False, False, False, False)})
 
+    def test_the_methodology_states_the_owners_no_credit_exception_in_its_deck_alone(self):
+        # Overlord of the Balemurk returns a non-Avatar creature card or a
+        # planeswalker card. The rule the text states would credit it (the
+        # gap a known limit); the owner's tag is 'none' (2026-12-23), so the
+        # rule alone is false of eternal-harvest and the clause follows it. A
+        # deck without the card, or with it credited, does not read it.
+        rule = ("Other restrictions the tags cannot state are credited, the gap a known limit: a condition not tested "
+                "(Unfinished Business, Gamble, Underworld Breach as a recursion card), several cards counted as one "
+                "(Agadeem's Awakening, Victimize). ")
+        exception = ("One exception in this deck, by the owner's decision of 2026-12-23: Overlord of the Balemurk, "
+                     "whose return cannot take an Avatar card, is a no-credit card. Credited, it would be held in the "
+                     "hand here (Entomb and Buried Alive give it a route to the lines' creature pieces), while in play "
+                     "the deck casts it early for its mill; the goldfish casts it at its full cost and performs "
+                     "neither the mill nor the return (reads low). ")
+        after = "Not counted: life paid"
+        text = {deck_id: small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
+                for deck_id in ("eternal-harvest", "the-white-forge")}
+        self.assertEqual({deck_id: (rule + exception + after in value, rule + after in value)
+                          for deck_id, value in text.items()},
+                         {"eternal-harvest": (True, False), "the-white-forge": (False, True)})
+        self.assertEqual([exporter.no_credit_exception_text({"decklist": [{
+            "name": "Overlord of the Balemurk", "secondary_role": "recursion", "recursion_mode": mode}]})
+            for mode in ("none", "to_hand")], [exception, ""])
+
     def test_the_held_and_released_cards_of_every_deck_with_a_combo_check(self):
         # The live decks, by goldfish_never_casts, the rule the cast loop
         # reads: a played game shows one card's cast, not that a card is
@@ -17729,7 +17760,7 @@ class HeldForComboTests(unittest.TestCase):
                 reserved[deck_id] = land_faces
         self.assertEqual(found, HELD_AND_RELEASED)
         self.assertEqual(reserved, RESERVED_LAND_FACES)
-        self.assertEqual(sum(len(kinds["released"]) for kinds in found.values()), 27)
+        self.assertEqual(sum(len(kinds["released"]) for kinds in found.values()), 28)
         self.assertEqual(unchecked, ["creeping-corruption", "exponential-growth", "gathering-shadow", "hidden-legion",
                                      "scorched-orbit", "tidal-legion", "verdant-tide"])
 
@@ -23214,12 +23245,16 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
         # Coruscation Mage, Longshot, Fiery Inscription, Niv-Mizzet,
         # Quicksilver Elemental, Hullbreaker Horror) and four spells (Dramatic
         # Reversal, Chandra's Ignition, Crackle with Power, Brain Freeze), and
-        # six creatures with the engine role (Birgi, Storm-Kiln Artist, Tandem
-        # Lookout, Harmonic Prodigy, Veyran, Spark Double): 9 + 4 + 6 = 19.
+        # five creatures with the engine role (Storm-Kiln Artist, Tandem
+        # Lookout, Harmonic Prodigy, Veyran, Spark Double; Birgi is ramp alone
+        # since the role retag round of 2026-12-23): 9 + 4 + 5 = 18. The list is
+        # that of swap round 5 (2026-12-23), whose two cards are no threats:
+        # Anthropological Mission is an engine but an enchantment, and Samut
+        # has the protection role alone.
         # The published examples (the first eight threats) name Ojer Axonil.
         density = small_export(exporter.export_chain_ignition)["reliabilityMetrics"]["threatDensity"]
         self.assertEqual((density["count"], "Ojer Axonil, Deepest Might // Temple of Power" in density["examples"]),
-                         (19, True))
+                         (18, True))
 
 
 class SpellLandCardCompositionExportTests(unittest.TestCase):

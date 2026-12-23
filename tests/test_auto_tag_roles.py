@@ -1022,7 +1022,10 @@ class ProtectionPatternTests(unittest.TestCase):
 
 
 class ProtectionExclusionTests(unittest.TestCase):
-    """Forms that are not `protection`: none of them protects your permanents on another turn."""
+    """Forms the classifier does not tag `protection`. It is narrower on
+    purpose (DEC-1143) than the role of docs/role-taxonomy.md, which also
+    covers protecting yourself, fog effects and stopping opponents from casting
+    spells during your turn."""
 
     def assertNotProtection(self, type_line: str, oracle_text: str) -> None:
         self.assertNotEqual(atr.classify(_card("Invented Ward", type_line, oracle_text))[0], "protection")

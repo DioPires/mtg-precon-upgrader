@@ -3,7 +3,7 @@
 // adds no history entry.
 //
 // Each deck mounts its own Apothecary (DEC-1077). A Back from a deck whose
-// Board Wipes chip had focus removed the chip: focus fell to `body`, and
+// gap chip had focus removed the chip: focus fell to `body`, and
 // Chromium kept its sequential focus starting point where the chip was. The
 // first Tab then landed in the new deck's Apothecary, thousands of pixels
 // down the page. A Back after a click switch left focus on a pill that was
@@ -48,7 +48,7 @@ for (const width of WIDTHS) {
       await page.goto('/deck/stampede-acres');
       await page.getByRole('tab', { name: /Titan Convergence/ }).click();
       await expect(page).toHaveURL(/\/deck\/titan-convergence$/);
-      const chip = page.locator('.gv1-apothecary').getByRole('button', { name: /board wipes/i });
+      const chip = page.locator('.gv1-apothecary').getByRole('button', { name: /card draw/i });
       await chip.click();
       await expect(chip).toBeFocused();
 

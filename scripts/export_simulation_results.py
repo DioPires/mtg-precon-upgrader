@@ -3361,7 +3361,7 @@ def is_permanent_card(meta: dict) -> bool:
 
 # The decklist roles (docs/role-taxonomy.md) whose instants and sorceries the
 # goldfish holds back (owner-approved 2026-11-23): an answer to an opponent's
-# card or spell, or a save for the pilot's own permanents against one, and the
+# card or spell, or a save for the pilot or their permanents against one, and the
 # goldfish has no opponents' cards or spells.
 GOLDFISH_HELD_ROLES = frozenset({"removal-spot", "removal-board", "counterspell", "protection"})
 
@@ -11705,8 +11705,9 @@ def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) ->
 def cast_substitutes_text(names: tuple, profiles: dict) -> str:
     """The method text's sentence on the deck's tutor and recursion cards
     that held_for_combo_checks does not hold (``castSubstitutes``: cast like
-    any other card), with which way the reading errs; "" when the deck has
-    none."""
+    any other card), with which way the reading errs, and on Ugin, Eye of the
+    Storms in the deck that casts him; "" when the deck has no such tutor or
+    recursion card."""
     if not names:
         return ""
     return (f"In this deck: {'; '.join(names)}. Their own searches and returns are not performed (reads low)"
@@ -11716,8 +11717,22 @@ def cast_substitutes_text(names: tuple, profiles: dict) -> str:
                if any(profiles[name]["combat"] for name in names) else "")
             + ("; Ugin, Eye of the Storms makes his {C}{C}{C} and draws his card on the turn he is cast, though only "
                "one of his loyalty abilities can be activated each turn (reads high)"
-               if "Ugin, Eye of the Storms" in names else "")
+               if "Ugin, Eye of the Storms" in profiles else "")
             + ". ")
+
+
+def no_credit_exception_text(deck_data: dict) -> str:
+    """The method text's sentence on Overlord of the Balemurk in a deck that
+    tags it recursion_mode 'none' (owner decision 2026-12-23), against the
+    rule stated just before it; "" in any other deck."""
+    if not any(entry["name"] == "Overlord of the Balemurk" and entry.get("recursion_mode") == "none"
+               for entry in deck_data["decklist"]):
+        return ""
+    return ("One exception in this deck, by the owner's decision of 2026-12-23: Overlord of the Balemurk, whose "
+            "return cannot take an Avatar card, is a no-credit card. Credited, it would be held in the hand here "
+            "(Entomb and Buried Alive give it a route to the lines' creature pieces), while in play the deck casts "
+            "it early for its mill; the goldfish casts it at its full cost and performs neither the mill nor the "
+            "return (reads low). ")
 
 
 def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dict,
@@ -11965,7 +11980,9 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "chain-ignition's Underworld Breach is one, except for its own line's pieces, above). Other "
             "restrictions the tags cannot state are credited, the gap a known limit: a condition not "
             "tested (Unfinished Business, Gamble, Underworld Breach as a recursion card), several cards counted "
-            "as one (Agadeem's Awakening, Victimize). Not counted: life paid, cards a recursion "
+            "as one (Agadeem's Awakening, Victimize). "
+            + no_credit_exception_text(deck_data)
+            + "Not counted: life paid, cards a recursion "
             "card exiles from the graveyard (the three other cards of a line's own Underworld Breach are "
             "checked, above), a random discard, "
             "equip (but a combo line's listed haste Equipment, winConditions[].readyHaste, pays its "

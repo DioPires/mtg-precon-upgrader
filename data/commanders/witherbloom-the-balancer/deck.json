@@ -78,6 +78,11 @@
       "type": "other",
       "name": "User tag approval, combo-check step 1, 2026-11-24",
       "detail": "Tutor and recursion tags from the step-1 tag checklist of the combo-check fix (plan \"combo checks, step 1\"; this deck is rows 104-106 of the checklist's 113), accepted by the owner on 2026-11-24. No card entered or left the list and no role changed, so this is not a swap round. The combo checks now read what each tutor or recursion card may find or return and where it puts it (data/bracket-philosophy.md, comboLethal proxy schema). Tags: Fauna Shaman: tutor_cost {G} (new), tutor_timing later (new). Unchanged: 2 of the 3 checklist rows. Measured after the change (simulation re-exported with the same seed, 10,000 goldfish games; metrics recomputed): best assembly at turn 8 26.6% -> 26.2%; best-of (comboLethal, lethalProxy) at turn 8 27.1% -> 27.2%; win turn best/typical/contested 8/9/9 unchanged; B2/B3 table row unchanged; simulation health score 69.5 B unchanged; metrics global_health 94 unchanged. The graveyard is still assumed, not tracked (step 3): not measured."
+    },
+    {
+      "type": "other",
+      "name": "Role retag round, approved 2026-12-23",
+      "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Infestation Sage, engine/utility -> utility: it leaves one Insect when it dies, once. Murderous Rider // Swift End, removal-spot/threat -> removal-spot: a 2/3 on a removal spell (ruling: the threat role comes off a small creature whose text is something else). Bloodghast, recursion/threat -> recursion/engine: a 2/1 that cannot block (ruling: the threat role comes off a small creature whose text is something else); the Yawgmoth, Thran Physician synergy runs on its return, which is the engine role. Viscera Seer, utility/card-draw -> utility: scry 1 adds no card. The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
     }
   ],
   "guideContent": {
@@ -926,8 +931,7 @@
     {
       "name": "Viscera Seer",
       "type": "Creature — Vampire Wizard",
-      "primary_role": "utility",
-      "secondary_role": "card-draw"
+      "primary_role": "utility"
     },
     {
       "name": "Carrion Feeder",
@@ -1049,8 +1053,7 @@
     {
       "name": "Murderous Rider // Swift End",
       "type": "Creature — Zombie Knight // Instant",
-      "primary_role": "removal-spot",
-      "secondary_role": "threat"
+      "primary_role": "removal-spot"
     },
     {
       "name": "Cryptolith Rite",
@@ -1068,13 +1071,12 @@
       "name": "Bloodghast",
       "type": "Creature — Vampire Spirit",
       "primary_role": "recursion",
-      "secondary_role": "threat"
+      "secondary_role": "engine"
     },
     {
       "name": "Infestation Sage",
       "type": "Creature — Elf Warlock",
-      "primary_role": "engine",
-      "secondary_role": "utility"
+      "primary_role": "utility"
     },
     {
       "name": "Sol Ring",

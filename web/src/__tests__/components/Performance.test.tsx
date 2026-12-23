@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { Performance } from '../../components/organisms/Performance';
 import type { DeckCurveEntry, DeckSourceRow, RawAssessment } from '../../data/types';
 
-// titan-convergence's eight chart columns.
+// Eight chart columns with made-up counts: two pairs share a count.
 const CURVE: DeckCurveEntry[] = [
   { cmc: 'Lands', n: 38, peak: true },
   { cmc: 'Ramp', n: 20, peak: false },

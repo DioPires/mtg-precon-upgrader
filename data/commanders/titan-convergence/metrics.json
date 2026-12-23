@@ -6,8 +6,8 @@
   "bracket": "4",
   "bracket_effective": 4,
   "color_identity": [],
-  "generated_at": "2026-12-16T20:49:44+00:00",
-  "scryfall_mirror_updated_at": "2026-12-15T10:01:59.565+00:00",
+  "generated_at": "2026-12-23T15:12:34+00:00",
+  "scryfall_mirror_updated_at": "2026-12-23T10:02:10.537+00:00",
   "weight_option": "A",
   "weights": {
     "manabase": 0.25,
@@ -37,19 +37,19 @@
       }
     },
     "role_coverage_health": {
-      "score": 81,
+      "score": 90,
       "by_role": {
         "ramp": 120,
         "card-draw": 20,
-        "removal-spot": 50,
-        "removal-board": 67,
+        "removal-spot": 75,
+        "removal-board": 120,
         "protection": 100,
-        "tutor": 88,
+        "tutor": 75,
         "wincon": 120
       },
       "details": {
         "ramp": {
-          "actual": 20.5,
+          "actual": 20.0,
           "target": 10,
           "score": 120
         },
@@ -59,14 +59,14 @@
           "score": 20
         },
         "removal-spot": {
-          "actual": 4.0,
+          "actual": 6.0,
           "target": 8,
-          "score": 50
+          "score": 75
         },
         "removal-board": {
-          "actual": 2.0,
+          "actual": 4.0,
           "target": 3,
-          "score": 67
+          "score": 120
         },
         "protection": {
           "actual": 4.0,
@@ -74,12 +74,12 @@
           "score": 100
         },
         "tutor": {
-          "actual": 3.5,
+          "actual": 3.0,
           "target": 4,
-          "score": 88
+          "score": 75
         },
         "wincon": {
-          "actual": 10.0,
+          "actual": 11.0,
           "target": 2,
           "score": 120
         }
@@ -107,12 +107,12 @@
       }
     },
     "interaction_density": {
-      "score": 96,
-      "weighted": 13.5,
+      "score": 120,
+      "weighted": 19.5,
       "target": 14,
       "components": {
-        "removal_spot": 4.0,
-        "removal_board": 2.0,
+        "removal_spot": 6.0,
+        "removal_board": 4.0,
         "counterspell": 1.0,
         "protection": 4.0,
         "commander_bonus": 0.0
@@ -121,17 +121,19 @@
     "gameplan_cohesion": {
       "score": 40,
       "in_set_pct": 0.4,
-      "archetype_extensions": [],
-      "combo_wincons": 0,
+      "archetype_extensions": [
+        "tutor"
+      ],
+      "combo_wincons": 1,
       "has_wincon": true,
-      "tutor_count": 2.0
+      "tutor_count": 1.0
     },
     "resilience_health": {
-      "score": 90,
+      "score": 80,
       "components": {
         "recursion": {
-          "score": 20.0,
-          "actual": 2.0,
+          "score": 10.0,
+          "actual": 1.0,
           "target": 3,
           "max": 30
         },
@@ -150,7 +152,7 @@
         },
         "gy_second_hand": {
           "score": 20.0,
-          "actual": 17.0,
+          "actual": 14.0,
           "target": 6,
           "max": 20
         }
@@ -161,17 +163,17 @@
       }
     }
   },
-  "global_health": 65,
-  "global_health_normalized": 73,
+  "global_health": 70,
+  "global_health_normalized": 74,
   "normalized": {
     "reference_bracket": 3,
     "components": {
       "manabase": 69,
-      "role": 96,
+      "role": 104,
       "curve": 0,
       "interaction": 120,
       "cohesion": 40,
-      "resilience": 100
+      "resilience": 85
     }
   },
   "confidence_margin": 5,
@@ -184,20 +186,20 @@
       "archetypes_unset": false,
       "simulation_missing": false,
       "candidates_missing": false,
-      "candidates_age_days": 0.4,
+      "candidates_age_days": 0.0,
       "candidates_stale": false,
       "resilience_signal_components": 4,
       "resilience_signal_low": false,
       "total": 0
     },
     "bonus_floor_eligible": false,
-    "role_coverage_score": 81
+    "role_coverage_score": 90
   },
   "win_turn": {
     "best": 8,
     "typical": 9,
     "contested": 10,
-    "source": "lethalProxy",
+    "source": "max",
     "bracket_drag": 1,
     "thresholds": {
       "best": 15.0,
@@ -213,22 +215,10 @@
       "score": 20
     },
     {
-      "role": "removal-spot",
-      "actual": 4.0,
-      "target": 8,
-      "score": 50
-    },
-    {
-      "role": "removal-board",
-      "actual": 2.0,
-      "target": 3,
-      "score": 67
-    },
-    {
       "resilience_component": "recursion",
-      "score_pct": 67,
+      "score_pct": 33,
       "max": 30,
-      "actual": 2.0,
+      "actual": 1.0,
       "target": 3,
       "wincon_style": "discrete-threats"
     }

@@ -16,13 +16,20 @@ The 15 roles are deliberately coarse. They power deterministic deck metrics (man
 | `removal-spot` | Targeted answer to one permanent. A spell that can target only a land is not `removal-spot`. | Swords to Plowshares, Beast Within, Pongify |
 | `removal-board` | Affects multiple permanents (sweeper / mass bounce). | Wrath of God, Cyclonic Rift, Toxic Deluge |
 | `counterspell` | Counters a spell. Only counted toward role coverage when blue ∈ color identity. | Counterspell, Force of Will, Mana Drain |
-| `protection` | Protects own permanents (hexproof, indestructible grants, regeneration, save effects). | Heroic Intervention, Teferi's Protection, Lightning Greaves |
+| `protection` | Protects own permanents or yourself (hexproof, indestructible grants, regeneration, save effects). | Heroic Intervention, Teferi's Protection, Lightning Greaves |
 | `recursion` | Returns cards from graveyard to hand/battlefield/library. | Eternal Witness, Reanimate, Sun Titan |
 | `payoff` | Rewards executing the deck's archetype but isn't itself the win. Often the engine's "fuel-burner." | Tendrils of Corruption (in mono-B drain), Coat of Arms (in tribal) |
 | `wincon` | Closes the game. See `wincon_style` for category. | Craterhoof Behemoth, Thassa's Oracle, Triumph of the Hordes |
-| `engine` | Repeatable value or resource generator. The deck's heart. | Meren of Clan Nel Toth, Esika's Chariot, Smothering Tithe |
+| `engine` | Repeatable value or resource generator. The deck's heart. | Meren of Clan Nel Toth, Esika's Chariot, Bitterblossom |
 | `threat` | Standalone pressure piece — must be answered, but not specifically a wincon or engine. | Questing Beast, Inferno Titan |
 | `utility` | Tools that don't fit above (graveyard hate, tax effects, anthems, sac outlets, etc.). | Carrion Feeder, Grafdigger's Cage, Anointed Procession |
+
+Rulings on these definitions (owner-approved 2026-12-23):
+
+- A card whose only repeatable output is mana, Treasures included, is `ramp` and not also `engine`, unless that mana is the deck's own fuel: the deck's text (win conditions, synergies, strategy or category text) names the card's mana, or the resource it makes, as what a line, a loop or the deck's plan runs on. Being listed among the deck's ramp is not enough. A two-faced card is judged by the face the deck plays it as.
+- A small creature run for other text (mana, a discount, a return, removal, protection, or a bonus for the team, itself included) takes the role of that text and not also `threat`. It keeps `threat` when its own text makes its body the pressure: evasion, growth, extra attackers, infect or toxic. Large creatures and other card types follow the definition in the table above.
+- `protection` covers protecting your permanents or yourself (protection from everything, fog effects).
+- A card that protects only itself is not `protection`; stopping opponents from casting spells during your turn is.
 
 ## Two roles per card
 

@@ -74,6 +74,11 @@
       "type": "other",
       "name": "Owner land-denial rulings, 2026-12-16",
       "detail": "Land-denial ruling for the official Commander brackets of 2026-12-14 (Wizards of the Coast, \"Commander Brackets Beta Update, December 14, 2026\"), made by the owner on 2026-12-16 and stored in landDenialRulings. The definition read is the one of \"Introducing Commander Brackets Beta\" (2025-02-11): cards that regularly destroy, exile and bounce other lands, keep lands tapped, or change what mana is produced by four or more lands per player without replacing them. The annihilator cards (Artisan of Kozilek, annihilator 2; Kozilek, Butcher of Truth, annihilator 4; Ulamog, the Defiler, annihilator X): none, the deck's \"Annihilator Lockout\" win condition included. The defending player chooses the permanents to sacrifice, and the definition's examples are land-specific. Strip Mine: none. The deck has a single Strip Mine and no way to play it again from the graveyard."
+    },
+    {
+      "type": "other",
+      "name": "Role retag round, approved 2026-12-23",
+      "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Kozilek, the Broken Reality, card-draw -> card-draw/threat: a 9/9 that gives your other colorless creatures +3/+2 is a threat beside its draw. Kozilek, the Great Distortion, counterspell -> threat/counterspell: a 12/12 with menace is a threat first; countering costs a discard and is second. Ugin, the Ineffable, ramp -> ramp/removal-spot: his -3 destroys a permanent that is one or more colors. Ugin, the Spirit Dragon, removal-board -> removal-board/threat: 3 damage to any target every turn is pressure beside the sweep. Ugin, Eye of the Storms, engine/tutor -> engine/removal-spot: he exiles up to one colored permanent when you cast him and whenever you cast a colorless spell; the search is only his -11, so the tutor role and its fields tutor_targets, tutor_colors and tutor_timing (approved 2026-11-24) are removed. Desecrate Reality, recursion -> removal-board/recursion: it exiles up to one permanent with an even mana value of each opponent; the adamant return is second (recursion fields unchanged). Portal to Phyrexia, recursion -> removal-board/recursion: on entry each opponent sacrifices three creatures; the return waits for your upkeep (recursion fields unchanged). Warping Wail, engine -> removal-spot/counterspell: a one-shot spell is not an engine: it exiles a small creature, counters a sorcery or makes one Scion. Glaring Fleshraker, ramp -> wincon/ramp: two of the deck's combo lines kill with its damage; wincon_style combo added. Liberator, Urza's Battlethopter, engine -> utility/threat: casting colorless and artifact spells at instant speed is a permission, not a resource; a flyer that grows keeps the threat role. Vedalken Orrery, engine -> utility: casting spells at instant speed is a permission, not a resource. After the change the simulation was re-exported with the same seed and the metrics recomputed."
     }
   ],
   "guideContent": {
@@ -1602,7 +1607,8 @@
     {
       "name": "Kozilek, the Great Distortion",
       "type": "Creature",
-      "primary_role": "counterspell"
+      "primary_role": "threat",
+      "secondary_role": "counterspell"
     },
     {
       "name": "Artisan of Kozilek",
@@ -1639,7 +1645,8 @@
     {
       "name": "Ugin, the Ineffable",
       "type": "Planeswalker",
-      "primary_role": "ramp"
+      "primary_role": "ramp",
+      "secondary_role": "removal-spot"
     },
     {
       "name": "All Is Dust",
@@ -1649,7 +1656,8 @@
     {
       "name": "Desecrate Reality",
       "type": "Instant",
-      "primary_role": "recursion",
+      "primary_role": "removal-board",
+      "secondary_role": "recursion",
       "recursion_targets": [
         "artifact",
         "battle",
@@ -1680,7 +1688,8 @@
     {
       "name": "Warping Wail",
       "type": "Instant",
-      "primary_role": "engine"
+      "primary_role": "removal-spot",
+      "secondary_role": "counterspell"
     },
     {
       "name": "Darksteel Monolith",
@@ -1846,7 +1855,8 @@
     {
       "name": "Kozilek, the Broken Reality",
       "type": "Creature",
-      "primary_role": "card-draw"
+      "primary_role": "card-draw",
+      "secondary_role": "threat"
     },
     {
       "name": "Mind's Eye",
@@ -1886,35 +1896,24 @@
       "name": "Ugin, Eye of the Storms",
       "type": "Planeswalker",
       "primary_role": "engine",
-      "secondary_role": "tutor",
-      "tutor_targets": [
-        "artifact",
-        "battle",
-        "creature",
-        "enchantment",
-        "instant",
-        "planeswalker",
-        "sorcery"
-      ],
-      "tutor_colors": [
-        "C"
-      ],
-      "tutor_timing": "later"
+      "secondary_role": "removal-spot"
     },
     {
       "name": "Ugin, the Spirit Dragon",
       "type": "Planeswalker",
-      "primary_role": "removal-board"
+      "primary_role": "removal-board",
+      "secondary_role": "threat"
     },
     {
       "name": "Liberator, Urza's Battlethopter",
       "type": "Creature",
-      "primary_role": "engine"
+      "primary_role": "utility",
+      "secondary_role": "threat"
     },
     {
       "name": "Vedalken Orrery",
       "type": "Artifact",
-      "primary_role": "engine"
+      "primary_role": "utility"
     },
     {
       "name": "Emergence Zone",
@@ -1964,7 +1963,9 @@
     {
       "name": "Glaring Fleshraker",
       "type": "Creature",
-      "primary_role": "ramp"
+      "primary_role": "wincon",
+      "secondary_role": "ramp",
+      "wincon_style": "combo"
     },
     {
       "name": "It That Heralds the End",
@@ -2068,7 +2069,8 @@
     {
       "name": "Portal to Phyrexia",
       "type": "Artifact",
-      "primary_role": "recursion",
+      "primary_role": "removal-board",
+      "secondary_role": "recursion",
       "recursion_targets": [
         "creature"
       ],

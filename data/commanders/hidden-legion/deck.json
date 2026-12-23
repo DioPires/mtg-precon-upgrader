@@ -53,6 +53,11 @@
       "type": "other",
       "name": "User tag-audit approval, 2026-11-21",
       "detail": "Tag and role correction from the 2026-11-21 tutor and recursion tag audit, approved by the owner on 2026-11-21. No card entered or left the list, so this is not a swap round. This deck has no combo gate (no winConditions combo line and no KEY_COMBOS line), so the tutor fields move no simulation number; they are recorded so that a future combo line starts right. Worldly Tutor and Eladamri's Call: tutor_targets creature (\"a creature card\"). Sliver Overlord: role tutor primary, threat secondary -> engine primary, tutor secondary (\"{3}: Search your library for a Sliver card\", repeatable; the class docs/role-taxonomy.md names for repeatable engine tutors); its threat secondary role goes (no role-coverage row counts threat). Its targets are unchanged: a creature tag would lose the deck's changelings Nameless Inversion and Firdoch Core (held for a subtype field). Measured after the change (simulation re-exported with the same seed, 10,000 goldfish games; metrics recomputed): no simulation number moves; metrics global_health 93 unchanged."
+    },
+    {
+      "type": "other",
+      "name": "Role retag round, approved 2026-12-23",
+      "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Priest of Titania, ramp/threat -> ramp: a 1/1 that taps for mana (ruling: the threat role comes off a small creature whose text is something else). Dragonlord's Servant, ramp/threat -> ramp: a 1/3 that makes Dragon spells cost {1} less (ruling: the threat role comes off a small creature whose text is something else). Manaweft Sliver, mana-fixing/threat -> ramp/mana-fixing: a 1/1 that gives your Slivers a mana ability (ruling: the threat role comes off a small creature whose text is something else); fixing is second when a card both fixes and ramps. Mutable Explorer, threat/ramp -> ramp: a 1/1 whose entry makes a Mutavault token (ruling: the threat role comes off a small creature whose text is something else). Graveshifter, recursion/threat -> recursion: a 2/2 whose text is the return (ruling: the threat role comes off a small creature whose text is something else). Chomping Changeling, removal-spot/threat -> removal-spot: a 1/2 whose text destroys an artifact or enchantment (ruling: the threat role comes off a small creature whose text is something else). Wirewood Channeler, mana-fixing/ramp -> ramp/mana-fixing: one mana per Elf both fixes and ramps, so fixing is second. Bloom Tender, mana-fixing/ramp -> ramp/mana-fixing: one mana of each color among your permanents both fixes and ramps, so fixing is second. Firdoch Core, mana-fixing/ramp -> ramp/mana-fixing: a mana rock of any color both fixes and ramps, so fixing is second. Smothering Tithe, ramp/card-draw -> ramp: it makes Treasures and draws nothing. The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
     }
   ],
   "guideContent": {
@@ -820,8 +825,7 @@
     {
       "name": "Priest of Titania",
       "type": "Creature — Elf Druid",
-      "primary_role": "ramp",
-      "secondary_role": "threat"
+      "primary_role": "ramp"
     },
     {
       "name": "Elvish Archdruid",
@@ -832,14 +836,14 @@
     {
       "name": "Wirewood Channeler",
       "type": "Creature — Elf Druid",
-      "primary_role": "mana-fixing",
-      "secondary_role": "ramp"
+      "primary_role": "ramp",
+      "secondary_role": "mana-fixing"
     },
     {
       "name": "Bloom Tender",
       "type": "Creature — Elf Druid",
-      "primary_role": "mana-fixing",
-      "secondary_role": "ramp"
+      "primary_role": "ramp",
+      "secondary_role": "mana-fixing"
     },
     {
       "name": "Worldly Tutor",
@@ -924,8 +928,7 @@
     {
       "name": "Smothering Tithe",
       "type": "Enchantment",
-      "primary_role": "ramp",
-      "secondary_role": "card-draw"
+      "primary_role": "ramp"
     },
     {
       "name": "Phyrexian Arena",
@@ -963,8 +966,8 @@
     {
       "name": "Manaweft Sliver",
       "type": "Creature — Sliver",
-      "primary_role": "mana-fixing",
-      "secondary_role": "threat"
+      "primary_role": "ramp",
+      "secondary_role": "mana-fixing"
     },
     {
       "name": "Cloudshredder Sliver",
@@ -1000,8 +1003,7 @@
     {
       "name": "Dragonlord's Servant",
       "type": "Creature — Goblin Shaman",
-      "primary_role": "ramp",
-      "secondary_role": "threat"
+      "primary_role": "ramp"
     },
     {
       "name": "Dragon Tempest",
@@ -1091,8 +1093,7 @@
     {
       "name": "Mutable Explorer",
       "type": "Creature — Shapeshifter",
-      "primary_role": "threat",
-      "secondary_role": "ramp"
+      "primary_role": "ramp"
     },
     {
       "name": "Realmwalker",
@@ -1108,20 +1109,18 @@
     {
       "name": "Chomping Changeling",
       "type": "Creature — Shapeshifter",
-      "primary_role": "removal-spot",
-      "secondary_role": "threat"
+      "primary_role": "removal-spot"
     },
     {
       "name": "Firdoch Core",
       "type": "Kindred Artifact — Shapeshifter",
-      "primary_role": "mana-fixing",
-      "secondary_role": "ramp"
+      "primary_role": "ramp",
+      "secondary_role": "mana-fixing"
     },
     {
       "name": "Graveshifter",
       "type": "Creature — Shapeshifter",
-      "primary_role": "recursion",
-      "secondary_role": "threat"
+      "primary_role": "recursion"
     },
     {
       "name": "Maskwood Nexus",

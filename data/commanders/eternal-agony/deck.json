@@ -70,6 +70,11 @@
       "type": "other",
       "name": "User tag approval, combo-check step 1, 2026-11-24",
       "detail": "Tutor and recursion tags from the step-1 tag checklist of the combo-check fix (plan \"combo checks, step 1\"; this deck is rows 14-21 of the checklist's 113), accepted by the owner on 2026-11-24. No card entered or left the list and no role changed, so this is not a swap round. The combo checks now read what each tutor or recursion card may find or return and where it puts it (data/bracket-philosophy.md, comboLethal proxy schema). Tags: Resurrection Orb: recursion_mode on_death (new); Beseech the Mirror: tutor_free_cast_via_bargain true (new); Reanimate: recursion_targets [creature] (new), recursion_mode to_battlefield (new); Vampiric Tutor: tutor_mode to_top (new); Animate Dead: recursion_targets [creature] (new), recursion_mode to_battlefield (new). Unchanged: 3 of the 8 checklist rows. Mogis, God of Slaughter pays Diabolic Intent's sacrifice only once the devotion to black and red of the permanents on the battlefield reaches seven (below it, it is not a creature); at any devotion it can be Beseech the Mirror's bargain object (an enchantment). Measured after the change (simulation re-exported with the same seed, 10,000 goldfish games; metrics recomputed): comboLethal at turn 8 18.5% -> 16.9%; best assembly at turn 8 39.3% -> 29.7%; best-of (comboLethal, lethalProxy) at turn 8 38.2% -> 38.6%; win turn best/typical/contested 8/9/10 unchanged; B2/B3 table row unchanged; simulation health score 70.5 B -> 70.1 B; metrics global_health 88 unchanged. The graveyard is still assumed, not tracked (step 3): not measured."
+    },
+    {
+      "type": "other",
+      "name": "Role retag round, approved 2026-12-23",
+      "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Rakdos Charm, engine -> removal-spot/utility: a one-shot spell is not an engine: it destroys an artifact, exiles a graveyard or makes each creature deal 1 damage to its controller. Bolt Bend, counterspell -> protection: it changes a target and counters nothing. Imp's Mischief, counterspell -> protection: it changes the target of a spell and counters nothing. After the change the simulation was re-exported with the same seed and the metrics recomputed."
     }
   ],
   "guideContent": {
@@ -1775,7 +1780,8 @@
     {
       "name": "Rakdos Charm",
       "type": "Instant",
-      "primary_role": "engine"
+      "primary_role": "removal-spot",
+      "secondary_role": "utility"
     },
     {
       "name": "Ash Barrens",
@@ -1912,7 +1918,7 @@
     {
       "name": "Bolt Bend",
       "type": "Instant",
-      "primary_role": "counterspell"
+      "primary_role": "protection"
     },
     {
       "name": "Sheoldred, the Apocalypse",
@@ -1973,7 +1979,7 @@
     {
       "name": "Imp's Mischief",
       "type": "Instant",
-      "primary_role": "counterspell"
+      "primary_role": "protection"
     },
     {
       "name": "The Rollercrusher Ride",
