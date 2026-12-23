@@ -1645,8 +1645,9 @@ COMBAT_MODIFIERS = {
 # (2026-11-30). The tests also carry a config inline (PING_ENGINE in
 # tests/test_export_simulation_results_helpers.py) for cards no live deck holds.
 COMMANDER_PING_ENGINE: dict[str, dict] = {
-    # chain-ignition, the list as of swap round 2 (2026-12-01). Oracle text
-    # from data/card-metadata.json (Scryfall, 2026-12-01).
+    # chain-ignition, the list as of swap round 5 (2026-12-23). Oracle text
+    # from data/card-metadata.json (Scryfall, 2026-12-01; Anthropological
+    # Mission's and Samut, Tyrant of Naktamun's, 2026-12-23).
     "chain-ignition": {
         # "Whenever you cast a noncreature spell, put a +1/+1 counter on Vivi
         # Ornitier and it deals 1 damage to each opponent."
@@ -1696,11 +1697,13 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
         "pairedDrawNames": {"Tandem Lookout"},
         "drawsPerTrigger": 3,
         "drawStopLibrary": 10,
-        # Archmage Emeritus: "Magecraft — Whenever you cast or copy an instant
-        # or sorcery spell, draw a card." Niv-Mizzet, Parun: "Whenever a player
-        # casts an instant or sorcery spell, you draw a card."
+        # Anthropological Mission: "Whenever you cast a noncreature spell, put a
+        # quest counter on this enchantment. Draw a card. Then discard a card
+        # unless this enchantment has three or more quest counters on it." (an
+        # enchantment: no type a doubler names). Niv-Mizzet, Parun: "Whenever a
+        # player casts an instant or sorcery spell, you draw a card."
         "spellDrawers": {
-            "Archmage Emeritus": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
+            "Anthropological Mission": {"types": frozenset(), "spells": "noncreature", "noCardTriggers": 2},
             "Niv-Mizzet, Parun": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
         },
         # "Whenever you draw a card, Niv-Mizzet deals 1 damage to any target."
@@ -1731,7 +1734,17 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
             "undoubled, and stops at the library floor)",
             "spells cast from exile, the graveyard or a copy (Underworld Breach, Isochron Scepter, Brain "
             "Freeze's storm copies): only the cast loop's casts from the hand trigger",
+            "the deck's own noncreature spells cast on an opponent's turn (the goldfish casts none), which would "
+            "trigger Vivi Ornitier and Anthropological Mission, and the deck's other cast triggers each by its own "
+            "text",
+            "a draw from an empty library, which would lose the game: a trigger that finds no card draws none "
+            "(Anthropological Mission's and Niv-Mizzet, Parun's draws are not optional)",
+            "the order of one cast's draws: the cards it keeps are taken from the top of the library before the "
+            "cards a draw-and-discard trigger discards",
             "Storm-Kiln Artist's Treasure and Birgi's boast",
+            # "Instant and sorcery spells you control have split second."
+            "the split second Samut, Tyrant of Naktamun gives the deck's instants and sorceries (the goldfish has "
+            "no opponents): she is cast as a creature and attacks for 2",
         ),
     },
 }
@@ -5971,9 +5984,9 @@ def card_zone(name: str, library: list[str], hand: list[str], permanents: list[d
     that exiles itself as it resolves (such as Spirit Water Revival), and a
     warp card of scorched-orbit's, exiled at the end step (land_engine_leave,
     which does not add it to ``exiled``). A ping engine's draw-and-discard
-    trigger (noCardTriggers; no deck has one above 0 today) leaves there the
-    card drawn, not the one a pilot would discard, which can read either
-    way. compute_goldfish_section's method text states the same."""
+    trigger (noCardTriggers; chain-ignition's Anthropological Mission) leaves
+    there the card drawn, not the one a pilot would discard, which can read
+    either way. compute_goldfish_section's method text states the same."""
     if name in library:
         return Zone.LIBRARY
     if name in hand:
@@ -11936,7 +11949,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "is read as in the graveyard: a spell that exiles itself as it resolves (such as Spirit "
             "Water Revival), and scorched-orbit's warp cards at the end step (no combo line names one "
             "today). Reads either way: a ping engine's draw-and-discard trigger, which puts the card it "
-            "drew into the graveyard, not the one a pilot would discard (no deck credits one today). "
+            "drew into the graveyard, not the one a pilot would discard (chain-ignition's Anthropological "
+            "Mission, the only one today). "
             "Not modelled as supplies, by the owner's decision of 2026-12-22: tutor and recursion "
             "abilities of permanents on the battlefield and of lands, equip costs other than a line's "
             "listed haste Equipment, and discard, mill and death, beyond what the goldfish itself does, "

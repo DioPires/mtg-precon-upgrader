@@ -16240,14 +16240,19 @@ class PieceZoneTests(unittest.TestCase):
         (an instant or sorcery card goes to the graveyard, any other onto the
         battlefield: its printed front face), a land put onto the battlefield,
         a permanent that leaves (sacrificed, or returned to the hand), an
-        imprint (exile). A card no event moved is in the library or the hand
+        imprint (exile), a card one of Anthropological Mission's first two
+        triggers in a game draws and discards ("Draw a card. Then discard a
+        card unless this enchantment has three or more quest counters on
+        it.": the goldfish discards the card drawn, so it goes from the
+        library to the graveyard; as many cards leave that way as quest
+        counters 1 and 2 were put, or the audit fails). A card no event moved is in the library or the hand
         (the commander: the command zone), so one lost without an event fails.
         Yields the zones seen and the events, as (card, zone). Read at the
         calls: the export does not publish where a card is."""
         zone, moved, seen, events = exporter.Zone, {}, set(), []
         real = {name: getattr(exporter, name) for name in (
             "combo_ready_this_turn", "commander_mulligan_goldfish", "resolve_cast_effects",
-            "put_land_onto_battlefield", "leave_battlefield", "imprint_from_hand")}
+            "put_land_onto_battlefield", "leave_battlefield", "imprint_from_hand", "ping_on_cast")}
 
         def move(name, place):
             moved[name] = place
@@ -16277,6 +16282,18 @@ class PieceZoneTests(unittest.TestCase):
                 move(card, zone.EXILE)
             return card
 
+        def ping(config, state, spell_profile, permanents, profiles, commander_name, commander_in_play, hand, library):
+            def discards():  # the Mission's triggers so far that kept no card
+                return min(state["questCounters"].get("Anthropological Mission", 0), 2)
+            before, held, triggers = Counter(library), Counter(hand), discards()
+            event = real["ping_on_cast"](config, state, spell_profile, permanents, profiles, commander_name,
+                                         commander_in_play, hand, library)
+            discarded = list((before - Counter(library) - (Counter(hand) - held)).elements())
+            self.assertEqual(len(discarded), discards() - triggers, "cards drawn and discarded")
+            for name in discarded:
+                move(name, zone.GRAVEYARD)
+            return event
+
         def check(**state):
             places = {zone.LIBRARY: Counter(state["library"]), zone.HAND: Counter(state["hand"]),
                       zone.BATTLEFIELD: Counter(record["name"] for record in state["permanents"]),
@@ -16296,7 +16313,7 @@ class PieceZoneTests(unittest.TestCase):
 
         with patch.multiple(exporter, combo_ready_this_turn=check, commander_mulligan_goldfish=new_game,
                             resolve_cast_effects=resolve, put_land_onto_battlefield=put_land, leave_battlefield=leave,
-                            imprint_from_hand=imprint):
+                            imprint_from_hand=imprint, ping_on_cast=ping):
             yield seen, events
 
     def test_every_card_of_a_played_game_is_where_its_last_move_put_it(self):
@@ -17613,7 +17630,8 @@ class HeldForComboTests(unittest.TestCase):
                   "that goes to exile and is read as in the graveyard: a spell that exiles itself as it resolves (such "
                   "as Spirit Water Revival), and scorched-orbit's warp cards at the end step (no combo line names one "
                   "today). Reads either way: a ping engine's draw-and-discard trigger, which puts the card it drew "
-                  "into the graveyard, not the one a pilot would discard (no deck credits one today). ")
+                  "into the graveyard, not the one a pilot would discard (chain-ignition's Anthropological Mission, the "
+                  "only one today). ")
         bottomed = ("A reserved tutor or recursion card with no reachable route to a piece (below: Reanimate where "
                     "nothing puts a piece into the graveyard, a tutor to the top of the library) and whose place in "
                     "that order no other rule sets (a piece of a line, such as Goblin Recruiter in "
@@ -19102,9 +19120,9 @@ PING_CARDS = {
 }
 # A fixture config in COMMANDER_PING_ENGINE's shape (decisions A-J of
 # 2026-11-27), patched in under a synthetic deck id. It also lists cards the
-# live chain-ignition deck does not hold (Lindblum's exclusion), so the rules
-# are tested on boards the live deck cannot build; PingEngineLiveConfigTests
-# checks the live config's values.
+# live chain-ignition deck does not hold (Lindblum's exclusion, Archmage
+# Emeritus's draws), so the rules are tested on boards the live deck cannot
+# build; PingEngineLiveConfigTests checks the live config's values.
 PING_ENGINE = {
     "commanderPing": 1,
     "manaColours": "UR",
@@ -19739,7 +19757,13 @@ class PingEngineMethodologyTests(unittest.TestCase):
         # noncreature cards only (Spellseeker and Trinket Mage, creature
         # tutors the combo check reserves, trigger nothing anyway), and
         # Crackle with Power, a piece of the Quicksilver Elemental line, is
-        # named as a finisher, not as a card never cast.
+        # named as a finisher, not as a card never cast. Of the spell
+        # drawers, Niv-Mizzet's sentence names it alone, and Anthropological
+        # Mission's says what its text does: a card on each noncreature spell,
+        # none kept from the first two triggers ("Then discard a card unless
+        # this enchantment has three or more quest counters on it."). Not
+        # modeled, by name: triggers on an opponent's turn and the split second
+        # of Samut, Tyrant of Naktamun, a 2/1 for {1}{U}.
         root = Path(__file__).resolve().parent.parent
         deck = json.loads((root / "data" / "commanders" / "chain-ignition" / "deck.json").read_text())
         decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
@@ -19754,6 +19778,22 @@ class PingEngineMethodologyTests(unittest.TestCase):
              "Crackle with Power" in floor, "Dramatic Reversal" in floor,
              " Crackle with Power, a combo-line piece kept in the hand, is cast only as a finisher." in text),
             (False, True, [], False, True, True))
+        not_modeled = text.split(" Not modeled: ")[1]
+        self.assertEqual(
+            [" Niv-Mizzet, Parun draws one card per instant or sorcery cast, with the doublers. Anthropological "
+             "Mission draws one card per noncreature spell cast, with the doublers; its first 2 triggers in a game "
+             "keep no card (the card drawn is counted as the one discarded; which card a pilot would discard is not "
+             "modeled), and Niv-Mizzet, Parun's damage still counts them." in text,
+             "the deck's own noncreature spells cast on an opponent's turn (the goldfish casts none), which would "
+             "trigger Vivi Ornitier and Anthropological Mission, and the deck's other cast triggers each by its own "
+             "text; a draw from an empty library, which would lose the game: a trigger that finds no card draws none "
+             "(Anthropological Mission's and Niv-Mizzet, Parun's draws are not optional); the order of one cast's "
+             "draws: the cards it keeps are taken from the top of the library before the cards a draw-and-discard "
+             "trigger discards;"
+             in not_modeled,
+             "the split second Samut, Tyrant of Naktamun gives the deck's instants and sorceries (the goldfish has no "
+             "opponents): she is cast as a creature and attacks for 2" in not_modeled],
+            [True, True, True])
 
 
 class PingEngineThirdsTests(unittest.TestCase):
@@ -19793,7 +19833,9 @@ class PingEngineLiveConfigTests(unittest.TestCase):
     Harmonic Prodigy does not double it); Fiery Inscription 2 on an instant
     or sorcery; Curiosity,
     Ophidian Eye and Tandem Lookout one card per opponent hit, 3 a trigger;
-    Ojer Axonil's floor its power, 4; Torbran plus 2; Harmonic Prodigy doubles
+    Anthropological Mission one card on a noncreature spell, kept from its
+    third trigger (an Enchantment: Harmonic Prodigy does not double it);
+    Niv-Mizzet, Parun one card on an instant or sorcery; Ojer Axonil's floor its power, 4; Torbran plus 2; Harmonic Prodigy doubles
     Shamans and other Wizards, Wizard's Staff the equipped creature, Veyran an
     instant's or sorcery's triggers; Chandra's Ignition the commander's power
     to each opponent, Crackle with Power 5X to each of up to X targets.
@@ -19831,7 +19873,7 @@ class PingEngineLiveConfigTests(unittest.TestCase):
              "attachedDrawNames": {"Curiosity", "Ophidian Eye"}, "pairedDrawNames": {"Tandem Lookout"},
              "drawsPerTrigger": 3,
              "spellDrawers": {
-                 "Archmage Emeritus": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0},
+                 "Anthropological Mission": {"types": frozenset(), "spells": "noncreature", "noCardTriggers": 2},
                  "Niv-Mizzet, Parun": {"types": frozenset({"Wizard"}), "spells": "instantSorcery", "noCardTriggers": 0}},
              "drawPingName": "Niv-Mizzet, Parun",
              "finishers": {"Chandra's Ignition": "commanderPower", "Crackle with Power": "fiveXUpToX"},
@@ -19872,13 +19914,41 @@ class PingEngineLiveConfigTests(unittest.TestCase):
             "Torbran": ("Brainstorm", pingers + ["Torbran, Thane of Red Fell"], (), (3 + 3 + 4 + 4, 0)),
             # The three draw cards on Vivi: 3 each per trigger.
             "draws": ("Sol Ring", ["Vivi Ornitier", "Curiosity", "Ophidian Eye", "Tandem Lookout"], (), (1, 9)),
-            # Niv-Mizzet and Archmage Emeritus: one each per instant (both Wizards).
-            "spell drawers": ("Brainstorm", ["Vivi Ornitier", "Niv-Mizzet, Parun", "Archmage Emeritus"], (),
-                              (1, 2)),
+            # Niv-Mizzet (a Wizard), one per instant, twice with Prodigy;
+            # none for an artifact.
+            "spell drawer": ("Brainstorm", ["Vivi Ornitier", "Niv-Mizzet, Parun"], (), (1, 1)),
+            "spell drawer, Prodigy": ("Brainstorm", ["Vivi Ornitier", "Niv-Mizzet, Parun", "Harmonic Prodigy"],
+                                      (), (2, 2)),
+            "spell drawer, artifact": ("Sol Ring", ["Vivi Ornitier", "Niv-Mizzet, Parun"], (), (1, 0)),
         }
         for label, (spell, board, equipped, expected) in cases.items():
             with self.subTest(label):
                 self.assertEqual(self.each_opponent(spell, board, equipped), expected)
+
+    def test_anthropological_mission_on_the_live_values(self):
+        # Per cast: cards kept, cards drawn and discarded, Niv-Mizzet's damage.
+        # "Whenever you cast a noncreature spell, put a quest counter on this
+        # enchantment. Draw a card. Then discard a card unless this enchantment
+        # has three or more quest counters on it."
+        # The case no export can reach: the export publishes no count of the
+        # cards a cast kept or discarded, so only a per-cast reading tells a
+        # Mission trigger Harmonic Prodigy doubled from one it did not. (The
+        # rule on the other boards is SpellDrawerScopeTests'.)
+        cases = {
+            # Sol Ring, four times: counters 1 to 4, a card kept from the third.
+            # An Enchantment, no Shaman or Wizard: Prodigy adds nothing.
+            "artifacts, Prodigy": ("Sol Ring", ["Harmonic Prodigy"], [(0, 1, 0), (0, 1, 0), (1, 0, 0), (1, 0, 0)]),
+        }
+        for label, (spell, board, expected) in cases.items():
+            with self.subTest(label):
+                state, rows = exporter.new_ping_state(), []
+                for _ in expected:
+                    effect = exporter.ping_cast_effect(
+                        self.CONFIG, state, self.profiles[spell], Counter(["Anthropological Mission", *board]),
+                        self.profiles, "Vivi Ornitier", False, 99)
+                    state["questCounters"] = effect["questCounters"]
+                    rows.append((effect["drawn"], effect["looted"], effect["singleTarget"]))
+                self.assertEqual(rows, expected)
 
     def test_the_finishers(self):
         # Chandra's Ignition with Vivi at 7 counters: 7 to each opponent (21
