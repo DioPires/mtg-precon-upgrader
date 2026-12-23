@@ -15066,9 +15066,6 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         "Reanimate": {"primary_role": "recursion", "recursion_targets": ["creature"],
                       "recursion_mode": "to_battlefield"},
         "Entomb": {"primary_role": "tutor", "tutor_targets": ["any"], "tutor_mode": "to_graveyard"},
-        "Buried Alive": {"primary_role": "tutor", "tutor_targets": ["creature"], "tutor_mode": "to_graveyard"},
-        "Victimize": {"primary_role": "recursion", "recursion_targets": ["creature"],
-                      "recursion_mode": "to_battlefield", "recursion_extra_cost": "sacrifice-creature"},
         # zada-hedron-grinder.
         "Underworld Breach": {
             "primary_role": "recursion", "recursion_mode": "cast_from_graveyard",
@@ -16113,9 +16110,14 @@ class PieceZoneTests(unittest.TestCase):
             (zone.HAND, "tutor"): supply.NO, (zone.HAND, "recursion"): supply.NO,
             (zone.BATTLEFIELD, "tutor"): supply.NO, (zone.BATTLEFIELD, "recursion"): supply.NO,
             (zone.COMMAND_ZONE, "tutor"): supply.NO, (zone.COMMAND_ZONE, "recursion"): supply.NO,
+            # Another piece of the line that lets cards be cast from the
+            # graveyard (owner-approved 2026-12-22): from there only, and only
+            # with the other cards its cost exiles.
+            **{(place, "permission"): supply.NO for place in zone},
+            (zone.GRAVEYARD, "permission"): supply.WITH_OTHER_CARDS,
         }
         self.assertEqual({(place, role): exporter.piece_supply(place, role)
-                          for place in zone for role in ("tutor", "recursion")}, expected)
+                          for place in zone for role in ("tutor", "recursion", "permission")}, expected)
         self.assertEqual(set(exporter.PIECE_SUPPLY), set(expected))
 
     def test_the_check_reads_every_cell_of_the_table(self):
@@ -16185,6 +16187,49 @@ class PieceZoneTests(unittest.TestCase):
                 cells += answers
             found[zone] = tuple(cells)
         self.assertEqual(found, self.TABLE)
+
+    def test_the_graveyard_is_the_decks_cards_in_no_other_zone(self):
+        # Ten cards and a commander: two in the library, one in the hand, two
+        # on the battlefield beside the commander and a Lotus token, one
+        # imprinted: four are left. Direct: no deck with Underworld Breach's
+        # line exiles a card by an imprint or makes a token the goldfish keeps
+        # as a permanent.
+        board = [{"name": name} for name in ("Mountain", "Sol Ring", "Vivi Ornitier", exporter.LOTUS_TOKEN)]
+        self.assertEqual(exporter.graveyard_size(10, ["Island", "Island"], ["Opt"], board, {"Ponder"},
+                                                 "Vivi Ornitier"), 4)
+
+    def test_the_lines_own_permission_reads_every_zone(self):
+        # The piece Probe Relic Three ({3}) in each zone, its line's other
+        # piece Underworld Breach ({1}{R}) in the hand and four other cards in
+        # the graveyard, one more than Breach exiles: cast from the graveyard
+        # for its own {3}, five mana in all (not four); from no other zone, at
+        # any mana. In the library or exile only the piece's zone refuses it;
+        # a piece that is the commander gets no such route at all
+        # (combo_deliveries), whatever its zone. The boundary: three others are enough, two are not. A direct call: no
+        # played game puts a piece a line names outside a list into exile (an
+        # imprint never takes one); GraveyardRecursionTests plays the others.
+        piece, breach = "Probe Relic Three", "Underworld Breach"
+        metadata = {**FLEET_METADATA, **HeldForComboTests.PROBES}
+
+        def ready(place, mana, count=4):
+            others = ["Probe Relic Zero", "Probe Relic One", "Probe Relic Four", "Probe Relic Nine"][:count]
+            deck = {"decklist": [dict({"name": breach}, **HeldForComboTests.TAGS[breach]),
+                                 *({"name": name, **FIXTURE_ROLE} for name in [piece, *others])],
+                    "winConditions": [ComboCheckSubstituteTests.line(piece, breach)]}
+            commander = piece if place == "command zone" else HeldForComboTests.COMMANDER
+            decklist = [entry["name"] for entry in deck["decklist"] if entry["name"] != commander]
+            context = exporter.build_goldfish_context(decklist, deck, metadata, commander, ["R"], "synthetic-zones")
+            return exporter.combo_ready_this_turn(
+                turn=5, hand=[breach], permanents=[], library=[piece] if place == "library" else [],
+                exiled={piece} if place == "exile" else set(), combo_lines=context["comboLines"],
+                profiles=context["profiles"], pool=ComboCheckSubstituteTests.pool("R" + "C" * mana),
+                commander_name=commander)
+
+        self.assertEqual({place: ready(place, 12) for place in ("graveyard", "library", "exile", "command zone")},
+                         {"graveyard": True, "library": False, "exile": False, "command zone": False})
+        self.assertEqual({"five mana": ready("graveyard", 4), "four mana": ready("graveyard", 3),
+                          "three others": ready("graveyard", 4, 3), "two others": ready("graveyard", 12, 2)},
+                         {"five mana": True, "four mana": False, "three others": True, "two others": False})
 
     @contextlib.contextmanager
     def audited(self, cards, commander, metadata):
@@ -17538,11 +17583,16 @@ class HeldForComboTests(unittest.TestCase):
         # what the owner decided is no supply (2026-12-22), and what a paid
         # mulligan makes of a held card with no route: in every deck.
         zones = ("Where a missing piece is decides what can supply it (owner-approved 2026-12-22), read off the game "
-                 "as it stands: a tutor supplies one from the library; a recursion card one from the graveyard, or "
-                 "one from the library together with an instant or sorcery tutor in the same hand that puts it into "
-                 "the graveyard (Entomb, Buried Alive), both cards paid and used for that one piece; nothing supplies "
-                 "a piece in exile or one on the battlefield as a land. Victimize, which needs two creature cards in "
-                 "the graveyard, pairs with Buried Alive only, while the library holds a second creature card. ")
+                 "as it stands: a tutor supplies one from the library; a recursion card one from the graveyard, or one "
+                 "from the library together with an instant or sorcery tutor in the same hand that puts it into the "
+                 "graveyard (Entomb, Buried Alive), both cards paid and used for that one piece; nothing supplies a "
+                 "piece in exile or one on the battlefield as a land. Victimize, which needs two creature cards in the "
+                 "graveyard, pairs with Buried Alive only, while the library holds a second creature card. A combo "
+                 "line that names Underworld Breach (chain-ignition's, the only one today) also takes a piece of its "
+                 "own from the graveyard, at that card's mana cost, while the graveyard holds three other cards, no "
+                 "piece of the line among them, for each such piece (owner-approved 2026-12-22: Breach's escape cost); "
+                 "the Breach may be in the hand or supplied by a tutor, and one Breach serves each of those pieces. "
+                 "The graveyard is counted as the deck's cards in no other zone. ")
         limits = ("A card in none of the zones the goldfish tracks (library, hand, battlefield, command zone, an "
                   "imprint's exile) is read as in the graveyard. Reads low: only the spells and one-shot permanents "
                   "the goldfish itself uses up, the permanents it sacrifices to fetch a land (Sakura-Tribe Elder, "
@@ -17550,13 +17600,16 @@ class HeldForComboTests(unittest.TestCase):
                   "of the cards it plays, are not performed (gathering-shadow's tempt discards and scorched-orbit's "
                   "mills are, in decks with no combo line); Buried Alive counts one card of three; Entomb with "
                   "Victimize is not counted; Goblin Engineer's search is not performed; zada-hedron-grinder's "
-                  "Underworld Breach counts only for a piece that reached the graveyard, which none does today; "
-                  "chain-ignition's own Breach line does not count a piece that Underworld Breach could cast from the "
-                  "graveyard, so a Lotus Petal already spent for mana leaves it not ready; Finale of Devastation's "
-                  "graveyard search is not read. Reads high: Victimize for a piece already in the graveyard with no "
-                  "second creature card there; Victimize's second creature card in the library, which another card "
-                  "used in the same check (a tutor alone, or one paired with a recursion card) may take too; the "
-                  "escape of zada-hedron-grinder's Underworld Breach, whose three exiled cards are not charged; a card "
+                  "Underworld Breach counts only for a piece that reached the graveyard, which none does today; Finale "
+                  "of Devastation's graveyard search is not read; where Underworld Breach's own line casts a piece "
+                  "from the graveyard, the three other cards for each such piece must be there before the line starts, "
+                  "though in play Brain Freeze, cast first on yourself, mills three a copy, and a tutor that finds "
+                  "Breach, in the graveyard once it is cast, is not counted as one of them. Reads high: Victimize for "
+                  "a piece already in the graveyard with no second creature card there; Victimize's second creature "
+                  "card in the library, which another card used in the same check (a tutor alone, or one paired with a "
+                  "recursion card) may take too; the escape of zada-hedron-grinder's Underworld Breach, whose three "
+                  "exiled cards are not charged; Underworld Breach's own line, whose later loops' escapes are not "
+                  "charged and whose count of the graveyard includes a spell that exiled itself (slightly); a card "
                   "that goes to exile and is read as in the graveyard: a spell that exiles itself as it resolves (such "
                   "as Spirit Water Revival), and scorched-orbit's warp cards at the end step (no combo line names one "
                   "today). Reads either way: a ping engine's draw-and-discard trigger, which puts the card it drew "
@@ -17576,16 +17629,45 @@ class HeldForComboTests(unittest.TestCase):
                   "plus 1 for Flying, Trample, Menace, Double strike or First strike in its text (reads high where "
                   "that is above its printed power)")
         ugin = ("Ugin, Eye of the Storms makes his {C}{C}{C} and draws his card on the turn he is cast, though only "
-                "one of his loyalty abilities can be activated each turn (reads high), and as a mana source he is "
-                "cast before the commander on a turn whose mana pays for only one of the two, which delays the "
-                "commander and leaves him without the cascades it would give him (reads low)")
+                "one of his loyalty abilities can be activated each turn (reads high)")
+        # The cast order's rule for a mana source dearer than the commander.
+        waits = ("While the commander is uncast, at any point of a turn whose mana can pay for it, a mana source that "
+                 "costs more than the commander waits for it (owner decision 2026-12-22), both read at the cost the "
+                 "goldfish would pay at that point, the reductions credited below taken off (what convoke or improvise "
+                 "would tap is still part of the cost): it is ranked right after the commander, after the other mana "
+                 "sources and before combo pieces, threats and the rest, and is cast for mana that turn only if the "
+                 "mana left pays for it (Darksteel Monolith's once-a-turn free cast may still take it). One that costs "
+                 "the same or less goes first, and while the mana cannot pay for the commander every mana source keeps "
+                 "its place. One whose own mana would have paid for the commander that turn (Skyshroud Claim's "
+                 "Forests, The Great Henge's {G}{G}, Ugin, Eye of the Storms' {C}{C}{C}) waits all the same (reads "
+                 "low). A credited cost reducer that the order would otherwise put after threats and draw spells is "
+                 "cast with the mana sources, before the commander whatever it costs, unless that would spend mana "
+                 "held back; one ranked as a combo piece, a threat or a draw spell comes after the commander, and The "
+                 "Great Henge, which reduces only its own cost, waits like any other source. ")
         found = {}
         for deck_id in ("titan-convergence", "the-white-forge", "eternal-agony", "zada-hedron-grinder",
                         "broodfire-hatchery", "gathering-shadow"):
             text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
             named = re.search(r"is cast like any other card\. In this deck: (.*?)\. Their own searches and returns are "
                               r"not performed \(reads low\)", text)
-            self.assertEqual([part in text for part in (zones, limits, decided, bottomed)], [True] * 4, deck_id)
+            self.assertEqual([part in text for part in (zones, limits, decided, bottomed, waits)], [True] * 5, deck_id)
+            # The clauses around those: the opening summary and the statements
+            # the Breach rule is an exception to.
+            for part in ("Sequencing: land drop, mana sources by printed mana value, lowest first (one that costs more "
+                         "than the commander waits for it, below), commander on affordability",
+                         "a mana source adds mana, this turn or later, and a piece cast advances a line",
+                         "supplied by a substitute, or cast from the graveyard where the line's own Underworld Breach "
+                         "allows it, below)",
+                         "Each tutor or recursion card supplies one piece",
+                         "Underworld Breach is one, except for its own line's pieces, above)",
+                         "cards a recursion card exiles from the graveyard (the three other cards of a line's own "
+                         "Underworld Breach are checked, above)"):
+                self.assertIn(part, text, deck_id)
+            # What the two rules of 2026-12-22 made untrue: Ugin cast before
+            # Zhulodok, Breach's line blind to a spent Lotus Petal.
+            for part in ("which delays the commander and leaves him", "does not count a piece that Underworld Breach",
+                         "mana-positive"):
+                self.assertNotIn(part, text, deck_id)
             self.assertNotIn("(step 3)", text)
             self.assertNotIn("is assumed to be in", text)
             found[deck_id] = (rule in text, rest in text, named and named.group(1).split("; "), combat in text,
@@ -17782,21 +17864,27 @@ class GraveyardRecursionTests(unittest.TestCase):
         # Sakura-Tribe Elder ({1}{G}: "Sacrifice this creature: Search your
         # library for a basic land card") is a piece. Turn 1: a Swamp, Viscera
         # Seer ({B}). Turn 2: a Forest, the Elder, sacrificed at the end of the
-        # turn for the library's Forest. Turn 3: its partner, Probe Relic Zero,
-        # is drawn and cast, and four lands pay Victimize ({2}{B}), which takes
-        # the Seer and returns the Elder. It needs two creature cards in the
-        # graveyard and the Elder is the only one: the check counts it for the
-        # piece alone (a stated over-read). Without Victimize, or with nothing
-        # to sacrifice (Probe Relic Nine in their place), never.
+        # turn for the library's Forest: with no other land in the deck, three
+        # mana from here on. Turn 3: its partner, Probe Relic Zero, is drawn
+        # and cast, and all three pay Victimize ({2}{B}), which takes the Seer
+        # and returns the Elder. It needs two creature cards in the graveyard
+        # and the Elder is the only one: the check counts it for the piece
+        # alone (a stated over-read). Never without Victimize, with nothing to
+        # sacrifice (Probe Relic Nine in their place), or with the Elder at
+        # the bottom of the library (four lands, and nothing feeds it).
+        elder, nine = "Sakura-Tribe Elder", "Probe Relic Nine"
+
         def ready(body, card):
-            return self.ready([body, "Sakura-Tribe Elder", card],
-                              ["Swamp", "Forest", "Swamp", "Swamp"] + ["Probe Relic Nine"] * 2 + [self.RELIC],
-                              bottom=["Forest"], pieces=[self.RELIC, "Sakura-Tribe Elder"])
+            return self.ready([body, elder, card], ["Swamp", "Forest", nine, nine, nine, nine, self.RELIC],
+                              bottom=["Forest"], pieces=[self.RELIC, elder])
         self.assertEqual(
-            {"Victimize": ready("Viscera Seer", "Victimize"),
-             "without Victimize": ready("Viscera Seer", "Probe Relic Nine"),
-             "nothing to sacrifice": ready("Probe Relic Nine", "Victimize")},
-            {"Victimize": self.from_turn(3), "without Victimize": self.NEVER, "nothing to sacrifice": self.NEVER})
+            {"Victimize": ready("Viscera Seer", "Victimize"), "without Victimize": ready("Viscera Seer", nine),
+             "nothing to sacrifice": ready(nine, "Victimize"),
+             "the Elder in the library": self.ready([self.RELIC, "Viscera Seer", "Victimize"],
+                                                    ["Swamp", "Forest", "Swamp", "Swamp"], bottom=[elder, "Forest"],
+                                                    pieces=[self.RELIC, elder])},
+            {"Victimize": self.from_turn(3), "without Victimize": self.NEVER, "nothing to sacrifice": self.NEVER,
+             "the Elder in the library": self.NEVER})
 
     def test_a_feeder_and_a_recursion_card_supply_one_piece_between_them(self):
         # Two pieces in the library, Blood Artist and Zulaport Cutthroat. One
@@ -17927,6 +18015,109 @@ class GraveyardRecursionTests(unittest.TestCase):
                                     keys=("cumulativeDamageProxy",))
                  for bottom in ("Probe Relic Nine", "Entomb")}
         self.assertEqual(found, {"Probe Relic Nine": [0, 0, 0, 3, 6, 9, 12, 15], "Entomb": self.NEVER})
+
+    # Underworld Breach's line (chain-ignition's, with its commander Vivi
+    # Ornitier, {1}{U}{R}): {1}{R}, "Each nonland card in your graveyard has
+    # escape. The escape cost is equal to the card's mana cost plus exile three
+    # other cards from your graveyard."; Brain Freeze ({1}{U}); Lotus Petal.
+    # Probe Spells are sorceries with no text.
+    BREACH, FREEZE, PETAL, VIVI = "Underworld Breach", "Brain Freeze", "Lotus Petal", "Vivi Ornitier"
+    SPELLS = {f"Probe Spell {letter}": {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1.0, "oracle_text": "",
+                                        "colors": []} for letter in "ABCDE"}
+    SPELLS["Probe Spell Two"] = dict(SPELLS["Probe Spell A"], mana_cost="{2}", cmc=2.0)
+
+    def breach(self, drawn, pieces=(BREACH, FREEZE, PETAL, VIVI), hand=(PETAL, BREACH, FREEZE), **options):
+        """The curve of one deal: Command Towers for the rest of the seven,
+        then the cards ``drawn``, one a turn, then uncastable ones."""
+        options = {"commander": self.VIVI, "colors": ("U", "R"), "bottom": [], "line": {"castFromHand": [self.BREACH]},
+                   **options}
+        with patch.dict(HeldForComboTests.PROBES, self.SPELLS):
+            return self.ready(list(hand), self.TOWERS[:7 - len(hand)] + list(drawn), pieces=list(pieces), **options)
+
+    def test_underworld_breach_casts_its_own_lines_piece_from_the_graveyard(self):
+        # Turn 1: the Petal and a Spell. Turn 2: Vivi off two Towers and the
+        # Petal, now in the graveyard. Turn 3: the Spells drawn since. Turn 4:
+        # four Towers pay {1}{R} + {1}{U} + {0} (the Petal's own cost), with
+        # three other cards in the graveyard to exile. With two, never. A line
+        # without Breach gains nothing, though Breach is in the hand.
+        three, two = ["Probe Spell A", "Probe Spell B", "Probe Spell C"], ["Probe Spell A", "Probe Spell B"]
+        self.assertEqual(
+            {"three others": self.breach(three), "two others": self.breach(two),
+             "a line without Breach": self.breach(three, pieces=(self.FREEZE, self.PETAL, self.VIVI), line={})},
+            {"three others": self.from_turn(4), "two others": self.NEVER, "a line without Breach": self.NEVER})
+
+    def test_a_tutored_underworld_breach_casts_the_piece_too(self):
+        # As above with Breach at the bottom of the library and Demonic Tutor
+        # ({1}{B}) in the hand for it: {1}{B} + {1}{R} + {1}{U} + {0}, six
+        # mana, turn 6 (two more Towers drawn).
+        self.assertEqual(
+            self.breach(["Probe Spell A", "Probe Spell B", "Probe Spell C", "Command Tower", "Command Tower"],
+                        hand=(self.PETAL, "Demonic Tutor", self.FREEZE), bottom=[self.BREACH],
+                        colors=("U", "B", "R")),
+            self.from_turn(6))
+
+    def test_each_piece_cast_from_the_graveyard_exiles_three_other_cards(self):
+        # Two pieces there: the Petal, spent on turn 1 with a Tower for
+        # Sakura-Tribe Elder ({1}{G}), sacrificed that turn for the library's
+        # Forest: three mana on turn 2, four from turn 3 on. A Spell ({1}) is
+        # drawn each turn: turn 2 casts two of them, turn 3 the third and
+        # Probe Spell Two ({2}): four other cards in the graveyard. Breach,
+        # the Elder and the Petal cost four mana, which turn 4 has, but they
+        # need six others, three for each. Turn 4's Spell is the fifth and
+        # turn 5's the sixth, which leaves three mana: ready on turn 6.
+        found = self.breach([f"Probe Spell {letter}" for letter in "ABCDE"],
+                            pieces=(self.BREACH, self.PETAL, "Sakura-Tribe Elder"),
+                            hand=(self.PETAL, self.BREACH, "Sakura-Tribe Elder", "Probe Spell Two", "Command Tower",
+                                  "Command Tower", "Command Tower"), bottom=["Forest"],
+                            commander=HeldForComboTests.COMMANDER, colors=("G", "R"))
+        self.assertEqual(found, self.from_turn(6))
+
+    def test_a_piece_cast_from_the_graveyard_is_paid_in_its_own_colours(self):
+        # Turn 1: a Mountain and the Petal (no piece here) pay for
+        # Sakura-Tribe Elder ({1}{G}), sacrificed that turn for the library's
+        # basic. Turn 2: two Spells; with the Petal, three other cards in the
+        # graveyard. Turn 3: four lands for Breach ({1}{R}) and the Elder
+        # ({1}{G}): paid with a Forest among them, never with four Mountains.
+        found = {basic: self.breach(["Probe Spell A", "Probe Spell B"], pieces=(self.BREACH, "Sakura-Tribe Elder"),
+                                    hand=(self.PETAL, self.BREACH, "Sakura-Tribe Elder", *["Mountain"] * 4),
+                                    bottom=[basic], commander=HeldForComboTests.COMMANDER, colors=("G", "R"))
+                 for basic in ("Forest", "Mountain")}
+        self.assertEqual(found, {"Forest": self.from_turn(3), "Mountain": self.NEVER})
+
+    def test_a_breach_that_is_no_piece_of_the_line_exiles_nothing_as_before(self):
+        # zada-hedron-grinder's Breach is a recursion card there: {1}{R} and
+        # the piece's own cost, its three exiled cards not charged (a stated
+        # limit). The line Lotus Petal and Probe Relic Three ({3}): turn 2 the
+        # Relic off two Towers and the Petal; turn 3 Breach returns the Petal,
+        # the graveyard holding nothing else.
+        tag = {self.BREACH: {"primary_role": "recursion", "recursion_mode": "cast_from_graveyard",
+                             "recursion_targets": ["artifact"]}}
+        with patch.dict(HeldForComboTests.TAGS, tag):
+            found = self.breach([], pieces=(self.PETAL, "Probe Relic Three"),
+                                hand=(self.PETAL, "Probe Relic Three", self.BREACH), line={},
+                                commander=HeldForComboTests.COMMANDER)
+        self.assertEqual(found, self.from_turn(3))
+
+    def test_the_declared_graveyard_cast_pieces_are_those_the_fleets_lines_name(self):
+        # Read off the cards' text: a piece of a deck's combo line whose text
+        # lets cards be cast from the graveyard is declared, or listed here
+        # with the reason it is not; a declared card's text covers every
+        # nonland card at its mana cost and exiles the number of other cards
+        # stated. Read off the card data: an export cannot show that a card is
+        # missing from the declared set, or its number wrong for its text; the
+        # line only reads as ready later or sooner.
+        not_declared = {"Case of the Uneaten Feast": "its solved ability only, and it sacrifices itself: a later turn's"}
+        found = set()
+        for path in sorted((SubstituteFleetTests.ROOT / "data" / "commanders").iterdir()):
+            deck, context = SubstituteFleetTests().deck_context(path.name)
+            found |= {piece for line in context["comboLines"] for piece in line["pieces"]
+                      if re.search(r"cards? in your graveyard (has|have|gains?)\b.*(escape|flashback|cast)",
+                                   FLEET_METADATA[piece]["oracle_text"])}
+        self.assertEqual(found, set(exporter.GRAVEYARD_CAST_PIECES) | set(not_declared))
+        for card, others in exporter.GRAVEYARD_CAST_PIECES.items():
+            self.assertIn("Each nonland card in your graveyard has escape. The escape cost is equal to the card's "
+                          f"mana cost plus exile {exporter.NUMBER_WORDS[others]} other cards from your graveyard.",
+                          FLEET_METADATA[card]["oracle_text"])
 
     def test_a_recursion_permanent_is_held_for_a_one_shot_piece(self):
         # No to-graveyard tutor in the deck, but Lotus Petal is a piece the
@@ -19912,6 +20103,142 @@ class SpellCostReducerGoldfishTests(unittest.TestCase):
             (self._casts(list(hand)), self._casts(list(without))),
             ({2: ["Geist of Saint Thalia"], 3: ["Vivi Ornitier"], 4: ["Probe Sorcery One", "Probe Sorcery Three"]},
              {3: ["Vivi Ornitier"], 4: ["Probe Sorcery One"], 5: ["Probe Sorcery Three"]}))
+
+
+class CommanderBeforeDearerSourceTests(unittest.TestCase):
+    """While the commander is uncast, a mana source that costs more than the
+    commander waits for it, both read at the cost paid that turn (owner
+    decision 2026-12-22). Read off the published figures of pinned games
+    under each deck's shipped tables (HeldForComboTests.curves). The combo
+    line's two pieces lie at the bottom of the library; every other draw is
+    Probe Relic Nine ({9}) unless a case says otherwise."""
+
+    NINE, PIECES = "Probe Relic Nine", ["Probe Relic Seven", "Probe Relic Nine"]
+    BEASTS = {f"Probe Beast {word}": {"type_line": "Creature — Beast", "mana_cost": "{3}", "cmc": 3.0,
+                                      "oracle_text": "", "colors": [], "power": power, "toughness": "4"}
+              for word, power in (("Four", "4"), ("Five", "5"), ("Six", "6"))}
+
+    def curves(self, deck_id, commander, colors, seven, drawn, *keys, bottom=(), turns=6):
+        library = self.PIECES + list(bottom) + [self.NINE] * 12 + list(drawn)[::-1]
+        with patch.dict(HeldForComboTests.PROBES, self.BEASTS):
+            return HeldForComboTests().curves(self.PIECES, [seven], library, *keys, commander=commander,
+                                              colors=colors, deck_id=deck_id, turns=turns)
+
+    def test_ugin_waits_for_zhulodok(self):
+        # titan-convergence. Five Wastes, then Ancient Tomb ({C}{C}) drawn on
+        # turn 6: seven mana, and Zhulodok, Void Gorger ({5}{C}) and Ugin, Eye
+        # of the Storms ({7}, "0: Add {C}{C}{C}") are both payable for the
+        # first time. Zhulodok is cast; on turn 7, with him out, Ugin, whose
+        # three mana join that turn's: ten. (Ugin first: ten on turn 6,
+        # Zhulodok on turn 7.)
+        found = self.curves("titan-convergence", "Zhulodok, Void Gorger", ("C",),
+                            ["Wastes"] * 5 + ["Ugin, Eye of the Storms", self.NINE], [self.NINE] * 5 + ["Ancient Tomb"],
+                            "commanderCast", "availableMana", turns=7)
+        self.assertEqual(found, [[0, 0, 0, 0, 0, 100, 100], [1, 2, 3, 4, 5, 7, 10]])
+
+    def test_the_great_henge_waits_only_above_the_commanders_cost(self):
+        # broodfire-hatchery: Atla Palani costs {1}{R}{G}{W}, The Great Henge
+        # {7}{G}{G} less the greatest power among our creatures. A Beast ({3})
+        # on turn 3; Ancient Tomb drawn on turn 4 makes five mana, the first
+        # turn Atla can be paid for. Power 4: the Henge at five, above Atla's
+        # four, waits: Atla on turn 4, the Henge ({G}{G}) on turn 5. Power 5:
+        # at four, not above, it is cast first, and the three mana left do not
+        # pay for her until turn 5. Power 6: at three, the same (what is left,
+        # {G}{G} and two more, has no {R} and {W} both).
+        found = {beast: self.curves("broodfire-hatchery", "Atla Palani, Nest Tender", ("R", "G", "W"),
+                                    ["Command Tower"] * 3 + [beast, "The Great Henge", self.NINE, self.NINE],
+                                    [self.NINE] * 3 + ["Ancient Tomb"], "commanderCast", "availableMana")
+                 for beast in self.BEASTS}
+        first = [[0, 0, 0, 0, 100, 100], [1, 2, 3, 7, 7, 7]]
+        self.assertEqual(found, {"Probe Beast Four": [[0, 0, 0, 100, 100, 100], [1, 2, 3, 5, 7, 7]],
+                                 "Probe Beast Five": first, "Probe Beast Six": first})
+
+    def test_skyshroud_claim_waits_for_eladamri_and_cultivate_does_not(self):
+        # verdant-tide: Eladamri, Korvecdal ({1}{G}{G}). Three Forests, and Sol
+        # Ring drawn on turn 3: with it out, four mana. Skyshroud Claim
+        # ({3}{G}, two Forests onto the battlefield untapped) costs more than
+        # he does: he is cast on turn 3, the Claim on turn 4 (three lands, then
+        # five). Cultivate ({2}{G}: one basic onto the battlefield tapped, one
+        # into the hand) costs the same as he does: it is cast on turn 3 (four
+        # lands), he on turn 4.
+        found = {card: self.curves("verdant-tide", "Eladamri, Korvecdal", ("G",),
+                                   ["Forest"] * 3 + [card] + [self.NINE] * 3, [self.NINE] * 2 + ["Sol Ring"],
+                                   "commanderCast", "lands", bottom=["Forest"] * 2, turns=5)
+                 for card in ("Skyshroud Claim", "Cultivate")}
+        self.assertEqual(found, {"Skyshroud Claim": [[0, 0, 100, 100, 100], [1, 2, 3, 5, 5]],
+                                 "Cultivate": [[0, 0, 0, 100, 100], [1, 2, 4, 5, 5]]})
+
+    def test_a_reducer_can_make_the_commander_the_cheaper(self):
+        # anvil-chorus: Fíli the Pathfinder ({3}{W}, a Dwarf) and Solemn
+        # Simulacrum ({4}, a Golem that fetches a basic land) cost the same,
+        # so on turn 4 Solemn goes first. With Herald's Horn (a Dwarf spell
+        # costs {1} less) cast on turn 3 Fíli costs three and Solemn waits.
+        found = {card: self.curves("anvil-chorus", "Fíli the Pathfinder", ("W",),
+                                   ["Plains"] * 4 + [card, "Solemn Simulacrum", self.NINE], [],
+                                   "commanderCast", "lands", bottom=["Plains"])
+                 for card in ("Herald's Horn", self.NINE)}
+        self.assertEqual(found, {"Herald's Horn": [[0, 0, 0, 100, 100, 100], [1, 2, 3, 4, 5, 5]],
+                                 self.NINE: [[0, 0, 0, 0, 100, 100], [1, 2, 3, 5, 5, 5]]})
+
+    def test_a_source_keeps_its_place_while_the_commander_cannot_be_paid_for(self):
+        # anvil-chorus: War Room and Three Tree City ({C} each) with Sol Ring
+        # and Pearl Medallion cast on turn 1. Turn 2 has four colourless mana:
+        # Fíli ({2}{W} with the Medallion) cannot be paid for, so Solemn
+        # Simulacrum ({4}) is cast before Maskwood Nexus ({4}, a credited
+        # reducer, after a source of the same mana value) and finds the
+        # Plains, tapped: three lands. Turn 3: five mana, the Nexus before
+        # Fíli; turn 4: Fíli. (Solemn waiting: two lands on turn 2.)
+        # verdant-tide: Forest, Rogue's Passage ({C}) and Sol Ring make
+        # {G}{C}{C}{C} on turn 2, which pays for Skyshroud Claim ({3}{G}) and
+        # not for Eladamri ({1}{G}{G}): the Claim is cast (four lands), he on
+        # turn 3.
+        found = {
+            "Solemn Simulacrum": self.curves(
+                "anvil-chorus", "Fíli the Pathfinder", ("W",),
+                ["War Room", "Three Tree City", "Sol Ring", "Pearl Medallion", "Solemn Simulacrum", "Maskwood Nexus",
+                 "Moonshaker Cavalry"], [], "commanderCast", "lands", bottom=["Plains"]),
+            "Skyshroud Claim": self.curves(
+                "verdant-tide", "Eladamri, Korvecdal", ("G",),
+                ["Forest", "Rogue's Passage", "Sol Ring", "Skyshroud Claim"] + [self.NINE] * 3, [],
+                "commanderCast", "lands", bottom=["Forest"] * 2)}
+        self.assertEqual(found, {"Solemn Simulacrum": [[0, 0, 0, 100, 100, 100], [1, 3, 3, 3, 3, 3]],
+                                 "Skyshroud Claim": [[0, 0, 100, 100, 100, 100], [1, 4, 4, 4, 4, 4]]})
+
+    def test_a_credited_reducer_dearer_than_the_commander_still_goes_first(self):
+        # anvil-chorus, as above: Herald's Horn on turn 3, so on turn 4 Fíli
+        # costs three. Maskwood Nexus ({4}), a credited reducer the cast order
+        # moves up among the mana sources, is cast that turn and he on turn 5
+        # (owner decision 2026-12-02); without it he is cast on turn 4.
+        found = {card: self.curves("anvil-chorus", "Fíli the Pathfinder", ("W",),
+                                   ["Plains"] * 4 + ["Herald's Horn", card, self.NINE], [], "commanderCast")
+                 for card in ("Maskwood Nexus", self.NINE)}
+        self.assertEqual(found, {"Maskwood Nexus": [0, 0, 0, 0, 100, 100], self.NINE: [0, 0, 0, 100, 100, 100]})
+
+    def test_the_place_of_a_waiting_source(self):
+        # The order alone, which a played game shows two cards at a time:
+        # right after the uncast commander, ahead of a line piece and a
+        # threat; a credited reducer that the cast order moves up among the
+        # mana sources (Pearl Medallion) does not wait, nor would one that is
+        # a mana source itself (none today; the last order); one ranked as a
+        # threat (Foundry Inspector) keeps its place after the commander. With
+        # the commander cast, or nothing dearer, the order is the old one.
+        piece = "Herald's Horn"
+        names = ["Pearl Medallion", "Foundry Inspector", "Sol Ring", "Worn Powerstone", piece]
+        context, _ = fleet_context(names, ["Pearl Medallion"])
+        commander = context["commanderName"]
+
+        def order(cast, dearer, early=context["earlyCasts"]):
+            return sorted(names if cast else names + [commander], key=lambda name: exporter.proactive_cast_priority(
+                name, context["profiles"][name], commander, cast, frozenset({piece}), early,
+                frozenset(dearer)))
+        old = ["Sol Ring", "Pearl Medallion", "Worn Powerstone", commander, piece, "Foundry Inspector"]
+        self.assertEqual(
+            (order(False, ["Worn Powerstone"]), order(False, names), order(False, []), order(True, names),
+             order(False, names, frozenset({"Pearl Medallion", "Worn Powerstone"}))),
+            (["Sol Ring", "Pearl Medallion", commander, "Worn Powerstone", piece, "Foundry Inspector"],
+             ["Pearl Medallion", commander, "Sol Ring", "Worn Powerstone", piece, "Foundry Inspector"],
+             old, [name for name in old if name != commander],
+             ["Pearl Medallion", "Worn Powerstone", commander, "Sol Ring", piece, "Foundry Inspector"]))
 
 
 class SpellDrawerScopeTests(unittest.TestCase):

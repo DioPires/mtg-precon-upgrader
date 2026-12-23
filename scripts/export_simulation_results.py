@@ -2207,7 +2207,9 @@ LAND_SACRIFICE_ENGINE: dict[str, dict] = {
 # commander, even on a turn whose mana pays for only one of the two. Not
 # being a mana source, it pays keeping the mana held back for combo lines
 # and paid activations (DEC-944 holds); when they block it, it waits and
-# the commander, never held back, is cast.
+# the commander, never held back, is cast. It does not wait for a cheaper
+# commander, as a dearer mana source does (owner decision 2026-12-22); a
+# credited line piece, threat or draw spell keeps its place after it.
 #
 # Step 2 (owner decisions of 2026-12-01 and 2026-12-02): a cost read off the
 # board or the turn. "firstEachTurn": the entry reduces only the first
@@ -5761,7 +5763,8 @@ def extract_combo_lines(deck_data: dict, profiles: dict) -> list[dict]:
     minX: {name: int}, alternatives: [name], readyPieces: [name], readyHaste:
     {static: [name], equip: {name: pip_dict}, instant: {name: pip_dict}},
     castFromHand: [name], needsCreature: int, extraCost: pip_dict | None};
-    build_goldfish_context adds ``deliveries`` (combo_deliveries). The deck's
+    build_goldfish_context adds ``deliveries`` (combo_deliveries) and
+    ``deckCards`` (the deck's size, for graveyard_size). The deck's
     winConditions are checked by gate_tags_lib.win_conditions_errors
     (validate_deck_json.py reports the same errors): the value and each
     entry's type, its keys (a closed list) and its combo-line fields, against
@@ -5883,16 +5886,21 @@ class Zone(enum.Enum):
 
 
 class Supply(enum.Enum):
-    """What a substitute in the hand can do for a missing piece, its costs
-    apart: supply it, supply it only with a feeder paid too (feeders_for), or
-    not at all."""
+    """What a source can do for a missing piece, its mana apart: supply it,
+    supply it only with a feeder paid too (feeders_for), supply it only while
+    the graveyard holds the other cards its cost exiles
+    (GRAVEYARD_CAST_PIECES), or not at all."""
     READY = "ready"
     WITH_FEEDER = "ready with a feeder"
+    WITH_OTHER_CARDS = "ready with other cards to exile"
     NO = "no"
 
 
 # The supply table (owner-approved 2026-12-22): (the zone a combo-line piece
-# is in, the role that would supply it) -> Supply. A piece in the hand or on
+# is in, the role that would supply it) -> Supply. The roles: a tutor or a
+# recursion card in the hand, and "permission", another piece of the same line
+# that lets cards be cast from the graveyard (GRAVEYARD_CAST_PIECES;
+# owner-approved 2026-12-22). A piece in the hand or on
 # the battlefield is not missing, so nothing supplies it; one on the
 # battlefield as a land (a land, or the land face of a card) is missing,
 # since a land never counts as a piece there, and nothing supplies it either.
@@ -5900,23 +5908,51 @@ class Supply(enum.Enum):
 PIECE_SUPPLY = {
     (Zone.LIBRARY, "tutor"): Supply.READY,
     (Zone.LIBRARY, "recursion"): Supply.WITH_FEEDER,
+    (Zone.LIBRARY, "permission"): Supply.NO,
     (Zone.HAND, "tutor"): Supply.NO,
     (Zone.HAND, "recursion"): Supply.NO,
+    (Zone.HAND, "permission"): Supply.NO,
     (Zone.BATTLEFIELD, "tutor"): Supply.NO,
     (Zone.BATTLEFIELD, "recursion"): Supply.NO,
+    (Zone.BATTLEFIELD, "permission"): Supply.NO,
     (Zone.COMMAND_ZONE, "tutor"): Supply.NO,
     (Zone.COMMAND_ZONE, "recursion"): Supply.NO,
+    (Zone.COMMAND_ZONE, "permission"): Supply.NO,
     (Zone.EXILE, "tutor"): Supply.NO,
     (Zone.EXILE, "recursion"): Supply.NO,
+    (Zone.EXILE, "permission"): Supply.NO,
     (Zone.GRAVEYARD, "tutor"): Supply.NO,
     (Zone.GRAVEYARD, "recursion"): Supply.READY,
+    (Zone.GRAVEYARD, "permission"): Supply.WITH_OTHER_CARDS,
 }
 
 
 def piece_supply(zone: Zone, role: str) -> Supply:
-    """What a substitute of ``role`` ("tutor" or "recursion") in the hand can
-    do for a combo-line piece in ``zone`` (PIECE_SUPPLY)."""
+    """What a source of ``role`` ("tutor", "recursion" or "permission") can do
+    for a combo-line piece in ``zone`` (PIECE_SUPPLY)."""
     return PIECE_SUPPLY[zone, role]
+
+
+# The combo-line pieces that let their own line cast cards from the graveyard
+# (owner-approved 2026-12-22), each with the other cards the graveyard gives
+# up for one such cast. A line that names one declares the permission by
+# naming it. Underworld Breach: "Each nonland card in your graveyard has
+# escape. The escape cost is equal to the card's mana cost plus exile three
+# other cards from your graveyard." The rule covers every nonland card, so a
+# card that covers fewer needs more than an entry here.
+GRAVEYARD_CAST_PIECES = {"Underworld Breach": 3}
+
+
+def graveyard_size(deck_cards: int, library: list[str], hand: list[str], permanents: list[dict],
+                   exiled: set[str], commander_name: str = "") -> int:
+    """How many cards the graveyard holds, by exclusion as card_zone reads
+    it: the deck's ``deck_cards`` (the commander apart) less those in the
+    library, the hand, on the battlefield (tokens and the commander are none
+    of them) and in the exile an imprint fills. A card that went to exile any
+    other way is counted: a spell that exiled itself as it resolved (Spirit
+    Water Revival), so the count can read high."""
+    out = sum(1 for permanent in permanents if permanent["name"] not in (commander_name, LOTUS_TOKEN))
+    return deck_cards - len(library) - len(hand) - out - len(exiled)
 
 
 def card_zone(name: str, library: list[str], hand: list[str], permanents: list[dict], exiled: set[str],
@@ -6142,8 +6178,8 @@ def combo_deliveries(line: dict, profiles: dict, tutor_meta: dict, recursion_met
                      commander_name: str = "") -> dict:
     """For each piece of a combo line, every way a substitute can supply it
     when it is missing (rule B3), as dicts: ``card``, ``use``
-    (substitute_use), ``role`` ("tutor" or "recursion": with the zone the
-    piece is in, piece_supply says whether the option counts), ``route``,
+    (substitute_use), ``role`` ("tutor", "recursion" or "permission": with the
+    zone the piece is in, piece_supply says whether the option counts), ``route``,
     ``parts`` (the costs paid on top of the use:
     the X paid, and the piece when it is cast), ``kinds`` (extra-cost
     objects), ``feeders`` (feeders_for: a recursion card's, none for a tutor).
@@ -6157,7 +6193,13 @@ def combo_deliveries(line: dict, profiles: dict, tutor_meta: dict, recursion_met
     - Beseech the Mirror bargained (``tutor_free_cast_via_bargain``): a piece
       of mana value 4 or less that is neither a minX piece nor a castFromHand
       piece, cast free, with one bargain object; its other route is the paid
-      route to the hand.
+      route to the hand;
+    - cast from the graveyard under another piece of the same line
+      (GRAVEYARD_CAST_PIECES, role "permission", route "graveyard"): a nonland
+      piece, cast and paid at its line's minX. ``card`` is that other piece,
+      which the line needs and pays for anyway; ``others`` is the number of
+      other cards the cast exiles. Its own decklist tags are not read: they
+      say what it supplies as a recursion card, to any line.
 
     The commander, named as a piece, is never supplied (owner decision 27,
     decision 1): it counts only on the battlefield.
@@ -6185,6 +6227,10 @@ def combo_deliveries(line: dict, profiles: dict, tutor_meta: dict, recursion_met
             options.append(dict(option, route="hand", parts=[x_cost, piece_cost], kinds=kinds))
             if use["bargain"] and profile["cmc"] <= BARGAIN_FREE_MV and not min_x and not cast_only:
                 options.append(dict(option, route="bargain", parts=[], kinds=kinds + ("bargain",)))
+        if piece != commander_name and "Land" not in profile["libraryTypeWords"]:
+            options += [{"card": card, "use": None, "role": "permission", "feeders": [], "route": "graveyard",
+                         "parts": [piece_cost], "kinds": (), "others": GRAVEYARD_CAST_PIECES[card]}
+                        for card in line["pieces"] if card in GRAVEYARD_CAST_PIECES and card != piece]
         deliveries[piece] = options
     return deliveries
 
@@ -6259,12 +6305,15 @@ def route_cards(combo_lines: list[dict], assembly_lines: list[dict], profiles: d
     sacrifices to fetch a land (activate_land_fetches: Sakura-Tribe Elder; no
     line of a deck names such a card today). No route: a land, a tutor that
     puts what it finds on top of the library, a ``later`` use, a no-credit
-    mode, a card that matches no piece, a feeder no recursion card pairs with,
-    and a recursion card in a deck with table lines only."""
+    mode, a piece's permission to cast its own line's cards from the graveyard
+    (GRAVEYARD_CAST_PIECES: that card is a piece already), a card that matches
+    no piece, a feeder no recursion card pairs with, and a recursion card in a deck with table lines only."""
     routes = {fetch["card"] for line in assembly_lines for fetches in line["fetches"] for fetch in fetches}
     for line in combo_lines:
         for piece, options in line["deliveries"].items():
             for option in options:
+                if option["role"] == "permission":
+                    continue
                 if option["role"] == "tutor" or option["feeders"] or profiles[piece]["onceLeaves"]:
                     routes.add(option["card"])
                 routes.update(feeder["card"] for feeder in option["feeders"])
@@ -6330,6 +6379,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         tutor_meta, recursion_meta = {}, {}
     for line in combo_lines:
         line["deliveries"] = combo_deliveries(line, profiles, tutor_meta, recursion_meta, commander_name)
+        line["deckCards"] = len(decklist)  # graveyard_size
     # Assembly's minX pieces: those that every combo line of the deck naming
     # them prices at a minimum X. A tutor that puts cards onto the battlefield
     # fills no slot with one (assembly_fetches); a piece some line naming it
@@ -6779,7 +6829,7 @@ def land_play_score(name: str, hand: list[str], profiles: dict, battlefield_land
 def proactive_cast_priority(name: str, profile: dict, commander_name: str,
                             commander_cast: bool,
                             line_members: frozenset = frozenset(),
-                            early: frozenset = frozenset()) -> tuple:
+                            early: frozenset = frozenset(), dearer: frozenset = frozenset()) -> tuple:
     """Sort order for proactive solitaire decisions.
 
     DEC-944 — ``line_members`` are the cards named by the deck's combo gate
@@ -6787,8 +6837,8 @@ def proactive_cast_priority(name: str, profile: dict, commander_name: str,
     card named only in a list entry of a line's pieces or in a slot flagged
     noPriority (owner decision 27, build_goldfish_context). A piece
     outranks the generic threat/draw/filler tiers because it is the cast that
-    advances the turn's line. The order: mana sources first (they are mana
-    positive across the turn and the line needs the mana), then the commander
+    advances the turn's line. The order: mana sources first (they add mana,
+    this turn or later, and the line needs it), then the commander
     (most of the fleet's engines gate on the commander being on the
     battlefield), then the line's pieces, then threats, draw, other
     permanents and the rest; interaction last. For a deck with no combo
@@ -6800,16 +6850,46 @@ def proactive_cast_priority(name: str, profile: dict, commander_name: str,
     ramp value is 0), so before the commander, even on a turn whose mana
     pays for only one of the two; the cast loop still makes it keep the
     DEC-944 holds, and when they block it the commander is cast.
+    ``dearer`` (owner decision 2026-12-22: a mana source that costs more than
+    the uncast commander waits for it): the cards of the hand whose cost as
+    the goldfish would pay it now is above the commander's, both less the
+    SPELL_COST_REDUCERS reductions (dearer_than_commander); empty while the
+    commander cannot be paid for, so then every source keeps its place. While
+    the commander is uncast, a mana source among them is ranked right after
+    the commander: after the other mana sources, before the line's pieces,
+    threats and the rest, by mana value among themselves; it is cast for mana
+    that turn only if the mana left pays for it (Darksteel Monolith's
+    once-a-turn {0} may still take it: free_cast_choice). An ``early`` card does not wait:
+    a credited reducer moved up among the mana sources goes before the
+    commander whatever it costs. A credited reducer that is a line piece, a
+    threat or a draw spell keeps its place after the commander, and one that
+    reduces only its own cost (The Great Henge) is not in ``early``: a mana
+    source, it waits like any other.
     """
     key = _proactive_cast_key(name, profile, commander_name, commander_cast, line_members)
     if name in early and key[0] >= 5:
         return (0, profile["cmc"], 0, name)
+    if not commander_cast and name in dearer and name not in early and key[0] == 0:
+        return (1, *key[1:])
     return key
+
+
+def dearer_than_commander(costs: dict[str, dict], commander_cost: dict) -> frozenset:
+    """The cards whose cost as the goldfish would pay it now (``costs``: the
+    printed cost less the reductions, cast_cost) is above the commander's
+    (``commander_cost``, read the same way), in total mana. What convoke or
+    improvise would tap toward a spell is part of its cost here, on both
+    sides."""
+    return frozenset(name for name, cost in costs.items() if cost["total"] > commander_cost["total"])
 
 
 def _proactive_cast_key(name: str, profile: dict, commander_name: str, commander_cast: bool,
                         line_members: frozenset) -> tuple:
-    """proactive_cast_priority's order before the ``early`` rule."""
+    """proactive_cast_priority's order before the ``early`` rule. Mana sources
+    go by printed mana value, lowest first, whatever they cost this turn; at
+    the same one, the source with the higher static count first (its mana
+    atoms plus the lands it ramps or fetches; a board-dependent source such
+    as Circle of Dreams Druid counts as its printed one)."""
     if profile["isInteraction"]:
         return (99, 99, 99, name)
     if is_mana_source(profile):
@@ -7354,7 +7434,12 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict], library
     card for one in the graveyard, or, with one of its ``feeders`` in the hand
     and paid too, for one in the library (one use of both cards, one piece;
     where the recursion card needs a second card in the graveyard, only while
-    the library holds one). Every assignment of the missing pieces to different cards
+    the library holds one). A piece in the graveyard is also cast from there,
+    its cost paid, when another piece of the line allows it
+    (GRAVEYARD_CAST_PIECES: Underworld Breach) and the graveyard
+    (graveyard_size) holds that many other cards, none of them a piece of the
+    line, for each of the line's pieces there: the escapes that put the line
+    together; those of its later loops are not counted. Every assignment of the missing pieces to different cards
     is tried (rule B7). One use per card (B6): a card that is a piece in hand
     supplies another piece only if it is a permanent, paying only its
     ``*_cost`` on top of the cast already counted (Sun Titan cast as a piece
@@ -7481,15 +7566,24 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict], library
         hand_pieces = {piece for piece in line["pieces"]
                        if piece in hand_names and piece not in battlefield_names}
         supplied = []
+        zones = {piece: card_zone(piece, library, hand, permanents, exiled, commander_name) for piece in missing}
+        in_graveyard = sum(zone is Zone.GRAVEYARD for zone in zones.values())
         for piece in missing:
             piece_options = []
-            zone = card_zone(piece, library, hand, permanents, exiled, commander_name)
             for delivery in line["deliveries"][piece]:
                 card, use = delivery["card"], delivery["use"]
-                if card not in hand_names:
-                    continue
-                supply = piece_supply(zone, delivery["role"])
+                supply = piece_supply(zones[piece], delivery["role"])
                 if supply is Supply.NO:
+                    continue
+                if supply is Supply.WITH_OTHER_CARDS:
+                    others = graveyard_size(line["deckCards"], library, hand, permanents, exiled,
+                                            commander_name) - in_graveyard
+                    if others >= delivery["others"] * in_graveyard:
+                        # Uses no card: ``card`` is a piece, counted and paid as one.
+                        piece_options.append({"uses": frozenset(), "card": card, "kinds": delivery["kinds"],
+                                              "cost": combine_mana_costs(delivery["parts"])})
+                    continue
+                if card not in hand_names:
                     continue
                 if card in hand_pieces:
                     if not use["frontPermanent"]:
@@ -9892,8 +9986,12 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 if not payable(profile, cost):
                     continue
                 candidates.append(name)
-            if not commander_in_play and payable(profiles[commander_name], cast_cost(profiles[commander_name])):
-                candidates.append(commander_name)
+            dearer: frozenset = frozenset()
+            if not commander_in_play:
+                commander_cost = cast_cost(profiles[commander_name])
+                if payable(profiles[commander_name], commander_cost):
+                    candidates.append(commander_name)
+                    dearer = dearer_than_commander({name: cost for name, _, cost in options}, commander_cost)
 
             free_pick = None
             if not candidates:
@@ -9909,7 +10007,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
 
             candidates.sort(key=lambda name: proactive_cast_priority(
                 name, profiles[name], commander_name, commander_in_play,
-                line_members, context["earlyCasts"]))
+                line_members, context["earlyCasts"], dearer))
             # COMMANDER_PING_ENGINE rule F: a finisher is tried before every
             # other candidate, so one that brings E to 40 is cast first.
             if ping_engine is not None:
@@ -10873,7 +10971,22 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
     "Landscape) are cracked at the end of the turn with mana the turn left when they net a land, a "
     "{T} cost needing them untapped, and \"share a land type\" finds the most lands of one type. Mana "
     "sources for the cast order, the mulligan and the holds: a permanent with mana every turn, a "
-    "land-ramp spell, a land-fetching permanent, an imprint permanent. availableMana is the mana the "
+    "land-ramp spell, a land-fetching permanent, an imprint permanent. "
+    "While the commander is uncast, at any point of a turn whose mana can pay for it, a mana source "
+    "that costs more than the commander waits for it (owner decision 2026-12-22), both read at the "
+    "cost the goldfish would pay at that point, the reductions credited below taken off (what "
+    "convoke or improvise would tap is still part of the cost): it is ranked right after the "
+    "commander, after the other mana sources and before combo pieces, threats and the rest, and is "
+    "cast for mana that turn only if the mana left pays for it (Darksteel Monolith's once-a-turn "
+    "free cast may still take it). One that costs the same or less goes first, and while the mana "
+    "cannot pay for the commander every mana source keeps its place. One whose own mana would have "
+    "paid for the commander that turn (Skyshroud Claim's Forests, The Great Henge's {G}{G}, Ugin, "
+    "Eye of the Storms' {C}{C}{C}) waits all the same (reads low). A credited cost reducer that the "
+    "order would otherwise put after threats and draw spells is cast with the mana sources, before "
+    "the commander whatever it costs, unless that would spend mana held back; one ranked as a combo "
+    "piece, a threat or a draw spell comes after the commander, and The Great Henge, which reduces "
+    "only its own cost, waits like any other source. "
+    "availableMana is the mana the "
     "pilot could have spent that turn: the turn's pool plus every mana added during the turn (cast "
     "triggers, landfall triggers, sources and lands that came online untapped, the end of the turn's land fetches "
     "included, mana of lands given up or of a Saga leaving after it was tapped). The other per-turn "
@@ -11589,9 +11702,7 @@ def cast_substitutes_text(names: tuple, profiles: dict) -> str:
                "that is above its printed power)"
                if any(profiles[name]["combat"] for name in names) else "")
             + ("; Ugin, Eye of the Storms makes his {C}{C}{C} and draws his card on the turn he is cast, though only "
-               "one of his loyalty abilities can be activated each turn (reads high), and as a mana source he is "
-               "cast before the commander on a turn whose mana pays for only one of the two, which delays the "
-               "commander and leaves him without the cascades it would give him (reads low)"
+               "one of his loyalty abilities can be activated each turn (reads high)"
                if "Ugin, Eye of the Storms" in names else "")
             + ". ")
 
@@ -11722,8 +11833,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             f"{GOLDFISH_GAMES:,}-game solitaire heuristic. Every turn draws a card, turn 1 "
             "included: the simulation models a four-player free-for-all Commander game, in which "
             "no player skips the draw step of their first turn (CR 103.8c). Sequencing: land "
-            "drop, cheapest ramp, "
-            "commander on affordability, combo/assembly pieces, biggest affordable threat, then "
+            "drop, mana sources by printed mana value, lowest first (one that costs more than the "
+            "commander waits for it, below), commander on affordability, combo/assembly pieces, biggest affordable threat, then "
             "other proactive spells. "
             "Mana is spent once per turn: the turn's pool is built after the land drop and each "
             "cast removes the sources it paid with, so the whole turn's casts (plus the combo and "
@@ -11732,8 +11843,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "Cast priority holds mana for the line instead of emptying the pool into filler "
             "(DEC-944). The commander, mana sources and the castable cards named by the deck's "
             "combo gate or KEY_COMBOS assembly slots (not a card named only in a list of a combo "
-            "line's pieces or in a slot flagged noPriority) are cast freely — mana sources are mana-positive across "
-            "the turn and a piece cast advances a line rather than spending it. Every other cast "
+            "line's pieces or in a slot flagged noPriority) are cast freely — a mana source adds mana, this "
+            "turn or later, and a piece cast advances a line rather than spending it. Every other cast "
             "is filler, and filler is skipped when the pool it would leave behind no longer pays "
             "for (a) a combo or assembly line that was reachable this turn before the cast, or "
             "(b) the deck's configured paid activations: one commander Egg activation while the "
@@ -11760,7 +11871,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ("In this deck Combo lethal is the land-sacrifice engine's readiness (below), not the check "
                "this sentence describes; the deck has no kind:'combo' entry. " if land_engine is not None else "")
             + "Combo lethal = at least one winConditions[] entry tagged kind:'combo' has all pieces "
-            "present (hand, battlefield, or supplied by a substitute) and the combined mana cost "
+            "present (hand, battlefield, supplied by a substitute, or cast from the graveyard where the "
+            "line's own Underworld Breach allows it, below) and the combined mana cost "
             "payable. A substitute is a tutor or recursion card in hand (decklist[] role tutor or "
             "recursion), read by its tags (combo-check step 1, owner-approved 2026-11-24): the card "
             "types, subtypes, colours and mana value it may find or return, read on the piece's front "
@@ -11786,7 +11898,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "(reads too little), nor a sacrifice that would remove it (reads too much; no deck "
             "holds two gods whose creature status depends on devotion); below "
             "it, it is still the bargain object as an enchantment and, in the hand, a creature card "
-            "to discard. Each card supplies one piece; a permanent "
+            "to discard. Each tutor or recursion card supplies one piece; a permanent "
             "piece cast from the hand may also supply one other piece with its own ability (Sun "
             "Titan returning Kaya's Ghostform), paying only that ability's cost. Every assignment of "
             "the missing pieces to different cards is tried. "
@@ -11796,7 +11908,12 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "hand that puts it into the graveyard (Entomb, Buried Alive), both cards paid and used for "
             "that one piece; nothing supplies a piece in exile or one on the battlefield as a land. "
             "Victimize, which needs two creature cards in the graveyard, pairs with Buried Alive only, "
-            "while the library holds a second creature card. "
+            "while the library holds a second creature card. A combo line that names Underworld Breach "
+            "(chain-ignition's, the only one today) also takes a piece of its own from the graveyard, at "
+            "that card's mana cost, while the graveyard holds three other cards, no piece of the line "
+            "among them, for each such piece (owner-approved 2026-12-22: Breach's escape cost); the "
+            "Breach may be in the hand or supplied by a tutor, and one Breach serves each of those "
+            "pieces. The graveyard is counted as the deck's cards in no other zone. "
             "A card in none of the zones the goldfish tracks (library, hand, battlefield, command zone, "
             "an imprint's exile) is read as in the graveyard. Reads low: only the spells and one-shot "
             "permanents the goldfish itself uses up, the permanents it sacrifices to fetch a land "
@@ -11805,18 +11922,21 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "(gathering-shadow's tempt discards and scorched-orbit's mills are, in decks with no combo "
             "line); Buried Alive counts one card of three; Entomb with Victimize is not counted; Goblin "
             "Engineer's search is not performed; zada-hedron-grinder's Underworld Breach counts only for "
-            "a piece that reached the graveyard, which none does today; chain-ignition's own Breach line "
-            "does not count a piece that Underworld Breach could cast from the graveyard, so a Lotus "
-            "Petal already spent for mana leaves it not ready; Finale of Devastation's graveyard search "
-            "is not read. Reads high: Victimize for a piece already in the graveyard with no second "
-            "creature card there; Victimize's second creature card in the library, which another card "
-            "used in the same check (a tutor alone, or one paired with a recursion card) may take too; "
-            "the escape of zada-hedron-grinder's Underworld Breach, whose three exiled cards are not "
-            "charged; a card that goes to exile and is read as in the graveyard: a spell that exiles "
-            "itself as it resolves (such as Spirit Water Revival), and scorched-orbit's warp cards at "
-            "the end step (no combo line names one today). Reads either way: a ping engine's "
-            "draw-and-discard trigger, which puts the card it drew into the graveyard, not the one a "
-            "pilot would discard (no deck credits one today). "
+            "a piece that reached the graveyard, which none does today; Finale of Devastation's "
+            "graveyard search is not read; where Underworld Breach's own line casts a piece from the "
+            "graveyard, the three other cards for each such piece must be there before the line starts, "
+            "though in play Brain Freeze, cast first on yourself, mills three a copy, and a tutor that "
+            "finds Breach, in the graveyard once it is cast, is not counted as one of them. Reads high: "
+            "Victimize for a piece already in the graveyard with no second creature card there; "
+            "Victimize's second creature card in the library, which another card used in the same check "
+            "(a tutor alone, or one paired with a recursion card) may take too; the escape of "
+            "zada-hedron-grinder's Underworld Breach, whose three exiled cards are not charged; "
+            "Underworld Breach's own line, whose later loops' escapes are not charged and whose count of "
+            "the graveyard includes a spell that exiled itself (slightly); a card that goes to exile and "
+            "is read as in the graveyard: a spell that exiles itself as it resolves (such as Spirit "
+            "Water Revival), and scorched-orbit's warp cards at the end step (no combo line names one "
+            "today). Reads either way: a ping engine's draw-and-discard trigger, which puts the card it "
+            "drew into the graveyard, not the one a pilot would discard (no deck credits one today). "
             "Not modelled as supplies, by the owner's decision of 2026-12-22: tutor and recursion "
             "abilities of permanents on the battlefield and of lands, equip costs other than a line's "
             "listed haste Equipment, and discard, mill and death, beyond what the goldfish itself does, "
@@ -11827,11 +11947,13 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "cannot act the turn the card is cast (tutor_timing / "
             "recursion_timing 'later'), a land in hand, a card that returns only itself or acts only "
             "after a permanent dies, and a no-credit card (tutor_mode or recursion_mode 'none': a "
-            "restriction the tags cannot state, where crediting it would mostly be wrong). Other "
+            "restriction the tags cannot state, where crediting it would mostly be wrong; "
+            "chain-ignition's Underworld Breach is one, except for its own line's pieces, above). Other "
             "restrictions the tags cannot state are credited, the gap a known limit: a condition not "
-            "tested (Unfinished Business, Gamble, Underworld Breach), several cards counted "
-            "as one (Agadeem's Awakening, Victimize). Not counted: life paid, cards exiled from the "
-            "graveyard, a random discard, "
+            "tested (Unfinished Business, Gamble, Underworld Breach as a recursion card), several cards counted "
+            "as one (Agadeem's Awakening, Victimize). Not counted: life paid, cards a recursion "
+            "card exiles from the graveyard (the three other cards of a line's own Underworld Breach are "
+            "checked, above), a random discard, "
             "equip (but a combo line's listed haste Equipment, winConditions[].readyHaste, pays its "
             "equip), improvise; a card that finds or returns several counts one, and a piece put onto "
             "the battlefield does not then supply another piece with its own ability. A split card "
