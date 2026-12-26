@@ -172,9 +172,9 @@ class BloomTenderTests(unittest.TestCase):
         # Changeling Outcast ({B}) black. Nameless Inversion is a Kindred
         # Instant: not a permanent. Turn 1 Command Tower; turn 2 the second
         # land, which with the Tower pays Tender's {1}{G}; turn 3 Tender adds
-        # one mana of each colour among the creatures out. With Changeling
-        # Outcast or Nameless Inversion in the hand, the module casts it on
-        # turn 1 ({B} after the Ur-Dragon's {1} less) off the Tower.
+        # one mana of each colour among the creatures out. Changeling Outcast
+        # is cast on turn 1 ({B}) off the Tower; Nameless Inversion stays in
+        # the hand.
         cases = {
             # Tower (W/U/B/R/G), Forest, Tender's {G}.
             "alone": (["Command Tower", "Forest", "Bloom Tender"], [3], (1, 1, 1, 1, 3)),
@@ -290,6 +290,108 @@ class SpendableManaTests(unittest.TestCase):
         # pays Sol Ring: {W}{C}{C} (3) can. Turn 1: {B}, no.
         stats = drawn_game(["Swamp", "Plains", "Sylvia Brightspear"], draws=[ATARKA, "Sol Ring"])
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+
+
+class HeldInstantTests(unittest.TestCase):
+    """The module casts the changelings that are permanents. It casts no
+    instant or sorcery except its two land searches, so Nameless Inversion
+    stays in the hand. Card texts: Nameless Inversion {1}{B}, "Kindred Instant — Shapeshifter",
+    "Changeling (This card is every creature type.) Target creature gets
+    +3/-3 and loses all creature types until end of turn."; a Dragon spell,
+    so {B} after the Ur-Dragon's eminence, as Changeling Outcast ({B}, no
+    generic mana to take off), a creature, is: each game is played with one,
+    then with the other, on the same lands, unless the test says otherwise."""
+
+    def test_a_held_instant_stays_in_the_hand(self):
+        # Turn 1: Swamp (before the Plains by name), {B}, which pays either
+        # card; turn 2: Plains; no third land. The Outcast is cast on turn 1:
+        # a castable spell that turn, none left in the hand after it (Atarka,
+        # {4}{R}{G}, never is). The Inversion is not cast: still in the hand
+        # on turns 2 and 3, castable off the Swamp. A spell castable on turns
+        # 1 to 3; changelings on the battlefield on turns 1 to 3.
+        cases = {"Changeling Outcast": ([1, 0, 0], [1, 1, 1]),
+                 "Nameless Inversion": ([1, 1, 1], [0, 0, 0])}
+        got = {}
+        for card in cases:
+            stats = drawn_game(["Swamp", "Plains", card])
+            got[card] = ([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)],
+                         [stats["changelings_by_turn"][t][0] for t in (1, 2, 3)])
+        self.assertEqual(got, cases)
+
+    def test_a_held_instant_does_not_ready_the_engine(self):
+        # Nine lands by turn 9 (SpendableManaTests: Swamp, Plains, Plains,
+        # Mountain, Island, Forest x2, the second Mountain on turn 8, the last
+        # Forest on turn 9), every colour: the Ur-Dragon's nine mana is
+        # payable on turn 9. The engine is ready then only with a changeling
+        # on the battlefield: the Outcast, cast on turn 1, is; the Inversion
+        # is in the hand. Mana, Ur-Dragon, engine, changelings on turn 9.
+        cases = {"Changeling Outcast": ([9], 1, 1, [1]),
+                 "Nameless Inversion": ([9], 1, 0, [0])}
+        got = {}
+        for card in cases:
+            stats = drawn_game(SpendableManaTests.LANDS + [card],
+                               draws=SpendableManaTests.LAND_DRAWS + ["Mountain"])
+            got[card] = (turns(stats, 9), stats["ur_castable_by_turn"][9], stats["engine_ready_by_turn"][9],
+                         stats["changelings_by_turn"][9])
+        self.assertEqual(got, cases)
+
+    def test_a_held_instant_is_not_an_elf_on_the_battlefield(self):
+        # Priest of Titania {1}{G}, "Creature — Elf Druid": "{T}: Add {G} for
+        # each Elf on the battlefield." Turn 1: Swamp, {B} (the Outcast is
+        # cast). Turn 2: Forest; {B}{G} pay the Priest. Turn 3: no land; the
+        # Swamp's {B}, the Forest's {G} and the Priest's {G} for each Elf: the
+        # Priest and the Outcast (every creature type), 4 mana, 3 green; the
+        # Priest alone beside an Inversion in the hand, 3 mana, 2 green.
+        cases = {"Changeling Outcast": ([4], (0, 0, 1, 0, 3)),
+                 "Nameless Inversion": ([3], (0, 0, 1, 0, 2))}
+        got = {}
+        for card in cases:
+            stats = drawn_game(["Swamp", "Forest", "Priest of Titania", card])
+            got[card] = (turns(stats, 3), colours(stats, 3))
+        self.assertEqual(got, cases)
+
+    def test_only_a_permanent_changeling_is_put_on_the_battlefield(self):
+        # Made-up {B} changelings, one for each type line, off a turn-1 Swamp:
+        # a permanent is on the battlefield at the end of the turn; an
+        # instant or sorcery never is. A creature with an Adventure is a
+        # creature card (its front half's type), so a permanent. The mana
+        # cost is the front half's too: {B}, which the Swamp pays, never the
+        # back half's {1}{G}. Turn 2 has no land and draws Atarka: the Swamp's
+        # {B} has a castable spell only if the made-up card is still in the
+        # hand, so not for a permanent, cast on turn 1. Changelings on the
+        # battlefield on turn 1, a spell castable on turn 2.
+        cases = {
+            "Creature — Shapeshifter": (1, 0),
+            "Kindred Artifact — Shapeshifter": (1, 0),
+            "Kindred Enchantment — Shapeshifter": (1, 0),
+            "Creature — Shapeshifter // Instant — Adventure": (1, 0),
+            "Kindred Instant — Shapeshifter": (0, 1),
+            "Kindred Sorcery — Shapeshifter": (0, 1),
+        }
+        got = {}
+        for type_line in cases:
+            probe = dict(METADATA, **{"Probe Changeling": {
+                "type_line": type_line, "mana_cost": "{B} // {1}{G}" if "//" in type_line else "{B}", "cmc": 1.0,
+                "oracle_text": "Changeling (This card is every creature type.)", "colors": ["B"]}})
+            stats = pinned_game(["Swamp", "Probe Changeling"] + [ATARKA] * 5, [ATARKA] * 14, metadata=probe)
+            got[type_line] = (stats["changelings_by_turn"][1][0], stats["castable_spell_by_turn"][2])
+        self.assertEqual(got, cases)
+
+    def test_firdoch_core_is_still_cast(self):
+        # Firdoch Core {3}, "Kindred Artifact — Shapeshifter": {2} after
+        # eminence. Turn 2: Swamp and Plains pay it: on the battlefield.
+        stats = drawn_game(["Swamp", "Plains", "Firdoch Core"])
+        self.assertEqual([stats["changelings_by_turn"][t][0] for t in (1, 2)], [0, 1])
+
+    def test_a_held_instant_spends_no_mana(self):
+        # The Inversion ({B}, cheaper than Firdoch Core's {2}) is drawn on
+        # turn 2. Swamp and Plains, two mana, pay the Core that turn: one
+        # changeling out. "{T}: Add one mana of any color.": turn 3, with no
+        # land, has the Swamp, the Plains and the Core, 3 mana. Had the
+        # Inversion taken the {B}, the Core would not be out on turn 2, and
+        # turn 3 would have 2 mana.
+        stats = drawn_game(["Swamp", "Plains", "Firdoch Core"], draws=[ATARKA, "Nameless Inversion"])
+        self.assertEqual((stats["changelings_by_turn"][2], turns(stats, 3)), ([1], [3]))
 
 
 class UrDragonCostReducerTests(unittest.TestCase):

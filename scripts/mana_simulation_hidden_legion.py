@@ -68,6 +68,11 @@ How the lands and mana cards are read (mana-table fix, owner-approved
   the new card makes this turn. Total and each colour: their highest point;
   the Ur-Dragon, engine readiness and "a spell castable": at one point, with
   that point's pool, changelings, hand and cost reducers.
+- A changeling that is an instant or sorcery (Nameless Inversion) is never
+  cast (owner-approved 2026-12-26): the module casts no instant or sorcery
+  except its two land searches. It stays in the hand, a spell that can be
+  castable at a point, and is no changeling, Elf or colour on the
+  battlefield.
 - Kept (plan decision 3): Three Tree Mascot as a mana creature making one
   mana of any colour (the card only turns {1} into one mana of any colour:
   reads high); Cavern of Souls as one mana of any colour (its colours are
@@ -550,7 +555,7 @@ class GameState:
     def creature_colors(self) -> set[str]:
         """The colours among the creature cards on the battlefield (Bloom
         Tender's vivid). A card the module casts that is not a creature
-        (Nameless Inversion, Firdoch Core) is not one."""
+        (Firdoch Core) is not one."""
         colors = set()
         for name in self.battlefield_creatures:
             meta = self.metadata.get(name, {})
@@ -781,7 +786,9 @@ class GameState:
         return pool
 
     def _try_cast_changelings(self, pool: ManaPool):
-        """Cast changelings from hand cheapest-first to build the tribe."""
+        """Cast changelings from hand cheapest-first to build the tribe. Only
+        permanents: an instant or sorcery (by its front face) stays in the
+        hand."""
         # Build candidate list with effective cost
         candidates = []
         for name in self.hand:
@@ -790,6 +797,9 @@ class GameState:
             if name in DORK_NAMES:
                 continue  # already handled (Three Tree Mascot)
             if name == "Morophon, the Boundless":
+                continue
+            front_type = self.metadata.get(name, {}).get("type_line", "").split("//")[0]
+            if "Instant" in front_type or "Sorcery" in front_type:
                 continue
             mc = self.metadata.get(name, {}).get("mana_cost", "")
             if not mc:
