@@ -2,7 +2,9 @@
 
 Each ``scripts/mana_simulation_{deck}.py`` keeps tables keyed by card name
 (rocks, dorks, ramp, land colours, tapped lands, cast-order lists, engine
-payoffs) and code that tests a card name. An entry for a card the deck no
+payoffs) and code that tests a card name; anvil-chorus's holds one table, its
+``DECK`` declaration, played by ``scripts/mana_engine_lib.py``, which names no
+card (tests/test_mana_engine_lib.py). An entry for a card the deck no
 longer runs is dead: nothing reads it, and it reads as if the card were still
 modeled. This guard reads every string constant in a module's code that is a
 card name and fails, naming the module, the table (the top-level assignment or

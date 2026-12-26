@@ -146,5 +146,247 @@ class LandTableTests(unittest.TestCase):
             pinned_game(["Plains"] * 3 + [FILLER] * 4, rest=[made_up] + [FILLER] * 13, metadata=metadata)
 
 
+MAP = "Archaeomancer's Map"
+CALL = "Emeria's Call // Emeria, Shattered Skyclave"
+WITCH = "Witch Enchanter // Witch-Blessed Meadow"
+AMBUSH = "Razorgrass Ambush // Razorgrass Field"
+
+
+def game(hand, draws=(), metadata=METADATA):
+    """One pinned game: ``hand`` filled up to seven with Cavalries, then
+    ``draws`` on turns 1, 2, ... and Cavalries after them."""
+    return pinned_game(hand + [COSTLY] * (7 - len(hand)),
+                       [COSTLY] * (12 - len(draws)) + list(reversed(draws)), metadata)
+
+
+class FixedGameTests(unittest.TestCase):
+    """The turn, the payment and the counts, one rule a game. Card texts
+    beside those above: Sol Ring {1}; Archaeomancer's Map {2}{W}, up to two
+    basic Plains into the hand (one is the turn's land drop when none was
+    made); Swords to Plowshares {W}."""
+
+    def test_a_plains_is_played_before_a_colourless_land(self):
+        # Turn 1: the Plains, {W}. Turn 2: War Room beside it, still one {W}.
+        # (War Room first: no {W} on turn 1.)
+        self.assertEqual(figures(game(["War Room", "Plains"]), "w_by_turn", (1, 2)), [1, 1])
+
+    def test_an_untapped_land_is_played_before_a_tapped_one(self):
+        # Turn 1: War Room, untapped: 1. Turn 2: Windbrisk Heights enters
+        # tapped: still 1, and one tapped land drop.
+        stats = game(["Windbrisk Heights", "War Room"])
+        self.assertEqual((figures(stats, "mana_by_turn", (1, 2)), figures(stats, "tapped_land_turns", (1, 2))),
+                         ([1, 1], [0, 1]))
+
+    def test_a_tie_between_lands_goes_to_the_later_name(self):
+        # War Room ({C}) and a modal land ({W}) tie. "Witch Enchanter" comes
+        # after "War Room" and is played on turn 1: {W}. "Emeria's Call" and
+        # "Razorgrass Ambush" come before it: War Room, no {W}. The hand's
+        # order does not matter.
+        for modal, white in ((WITCH, 1), (CALL, 0), (AMBUSH, 0)):
+            for hand in ([modal, "War Room"], ["War Room", modal]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(figures(game(hand), "w_by_turn", (1,)), [white])
+
+    def test_a_rock_is_cast_before_a_land_search(self):
+        # Turn 3: three Plains, Sol Ring drawn. It takes one: {W}{W}{C}{C},
+        # 4, the turn's highest. The Map takes three of those and its two
+        # Plains go to the hand. Turn 4: four Plains and Sol Ring, 6. (The Map
+        # first: 3 on turn 3, and Sol Ring not cast.)
+        stats = pinned_game(["Plains"] * 3 + [MAP] + [COSTLY] * 3,
+                            rest=["Plains"] * 2 + [COSTLY] * 10 + ["Sol Ring", COSTLY, COSTLY])
+        self.assertEqual(figures(stats, "mana_by_turn", (2, 3, 4)), [2, 4, 6])
+
+    def test_generic_is_paid_with_colourless_mana_first(self):
+        # Turn 1: a Plains pays Sol Ring. Turn 2: {W}{W}{C}{C}; {C}{C} pays
+        # the Signet, which adds {W}: three {W}. (Paid with {W}{W}: two at
+        # most.)
+        stats = game(["Plains", "Plains", "Sol Ring"], [COSTLY, "Arcane Signet"])
+        self.assertEqual(figures(stats, "w_by_turn", (2,)), [3])
+
+    def test_a_land_search_card_is_no_mulligan_source(self):
+        # One Plains and the Map: one source, so mulliganed; dealt the same
+        # again, mulliganed a second time and kept.
+        self.assertEqual(dict(game(["Plains", MAP])["mulligan_attempts"]), {2: 1})
+
+    def test_a_turn_without_white_is_counted(self):
+        # Turn 1: War Room, no {W}. Turn 2: the Plains drawn, {W}. Sol Ring is
+        # the second source, which keeps the hand.
+        self.assertEqual(figures(game(["War Room", "Sol Ring"], [COSTLY, "Plains"]), "zero_w_by_turn", (1, 2)), [1, 0])
+
+    def test_the_commander_counts_from_its_first_payable_turn_on(self):
+        # Four Plains, one a turn: {3}{W} is first payable on turn 4, and
+        # turns 4 to 10 count.
+        stats = game(["Plains"] * 4)
+        self.assertEqual((figures(stats, "commander_by_turn", range(1, 11)), stats["commander_castable_turn"]),
+                         ([0, 0, 0, 1, 1, 1, 1, 1, 1, 1], [4]))
+
+    def test_the_commander_needs_white(self):
+        # Turn 2: War Room, Three Tree City and Sol Ring make four {C}, which
+        # do not pay {3}{W}. Turn 3: a Plains too, 5: payable.
+        stats = game(["War Room", "Three Tree City", "Sol Ring"], [COSTLY, COSTLY, "Plains"])
+        self.assertEqual((figures(stats, "mana_by_turn", (2, 3)), figures(stats, "commander_by_turn", (2, 3))),
+                         ([4, 5], [0, 1]))
+
+    def test_a_spell_payable_only_before_a_rock_is_paid_counts(self):
+        # Turn 2: {W}{W} would pay Pearl Medallion {2}; the Signet is paid and
+        # leaves its {W}. The point after the land drop counts.
+        stats = game(["Plains", "Plains", "Arcane Signet", "Pearl Medallion"])
+        self.assertEqual(figures(stats, "castable_spell_by_turn", (1, 2)), [0, 1])
+
+    def test_a_mana_card_left_in_the_hand_is_no_castable_spell(self):
+        # Turn 3: {W}{W}{W} would pay the Map {2}{W}; the Signet drawn is paid
+        # first and the Map stays in the hand: no castable spell.
+        stats = game(["Plains"] * 3 + [MAP], [COSTLY, COSTLY, "Arcane Signet"])
+        self.assertEqual(figures(stats, "castable_spell_by_turn", (2, 3)), [0, 0])
+
+    def test_curve_out_needs_a_castable_spell_from_turn_1(self):
+        # Swords {W} is castable on each of turns 1-4. Pearl Medallion {2} is
+        # not on turn 1.
+        self.assertEqual([game(["Plains"] * 3 + [spell])["curve_out_games"] for spell in (FILLER, "Pearl Medallion")],
+                         [1, 0])
+
+    def test_a_spell_costing_x_alone_is_castable_and_one_that_takes_no_mana_is_not_counted(self):
+        # Made-up sorceries, and no land in the game: {X} at X = 0 is payable
+        # from no mana. {0}, or {W/P} (2 life), takes no mana: passed over.
+        for cost, castable in (("{X}", 1), ("{0}", 0), ("{W/P}", 0)):
+            with self.subTest(cost=cost):
+                stats = game(["Sol Ring", "Sol Ring", "Probe"], metadata=self.with_probe(cost))
+                self.assertEqual(figures(stats, "castable_spell_by_turn", (1,)), [castable])
+
+    def test_an_unread_symbol_stops_the_run_beside_a_payable_spell(self):
+        # Turn 1: the Plains pays Swords {W}. A made-up {S} spell in the same
+        # hand is read all the same, on either side of it.
+        for spells in ([FILLER, "Probe"], ["Probe", FILLER]):
+            with self.subTest(hand=spells), self.assertRaisesRegex(
+                    ValueError, r"mana_simulation_anvil_chorus: \{S\} in \{S\} is not priced here"):
+                game(["Plains", "Plains"] + spells, metadata=self.with_probe("{S}"))
+
+    def test_a_refused_cost_is_quoted_as_the_card_data_gives_it(self):
+        # Spaces around the symbol stay in the message; only the front half of
+        # a two-faced cost is trimmed.
+        for cost, quoted in ((" {S} ", " {S} "), (" {S} // {W}", "{S}")):
+            with self.subTest(cost=cost), self.assertRaises(ValueError) as refused:
+                sim.parse_mana_cost(cost)
+            with self.subTest(cost=cost, part="message"):
+                self.assertIn(f": {{S}} in {quoted} is not priced here", str(refused.exception))
+
+    def test_a_cost_that_is_a_number_stops_the_run(self):
+        # Bad card data (a number, not a text) is no free spell.
+        with self.assertRaises(TypeError):
+            game(["Plains", "Plains", "Probe"], metadata=self.with_probe(3))
+
+    def test_a_spell_with_no_cost_in_the_card_data_is_passed_over(self):
+        # A made-up sorcery whose cost is null, then blank: the run goes on
+        # and counts no castable spell on turn 1.
+        for cost in (None, ""):
+            with self.subTest(cost=cost):
+                try:
+                    stats = game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))
+                except (TypeError, ValueError) as error:
+                    self.fail(f"the run stopped: {error!r}")
+                self.assertEqual(figures(stats, "castable_spell_by_turn", (1,)), [0])
+
+    @staticmethod
+    def with_probe(cost):
+        return dict(METADATA, Probe={"type_line": "Sorcery", "mana_cost": cost, "cmc": 0})
+
+
+class PaidMulliganTests(unittest.TestCase):
+    """Two sevens mulliganed, the third kept with one card bottomed. The cards
+    that are no mana source go first, so the order of the lands and the rocks
+    is not read, nor the card data behind it, while such a card is left."""
+
+    def kept(self, seven, metadata, land_set):
+        """The kept game: two sevens of Cavalries, then ``seven``."""
+        cavalries = [COSTLY] * 14
+        deals = iter([seven + cavalries, seven + cavalries, cavalries + seven])
+        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+            try:
+                return sim.commander_mulligan(seven + cavalries, metadata, land_set)
+            except (TypeError, ValueError) as error:
+                self.fail(f"the mulligan stopped: {error!r}")
+
+    def test_a_rock_with_no_mana_value_is_not_read_beside_a_spell(self):
+        # Two Plains, both rocks (Sol Ring's mana value null in the card data)
+        # and three Cavalries: a Cavalry is bottomed.
+        metadata = dict(METADATA, **{"Sol Ring": {**METADATA["Sol Ring"], "cmc": None}})
+        game = self.kept(["Plains", "Plains", "Sol Ring", "Arcane Signet"] + [COSTLY] * 3, metadata, {"Plains"})
+        self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
+                         (2, COSTLY, ["Arcane Signet", COSTLY, COSTLY, "Plains", "Plains", "Sol Ring"]))
+
+    def test_a_land_with_no_entry_is_not_read_beside_a_spell(self):
+        # A made-up land, two Plains and four Swords: a Swords is bottomed.
+        game = self.kept(["Made-up Land", "Plains", "Plains"] + [FILLER] * 4, METADATA, {"Made-up Land", "Plains"})
+        self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
+                         (2, FILLER, ["Made-up Land", "Plains", "Plains"] + [FILLER] * 3))
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order on an empty battlefield, written lowest first. A
+    land that enters untapped is played before one that enters tapped; then
+    Plains, then Castle Ardenvale, Eiganjo and Minas Tirith, then the two
+    lands that always enter tapped, then the rest; a tie goes to the later
+    name. Castle Ardenvale (no Plains out) and Minas Tirith (no two lands out)
+    enter tapped here."""
+
+    ORDER = ["Emeria, the Sky Ruin", "Windbrisk Heights", "Castle Ardenvale", "Minas Tirith", CALL, AMBUSH,
+             "Three Tree City", "War Room", WITCH, "Eiganjo, Seat of the Empire", "Plains"]
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # A seven of lands kept on the paid mulligan bottoms the one the land
+        # drop ranks lowest. The deck is that seven and fourteen Cavalries;
+        # its deals: two sevens of Cavalries (no source, mulliganed), then the
+        # seven of lands. Each neighbouring pair of ORDER, with either of the
+        # two held six times.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    rest = [COSTLY] * 14
+                    deals = iter([seven + rest, seven + rest, rest + seven])
+                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.commander_mulligan(seven + rest, METADATA, set(seven))
+                    self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-23: 60 entries are no land,
+        # Sol Ring and Arcane Signet among them (2 rocks; 58 spells, the three
+        # land-search cards and Pearl Medallion included). Lands: 29 Plains
+        # (one entry of quantity 29), 7 other lands and 3 modal cards. A swap
+        # that moves these counts updates them by hand.
+        deck = json.loads((ROOT / "data" / "commanders" / "anvil-chorus" / "deck.json").read_text())
+        cards = sim.build_decklist(deck)
+        kinds = sim.classify_cards(cards, METADATA)
+        self.assertEqual((len(cards), cards.count("Plains"), {kind: len(names) for kind, names in kinds.items()}),
+                         (99, 29, {"lands": 39, "rocks": 2, "spells": 58}))
+        self.assertEqual((sorted(kinds["rocks"]), {MAP, "Solemn Simulacrum", "Stoic Farmer"} - set(kinds["spells"]),
+                          {CALL, WITCH, AMBUSH} - set(kinds["lands"])),
+                         (["Arcane Signet", "Sol Ring"], set(), set()))
+
+
+class MalformedDecklistTests(unittest.TestCase):
+    def test_an_entry_with_no_name_stops_the_run_at_any_quantity(self):
+        # A quantity of 0 too: the entry is read before it is counted.
+        for quantity in (0, 1):
+            with self.subTest(quantity=quantity), self.assertRaises(KeyError):
+                sim.build_decklist({"decklist": [{"quantity": quantity}]})
+
+
+class MergeTests(unittest.TestCase):
+    def test_two_chunks_add_up(self):
+        # One game of four Plains (Fíli payable on turn 4) and one of three
+        # War Rooms and four Swords (three mana from turn 3, no {W} at all).
+        merged = sim.merge_stats([game(["Plains"] * 4), game(["War Room"] * 3 + [FILLER] * 4)])
+        self.assertEqual((merged["mana_by_turn"][4], merged["w_by_turn"][4], merged["zero_w_by_turn"][1],
+                          merged["commander_by_turn"][4], merged["commander_castable_turn"]),
+                         ([4, 3], [4, 0], 1, 1, [4]))
+        self.assertEqual((dict(merged["hand_land_counts"]), dict(merged["mulligan_attempts"])), ({4: 1, 3: 1}, {0: 2}))
+
+    def test_a_count_of_games_adds_up(self):
+        # Three Plains and four Swords curve out: two such games, 2.
+        self.assertEqual(sim.merge_stats([game(["Plains"] * 3 + [FILLER] * 4)] * 2)["curve_out_games"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
