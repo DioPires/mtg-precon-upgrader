@@ -714,7 +714,7 @@ class ManaCreatureTests(unittest.TestCase):
     def test_an_elf_counter_counts_itself_and_the_changelings(self):
         # T3 (T4, T5) the creature's one mana joins the lands' and Realmwalker
         # is out by then; the turn after, it counts two. The Channeler's two
-        # are of any colour: {W} 2.
+        # are of any one colour: {W} 2.
         cases = {   # the creature, its Forests: the mana of turns 1-6, {W} on turn 6
             ("Priest of Titania", 3): ([1, 2, 4, 5, 5, 5], 0),
             ("Elvish Archdruid", 3): ([1, 2, 3, 5, 5, 5], 0),
@@ -746,21 +746,6 @@ class ManaCreatureTests(unittest.TestCase):
                                              "mana_by_turn", 4)[3] for counter, type_line in cases}
         self.assertEqual(got, cases)
 
-    def test_wirewood_channelers_mana_may_be_of_two_colours(self):
-        # A kept stand-in, reading high. The card: "Add X mana of any one
-        # color, where X is the number of Elves on the battlefield." Lands
-        # that make {W}, {U} and {G} only, one a turn: Plains, Island, three
-        # Forests, then an Island and a Plains. T3 the first Forest's {G}
-        # pays Realmwalker at {1}{G}, T4 the four lands pay the Channeler
-        # {3}{G}: two Elves, two mana from T5 (7, 8, 9). T7: the Ur-Dragon's
-        # {4}{W}{U}{B}{R}{G} with {B} and {R} from the Channeler: payable, a
-        # changeling out. By the card her two are {B}{B} or {R}{R}: not payable.
-        stats = drawn_game(["Forest", "Forest", "Island", "Plains", "Forest", "Realmwalker", "Wirewood Channeler"],
-                           draws=[ATARKA] * 5 + ["Island", "Plains"])
-        self.assertEqual([by_turn(stats, key, 7) for key in ("mana_by_turn", "ur_castable_by_turn",
-                                                             "engine_ready_by_turn")],
-                         [[1, 2, 3, 4, 7, 8, 9], [0] * 6 + [1], [0] * 6 + [1]])
-
     def test_an_elf_cast_later_in_the_turn_adds_nothing_that_turn(self):
         # A floor. T1 Mountain; T2 Forest: the Priest. T3: {R}, {G} and the
         # Priest's {G}, 3: Dragonlord's Servant ({1}{R}: Dragon spells cost
@@ -789,6 +774,174 @@ class ManaCreatureTests(unittest.TestCase):
         stats = drawn_game(["Forest", "Forest", "Priest of Titania"], draws=[ATARKA, "Three Tree Mascot"])
         self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "changelings_by_turn", 4)),
                          ([1, 2, 3, 5], [0, 0, 1, 1]))
+
+
+class OneColourTests(unittest.TestCase):
+    """Wirewood Channeler {3}{G}: "{T}: Add X mana of any one color, where X
+    is the number of Elves on the battlefield." The total and each colour
+    count all X; a cost is paid with one colour of them. Realmwalker {2}{G},
+    Taurean Mauler {2}{R} and Changeling Outcast {B} are Elves; eminence
+    takes {1} off the first two (the Outcast has no generic mana). Lands enter one a turn, the later name
+    first but Command Tower before a basic. T4's four lands pay the Channeler
+    unless a game says otherwise."""
+
+    # Atarka with no cost, so never a castable spell: the filler of the games
+    # that read "a spell castable".
+    COSTLESS = probe(ATARKA, mana_cost="")
+
+    def test_the_channeler_brings_the_ur_dragon_one_missing_colour_not_two(self):
+        # Plains, Island, three Forests and an Island, one a turn; T3
+        # Realmwalker at {1}{G}. Two Elves: two mana from T5 (7, 8, 9). T7,
+        # {4}{W}{U}{B}{R}{G} with nine: a Plains drawn leaves {B} and {R} to
+        # the Channeler, a Swamp {R} alone. A changeling is out.
+        cases = {"Plains": ([1, 2, 3, 4, 7, 8, 9], [0] * 7, [0] * 7),
+                 "Swamp": ([1, 2, 3, 4, 7, 8, 9], [0] * 6 + [1], [0] * 6 + [1])}
+        got = {}
+        for land in cases:
+            stats = drawn_game(["Forest", "Forest", "Island", "Plains", "Forest", "Realmwalker", "Wirewood Channeler"],
+                               draws=[ATARKA] * 5 + ["Island", land])
+            got[land] = tuple(by_turn(stats, key, 7) for key in ("mana_by_turn", "ur_castable_by_turn",
+                                                                 "engine_ready_by_turn"))
+        self.assertEqual(got, cases)
+
+    def test_beside_another_elf_counter_it_still_brings_one_colour(self):
+        # Plains, Island, Forest, the land drawn on T4, Forest. T3 the Priest
+        # of Titania {1}{G}; T4 five mana: the Channeler, the Priest's {G}
+        # left. T5 five lands, {G}{G} and two of one colour: 9. With a Swamp
+        # {R} alone is missing: payable, then Realmwalker is paid for. T6, no
+        # land, three Elves: 5, 3 and 3: a changeling is out, ready. With an
+        # Island {B} and {R} are missing on both turns.
+        cases = {"Swamp": ([1, 2, 3, 5, 9, 11], [0, 0, 0, 0, 1, 1], [0, 0, 0, 0, 0, 1]),
+                 "Island": ([1, 2, 3, 5, 9, 11], [0] * 6, [0] * 6)}
+        got = {}
+        for land in cases:
+            stats = drawn_game(["Forest", "Forest", "Island", "Plains", "Priest of Titania", "Realmwalker",
+                                "Wirewood Channeler"], draws=[ATARKA] * 3 + [land])
+            got[land] = tuple(by_turn(stats, key, 6) for key in ("mana_by_turn", "ur_castable_by_turn",
+                                                                 "engine_ready_by_turn"))
+        self.assertEqual(got, cases)
+
+    def test_what_is_left_after_a_coloured_symbol_is_of_that_colour(self):
+        # Plains, Island, two Forests; T3 Realmwalker. T5, no land: six mana,
+        # two of them the Channeler's. Dragonlord's Servant {1}{R}: her {R}
+        # and the Plains. Island, two Forests and {R} are left. Changeling
+        # Outcast {B} waits for T6 (four lands and two Elves: 6); Taurean
+        # Mauler, {R} with the Servant out, is paid (T6 three Elves: 7).
+        cases = {"Changeling Outcast": ([1, 2, 3, 4, 6, 6], [0, 0, 1, 1, 1, 2]),
+                 "Taurean Mauler": ([1, 2, 3, 4, 6, 7], [0, 0, 1, 1, 2, 2])}
+        got = {}
+        for card in cases:
+            stats = drawn_game(["Forest", "Forest", "Island", "Plains", "Dragonlord's Servant", "Realmwalker",
+                                "Wirewood Channeler"], draws=[ATARKA] * 4 + [card])
+            got[card] = (by_turn(stats, "mana_by_turn", 6), by_turn(stats, "changelings_by_turn", 6))
+        self.assertEqual(got, cases)
+
+    def test_its_colour_stays_open_until_a_coloured_symbol_takes_it(self):
+        # Four Forests; T2 Realmwalker. T5, no land: {G}{G}{G}{G} and two of
+        # one colour, and the Priest of Titania drawn, paid before the
+        # changelings: at {1}{G} by two Forests, at a made-up {5} by the
+        # Forests and one of the two. Either way {B} is left for Changeling
+        # Outcast, the second changeling, the same turn.
+        got = {}
+        for cost in ("{1}{G}", "{5}"):
+            stats = drawn_game(["Forest"] * 4 + ["Realmwalker", "Wirewood Channeler", "Changeling Outcast"],
+                               draws=[ATARKA] * 4 + ["Priest of Titania"],
+                               metadata=probe("Priest of Titania", mana_cost=cost))
+            got[cost] = (by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5))
+        self.assertEqual(got, dict.fromkeys(got, ([1, 2, 3, 4, 6], [0, 1, 1, 1, 2])))
+
+    def test_two_left_after_generic_mana_are_still_of_one_colour(self):
+        # Four Forests; T2 Realmwalker. T5, no land: {G}{G}{G}{G} and two of
+        # one colour, 6. The Priest of Titania drawn, {1}{G}, is paid by two
+        # Forests; two Forests and the two are left. The Outcast's made-up
+        # {W}{U} asks two colours of the two and waits; {W}{W} asks one: it
+        # is the second changeling.
+        cases = {"{W}{U}": ([1, 2, 3, 4, 6], [0, 1, 1, 1, 1]), "{W}{W}": ([1, 2, 3, 4, 6], [0, 1, 1, 1, 2])}
+        got = {}
+        for cost in cases:
+            stats = drawn_game(["Forest"] * 4 + ["Realmwalker", "Wirewood Channeler", "Changeling Outcast"],
+                               draws=[ATARKA] * 4 + ["Priest of Titania"],
+                               metadata=probe("Changeling Outcast", mana_cost=cost))
+            got[cost] = (by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5))
+        self.assertEqual(got, cases)
+
+    def test_generic_mana_takes_it_before_a_later_source_of_any_colour(self):
+        # Four Forests; T2 Firdoch Core at {2}, an Elf that makes one mana of
+        # any colour from then on. T3 four mana: the Channeler. T4: four
+        # Forests, the Core and two of one colour, and the Priest of Titania
+        # drawn, a made-up {5}: the Forests and one of the two. The other and
+        # the Core pay the Outcast's made-up {W}{U}, the second changeling
+        # (two of one colour would not).
+        metadata = {**probe("Priest of Titania", mana_cost="{5}"),
+                    "Changeling Outcast": {**METADATA["Changeling Outcast"], "mana_cost": "{W}{U}"}}
+        stats = drawn_game(["Forest"] * 4 + ["Firdoch Core", "Wirewood Channeler", "Changeling Outcast"],
+                           draws=[ATARKA] * 3 + ["Priest of Titania"], metadata=metadata)
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "changelings_by_turn", 4)),
+                         ([1, 2, 4, 7], [0, 1, 1, 2]))
+
+    def test_each_colour_is_tried_for_a_cost_another_source_shares(self):
+        # Command Tower and three Forests; T2 Realmwalker. T5, no land: the
+        # Tower's one mana of any colour, {G}{G}{G} and two of one colour. The
+        # one spell in the hand, made up: {W}{B}{B} is {W} from the Tower and
+        # {B}{B}; {W}{U}{B} asks two colours of the two.
+        cases = {"{W}{B}{B}": 1, "{W}{W}{B}": 1, "{U}{U}{B}": 1, "{W}{U}{B}": 0}
+        self.assertEqual({cost: self.castable_on_turn_5(["Command Tower"] + ["Forest"] * 3, cost) for cost in cases},
+                         cases)
+
+    def test_it_pays_two_hybrid_symbols_with_one_colour(self):
+        # Four Forests, whose {G} pays none of these symbols (made up: no
+        # card of the deck has a hybrid symbol), and two mana of one colour.
+        cases = {"{R/U}{R/W}": 1, "{R/U}{B/W}": 0, "{B/W}{R/W}": 1}
+        self.assertEqual({cost: self.castable_on_turn_5(["Forest"] * 4, cost) for cost in cases}, cases)
+
+    def test_a_spell_of_five_colours_needs_four_from_elsewhere(self):
+        # Sliver Legion {W}{U}{B}{R}{G}, no changeling, the one spell in the
+        # hand: Plains, Island, two Forests and two of one colour are six
+        # mana. The lands make three of the colours and the Channeler one of
+        # {B} and {R}.
+        lands = ["Plains", "Island", "Forest", "Forest"]
+        stats = drawn_game(lands + ["Realmwalker", "Wirewood Channeler", "Sliver Legion"], metadata=self.COSTLESS)
+        self.assertEqual((by_turn(stats, "mana_by_turn", 5), stats["castable_spell_by_turn"][5]), ([1, 2, 3, 4, 6], 0))
+
+    def castable_on_turn_5(self, lands, cost):
+        """Whether T5 pays for an instant of a made-up cost, the one spell
+        in the hand by then."""
+        metadata = {**self.COSTLESS, FILLER: {**METADATA[FILLER], "mana_cost": cost}}
+        stats = drawn_game(lands + ["Realmwalker", "Wirewood Channeler", FILLER], metadata=metadata)
+        self.assertEqual((by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5)),
+                         ([1, 2, 3, 4, 6], [0, 1, 1, 1, 1]))
+        return stats["castable_spell_by_turn"][5]
+
+    def test_generic_mana_spent_first_can_cost_the_ur_dragon_a_colour(self):
+        # A kept limit: generic mana is paid by the sources of the fewest
+        # colours as they stand, whatever is to be paid next. Swamp, Plains,
+        # Mountain, Island, Forest; T5 the Priest of Titania, T6 Elvish
+        # Archdruid, T7 (9 mana: the Ur-Dragon payable from the five lands
+        # and four {G}) the Channeler. T8: five lands, {G}{G}{G} twice and
+        # three of one colour, 14: payable, no changeling out. Then Taurean
+        # Mauler at {1}{R}: the Mountain and the Swamp, so {B} and {R} are
+        # both missing and the engine is ready on T9 (four Elves: 17) only.
+        # The cards allow T8: the Mountain and a {G} pay the Mauler.
+        stats = drawn_game(["Swamp", "Plains", "Mountain", "Island", "Forest", "Priest of Titania",
+                            "Elvish Archdruid"], draws=["Wirewood Channeler"] + [ATARKA] * 6 + ["Taurean Mauler"])
+        self.assertEqual([by_turn(stats, key, 9) for key in ("mana_by_turn", "ur_castable_by_turn",
+                                                             "engine_ready_by_turn")],
+                         [[1, 2, 3, 4, 5, 6, 9, 14, 17], [0] * 6 + [1] * 3, [0] * 8 + [1]])
+
+    def test_generic_mana_spent_first_can_take_a_land_of_any_colour(self):
+        # The same limit. Command Tower, three Forests; T2 Realmwalker, T3
+        # Taurean Mauler at {1}{R}. T5, no land: the four lands and three of
+        # one colour. The Priest of Titania, a made-up {3}{G}, takes the
+        # Forests and the Tower, which stands first; the Outcast's made-up
+        # {W}{U} waits for T6 (four lands, four {G} and four of one colour:
+        # 12). The cards allow T5: one of the three for the Priest's {3}.
+        metadata = {**probe("Priest of Titania", mana_cost="{3}{G}"),
+                    "Changeling Outcast": {**METADATA["Changeling Outcast"], "mana_cost": "{W}{U}"}}
+        stats = drawn_game(["Command Tower"] + ["Forest"] * 3 + ["Realmwalker", "Wirewood Channeler",
+                                                                 "Changeling Outcast"],
+                           draws=[ATARKA] * 2 + ["Taurean Mauler", ATARKA, "Priest of Titania"], metadata=metadata)
+        self.assertEqual((by_turn(stats, "mana_by_turn", 6), by_turn(stats, "changelings_by_turn", 6)),
+                         ([1, 2, 3, 4, 7, 12], [0, 1, 2, 2, 2, 3]))
 
 
 class DiscountTests(unittest.TestCase):

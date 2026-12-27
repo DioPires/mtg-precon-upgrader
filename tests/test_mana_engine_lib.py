@@ -5,12 +5,13 @@ declared facts the card data also holds, its independence of cards and of the
 hand-read mana table, and the command line. The games it plays are pinned
 through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
 _broodfire_hatchery.py, _hidden_legion.py, _stampede_acres.py, _mana_cards.py
-and _tables.py); eight things no deck's cards show whole (how many searches a
+and _tables.py); ten things no deck's cards show whole (how many searches a
 turn, a new colour before more colours, a search beside a fetch land that found
 nothing, a search that finds a land that copies, a kind of card and what comes
 off its cost, a mana creature of the deployed kind left for a later turn, a
-hybrid cost with one colour of the deck, a commander payable on one turn and not
-on the next) are played here on made-up decks.
+fixed number of mana of one colour, one mana of one colour, made or left, that is
+plain mana, a hybrid cost with one colour of the deck, a commander payable on one
+turn and not on the next) are played here on made-up decks.
 """
 
 import ast
@@ -385,6 +386,103 @@ class KindTests(unittest.TestCase):
                          [[1, 2, 2, 3], [0, 0, 1, 1]])
 
 
+class OneColourTests(unittest.TestCase):
+    """Mana that is all of one colour, where hidden-legion's one such card
+    (its games: OneColourTests in tests/test_mana_simulation_hidden_legion.py)
+    shows less."""
+
+    def test_a_fixed_number_of_mana_can_be_of_one_colour(self):
+        # Made up: the deck's one such card counts Elves. "Add two mana of any
+        # one color", here {G} or {W} in a deck of three colours. T1, T2 a
+        # Crag ({C}), T2 the Druid {2}. T3, no land: {C}{C} and the two, 4,
+        # {W} 2, {U} 0 and {G} 2; they pay a commander of {G}{G} or {W}{W}
+        # and none of {G}{W} or {U}{U}.
+        found = {}
+        for commander in ("{G}{G}", "{W}{W}", "{G}{W}", "{U}{U}"):
+            deck = self.declared(
+                "probe-deck", "WUG", commander, engine.Rules(True, 7, 1, False), lands={"Crag": engine.Land("C", 0)},
+                rocks={}, searches={}, creatures={"Druid": engine.Creature("GW GW", one_colour=True)})
+            metadata = {"Crag": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                        "Druid": {"type_line": "Creature — Druid", "mana_cost": "{2}", "cmc": 2}}
+            stats = made_up_game(deck, ["Blank"] * 14 + ["Crag", "Crag", "Druid"] + ["Blank"] * 4, metadata)
+            found[commander] = ([[stats[key][turn][0] for turn in (1, 2, 3)]
+                                 for key in ("mana_by_turn", "w_by_turn", "u_by_turn", "g_by_turn")],
+                                stats["commander_castable_turn"])
+        mana = [[1, 2, 4], [0, 0, 2], [0, 0, 0], [0, 0, 2]]
+        self.assertEqual(found, {"{G}{G}": (mana, [3]), "{W}{W}": (mana, [3]), "{G}{W}": (mana, []),
+                                 "{U}{U}": (mana, [])})
+
+    def test_the_last_mana_of_one_colour_left_is_plain_mana(self):
+        # Made up: hidden-legion's mana of one colour is of any of the five,
+        # and no cost of it was found that shows it. Both Crags ({C}) make
+        # mana from T2 on, when they pay the Druid {1} and the Sprite {1}
+        # ({W} or {U}). T3, no land: {C}{C}, the Druid's two of one colour
+        # ({W} or {G}) and the Sprite's, 5. The Stones make {C}: the first,
+        # {3}, takes the Crags and one of the two; the second, {W}, the other
+        # (the first as they stand of two sources of two colours); the third,
+        # {U}, the Sprite's. T4: 5 and the three Stones. (Were the one left
+        # still held for last, the Sprite's would pay {W}, the third Stone
+        # would wait for T4, and T4 would have 7.)
+        stones = {"Stone A": "{3}", "Stone B": "{W}", "Stone C": "{U}"}
+        deck = self.declared(
+            "probe-deck", "WUG", "{G}", engine.Rules(True, 7, 1, False), searches={},
+            lands={"Crag": engine.Land("C", 0, engine.FromTurn(2))},
+            rocks={name: engine.Rock(cost, "C") for name, cost in stones.items()},
+            creatures={"Druid": engine.Creature("GW GW", one_colour=True), "Sprite": engine.Creature("WU")})
+        metadata = {"Crag": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                    **{name: {"type_line": "Creature", "mana_cost": "{1}", "cmc": 1} for name in deck.creatures},
+                    **{name: {"type_line": "Artifact", "mana_cost": cost} for name, cost in stones.items()}}
+        stats = made_up_game(deck, ["Blank"] * 14 + ["Crag", "Crag", "Druid", "Sprite", *stones], metadata)
+        self.assertEqual([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3, 4)], [0, 2, 5, 8])
+
+    def test_one_mana_of_one_colour_is_one_mana_of_any(self):
+        # Made up: no cost of hidden-legion was found that shows it. T1-T4 the
+        # Quay ({W} or {B}), the Peak ({U} or {R}) and two Meads ({W} or {G});
+        # the Druid, the one Elf, on T2 off two lands. T5: the four lands and
+        # her one mana of any colour, marked or not. {W}{W}{U}{B}{R} asks the
+        # five, and by the engine's rule (nothing taken back) is refused: {W}
+        # takes the Quay. (The cards allow it: a known limit of engine.pay.)
+        # {W}{U}{B}{G} is payable from three lands and her one on T3.
+        for one_colour in (False, True):
+            found = {}
+            for commander in ("{W}{W}{U}{B}{R}", "{W}{U}{B}{G}"):
+                deck = engine.ManaDeck(
+                    "probe-deck", "WUBRG", commander, engine.Rules(True, 7, 1, False), rocks={}, searches={},
+                    lands={"Quay": engine.Land("WB", 0), "Peak": engine.Land("UR", 0), "Mead": engine.Land("WG", 0)},
+                    creatures={"Druid": engine.Creature("WUBRG", per="Elf", one_colour=one_colour)})
+                metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                            "Druid": {"type_line": "Creature — Elf", "mana_cost": "{2}", "cmc": 2}}
+                stats = made_up_game(deck, ["Blank"] * 14 + ["Quay", "Peak", "Mead", "Mead", "Druid", "Blank", "Blank"],
+                                     metadata)
+                found[commander] = ([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3, 4, 5)],
+                                    stats["commander_castable_turn"])
+            with self.subTest(one_colour=one_colour):
+                self.assertEqual(found, {"{W}{W}{U}{B}{R}": ([1, 2, 4, 5, 5], []),
+                                         "{W}{U}{B}{G}": ([1, 2, 4, 5, 5], [3])})
+
+    def declared(self, *args, **kwargs):
+        """The deck, which the engine plays."""
+        try:
+            return engine.ManaDeck(*args, **kwargs)
+        except ValueError as refused:
+            self.fail(f"refused: {refused}")
+
+    def test_two_copies_of_such_a_card_stop_the_run_before_the_first_shuffle(self):
+        # Two of them out could each make another colour; the engine reads
+        # one. No legal deck holds two. Through both functions that deal a
+        # game; stopped before it, no game shows this.
+        sim = deck_module("hidden-legion")
+        decklist = sim.build_decklist({"decklist": [{"name": "Forest", "quantity": 9},
+                                                    {"name": "Wirewood Channeler", "quantity": 2}]})
+        for label, deal in (("a run", lambda: sim._run_chunk((decklist, METADATA, 1))),
+                            ("an opening hand", lambda: sim.commander_mulligan(decklist, METADATA, {"Forest"}))):
+            with self.subTest(label), patch.object(sim.random, "shuffle") as shuffle:
+                with self.assertRaises(ValueError) as stopped:
+                    deal()
+                self.assertIn("mana_simulation_hidden_legion: Wirewood Channeler", str(stopped.exception))
+                self.assertFalse(shuffle.called)
+
+
 class FigureTests(unittest.TestCase):
     def test_a_commander_payable_on_one_turn_may_not_be_on_the_next(self):
         # Made up: no game of hidden-legion was found that shows it. The
@@ -612,6 +710,14 @@ class DeclarationTests(unittest.TestCase):
               for number in ("4", 0, True, None)),
             *((f"a creature that counts {kind!r}", creature("G", kind), "Odd Druid")
               for kind in ("Elf Druid", " Elf", " ", None, ("Elf",))),
+            *((f"a one-colour mark that is {mark!r}", creature("GW", "Elf", mark), "Odd Druid")
+              for mark in (1, 0, "yes", None)),
+            ("mana of one colour and colourless mana", creature("GW C", "", True), "Odd Druid"),
+            ("colourless mana of one colour", creature("C C", "", True), "Odd Druid"),
+            ("mana of one colour out of different ones", creature("GW G", "", True), "Odd Druid"),
+            ("two cards whose mana is of one colour", {"creatures": {
+                "Druid": engine.Creature("GW", "Elf", True), "Odd Druid": engine.Creature("GW GW", "", True)}},
+             "Odd Druid"),
             ("a creature of colours not filled in", {"creatures": {"Odd Druid": engine.CreatureColours}}, "Odd Druid"),
             *((f"{name} that is {kind!r}", {name: kind}, repr(kind)) for name in ("discounted", "deploys")
               for kind in ("Elf Dragon", " Elf", " ", None, ("Elf",))),

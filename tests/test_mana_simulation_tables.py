@@ -232,7 +232,10 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # changes when that mana is taken away, or be listed in NOT_PROBED with its
 # reason; a listed card that a probe shows, or that left the deck, fails.
 # KEPT_NOT_PROBED lists the kept readings no probe can tell from the
-# table's (not checked).
+# table's (not checked). No probe tells mana "of any one color" from as much
+# mana of any colours: one_colour_misreadings compares that word of the table
+# with the declaration of each deck played by mana_engine_lib; a module with
+# tables of its own is not compared.
 
 TABLE_FIXTURE = ROOT / "tests" / "fixtures" / "goldfish_mana.json"
 GUARD_FILLER = "Guard Filler"
@@ -1411,10 +1414,6 @@ KEPT_NOT_PROBED = {
     ("verdant-tide", "Delighted Halfling"): (
         "its {G} does not pay the {G} of five nonlegendary cards (the module's NO_HALFLING_GREEN) and is read in "
         "full for every other cast (reads high); its probe casts none of the five"),
-    ("hidden-legion", "Wirewood Channeler"): (
-        "one mana of any colour for each Elf (the card and the table: X mana of any one colour; reads high); its "
-        "cast probe has one Elf out, where the two agree, and a record's colour counts would be the same with more: "
-        "only a payment of two colours tells them apart (the deck's own test plays one)"),
 }
 
 # The table's reading of each EXTRA_BOARDS board, worked from the cards' text
@@ -1467,6 +1466,28 @@ EXTRA_BOARD_READINGS = {
 }
 
 
+def one_colour_misreadings(deck, table: dict) -> list:
+    """The mana cards of a ManaDeck that make several mana, of which the
+    table says "of any one color" and the declaration does not, though its
+    mana can be of different colours, or the other way round. A card declared
+    with one mana (Nykthos's {C}) cannot differ."""
+    mana = {name: (card.makes, getattr(card, "per", ""), getattr(card, "one_colour", False))
+            for cards in (deck.lands, deck.rocks, deck.creatures) for name, card in cards.items()
+            if isinstance(getattr(card, "makes", None), str)}
+    # A creature of the colours out (CreatureColours) makes one mana of each.
+    mana.update({name: ("W U B R G", "", False) for name, card in deck.creatures.items() if not hasattr(card, "makes")})
+    mana.update({name: (makes, "", False) for name, makes in deck.deployed_mana.items()})
+    problems = []
+    for name, (makes, per, marked) in mana.items():
+        one_colour = table.get(name, {}).get("oneColour", False)
+        several = (len(makes.split()) > 1 or per) and len(set(makes) & set("WUBRG")) > 1
+        if marked and not one_colour:
+            problems.append(f"{deck.deck_id}: {name}: declared of one colour; the table does not say so")
+        elif one_colour and several and not marked:
+            problems.append(f"{deck.deck_id}: {name}: the table says of one colour; the declaration does not")
+    return problems
+
+
 class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
     """The guard above, per deck, whose probes are games; the other tests here
     check the guard itself and its tables, which no game can fault."""
@@ -1487,6 +1508,42 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
             with self.subTest(deck=deck_id):
                 problems = self.guard(deck_id).problems(ACCEPTED_DIFFERENCES)
                 self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_mana_of_one_colour_is_declared_where_the_table_says_so(self):
+        # Read off the declaration: a probe casts a card beside basics and
+        # reads counts, the same for both readings.
+        decks = {deck_id: sim.DECK for deck_id in self.colours
+                 if hasattr(sim := self.guard(deck_id).sim, "ENGINE")}
+        self.assertLessEqual({"anvil-chorus", "broodfire-hatchery", "hidden-legion", "stampede-acres"}, set(decks))
+        self.assertEqual([problem for deck in decks.values() for problem in one_colour_misreadings(deck, self.table)],
+                         [])
+
+    def test_the_one_colour_check_names_a_mark_too_few_and_one_too_many(self):
+        # Of the table's "oneColour" cards: Wirewood Channeler counts Elves,
+        # Transdimensional Bovine makes two, Nykthos is {C} alone. Priest of
+        # Titania makes {G} for each Elf, Bloom Tender one of each colour.
+        engine = self.guard("hidden-legion").sim.mana_engine_lib
+        deck = self.guard("hidden-legion").sim.DECK
+        cases = (
+            ("as declared", {}, []),
+            ("a counter not marked", {"creatures": {"Wirewood Channeler": engine.Creature("WUBRG", per="Elf")}},
+             ["hidden-legion: Wirewood Channeler: the table says of one colour; the declaration does not"]),
+            ("two mana not marked", {"creatures": {"Transdimensional Bovine": engine.Creature("GW GW")}},
+             ["hidden-legion: Transdimensional Bovine: the table says of one colour; the declaration does not"]),
+            ("one of each colour out", {"creatures": {"Wirewood Channeler": engine.CreatureColours()}},
+             ["hidden-legion: Wirewood Channeler: the table says of one colour; the declaration does not"]),
+            ("a rock's two mana", {"rocks": {"Transdimensional Bovine": engine.Rock("{4}", "GW GW")}},
+             ["hidden-legion: Transdimensional Bovine: the table says of one colour; the declaration does not"]),
+            ("a deployed card's two mana", {"deployed_mana": {"Transdimensional Bovine": "GW GW"}},
+             ["hidden-legion: Transdimensional Bovine: the table says of one colour; the declaration does not"]),
+            ("two mana of a set colour", {"creatures": {"Transdimensional Bovine": engine.Creature("G G")}}, []),
+            ("one colourless mana", {"lands": {**deck.lands, "Nykthos, Shrine to Nyx": engine.Land("C", 0)}}, []),
+            ("a mark the table lacks", {"creatures": {"Priest of Titania": engine.Creature("G", "Elf", True)}},
+             ["hidden-legion: Priest of Titania: declared of one colour; the table does not say so"]),
+        )
+        for label, change, problems in cases:
+            with self.subTest(label):
+                self.assertEqual(one_colour_misreadings(dataclasses.replace(deck, **change), self.table), problems)
 
     def test_accepted_differences_name_decks_with_a_module(self):
         decks = {p.stem.removeprefix("mana_simulation_").replace("_", "-")

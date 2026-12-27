@@ -27,9 +27,15 @@ these):
 - Three Tree Mascot stands as a creature that makes one mana of any colour (the
   card turns {1} into it: reads high). Manaweft Sliver makes its own mana only,
   not what it gives the other Slivers, every changeling among them (a floor).
-- Wirewood Channeler's mana is one of any colour for each Elf (the card: X mana
-  of any one colour; reads high). It and Priest of Titania count the Elves of
-  this deck only (the cards: every Elf on the battlefield; a floor).
+- Wirewood Channeler's mana is all of one colour, chosen as it is spent. The
+  engine's payment looks ahead neither for that colour nor for which mana
+  pays, so it misses some legal sequences of a turn (mana_engine_lib.pay).
+  With Plains, Island, Command Tower, two Forests, Priest of Titania, Elvish
+  Archdruid and the Channeler out, Changeling Outcast's {B} is paid by the
+  Tower, and the mana left makes {B} or {R}, not both: The Ur-Dragon is not
+  payable beside the Outcast. (The cards: the Channeler's mana pays the {B} of
+  both and the Tower the {R}.) The Channeler and Priest of Titania count the
+  Elves of this deck only (the cards: every Elf on the battlefield; a floor).
 - Bloom Tender counts the colours of the creature cards on the battlefield,
   itself among them, and of no other permanent (a floor). What a creature
   makes is read as the turn starts: an Elf or a colour that enters later that
@@ -119,7 +125,7 @@ DECK = ManaDeck(
     creatures={
         "Priest of Titania": Creature("G", per="Elf"),
         "Elvish Archdruid": Creature("G", per="Elf"),
-        "Wirewood Channeler": Creature("WUBRG", per="Elf"),
+        "Wirewood Channeler": Creature("WUBRG", per="Elf", one_colour=True),
         "Bloom Tender": CreatureColours(),
         "Three Tree Mascot": Creature("WUBRG"),
         "Manaweft Sliver": Creature("WUBRG"),

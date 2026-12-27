@@ -122,9 +122,12 @@ class Rock:
 class Creature:
     """A creature that makes ``makes`` from the turn after it is cast; with
     ``per``, a kind, once for each card of that kind out as the turn starts
-    (no land is counted)."""
+    (no land is counted). ``one_colour``: all its mana of a turn is of one of
+    the colours ``makes`` names, chosen as it is spent ("X mana of any one
+    color"); one card of a deck, in one copy."""
     makes: str
     per: str = ""
+    one_colour: bool = False
 
 
 @dataclass(frozen=True)
@@ -248,8 +251,14 @@ class ManaDeck:
                                    "and each land goes where Goes says")
         for name, creature in self.creatures.items():
             if not (isinstance(creature, CreatureColours) or isinstance(creature, Creature)
-                    and self.reads_mana(creature.makes) and is_kind(creature.per)):
+                    and self.reads_mana(creature.makes) and is_kind(creature.per)
+                    and type(creature.one_colour) is bool):
                 raise self.refusal(f"{name}: {creature} is not read")
+            if name in self.of_one_colour and ("C" in creature.makes or len(set(pool_of(creature.makes))) > 1):
+                raise self.refusal(f"{name}: {creature} is not read: mana that is all of one colour is each of the "
+                                   "same colours, and colourless is none")
+        if len(self.of_one_colour) > 1:
+            raise self.refusal(f"{' and '.join(self.of_one_colour)}: the mana of one card alone can be of one colour")
         if not (is_kind(self.discounted) and is_kind(self.deploys)):
             raise self.refusal(f"{self.discounted!r} or {self.deploys!r} is no kind of card")
         discounts = {**({} if self.eminence == "" else {"the eminence": self.eminence}), **self.reducers}
@@ -271,6 +280,12 @@ class ManaDeck:
         its cards are, and the declaration is checked again there."""
         return ManaDeck, tuple(dict(value) if isinstance(value, MappingProxyType) else value
                                for value in (getattr(self, each.name) for each in fields(self)))
+
+    @property
+    def of_one_colour(self) -> list[str]:
+        """The creatures whose mana is all of one colour."""
+        return [name for name, creature in self.creatures.items()
+                if isinstance(creature, Creature) and creature.one_colour]
 
     def reads_mana(self, makes: str) -> bool:
         """Whether ``makes`` is mana, each of it colourless or of the deck's
@@ -381,9 +396,12 @@ def standard_record(colours: str) -> dict:
 # --- Payment ---
 
 # One mana is a number: a bit for each colour it may be, or the one for
-# colourless. A pool is the mana to spend, in the order its sources stand.
+# colourless; and ONE_COLOUR on each of several mana that will all be of the
+# same one of their colours (a pool holds one such group). A pool is the mana
+# to spend, in the order its sources stand.
 BIT = {symbol: 1 << place for place, symbol in enumerate("WUBRGC")}
 COLOURED, COLOURLESS = sum(BIT[colour] for colour in "WUBRG"), BIT["C"]
+ONE_COLOUR = 1 << len(BIT)
 Pool = tuple[int, ...]
 
 
@@ -412,19 +430,47 @@ class Cost(NamedTuple):
 
 
 def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
-    """What is left after ``cost``, or None when this rule cannot pay it. Each
-    coloured symbol in turn: the colour with the fewest sources for what it
-    still needs, from the source of the fewest colours. Then each hybrid
-    symbol, from the source of the fewest colours that makes one of its two.
-    Then generic, from the sources of the fewest colours. Among equals the
-    first: of colours in the order WUBRG, of sources as they stand.
+    """What is left after ``cost``, or None when this rule cannot pay it. The
+    coloured and hybrid symbols first (``pay_symbols``), then generic, from
+    the sources of the fewest colours, among equals the first as they stand.
 
-    Known limit: nothing paid is taken back, so a payable cost that mixes
-    coloured and hybrid symbols, or two hybrid pairs, can be refused
-    ({R/G}{G}{G/W} from Forest, Forest, Mountain); no card of these decks has
-    one."""
+    Mana that is all of one colour (ONE_COLOUR) pays no symbol where the rest
+    pays them all, and its colour stays open (generic that leaves one of it
+    leaves plain mana); else it is taken as white, blue, black, red and green
+    in turn, the first that pays is its colour, and what is left of it is of
+    that colour.
+
+    Known limits. Nothing paid is taken back, so a payable cost can be
+    refused: one of coloured symbols alone ({W}{W}{U}{B}{R} from lands of W or
+    B, U or R, W or G and W or G and a mana of any colour), and one that mixes
+    coloured and hybrid symbols, or two hybrid pairs ({R/G}{G}{G/W} from
+    Forest, Forest, Mountain; no card of these decks has one). And neither the
+    colour of mana that is all of one colour nor which mana pays looks ahead to
+    the next cost, so some legal sequences are missed. From a Forest, a land of
+    any colour and three mana of any one colour: {1}{G} and then {W}{U} (the
+    land pays the {1}), or {B} and then {B}{R} (the land pays the {B})."""
     if len(pool) < cost.total:
         return None
+    group = next((mana for mana in pool if mana & ONE_COLOUR), 0)
+    for colour in (0, *(BIT[symbol] for symbol in "WUBRG" if group & BIT[symbol])):
+        left = pay_symbols([colour if mana & ONE_COLOUR else mana for mana in pool], cost)
+        if left is not None:
+            left = [mana or group for mana in left]
+            left.sort(key=lambda mana: (colourless_first and mana != COLOURLESS, (mana & ~ONE_COLOUR).bit_count()))
+            left = left[cost.generic:]
+            if group and sum(1 for mana in left if mana & ONE_COLOUR) == 1:
+                left = [mana & ~ONE_COLOUR for mana in left]
+            return tuple(left)
+    return None
+
+
+def pay_symbols(pool: list[int], cost: Cost) -> list[int] | None:
+    """What is left after the coloured and hybrid symbols of ``cost``, or None.
+    Each coloured symbol in turn: the colour with the fewest sources for what
+    it still needs, from the source of the fewest colours. Then each hybrid
+    symbol, from the source of the fewest colours that makes one of its two.
+    Among equals the first: of colours in the order WUBRG, of sources as they
+    stand."""
     left, needed = list(pool), list(cost.pips)
 
     def sources(colour):
@@ -441,8 +487,7 @@ def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
         if not fits:
             return None
         left.remove(min(fits, key=int.bit_count))
-    left.sort(key=lambda mana: (colourless_first and mana != COLOURLESS, mana.bit_count()))
-    return tuple(left[cost.generic:])
+    return left
 
 
 # --- The game ---
@@ -607,9 +652,10 @@ class Game:
             for card in out:
                 colours |= self.cards.colours(card)
             return tuple(BIT[colour] for colour in "WUBRG" if colours & BIT[colour])
-        if not creature.per:
-            return self.engine.makes[name]
-        return self.engine.makes[name] * sum(self.cards.is_a(card, creature.per) for card in out)
+        made = self.engine.makes[name]
+        if creature.per:
+            made *= sum(self.cards.is_a(card, creature.per) for card in out)
+        return tuple(mana | ONE_COLOUR for mana in made) if creature.one_colour and len(made) > 1 else made
 
     def pool(self) -> Pool:
         """The mana the battlefield makes before the turn's cards are cast."""
@@ -833,10 +879,20 @@ class ManaEngine:
 
     def commander_mulligan(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Game:
         """A game with its opening hand kept."""
-        return self.deal(decklist, Cards(self.deck, metadata, land_set))
+        return self._deal(decklist, self.cards_of(decklist, metadata, land_set))
 
-    def deal(self, decklist: list[str], cards: Cards) -> Game:
-        """Commander mulligan: the first is free, then London."""
+    def cards_of(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Cards:
+        """What ``_deal`` takes beside a decklist. Two copies of a card whose
+        mana is all of one colour stop here, before the first shuffle."""
+        for name in self.deck.of_one_colour:
+            if decklist.count(name) > 1:
+                raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: the mana of one "
+                                        "copy alone can be of one colour")
+        return Cards(self.deck, metadata, land_set)
+
+    def _deal(self, decklist: list[str], cards: Cards) -> Game:
+        """Commander mulligan: the first is free, then London. ``cards`` come
+        from ``cards_of`` with this decklist, which is not checked here."""
         for attempt in range(MAX_MULLIGANS + 1):
             game = Game(self, decklist, cards)
             game.draw(7)
@@ -871,13 +927,13 @@ class ManaEngine:
         land_set = {name for name in decklist if "Land" in metadata.get(name, {}).get("type_line", "")}
         for name in sorted(land_set):
             self.land(name)                  # before the first shuffle, drawn or not
-        cards = Cards(self.deck, metadata, land_set)
+        cards = self.cards_of(decklist, metadata, land_set)
         record = new_record(self.deck)
         colours = [(BIT[colour], record[f"{colour.lower()}_by_turn"], record[f"zero_{colour.lower()}_by_turn"])
                    for colour in self.deck.colours]
         commander = cost_of(self.parse_mana_cost(self.deck.commander_cost))
         for _ in range(num_games):
-            game = self.deal(decklist, cards)
+            game = self._deal(decklist, cards)
             record["mulligan_attempts"][game.mulligan_attempt] += 1
             record["hand_land_counts"][sum(card in land_set for card in game.hand)] += 1
             commander_turn, curve_out = None, True
