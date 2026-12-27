@@ -34,6 +34,9 @@ at its points, after the land drop and after Sol Ring, Zada and each payoff
 paid for, each the pool left plus what entered this turn makes; total and {R}
 take their own highest point, and Zada or a spell in the hand of that moment
 counts as castable when one point pays.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand.
 """
 
 import argparse

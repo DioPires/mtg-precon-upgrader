@@ -25,6 +25,12 @@ The turn's record is read at its points (spendable mana, 2026-12-21): after the
 land drop, and after each rock paid for, the pool left plus the rock's mana.
 Total and each colour: their highest point; Sauron and "a spell castable":
 payable at one point, from that point's pool and hand.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. Known
+limit: what a payment leaves stands in that order, so a hybrid symbol paid
+later takes the first mana that fits in it; no payment looks ahead to the next
+cost.
 """
 
 import argparse
@@ -325,8 +331,8 @@ class ManaPool:
                 return False, None
             available.pop(min(fits, key=lambda i: len(available[i])))
 
-        # Phase 2: Spend generic — use least flexible sources first (preserve tri-sources)
-        available.sort(key=lambda s: len(s))
+        # Phase 2: Spend generic, in the module docstring's order
+        available.sort(key=lambda s: (len(s), "CWUBRG".index(*s) if len(s) == 1 else 0))
         if len(available) < generic:
             return False, None
 

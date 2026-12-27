@@ -94,9 +94,9 @@ class HybridCostTests(unittest.TestCase):
         self.check("{R/G}{G}", ["Forest", "Mountain"], [0, 1])
 
     def test_a_hybrid_symbol_is_paid_before_the_generic_mana(self):
-        # {R/G} takes the Forest, {1} the Plains. ({1} first: it takes the
-        # Forest, which stands first, and the Plains does not pay {R/G}.)
-        self.check("{1}{R/G}", ["Forest", "Plains"], [0, 1])
+        # {R/W} takes the Plains, {1} the Forest. ({1} first: it takes the
+        # Plains, {W} before {G}, and the Forest does not pay {R/W}.)
+        self.check("{1}{R/W}", ["Plains", "Forest"], [0, 1])
 
     def test_a_payable_cost_can_be_refused(self):
         # The stated limit of paying one symbol after another: {G} takes the
@@ -189,8 +189,8 @@ class SpendableManaTests(unittest.TestCase):
     (summoning sick the turn it enters); Winds of Abandon {1}{W}; Lightning
     Greaves {2} (never cast by the module); Plains {W},
     Mountain {R}, Forest {G}. Equal land-drop ranks go by name, last name
-    first: Plains, Mountain, then Forest. Generic mana is paid with the
-    narrowest sources, in the order the lands were played.
+    first: Plains, Mountain, then Forest. Generic takes {C}, then mana of
+    one colour in the order W, U, B, R, G, then wider mana.
 
     No hand of this deck casts Atla with mana Sol Ring nets the turn it is
     cast: Sol Ring is paid with one of the three coloured sources she needs
@@ -257,8 +257,8 @@ class SearchTests(unittest.TestCase):
 
     def test_one_land_search_is_cast_a_turn(self):
         # T1: a Forest pays Sol Ring: {C}{C}, 2. T2: two Forests and Sol Ring,
-        # 4; the Forests pay one search. {C}{C} and the Forest found would pay
-        # the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
+        # 4; a {C} and a Forest pay one search. The {C} and the Forest left
+        # would pay the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
         # both been cast on T2); the other search. T4, no land: 7.
         stats = drawn(["Forest"] * 3 + ["Sol Ring", "Nature's Lore", "Three Visits"], bottom=["Forest"] * 3)
         self.assertEqual(mana(stats, 1, 2, 3, 4), [2, 4, 6, 7])

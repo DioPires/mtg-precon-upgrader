@@ -45,6 +45,12 @@ and each colour are the highest over those points; Valgavoth and "a spell
 castable" count when payable at one of them. Crypt Ghast's extra {B} counts
 from the turn after it is cast: the pool does not track which lands paid for
 it, so a Swamp left untapped that turn gets none (a floor).
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. An
+exception: the {1} of a Rakdos Signet on its cast turn, with no {C} and both a
+{B} and a {R} left, is paid by either, and the one kept is mana of either
+colour (signet_on_its_cast_turn).
 """
 
 import argparse

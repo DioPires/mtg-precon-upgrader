@@ -266,8 +266,8 @@ class SpendableManaTests(unittest.TestCase):
     Hallowed Fountain {W} or {U}, Godless Shrine {W} or {B}, Watery Grave
     {U} or {B} (each untapped for 2 life, which the module pays). Land-drop
     ranks: a two-colour untapped land 14, a basic 12; equal ranks go by
-    name, last name first. Generic mana is paid with the narrowest sources,
-    in the order the lands were played.
+    name, last name first. Generic takes {C}, then mana of one colour in the
+    order W, U, B, R, G, then wider mana.
 
     No hand of this deck casts Atraxa with mana a rock nets the turn it is
     cast: her cost is all coloured and Sol Ring, the rock that nets mana,
@@ -289,7 +289,7 @@ class SpendableManaTests(unittest.TestCase):
 
     def test_sol_ring_raises_the_total_but_makes_no_colour_for_atraxa(self):
         # Turn 3: Hallowed Fountain, Swamp, Island; Sol Ring drawn, paid with
-        # the Swamp: the Fountain, the Island and {C}{C}, 4. No point has
+        # the Island: the Fountain, the Swamp and {C}{C}, 4. No point has
         # {G}: Atraxa is not castable.
         stats = drawn_game(["Hallowed Fountain", "Swamp", "Island"], draws=[SWARMLORD] * 2 + ["Sol Ring"])
         self.assertEqual((turns(stats, 3), colours(stats, 3)[3], stats["commander_by_turn"][3]), ([4], 0, 0))
@@ -330,6 +330,67 @@ class SpendableManaTests(unittest.TestCase):
         # {C}{C}, no {G}. The turn has a castable spell at its first point.
         stats = drawn_game(["Forest", "Sol Ring", "Glistener Elf"])
         self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 1))
+
+    def test_generic_mana_takes_colourless_mana_before_a_land_that_stands_first(self):
+        # Turn 1: the Swamp pays Sol Ring. Turn 2: Island, Arcane Signet
+        # drawn; {B}{U}{C}{C}: its {2} takes {C}{C}, leaving {B}, {U} and the
+        # Signet's {W}: Anguished Unmaking {1}{W}{B} castable. ({B} and {U},
+        # which stand first: {C}{C} and the Signet's one do not pay it.)
+        stats = drawn_game(["Swamp", "Island", "Sol Ring", "Anguished Unmaking"], draws=[SWARMLORD, "Arcane Signet"])
+        self.assertEqual((turns(stats, 1, 2), stats["castable_spell_by_turn"][2]), ([2, 4], 1))
+
+    def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
+        # Swamp, then Island; Sol Ring drawn on turn 2 takes the Island's
+        # {U}: {B}{C}{C} pays Phyresis Outbreak {2}{B}, not Flux Channeler
+        # {2}{U}. (The Swamp, which stands first: the other way round.)
+        got = {spell: drawn_game(["Swamp", "Island", spell], draws=[SWARMLORD, "Sol Ring"])["castable_spell_by_turn"][2]
+               for spell in ("Phyresis Outbreak", "Flux Channeler")}
+        self.assertEqual(got, {"Phyresis Outbreak": 1, "Flux Channeler": 0})
+
+    # The Seedcore: "{T}: Add {C}.", or one mana of any colour for a Phyrexian
+    # creature spell only.
+
+    def test_the_seedcore_pays_no_generic_mana_while_two_basics_can(self):
+        # T1 to T5: Yavimaya Coast and Breeding Pool ({G} or {U} each),
+        # Island, Forest, the Seedcore. T4: no {W} or {B}. T5: Arcane Signet
+        # drawn, paid with the Island and the Forest: the Coast and the Pool
+        # pay {G}{U}, the Seedcore and the Signet {W}{B} of Atraxa, a
+        # Phyrexian creature: castable. The total: 5. (The Seedcore and the
+        # Island spent: the Signet alone makes {W} or {B}, not both.)
+        stats = drawn_game(["Yavimaya Coast", "Breeding Pool", "Island", "Forest", "The Seedcore"],
+                           draws=[SWARMLORD] * 4 + ["Arcane Signet"])
+        self.assertEqual((turns(stats, 1, 2, 3, 4, 5), [stats["commander_by_turn"][t] for t in (4, 5)]),
+                         ([1, 2, 3, 4, 5], [0, 1]))
+
+    def seedcore_beside(self, land):
+        """Which of Flux Channeler {2}{U} and Bloated Contaminator {2}{G}, a
+        Phyrexian creature, is castable on turn 3, when Sol Ring is drawn, with
+        the Seedcore played before ``land`` and after it."""
+        return {(spell, first): drawn_game([first, spell], draws=[SWARMLORD, second, "Sol Ring"]
+                                           )["castable_spell_by_turn"][3]
+                for spell in ("Flux Channeler", "Bloated Contaminator")
+                for first, second in ((land, "The Seedcore"), ("The Seedcore", land))}
+
+    def test_the_seedcore_pays_generic_after_mana_of_one_colour(self):
+        # Sol Ring takes the Island's {U}, whichever was played first: the
+        # Seedcore and {C}{C} pay the Contaminator, not the Channeler.
+        self.assertEqual(self.seedcore_beside("Island"), {
+            ("Flux Channeler", "Island"): 0, ("Flux Channeler", "The Seedcore"): 0,
+            ("Bloated Contaminator", "Island"): 1, ("Bloated Contaminator", "The Seedcore"): 1})
+
+    def test_the_seedcore_pays_generic_after_a_colourless_land(self):
+        # Sol Ring takes the {C} of Karn's Bastion, whichever was played first:
+        # the Seedcore and {C}{C} pay the Contaminator, not the Channeler.
+        self.assertEqual(self.seedcore_beside("Karn's Bastion"), {
+            ("Flux Channeler", "Karn's Bastion"): 0, ("Flux Channeler", "The Seedcore"): 0,
+            ("Bloated Contaminator", "Karn's Bastion"): 1, ("Bloated Contaminator", "The Seedcore"): 1})
+
+    def test_the_seedcore_pays_generic_before_wider_mana(self):
+        # Sol Ring takes the Seedcore: Breeding Pool ({G} or {U}) and {C}{C}
+        # pay either spell. (The Pool spent: no {U} for the Channeler.)
+        self.assertEqual(self.seedcore_beside("Breeding Pool"), {
+            ("Flux Channeler", "Breeding Pool"): 1, ("Flux Channeler", "The Seedcore"): 1,
+            ("Bloated Contaminator", "Breeding Pool"): 1, ("Bloated Contaminator", "The Seedcore"): 1})
 
 
 if __name__ == "__main__":

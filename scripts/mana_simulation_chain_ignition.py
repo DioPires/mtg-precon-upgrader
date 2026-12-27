@@ -77,6 +77,9 @@ Modeling choices, conservative unless stated:
   Creativity) are not tracked.
 - Every land has an entry in the land tables; a land with none stops the run
   (an error naming the card).
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand.
 """
 
 import argparse

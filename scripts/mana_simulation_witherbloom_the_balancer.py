@@ -51,6 +51,9 @@ Mana creatures read below what the cards say (floors):
   other creatures is not read.
 - Badgermole Cub adds nothing the turn it is cast; from the next turn, one {G}
   for its land creature and one for each other mana creature.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand.
 """
 
 import argparse

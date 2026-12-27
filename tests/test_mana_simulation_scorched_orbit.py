@@ -293,6 +293,16 @@ class SpendableManaTests(unittest.TestCase):
         stats = drawn_game(["Swamp", "Sol Ring", "Diabolic Intent"])
         self.assertEqual((stats["mana_by_turn"][1], stats["castable_spell_by_turn"][1]), ([2], 0))
 
+    def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
+        # Mountain, then a Swamp drawn on turn 2; Sol Ring drawn on turn 3
+        # takes the Swamp's {B}: {R}{C}{C} pays Koth, the Geomancer {2}{R},
+        # not Toxic Deluge {2}{B}. (The Mountain, which stands first: the
+        # other way round.)
+        got = {spell: drawn_game(["Mountain", spell], draws=[COLOSSUS, "Swamp", "Sol Ring"]
+                                 )["castable_spell_by_turn"][3]
+               for spell in ("Koth, the Geomancer", "Toxic Deluge")}
+        self.assertEqual(got, {"Koth, the Geomancer": 1, "Toxic Deluge": 0})
+
     def test_a_spell_payable_only_after_sol_ring_counts(self):
         # Swamp and Mountain on turns 1 and 2; Sol Ring drawn on turn 2.
         # Turn 2: {B}{R} (2) cannot pay Crucible of Worlds ({3}); the Swamp

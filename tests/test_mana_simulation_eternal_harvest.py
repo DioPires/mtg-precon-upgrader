@@ -258,6 +258,15 @@ class SpendableManaTests(unittest.TestCase):
                           sol_ring["castable_spell_by_turn"][1]),
                          ([0, 0, 1], 1))
 
+    def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
+        # Forest and Swamp by turn 2, which draws Sol Ring: it takes the
+        # Swamp's {B}. {G}{C}{C} pays Reclamation Sage {2}{G}, not Toxic
+        # Deluge {2}{B}.
+        got = {spell: pinned_game(["Forest", "Swamp", spell] + [FILLER] * 4,
+                                  [FILLER] * 10 + ["Sol Ring", FILLER])["castable_spell_by_turn"][2]
+               for spell in ("Reclamation Sage", "Toxic Deluge")}
+        self.assertEqual(got, {"Reclamation Sage": 1, "Toxic Deluge": 0})
+
 
 class DryadArborTests(unittest.TestCase):
     def test_dryad_arbor_makes_no_mana_the_turn_it_enters(self):

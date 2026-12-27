@@ -156,25 +156,27 @@ class SpendableManaTests(unittest.TestCase):
     Palantír of Orthanc {3} (an artifact with no mana ability, never cast by
     the module); Swamp {B}, Mountain {R}, Island {U} (the deck holds two
     Swamps, two Mountains, one Island). Equal land-drop ranks go by name,
-    last name first: Swamp, Mountain, then Island. Generic mana is paid with
-    the narrowest sources, in the order the lands were played. This module
+    last name first: Swamp, Mountain, then Island. Generic takes {C}, then
+    mana of one colour in the order W, U, B, R, G, then wider mana. This module
     casts no mana card but rocks, which the castable-spell check skips."""
 
     FIVE_LANDS = ["Swamp", "Swamp", "Mountain", "Mountain", "Island"]
 
     def test_lands_that_pay_for_a_signet_do_not_also_cast_sauron(self):
         # Turn 5: five lands, one short of Sauron; Arcane Signet drawn, paid
-        # with the two Swamps: two Mountains, the Island and the Signet's one, 4.
+        # with the Island and a Swamp: a Swamp, two Mountains and the Signet's
+        # one, 4.
         # Not castable on turn 5; the total is 5 (not 6). Turn 6 (no land
         # left): five lands and the Signet, 6 with {U}{B}{R}: castable.
         stats = drawn_game(self.FIVE_LANDS, draws=[LORD] * 4 + ["Arcane Signet"])
         self.assertEqual((turns(stats, 5, 6), stats["commander_castable_turn"]), ([5, 6], [6]))
 
     def test_sol_ring_cast_off_one_land_casts_sauron_that_turn(self):
-        # Turn 5: five lands; Sol Ring drawn, paid with the first Swamp:
-        # Swamp, two Mountains, the Island and {C}{C}, 6 with {U}{B}{R}: Sauron
-        # is castable on turn 5. The total is 6 (not 7).
-        stats = drawn_game(self.FIVE_LANDS, draws=[LORD] * 4 + ["Sol Ring"])
+        # Watery Grave ({U} or {B}), Swamp, two Mountains and the Island.
+        # Turn 5: Sol Ring drawn, paid with the Island: the Grave, the Swamp,
+        # two Mountains and {C}{C}, 6 with {U}{B}{R}: Sauron is castable on
+        # turn 5. The total is 6 (not 7).
+        stats = drawn_game(["Watery Grave", "Swamp", "Mountain", "Mountain", "Island"], draws=[LORD] * 4 + ["Sol Ring"])
         self.assertEqual((turns(stats, 5), stats["commander_castable_turn"]), ([6], [5]))
 
     def test_each_colour_is_taken_at_its_own_highest_point(self):
@@ -197,6 +199,22 @@ class SpendableManaTests(unittest.TestCase):
         # pays Sol Ring: {R}{C}{C} (3) can. Turn 1: {B}, no.
         stats = drawn_game(["Swamp", "Mountain", "Palantír of Orthanc"], draws=[LORD, "Sol Ring"])
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+
+    def test_generic_mana_takes_colourless_mana_before_a_land_that_stands_first(self):
+        # Turn 1: the Swamp pays Sol Ring. Turn 2: Mountain, Arcane Signet
+        # drawn; {B}{R}{C}{C}: its {2} takes {C}{C}, leaving {B}, {R} and the
+        # Signet's {U}: Ringsight {1}{U}{B} castable. ({B} and {R}, which
+        # stand first: {C}{C} and the Signet's one do not pay it.)
+        stats = drawn_game(["Swamp", "Mountain", "Sol Ring", "Ringsight"], draws=[LORD, "Arcane Signet"])
+        self.assertEqual((turns(stats, 1, 2), stats["castable_spell_by_turn"][2]), ([2, 4], 1))
+
+    def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
+        # Mountain, then Island; Sol Ring drawn on turn 2 takes the Island's
+        # {U}: {R}{C}{C} pays Orcish Siegemaster {2}{R}, not Windfall {2}{U}.
+        # (The Mountain, which stands first: the other way round.)
+        got = {spell: drawn_game(["Mountain", "Island", spell], draws=[LORD, "Sol Ring"])["castable_spell_by_turn"][2]
+               for spell in ("Orcish Siegemaster", "Windfall")}
+        self.assertEqual(got, {"Orcish Siegemaster": 1, "Windfall": 0})
 
 
 if __name__ == "__main__":

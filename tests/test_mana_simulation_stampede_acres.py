@@ -266,10 +266,10 @@ def turns(stats, key, last):
 class PaymentTests(unittest.TestCase):
     """Which mana pays (the module's stated rule): each coloured symbol in
     turn, the colour with the fewest sources for what it still needs first,
-    from the source of the fewest colours; then generic from the sources of
-    the fewest colours; among equals the source that stands first (lands in
-    play order, then rocks, then creatures). Card texts beside those above:
-    Sacred Foundry {R} or {W}; Temple Garden, Brushland {G} or {W}; Karplusan
+    from the source of the fewest colours, among equals the one that stands
+    first (lands in play order). Then generic takes {C}; then mana of one
+    colour, in the order W, U, B, R, G; then wider mana. Card texts beside
+    those above: Sacred Foundry {R} or {W}; Temple Garden, Brushland {G} or {W}; Karplusan
     Forest, Stomping Ground {R} or {G} (Brushland's and Karplusan Forest's {C}
     is not read); Mountain {R}; Peregrin Took {2}{G}."""
 
@@ -291,25 +291,14 @@ class PaymentTests(unittest.TestCase):
                          metadata=metadata, filler=HOOF)
         self.assertEqual(turns(stats, "castable_spell_by_turn", 3), [0, 0, 1])
 
-    def test_a_rock_stands_before_a_creature(self):
-        # T1: the Forest pays Sol Ring. T2: {G}{C}{C}; the {G} pays the
-        # Mystic. T3, no land: the Forest, Sol Ring, the Mystic; the Signet
-        # drawn takes {G} and {C}, leaving {C} and the Mystic's {G}, which
-        # with its own {W} pay Aura Shards {1}{G}{W}. (The Mystic before Sol
-        # Ring: {C}{C} and one colour do not.)
-        stats = one_game(["Forest", "Sol Ring", "Elvish Mystic", "Aura Shards"],
-                         draws=[HOOF, HOOF, "Arcane Signet"], filler=HOOF)
-        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "castable_spell_by_turn", 3)),
-                         ([2, 3, 4], [1, 1, 1]))
-
-    def test_generic_mana_takes_a_coloured_land_that_stands_before_colourless_mana(self):
+    def test_generic_mana_takes_colourless_mana_before_a_land_that_stands_first(self):
         # T1: the Mountain (Mountain comes after Forest by name) pays Sol
-        # Ring. T2: Forest, the Signet drawn; {R}{G}{C}{C}, each one kind of
-        # mana: its {2} takes {R} and {G}, leaving {C}{C} and the Signet's
-        # one: no Baylen. T3, no land: {R}, {G}, {C}{C} and the Signet's {W}:
-        # Baylen. ({C}{C} first: T2 keeps {R}, {G} and the Signet's {W}.)
+        # Ring. T2: Forest, the Signet drawn; {R}{G}{C}{C}: its {2} takes
+        # {C}{C}, leaving {R}, {G} and the Signet's {W}: Baylen on T2. ({R}
+        # and {G}, which stand first: {C}{C} and the Signet's one, no Baylen
+        # before T3.)
         stats = one_game(["Mountain", "Forest", "Sol Ring"], draws=[HOOF, "Arcane Signet"], filler=HOOF)
-        self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([2, 4, 5], [3]))
+        self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([2, 4, 5], [2]))
 
     def test_a_coloured_symbol_and_generic_mana_take_the_narrowest_source(self):
         # T1 Temple Garden, T2-T4 Forests. T4: the Lore drawn takes {G} and
@@ -321,12 +310,13 @@ class PaymentTests(unittest.TestCase):
                          bottom=["Stomping Ground"], filler=HOOF)
         self.assertEqual((turns(stats, "mana_by_turn", 5), stats["commander_castable_turn"]), ([1, 2, 3, 4, 5], [4]))
 
-    def test_among_equal_sources_the_first_pays_generic_mana(self):
-        # T1 Plains, T2 Forest; Sol Ring drawn on T2 takes the Plains, which
-        # stands first: {G}{C}{C} pays Peregrin Took {2}{G}. (The Forest
-        # spent: {W}{C}{C} does not.)
-        stats = one_game(["Plains", "Forest", "Peregrin Took"], draws=[HOOF, "Sol Ring"], filler=HOOF)
-        self.assertEqual(turns(stats, "castable_spell_by_turn", 2), [0, 1])
+    def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
+        # T1 Forest, T2 the Plains drawn; Sol Ring drawn on T3 takes the
+        # Plains' {W}: {G}{C}{C} pays Peregrin Took {2}{G}. (The Forest, which
+        # stands first, spent: {W}{C}{C} does not.)
+        stats = one_game(["Forest", "Peregrin Took"], draws=[HOOF, "Plains", "Sol Ring"], filler=HOOF)
+        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "castable_spell_by_turn", 3)),
+                         ([1, 2, 3], [0, 0, 1]))
 
     def test_among_equal_sources_the_first_pays_a_coloured_symbol(self):
         # T1 Brushland, T2 Karplusan Forest, T3 Plains and the Lore drawn. Its

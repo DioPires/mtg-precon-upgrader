@@ -60,6 +60,10 @@ that makes {G} (Garden of Freyalise, and Elven Passage and Fabled Passage
 under their kept readings), then Three Tree City and Rogue's Passage ({C}),
 then the rest; equal ranks go by name, last name first. The mulligan bottoms
 lands by the same ranking.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. Delighted
+Halfling's {G} pays generic before any other {G}.
 """
 
 import argparse

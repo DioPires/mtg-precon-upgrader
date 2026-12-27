@@ -20,10 +20,15 @@ by sixteen mana cards: the turn's mana cards are cast from one pool in a fixed
 order (rocks, land-search sorceries, Utopia Sprawl, mana creatures), each paid
 once, with a rock's or a fetched untapped land's mana added to that pool as it
 resolves (the template refilled the pool before each group, so one mana could
-pay for several cards, until it took this one pool on 2026-12-21). Generic costs are paid with colourless mana first,
-then the narrowest colours (the template took the narrowest only, which could
-spend a Forest's {G} and leave Sol Ring's {C}). A hybrid symbol ({G/W},
-Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the
+pay for several cards, until it took this one pool on 2026-12-21).
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. Known
+limit: what a payment leaves stands in that order, so a hybrid symbol paid
+later takes the first mana that fits in it; no payment looks ahead to the next
+cost.
+
+A hybrid symbol ({G/W}, Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the
 fleet's other mana simulations with a cost parser read it the same way or stop on it;
 titan-convergence's has none). Any symbol this parser does not price stops it.
 
@@ -453,9 +458,8 @@ class ManaPool:
                 return False, None
             available.pop(min(fits, key=lambda i: len(available[i])))
 
-        # Generic mana: colourless first, then the narrowest colours, so a
-        # Forest's {G} is not spent while Sol Ring's {C} is left.
-        available.sort(key=lambda s: (s != COLORLESS, len(s)))
+        # Generic mana, in the module docstring's order.
+        available.sort(key=lambda s: (len(s), "CWUBRG".index(*s) if len(s) == 1 else 0))
         if len(available) < generic:
             return False, None
 

@@ -269,6 +269,15 @@ class SpendableManaTests(unittest.TestCase):
         stats = drawn_game(["Plains", "Sol Ring", "Ajani's Pridemate"])
         self.assertEqual(stats["castable_spell_by_turn"][1], 0)
 
+    def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
+        # Forest, then a Plains drawn on turn 2; Sol Ring drawn on turn 3
+        # takes the Plains' {W}: {G}{C}{C} pays Somberwald Sage {2}{G}, not
+        # The Gaffer {2}{W}. (The Forest, which stands first: the other way
+        # round.)
+        got = {spell: drawn_game(["Forest", spell], draws=[HERD, "Plains", "Sol Ring"])["castable_spell_by_turn"][3]
+               for spell in ("Somberwald Sage", "The Gaffer")}
+        self.assertEqual(got, {"Somberwald Sage": 1, "The Gaffer": 0})
+
     def test_a_spell_payable_only_after_sol_ring_counts(self):
         # Plains, Plains on turns 1 and 2; Sol Ring drawn on turn 2. Turn 2:
         # {W}{W} (2) cannot pay The Gaffer ({2}{W}); a Plains pays Sol Ring:

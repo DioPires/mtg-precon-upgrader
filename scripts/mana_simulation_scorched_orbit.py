@@ -19,8 +19,15 @@ The fleet's conventions hold: one land drop a turn, no landfall mana, no land
 sacrifice, no graveyard, warp not read. The turn's mana cards are cast from one
 pool in a fixed order (Sol Ring, land searches, Birds of Paradise), each paid
 once, with a rock's or a searched untapped land's mana added to that pool as it
-resolves. Generic costs are paid with colourless mana first, then the narrowest
-colours. A two-colour hybrid symbol ({B/G}) is one mana that either of its
+resolves.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. Known
+limit: what a payment leaves stands in that order, so a hybrid symbol paid
+later takes the first mana that fits in it; no payment looks ahead to the next
+cost.
+
+A two-colour hybrid symbol ({B/G}) is one mana that either of its
 colours pays (the fleet's other mana simulations with a cost parser read it
 the same way or stop on it; titan-convergence's has none). Any symbol this
 parser does not price stops it.
@@ -432,9 +439,8 @@ class ManaPool:
                 return False, None
             available.pop(min(fits, key=lambda i: len(available[i])))
 
-        # Generic mana: colourless first, then the narrowest colours, so a
-        # Forest's {G} is not spent while Sol Ring's {C} is left.
-        available.sort(key=lambda s: (s != COLORLESS, len(s)))
+        # Generic mana, in the module docstring's order.
+        available.sort(key=lambda s: (len(s), "CWUBRG".index(*s) if len(s) == 1 else 0))
         if len(available) < generic:
             return False, None
 

@@ -68,6 +68,9 @@ credited with mana it may not have:
   Blood Crypt, Bloodstained Mire, Prismatic Vista, Spire of Industry, Fell
   Mire) are not
   tracked. This deck runs a real life clock; see the guide's life-budget note.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand.
 """
 
 import argparse

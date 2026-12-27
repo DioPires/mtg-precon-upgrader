@@ -41,6 +41,15 @@ land drop, and after each rock or mana creature paid for, the pool left plus
 what the new card makes this turn. Total and each colour: their highest point;
 Atraxa and "a spell castable": payable at one point, from that point's pool
 and hand.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. The
+Seedcore's mana, any colour for a Phyrexian creature spell, pays generic after
+mana of one colour and before wider mana; the check whether such a spell is
+castable counts it as mana of the deck's four colours, and only says whether
+the spell is castable: the pool is left as it was. Known limit: what a payment
+leaves stands in that order, so a hybrid symbol paid later takes the first mana
+that fits in it; no payment looks ahead to the next cost.
 """
 
 import argparse
@@ -185,6 +194,9 @@ COULD_ALSO_PRODUCE = {"The Seedcore": frozenset({"W", "U", "B", "G"})}
 # (ManaPool.for_phyrexian_creature). It matches no colour, so every other cost
 # and the colour figures read it as colourless.
 PHYREXIAN_ONLY = frozenset({"any colour for a Phyrexian creature spell"})
+
+# The order in which mana of one kind pays generic (the module docstring).
+ONE_KIND_ORDER = [*(frozenset({symbol}) for symbol in "CWUBRG"), PHYREXIAN_ONLY]
 
 
 def reflecting_pool_sources(other_lands: list[str]) -> list[frozenset]:
@@ -346,7 +358,8 @@ class ManaPool:
                 return False, None
             available.pop(min(fits, key=lambda i: len(available[i])))
 
-        available.sort(key=lambda s: len(s))
+        # Generic mana, in the module docstring's order.
+        available.sort(key=lambda s: (len(s), ONE_KIND_ORDER.index(s) if len(s) == 1 else 0))
         if len(available) < generic:
             return False, None
 

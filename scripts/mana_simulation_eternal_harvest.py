@@ -46,6 +46,9 @@ and land-search creature is paid for (what is left, plus a new rock's mana; a
 mana creature and a basic found tapped add nothing that turn). The turn's
 total and each colour are the highest over those points; Meren and "a spell
 castable" count when payable at one of them.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand.
 """
 
 import argparse

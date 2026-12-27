@@ -75,7 +75,7 @@ DECK = ManaDeck(
     deck_id="hidden-legion",
     colours="WUBRG",
     commander_cost="{4}{W}{U}{B}{R}{G}",
-    rules=Rules(colourless_first=False, most_lands=5, searches_a_turn=1, searches_are_spells=True),
+    rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Island": Land("U", 0, types="Basic Island"),

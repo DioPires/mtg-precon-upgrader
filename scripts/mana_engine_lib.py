@@ -157,7 +157,6 @@ class LandSearch:
 class Rules:
     """How the simulation plays where the decks' modules differ: a choice,
     not a fact of a card. No default: each deck states each."""
-    colourless_first: bool      # generic takes colourless mana before that of one colour, else as they stand
     most_lands: int             # a hand with more lands is mulliganed
     searches_a_turn: int        # land searches cast a turn, at most
     searches_are_spells: bool   # a land search in the hand counts as a castable spell
@@ -223,7 +222,7 @@ class ManaDeck:
             raise self.refusal(f"{self.colours!r} is no list of colours in the order WUBRG")
         rules = self.rules
         if not (isinstance(rules, Rules) and is_count(rules.most_lands) and is_count(rules.searches_a_turn)
-                and type(rules.colourless_first) is type(rules.searches_are_spells) is bool):
+                and type(rules.searches_are_spells) is bool):
             raise self.refusal(f"{rules} is not read")
         self.check_typed_cost("the commander", self.commander_cost)
         for name, tables in Counter(name for table in cards for name in getattr(self, table)).items():
@@ -429,14 +428,23 @@ class Cost(NamedTuple):
         return Cost(generic, pips, self.hybrid)
 
 
-def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
+def generic_order(mana: int) -> tuple[int, bool, int]:
+    """The place of a mana among those that pay generic (``pay``)."""
+    colours = mana & ~ONE_COLOUR
+    width = colours.bit_count()
+    return width, colours != COLOURLESS, colours if width == 1 else 0
+
+
+def pay(pool: Pool, cost: Cost) -> Pool | None:
     """What is left after ``cost``, or None when this rule cannot pay it. The
-    coloured and hybrid symbols first (``pay_symbols``), then generic, from
-    the sources of the fewest colours, among equals the first as they stand.
+    coloured and hybrid symbols first (``pay_symbols``), then generic. Generic
+    takes {C}; then mana of one colour, in the order W, U, B, R, G; then wider
+    mana, the fewest colours first, among equals as they stand.
 
     Mana that is all of one colour (ONE_COLOUR) pays no symbol where the rest
-    pays them all, and its colour stays open (generic that leaves one of it
-    leaves plain mana); else it is taken as white, blue, black, red and green
+    pays them all, and its colour stays open (it pays generic as mana of all
+    the colours it may be, and generic that leaves one of it leaves plain
+    mana); else it is taken as white, blue, black, red and green
     in turn, the first that pays is its colour, and what is left of it is of
     that colour.
 
@@ -444,11 +452,14 @@ def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
     refused: one of coloured symbols alone ({W}{W}{U}{B}{R} from lands of W or
     B, U or R, W or G and W or G and a mana of any colour), and one that mixes
     coloured and hybrid symbols, or two hybrid pairs ({R/G}{G}{G/W} from
-    Forest, Forest, Mountain; no card of these decks has one). And neither the
-    colour of mana that is all of one colour nor which mana pays looks ahead to
-    the next cost, so some legal sequences are missed. From a Forest, a land of
-    any colour and three mana of any one colour: {1}{G} and then {W}{U} (the
-    land pays the {1}), or {B} and then {B}{R} (the land pays the {B})."""
+    Forest, Forest, Mountain; no card of these decks has one). What is left
+    stands in the order generic takes it, so a hybrid symbol paid later takes
+    the first mana that fits in that order ({G}{G}{B} less {G} leaves {B}{G},
+    and {B/G} then takes the {B}). And neither the colour of mana that is all
+    of one colour nor which mana pays looks ahead to the next cost, so some
+    legal sequences are missed. From a Forest, a land of any colour and three
+    mana of any one colour: {1}{G} and then {W}{U} (the land pays the {1}), or
+    {B} and then {B}{R} (the land pays the {B})."""
     if len(pool) < cost.total:
         return None
     group = next((mana for mana in pool if mana & ONE_COLOUR), 0)
@@ -456,7 +467,7 @@ def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
         left = pay_symbols([colour if mana & ONE_COLOUR else mana for mana in pool], cost)
         if left is not None:
             left = [mana or group for mana in left]
-            left.sort(key=lambda mana: (colourless_first and mana != COLOURLESS, (mana & ~ONE_COLOUR).bit_count()))
+            left.sort(key=generic_order)
             left = left[cost.generic:]
             if group and sum(1 for mana in left if mana & ONE_COLOUR) == 1:
                 left = [mana & ~ONE_COLOUR for mana in left]
@@ -721,7 +732,7 @@ class Game:
     def cast(self, name: str, cost: Cost) -> Pool | None:
         """Pay for a card in the hand from the turn's last point; what is left,
         or None when it stays in the hand."""
-        left = pay(self.points[-1].pool, self.cards.price(name, cost, self.offs), self.deck.rules.colourless_first)
+        left = pay(self.points[-1].pool, self.cards.price(name, cost, self.offs))
         if left is not None:
             self.hand.remove(name)
         return left
@@ -908,7 +919,7 @@ class ManaEngine:
     # Statistics
 
     def pays(self, point: Point, cost: Cost) -> bool:
-        return pay(point.pool, cost, self.deck.rules.colourless_first) is not None
+        return pay(point.pool, cost) is not None
 
     def castable(self, game: Game) -> bool:
         """Whether a point of the turn pays for a spell in the hand then. Every

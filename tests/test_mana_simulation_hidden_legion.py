@@ -224,8 +224,8 @@ class SpendableManaTests(unittest.TestCase):
     Sliver {1}{W}; Sylvia Brightspear {2}{W}, a Human Knight (no Dragon, no
     discount), never cast by the module; basics one mana of their colour.
     Equal land-drop ranks go by name, last name first: Swamp, Plains,
-    Mountain, Island, Forest. Generic mana is paid with the narrowest
-    sources, in the order the lands were played. The deck's basics: one
+    Mountain, Island, Forest. Generic takes {C}, then mana of one
+    colour in the order W, U, B, R, G, then wider mana. The deck's basics: one
     Swamp, two Plains, two Mountains, one Island, three Forests."""
 
     # Five lands in the seven, three Forests drawn on turns 5 to 7: eight
@@ -236,7 +236,7 @@ class SpendableManaTests(unittest.TestCase):
 
     def test_lands_that_pay_for_a_signet_do_not_also_cast_the_ur_dragon(self):
         # Turn 8: eight lands, one short of nine; Arcane Signet drawn, paid
-        # with the Swamp and a Plains: six lands and the Signet's one, 7. The
+        # with the two Plains: six lands and the Signet's one, 7. The
         # Ur-Dragon is castable at neither point (old reading: eight lands
         # and the Signet, 9); the total is 8. Turn 9 (no land left): eight
         # lands and the Signet, 9 with every colour: castable.
@@ -293,10 +293,10 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
 
     def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # The kept seven: Swamp, Plains, Sylvia Brightspear ({2}{W}); turn 2
-        # draws Sol Ring. Turn 2: {B}{W} (2) cannot pay Sylvia; the Swamp
-        # pays Sol Ring: {W}{C}{C} (3) can. Turn 1: {B}, no.
-        stats = drawn_game(["Swamp", "Plains", "Sylvia Brightspear"], draws=[ATARKA, "Sol Ring"])
+        # The kept seven: two Plains, Sylvia Brightspear ({2}{W}); turn 2
+        # draws Sol Ring. Turn 2: {W}{W} (2) cannot pay Sylvia; a Plains pays
+        # Sol Ring: {W}{C}{C} (3) can. Turn 1: {W}, no.
+        stats = drawn_game(["Plains", "Plains", "Sylvia Brightspear"], draws=[ATARKA, "Sol Ring"])
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
 
 
@@ -681,16 +681,18 @@ class ReflectingPoolTests(unittest.TestCase):
                          ([0, 0, 0], [1, 2, 3], (0, 0, 3, 0, 0)))
 
     def test_beside_a_coloured_and_a_colourless_land_it_makes_the_colour(self):
-        # T1 Swamp, T2 the Pool, T3 the Enclave; the Signet drawn takes the
-        # first two of three narrow sources, the Swamp and the Pool: {C} and
-        # the Signet's one mana do not pay a made-up {U}{B}. (The Pool read as
-        # {B} or {C}, a wider source: the Enclave is spent and {B} is left.)
-        # T4, no land: they do.
-        stats = drawn_game(["Swamp", "Reflecting Pool", "Bonders' Enclave", "Probe"],
-                           draws=[ATARKA] * 2 + ["Arcane Signet"],
-                           metadata=probe("Probe", type_line="Sorcery", mana_cost="{U}{B}"))
-        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "castable_spell_by_turn", 4)),
-                         ([1, 2, 3, 4], [0, 0, 0, 1]))
+        # Made-up costs: the Priest of Titania {2}, Elvish Archdruid {3}, the
+        # Outcast {G}. T1 Swamp, T2 the Pool: both pay the Priest. T3 the
+        # Enclave: {B}{B}{C} and the Priest's {G}. The Archdruid takes {C},
+        # {B} and {B}, and {G} pays the Outcast that turn. (The Pool read as
+        # {B} or {C}, wider than {G}: {G} is spent and the Outcast waits for
+        # T4.) T4, no land: three lands, and three Elves for each of the two.
+        metadata = {**METADATA, **{name: {**METADATA[name], "mana_cost": cost} for name, cost in (
+            ("Priest of Titania", "{2}"), ("Elvish Archdruid", "{3}"), ("Changeling Outcast", "{G}"))}}
+        stats = drawn_game(["Swamp", "Reflecting Pool", "Bonders' Enclave", "Priest of Titania", "Elvish Archdruid",
+                            "Changeling Outcast"], metadata=metadata)
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "changelings_by_turn", 4)),
+                         ([1, 2, 4, 9], [0, 0, 1, 1]))
 
     def test_a_land_found_later_in_the_turn_adds_nothing_to_it_that_turn(self):
         # A floor. T1 Swamp, T2 the Pool ({B}), T3 the Forest: it pays Three
@@ -913,13 +915,12 @@ class OneColourTests(unittest.TestCase):
         return stats["castable_spell_by_turn"][5]
 
     def test_generic_mana_spent_first_can_cost_the_ur_dragon_a_colour(self):
-        # A kept limit: generic mana is paid by the sources of the fewest
-        # colours as they stand, whatever is to be paid next. Swamp, Plains,
-        # Mountain, Island, Forest; T5 the Priest of Titania, T6 Elvish
-        # Archdruid, T7 (9 mana: the Ur-Dragon payable from the five lands
+        # A kept limit: generic mana is paid in one order, whatever is to be
+        # paid next. Swamp, Plains, Mountain, Island, Forest; T5 the Priest
+        # of Titania, T6 Elvish Archdruid, T7 (9 mana: the Ur-Dragon payable from the five lands
         # and four {G}) the Channeler. T8: five lands, {G}{G}{G} twice and
         # three of one colour, 14: payable, no changeling out. Then Taurean
-        # Mauler at {1}{R}: the Mountain and the Swamp, so {B} and {R} are
+        # Mauler at {1}{R}: the Mountain and the Plains, so {W} and {R} are
         # both missing and the engine is ready on T9 (four Elves: 17) only.
         # The cards allow T8: the Mountain and a {G} pay the Mauler.
         stats = drawn_game(["Swamp", "Plains", "Mountain", "Island", "Forest", "Priest of Titania",
@@ -1096,8 +1097,8 @@ class SearchTests(unittest.TestCase):
 
     def test_one_land_search_is_cast_a_turn(self):
         # T1: a Forest pays Sol Ring: {C}{C}, 2. T2: two Forests and Sol Ring,
-        # 4; the Forests pay one search; {C}{C} and the Forest found would pay
-        # the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
+        # 4; a {C} and a Forest pay one search; the {C} and the Forest left
+        # would pay the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
         # both been cast on T2); the other search. T4, no land: 7.
         stats = drawn_game(["Forest"] * 3 + ["Sol Ring", "Nature's Lore", "Three Visits"], bottom=["Forest"] * 3)
         self.assertEqual(by_turn(stats, "mana_by_turn", 4), [2, 4, 6, 7])

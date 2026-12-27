@@ -43,6 +43,12 @@ mana of either colour.
 Kami of Whispered Hopes makes one mana of either colour, her printed power,
 from the turn after she is cast: her counters and the deck's power bonuses are
 not tracked (a floor).
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand. An
+exception: the {1} of a Simic Signet on its cast turn, with no {C} and both a
+{U} and a {G} left, is paid by either, and the one kept is mana of either
+colour (signet_on_its_cast_turn).
 """
 
 import argparse

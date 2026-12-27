@@ -39,7 +39,7 @@ DECK = ManaDeck(
     deck_id="stampede-acres",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{R}{G}{W}",
-    rules=Rules(colourless_first=False, most_lands=5, searches_a_turn=1, searches_are_spells=True),
+    rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

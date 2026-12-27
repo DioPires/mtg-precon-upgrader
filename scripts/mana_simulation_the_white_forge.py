@@ -35,6 +35,9 @@ The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is
 read at its points, after the land drop and after each mana card paid for, each
 the pool left plus what entered this turn makes; total and {W} take their own
 highest point, and Gandalf or a spell counts as castable when one point pays.
+
+Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
+wider mana, the fewest colours first, among equals as they stand.
 """
 
 import argparse

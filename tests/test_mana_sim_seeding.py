@@ -8,8 +8,8 @@ through a real multiprocessing pool at a small game count, so a worker that
 takes two chunks in a row is part of the test.
 
 Hidden Legion's Bloom Tender built its mana sources in set order, which follows
-the string hash seed of each worker process; BloomTenderOrderTests guards the
-fixed WUBRG order, by what a game pays with it.
+the string hash seed of each worker process; BloomTenderOrderTests plays a game
+in which generic mana takes its five colours in WUBRG order.
 """
 import copy
 import importlib
@@ -60,11 +60,13 @@ class ManaSimSeedingTests(unittest.TestCase):
 
 
 class BloomTenderOrderTests(unittest.TestCase):
-    def test_bloom_tenders_mana_stands_in_wubrg_order(self):
-        # Generic mana is paid from the narrowest sources, the first of equals
-        # first, so what a payment leaves shows their order. Set order follows
-        # the string hash seed, which differs per process: with five colours it
-        # matched WUBRG for 1 of 200 hash seeds (0 to 199).
+    def test_bloom_tenders_mana_pays_generic_in_wubrg_order(self):
+        # Generic mana takes the Tender's five colours in the order WUBRG. This
+        # game does not show the order they stand in; mana that stands in the
+        # reverse order: PaymentOrderTests in tests/test_mana_engine_lib.py.
+        # (Generic was paid as they stood until 2026-12-27, and set order
+        # follows the string hash seed, which differs per process: with five
+        # colours it matched WUBRG for 1 of 200 hash seeds, 0 to 199.)
         # Three Mana Confluences, T1 to T3. T2 Bloom Tender; T3 the made-up
         # Bringer ({3}, {1} less: the eminence), a changeling of all five
         # colours. T4, eight mana: any colour three times, then the Tender's
