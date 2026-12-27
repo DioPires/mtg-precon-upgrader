@@ -286,6 +286,26 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual(found, {"Arcbound Ravager": [1], "Ethersworn Canonist": [0]})
 
 
+class EmptySearchTests(unittest.TestCase):
+    def test_a_land_search_with_no_plains_to_find_is_not_cast(self):
+        # Archaeomancer's Map ({2}{W}, up to two basic Plains to the hand) and
+        # Solemn Simulacrum ({4}, a basic land onto the battlefield tapped).
+        # The kept seven: four Plains, Darksteel Citadel, Forsaken Monument
+        # ({5}; a {C} source makes one more {C}) and a filler; turn 5 draws
+        # the search. Turn 5: five lands pay for the search or the Monument,
+        # the search first in the module's order. No Plains in the library:
+        # the Monument is cast, and turns 6 and 7 make {W}{W}{W}{W}{C}{C}, 6.
+        # One Plains: the search is cast; turn 6 has six lands (Solemn's
+        # Plains, or the Map's as the land drop) and casts the Monument: 7 on
+        # turn 7.
+        for card in ("Archaeomancer's Map", "Solemn Simulacrum"):
+            for plains, want in (([], [5, 6, 6]), (["Plains"], [5, 6, 7])):
+                with self.subTest(card=card, library=plains):
+                    stats = pinned_game(["Plains"] * 4 + ["Darksteel Citadel", "Forsaken Monument", FILLER],
+                                        rest=plains + [FILLER] * 7 + [card] + [FILLER] * 4)
+                    self.assertEqual(figures(stats, "mana_by_turn", [5, 6, 7]), want)
+
+
 class LandTableTests(unittest.TestCase):
     """A land with no entry stops the run (owner decision 2, 2026-11-30).
     Every land of the deck is played through the run by the mana-table guard

@@ -45,10 +45,13 @@ drop put onto the battlefield (a fetched land included) when it entered
 tapped; a land a ramp card finds and a summoning-sick Dryad Arbor do not
 count (approved plan).
 
-Each simulation case runs the module's simulation (``_run_chunk``, the
-function the exporter's ``run_parallel`` runs for each chunk) with the random
-generator seeded, or with the shuffle pinned where the library order decides
-the case.
+Every simulation case but one runs the module's simulation (``_run_chunk``,
+the function the exporter's ``run_parallel`` runs for each chunk) with the
+random generator seeded, or with the shuffle pinned where the library order
+decides the case. The other, a search with nothing to find, moves no figure of
+a run: it deals the pinned game with ``commander_mulligan``, plays it with
+``play_turn`` and reads the hand after the last turn and the mana at each
+point.
 """
 
 import importlib
@@ -197,6 +200,35 @@ class RampSearchTests(unittest.TestCase):
              (first_turns(b, "mana_by_turn", 2), b["tapped_land_turns"])),
             (([1, 2, 3], [0], {1: 0, 2: 0}),
              ([2, 4], {1: 0, 2: 0})))
+
+
+    def test_a_creature_whose_search_would_find_nothing_is_not_cast(self):
+        # Three Forests, Sakura-Tribe Elder ({1}{G}) and Simulacrum Shaper
+        # ({1}{G}{G}); no draw is a land. The library holds (A) no basic land:
+        # the Elder is payable from turn 2, the Shaper on turn 3, and both
+        # stay in the hand with the mana unspent. (B) One Swamp: turn 2 casts
+        # the Elder, which takes it (tapped); turn 3 has four lands and the
+        # Shaper, payable, has nothing left to find. (C) A Forest and a Swamp:
+        # the Elder takes the Swamp (black has fewer lands out), and on turn 3
+        # the Shaper costs three of the four mana and takes the Forest.
+        # A turn's figures are its highest points and no mana card follows
+        # these two, so no figure of a run shows the case: the hand and the
+        # mana left at each point do.
+        cases = [
+            ("A", [], ["Sakura-Tribe Elder", "Simulacrum Shaper"], [[1], [2], [3]]),
+            ("B", ["Swamp"], ["Simulacrum Shaper"], [[1], [2, 0], [4]]),
+            ("C", ["Forest", "Swamp"], [], [[1], [2, 0], [4, 1]]),
+        ]
+        for case, basics, held, points in cases:
+            with self.subTest(case=case):
+                order = (basics + [FILLER] * 12 + ["Forest"] * 3
+                         + ["Sakura-Tribe Elder", "Simulacrum Shaper"] + [FILLER] * 2)
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    game = sim.commander_mulligan(list(order), METADATA, {"Forest", "Swamp"})
+                for _ in range(3):
+                    game.play_turn()
+                self.assertEqual((sorted(c for c in game.hand if c != FILLER),
+                                  [[p.total for p in turn] for turn in game.points_per_turn]), (held, points))
 
 
 def turn_three_draws(card):

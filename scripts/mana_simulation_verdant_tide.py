@@ -30,7 +30,8 @@ spell put onto the battlefield.
 
 The turn's mana cards are cast from one pool in a fixed order (_try_cast_ramp),
 each paid once, with a rock's or a found untapped Forest's mana added to that
-pool as it resolves (legal casts, 2026-12-21).
+pool as it resolves (legal casts, 2026-12-21). A ramp sorcery is not cast with
+no Forest left in the library (owner-approved 2026-12-27).
 
 Mana cards read below what the cards say (floors):
 - Marwyn, the Nurturer makes one {G}, her printed power (her counters and the
@@ -566,7 +567,7 @@ class GameState:
             elif ramp_type == "sorcery_ramp":
                 sramp = SORCERY_RAMP[name]
                 pips = sramp["pips"]
-                if can_cast(pips):
+                if any(c in ("Forest", "Snow-Covered Forest") for c in self.library) and can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     found = len(self.battlefield_lands)

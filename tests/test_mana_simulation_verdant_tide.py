@@ -189,6 +189,41 @@ class OnePoolTests(unittest.TestCase):
         self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 3, 6])
 
 
+class EmptySearchTests(unittest.TestCase):
+    """A ramp sorcery with no Forest left in the library is not cast. Card
+    texts: Nature's Lore and Three Visits {1}{G}, a Forest card onto the
+    battlefield; Cultivate {2}{G}, up to two basic lands, one onto the
+    battlefield tapped, the other to the hand; Skyshroud Claim {3}{G}, up to
+    two Forest cards onto the battlefield; Priest of Titania {1}{G} (two {G}
+    from the next turn, the module's stand-in); Necklace of Girion {2}{G},
+    "{T}: Add {G}." """
+
+    def test_a_ramp_spell_with_no_forest_to_find_is_not_cast(self):
+        # Each game turns up the sorcery and a mana card the module casts
+        # after it on the turn whose Forests pay for one of the two; no draw
+        # is a land. With no Forest in the library the other card is cast.
+        # Lore or Visits: turn 2, the Priest: two Forests and {G}{G}, 4 on
+        # turn 3. With one Forest it is cast: three Forests, 3 on turn 3.
+        # Cultivate: turn 3, the Necklace: 4 on turns 4 and 5. With one
+        # Forest: four Forests on turn 4 cast the Necklace, 5 on turn 5.
+        # Skyshroud Claim: turn 4 draws the Necklace, cast with three of the
+        # four {G}: 5 on turns 5 and 6. With one Forest: five Forests on turn
+        # 5 cast the Necklace, 6 on turn 6.
+        priest, necklace = "Priest of Titania", "Necklace of Girion"
+        claim = [FOREST] * 4 + ["Skyshroud Claim"]
+        cases = [
+            ("Nature's Lore", [FOREST] * 2 + ["Nature's Lore", priest], [], [1, 2, 4], [1, 2, 3]),
+            ("Three Visits", [FOREST] * 2 + ["Three Visits", priest], [], [1, 2, 4], [1, 2, 3]),
+            ("Cultivate", [FOREST] * 3 + ["Cultivate", necklace], [], [1, 2, 3, 4, 4], [1, 2, 3, 4, 5]),
+            ("Skyshroud Claim", claim, [FILLER] * 3 + [necklace], [1, 2, 3, 4, 5, 5], [1, 2, 3, 4, 5, 6]),
+        ]
+        for card, seven, draws, without, with_one in cases:
+            for bottom, want in (([], without), ([FOREST], with_one)):
+                with self.subTest(card=card, library=bottom):
+                    stats = one_game(seven, draws=draws, bottom=bottom)
+                    self.assertEqual([stats["mana_by_turn"][t][0] for t in range(1, len(want) + 1)], want)
+
+
 # A card of the deck ({5}{G}{G}{G}) that is neither a land nor a mana card,
 # and that no board of these games can cast.
 COSTLY = "Craterhoof Behemoth"

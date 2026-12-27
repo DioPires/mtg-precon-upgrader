@@ -25,7 +25,8 @@ creature is tracked; reads high early); Nykthos's devotion ability is read
 as {C} (a floor).
 
 After the turn's rocks come Archaeomancer's Map and Solemn Simulacrum
-(LAND_SEARCHES), whose Plains leave the library, and Forsaken Monument, with
+(LAND_SEARCHES), whose Plains leave the library and which are not cast with no
+Plains left there (owner-approved 2026-12-27), and Forsaken Monument, with
 which each {C} land and rock makes one more {C} for each tap. Floors: the
 Monument adds nothing to the {C} sources unspent on the turn it is cast, the
 Map's second ability and Solemn's draw are not read, and the order Lotus Field
@@ -545,6 +546,8 @@ class GameState:
             if not mana_cost:
                 raise ValueError(f"{name}: no mana cost in the card data")
             pips = parse_mana_cost(mana_cost)
+            if name in LAND_SEARCHES and "Plains" not in self.library:
+                continue
             if pool.can_cast(pips):
                 self.hand.remove(name)
                 pool = pool.after_spending(pips)

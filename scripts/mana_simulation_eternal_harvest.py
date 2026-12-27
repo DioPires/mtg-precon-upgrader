@@ -29,7 +29,8 @@ texts:
   basic lands, Turbulent Fen by the rule below, Dryad Arbor summoning sick)
   and is the turn's land drop.
 - Sakura-Tribe Elder and Simulacrum Shaper put the basic they find onto the
-  battlefield tapped.
+  battlefield tapped; with no basic land left in the library neither is cast
+  (owner-approved 2026-12-27).
 - Kept as they read (decision 3 of the approved plan): Agadeem, the
   Undercrypt never pays its 3 life (always tapped); Twilight Mire is a free
   {B} or {G} (the card makes {C} alone, and two mana of its colours for
@@ -780,7 +781,7 @@ class GameState:
             elif ramp_type == "creature_ramp":
                 cramp = CREATURE_RAMP[name]
                 pips = cramp["pips"]
-                if pool.can_cast(pips):
+                if not (BASIC_SWAMPS | BASIC_FORESTS).isdisjoint(self.library) and pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     for _ in range(cramp.get("count", 1)):

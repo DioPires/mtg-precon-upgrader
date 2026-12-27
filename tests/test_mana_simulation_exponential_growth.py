@@ -190,20 +190,21 @@ class RampCastTests(unittest.TestCase):
         # only green left, and the Reach is cast. (B) Island, Forest, Island:
         # the search leaves {U}; with the found Forest's {G} that is two mana,
         # one short of the Reach. (C) Forest, Island, Forest, Island with no
-        # Forest in the library: the search finds nothing, two mana are left
-        # and the Reach stays in the hand.
+        # Forest in the library: the search has nothing to find and stays in
+        # the hand, and the four mana cast the Reach.
         with_forest = ["Forest", "Island", "Island", FILLER, FILLER]
         cases = [
-            ("A", ["Island", "Island", "Forest", "Island"], with_forest, True),
-            ("B", ["Island", "Forest", "Island"], with_forest, False),
-            ("C", ["Forest", "Island", "Forest", "Island"], ["Island", "Island", FILLER, FILLER, FILLER], False),
+            ("A", ["Island", "Island", "Forest", "Island"], with_forest, True, True),
+            ("B", ["Island", "Forest", "Island"], with_forest, True, False),
+            ("C", ["Forest", "Island", "Forest", "Island"], ["Island", "Island", FILLER, FILLER, FILLER], False, True),
         ]
         for search in ("Three Visits", "Nature's Lore"):
-            for case, lands, library, reach_cast in cases:
+            for case, lands, library, search_cast, reach_cast in cases:
                 with self.subTest(search=search, case=case):
                     st = state([search, "Kodama's Reach"], lands=lands, library=library)
                     st.play_turn()
-                    self.assertEqual((search in st.hand, "Kodama's Reach" in st.hand), (False, not reach_cast))
+                    self.assertEqual((search in st.hand, "Kodama's Reach" in st.hand),
+                                     (not search_cast, not reach_cast))
 
     def test_a_mana_creature_makes_no_mana_the_turn_it_is_cast(self):
         # One Forest, no land drops: turn 1 the creature is cast with the
@@ -401,6 +402,44 @@ class SpendableManaTests(unittest.TestCase):
         # blue, 2 green.
         stats = one_game(["Forest", "Island", "Sol Ring"], draws=[FILLER, "Simic Signet"])
         self.assertEqual(figures(stats, 2)[:3], (4, 2, 2))
+
+
+class EmptySearchTests(unittest.TestCase):
+    """A search the module would find nothing with is not cast. The kept
+    seven: Island, two Forests and Kami of Whispered Hopes ({2}{G}); turn 3
+    draws the search, which comes before Kami in the module's order, and no
+    draw is a land. Turn 3's three lands pay for the search or for Kami.
+    Search not cast: they cast Kami, which makes one mana from turn 4: 4 on
+    turns 4 and 5. Search cast: its land is out, Kami is one mana short, turn
+    4's four lands cast her, and turn 5 makes 5."""
+
+    NOT_CAST, CAST = [1, 2, 3, 4, 4], [1, 2, 3, 4, 5]
+
+    def mana(self, search, bottom):
+        stats = one_game(["Island", "Forest", "Forest", "Kami of Whispered Hopes"],
+                         draws=[FILLER, FILLER, search], bottom=bottom)
+        return [stats["mana_by_turn"][t][0] for t in range(1, 6)]
+
+    def test_a_search_with_nothing_to_find_is_not_cast(self):
+        # Kodama's Reach finds a basic land, Three Visits and Nature's Lore a
+        # Forest: an Island alone is a card for the Reach only.
+        cases = [("Kodama's Reach", [], self.NOT_CAST), ("Kodama's Reach", ["Island"], self.CAST),
+                 ("Kodama's Reach", ["Forest"], self.CAST)]
+        for search in ("Three Visits", "Nature's Lore"):
+            cases += [(search, [], self.NOT_CAST), (search, ["Island"], self.NOT_CAST), (search, ["Forest"], self.CAST)]
+        for search, bottom, want in cases:
+            with self.subTest(search=search, library=bottom):
+                self.assertEqual(self.mana(search, bottom), want)
+
+    def test_a_forest_search_with_only_a_dual_left_is_not_cast(self):
+        # Three Visits and Nature's Lore say "a Forest card", which Breeding
+        # Pool is; the module's search takes only a basic Forest (its stated
+        # stand-in), so with the Pool alone in the library it would find
+        # nothing. A search that takes the Pool changes this test: the card
+        # is then cast.
+        for search in ("Three Visits", "Nature's Lore"):
+            with self.subTest(search=search):
+                self.assertEqual(self.mana(search, ["Breeding Pool"]), self.NOT_CAST)
 
 
 class LandTableTests(unittest.TestCase):

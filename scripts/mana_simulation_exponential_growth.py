@@ -27,6 +27,13 @@ Stand-ins, each a stated simplification:
   the library the Passage stays as a land that makes no mana. The land-drop
   ranking (and the mulligan's, which reads it) keeps the Passage's rank: an
   untapped land of both colours.
+- Three Visits and Nature's Lore find only a basic Forest (the cards find any
+  Forest card, Breeding Pool included).
+
+A search spell is cast only while the module's search has a card to find in
+the library (owner-approved 2026-12-27): a basic Forest for Three Visits and
+Nature's Lore, also with a Forest dual left; an Island or a Forest for Kodama's
+Reach.
 
 Mana is read at the points of each turn (spendable-mana reading, owner-
 approved 2026-11-30): after the land drop, and after each rock, mana creature
@@ -612,7 +619,8 @@ class GameState:
             elif ramp_type == "creature_ramp":
                 cramp = CREATURE_RAMP[name]
                 pips = cramp["pips"]
-                if pool.can_cast(pips):
+                finds = BASIC_FORESTS if cramp["fetch"] == "forest" else BASIC_FORESTS | BASIC_ISLANDS
+                if not finds.isdisjoint(self.library) and pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     found = len(self.battlefield_lands)

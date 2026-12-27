@@ -106,8 +106,9 @@ class VerdantTideTests(unittest.TestCase):
 
     def test_cultivate_with_fewer_forests_left(self):
         # One left: it enters tapped, nothing for the hand: T4 4, T5 4. None
-        # left: T4 and T5 3. With no land drop made, the one Forest left
-        # still enters tapped: T2 {G}{C}{C} 3, T3 two Forests and Sol Ring 4.
+        # left: Cultivate is not cast, T4 and T5 3. With no land drop made,
+        # the one Forest left still enters tapped: T2 {G}{C}{C} 3, T3 two
+        # Forests and Sol Ring 4.
         self.assertEqual(
             (mana(self.game([FOREST] * 3 + ["Cultivate"], library=[FOREST]), 5),
              mana(self.game([FOREST] * 3 + ["Cultivate"]), 5),
@@ -115,17 +116,19 @@ class VerdantTideTests(unittest.TestCase):
             ([1, 2, 3, 4, 4], [1, 2, 3, 3, 3], [2, 3, 4]))
 
     def test_the_forests_cultivate_finds_leave_the_library(self):
-        # T3: Cultivate takes both Forests. T4: four on the battlefield and
-        # the one in hand, 5; Skyshroud Claim finds none. T5: the fourth
-        # Forest of the opening hand, 6, and no more.
+        # T3: Cultivate takes both Forests, one onto the battlefield and one
+        # into the hand, which then holds two. T4: one of them is played, 5;
+        # Skyshroud Claim, payable, has no Forest left to find and is not
+        # cast. T5: the other is played, 6, and no more.
         stats = self.game([FOREST] * 4 + ["Cultivate", "Skyshroud Claim"], library=[FOREST] * 2)
         self.assertEqual(mana(stats, 7), [1, 2, 3, 5, 6, 6, 6])
 
     def test_skyshroud_claim_puts_up_to_two_untapped_forests_onto_the_battlefield(self):
-        # T1: the Forest pays Sol Ring: 2. T2: Forest, Passage and Sol Ring
-        # (4, one of it {G}) pay the Claim; each Forest found makes {G} at
-        # once: {G} 2 with two left, else the 1 before the cast. T3: the two
-        # lands, Sol Ring and the Forests found.
+        # T1: the Forest pays Sol Ring: 2. T2: Forest, Passage and Sol Ring,
+        # 4, one of it {G}. With a Forest left they pay the Claim, and each
+        # Forest found makes {G} at once: {G} 2 with two found, 1 with one.
+        # With none left the Claim is not cast: {G} 1, the first Forest's. T3:
+        # the two lands, Sol Ring and the Forests found.
         for left, green, third in ((2, 2, 6), (1, 1, 5), (0, 1, 4)):
             with self.subTest(forests_left=left):
                 stats = self.game([FOREST, "Sol Ring", PASSAGE, "Skyshroud Claim"], library=[FOREST] * left)
@@ -435,8 +438,9 @@ class PlainsSearchTests(unittest.TestCase):
                 self.assertEqual(figures(game(deck_id, seven, draws, library)), want)
 
     def test_solemn_simulacrum_finds_one_tapped_plains(self):
-        # T4: four Plains pay Solemn. T5: 5 with a Plains found, 4 with none
-        # left.
+        # T4: four Plains, 4. With a Plains left in the library they pay
+        # Solemn, which finds it: T5 5. With none left Solemn is not cast: T5
+        # 4.
         for left, fifth in ((1, 5), (0, 4)):
             self.check([1, 2, 3, 4, fifth], lambda s: mana(s, 5),
                        ["Plains"] * 4 + ["Solemn Simulacrum"], library=["Plains"] * left)
@@ -457,8 +461,9 @@ class PlainsSearchTests(unittest.TestCase):
                 self.assertEqual((mana(stats, 5), mana(stats, 5, "w_by_turn")), ([1, 2, 3, 4, 5], [0, 0, 0, 0, 1]))
 
     def test_archaeomancers_map_puts_up_to_two_plains_into_the_hand(self):
-        # T3: three Plains pay the Map. A land drop on T4 and T5 with two
-        # found, on T4 with one, none with none.
+        # T3: three Plains, 3. With a Plains left in the library they pay the
+        # Map: a land drop on T4 and T5 with two found, on T4 with one. With
+        # none left the Map is not cast: no land drop, 3.
         for left, later in ((2, [4, 5, 5]), (1, [4, 4, 4]), (0, [3, 3, 3])):
             self.check([1, 2, 3] + later, lambda s: mana(s, 6), ["Plains"] * 3 + [MAP], library=["Plains"] * left)
 
@@ -468,8 +473,9 @@ class PlainsSearchTests(unittest.TestCase):
         self.check([2, 3, 5], lambda s: mana(s, 3), ["Plains", "Sol Ring", MAP], library=["Plains"] * 2)
 
     def test_the_plains_found_leave_the_library(self):
-        # T3: the Map takes both Plains. T4: 4 pay Solemn, which finds none.
-        # T5: the second Plains, 5, and no more.
+        # T3: the Map takes both Plains. T4: the first of them, 4; Solemn,
+        # payable, has no Plains left to find and is not cast. T5: the second
+        # Plains, 5, and no more.
         self.check([1, 2, 3, 4, 5, 5, 5], lambda s: mana(s, 7),
                    ["Plains"] * 3 + [MAP, "Solemn Simulacrum"], library=["Plains"] * 2)
 
