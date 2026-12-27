@@ -1,15 +1,16 @@
 """Every deck's mana simulation that has a cost parser prices each symbol of a
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
-one mana that either of its colours pays in gathering-shadow,
-broodfire-hatchery, eternal-harvest, creeping-corruption, perpetual-bloom and
-scorched-orbit; a Phyrexian symbol is paid with 2 life, so it adds no mana;
+one mana that either of its colours pays in gathering-shadow, eternal-harvest,
+creeping-corruption, perpetual-bloom, scorched-orbit and the three modules on
+the shared engine; a Phyrexian symbol is paid with 2 life, so it adds no mana;
 any other symbol ({C}, a colour outside the parser's colours, a two-colour
-hybrid symbol in the twelve modules other than those six, a generic hybrid,
+hybrid symbol in the ten modules other than those eight, a generic hybrid,
 colourless hybrid, hybrid Phyrexian or snow symbol) stops the module. The mana
-simulations do not import gate_tags_lib: of the 18 with a cost parser, 16 have
-their own, and anvil-chorus and stampede-acres share the one in
-scripts/mana_engine_lib.py, the engine they run on.
+simulations do not import gate_tags_lib: of the 18 with a cost parser, 15 have
+their own, and anvil-chorus, broodfire-hatchery and stampede-acres share the
+one in scripts/mana_engine_lib.py, the engine they run on (it reads hybrid
+symbols for every deck on it: owner decision of 2026-12-27).
 titan-convergence's module has no cost parser: it prices a spell by its mana
 value.
 """
@@ -33,8 +34,8 @@ MODULE_COLOURS = {
     "scorched_orbit": "BRG",
 }
 # The modules that price a two-colour hybrid symbol.
-HYBRID = {"gathering_shadow", "broodfire_hatchery", "eternal_harvest", "creeping_corruption", "perpetual_bloom",
-          "scorched_orbit"}
+HYBRID = {"anvil_chorus", "broodfire_hatchery", "stampede_acres", "gathering_shadow", "eternal_harvest",
+          "creeping_corruption", "perpetual_bloom", "scorched_orbit"}
 NO_PARSER = "titan_convergence"
 
 
@@ -54,6 +55,9 @@ def expected(name, **pips):
 
 
 class SymbolTableTests(unittest.TestCase):
+    """Read off each parser, symbol by symbol: a game shows a misreading only
+    where it changes a figure the game records or stops the run."""
+
     def read(self, name, cost):
         pips = module(name).parse_mana_cost(cost)
         return {key: pips[key] for key in expected(name)}
@@ -79,10 +83,19 @@ class SymbolTableTests(unittest.TestCase):
                 self.assertEqual(self.read(name, cost), expected(name, generic=1, total=2, **{colour: 1}))
 
     def test_a_hybrid_symbol_is_one_mana_where_a_module_prices_it(self):
+        # A pair written the other way round and one colour twice are read too
+        # (cards print neither), and each symbol of a cost, in its order, a
+        # pair printed twice counted twice.
         for name in HYBRID:
-            with self.subTest(module=name):
-                self.assertEqual(self.read(name, "{1}{G/W}"),
-                                 expected(name, generic=1, total=2, hybrid=[frozenset("GW")]))
+            for cost, pairs, total in (("{1}{G/W}", ["GW"], 2), ("{1}{W/G}", ["GW"], 2), ("{1}{W/W}", ["W"], 2),
+                                       ("{1}{B/G}{U/R}{G/W}", ["BG", "UR", "GW"], 4),
+                                       ("{1}{B/G}{U/R}{B/G}", ["BG", "UR", "BG"], 4)):
+                with self.subTest(module=name, cost=cost):
+                    try:
+                        read = self.read(name, cost)
+                    except ValueError as refused:
+                        self.fail(f"not read: {refused}")
+                    self.assertEqual(read, expected(name, generic=1, total=total, hybrid=[*map(frozenset, pairs)]))
 
     def test_a_phyrexian_symbol_reads_as_its_mana_part_only(self):
         # {3}{W/P}: three generic mana; the {W/P} is paid with 2 life.
@@ -117,7 +130,9 @@ class FleetCostTests(unittest.TestCase):
     front half, whose mana value is the card's, but for the Rooms
     (eternal-agony's two; scorched-orbit's one left the deck in swap round 2
     of 2026-12-10), whose mana value is both doors': their front doors are
-    pinned (FRONT_TOTAL), each in its deck (ROOMS)."""
+    pinned (FRONT_TOTAL), each in its deck (ROOMS). No game shows it: a cost
+    misread changes a record without naming the card, and one too dear to pay
+    either way changes nothing."""
 
     # Unholy Annex {2}{B} // Ritual Chamber {3}{B}{B} (mana value 8) and
     # Spiked Corridor {3}{R} // Torture Pit {3}{R} (mana value 8) in

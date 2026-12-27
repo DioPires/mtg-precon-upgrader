@@ -4,8 +4,9 @@ record's shape, the declarations it refuses, the switches each deck sets, the
 declared facts the card data also holds, its independence of cards and of the
 hand-read mana table, and the command line. The games it plays are pinned
 through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
-_stampede_acres.py, _mana_cards.py and _tables.py); two rules no deck's cards
-show whole (how many searches a turn, a new colour before more colours) are
+_broodfire_hatchery.py, _stampede_acres.py, _mana_cards.py and _tables.py);
+three things no deck's cards show whole (how many searches a turn, a new
+colour before more colours, a hybrid cost with one colour of the deck) are
 played here on made-up decks.
 """
 
@@ -37,7 +38,7 @@ METADATA_FILE = ROOT / "data" / "card-metadata.json"
 ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
 # The decks on the engine and the colours their records report.
-DECKS = {"anvil-chorus": "W", "stampede-acres": "WUBRG"}
+DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "stampede-acres": "WUBRG"}
 TURNS = list(range(1, 11))
 
 
@@ -62,12 +63,16 @@ def deck_module(deck_id):
 
 
 class ModuleContractTests(unittest.TestCase):
+    """The names and types the exporter and the tests rely on. No game shows
+    them: its record says nothing of the functions beside run_simulation."""
+
     # By deck: what {X}{3}{W} // {W}{W} reads as, and a deck of twenty Plains
     # after its mulligans: the hand, the library, the mulligans taken (a seven
-    # of lands is kept in anvil-chorus, mulliganed twice in stampede-acres).
-    PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "total": 4, "X": True},
-              "stampede-acres": {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "total": 4, "X": True}}
-    KEPT = {"anvil-chorus": (7, 13, 0), "stampede-acres": (6, 14, 2)}
+    # of lands is kept in anvil-chorus, mulliganed twice in the other two).
+    FIVE_COLOURS = {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 4, "X": True}
+    PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
+              "broodfire-hatchery": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS}
+    KEPT = {"anvil-chorus": (7, 13, 0), "broodfire-hatchery": (6, 14, 2), "stampede-acres": (6, 14, 2)}
 
     def test_a_deck_module_offers_what_the_exporter_and_the_tests_call(self):
         # The tests import a deck module by the first name, the exporter by
@@ -138,12 +143,17 @@ def misfits(record, games, colours):
 
 
 class RecordTests(unittest.TestCase):
+    """The record's keys and types, and the empty record before play. A fixed
+    game asserts only the few figures it is about, so the games do not show
+    the whole record: a figure of another type can equal them (3.0 is 3), and
+    a key too many goes unread."""
+
     SHARED_KEYS = {"mana_by_turn", "hand_land_counts", "mulligan_attempts", "commander_castable_turn",
                    "commander_by_turn", "castable_spell_by_turn", "curve_out_games", "tapped_land_turns"}
-    COLOUR_KEYS = {"anvil-chorus": {"w_by_turn", "zero_w_by_turn"},
-                   "stampede-acres": {"w_by_turn", "u_by_turn", "b_by_turn", "r_by_turn", "g_by_turn",
-                                      "zero_w_by_turn", "zero_u_by_turn", "zero_b_by_turn", "zero_r_by_turn",
-                                      "zero_g_by_turn"}}
+    FIVE_COLOURS = {"w_by_turn", "u_by_turn", "b_by_turn", "r_by_turn", "g_by_turn", "zero_w_by_turn",
+                    "zero_u_by_turn", "zero_b_by_turn", "zero_r_by_turn", "zero_g_by_turn"}
+    COLOUR_KEYS = {"anvil-chorus": {"w_by_turn", "zero_w_by_turn"}, "broodfire-hatchery": FIVE_COLOURS,
+                   "stampede-acres": FIVE_COLOURS}
 
     def test_the_record_holds_exactly_the_decks_keys(self):
         # Read off the empty record: a run on one with a key missing stops
@@ -162,7 +172,8 @@ class RecordTests(unittest.TestCase):
             for label, record, games in (("a run", first, 20), ("merged", merged, 50)):
                 with self.subTest(label, deck=deck_id):
                     self.assertEqual((len(record), misfits(record, games, colours)),
-                                     ({"anvil-chorus": 10, "stampede-acres": 18}[deck_id], []))
+                                     ({"anvil-chorus": 10, "broodfire-hatchery": 18, "stampede-acres": 18}[deck_id],
+                                      []))
 
     def test_merging_leaves_its_records_as_they_were(self):
         for deck_id in DECKS:
@@ -186,20 +197,27 @@ class SwitchTests(unittest.TestCase):
     """The choices of play on which the decks differ (engine.Rules)."""
 
     def test_each_deck_sets_the_switches_its_module_played_by(self):
+        # Read off the declarations: a deck's games cannot show each switch
+        # (one search a turn, in a deck that has one search).
         self.assertEqual({deck_id: dataclasses.asdict(deck_module(deck_id).DECK.rules) for deck_id in DECKS}, {
             "anvil-chorus": {"colourless_first": True, "most_lands": 7, "searches_a_turn": 3,
                              "searches_are_spells": False},
+            "broodfire-hatchery": {"colourless_first": False, "most_lands": 5, "searches_a_turn": 1,
+                                   "searches_are_spells": True},
             "stampede-acres": {"colourless_first": False, "most_lands": 5, "searches_a_turn": 1,
                                "searches_are_spells": True}})
 
     def test_no_switch_has_a_default(self):
+        # No game shows it: a deck that forgot a switch would play by the
+        # default without a word.
         self.assertEqual([each.name for each in dataclasses.fields(engine.Rules)
                           if (each.default, each.default_factory) != (dataclasses.MISSING, dataclasses.MISSING)], [])
 
     def test_as_many_searches_are_cast_a_turn_as_the_limit_says(self):
         # Made up: no deck's searches show each limit in the mana of one turn
-        # (stampede-acres has one search; anvil-chorus's third is seen in the
-        # hand only). Three searches, {1} each, that put a Field onto the
+        # (stampede-acres has one search and broodfire-hatchery two, each deck
+        # with a limit of one; anvil-chorus's third is seen in the hand only).
+        # Three searches, {1} each, that put a Field onto the
         # battlefield untapped; two Fields in the hand, three in the library.
         # Turn 1: the Field pays the first, whose find pays the second, whose
         # find pays the third. Turn 2 opens with the Field played on turn 1,
@@ -245,8 +263,9 @@ class SearchOrderTests(unittest.TestCase):
 
 
 class CardDataTests(unittest.TestCase):
-    """The declared facts data/card-metadata.json also holds: a deck typed
-    wrongly would play on without a word."""
+    """The declared facts data/card-metadata.json also holds. A game shows a
+    wrong fact only where its figures turn on it; a land type such as Jetmir's
+    Garden's Plains shows in none."""
 
     @staticmethod
     def land_types(name):
@@ -284,7 +303,7 @@ class DeclarationTests(unittest.TestCase):
     it is declared, so before any deal."""
 
     GOOD = {
-        "deck_id": "probe-deck", "colours": "WG", "commander_cost": "{W}",
+        "deck_id": "probe-deck", "colours": "WG", "commander_cost": "{W}{G/W}",
         "rules": engine.Rules(colourless_first=True, most_lands=7, searches_a_turn=3, searches_are_spells=False),
         "lands": {"Field": engine.Land("W", 1, types="Basic Meadow"),
                   "Slow Field": engine.Land("C", 0, engine.Tapped())},
@@ -320,6 +339,8 @@ class DeclarationTests(unittest.TestCase):
             *((f"{name} that is {value!r}", switch(**{name: value}), f"{name}={value!r}")
               for name in ("colourless_first", "searches_are_spells") for value in (1, 0, "no", None)),
             ("a commander cost of another colour", {"commander_cost": "{U}"}, "{U}"),
+            ("a commander cost of two other colours", {"commander_cost": "{U/R}"}, "{U/R}"),
+            ("a commander cost with one such symbol of two", {"commander_cost": "{G/W}{U/R}"}, "{G/W}{U/R}"),
             ("a blank commander cost", {"commander_cost": " "}, "the commander"),
             ("a commander cost of two halves", {"commander_cost": "{W//U}"}, "the commander"),
             ("a commander cost with {X}", {"commander_cost": "{X}{W}"}, "the commander"),
@@ -350,6 +371,7 @@ class DeclarationTests(unittest.TestCase):
             ("a rock with no mana", rock("{1}", ""), "Odd Rock"),
             ("a rock whose mana is no text", rock("{1}", ["C"]), "Odd Rock"),
             ("a rock cost it does not read", rock("{S}", "W"), "{S}"),
+            ("a rock cost of two other colours", rock("{U/R}", "W"), "{U/R}"),
             ("a blank rock cost", rock("", "W"), "Odd Rock"),
             ("a rock cost without braces", rock("1", "W"), "Odd Rock"),
             ("a rock cost of two halves", rock("{1//2}", "W"), "Odd Rock"),
@@ -375,7 +397,10 @@ class DeclarationTests(unittest.TestCase):
         )
 
     def test_a_deck_the_engine_cannot_play_is_refused(self):
-        engine.ManaDeck(**self.GOOD)
+        try:
+            engine.ManaDeck(**self.GOOD)
+        except ValueError as refused:
+            self.fail(f"the made-up deck is refused: {refused}")
         for label, fault, said in self.faults():
             with self.subTest(label):
                 with self.assertRaises(Exception) as refused:
@@ -383,6 +408,22 @@ class DeclarationTests(unittest.TestCase):
                 self.assertIs(type(refused.exception), ValueError)
                 self.assertIn("mana_simulation_probe_deck: ", str(refused.exception))
                 self.assertIn(said, str(refused.exception))
+
+    def test_a_hybrid_cost_with_one_colour_of_the_deck_is_played(self):
+        # Made up: a deck of {W} whose commander and Stone cost {G/W} each.
+        # T1: the Field's {W} would pay the commander, and pays the Stone
+        # ({C}{C}): 2. T2: two Fields and the Stone, 4.
+        try:
+            deck = engine.ManaDeck(
+                "probe-deck", "W", "{G/W}", engine.Rules(True, 7, 1, False),
+                lands={"Field": engine.Land("W", 0)}, rocks={"Stone": engine.Rock("{G/W}", "C C")}, searches={})
+        except ValueError as refused:
+            self.fail(f"refused: {refused}")
+        metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                    "Stone": {"type_line": "Artifact", "mana_cost": "{G/W}", "cmc": 1}}
+        stats = made_up_game(deck, ["Blank"] * 14 + ["Field", "Field", "Stone"] + ["Blank"] * 4, metadata)
+        self.assertEqual(([stats["mana_by_turn"][turn][0] for turn in (1, 2)], stats["commander_castable_turn"]),
+                         ([2, 4], [1]))
 
     def test_a_checked_table_cannot_be_changed(self):
         # Neither through the declaration nor through the table it was given,
@@ -435,7 +476,8 @@ print(json.dumps([imported, list(opened), sys.modules["mana_engine_lib"].__spec_
 
 class IndependenceTests(unittest.TestCase):
     """Decision 13 of 2026-12-22: the engine holds no card fact, and the
-    hand-read mana table is no input of it."""
+    hand-read mana table is no input of it. No game shows where a fact came
+    from: it plays the same from the table as from the declaration."""
 
     def test_the_engine_names_no_card(self):
         # A literal that is a card's name, a face's or a basic land's. Not
@@ -500,25 +542,30 @@ class CommandLineTests(unittest.TestCase):
     # The deck's counts are those of each module's DeckTests.
     CONSOLE = {"anvil-chorus": ("Anvil Chorus", "Fíli the Pathfinder",
                                 r"Lands: 39 \(incl\. 3 MDFCs\), rocks: 2, spells: 58"),
+               "broodfire-hatchery": ("Broodfire Hatchery", "Atla Palani, Nest Tender",
+                                      r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60"),
                "stampede-acres": ("Field of Blades", "Baylen, the Haymaker",
                                   r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60")}
 
     def test_the_json_mode_writes_the_decks_simulation(self):
         # The real run, exporter included, over a marker. The literals: the
         # commander, 100,000 games, a deck of 99.
-        repo = copied_repo(self, "anvil-chorus")
-        written = repo / deck_file("anvil-chorus").parent.relative_to(ROOT) / "simulation.json"
-        written.write_text("marker")
-        done = run_copy(repo, "anvil-chorus", "--json")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        text = written.read_text()
-        self.assertNotEqual(text, "marker")
-        try:
-            result = json.loads(text)
-        except json.JSONDecodeError as error:
-            self.fail(f"the file written is not JSON: {error}")
-        self.assertEqual((result["commanderTiming"]["name"], result["metadata"]["numGames"],
-                          result["deckComposition"]["totalCards"]), ("Fíli the Pathfinder", 100_000, 99))
+        for deck_id, commander in (("anvil-chorus", "Fíli the Pathfinder"),
+                                   ("broodfire-hatchery", "Atla Palani, Nest Tender")):
+            with self.subTest(deck=deck_id):
+                repo = copied_repo(self, deck_id)
+                written = repo / deck_file(deck_id).parent.relative_to(ROOT) / "simulation.json"
+                written.write_text("marker")
+                done = run_copy(repo, deck_id, "--json")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                text = written.read_text()
+                self.assertNotEqual(text, "marker")
+                try:
+                    result = json.loads(text)
+                except json.JSONDecodeError as error:
+                    self.fail(f"the file written is not JSON: {error}")
+                self.assertEqual((result["commanderTiming"]["name"], result["metadata"]["numGames"],
+                                  result["deckComposition"]["totalCards"]), (commander, 100_000, 99))
 
     def test_the_arguments_are_read_before_any_file(self):
         # With no deck.json, then one that is no JSON: --help still explains
@@ -539,7 +586,7 @@ class CommandLineTests(unittest.TestCase):
                     self.assertIn("unrecognized arguments: --nope", done.stderr)
 
     def test_the_console_mode_prints_the_deck_and_its_figures(self):
-        # Turn 1 pays for neither commander: one land and the two rocks make
+        # Turn 1 pays for no deck's commander: one land and the two rocks make
         # at most {C}{C}, or one coloured mana.
         for deck_id, (_, commander, counts) in self.CONSOLE.items():
             with self.subTest(deck=deck_id):

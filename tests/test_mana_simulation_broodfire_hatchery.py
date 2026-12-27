@@ -3,7 +3,8 @@
 Expected values are read off the card costs (data/card-metadata.json,
 2026-11-30): Raph & Mikey, Troublemakers costs {5}{R/G}{R/G}, and a two-colour
 hybrid symbol is one mana that either of its colours pays (owner decision
-2026-11-30).
+2026-11-30). Costs named "Probe" are made up: no other card of the deck has a
+hybrid symbol.
 
 The tapped-land-drop case reads the card texts in the same file
 (2026-12-21): Jetmir's Garden "This land enters tapped."; Nature's Lore
@@ -21,12 +22,12 @@ import importlib
 import json
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_broodfire_hatchery")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
+DECK = json.loads((ROOT / "data" / "commanders" / "broodfire-hatchery" / "deck.json").read_text())
 RAPH = "Raph & Mikey, Troublemakers"
 FILLER = "Worldspine Wurm"   # {8}{G}{G}{G}: never a land drop or a mana card here
 
@@ -40,22 +41,68 @@ def pinned_game(seven, rest=(FILLER,) * 13, metadata=METADATA):
         return sim.run_simulation(list(order), metadata, 1)
 
 
-def castable(hand, mana):
-    """The castable-spell check (can_cast_from_hand) on ``hand`` with one
-    mana of each letter of ``mana`` (C colourless)."""
-    state = SimpleNamespace(hand=list(hand), land_set=set(), metadata=METADATA)
-    return sim.can_cast_from_hand(state, sim.ManaPool([frozenset({c}) for c in mana]))
-
-
 class HybridCostTests(unittest.TestCase):
+    """What pays a two-colour hybrid symbol (the module's stated rule): after
+    the coloured symbols and before the generic mana, each in the order
+    printed, from the source of the fewest colours that makes one of its two;
+    among equals the source that stands first (lands in play order). Lands:
+    Command Beacon {C}; Forest {G}, Mountain {R}, Plains {W}; Stomping Ground
+    {R} or {G}. Equal land-drop ranks go by name, last name first, and the
+    land of more colours is played first."""
+
+    LANDS = {"C": "Command Beacon", "R": "Mountain", "G": "Forest", "W": "Plains"}
+
     def test_a_hybrid_symbol_is_one_mana_of_either_colour(self):
+        # Five Command Beacons and Raph & Mikey in the seven, the last two
+        # lands drawn on turns 1 and 2: seven lands on turn 7, one mana each,
+        # and until then too few for the seven the card costs. {5} is the
+        # Beacons'; each {R/G} takes {R} or {G}, never {C} or {W}.
         self.assertEqual(METADATA[RAPH]["mana_cost"], "{5}{R/G}{R/G}")
         self.assertEqual(sim.parse_mana_cost(METADATA[RAPH]["mana_cost"])["total"], 7)
-        for mana, want in (("CCCCCRG", True), ("CCCCCGG", True), ("CCCCCRR", True), ("CCCCCCC", False),
-                           ("CCCCCCR", False), ("CCCCCWR", False)):
-            with self.subTest(pool=mana):
-                self.assertEqual(castable([RAPH], mana) == [RAPH], want)
+        for lands, want in (("CCCCCRG", 1), ("CCCCCGG", 1), ("CCCCCRR", 1), ("CCCCCCC", 0),
+                            ("CCCCCCR", 0), ("CCCCCWR", 0)):
+            with self.subTest(lands=lands):
+                names = [self.LANDS[letter] for letter in lands]
+                stats = drawn(names[:5] + [RAPH], draws=names[5:])
+                self.assertEqual((mana(stats, *range(1, 8)), [stats["castable_spell_by_turn"][t] for t in range(1, 8)]),
+                                 ([1, 2, 3, 4, 5, 6, 7], [0, 0, 0, 0, 0, 0, want]))
 
+    def check(self, cost, lands, castable):
+        """Whether a made-up sorcery costing ``cost`` is castable on each turn
+        that draws and plays the next of ``lands``. (The seven, with no land,
+        is mulliganed twice, dealt the same, and kept with a Wurm bottomed.)"""
+        metadata = {**METADATA, "Probe": {"type_line": "Sorcery", "mana_cost": cost, "cmc": len(lands)}}
+        stats = drawn(["Probe"], draws=lands, metadata=metadata)
+        self.assertEqual((mana(stats, *range(1, len(lands) + 1)),
+                          [stats["castable_spell_by_turn"][t] for t in range(1, len(lands) + 1)]),
+                         (list(range(1, len(lands) + 1)), castable))
+
+    def test_a_hybrid_symbol_takes_the_narrowest_source(self):
+        # {R/G} takes the Mountain (one colour) before Stomping Ground (two),
+        # which stands first; Stomping Ground's {G} is left for {G/W}.
+        # (Stomping Ground spent on {R/G}: the Mountain does not pay {G/W}.)
+        self.check("{R/G}{G/W}", ["Stomping Ground", "Mountain"], [0, 1])
+
+    def test_among_equal_sources_a_hybrid_symbol_takes_the_first(self):
+        # {R/G} takes the Forest, turn 1's land; the Mountain's {R} is left
+        # for {R/W}. (The Mountain spent: the Forest does not pay {R/W}.)
+        self.check("{R/G}{R/W}", ["Forest", "Mountain"], [0, 1])
+
+    def test_a_hybrid_symbol_is_paid_after_the_coloured_symbols(self):
+        # {G} takes the Forest, {R/G} the Mountain. ({R/G} first: it takes
+        # the Forest, which stands first, and the Mountain does not pay {G}.)
+        self.check("{R/G}{G}", ["Forest", "Mountain"], [0, 1])
+
+    def test_a_hybrid_symbol_is_paid_before_the_generic_mana(self):
+        # {R/G} takes the Forest, {1} the Plains. ({1} first: it takes the
+        # Forest, which stands first, and the Plains does not pay {R/G}.)
+        self.check("{1}{R/G}", ["Forest", "Plains"], [0, 1])
+
+    def test_a_payable_cost_can_be_refused(self):
+        # The stated limit of paying one symbol after another: {G} takes the
+        # first Forest, {R/G} the second, and the Mountain does not pay
+        # {G/W}; the Mountain on {R/G} would have paid the cost.
+        self.check("{R/G}{G}{G/W}", ["Forest", "Forest", "Mountain"], [0, 0, 0])
 
 
 class TappedLandDropTests(unittest.TestCase):
@@ -125,11 +172,12 @@ class OnePoolTests(unittest.TestCase):
         self.assertEqual(mana(stats, 1, 2, 3), [1, 2, 4])
 
 
-def drawn(seven, draws=()):
-    """pinned_game with ``seven`` padded with fillers as the opening hand and
-    ``draws`` drawn on turns 1, 2, ... in that order, fillers after them."""
+def drawn(seven, draws=(), bottom=(), metadata=METADATA):
+    """pinned_game with ``seven`` padded with fillers as the opening hand,
+    ``draws`` drawn on turns 1, 2, ... in that order, fillers after them, and
+    ``bottom`` at the library's bottom, never drawn."""
     return pinned_game(list(seven) + [FILLER] * (7 - len(seven)),
-                       rest=[FILLER] * (14 - len(draws)) + list(reversed(draws)))
+                       rest=list(bottom) + [FILLER] * (14 - len(draws)) + list(reversed(draws)), metadata=metadata)
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -201,6 +249,94 @@ class SpendableManaTests(unittest.TestCase):
         # pays the Greaves.
         stats = drawn(["Plains", "Sol Ring", "Lightning Greaves"])
         self.assertEqual(stats["castable_spell_by_turn"][1], 1)
+
+
+class SearchTests(unittest.TestCase):
+    """Nature's Lore, Three Visits ({1}{G}): each puts a Forest card onto the
+    battlefield (a basic Forest enters untapped)."""
+
+    def test_one_land_search_is_cast_a_turn(self):
+        # T1: a Forest pays Sol Ring: {C}{C}, 2. T2: two Forests and Sol Ring,
+        # 4; the Forests pay one search. {C}{C} and the Forest found would pay
+        # the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
+        # both been cast on T2); the other search. T4, no land: 7.
+        stats = drawn(["Forest"] * 3 + ["Sol Ring", "Nature's Lore", "Three Visits"], bottom=["Forest"] * 3)
+        self.assertEqual(mana(stats, 1, 2, 3, 4), [2, 4, 6, 7])
+
+    def test_each_search_finds_a_forest_card_basic_or_not(self):
+        # T1 the Mountain (names, last first), T2 the Forest: {R}{G} pay the
+        # search. Of a basic Plains and Temple Garden, a Forest Plains, it
+        # takes the Garden, untapped: T3, no land, 3 mana, {G} twice.
+        for search in ("Nature's Lore", "Three Visits"):
+            with self.subTest(search=search):
+                stats = drawn(["Forest", "Mountain", search], bottom=["Plains", "Temple Garden"])
+                self.assertEqual((mana(stats, 1, 2, 3), [stats["g_by_turn"][t][0] for t in (1, 2, 3)]),
+                                 ([1, 2, 3], [0, 1, 2]))
+
+    def test_a_search_finds_no_other_basic(self):
+        # T1 the Mountain, T2 the Forest: {R}{G} would pay the search, but the
+        # library's one land is no Forest card: it is not cast. T3, no land:
+        # 2 mana still. (The basic found: 3.)
+        for search in ("Nature's Lore", "Three Visits"):
+            for basic in ("Plains", "Mountain"):
+                with self.subTest(search=search, library=basic):
+                    stats = drawn(["Forest", "Mountain", search], bottom=[basic])
+                    self.assertEqual(mana(stats, 1, 2, 3), [1, 2, 2])
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-27: 21 nonbasic lands and 16
+        # basics (Forest 7, Mountain 5, Plains 4), Sol Ring and Arcane Signet,
+        # 60 other cards, the mana creatures and the two land searches among
+        # them. A swap that moves these counts updates them by hand. No run
+        # shows them all: the console prints the lands, rocks and spells, not
+        # how many of each basic nor which cards are the rocks.
+        cards = sim.build_decklist(DECK)
+        kinds = sim.classify_cards(cards, METADATA)
+        self.assertEqual((len(cards), [cards.count(basic) for basic in ("Forest", "Mountain", "Plains")],
+                          {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
+                         (99, [7, 5, 4], {"lands": 37, "rocks": 2, "spells": 60}, ["Arcane Signet", "Sol Ring"]))
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order on turn 1's empty battlefield, written lowest
+    first: a land that would enter tapped before one that would not, then the
+    fewer colours, then, of the untapped three-colour lands, the four standing
+    fetchlands before Command Tower and Exotic Orchard; a tie goes to the
+    later name. Entering tapped here: the check lands (none of their types)
+    and Jetmir's Garden."""
+
+    ORDER = [
+        "Clifftop Retreat", "Rootbound Crag",
+        "Jetmir's Garden",
+        "Command Beacon", "High Market", "Rogue's Passage",
+        "Boseiju, Who Endures", "Eiganjo, Seat of the Empire", "Forest", "Mountain", "Plains",
+        "Battlefield Forge", "Bountiful Promenade", "Brushland", "Karplusan Forest", "Sacred Foundry",
+        "Stomping Ground", "Temple Garden",
+        "Bloodstained Mire", "Flooded Strand", "Windswept Heath", "Wooded Foothills",
+        "Command Tower", "Exotic Orchard"]
+
+    def test_the_order_names_every_land_of_the_deck(self):
+        # No game shows a land left out of ORDER: the test below would compare
+        # it with nothing.
+        self.assertEqual(sorted(self.ORDER), sorted({entry["name"] for entry in DECK["decklist"]
+                                                     if "Land" in METADATA[entry["name"]]["type_line"]}))
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Off the kept game: the record does not say which land was bottomed.
+        # Two sevens of Wurms (no source) are mulliganed; the third deal,
+        # seven lands, is kept and bottoms the land the land drop ranks
+        # lowest. Each neighbouring pair of ORDER, either of the two held six
+        # times.
+        rest = [FILLER] * 14
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    deals = iter([rest + [FILLER] * 7, rest + [FILLER] * 7, rest + seven])
+                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 
 class LandEntryTests(unittest.TestCase):

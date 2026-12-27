@@ -368,6 +368,15 @@ class SearchTests(unittest.TestCase):
         stats = one_game(["Forest", "Plains", "Nature's Lore", "Elvish Mystic"])
         self.assertEqual(turns(stats, "mana_by_turn", 3), [1, 2, 3])
 
+    def test_a_search_finds_no_other_basic(self):
+        # T1 Plains, T2 Forest: {W}{G} would pay the Lore, but the library's
+        # one land is no Forest card: it is not cast. T3, no land: 2 mana
+        # still. (The basic found: 3.)
+        for basic in ("Plains", "Mountain"):
+            with self.subTest(library=basic):
+                stats = one_game(["Forest", "Plains", "Nature's Lore"], bottom=[basic])
+                self.assertEqual(turns(stats, "mana_by_turn", 3), [1, 2, 2])
+
     def test_a_search_in_the_hand_is_a_castable_spell(self):
         # T1: Plains, {W}: nothing. T2: {W}{G} pay the Lore, the one spell of
         # the hand these turns can cast. T3: it is gone.
@@ -446,7 +455,9 @@ class DeckTests(unittest.TestCase):
         # Counted by hand in deck.json, 2026-12-27: 27 nonbasic lands and ten
         # basics (Plains 5, Forest 4, Mountain 1), Sol Ring and Arcane Signet,
         # 60 other cards, the mana creatures and Nature's Lore among them. A
-        # swap that moves these counts updates them by hand.
+        # swap that moves these counts updates them by hand. No run shows them
+        # all: the console prints the lands, rocks and spells, not how many of
+        # each basic nor which cards are the rocks.
         cards = sim.build_decklist(DECK)
         kinds = sim.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), [cards.count(basic) for basic in ("Plains", "Forest", "Mountain")],
@@ -507,10 +518,13 @@ class LandOrderTests(unittest.TestCase):
         "Prismatic Vista", "Command Tower", "Exotic Orchard"]
 
     def test_the_order_names_every_land_of_the_deck(self):
+        # No game shows a land left out of ORDER: the test below would compare
+        # it with nothing.
         self.assertEqual(sorted(self.ORDER), sorted({entry["name"] for entry in DECK["decklist"]
                                                      if "Land" in METADATA[entry["name"]]["type_line"]}))
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Off the kept game: the record does not say which land was bottomed.
         # Two sevens of Craterhoofs (no source) are mulliganed; the third deal,
         # seven lands, is kept and bottoms the land the land drop ranks
         # lowest. Each neighbouring pair of ORDER, either of the two held six

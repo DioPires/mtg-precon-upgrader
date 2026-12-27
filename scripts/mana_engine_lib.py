@@ -1,4 +1,5 @@
-"""The mana simulation's shared engine (anvil-chorus and stampede-acres).
+"""The mana simulation's shared engine (anvil-chorus, broodfire-hatchery and
+stampede-acres).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
@@ -135,8 +136,8 @@ def is_count(number) -> bool:
 
 @dataclass(frozen=True)
 class ManaDeck:
-    """One deck's facts. ``colours``: those its costs hold and its record
-    reports, in the order WUBRG. A turn casts ``rocks`` then ``searches`` in
+    """One deck's facts. ``colours``: those of its coloured symbols and of its
+    record, in the order WUBRG. A turn casts ``rocks`` then ``searches`` in
     the order written, each at most once, then ``creatures``, the cheapest
     first. A declaration the engine cannot play is refused here, before any
     game, and the checked tables are read-only copies."""
@@ -216,10 +217,13 @@ class ManaDeck:
 
     def check_typed_cost(self, name: str, cost: str):
         """A cost written in the declaration is symbols and nothing else: one
-        half, and no {X}, which would count 0."""
+        half, no {X}, which would count 0, and no hybrid symbol of which
+        neither colour is the deck's: the deck makes no mana of another
+        colour (``reads_mana``), so nothing would pay it."""
         if not re.fullmatch(r"(\{[^{}]+\})+", cost) or "//" in cost or "{X}" in cost:
             raise self.refusal(f"{name}: {cost!r} is no mana cost")
-        self.parse_mana_cost(cost)
+        if any(pair.isdisjoint(self.colours) for pair in self.parse_mana_cost(cost)["hybrid"]):
+            raise self.refusal(f"{name}: {cost!r} holds a hybrid symbol of which neither colour is the deck's")
 
     @property
     def module(self) -> str:
@@ -230,9 +234,11 @@ class ManaDeck:
 
     def parse_mana_cost(self, mana_cost: str) -> dict:
         """The front half's symbols: {3}{W} -> generic 3, W 1, total 4. {X}
-        counts 0; a Phyrexian symbol is paid with 2 life (owner decision
-        2026-11-30); any other symbol stops the run."""
-        result = {"generic": 0, **dict.fromkeys(self.colours, 0), "total": 0, "X": False}
+        counts 0; a two-colour hybrid symbol is one mana that either of its
+        colours pays, whether or not they are the deck's, and a Phyrexian
+        symbol is paid with 2 life (owner decisions 2026-11-30 and
+        2026-12-27); any other symbol stops the run."""
+        result = {"generic": 0, **dict.fromkeys(self.colours, 0), "hybrid": [], "total": 0, "X": False}
         if "//" in mana_cost:
             mana_cost = mana_cost.split("//")[0].strip()
         for symbol in re.findall(r"\{([^}]+)\}", mana_cost):
@@ -242,13 +248,15 @@ class ManaDeck:
                 result["generic"] += int(symbol)
             elif symbol in tuple(self.colours):
                 result[symbol] += 1
+            elif re.fullmatch(r"[WUBRG]/[WUBRG]", symbol):
+                result["hybrid"].append(frozenset(symbol.split("/")))
             elif not re.fullmatch(r"[WUBRG]/P", symbol):
                 read = " and ".join(filter(None, (", ".join(self.colours[:-1]), self.colours[-1])))
                 raise self.refusal(
                     f"{{{symbol}}} in {mana_cost} is not priced here: this module reads "
-                    f"numbers, {{X}}, {read} and Phyrexian symbols (2 life); "
-                    "a two-colour hybrid symbol is read in mana_simulation_perpetual_bloom.py")
-        result["total"] = result["generic"] + sum(result[colour] for colour in self.colours)
+                    f"numbers, {{X}}, {read}, two-colour hybrid symbols and Phyrexian symbols (2 life)")
+        result["total"] = (result["generic"] + sum(result[colour] for colour in self.colours)
+                           + len(result["hybrid"]))
         return result
 
 
@@ -296,18 +304,25 @@ def pool_of(makes: str) -> Pool:
 class Cost(NamedTuple):
     generic: int
     pips: tuple[int, ...]       # the coloured symbols, by colour in the order WUBRG
+    hybrid: tuple[int, ...]     # the hybrid symbols in the order printed, each the bits of its two colours
 
     @property
     def total(self) -> int:
-        return self.generic + sum(self.pips)
+        return self.generic + sum(self.pips) + len(self.hybrid)
 
 
 def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
     """What is left after ``cost``, or None when this rule cannot pay it. Each
     coloured symbol in turn: the colour with the fewest sources for what it
-    still needs, from the source of the fewest colours. Then generic, from the
-    sources of the fewest colours. Among equals the first: of colours in the
-    order WUBRG, of sources as they stand."""
+    still needs, from the source of the fewest colours. Then each hybrid
+    symbol, from the source of the fewest colours that makes one of its two.
+    Then generic, from the sources of the fewest colours. Among equals the
+    first: of colours in the order WUBRG, of sources as they stand.
+
+    Known limit: nothing paid is taken back, so a payable cost that mixes
+    coloured and hybrid symbols, or two hybrid pairs, can be refused
+    ({R/G}{G}{G/W} from Forest, Forest, Mountain); no card of these decks has
+    one."""
     if len(pool) < cost.total:
         return None
     left, needed = list(pool), list(cost.pips)
@@ -321,6 +336,11 @@ def pay(pool: Pool, cost: Cost, colourless_first: bool) -> Pool | None:
             return None
         left.remove(min(sources(scarcest), key=int.bit_count))
         needed[scarcest] -= 1
+    for either in cost.hybrid:
+        fits = [mana for mana in left if mana & either]
+        if not fits:
+            return None
+        left.remove(min(fits, key=int.bit_count))
     left.sort(key=lambda mana: (colourless_first and mana != COLOURLESS, mana.bit_count()))
     return tuple(left[cost.generic:])
 
@@ -352,7 +372,8 @@ class Cards:
     def spell(self, name: str) -> Cost | None:
         """What a card that counts as a castable spell costs: no land, rock or
         (Rules.searches_are_spells) land search, with a cost that takes mana
-        or holds {X}. None for any other card."""
+        or holds {X}. None for any other card, one paid with life alone
+        included (a known limit)."""
         if name not in self.spells:
             cost = self.metadata.get(name, {}).get("mana_cost")
             if (not cost or name in self.land_set or name in self.deck.rocks
@@ -366,7 +387,8 @@ class Cards:
 
 def cost_of(symbols: dict) -> Cost:
     """A parsed cost, as ``pay`` takes it."""
-    return Cost(symbols["generic"], tuple(symbols.get(colour, 0) for colour in "WUBRG"))
+    return Cost(symbols["generic"], tuple(symbols.get(colour, 0) for colour in "WUBRG"),
+                tuple(sum(BIT[colour] for colour in either) for either in symbols["hybrid"]))
 
 
 class Point(NamedTuple):

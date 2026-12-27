@@ -310,12 +310,24 @@ class FixedGameTests(unittest.TestCase):
 
     def test_a_refused_cost_is_quoted_as_the_card_data_gives_it(self):
         # Spaces around the symbol stay in the message; only the front half of
-        # a two-faced cost is trimmed.
+        # a two-faced cost is trimmed. Read in a game, and off the parser the
+        # module exposes: the game reads the Probe's cost through the deck's
+        # parser, not through that function.
         for cost, quoted in ((" {S} ", " {S} "), (" {S} // {W}", "{S}")):
-            with self.subTest(cost=cost), self.assertRaises(ValueError) as refused:
-                sim.parse_mana_cost(cost)
-            with self.subTest(cost=cost, part="message"):
-                self.assertIn(f": {{S}} in {quoted} is not priced here", str(refused.exception))
+            for label, read in (("game", lambda: game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))),
+                                ("parser", lambda: sim.parse_mana_cost(cost))):
+                with self.subTest(cost=cost, read=label), self.assertRaises(ValueError) as refused:
+                    read()
+                with self.subTest(cost=cost, read=label, part="message"):
+                    self.assertIn(f": {{S}} in {quoted} is not priced here", str(refused.exception))
+
+    def test_a_hybrid_symbol_is_paid_only_by_one_of_its_colours(self):
+        # Made-up sorceries (no card of the deck has such a symbol) and one
+        # Plains: its {W} pays {G/W}, not {R/G}, though each is one mana.
+        for cost, castable in (("{G/W}", 1), ("{R/G}", 0)):
+            with self.subTest(cost=cost):
+                stats = game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))
+                self.assertEqual(figures(stats, "castable_spell_by_turn", (1,)), [castable])
 
     def test_a_cost_that_is_a_number_stops_the_run(self):
         # Bad card data (a number, not a text) is no free spell.
@@ -341,7 +353,8 @@ class FixedGameTests(unittest.TestCase):
 class PaidMulliganTests(unittest.TestCase):
     """Two sevens mulliganed, the third kept with one card bottomed. The cards
     that are no mana source go first, so the order of the lands and the rocks
-    is not read, nor the card data behind it, while such a card is left."""
+    is not read, nor the card data behind it, while such a card is left. Read
+    off the kept game: the record does not say which card was bottomed."""
 
     def kept(self, seven, metadata, land_set):
         """The kept game: two sevens of Cavalries, then ``seven``."""
@@ -380,6 +393,7 @@ class LandOrderTests(unittest.TestCase):
              "Three Tree City", "War Room", WITCH, "Eiganjo, Seat of the Empire", "Plains"]
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Off the kept game: the record does not say which land was bottomed.
         # A seven of lands kept on the paid mulligan bottoms the one the land
         # drop ranks lowest. The deck is that seven and fourteen Cavalries;
         # its deals: two sevens of Cavalries (no source, mulliganed), then the
@@ -401,7 +415,9 @@ class DeckTests(unittest.TestCase):
         # Sol Ring and Arcane Signet among them (2 rocks; 58 spells, the three
         # land-search cards and Pearl Medallion included). Lands: 29 Plains
         # (one entry of quantity 29), 7 other lands and 3 modal cards. A swap
-        # that moves these counts updates them by hand.
+        # that moves these counts updates them by hand. No run shows them all:
+        # the console prints the lands, the modal ones among them, the rocks
+        # and the spells, not how many Plains nor which card is counted where.
         deck = json.loads((ROOT / "data" / "commanders" / "anvil-chorus" / "deck.json").read_text())
         cards = sim.build_decklist(deck)
         kinds = sim.classify_cards(cards, METADATA)
@@ -414,13 +430,17 @@ class DeckTests(unittest.TestCase):
 
 class MalformedDecklistTests(unittest.TestCase):
     def test_an_entry_with_no_name_stops_the_run_at_any_quantity(self):
-        # A quantity of 0 too: the entry is read before it is counted.
+        # A quantity of 0 too: the entry is read before it is counted. No
+        # fixed game reaches it: a game is dealt the names already read.
         for quantity in (0, 1):
             with self.subTest(quantity=quantity), self.assertRaises(KeyError):
                 sim.build_decklist({"decklist": [{"quantity": quantity}]})
 
 
 class MergeTests(unittest.TestCase):
+    """No fixed game reaches it: run_simulation plays one chunk, and the
+    chunks' records are merged by its callers."""
+
     def test_two_chunks_add_up(self):
         # One game of four Plains (Fíli payable on turn 4) and one of three
         # War Rooms and four Swords (three mana from turn 3, no {W} at all).

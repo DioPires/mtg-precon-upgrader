@@ -2,8 +2,8 @@
 
 Each ``scripts/mana_simulation_{deck}.py`` keeps tables keyed by card name
 (rocks, dorks, ramp, land colours, tapped lands, cast-order lists, engine
-payoffs) and code that tests a card name; anvil-chorus's and stampede-acres's
-each hold one table, the ``DECK`` declaration, played by
+payoffs) and code that tests a card name; anvil-chorus's, broodfire-hatchery's
+and stampede-acres's each hold one table, the ``DECK`` declaration, played by
 ``scripts/mana_engine_lib.py``, which names no card
 (tests/test_mana_engine_lib.py). An entry for a card the deck no
 longer runs is dead: nothing reads it, and it reads as if the card were still
@@ -1463,7 +1463,8 @@ EXTRA_BOARD_READINGS = {
 
 
 class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
-    """The guard above, per deck."""
+    """The guard above, per deck, whose probes are games; the other tests here
+    check the guard itself and its tables, which no game can fault."""
 
     @classmethod
     def setUpClass(cls):
