@@ -499,11 +499,7 @@ def run_simulation(decklist: list[str], metadata: dict,
 
     tapped_land_turns = {1: 0, 2: 0}
 
-    # flicker_triggers_per_game: for each game, the number of turns after the
-    # one Zada became castable (a figure kept from the module this one was
-    # copied from; no export reads it).
     # Engine readiness: % games where T6 has 3+ engine pieces on battlefield.
-    flicker_triggers_per_game = []
     engine_ready_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
 
     for _ in range(num_games):
@@ -513,7 +509,6 @@ def run_simulation(decklist: list[str], metadata: dict,
 
         cmd_cast_turn = None
         cast_every_turn = True
-        flicker_count = 0
 
         for t in range(1, NUM_TURNS + 1):
             lands_before = len(state.battlefield_lands)
@@ -549,15 +544,9 @@ def run_simulation(decklist: list[str], metadata: dict,
                 if new_idx in state.tapped_lands:
                     tapped_land_turns[t] += 1
 
-            # One for each turn after the one Zada became castable.
-            if cmd_cast_turn is not None and t > cmd_cast_turn:
-                flicker_count += 1
-
             # Track engine-readiness on this turn
             if len(state.battlefield_payoffs) >= 3:
                 engine_ready_by_turn[t] += 1
-
-        flicker_triggers_per_game.append(flicker_count)
 
         if cmd_cast_turn is not None:
             commander_castable_turn.append(cmd_cast_turn)
@@ -578,7 +567,6 @@ def run_simulation(decklist: list[str], metadata: dict,
         "castable_spell_by_turn": castable_spell_by_turn,
         "curve_out_games": curve_out_games,
         "tapped_land_turns": tapped_land_turns,
-        "flicker_triggers_per_game": flicker_triggers_per_game,
         "engine_ready_by_turn": engine_ready_by_turn,
     }
 

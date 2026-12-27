@@ -393,5 +393,31 @@ class SpendableManaTests(unittest.TestCase):
             ("Bloated Contaminator", "Breeding Pool"): 1, ("Bloated Contaminator", "The Seedcore"): 1})
 
 
+class CommanderTurnTests(unittest.TestCase):
+    """commander_castable_turn: for each game in which Atraxa, {G}{W}{U}{B},
+    is payable on one of the ten turns, the first such turn; a game in which
+    she never is adds nothing."""
+
+    LANDS = ["Hallowed Fountain", "Swamp", "Island"]   # turns 1 to 3: {W} or {U}, {B}, {U}; no {G}
+
+    def test_a_game_records_the_first_turn_atraxa_is_payable(self):
+        # Turn 4 adds the Forest: {G}, {W} (the Fountain), {U} (the Island)
+        # and {B}. She stays payable on turns 5 to 10: one entry all the same.
+        stats = drawn_game(self.LANDS + ["Forest"])
+        self.assertEqual(stats["commander_castable_turn"], [4])
+
+    def test_a_game_that_never_pays_for_atraxa_records_no_turn(self):
+        # No land or other card of the game makes {G}.
+        stats = drawn_game(self.LANDS)
+        self.assertEqual(stats["commander_castable_turn"], [])
+
+    def test_merged_chunks_keep_each_games_turn_in_chunk_order(self):
+        # No fixed game reaches the merge: a run is one chunk. The Forest
+        # drawn on turn 5, never, and in the opening hand.
+        chunks = [drawn_game(self.LANDS, draws=[SWARMLORD] * 4 + ["Forest"]), drawn_game(self.LANDS),
+                  drawn_game(self.LANDS + ["Forest"])]
+        self.assertEqual(sim.merge_stats(chunks)["commander_castable_turn"], [5, 4])
+
+
 if __name__ == "__main__":
     unittest.main()

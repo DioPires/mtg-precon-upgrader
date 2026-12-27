@@ -554,7 +554,6 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
     mulligan_attempts = Counter()
     zhulodok_turns = []
     cascade_ready_turns = []
-    t2_zhulodok = 0
     t3_zhulodok = 0
 
     # Castable spell tracking
@@ -639,8 +638,6 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         if zhulodok_turn is not None:
             zhulodok_turns.append(zhulodok_turn)
-            if zhulodok_turn <= 2:
-                t2_zhulodok += 1
             if zhulodok_turn <= 3:
                 t3_zhulodok += 1
         if cascade_turn is not None:
@@ -655,7 +652,6 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         "mulligan_attempts": mulligan_attempts,
         "zhulodok_turns": zhulodok_turns,
         "cascade_ready_turns": cascade_ready_turns,
-        "t2_zhulodok": t2_zhulodok,
         "t3_zhulodok": t3_zhulodok,
         "castable_spell_by_turn": castable_spell_by_turn,
         "curve_out_games": curve_out_games,

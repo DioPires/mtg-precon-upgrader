@@ -709,6 +709,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
     zero_b_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
     zero_g_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
 
+    commander_castable_turn = []
     commander_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
 
     castable_spell_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
@@ -767,6 +768,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
                     tapped_land_turns[t] += 1
 
         if cmd_cast_turn is not None:
+            commander_castable_turn.append(cmd_cast_turn)
             for future_t in range(cmd_cast_turn + 1, NUM_TURNS + 1):
                 commander_by_turn[future_t] += 1
 
@@ -785,6 +787,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         "zero_u_by_turn": zero_u_by_turn,
         "zero_b_by_turn": zero_b_by_turn,
         "zero_g_by_turn": zero_g_by_turn,
+        "commander_castable_turn": commander_castable_turn,
         "commander_by_turn": commander_by_turn,
         "castable_spell_by_turn": castable_spell_by_turn,
         "curve_out_games": curve_out_games,

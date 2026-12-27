@@ -843,10 +843,6 @@ def run_simulation(decklist: list[str], metadata: dict,
 
     tapped_land_turns = {1: 0, 2: 0}
 
-    # MDFC backup-land behavior (DEC-471, informational)
-    mdfc_land_games = 0
-    mdfc_untapped_games = 0
-
     for _ in range(num_games):
         state = commander_mulligan(decklist, metadata, land_set)
         mulligan_attempts[state.mulligan_attempt] += 1
@@ -905,11 +901,6 @@ def run_simulation(decklist: list[str], metadata: dict,
         if cast_every_turn:
             curve_out_games += 1
 
-        if any(n in state.battlefield_lands for n in MDFC_LANDS):
-            mdfc_land_games += 1
-        if state.life < 40:
-            mdfc_untapped_games += 1
-
     return {
         "mana_by_turn": mana_by_turn,
         "w_by_turn": w_by_turn,
@@ -929,8 +920,6 @@ def run_simulation(decklist: list[str], metadata: dict,
         "castable_spell_by_turn": castable_spell_by_turn,
         "curve_out_games": curve_out_games,
         "tapped_land_turns": tapped_land_turns,
-        "mdfc_land_games": mdfc_land_games,
-        "mdfc_untapped_games": mdfc_untapped_games,
     }
 
 
