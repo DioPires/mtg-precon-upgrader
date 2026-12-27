@@ -7,9 +7,9 @@ scorched-orbit; a Phyrexian symbol is paid with 2 life, so it adds no mana;
 any other symbol ({C}, a colour outside the parser's colours, a two-colour
 hybrid symbol in the twelve modules other than those six, a generic hybrid,
 colourless hybrid, hybrid Phyrexian or snow symbol) stops the module. The mana
-simulations do not import gate_tags_lib: each has its own parser
-(anvil-chorus's is the one in scripts/mana_engine_lib.py, the shared engine it
-runs on).
+simulations do not import gate_tags_lib: of the 18 with a cost parser, 16 have
+their own, and anvil-chorus and stampede-acres share the one in
+scripts/mana_engine_lib.py, the engine they run on.
 titan-convergence's module has no cost parser: it prices a spell by its mana
 value.
 """

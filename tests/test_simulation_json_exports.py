@@ -4,6 +4,8 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
+from tests.test_mana_engine_lib import copied_repo, deck_data, run_copy
+
 
 EXPORT_CASES = [
     ("scripts.mana_simulation_gathering_shadow", "export_grixis", "gathering-shadow"),
@@ -11,7 +13,6 @@ EXPORT_CASES = [
     ("scripts.mana_simulation_eternal_harvest", "export_golgari", "eternal-harvest"),
     ("scripts.mana_simulation_witherbloom_the_balancer", "export_witherbloom", "witherbloom-the-balancer"),
     ("scripts.mana_simulation_titan_convergence", "export_titan", "titan-convergence"),
-    ("scripts.mana_simulation_stampede_acres", "export_stampede_acres", "stampede-acres"),
 ]
 
 
@@ -51,42 +52,53 @@ class SimulationJsonExportTests(unittest.TestCase):
                 fake_exporter.validate_output.assert_called_once_with(fake_result, deck_id)
 
 
-class SerialPool:
-    """multiprocessing.Pool stand-in that maps in this process."""
+# Added to a copied exporter: its own export of the deck, at 16 games of each
+# simulation, less a key its validate_output asks for.
+WITHOUT_THE_GOLDFISH = """
 
-    def __init__(self, *_args, **_kwargs):
-        pass
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_exc):
-        return False
-
-    @staticmethod
-    def map(fn, iterable):
-        return [fn(item) for item in iterable]
+NUM_GAMES = GOLDFISH_GAMES = 16
 
 
-class RealWrapperExportTests(unittest.TestCase):
-    def test_the_stampede_acres_wrapper_exports_its_own_deck(self):
-        # Through the real exporter, at 16 games of each simulation: the
-        # result is stampede-acres' own, not another deck's: its commander,
-        # Baylen, the Haymaker, and the combo lines the goldfish read are
-        # those of stampede-acres' deck file (winConditions kind "combo").
-        # The wrapper imports the exporter by its module name, which
-        # scripts.export_simulation_results puts on sys.path.
-        exporter_package = importlib.import_module("scripts.export_simulation_results")
-        exporter = importlib.import_module("export_simulation_results")
-        module = importlib.import_module("scripts.mana_simulation_stampede_acres")
-        metadata = json.loads(exporter_package.METADATA_FILE.read_text())
-        deck = json.loads((exporter_package.PROJECT_ROOT / "data" / "commanders" / "stampede-acres"
-                           / "deck.json").read_text())
-        lines = [{"pieces": w["pieces"]} for w in deck["winConditions"] if w.get("kind") == "combo"]
-        with patch.object(exporter, "NUM_GAMES", 16), patch.object(exporter, "GOLDFISH_GAMES", 16), \
-                patch("multiprocessing.Pool", SerialPool):
-            result = module.export_enhanced_json(metadata)
+def export_without_goldfish(metadata):
+    result = export_stampede_acres(metadata)
+    del result["goldfish"]
+    return result
+
+
+DECK_MAP["stampede-acres"] = ("Field of Blades", export_without_goldfish)
+"""
+
+
+class EngineCommandLineTests(unittest.TestCase):
+    """The --json run of a module on the shared mana engine, as its user runs
+    it, in a temporary copy, with the project's own exporter and validation."""
+
+    SIMULATION = "data/commanders/stampede-acres/simulation.json"
+
+    def test_a_valid_export_of_the_deck_is_written(self):
+        # The file written over a marker is stampede-acres' own, not another
+        # deck's: its commander, Baylen, the Haymaker, and the combo lines the
+        # goldfish read are those of its deck file (winConditions kind
+        # "combo").
+        repo = copied_repo(self, "stampede-acres")
+        (repo / self.SIMULATION).write_text("marker")
+        done = run_copy(repo, "stampede-acres", "--json")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        result = json.loads((repo / self.SIMULATION).read_text())
+        lines = [{"pieces": w["pieces"]} for w in deck_data("stampede-acres")["winConditions"]
+                 if w.get("kind") == "combo"]
         self.assertTrue(lines)
         self.assertEqual((result["commanderTiming"]["name"], result["metadata"]["numGames"],
                           result["goldfish"]["comboLines"]),
-                         ("Baylen, the Haymaker", 16, lines))
+                         ("Baylen, the Haymaker", 100_000, lines))
+
+    def test_an_invalid_export_is_refused_and_leaves_the_file_as_it_was(self):
+        repo = copied_repo(self, "stampede-acres")
+        with open(repo / "scripts" / "export_simulation_results.py", "a") as exporter:
+            exporter.write(WITHOUT_THE_GOLDFISH)
+        before = (repo / self.SIMULATION).read_bytes()
+        done = run_copy(repo, "stampede-acres", "--json")
+        self.assertEqual((repo / self.SIMULATION).read_bytes(), before)
+        self.assertIn("VALIDATION FAIL [stampede-acres]: missing key 'goldfish'", done.stdout)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("ValueError: export_without_goldfish produced invalid simulation output", done.stderr)

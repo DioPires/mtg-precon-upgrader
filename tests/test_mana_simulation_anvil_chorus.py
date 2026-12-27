@@ -208,6 +208,47 @@ class FixedGameTests(unittest.TestCase):
         # again, mulliganed a second time and kept.
         self.assertEqual(dict(game(["Plains", MAP])["mulligan_attempts"]), {2: 1})
 
+    def test_a_seven_with_six_or_seven_lands_is_kept(self):
+        self.assertEqual([dict(game(["Plains"] * lands)["mulligan_attempts"]) for lands in (6, 7)], [{0: 1}] * 2)
+
+    def test_two_land_searches_are_cast_in_one_turn(self):
+        # Solemn Simulacrum {4}: a basic land onto the battlefield tapped.
+        # T1: War Room pays Sol Ring. T5: the fifth land, Windbrisk Heights,
+        # enters tapped; no {W} before T6. T6, no land in the hand: four War
+        # Rooms, the Heights and Sol Ring, {W} and six {C}, 7. The Map takes
+        # {W}{C}{C} and finds two Plains, one of them the land drop: {W} and
+        # {C}{C}{C}{C}. Those four pay Solemn, which puts the third Plains
+        # down tapped. T7: the Plains in the hand: eight lands and Sol Ring,
+        # 10. (One search a turn: Solemn waits for T7, whose first point is
+        # seven lands and Sol Ring, 9.)
+        stats = pinned_game(["War Room"] * 4 + ["Sol Ring", MAP, "Windbrisk Heights"],
+                            rest=["Plains"] * 3 + [COSTLY] * 8 + ["Solemn Simulacrum"] + [COSTLY] * 5)
+        self.assertEqual(figures(stats, "mana_by_turn", (5, 6, 7)), [6, 7, 10])
+
+    def test_three_land_searches_are_cast_in_one_turn_while_a_plains_is_left_to_find(self):
+        # Stoic Farmer {3}{W}: a basic Plains, kept in the hand here. T1-T7:
+        # seven War Rooms, one a turn, and Sol Ring; T8 Windbrisk Heights,
+        # tapped; T9 draws Solemn, no land in the hand: {W} and nine {C}. The
+        # Map takes {W}{C}{C} and gives a Plains to play and one to keep: {W}
+        # and seven {C}. Solemn takes {C}{C}{C}{C}: a Plains tapped. The
+        # Farmer takes {C}{C}{C}{W}: the fourth Plains to the hand. The record
+        # reads the same with two searches a turn, so the hand is read: two
+        # Plains and no search left. (Two a turn: the Farmer and one Plains.)
+        # With three Plains in the library the Map and Solemn take them all:
+        # the Farmer, payable but with nothing to find, stays in the hand
+        # beside the Map's one Plains. (Cast all the same: no search left.)
+        searches = [MAP, "Solemn Simulacrum", "Stoic Farmer"]
+        for plains, left, in_hand in ((4, [], 2), (3, ["Stoic Farmer"], 1)):
+            order = (["Plains"] * plains + [COSTLY] * 3 + ["Solemn Simulacrum", "Windbrisk Heights"] + [COSTLY] * 4
+                     + ["War Room"] * 3 + ["War Room"] * 4 + ["Sol Ring", MAP, "Stoic Farmer"])
+            with self.subTest(plains=plains):
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    kept = sim.commander_mulligan(list(order), METADATA, {"Plains", "War Room", "Windbrisk Heights"})
+                for turn in range(1, 10):
+                    kept.play_turn(turn)
+                self.assertEqual((kept.mulligan_attempt, [card for card in kept.hand if card in searches],
+                                  kept.hand.count("Plains")), (0, left, in_hand))
+
     def test_a_turn_without_white_is_counted(self):
         # Turn 1: War Room, no {W}. Turn 2: the Plains drawn, {W}. Sol Ring is
         # the second source, which keeps the hand.
@@ -238,6 +279,12 @@ class FixedGameTests(unittest.TestCase):
         # first and the Map stays in the hand: no castable spell.
         stats = game(["Plains"] * 3 + [MAP], [COSTLY, COSTLY, "Arcane Signet"])
         self.assertEqual(figures(stats, "castable_spell_by_turn", (2, 3)), [0, 0])
+
+    def test_a_modal_land_in_the_hand_is_no_castable_spell(self):
+        # T2: two Plains ({W}{W}), played before Razorgrass Ambush, which the
+        # module reads as a land only: its front face, {1}{W}, does not count.
+        stats = game(["Plains", "Plains", AMBUSH])
+        self.assertEqual(figures(stats, "castable_spell_by_turn", (1, 2)), [0, 0])
 
     def test_curve_out_needs_a_castable_spell_from_turn_1(self):
         # Swords {W} is castable on each of turns 1-4. Pearl Medallion {2} is

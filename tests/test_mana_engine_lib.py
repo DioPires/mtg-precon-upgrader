@@ -1,12 +1,17 @@
 """The shared mana engine's contracts (scripts/mana_engine_lib.py) that no
-fixed game reaches: what a deck module offers its callers, the record's shape,
-the declarations it refuses, its independence of cards and of the hand-read
-mana table, and the command line. The games it plays are pinned through the
-deck's module (tests/test_mana_simulation_anvil_chorus.py).
+fixed game of a deck reaches: what a deck module offers its callers, the
+record's shape, the declarations it refuses, the switches each deck sets, the
+declared facts the card data also holds, its independence of cards and of the
+hand-read mana table, and the command line. The games it plays are pinned
+through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
+_stampede_acres.py, _mana_cards.py and _tables.py); two rules no deck's cards
+show whole (how many searches a turn, a new colour before more colours) are
+played here on made-up decks.
 """
 
 import ast
 import copy
+import dataclasses
 import importlib
 import json
 import os
@@ -20,6 +25,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from tests.test_mana_simulation_tables import BASICS, card_names
 
@@ -28,47 +34,80 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import mana_engine_lib as engine
 
 METADATA_FILE = ROOT / "data" / "card-metadata.json"
-DECK_FILE = ROOT / "data" / "commanders" / "anvil-chorus" / "deck.json"
-MODULE_FILE = ROOT / "scripts" / "mana_simulation_anvil_chorus.py"
 ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
-DECK_DATA = json.loads(DECK_FILE.read_text())
-# The tests import a deck module by the first name, the exporter by the second.
-IMPORT_NAMES = ("scripts.mana_simulation_anvil_chorus", "mana_simulation_anvil_chorus")
+# The decks on the engine and the colours their records report.
+DECKS = {"anvil-chorus": "W", "stampede-acres": "WUBRG"}
 TURNS = list(range(1, 11))
 
 
+def module_name(deck_id):
+    return "mana_simulation_" + deck_id.replace("-", "_")
+
+
+def module_file(deck_id):
+    return ROOT / "scripts" / f"{module_name(deck_id)}.py"
+
+
+def deck_file(deck_id):
+    return ROOT / "data" / "commanders" / deck_id / "deck.json"
+
+
+def deck_data(deck_id):
+    return json.loads(deck_file(deck_id).read_text())
+
+
+def deck_module(deck_id):
+    return importlib.import_module(f"scripts.{module_name(deck_id)}")
+
+
 class ModuleContractTests(unittest.TestCase):
+    # By deck: what {X}{3}{W} // {W}{W} reads as, and a deck of twenty Plains
+    # after its mulligans: the hand, the library, the mulligans taken (a seven
+    # of lands is kept in anvil-chorus, mulliganed twice in stampede-acres).
+    PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "total": 4, "X": True},
+              "stampede-acres": {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "total": 4, "X": True}}
+    KEPT = {"anvil-chorus": (7, 13, 0), "stampede-acres": (6, 14, 2)}
+
     def test_a_deck_module_offers_what_the_exporter_and_the_tests_call(self):
-        for name in IMPORT_NAMES:
-            with self.subTest(module=name):
-                sim = importlib.import_module(name)
-                cards = sim.build_decklist(DECK_DATA)
-                self.assertEqual({type(card) for card in cards}, {str})
-                self.assertEqual({kind: type(names) for kind, names in sim.classify_cards(cards, METADATA).items()},
-                                 {"lands": list, "rocks": list, "spells": list})
-                # The exporter sends _run_chunk to worker processes.
-                run_chunk = pickle.loads(pickle.dumps(sim._run_chunk))
-                chunk = run_chunk((cards, METADATA, 2))
-                self.assertEqual(sum(chunk["mulligan_attempts"].values()), 2)
-                self.assertEqual(sum(sim.merge_stats([chunk, chunk])["mulligan_attempts"].values()), 4)
-                self.assertEqual(len(sim.run_simulation(cards, METADATA, 3)["mana_by_turn"][1]), 3)
-                self.assertEqual(len(sim.run_simulation(cards, METADATA, num_games=1)["mana_by_turn"][10]), 1)
-                kept = sim.commander_mulligan(["Plains"] * 20, METADATA, {"Plains"})
-                self.assertEqual((kept.hand, kept.library, kept.mulligan_attempt),
-                                 (["Plains"] * 7, ["Plains"] * 13, 0))
-                self.assertEqual(sim.parse_mana_cost("{X}{3}{W} // {W}{W}"),
-                                 {"generic": 3, "W": 1, "total": 4, "X": True})
-                self.assertEqual({rock: entry["cmc"] for rock, entry in sim.ROCK_DEFS.items()},
-                                 {"Sol Ring": 1, "Arcane Signet": 2})
-                self.assertEqual(sim.NUM_TURNS, 10)
-                self.assertIs(sim.random, random)
+        # The tests import a deck module by the first name, the exporter by
+        # the second.
+        for deck_id in DECKS:
+            for name in (f"scripts.{module_name(deck_id)}", module_name(deck_id)):
+                with self.subTest(module=name):
+                    self.check(importlib.import_module(name), deck_id)
+
+    def check(self, sim, deck_id):
+        cards = sim.build_decklist(deck_data(deck_id))
+        self.assertEqual({type(card) for card in cards}, {str})
+        self.assertEqual({kind: type(names) for kind, names in sim.classify_cards(cards, METADATA).items()},
+                         {"lands": list, "rocks": list, "spells": list})
+        # The exporter sends _run_chunk to worker processes.
+        run_chunk = pickle.loads(pickle.dumps(sim._run_chunk))
+        chunk = run_chunk((cards, METADATA, 2))
+        self.assertEqual(sum(chunk["mulligan_attempts"].values()), 2)
+        self.assertEqual(sum(sim.merge_stats([chunk, chunk])["mulligan_attempts"].values()), 4)
+        self.assertEqual(len(sim.run_simulation(cards, METADATA, 3)["mana_by_turn"][1]), 3)
+        self.assertEqual(len(sim.run_simulation(cards, METADATA, num_games=1)["mana_by_turn"][10]), 1)
+        kept = sim.commander_mulligan(["Plains"] * 20, METADATA, {"Plains"})
+        hand, library, mulligans = self.KEPT[deck_id]
+        self.assertEqual((kept.hand, kept.library, kept.mulligan_attempt),
+                         (["Plains"] * hand, ["Plains"] * library, mulligans))
+        # The kept game takes the turn's number: a card drawn, a land played.
+        kept.play_turn(1)
+        self.assertEqual((len(kept.hand), len(kept.library)), (hand, library - 1))
+        self.assertEqual(sim.parse_mana_cost("{X}{3}{W} // {W}{W}"), self.PARSED[deck_id])
+        self.assertEqual({rock: entry["cmc"] for rock, entry in sim.ROCK_DEFS.items()},
+                         {"Sol Ring": 1, "Arcane Signet": 2})
+        self.assertEqual(sim.NUM_TURNS, 10)
+        self.assertIs(sim.random, random)
 
 
-def misfits(record, games):
+def misfits(record, games, colours):
     """The keys of ``record`` whose figures are not what the exporter reads
-    from a run of ``games`` games: whole numbers (no bool, float or text), one
-    a game in a list, a count of games elsewhere, by turn or by number."""
+    from a run of ``games`` games of a deck reporting ``colours``: whole
+    numbers (no bool, float or text), one a game in a list, a count of games
+    elsewhere, by turn or by number."""
     def figure(value, most):
         return type(value) is int and 0 <= value <= most
 
@@ -85,8 +124,9 @@ def misfits(record, games):
                 and all(figure(value, games) for value in values.values()) and sum(values.values()) == games)
 
     shape = {
-        "mana_by_turn": lists, "w_by_turn": lists,
-        "zero_w_by_turn": counts, "commander_by_turn": counts, "castable_spell_by_turn": counts,
+        "mana_by_turn": lists, **{f"{colour.lower()}_by_turn": lists for colour in colours},
+        **{f"zero_{colour.lower()}_by_turn": counts for colour in colours},
+        "commander_by_turn": counts, "castable_spell_by_turn": counts,
         "hand_land_counts": lambda values: shares(values, 7),
         "mulligan_attempts": lambda values: shares(values, 2),
         "commander_castable_turn": lambda values: (type(values) is list and len(values) <= games
@@ -98,22 +138,145 @@ def misfits(record, games):
 
 
 class RecordTests(unittest.TestCase):
-    def test_a_run_and_a_merged_run_return_the_ten_keys_and_whole_numbers(self):
-        sim = importlib.import_module(IMPORT_NAMES[0])
-        cards = sim.build_decklist(DECK_DATA)
-        first, second = sim.run_simulation(cards, METADATA, 20), sim.run_simulation(cards, METADATA, 30)
-        merged = sim.merge_stats([first, second])
-        for label, record, games in (("a run", first, 20), ("merged", merged, 50)):
-            with self.subTest(label):
-                self.assertEqual(misfits(record, games), [])
+    SHARED_KEYS = {"mana_by_turn", "hand_land_counts", "mulligan_attempts", "commander_castable_turn",
+                   "commander_by_turn", "castable_spell_by_turn", "curve_out_games", "tapped_land_turns"}
+    COLOUR_KEYS = {"anvil-chorus": {"w_by_turn", "zero_w_by_turn"},
+                   "stampede-acres": {"w_by_turn", "u_by_turn", "b_by_turn", "r_by_turn", "g_by_turn",
+                                      "zero_w_by_turn", "zero_u_by_turn", "zero_b_by_turn", "zero_r_by_turn",
+                                      "zero_g_by_turn"}}
+
+    def test_the_record_holds_exactly_the_decks_keys(self):
+        # Read off the empty record: a run on one with a key missing stops
+        # before it returns any.
+        for deck_id in DECKS:
+            with self.subTest(deck=deck_id):
+                self.assertEqual(set(engine.new_record(deck_module(deck_id).DECK)),
+                                 self.SHARED_KEYS | self.COLOUR_KEYS[deck_id])
+
+    def test_a_run_and_a_merged_run_return_the_decks_keys_and_whole_numbers(self):
+        for deck_id, colours in DECKS.items():
+            sim = deck_module(deck_id)
+            cards = sim.build_decklist(deck_data(deck_id))
+            first, second = sim.run_simulation(cards, METADATA, 20), sim.run_simulation(cards, METADATA, 30)
+            merged = sim.merge_stats([first, second])
+            for label, record, games in (("a run", first, 20), ("merged", merged, 50)):
+                with self.subTest(label, deck=deck_id):
+                    self.assertEqual((len(record), misfits(record, games, colours)),
+                                     ({"anvil-chorus": 10, "stampede-acres": 18}[deck_id], []))
 
     def test_merging_leaves_its_records_as_they_were(self):
-        sim = importlib.import_module(IMPORT_NAMES[0])
-        cards = sim.build_decklist(DECK_DATA)
-        records = [sim.run_simulation(cards, METADATA, games) for games in (20, 30)]
-        before = copy.deepcopy(records)
-        sim.merge_stats(records)
-        self.assertEqual(records, before)
+        for deck_id in DECKS:
+            with self.subTest(deck=deck_id):
+                sim = deck_module(deck_id)
+                cards = sim.build_decklist(deck_data(deck_id))
+                records = [sim.run_simulation(cards, METADATA, games) for games in (20, 30)]
+                before = copy.deepcopy(records)
+                sim.merge_stats(records)
+                self.assertEqual(records, before)
+
+
+def made_up_game(deck, order, metadata):
+    """The record of one game of a made-up deck, dealt in ``order``: the last
+    seven cards are the opening hand, then the draws, from the end."""
+    with patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return engine.ManaEngine(deck).run_simulation(list(order), metadata, 1)
+
+
+class SwitchTests(unittest.TestCase):
+    """The choices of play on which the decks differ (engine.Rules)."""
+
+    def test_each_deck_sets_the_switches_its_module_played_by(self):
+        self.assertEqual({deck_id: dataclasses.asdict(deck_module(deck_id).DECK.rules) for deck_id in DECKS}, {
+            "anvil-chorus": {"colourless_first": True, "most_lands": 7, "searches_a_turn": 3,
+                             "searches_are_spells": False},
+            "stampede-acres": {"colourless_first": False, "most_lands": 5, "searches_a_turn": 1,
+                               "searches_are_spells": True}})
+
+    def test_no_switch_has_a_default(self):
+        self.assertEqual([each.name for each in dataclasses.fields(engine.Rules)
+                          if (each.default, each.default_factory) != (dataclasses.MISSING, dataclasses.MISSING)], [])
+
+    def test_as_many_searches_are_cast_a_turn_as_the_limit_says(self):
+        # Made up: no deck's searches show each limit in the mana of one turn
+        # (stampede-acres has one search; anvil-chorus's third is seen in the
+        # hand only). Three searches, {1} each, that put a Field onto the
+        # battlefield untapped; two Fields in the hand, three in the library.
+        # Turn 1: the Field pays the first, whose find pays the second, whose
+        # find pays the third. Turn 2 opens with the Field played on turn 1,
+        # turn 2's, and one for each search cast on turn 1: 3, 4 or 5; what
+        # is left in the hand is cast then, up to the limit, and so on to the
+        # five Fields there are.
+        maps = ["Map A", "Map B", "Map C"]
+        metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                    **{name: {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1} for name in maps}}
+        order = ["Field"] * 3 + ["Blank"] * 12 + ["Field"] * 2 + maps + ["Blank"] * 2
+        found = {}
+        for limit in (1, 2, 3):
+            deck = engine.ManaDeck(
+                "probe-deck", "W", "{W}", engine.Rules(True, 7, limit, False),
+                lands={"Field": engine.Land("W", 0, types="Meadow")}, rocks={},
+                searches={name: engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,)) for name in maps})
+            stats = made_up_game(deck, order, metadata)
+            found[limit] = [stats["mana_by_turn"][turn][0] for turn in (1, 2, 3, 4)]
+        self.assertEqual(found, {1: [1, 3, 4, 5], 2: [1, 4, 5, 5], 3: [1, 5, 5, 5]})
+
+
+class SearchOrderTests(unittest.TestCase):
+    def test_a_new_colour_comes_before_more_colours(self):
+        # Made up: every land stampede-acres's search can find makes {G}, so
+        # none of one colour adds one that a land of two does not. T1: a Field
+        # ({W} or {G}) pays the Map {1}, which finds a land of the type Meadow
+        # untapped: Red Meadow ({R}, the one new colour) before Wide Meadow
+        # ({W} or {G}, two colours, both out). {R} is 1 on T1 and, beside two
+        # Fields, on T2, 3 mana. (The most colours first: no {R}.)
+        deck = engine.ManaDeck(
+            "probe-deck", "WRG", "{W}", engine.Rules(True, 7, 1, False),
+            lands={"Field": engine.Land("WG", 0), "Red Meadow": engine.Land("R", 0, types="Meadow"),
+                   "Wide Meadow": engine.Land("WG", 0, types="Meadow")}, rocks={},
+            searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,))})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Map": {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1}}
+        for bottom in (["Wide Meadow", "Red Meadow"], ["Red Meadow", "Wide Meadow"]):
+            with self.subTest(bottom=bottom):
+                order = bottom + ["Blank"] * 12 + ["Field", "Field", "Map"] + ["Blank"] * 4
+                stats = made_up_game(deck, order, metadata)
+                self.assertEqual([[stats[key][turn][0] for turn in (1, 2)] for key in ("mana_by_turn", "r_by_turn")],
+                                 [[1, 3], [1, 1]])
+
+
+class CardDataTests(unittest.TestCase):
+    """The declared facts data/card-metadata.json also holds: a deck typed
+    wrongly would play on without a word."""
+
+    @staticmethod
+    def land_types(name):
+        """The types a rule or a search can name, off the land half of the
+        type line: "Basic" and the words after the dash."""
+        half, = [half for half in METADATA[name]["type_line"].split(" // ") if "Land" in half.split()]
+        supertypes, _, subtypes = half.partition("—")
+        return {word for word in supertypes.split() if word == "Basic"} | set(subtypes.split())
+
+    def test_the_types_of_each_land(self):
+        for deck_id in DECKS:
+            lands = deck_module(deck_id).DECK.lands
+            self.assertEqual({name: set(land.types.split()) for name, land in lands.items()},
+                             {name: self.land_types(name) for name in lands}, deck_id)
+
+    def test_every_plains_of_anvil_chorus_is_basic(self):
+        # Archaeomancer's Map and Stoic Farmer find a "basic Plains card"; the
+        # declaration says the land type Plains, and a search that names two
+        # types takes a land of either.
+        lands = deck_module("anvil-chorus").DECK.lands
+        nonbasic = [name for name, land in lands.items()
+                    if "Plains" in land.types.split() and "Basic" not in land.types.split()]
+        self.assertEqual(nonbasic, [], "a nonbasic Plains: Archaeomancer's Map and Stoic Farmer, which find basic "
+                                       "Plains only, would find it; the engine needs a way to say both types")
+
+    def test_the_cost_of_the_commander_and_of_each_rock(self):
+        for deck_id in DECKS:
+            deck, commander = deck_module(deck_id).DECK, deck_data(deck_id)["commander"]
+            self.assertEqual({commander: deck.commander_cost, **{name: rock.cost for name, rock in deck.rocks.items()}},
+                             {name: METADATA[name]["mana_cost"] for name in [commander, *deck.rocks]}, deck_id)
 
 
 class DeclarationTests(unittest.TestCase):
@@ -121,10 +284,13 @@ class DeclarationTests(unittest.TestCase):
     it is declared, so before any deal."""
 
     GOOD = {
-        "deck_id": "probe-deck", "colour": "W", "commander_cost": "{W}",
-        "lands": {"Field": engine.Land("W", 1), "Slow Field": engine.Land("C", 0, engine.Tapped())},
-        "rocks": {"Stone": engine.Rock("{1}", "CC")},
-        "searches": {"Map": engine.LandSearch("Field", (engine.Goes.HAND,))},
+        "deck_id": "probe-deck", "colours": "WG", "commander_cost": "{W}",
+        "rules": engine.Rules(colourless_first=True, most_lands=7, searches_a_turn=3, searches_are_spells=False),
+        "lands": {"Field": engine.Land("W", 1, types="Basic Meadow"),
+                  "Slow Field": engine.Land("C", 0, engine.Tapped())},
+        "rocks": {"Stone": engine.Rock("{1}", "C C")},
+        "searches": {"Map": engine.LandSearch("Meadow", (engine.Goes.HAND,))},
+        "creatures": {"Druid": engine.Creature("WG")},
     }
 
     def faults(self):
@@ -137,28 +303,48 @@ class DeclarationTests(unittest.TestCase):
 
         def search(*facts):
             return {"searches": {"Odd Map": engine.LandSearch(*facts)}}
+
+        def switch(**fields):
+            return {"rules": dataclasses.replace(self.GOOD["rules"], **fields)}
         to_hand = (engine.Goes.HAND,)
         return (
-            ("two colours", {"colour": "WU"}, "one-colour"),
-            ("no colour", {"colour": ""}, "one-colour"),
-            ("colourless", {"colour": "C"}, "one-colour"),
+            ("no colour", {"colours": ""}, "no list of colours"),
+            ("colourless", {"colours": "WC"}, "no list of colours"),
+            ("colours out of order", {"colours": "GW"}, "no list of colours"),
+            ("a colour twice", {"colours": "WWG"}, "no list of colours"),
+            ("rules that are no Rules", {"rules": (True, 7, 3, False)}, "(True, 7, 3, False)"),
+            *((f"a land limit of {limit!r}", switch(most_lands=limit), f"most_lands={limit!r}")
+              for limit in (0, -1, 5.0, "5", None, True)),
+            *((f"a search limit of {limit!r}", switch(searches_a_turn=limit), f"searches_a_turn={limit!r}")
+              for limit in (0, -1, 1.0, "1", None, True)),
+            *((f"{name} that is {value!r}", switch(**{name: value}), f"{name}={value!r}")
+              for name in ("colourless_first", "searches_are_spells") for value in (1, 0, "no", None)),
             ("a commander cost of another colour", {"commander_cost": "{U}"}, "{U}"),
             ("a blank commander cost", {"commander_cost": " "}, "the commander"),
             ("a commander cost of two halves", {"commander_cost": "{W//U}"}, "the commander"),
             ("a commander cost with {X}", {"commander_cost": "{X}{W}"}, "the commander"),
             ("a land that is no Land", {"lands": {**self.GOOD["lands"], "Odd Land": SimpleNamespace(
-                makes="W", rank=1, entry=engine.Untapped())}}, "Odd Land"),
-            ("a land of either of two colours", land("WU", 1), "Odd Land"),
+                makes="W", rank=1, entry=engine.Untapped(), types="")}}, "Odd Land"),
+            ("a land of either of two colours, one another deck's", land("WU", 1), "Odd Land"),
             ("a land of another colour", land("U", 1), "Odd Land"),
+            ("a land that makes two mana", land("W G", 1), "Odd Land"),
+            ("a land that names a colour twice", land("WW", 1), "Odd Land"),
+            ("a land of a colour or colourless", land("WC", 1), "Odd Land"),
+            ("a land with no mana", land("", 1), "Odd Land"),
             ("a rank that is a text", land("W", "1"), "Odd Land"),
             ("no rank", land("W", None), "Odd Land"),
+            ("land types that are no text", land("W", 1, engine.Tapped(), ("Meadow",)), "Odd Land"),
             ("an entry rule it does not know", land("W", 1, "tapped"), "Odd Land"),
             ("an entry rule not filled in", land("W", 1, engine.Tapped), "Odd Land"),
-            ("a number of other lands that is a text", land("W", 1, engine.NeedsOtherLands("2")), "Odd Land"),
-            ("no other land needed", land("W", 1, engine.NeedsOtherLands(0)), "Odd Land"),
-            ("needed lands that can be changed", land("W", 1, engine.NeedsLand({"Field"})), "Odd Land"),
-            ("no needed land named", land("W", 1, engine.NeedsLand(frozenset())), "Odd Land"),
-            ("a needed land not declared", land("W", 1, engine.NeedsLand(frozenset({"Feild"}))), "Odd Land"),
+            *((f"{rule.__name__} of {number!r}", land("W", 1, rule(number)), "Odd Land")
+              for rule in (engine.NeedsOtherLands, engine.AtMostOtherLands, engine.FromTurn)
+              for number in ("2", 0, True)),
+            *((f"{number!r} needed lands", land("W", 1, engine.NeedsLand("Meadow", number)), "Odd Land")
+              for number in ("2", 0, True)),
+            ("needed land types that are no text", land("W", 1, engine.NeedsLand(frozenset({"Meadow"}))), "Odd Land"),
+            ("no needed land type", land("W", 1, engine.NeedsLand("")), "Odd Land"),
+            ("a needed land type no land has", land("W", 1, engine.NeedsLand("Medow")), "Odd Land"),
+            ("a second needed land type no land has", land("W", 1, engine.NeedsLand("Meadow Medow")), "Odd Land"),
             ("a rock that is no Rock", {"rocks": {"Odd Rock": SimpleNamespace(cost="{1}", makes="C")}}, "Odd Rock"),
             ("a rock of another colour", rock("{1}", "WU"), "Odd Rock"),
             ("a rock with no mana", rock("{1}", ""), "Odd Rock"),
@@ -169,42 +355,51 @@ class DeclarationTests(unittest.TestCase):
             ("a rock cost of two halves", rock("{1//2}", "W"), "Odd Rock"),
             ("a rock cost with {X}", rock("{X}", "W"), "Odd Rock"),
             ("a search that is no LandSearch", {"searches": {"Odd Map": SimpleNamespace(
-                finds="Field", goes=to_hand)}}, "Odd Map"),
-            ("a destination it does not know", search("Field", ("hand",)), "Odd Map"),
-            ("no destination", search("Field", ()), "Odd Map"),
-            ("destinations that can be changed", search("Field", [engine.Goes.HAND]), "Odd Map"),
-            ("a search for a land not declared", search("Isle", to_hand), "Odd Map"),
-            ("a search for a land that enters tapped", search("Slow Field", to_hand), "Odd Map"),
+                finds="Meadow", goes=to_hand)}}, "Odd Map"),
+            ("a destination it does not know", search("Meadow", ("hand",)), "Odd Map"),
+            ("no destination", search("Meadow", ()), "Odd Map"),
+            ("destinations that can be changed", search("Meadow", [engine.Goes.HAND]), "Odd Map"),
+            ("a search for a land type no land has", search("Isle", to_hand), "Odd Map"),
+            ("a search whose second land type no land has", search("Meadow Isle", to_hand), "Odd Map"),
+            ("a search for no land type", search("", to_hand), "Odd Map"),
+            ("a search for a land by its name", search("Field", to_hand), "Odd Map"),
+            ("a creature that is no Creature", {"creatures": {"Odd Druid": SimpleNamespace(makes="W")}}, "Odd Druid"),
+            ("a creature of another colour", {"creatures": {"Odd Druid": engine.Creature("U")}}, "Odd Druid"),
+            ("a creature with no mana", {"creatures": {"Odd Druid": engine.Creature("")}}, "Odd Druid"),
             ("a card that is a land and a rock", {"rocks": {"Field": engine.Rock("{1}", "W")}}, "Field"),
-            ("a card that is a land and a search", {"searches": {"Field": engine.LandSearch("Field", to_hand)}},
+            ("a card that is a land and a search", {"searches": {"Field": engine.LandSearch("Meadow", to_hand)}},
              "Field"),
-            ("a card that is a rock and a search", {"searches": {"Stone": engine.LandSearch("Field", to_hand)}},
+            ("a card that is a rock and a search", {"searches": {"Stone": engine.LandSearch("Meadow", to_hand)}},
              "Stone"),
+            ("a card that is a rock and a creature", {"creatures": {"Stone": engine.Creature("W")}}, "Stone"),
         )
 
     def test_a_deck_the_engine_cannot_play_is_refused(self):
         engine.ManaDeck(**self.GOOD)
         for label, fault, said in self.faults():
-            with self.subTest(label), self.assertRaises(ValueError) as refused:
-                engine.ManaDeck(**{**self.GOOD, **fault})
-            with self.subTest(label, part="message"):
+            with self.subTest(label):
+                with self.assertRaises(Exception) as refused:
+                    engine.ManaDeck(**{**self.GOOD, **fault})
+                self.assertIs(type(refused.exception), ValueError)
                 self.assertIn("mana_simulation_probe_deck: ", str(refused.exception))
                 self.assertIn(said, str(refused.exception))
 
     def test_a_checked_table_cannot_be_changed(self):
         # Neither through the declaration nor through the table it was given,
         # here and in the copy a worker process gets.
-        given = {"Field": engine.Land("W", 1)}
+        field = engine.Land("W", 1, types="Meadow")
+        given = {"Field": field}
         deck = engine.ManaDeck(**{**self.GOOD, "lands": given})
         given["Field"] = engine.Land("WU", 5)
-        self.assertEqual(deck.lands["Field"], engine.Land("W", 1))
+        self.assertEqual(deck.lands["Field"], field)
         try:
             sent = pickle.loads(pickle.dumps(deck))
         except TypeError as error:
             self.fail(f"the declaration cannot be sent: {error}")
         self.assertEqual(sent, deck)
         for label, copy in (("declared", deck), ("sent", sent)):
-            for table, card in (("lands", "Field"), ("rocks", "Stone"), ("searches", "Map")):
+            for table, card in (("lands", "Field"), ("rocks", "Stone"), ("searches", "Map"),
+                                ("creatures", "Druid")):
                 with self.subTest(label, table=table), self.assertRaises(TypeError):
                     getattr(copy, table)[card] = None
 
@@ -220,17 +415,18 @@ def code_strings(path: Path) -> list:
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in documentation]
 
 
-# Run in a fresh process: every file opened while the deck module is imported,
-# every file opened while games are played, and where the engine came from.
+# Run in a fresh process, for the module and the deck file it is given: every
+# file opened while the deck module is imported, every file opened while games
+# are played, and where the engine came from.
 OPENED_FILES = f"""
-import json, sys
+import importlib, json, sys
 opened = []
 sys.addaudithook(lambda event, args: event == "open" and opened.append(str(args[0])))
 sys.path.insert(0, {str(ROOT / "scripts")!r})
-import mana_simulation_anvil_chorus as sim
+sim = importlib.import_module(sys.argv[1])
 imported = list(opened)
 metadata = json.load(open({str(METADATA_FILE)!r}))
-cards = sim.build_decklist(json.load(open({str(DECK_FILE)!r})))
+cards = sim.build_decklist(json.load(open(sys.argv[2])))
 opened.clear()
 sim._run_chunk((cards, metadata, 50))
 print(json.dumps([imported, list(opened), sys.modules["mana_engine_lib"].__spec__.origin]))
@@ -248,61 +444,72 @@ class IndependenceTests(unittest.TestCase):
         self.assertIn("Plains", names)
         self.assertEqual([text for text in code_strings(ENGINE_FILE) if text in names], [])
 
-    def test_no_code_of_the_engine_or_the_deck_module_refers_to_the_table(self):
-        self.assertEqual([(path.name, text) for path in (ENGINE_FILE, MODULE_FILE) for text in code_strings(path)
+    def test_no_code_of_the_engine_or_a_deck_module_refers_to_the_table(self):
+        self.assertEqual([(path.name, text) for path in (ENGINE_FILE, *map(module_file, DECKS))
+                          for text in code_strings(path)
                           if "goldfish_mana" in text or "fixtures" in text], [])
 
-    def test_importing_and_running_the_deck_module_reads_neither_the_table_nor_any_file(self):
+    def test_importing_and_running_a_deck_module_reads_neither_the_table_nor_any_file(self):
         # Nothing under tests/ is opened as the module is imported (through
         # another module too), and nothing at all while games are played. Not
         # seen: a fact copied by hand from the table. Run without cached
         # bytecode, then with it (Python then opens no .py file), in a cache
         # folder of its own.
-        with tempfile.TemporaryDirectory() as cache:
-            environment = {**os.environ, "PYTHONPYCACHEPREFIX": cache}
-            environment.pop("PYTHONDONTWRITEBYTECODE", None)
-            for label, reads_source in (("cold", True), ("warm", False)):
-                with self.subTest(cache=label):
-                    done = subprocess.run([sys.executable, "-c", OPENED_FILES], env=environment,
-                                          capture_output=True, text=True, check=True)
-                    imported, played, origin = json.loads(done.stdout)
-                    self.assertEqual(Path(origin).resolve(), ENGINE_FILE)
-                    self.assertEqual(str(ENGINE_FILE) in imported, reads_source)
-                    self.assertEqual([path for path in imported
-                                      if path.startswith(str(ROOT / "tests")) or "goldfish_mana" in path], [])
-                    self.assertEqual(played, [])
+        for deck_id in DECKS:
+            with tempfile.TemporaryDirectory() as cache:
+                environment = {**os.environ, "PYTHONPYCACHEPREFIX": cache}
+                environment.pop("PYTHONDONTWRITEBYTECODE", None)
+                for label, reads_source in (("cold", True), ("warm", False)):
+                    with self.subTest(deck=deck_id, cache=label):
+                        done = subprocess.run(
+                            [sys.executable, "-c", OPENED_FILES, module_name(deck_id), str(deck_file(deck_id))],
+                            env=environment, capture_output=True, text=True, check=True)
+                        imported, played, origin = json.loads(done.stdout)
+                        self.assertEqual(Path(origin).resolve(), ENGINE_FILE)
+                        self.assertEqual(str(ENGINE_FILE) in imported, reads_source)
+                        self.assertEqual([path for path in imported
+                                          if path.startswith(str(ROOT / "tests")) or "goldfish_mana" in path], [])
+                        self.assertEqual(played, [])
+
+
+def copied_repo(test, deck_id) -> Path:
+    """A temporary copy (no link) of the files a deck module's command line
+    needs, so that a run that writes cannot reach the checkout."""
+    folder = tempfile.TemporaryDirectory()
+    test.addCleanup(folder.cleanup)
+    repo = Path(folder.name)
+    shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=lambda path, names: [
+        name for name in names if not name.endswith(".py")])
+    shutil.copytree(deck_file(deck_id).parent, repo / deck_file(deck_id).parent.relative_to(ROOT))
+    shutil.copy(METADATA_FILE, repo / METADATA_FILE.relative_to(ROOT))
+    return repo
+
+
+def run_copy(repo, deck_id, *arguments):
+    """The copied module as its user runs it, from the copy's root and with no
+    module path inherited."""
+    environment = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    return subprocess.run([sys.executable, str(repo / module_file(deck_id).relative_to(ROOT)), *arguments],
+                          cwd=repo, env=environment, capture_output=True, text=True)
 
 
 class CommandLineTests(unittest.TestCase):
-    def copied_repo(self) -> Path:
-        """A temporary copy (no link) of the files the module's command line
-        needs, so that a run that writes cannot reach the checkout."""
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        repo = Path(folder.name)
-        shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=lambda path, names: [
-            name for name in names if not name.endswith(".py")])
-        shutil.copytree(DECK_FILE.parent, repo / DECK_FILE.parent.relative_to(ROOT))
-        shutil.copy(METADATA_FILE, repo / METADATA_FILE.relative_to(ROOT))
-        return repo
+    """stampede-acres's --json run and the export it refuses are in
+    tests/test_simulation_json_exports.py."""
 
-    @staticmethod
-    def run_copy(repo, *arguments):
-        """The copied module as its user runs it, from the copy's root and with
-        no module path inherited."""
-        environment = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
-        return subprocess.run([sys.executable, str(repo / MODULE_FILE.relative_to(ROOT)), *arguments],
-                              cwd=repo, env=environment, capture_output=True, text=True)
+    # The deck's counts are those of each module's DeckTests.
+    CONSOLE = {"anvil-chorus": ("Anvil Chorus", "Fíli the Pathfinder",
+                                r"Lands: 39 \(incl\. 3 MDFCs\), rocks: 2, spells: 58"),
+               "stampede-acres": ("Field of Blades", "Baylen, the Haymaker",
+                                  r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60")}
 
     def test_the_json_mode_writes_the_decks_simulation(self):
         # The real run, exporter included, over a marker. The literals: the
-        # commander, 100,000 games, a deck of 99. Not covered: an export the
-        # exporter's validate_output refuses, which no edit of the copied data
-        # makes (it asks for keys and turns the exporter always writes).
-        repo = self.copied_repo()
-        written = repo / DECK_FILE.parent.relative_to(ROOT) / "simulation.json"
+        # commander, 100,000 games, a deck of 99.
+        repo = copied_repo(self, "anvil-chorus")
+        written = repo / deck_file("anvil-chorus").parent.relative_to(ROOT) / "simulation.json"
         written.write_text("marker")
-        done = self.run_copy(repo, "--json")
+        done = run_copy(repo, "anvil-chorus", "--json")
         self.assertEqual(done.returncode, 0, done.stderr)
         text = written.read_text()
         self.assertNotEqual(text, "marker")
@@ -316,35 +523,39 @@ class CommandLineTests(unittest.TestCase):
     def test_the_arguments_are_read_before_any_file(self):
         # With no deck.json, then one that is no JSON: --help still explains
         # the module and an unknown option is still refused as one.
-        repo = self.copied_repo()
-        deck_file = repo / DECK_FILE.relative_to(ROOT)
-        for label, damage in (("no deck.json", deck_file.unlink), ("no JSON", lambda: deck_file.write_text("{"))):
-            damage()
-            with self.subTest(label, option="--help"):
-                done = self.run_copy(repo, "--help")
-                self.assertEqual((done.returncode, done.stderr), (0, ""))
-                self.assertIn("Monte Carlo mana base simulation for Anvil Chorus (Fíli the Pathfinder)",
-                              " ".join(done.stdout.split()))
-            with self.subTest(label, option="--nope"):
-                done = self.run_copy(repo, "--nope")
-                self.assertEqual(done.returncode, 2, done.stderr)
-                self.assertIn("unrecognized arguments: --nope", done.stderr)
+        for deck_id, (deck_name, commander, _) in self.CONSOLE.items():
+            repo = copied_repo(self, deck_id)
+            copied = repo / deck_file(deck_id).relative_to(ROOT)
+            for label, damage in (("no deck.json", copied.unlink), ("no JSON", lambda: copied.write_text("{"))):
+                damage()
+                with self.subTest(label, deck=deck_id, option="--help"):
+                    done = run_copy(repo, deck_id, "--help")
+                    self.assertEqual((done.returncode, done.stderr), (0, ""))
+                    self.assertIn(f"Monte Carlo mana base simulation for {deck_name} ({commander})",
+                                  " ".join(done.stdout.split()))
+                with self.subTest(label, deck=deck_id, option="--nope"):
+                    done = run_copy(repo, deck_id, "--nope")
+                    self.assertEqual(done.returncode, 2, done.stderr)
+                    self.assertIn("unrecognized arguments: --nope", done.stderr)
 
-    def test_the_console_mode_prints_the_deck_and_seven_figures(self):
-        # The deck's counts are those of DeckTests in
-        # test_mana_simulation_anvil_chorus.py.
-        done = self.run_copy(self.copied_repo())
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertRegex(done.stdout, "".join((
-            r"\ABuilding Fíli the Pathfinder decklist\.\.\.\n",
-            r"Decklist: 99 cards\n",
-            r"Lands: 39 \(incl\. 3 MDFCs\), rocks: 2, spells: 58\n",
-            r"Running 100,000 game simulations \(\d+ workers\)\.\.\.\n",
-            r"\n--- Results \(100,000 games\) ---\n",
-            *(rf"  T{turn} median mana: \d+\n" for turn in (3, 4, 5)),
-            r"  Kept first hand: \d+\.\d%\n",
-            *(rf"  Commander by T{turn}: \d+\.\d%\n" for turn in (4, 5)),
-            r"  Commander median turn: \d+\.\d\n\Z")))
+    def test_the_console_mode_prints_the_deck_and_its_figures(self):
+        # Turn 1 pays for neither commander: one land and the two rocks make
+        # at most {C}{C}, or one coloured mana.
+        for deck_id, (_, commander, counts) in self.CONSOLE.items():
+            with self.subTest(deck=deck_id):
+                done = run_copy(copied_repo(self, deck_id), deck_id)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertRegex(done.stdout, "".join((
+                    rf"\ABuilding {commander} decklist\.\.\.\n",
+                    r"Decklist: 99 cards\n",
+                    rf"{counts}\n",
+                    r"Running 100,000 game simulations \(\d+ workers\)\.\.\.\n",
+                    r"\n--- Results \(100,000 games\) ---\n",
+                    r"  Median mana: ", ", ".join(rf"T{turn} \d+(\.5)?" for turn in TURNS), r"\n",
+                    r"  Kept first hand: \d+\.\d%\n",
+                    r"  Commander payable by turn: T1 0\.0%, ",
+                    ", ".join(rf"T{turn} \d+\.\d%" for turn in TURNS[1:]), r"\n",
+                    r"  Commander median turn: \d+(\.5)?\n\Z")))
 
 
 if __name__ == "__main__":

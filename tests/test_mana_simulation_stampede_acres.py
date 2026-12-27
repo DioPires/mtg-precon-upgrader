@@ -12,25 +12,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sim =importlib.import_module("scripts.mana_simulation_stampede_acres")
+sim = importlib.import_module("scripts.mana_simulation_stampede_acres")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 DECK = json.loads((ROOT / "data" / "commanders" / "stampede-acres" / "deck.json").read_text())
 FILLER = "Swords to Plowshares"   # an instant: never a land drop or a mana card here
-BAYLEN = {"generic": 0, "W": 1, "U": 0, "B": 0, "R": 1, "G": 1}   # {R}{G}{W}
 
 
-def state(hand, lands=(), rocks=(), library=(FILLER,) * 5):
-    """A game state with this hand, these lands (all untapped) and rocks, and
-    ``library`` drawn from its end."""
-    names = set(hand) | set(lands) | set(library)
-    land_set = {n for n in names if "Land" in METADATA[n].get("type_line", "")}
-    st = sim.GameState(list(library), METADATA, land_set)
-    st.library = list(library)
-    st.hand = list(hand)
-    st.battlefield_lands = list(lands)
-    st.battlefield_rocks = list(rocks)
-    return st
+def hand_after(last, seven):
+    """The hand after ``last`` turns of the game one_game plays with these
+    cards: the record does not hold it, the kept game does."""
+    order = [FILLER] * 12 + list(seven) + [FILLER] * (7 - len(seven))
+    lands = {card for card in order if "Land" in METADATA[card]["type_line"]}
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        kept = sim.commander_mulligan(list(order), METADATA, lands)
+    for turn in range(1, last + 1):
+        kept.play_turn(turn)
+    return kept.hand
 
 
 class RockCastTests(unittest.TestCase):
@@ -49,28 +47,28 @@ class RockCastTests(unittest.TestCase):
                 self.assertEqual([stats["mana_by_turn"][t][0] for t in (2, 3)], mana)
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
-        # One Forest, no land drop: Sol Ring ({1}) is cast; Arcane Signet ({2})
-        # stays in the hand.
-        cases = [("Sol Ring", ["Sol Ring"]), ("Arcane Signet", [])]
-        for rock, want in cases:
+        # One Forest, no other land: Sol Ring ({1}) is cast on turn 1, {C}{C}
+        # then and 3 mana on turn 2; Arcane Signet ({2}) stays in the hand, 1
+        # mana on each.
+        for rock, mana, in_hand in (("Sol Ring", [2, 3], False), ("Arcane Signet", [1, 1], True)):
             with self.subTest(rock=rock):
-                st = state([rock], lands=["Forest"])
-                st.play_turn(2)
-                self.assertEqual((st.battlefield_rocks, rock in st.hand), (want, not want))
+                seven = ["Forest", rock]
+                self.assertEqual((turns(one_game(seven), "mana_by_turn", 2), rock in hand_after(2, seven)),
+                                 (mana, in_hand))
 
     def test_signet_makes_a_colour_of_the_commander(self):
         # Forest ({G}) and Plains ({W}) cannot pay Baylen's {R}{G}{W}; with
-        # Arcane Signet out, its one mana is the {R}.
-        without = state([], lands=["Forest", "Plains"]).compute_mana_pool(3)
-        with_signet = state([], lands=["Forest", "Plains"], rocks=["Arcane Signet"]).compute_mana_pool(3)
-        self.assertEqual((without.can_cast(BAYLEN), with_signet.can_cast(BAYLEN)), (False, True))
+        # Arcane Signet, paid on turn 2, its one mana is the {R} on turn 3.
+        without, with_signet = one_game(["Forest", "Plains"]), one_game(["Forest", "Plains", "Arcane Signet"])
+        self.assertEqual((without["commander_castable_turn"], with_signet["commander_castable_turn"]), ([], [3]))
 
     def test_a_card_outside_the_rock_table_is_not_cast_as_a_rock(self):
         # Chromatic Lantern ({3}) is not in the rock table (the deck does not
-        # run it): with three lands it stays in the hand and the turn ends.
-        st = state(["Chromatic Lantern"], lands=["Forest", "Plains", "Mountain"])
-        st.play_turn(3)
-        self.assertEqual((st.battlefield_rocks, "Chromatic Lantern" in st.hand), ([], True))
+        # run it): with three lands it stays in the hand, and turn 4 (no land)
+        # makes their three mana.
+        seven = ["Forest", "Plains", "Mountain", "Chromatic Lantern"]
+        self.assertEqual((turns(one_game(seven), "mana_by_turn", 4), "Chromatic Lantern" in hand_after(4, seven)),
+                         ([1, 2, 3, 3], True))
 
 
 def one_game(seven, draws=(), bottom=(), metadata=METADATA, filler=FILLER):
@@ -258,6 +256,273 @@ class LandTableTests(unittest.TestCase):
         metadata = {**METADATA, "Probe Land": {"type_line": "Land", "oracle_text": "", "cmc": 0}}
         with self.assertRaisesRegex(ValueError, "mana_simulation_stampede_acres: .*Probe Land"):
             one_game(["Forest"] * 3, bottom=["Probe Land"], metadata=metadata)
+
+
+def turns(stats, key, last):
+    """A figure of the one game on turns 1 to ``last``."""
+    return [stats[key][t][0] if isinstance(stats[key][t], list) else stats[key][t] for t in range(1, last + 1)]
+
+
+class PaymentTests(unittest.TestCase):
+    """Which mana pays (the module's stated rule): each coloured symbol in
+    turn, the colour with the fewest sources for what it still needs first,
+    from the source of the fewest colours; then generic from the sources of
+    the fewest colours; among equals the source that stands first (lands in
+    play order, then rocks, then creatures). Card texts beside those above:
+    Sacred Foundry {R} or {W}; Temple Garden, Brushland {G} or {W}; Karplusan
+    Forest, Stomping Ground {R} or {G} (Brushland's and Karplusan Forest's {C}
+    is not read); Mountain {R}; Peregrin Took {2}{G}."""
+
+    def test_the_scarcest_colour_is_paid_first(self):
+        # T1 Sacred Foundry, T2 Temple Garden, T3 Forest. Baylen {R}{G}{W}: {R}
+        # has one source, {G} and {W} two each. {R} takes the Foundry, then
+        # {W} (now one source) the Garden, {G} the Forest: payable on T3.
+        # ({W} first: it takes the Foundry, and no {R} is left, ever.)
+        stats = one_game(["Sacred Foundry", "Forest"], draws=[HOOF, "Temple Garden"], filler=HOOF)
+        self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([1, 2, 3], [3]))
+
+    def test_the_scarcest_colour_is_read_against_what_the_cost_still_needs(self):
+        # A made-up {R}{R}{W} sorcery; T1 Sacred Foundry, T2 Temple Garden, T3
+        # Mountain. {R} has two sources for two symbols, {W} two for one: {R}
+        # takes the Mountain, then the Foundry, {W} the Garden. (Sources
+        # alone: a tie, {W} first takes the Foundry, and one {R} is left.)
+        metadata = {**METADATA, "Probe": {"type_line": "Sorcery", "mana_cost": "{R}{R}{W}", "cmc": 3}}
+        stats = one_game(["Sacred Foundry", "Mountain", "Probe"], draws=[HOOF, "Temple Garden"],
+                         metadata=metadata, filler=HOOF)
+        self.assertEqual(turns(stats, "castable_spell_by_turn", 3), [0, 0, 1])
+
+    def test_a_rock_stands_before_a_creature(self):
+        # T1: the Forest pays Sol Ring. T2: {G}{C}{C}; the {G} pays the
+        # Mystic. T3, no land: the Forest, Sol Ring, the Mystic; the Signet
+        # drawn takes {G} and {C}, leaving {C} and the Mystic's {G}, which
+        # with its own {W} pay Aura Shards {1}{G}{W}. (The Mystic before Sol
+        # Ring: {C}{C} and one colour do not.)
+        stats = one_game(["Forest", "Sol Ring", "Elvish Mystic", "Aura Shards"],
+                         draws=[HOOF, HOOF, "Arcane Signet"], filler=HOOF)
+        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "castable_spell_by_turn", 3)),
+                         ([2, 3, 4], [1, 1, 1]))
+
+    def test_generic_mana_takes_a_coloured_land_that_stands_before_colourless_mana(self):
+        # T1: the Mountain (Mountain comes after Forest by name) pays Sol
+        # Ring. T2: Forest, the Signet drawn; {R}{G}{C}{C}, each one kind of
+        # mana: its {2} takes {R} and {G}, leaving {C}{C} and the Signet's
+        # one: no Baylen. T3, no land: {R}, {G}, {C}{C} and the Signet's {W}:
+        # Baylen. ({C}{C} first: T2 keeps {R}, {G} and the Signet's {W}.)
+        stats = one_game(["Mountain", "Forest", "Sol Ring"], draws=[HOOF, "Arcane Signet"], filler=HOOF)
+        self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([2, 4, 5], [3]))
+
+    def test_a_coloured_symbol_and_generic_mana_take_the_narrowest_source(self):
+        # T1 Temple Garden, T2-T4 Forests. T4: the Lore drawn takes {G} and
+        # {1} from two Forests and finds Stomping Ground untapped: Garden {W},
+        # Forest {G}, Stomping Ground {R}: Baylen on T4, whose lands alone
+        # make no {R}. (The Garden spent on either symbol: no {W} left on T4,
+        # Baylen on T5.)
+        stats = one_game(["Temple Garden"] + ["Forest"] * 3, draws=[HOOF] * 3 + ["Nature's Lore"],
+                         bottom=["Stomping Ground"], filler=HOOF)
+        self.assertEqual((turns(stats, "mana_by_turn", 5), stats["commander_castable_turn"]), ([1, 2, 3, 4, 5], [4]))
+
+    def test_among_equal_sources_the_first_pays_generic_mana(self):
+        # T1 Plains, T2 Forest; Sol Ring drawn on T2 takes the Plains, which
+        # stands first: {G}{C}{C} pays Peregrin Took {2}{G}. (The Forest
+        # spent: {W}{C}{C} does not.)
+        stats = one_game(["Plains", "Forest", "Peregrin Took"], draws=[HOOF, "Sol Ring"], filler=HOOF)
+        self.assertEqual(turns(stats, "castable_spell_by_turn", 2), [0, 1])
+
+    def test_among_equal_sources_the_first_pays_a_coloured_symbol(self):
+        # T1 Brushland, T2 Karplusan Forest, T3 Plains and the Lore drawn. Its
+        # {G} takes Brushland, the first of two sources of {G} as wide, its
+        # {1} the Plains; it finds Stomping Ground: Karplusan Forest and
+        # Stomping Ground make {R} twice. (Karplusan Forest spent: once.)
+        stats = one_game(["Brushland", "Plains"], draws=[HOOF, "Karplusan Forest", "Nature's Lore"],
+                         bottom=["Stomping Ground"], filler=HOOF)
+        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "r_by_turn", 3)), ([1, 2, 3], [0, 1, 2]))
+
+    def test_colours_as_scarce_as_each_other_are_paid_in_the_order_wubrg(self):
+        # No rock, search or mana creature of the deck costs two colours, so two
+        # costs are made up: Nature's Lore {R}{W}, Elvish Mystic {W}{W}. T1
+        # Sacred Foundry, T2 Stomping Ground, T3 Brushland (names, last
+        # first): two sources of {R}, two of {W}. {W} first takes the Foundry,
+        # {R} Stomping Ground; Brushland and the Temple Garden found, both
+        # untapped, pay the Mystic. T4, no land: four lands and the Mystic, 5.
+        # ({R} first takes the Foundry, {W} Brushland: Stomping Ground and the
+        # Garden hold one {W}, the Mystic waits for T4, 4.)
+        metadata = {**METADATA, "Nature's Lore": {**METADATA["Nature's Lore"], "mana_cost": "{R}{W}"},
+                    "Elvish Mystic": {**METADATA["Elvish Mystic"], "mana_cost": "{W}{W}"}}
+        stats = one_game(["Sacred Foundry", "Brushland", "Elvish Mystic"],
+                         draws=[HOOF, "Stomping Ground", "Nature's Lore"], bottom=["Temple Garden"],
+                         metadata=metadata, filler=HOOF)
+        self.assertEqual(turns(stats, "mana_by_turn", 4), [1, 2, 3, 5])
+
+
+class SearchTests(unittest.TestCase):
+    """Nature's Lore {1}{G}: when it is cast, and which Forest card it takes
+    (the module's choice): one that enters untapped first, then the one that
+    adds the most colours the lands and rocks out do not make, then the one of
+    the most colours, then the one nearest the library's bottom."""
+
+    def test_a_search_with_nothing_to_find_is_not_cast(self):
+        # T1 Plains, T2 Forest: {W}{G} would pay the Lore, but the library
+        # holds no Forest card, so the Forest's {G} pays Elvish Mystic. T3:
+        # Plains, Forest and the Mystic, 3. (The Lore cast: the Mystic waits
+        # for T3, 2 mana.)
+        stats = one_game(["Forest", "Plains", "Nature's Lore", "Elvish Mystic"])
+        self.assertEqual(turns(stats, "mana_by_turn", 3), [1, 2, 3])
+
+    def test_a_search_in_the_hand_is_a_castable_spell(self):
+        # T1: Plains, {W}: nothing. T2: {W}{G} pay the Lore, the one spell of
+        # the hand these turns can cast. T3: it is gone.
+        stats = one_game(["Forest", "Plains", "Nature's Lore"], bottom=["Forest"], filler=HOOF)
+        self.assertEqual(turns(stats, "castable_spell_by_turn", 3), [0, 1, 0])
+
+    def test_it_takes_a_colour_the_lands_out_lack(self):
+        # T2: Plains and Forest pay the Lore. Stomping Ground adds {R}, Temple
+        # Garden, nearer the bottom, nothing new. T3: Baylen.
+        stats = one_game(["Forest", "Plains", "Nature's Lore"], bottom=["Temple Garden", "Stomping Ground"])
+        self.assertEqual((turns(stats, "r_by_turn", 3), stats["commander_castable_turn"]), ([0, 1, 1], [3]))
+
+    def test_the_colours_of_a_rock_out_are_not_new(self):
+        # T2: Plains and Forest pay Arcane Signet ({R}, {G} or {W}). T3, no
+        # land: the Lore finds no new colour, so of two lands as wide it takes
+        # the one nearest the bottom, Temple Garden: {R} on T4 is the
+        # Signet's alone. (The Signet's colours not counted: Stomping
+        # Ground, 2.)
+        stats = one_game(["Forest", "Plains", "Arcane Signet", "Nature's Lore"],
+                         bottom=["Temple Garden", "Stomping Ground"])
+        self.assertEqual((turns(stats, "mana_by_turn", 4), turns(stats, "r_by_turn", 4)), ([1, 2, 3, 4], [0, 1, 1, 1]))
+
+    def test_the_colour_of_a_tapped_land_out_is_not_new(self):
+        # T1: the Forest pays the Mystic. T2: Castle Ardenvale, no Plains out:
+        # tapped. The Forest and the Mystic pay the Lore: {W} is the Castle's,
+        # so Stomping Ground's {R} is the new colour. (The tapped Castle not
+        # counted: Temple Garden, nearer the bottom, adds {W}: no {R}.)
+        stats = one_game(["Forest", "Elvish Mystic", "Castle Ardenvale", "Nature's Lore"],
+                         bottom=["Temple Garden", "Stomping Ground"])
+        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "r_by_turn", 3)), ([1, 2, 4], [0, 1, 1]))
+
+    def test_the_colours_of_a_creature_out_are_new(self):
+        # T1: the Forest pays Birds of Paradise. T2: Eiganjo ({W}; its name
+        # comes before Forest), the Lore: {R} is made by the Birds alone and
+        # counts as new: Stomping Ground. {R} on T3: the Birds' and Stomping
+        # Ground's, 2. (Else Temple Garden: 1.)
+        stats = one_game(["Forest", "Eiganjo, Seat of the Empire", "Birds of Paradise", "Nature's Lore"],
+                         bottom=["Temple Garden", "Stomping Ground"])
+        self.assertEqual((stats["mana_by_turn"][3], stats["r_by_turn"][3]), ([4], [2]))
+
+    def test_with_no_new_colour_it_takes_the_land_of_the_most_colours(self):
+        # T1 Karplusan Forest ({R} or {G}), T2 Forest: neither land adds a
+        # colour, and Stomping Ground makes two: {R} on T3 is 2. (The basic
+        # Forest, nearer the bottom: 1.)
+        stats = one_game(["Karplusan Forest", "Forest", "Nature's Lore"], bottom=["Forest", "Stomping Ground"])
+        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "r_by_turn", 3)), ([1, 2, 3], [1, 1, 2]))
+
+
+class ManaCreatureTests(unittest.TestCase):
+    """Birds of Paradise {G}, one mana of any colour; Elvish Mystic {G}, {G}.
+    The module casts its mana creatures cheapest first, equal costs by name."""
+
+    def test_equal_costs_are_cast_by_name(self):
+        # T1: the Forest's {G} pays one of the two: the Birds. T2, the second
+        # Forest: {G}{G} and the Birds' any colour, {U} among it. (The Mystic
+        # first: the Birds are cast on T2, no {U} yet.)
+        for hand in (["Forest", "Birds of Paradise", "Elvish Mystic"],
+                     ["Elvish Mystic", "Birds of Paradise", "Forest"]):
+            with self.subTest(hand=hand):
+                stats = one_game(hand + ["Forest"])
+                self.assertEqual(turns(stats, "u_by_turn", 2), [0, 1])
+
+    def test_the_cheapest_is_cast_first(self):
+        # Every mana creature of the deck costs {G}, so the Birds are given a
+        # made-up {1}{G}. Two Forests and no {G} creature payable before them:
+        # both are drawn by T2 (the Mystic then). T2: {G}{G}: the Mystic, and
+        # one {G} left does not pay the Birds. T3, no land: 3 mana, no {U}.
+        # (The Birds first: {U} on T3.)
+        metadata = {**METADATA, "Birds of Paradise": {**METADATA["Birds of Paradise"], "mana_cost": "{1}{G}"}}
+        stats = one_game(["Forest", "Forest", "Birds of Paradise"], draws=[FILLER, "Elvish Mystic"], metadata=metadata)
+        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "u_by_turn", 3)), ([1, 2, 3], [0, 0, 0]))
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-27: 27 nonbasic lands and ten
+        # basics (Plains 5, Forest 4, Mountain 1), Sol Ring and Arcane Signet,
+        # 60 other cards, the mana creatures and Nature's Lore among them. A
+        # swap that moves these counts updates them by hand.
+        cards = sim.build_decklist(DECK)
+        kinds = sim.classify_cards(cards, METADATA)
+        self.assertEqual((len(cards), [cards.count(basic) for basic in ("Plains", "Forest", "Mountain")],
+                          {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
+                         (99, [5, 4, 1], {"lands": 37, "rocks": 2, "spells": 60}, ["Arcane Signet", "Sol Ring"]))
+
+
+class MulliganTests(unittest.TestCase):
+    def test_a_seven_with_more_than_five_lands_is_mulliganed(self):
+        # Seven cards, Plains and Craterhoofs: five lands are kept, six are
+        # not (dealt the same again, then kept on the paid mulligan).
+        found = {lands: dict(one_game(["Plains"] * lands, filler=HOOF)["mulligan_attempts"]) for lands in (5, 6)}
+        self.assertEqual(found, {5: {0: 1}, 6: {2: 1}})
+
+    def test_a_mana_creature_is_no_source(self):
+        # One Forest and Birds of Paradise: one source, so mulliganed; dealt
+        # the same again, mulliganed a second time and kept.
+        self.assertEqual(dict(one_game(["Forest", "Birds of Paradise"])["mulligan_attempts"]), {2: 1})
+
+
+class CountTests(unittest.TestCase):
+    def test_a_turn_without_a_colour_is_counted_for_each_colour(self):
+        # T1 Plains: {W} only. T2 Karplusan Forest: {R} or {G} too.
+        stats = one_game(["Plains", "Plains"], draws=[FILLER, "Karplusan Forest"])
+        self.assertEqual({c: turns(stats, f"zero_{c}_by_turn", 2) for c in "wubrg"},
+                         {"w": [0, 0], "u": [1, 1], "b": [1, 1], "r": [1, 0], "g": [1, 0]})
+
+    def test_a_curve_is_a_castable_spell_on_each_of_turns_1_to_4(self):
+        # Two Forests and Craterhoofs; a mana creature costing {G}, the turn's
+        # one castable spell, is drawn and cast on each of the first turns: on
+        # four of them, a curve; on three, none.
+        creatures = ["Elvish Mystic", "Delighted Halfling", "Birds of Paradise", "Fyndhorn Elves"]
+        for drawn, castable, curves in ((creatures, [1, 1, 1, 1, 0], 1), (creatures[:3], [1, 1, 1, 0, 0], 0)):
+            with self.subTest(drawn=len(drawn)):
+                stats = one_game(["Forest", "Forest"], draws=drawn + [HOOF] * (5 - len(drawn)), filler=HOOF)
+                self.assertEqual((turns(stats, "castable_spell_by_turn", 5), stats["curve_out_games"]),
+                                 (castable, curves))
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order on turn 1's empty battlefield, written lowest
+    first: a land that would enter tapped before one that would not, then the
+    fewer colours, then, of the untapped three-colour lands, Prismatic Vista
+    before Command Tower and Exotic Orchard; a tie goes to the later name.
+    Entering tapped here: Castle Ardenvale (no Plains), the check lands (none
+    of their types), Canopy Vista (no basic land), the slow lands (no other
+    land), Turbulent Steppe (before turn 4) and Fabled Passage (its find)."""
+
+    ORDER = [
+        "Castle Ardenvale",
+        "Canopy Vista", "Clifftop Retreat", "Overgrown Farmland", "Rockfall Vale", "Rootbound Crag", "Sunpetal Grove",
+        "Turbulent Steppe",
+        "Fabled Passage",
+        "Eiganjo, Seat of the Empire", "Forest", "Mountain", "Plains",
+        "Battlefield Forge", "Brushland", "Fire-Lit Thicket", "Horizon Canopy", "Inspiring Vantage",
+        "Karplusan Forest", "Razorverge Thicket", "Sacred Foundry", "Spectator Seating", "Spire Garden",
+        "Stomping Ground", "Temple Garden", "Windswept Heath", "Wooded Bastion",
+        "Prismatic Vista", "Command Tower", "Exotic Orchard"]
+
+    def test_the_order_names_every_land_of_the_deck(self):
+        self.assertEqual(sorted(self.ORDER), sorted({entry["name"] for entry in DECK["decklist"]
+                                                     if "Land" in METADATA[entry["name"]]["type_line"]}))
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Two sevens of Craterhoofs (no source) are mulliganed; the third deal,
+        # seven lands, is kept and bottoms the land the land drop ranks
+        # lowest. Each neighbouring pair of ORDER, either of the two held six
+        # times.
+        rest = [HOOF] * 14
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    deals = iter([rest + [HOOF] * 7, rest + [HOOF] * 7, rest + seven])
+                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,9 @@ these):
   tapped while fewer than two other lands are out (the deck has 8 legendary
   creatures beside its commander, 4 of them of mana value 1 or 2).
 - Three Tree City's {2} ability is not read.
+- Archaeomancer's Map and Stoic Farmer find a "basic Plains card", declared as
+  the land type Plains: the same while every Plains of the deck is basic
+  (tests/test_mana_engine_lib.py fails on one that is not).
 - Stoic Farmer's Plains always goes to the hand and waits a turn (it enters
   tapped when an opponent controls more lands). His foretell, the second
   ability of Archaeomancer's Map and Solemn Simulacrum's draw are not read.
@@ -22,33 +25,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
+    Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Rules, Tapped)
 
 DECK = ManaDeck(
     deck_id="anvil-chorus",
-    colour="W",
+    colours="W",
     commander_cost="{3}{W}",
+    rules=Rules(colourless_first=True, most_lands=7, searches_a_turn=3, searches_are_spells=False),
     lands={
-        "Plains": Land("W", 5),
-        "Castle Ardenvale": Land("W", 4, NeedsLand(frozenset({"Plains"}))),
-        "Eiganjo, Seat of the Empire": Land("W", 4),
-        "Minas Tirith": Land("W", 4, NeedsOtherLands(2)),
-        "Emeria, the Sky Ruin": Land("W", 3, Tapped()),
-        "Windbrisk Heights": Land("W", 3, Tapped()),
+        "Plains": Land("W", 3, types="Basic Plains"),
+        "Castle Ardenvale": Land("W", 2, NeedsLand("Plains")),
+        "Eiganjo, Seat of the Empire": Land("W", 2),
+        "Minas Tirith": Land("W", 2, NeedsOtherLands(2)),
+        "Emeria, the Sky Ruin": Land("W", 1, Tapped()),
+        "Windbrisk Heights": Land("W", 1, Tapped()),
         "Three Tree City": Land("C", 2),
         "War Room": Land("C", 2),
         # Real lands first: these are spells too.
-        "Emeria's Call // Emeria, Shattered Skyclave": Land("W", 2),
-        "Witch Enchanter // Witch-Blessed Meadow": Land("W", 2),
-        "Razorgrass Ambush // Razorgrass Field": Land("W", 2),
+        "Emeria's Call // Emeria, Shattered Skyclave": Land("W", 0),
+        "Witch Enchanter // Witch-Blessed Meadow": Land("W", 0),
+        "Razorgrass Ambush // Razorgrass Field": Land("W", 0),
     },
     rocks={
-        "Sol Ring": Rock("{1}", "CC"),
+        "Sol Ring": Rock("{1}", "C C"),
         "Arcane Signet": Rock("{2}", "W"),
     },
     searches={
         "Archaeomancer's Map": LandSearch("Plains", (Goes.HAND, Goes.HAND)),
-        "Solemn Simulacrum": LandSearch("Plains", (Goes.TAPPED,)),
+        "Solemn Simulacrum": LandSearch("Basic", (Goes.TAPPED,)),
         "Stoic Farmer": LandSearch("Plains", (Goes.WAIT,)),
     },
 )
