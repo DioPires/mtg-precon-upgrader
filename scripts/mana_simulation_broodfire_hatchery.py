@@ -24,6 +24,9 @@ these):
 - Ashnod's Altar, Phyrexian Altar, Jeska's Will and The Great Henge are not
   read as mana: what the first three make depends on a board this simulation
   does not play, and the Henge is never cast here (floors).
+- The library is not shuffled after Nature's Lore or Three Visits takes its land
+  (the cards say shuffle): the other cards are drawn in the order they were
+  dealt in.
 """
 
 import sys

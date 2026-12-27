@@ -2,8 +2,8 @@
 
 Each ``scripts/mana_simulation_{deck}.py`` keeps tables keyed by card name
 (rocks, dorks, ramp, land colours, tapped lands, cast-order lists, engine
-payoffs) and code that tests a card name; anvil-chorus's, broodfire-hatchery's
-and stampede-acres's each hold one table, the ``DECK`` declaration, played by
+payoffs) and code that tests a card name; anvil-chorus's, broodfire-hatchery's,
+hidden-legion's and stampede-acres's each hold one, the ``DECK`` declaration, played by
 ``scripts/mana_engine_lib.py``, which names no card
 (tests/test_mana_engine_lib.py). An entry for a card the deck no
 longer runs is dead: nothing reads it, and it reads as if the card were still
@@ -28,6 +28,7 @@ its record with the hand-read mana table; its notes are above it.
 """
 
 import ast
+import dataclasses
 import importlib
 import json
 import re
@@ -1410,6 +1411,10 @@ KEPT_NOT_PROBED = {
     ("verdant-tide", "Delighted Halfling"): (
         "its {G} does not pay the {G} of five nonlegendary cards (the module's NO_HALFLING_GREEN) and is read in "
         "full for every other cast (reads high); its probe casts none of the five"),
+    ("hidden-legion", "Wirewood Channeler"): (
+        "one mana of any colour for each Elf (the card and the table: X mana of any one colour; reads high); its "
+        "cast probe has one Elf out, where the two agree, and a record's colour counts would be the same with more: "
+        "only a payment of two colours tells them apart (the deck's own test plays one)"),
 }
 
 # The table's reading of each EXTRA_BOARDS board, worked from the cards' text
@@ -1492,11 +1497,16 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Ketria Triome: "This land enters tapped." Read as untapped, the
         # guard names it on its own land drops and as Flooded Strand's find.
         guard = self.guard("hidden-legion")
-        with patch.object(guard.sim, "ALWAYS_TAPPED", guard.sim.ALWAYS_TAPPED - {"Ketria Triome"}):
+        engine, deck = guard.sim.mana_engine_lib, guard.sim.DECK
+        misread = dataclasses.replace(deck.lands["Ketria Triome"], entry=engine.Untapped())
+        misread = dataclasses.replace(deck, lands={**deck.lands, "Ketria Triome": misread})
+        with patch.object(guard.sim, "_run_chunk", engine.ManaEngine(misread).run_chunk):
             problems = guard.problems(ACCEPTED_DIFFERENCES)
         self.assertTrue(problems, "the guard saw nothing")
         self.assertEqual([p for p in problems if "Ketria Triome" not in p], [])
-        self.assertIn("hidden-legion: Ketria Triome: drop:", "\n".join(problems))
+        for probe in ("hidden-legion: Ketria Triome: drop:", "hidden-legion: Flooded Strand: fetch:Ketria Triome:"):
+            with self.subTest(probe):
+                self.assertIn(probe, "\n".join(problems))
 
     def test_the_table_reads_the_extra_boards_as_the_cards_say(self):
         got = {}

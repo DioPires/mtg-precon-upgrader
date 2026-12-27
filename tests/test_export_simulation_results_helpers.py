@@ -2596,8 +2596,6 @@ class TurnOneDrawTests(unittest.TestCase):
                     decklist = ([self.FILLER] * 19 + [under, top] + [self.FILLER] * 5
                                 + [rock] * 2)
                     args = (decklist, metadata)
-                    if deck_id == "hidden-legion":
-                        args += (set(), set(), set())  # no changelings, Dragons or Elves
                     if deck_id == "titan-convergence":  # run_simulation rebinds it
                         self.addCleanup(setattr, module, "_land_set", module._land_set)
                     with patch("random.shuffle"):
@@ -2658,8 +2656,6 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
                 metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD,
                             self.NINE: self.NINE_CARD}
                 args = ([land] * 9 + [self.NINE] + [self.BLANK] * 6, metadata)
-                if deck_id == "hidden-legion":
-                    args += (set(), set(), set())  # no changelings, Dragons or Elves
                 if deck_id == "titan-convergence":  # run_simulation rebinds it
                     self.addCleanup(setattr, module, "_land_set", module._land_set)
                 with patch("random.shuffle"):
@@ -2735,8 +2731,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD,
                     rock: {"type_line": "Artifact", "mana_cost": "{%d}" % cost,
                            "cmc": float(cost), "oracle_text": "", "colors": []}}
-        extra = (set(), set(), set()) if deck_id == "hidden-legion" else ()
-        return module, land, rock, metadata, extra
+        return module, land, rock, metadata
 
     def test_every_mana_simulation_bottoms_a_land_from_a_seven_of_lands(self):
         # run_simulation, one game. The kept seven: seven of the deck's
@@ -2749,7 +2744,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         self.assertTrue(exporter.DECKS)
         for deck_id, _name, _export in exporter.DECKS:
             with self.subTest(deck=deck_id):
-                module, land, _rock, metadata, extra = self._setup(deck_id)
+                module, land, _rock, metadata = self._setup(deck_id)
                 blanks = [self.BLANK] * 7
                 deals = self._deals((blanks, [land] * 7 + [self.BLANK] * 2),
                                     (blanks, [land] * 7 + [self.BLANK] * 2),
@@ -2758,7 +2753,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                     self.addCleanup(setattr, module, "_land_set", module._land_set)
                 with patch("random.shuffle", deals):
                     stats = module.run_simulation([land] * 7 + [self.BLANK] * 9, metadata,
-                                                  *extra, num_games=1)
+                                                  num_games=1)
                 self.assertEqual(
                     (dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"]),
                      [stats["mana_by_turn"][turn] for turn in range(1, 11)]),
@@ -2782,13 +2777,13 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                                            ("four lands", (4, 3), "rock"),
                                            ("five lands", (5, 2), "land")):
                 with self.subTest(deck=deck_id, seven=label):
-                    module, land, rock, metadata, extra = self._setup(deck_id)
+                    module, land, rock, metadata = self._setup(deck_id)
                     seven = [land] * shape[0] + [rock] * shape[1]
                     decklist = seven + [self.BLANK] * 9
                     bad = self._bad(decklist, [self.BLANK] * 7)
                     deals = self._deals(bad, bad, (seven, [self.BLANK] * 9))
                     with patch("random.shuffle", deals):
-                        state = module.commander_mulligan(decklist, metadata, {land}, *extra)
+                        state = module.commander_mulligan(decklist, metadata, {land})
                     card = rock if bottomed == "rock" else land
                     kept = list(seven)
                     kept.remove(card)
@@ -2853,10 +2848,10 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
     # 1's empty battlefield goes; each fixture's comment gives that ranking.
     LAND_SEVENS = (
         # hidden-legion scores 10 untapped or 0 tapped, plus 2 a colour the
-        # land adds, 5 for a fetch land, and 3 for each of four named lands
-        # (Command Tower, Reflecting Pool, Mana Confluence, City of Brass). Two
-        # lands enter tapped: Indatha Triome (white, black, green) 0 + 6 = 6
-        # and Path of Ancestry (all five colours, not one of the four) 0 + 10 =
+        # land adds, 5 for a fetch land, and 3 for each of three named lands
+        # (Command Tower, Mana Confluence, City of Brass). Two lands enter
+        # tapped: Indatha Triome (white, black, green) 0 + 6 = 6
+        # and Path of Ancestry (all five colours, not one of the three) 0 + 10 =
         # 10, so the Triome ranks lowest on colours. Forest 12, Overgrown Tomb
         # 14, Flooded Strand 15, Mana Confluence and Command Tower 10 + 10 + 3
         # = 23.
@@ -2874,11 +2869,10 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                 module = importlib.import_module("mana_simulation_" + deck_id.replace("-", "_"))
                 metadata = dict({name: land_card for name in seven},
                                 **{self.BLANK: self.BLANK_CARD})
-                extra = (set(), set(), set()) if deck_id == "hidden-legion" else ()
                 decklist = seven + [self.BLANK] * 9
                 bad = self._bad(decklist, [self.BLANK] * 7)
                 with patch("random.shuffle", self._deals(bad, bad, (seven, [self.BLANK] * 9))):
-                    state = module.commander_mulligan(decklist, metadata, set(seven), *extra)
+                    state = module.commander_mulligan(decklist, metadata, set(seven))
                 kept = list(seven)
                 kept.remove(bottomed)
                 self.assertEqual((sorted(state.hand), state.library[0]),

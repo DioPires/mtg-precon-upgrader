@@ -1,11 +1,12 @@
 """scripts/mana_simulation_hidden_legion.py through its public functions.
 
 Expected values are read off the card texts in data/card-metadata.json
-(2026-12-21) and the module's own choices, which its docstring states: which
-land it plays first (untapped first, then a fetch land, then two points for
-each colour the land would make (Reflecting Pool: what it would copy from the
-lands out) and three for Command Tower, Mana Confluence and City of Brass,
-ties by the later name), which land a fetch
+(2026-12-21) and the module's own choices, which its declaration and the shared
+engine state (scripts/mana_engine_lib.py: Land, Fetch, Game.find): which
+land it plays first (ten points for an untapped land, five for a fetch land,
+two for each colour the land would make (Reflecting Pool: what it would copy
+from the lands out) and three for Command Tower, Mana Confluence and City of
+Brass, ties by the later name), which land a fetch
 finds (the most colours the board lacks first, then untapped, then the most
 colours), and which Forest-typed land Three Visits and Nature's Lore find
 (untapped first, then the most colours the board lacks). Each game runs
@@ -23,6 +24,7 @@ from unittest.mock import patch
 sim = importlib.import_module("scripts.mana_simulation_hidden_legion")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
+DECK = json.loads((ROOT / "data" / "commanders" / "hidden-legion" / "deck.json").read_text())
 # An instant of the deck ({W}), not a changeling: never a land drop, a mana
 # card or a creature here.
 FILLER = "Swords to Plowshares"
@@ -192,14 +194,20 @@ class BloomTenderTests(unittest.TestCase):
         self.assertEqual(got, cases)
 
 
-ATARKA = "Atarka, World Render"   # {5}{R}{G}, a Dragon ({4}{R}{G} after eminence): never castable here
+# {5}{R}{G}, a Dragon: {4}{R}{G} after the eminence, less with a cost reducer
+# out. A filler, neither a mana card nor a changeling: the module never casts it,
+# so it changes no mana and no count of changelings. A game whose mana pays for
+# it (from T4, with the Elf counters) has a castable spell from then on; none
+# here reads that figure on such a turn.
+ATARKA = "Atarka, World Render"
 
 
-def drawn_game(seven, draws=()):
-    """pinned_game with ``seven`` padded with Atarka as the opening hand and
-    ``draws`` drawn on turns 1, 2, ... in that order, Atarka after them."""
+def drawn_game(seven, draws=(), bottom=(), metadata=METADATA):
+    """pinned_game with ``seven`` padded with Atarka as the opening hand,
+    ``draws`` drawn on turns 1, 2, ... in that order, Atarka after them, and
+    ``bottom`` at the library's bottom, never drawn."""
     return pinned_game(list(seven) + [ATARKA] * (7 - len(seven)),
-                       [ATARKA] * (14 - len(draws)) + list(reversed(draws)))
+                       list(bottom) + [ATARKA] * (14 - len(draws)) + list(reversed(draws)), metadata)
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -543,6 +551,480 @@ class OnePoolTests(unittest.TestCase):
         stats = pinned_game(["Forest", "Plains", "Nature's Lore", "Changeling Outcast"] + [FILLER] * 3,
                             ["Overgrown Tomb"] + [FILLER] * 12)
         self.assertEqual([stats["changelings_by_turn"][t][0] for t in (1, 2)], [0, 1])
+
+
+def by_turn(stats, key, last):
+    """A figure of the one game on turns 1 to ``last``."""
+    return [stats[key][t][0] if isinstance(stats[key][t], list) else stats[key][t] for t in range(1, last + 1)]
+
+
+def probe(card, **fields):
+    """The card data with ``fields`` of ``card`` made up."""
+    return {**METADATA, card: {"cmc": 2, "colors": [], "oracle_text": "", **METADATA.get(card, {}), **fields}}
+
+
+CHANGELING = "Changeling (This card is every creature type.)"
+
+
+class FetchTests(unittest.TestCase):
+    """A fetch land is sacrificed as it is played. Flooded Strand: "Search
+    your library for a Plains or Island card, put it onto the battlefield";
+    Fabled Passage: "Search your library for a basic land card, put it onto
+    the battlefield tapped, then shuffle. Then if you control four or more
+    lands, untap that land." Which land it takes is the module's choice: the
+    most colours the board lacks, then one that enters untapped, then the most
+    colours, then the one nearest the library's bottom. Hallowed Fountain
+    (Plains Island), Watery Grave (Island Swamp), Steam Vents (Island
+    Mountain) and Overgrown Tomb (Swamp Forest) enter untapped; Raugrin Triome
+    (Island Mountain Plains) enters tapped."""
+
+    def test_fabled_passages_land_untaps_from_four_lands(self):
+        # The Passage is played on the turn it is drawn, after two or three
+        # Swamps; it finds the Island. Four lands with it: untapped, 4 mana on
+        # T4 (3 if tapped). Three: tapped, 2 on T3 (3 if untapped) and 3 on T4.
+        for swamps, mana in ((3, [1, 2, 3, 4, 4]), (2, [1, 2, 2, 3, 3])):
+            with self.subTest(swamps=swamps):
+                stats = drawn_game(["Swamp"] * swamps, draws=[ATARKA] * swamps + ["Fabled Passage"], bottom=["Island"])
+                self.assertEqual(by_turn(stats, "mana_by_turn", 5), mana)
+
+    def test_a_fetch_land_finds_only_the_lands_its_text_names(self):
+        # T1 the fetch land (it ranks first), T2 the Swamp. The library's one
+        # land is found, untapped by the Strand (1, 2) and tapped by the
+        # Passage (0, 2), or it is not and the fetch land is gone (0, 1).
+        found = {}
+        for fetch in ("Flooded Strand", "Fabled Passage"):
+            for land in ("Plains", "Island", "Swamp", "Mountain", "Forest", "Hallowed Fountain", "Overgrown Tomb"):
+                found.setdefault(fetch, {})[land] = by_turn(
+                    drawn_game([fetch, "Swamp"], bottom=[land]), "mana_by_turn", 2)
+        none = [0, 1]
+        self.assertEqual(found, {
+            "Flooded Strand": {"Plains": [1, 2], "Island": [1, 2], "Swamp": none, "Mountain": none, "Forest": none,
+                               "Hallowed Fountain": [1, 2], "Overgrown Tomb": none},
+            "Fabled Passage": {"Plains": [0, 2], "Island": [0, 2], "Swamp": [0, 2], "Mountain": [0, 2],
+                               "Forest": [0, 2], "Hallowed Fountain": none, "Overgrown Tomb": none}})
+
+    def test_with_as_many_new_colours_it_takes_the_land_that_enters_untapped(self):
+        # T1 a Mountain, T2 the Strand drawn. Of {W}, {U} and {R} the board
+        # lacks {W} and {U}: both lands add two colours. The Fountain, though
+        # it makes fewer in all, enters untapped: 2 mana on T2 (the Triome: 1).
+        for bottom in (["Raugrin Triome", "Hallowed Fountain"], ["Hallowed Fountain", "Raugrin Triome"]):
+            with self.subTest(bottom=bottom):
+                stats = drawn_game(["Mountain", "Mountain"], draws=[ATARKA, "Flooded Strand"], bottom=bottom)
+                self.assertEqual(by_turn(stats, "mana_by_turn", 3), [1, 2, 3])
+
+    def test_with_no_more_to_tell_them_it_takes_the_land_of_the_most_colours(self):
+        # T1 a Mountain, T2 the Strand drawn: the Island and Steam Vents both
+        # add {U} alone and enter untapped; the Vents make {R} too: {R} 2 on
+        # T2 (the Island: 1).
+        for bottom in (["Island", "Steam Vents"], ["Steam Vents", "Island"]):
+            with self.subTest(bottom=bottom):
+                stats = drawn_game(["Mountain", "Mountain"], draws=[ATARKA, "Flooded Strand"], bottom=bottom)
+                self.assertEqual((by_turn(stats, "mana_by_turn", 2), by_turn(stats, "r_by_turn", 2)), ([1, 2], [1, 2]))
+
+    def test_among_equals_it_takes_the_land_nearest_the_bottom(self):
+        # T1 the Strand, on an empty board: the Grave and the Fountain add two
+        # colours each, untapped. T1's (W, U, B, R, G).
+        for bottom, found in ((["Watery Grave", "Hallowed Fountain"], (0, 1, 1, 0, 0)),
+                              (["Hallowed Fountain", "Watery Grave"], (1, 1, 0, 0, 0))):
+            with self.subTest(bottom=bottom):
+                self.assertEqual(colours(drawn_game(["Flooded Strand", "Swamp"], bottom=bottom), 1), found)
+
+    def test_a_fetch_land_with_nothing_to_find_leaves_the_battlefield(self):
+        # T1 the Strand: the library's one land is a Forest. T2, T3 Swamps. T4
+        # the Passage finds the Forest, the third land: tapped, 2 mana (3 if
+        # the Strand had stayed, the first of four). T5: 3.
+        stats = drawn_game(["Flooded Strand", "Swamp", "Swamp"], draws=[ATARKA] * 3 + ["Fabled Passage"],
+                           bottom=["Forest"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 5), stats["tapped_land_turns"]),
+                         ([0, 1, 2, 2, 3], {1: 0, 2: 0}))
+
+    def test_the_land_a_fetch_land_finds_leaves_the_library(self):
+        # One Plains in the library. T1 the Strand takes it (equal ranks: the
+        # last name first); T2 the Passage finds nothing; T3, no land: the one
+        # Plains. (Still in the library: the Passage's tapped find makes 2.)
+        stats = drawn_game(["Flooded Strand", "Fabled Passage"], bottom=["Plains"])
+        self.assertEqual(by_turn(stats, "mana_by_turn", 3), [1, 1, 1])
+
+    def test_the_land_a_fetch_land_finds_is_the_turns_land_drop(self):
+        # T1 the fetch land, its find tapped or not; T2 the Swamp, untapped.
+        for fetch, land, tapped in (("Fabled Passage", "Island", 1), ("Flooded Strand", "Raugrin Triome", 1),
+                                    ("Flooded Strand", "Hallowed Fountain", 0)):
+            with self.subTest(fetch=fetch, land=land):
+                stats = drawn_game([fetch, "Swamp"], bottom=[land])
+                self.assertEqual(stats["tapped_land_turns"], {1: tapped, 2: 0})
+
+
+class ReflectingPoolTests(unittest.TestCase):
+    """"{T}: Add one mana of any type that a land you control could produce."
+    Swamp {B}, Forest {G}, Bonders' Enclave {C}, Watery Grave {U} or {B},
+    Steam Vents {U} or {R}, Stomping Ground {R} or {G}, Plains {W}."""
+
+    def test_its_place_in_the_land_drop_is_that_of_the_colours_it_would_make(self):
+        # T1 Watery Grave. Two colours (14) come after a fetch land (15): T2
+        # the fetch land drawn, which finds the Plains (tapped by the
+        # Passage). Three (16) come before it: T2 Steam Vents drawn (14, as
+        # the Pool, and the later name), T3 the fetch land drawn: the Pool.
+        # Lands out as (W, U, B, R, G) on the last turn.
+        for fetch, second in (("Flooded Strand", (1, 1, 1, 0, 0)), ("Fabled Passage", (0, 1, 1, 0, 0))):
+            with self.subTest(fetch=fetch):
+                two = drawn_game(["Watery Grave", "Reflecting Pool"], draws=[ATARKA, fetch], bottom=["Plains"])
+                three = drawn_game(["Watery Grave", "Reflecting Pool"], draws=[ATARKA, "Steam Vents", fetch],
+                                   bottom=["Plains"])
+                self.assertEqual((colours(two, 2), colours(three, 3)), (second, (0, 3, 2, 2, 0)))
+
+    def test_a_pool_copies_no_other_pool(self):
+        # Beside another Pool alone it makes nothing: no Sol Ring. Beside a
+        # Swamp each of two makes {B}.
+        alone = drawn_game(["Reflecting Pool"] * 2 + ["Sol Ring"])
+        beside = drawn_game(["Reflecting Pool"] * 2 + ["Swamp"])
+        self.assertEqual((by_turn(alone, "mana_by_turn", 3), by_turn(beside, "mana_by_turn", 3), colours(beside, 3)),
+                         ([0, 0, 0], [1, 2, 3], (0, 0, 3, 0, 0)))
+
+    def test_beside_a_coloured_and_a_colourless_land_it_makes_the_colour(self):
+        # T1 Swamp, T2 the Pool, T3 the Enclave; the Signet drawn takes the
+        # first two of three narrow sources, the Swamp and the Pool: {C} and
+        # the Signet's one mana do not pay a made-up {U}{B}. (The Pool read as
+        # {B} or {C}, a wider source: the Enclave is spent and {B} is left.)
+        # T4, no land: they do.
+        stats = drawn_game(["Swamp", "Reflecting Pool", "Bonders' Enclave", "Probe"],
+                           draws=[ATARKA] * 2 + ["Arcane Signet"],
+                           metadata=probe("Probe", type_line="Sorcery", mana_cost="{U}{B}"))
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "castable_spell_by_turn", 4)),
+                         ([1, 2, 3, 4], [0, 0, 0, 1]))
+
+    def test_a_land_found_later_in_the_turn_adds_nothing_to_it_that_turn(self):
+        # A floor. T1 Swamp, T2 the Pool ({B}), T3 the Forest: it pays Three
+        # Visits' {G}, the Swamp its {1}. Stomping Ground is found: its {R} is
+        # the turn's one, though the Pool, unspent, could copy it. T4: two.
+        stats = drawn_game(["Swamp", "Reflecting Pool", "Forest", "Three Visits"], bottom=["Stomping Ground"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "r_by_turn", 4)),
+                         ([1, 2, 3, 4], [0, 0, 1, 2]))
+
+
+class ManaCreatureTests(unittest.TestCase):
+    """Priest of Titania {1}{G}, "Creature — Elf Druid", "{T}: Add {G} for
+    each Elf on the battlefield."; Elvish Archdruid {1}{G}{G}, {G} "for each
+    Elf you control"; Wirewood Channeler {3}{G}, as many of any one colour;
+    Bloom Tender {1}{G}, "For each color among permanents you control, add one
+    mana of that color." (the creature cards' here). Changelings are Elves:
+    Realmwalker {2}{G} and Firdoch Core {3}, an artifact that makes one mana,
+    cost {1} less (The Ur-Dragon's eminence). A mana creature makes mana from
+    the turn after it is cast."""
+
+    def test_an_elf_counter_counts_itself_and_the_changelings(self):
+        # T3 (T4, T5) the creature's one mana joins the lands' and Realmwalker
+        # is out by then; the turn after, it counts two. The Channeler's two
+        # are of any colour: {W} 2.
+        cases = {   # the creature, its Forests: the mana of turns 1-6, {W} on turn 6
+            ("Priest of Titania", 3): ([1, 2, 4, 5, 5, 5], 0),
+            ("Elvish Archdruid", 3): ([1, 2, 3, 5, 5, 5], 0),
+            ("Wirewood Channeler", 4): ([1, 2, 3, 4, 6, 6], 2)}
+        got = {}
+        for creature, forests in cases:
+            stats = drawn_game(["Forest"] * forests + [creature, "Realmwalker"])
+            got[creature, forests] = (by_turn(stats, "mana_by_turn", 6), stats["w_by_turn"][6][0])
+        self.assertEqual(got, cases)
+
+    def test_an_elf_counter_counts_an_artifact_changeling(self):
+        # T2 the Priest, T3 four mana: the Core at {2}. T4, no land: three
+        # Forests, the Core and the Priest's two, 6 (5 if only creatures
+        # counted).
+        stats = drawn_game(["Forest"] * 3 + ["Priest of Titania", "Firdoch Core"])
+        self.assertEqual(by_turn(stats, "mana_by_turn", 4), [1, 2, 4, 6])
+
+    def test_an_elf_counter_counts_elves_only(self):
+        # T2 Manaweft Sliver (the Priest, at {2} too, comes after it by name),
+        # T3, four mana, the counter. T4, no land: three Forests, the Sliver's
+        # one mana and the counter's: one, or two beside a Sliver of a made-up
+        # Elf type.
+        counters = ("Priest of Titania", "Elvish Archdruid", "Wirewood Channeler")
+        cases = {(counter, type_line): mana for counter in counters
+                 for type_line, mana in (("Creature — Sliver", 5), ("Creature — Human Druid", 5),
+                                         ("Creature — Elf Warrior", 6))}
+        got = {(counter, type_line): by_turn(drawn_game(["Forest"] * 3 + [counter, "Manaweft Sliver"],
+                                                        metadata=probe("Manaweft Sliver", type_line=type_line)),
+                                             "mana_by_turn", 4)[3] for counter, type_line in cases}
+        self.assertEqual(got, cases)
+
+    def test_wirewood_channelers_mana_may_be_of_two_colours(self):
+        # A kept stand-in, reading high. The card: "Add X mana of any one
+        # color, where X is the number of Elves on the battlefield." Lands
+        # that make {W}, {U} and {G} only, one a turn: Plains, Island, three
+        # Forests, then an Island and a Plains. T3 the first Forest's {G}
+        # pays Realmwalker at {1}{G}, T4 the four lands pay the Channeler
+        # {3}{G}: two Elves, two mana from T5 (7, 8, 9). T7: the Ur-Dragon's
+        # {4}{W}{U}{B}{R}{G} with {B} and {R} from the Channeler: payable, a
+        # changeling out. By the card her two are {B}{B} or {R}{R}: not payable.
+        stats = drawn_game(["Forest", "Forest", "Island", "Plains", "Forest", "Realmwalker", "Wirewood Channeler"],
+                           draws=[ATARKA] * 5 + ["Island", "Plains"])
+        self.assertEqual([by_turn(stats, key, 7) for key in ("mana_by_turn", "ur_castable_by_turn",
+                                                             "engine_ready_by_turn")],
+                         [[1, 2, 3, 4, 7, 8, 9], [0] * 6 + [1], [0] * 6 + [1]])
+
+    def test_an_elf_cast_later_in_the_turn_adds_nothing_that_turn(self):
+        # A floor. T1 Mountain; T2 Forest: the Priest. T3: {R}, {G} and the
+        # Priest's {G}, 3: Dragonlord's Servant ({1}{R}: Dragon spells cost
+        # {1} less). T4, 3 mana: Three Tree Mascot drawn, a changeling: {2}
+        # less eminence and the Servant, nothing: cast, and T4 stays at 3 (the
+        # Priest does not count it, nor does it tap). T5: {R}, {G}, the
+        # Priest's two and the Mascot's one, 5.
+        stats = drawn_game(["Mountain", "Forest", "Priest of Titania", "Dragonlord's Servant"],
+                           draws=[ATARKA] * 3 + ["Three Tree Mascot"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5)),
+                         ([1, 2, 3, 3, 5], [0, 0, 0, 1, 1]))
+
+    def test_bloom_tender_counts_no_colour_of_a_card_that_is_no_creature(self):
+        # T2 the Tender, T3 Firdoch Core, made blue here: an artifact, not a
+        # creature. T4, no land: two Forests, the Core's one mana of any
+        # colour and the Tender's {G}: 4, {U} once (5 and twice if counted).
+        stats = drawn_game(["Forest", "Forest", "Bloom Tender", "Firdoch Core"],
+                           metadata=probe("Firdoch Core", colors=["U"]))
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "u_by_turn", 4)),
+                         ([1, 2, 3, 4], [0, 0, 1, 1]))
+
+    def test_mana_creatures_are_cast_by_their_printed_cost(self):
+        # T2, two Forests: the Priest and the Mascot drawn cost {2} each as
+        # printed, and the Priest's name comes first; the Mascot, {1} after
+        # eminence, waits for T3.
+        stats = drawn_game(["Forest", "Forest", "Priest of Titania"], draws=[ATARKA, "Three Tree Mascot"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "changelings_by_turn", 4)),
+                         ([1, 2, 3, 5], [0, 0, 1, 1]))
+
+
+class DiscountTests(unittest.TestCase):
+    """What a Dragon spell costs. The Ur-Dragon's eminence: "other Dragon
+    spells you cast cost {1} less"; Dragonlord's Servant {1}{R}: "Dragon
+    spells you cast cost {1} less"; Morophon, the Boundless {7} (its type the
+    module's Dragon): "cost {W}{U}{B}{R}{G} less ... only the amount of
+    colored mana". A changeling is a Dragon: Taurean Mauler {2}{R},
+    Realmwalker {2}{G}, Graveshifter {3}{B}, Changeling Outcast {B}. Equal
+    land-drop ranks go by name, last name first."""
+
+    def changelings(self, *args, **kwargs):
+        return drawn_game(*args, **kwargs)["changelings_by_turn"]
+
+    def test_eminence_discounts_a_dragon_that_is_no_changeling(self):
+        # Lathliss, Dragon Queen {4}{R}{R}, "Legendary Creature — Dragon": five
+        # Mountains pay {3}{R}{R}. She is no changeling, so she stays in the
+        # hand: castable on T6 too.
+        stats = drawn_game(["Mountain"] * 5 + ["Lathliss, Dragon Queen"])
+        self.assertEqual((by_turn(stats, "castable_spell_by_turn", 6), by_turn(stats, "changelings_by_turn", 6)),
+                         ([0, 0, 0, 0, 1, 1], [0] * 6))
+
+    def test_no_reducer_discounts_another_kind(self):
+        # T2 the Servant, the turn's one castable spell. Sylvia Brightspear
+        # {2}{W}, a Human Knight: two lands never pay her.
+        stats = drawn_game(["Mountain", "Plains", "Dragonlord's Servant", "Sylvia Brightspear"])
+        self.assertEqual(by_turn(stats, "castable_spell_by_turn", 4), [0, 1, 0, 0])
+        # T6 six Swamps pay Morophon. The Priest, an Elf, keeps her {G}, which
+        # no Swamp pays (at {1} she would be cast on T7: 8 mana on T8).
+        stats = drawn_game(["Swamp"] * 5 + ["Morophon, the Boundless", "Priest of Titania"], draws=["Swamp"])
+        self.assertEqual((by_turn(stats, "changelings_by_turn", 8), by_turn(stats, "mana_by_turn", 8)),
+                         ([0, 0, 0, 0, 0, 1, 1, 1], [1, 2, 3, 4, 5, 6, 6, 6]))
+
+    def test_the_servant_discounts_a_changeling_from_the_moment_it_is_out(self):
+        # T1 Swamp, T2 Mountain. In the first game they pay the Servant on T2
+        # and, T3, Graveshifter at {1}{B} ({2}{B} without the Servant). In the
+        # second T3 is a Forest and the Servant is drawn: {R} from the
+        # Mountain, {1} from the Swamp; the Forest pays Realmwalker at {G}
+        # ({1}{G} without it).
+        next_turn = drawn_game(["Swamp", "Mountain", "Dragonlord's Servant", "Graveshifter"])
+        at_once = drawn_game(["Swamp", "Mountain", "Forest", "Realmwalker"],
+                             draws=[ATARKA] * 2 + ["Dragonlord's Servant"])
+        self.assertEqual([by_turn(stats, "changelings_by_turn", 3) for stats in (next_turn, at_once)], [[0, 0, 1]] * 2)
+
+    def test_morophon_takes_off_coloured_mana_and_never_more_than_there_is(self):
+        # Six Swamps by T6 pay Morophon at {6}; nothing is left. The Mauler
+        # costs {1} now, its {R} gone and the {W}, {U}, {B} and {G} it does
+        # not have taken off nothing: not cast on T6, cast on T7 off a Swamp.
+        stats = drawn_game(["Swamp"] * 5 + ["Morophon, the Boundless", "Taurean Mauler"], draws=["Swamp"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 7), by_turn(stats, "changelings_by_turn", 7)),
+                         ([1, 2, 3, 4, 5, 6, 6], [0, 0, 0, 0, 0, 1, 2]))
+
+    def test_eminence_takes_nothing_off_a_cost_with_no_generic_mana(self):
+        # T2 two Forests pay the Priest. T3 the Swamp drawn: the Outcast takes
+        # its {B} and nothing else, so two Forests and the Priest's {G} are
+        # left for Realmwalker at {1}{G}.
+        stats = drawn_game(["Forest", "Forest", "Priest of Titania", "Realmwalker", "Changeling Outcast"],
+                           draws=[ATARKA] * 2 + ["Swamp"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 3), by_turn(stats, "changelings_by_turn", 3)),
+                         ([1, 2, 4], [0, 0, 2]))
+
+    def test_the_servant_takes_nothing_off_a_cost_with_no_generic_mana(self):
+        # T2 two Mountains pay the Servant. T3 the Swamp drawn: the Outcast
+        # takes its {B} and nothing else, so each Mountain pays a Mauler at
+        # {R}.
+        stats = drawn_game(["Mountain", "Mountain", "Dragonlord's Servant", "Changeling Outcast"]
+                           + ["Taurean Mauler"] * 2, draws=[ATARKA] * 2 + ["Swamp"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 3), by_turn(stats, "changelings_by_turn", 3)),
+                         ([1, 2, 3], [0, 0, 3]))
+
+    def test_the_servant_is_cast_before_morophon(self):
+        # Five Swamps; T6 the Mountain drawn: {R} and a Swamp pay the Servant,
+        # and four Swamps do not pay Morophon at {5}: he waits for T7. (He
+        # first, at {6}: out on T6.)
+        stats = drawn_game(["Swamp"] * 5 + ["Dragonlord's Servant", "Morophon, the Boundless"],
+                           draws=[ATARKA] * 5 + ["Mountain"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 7), by_turn(stats, "changelings_by_turn", 7)),
+                         ([1, 2, 3, 4, 5, 6, 6], [0, 0, 0, 0, 0, 0, 1]))
+
+    def test_what_both_reducers_take_off_adds_up(self):
+        # T2 two Mountains pay the Servant, T5 five pay Morophon at {5}.
+        # Nothing is left, and the Mauler drawn costs nothing: {1} off for the
+        # eminence, {1} for the Servant, {R} for Morophon.
+        stats = drawn_game(["Mountain"] * 5 + ["Dragonlord's Servant", "Morophon, the Boundless"],
+                           draws=[ATARKA] * 4 + ["Taurean Mauler"])
+        self.assertEqual(by_turn(stats, "changelings_by_turn", 5), [0, 0, 0, 0, 2])
+
+
+class DeployTests(unittest.TestCase):
+    """The module casts each changeling permanent it can pay for, cheapest
+    first. Firdoch Core {3} ({2} after eminence) makes one mana at once;
+    Changeling Outcast {B}; Realmwalker {2}{G}; Taurean Mauler {2}{R}; Three
+    Tree Mascot {2} and Morophon {7}, cast before the others by their own
+    rules, are changelings too, Dragonlord's Servant is not."""
+
+    def test_the_cheapest_is_cast_first(self):
+        # T1 Swamp; T2 Plains, the Outcast drawn: it takes {B}, and {W} does
+        # not pay the Core, which waits for T3. (The Core first: its mana pays
+        # the Outcast, both out on T2.)
+        stats = drawn_game(["Swamp", "Plains", "Firdoch Core"], draws=[ATARKA, "Changeling Outcast"])
+        self.assertEqual(by_turn(stats, "changelings_by_turn", 3), [0, 1, 2])
+
+    def test_equal_costs_go_by_name(self):
+        # T2: two Forests pay the Core or Realmwalker: the Core, so 3 mana on
+        # T3 (2 had Realmwalker been cast), which pay Realmwalker.
+        for hand in (["Firdoch Core", "Realmwalker"], ["Realmwalker", "Firdoch Core"]):
+            with self.subTest(hand=hand):
+                stats = drawn_game(["Forest", "Forest"] + hand)
+                self.assertEqual((by_turn(stats, "mana_by_turn", 3), by_turn(stats, "changelings_by_turn", 3)),
+                                 ([1, 2, 3], [0, 1, 2]))
+
+    def test_the_cheapest_is_read_with_the_reducers_out(self):
+        # Morophon made up at {2}{U}. T1-T3 Swamps; T4 the Island and a Swamp
+        # pay him, the Core drawn: two Swamps are left, the Mauler costs {1}
+        # and the Core {2} ({3} each as printed, the Core the earlier name).
+        # The Mauler is cast and the Core waits for T5. (The Core first: its
+        # mana pays the Mauler: three out on T4.)
+        stats = drawn_game(["Swamp"] * 3 + ["Island", "Morophon, the Boundless", "Taurean Mauler"],
+                           draws=[ATARKA] * 3 + ["Firdoch Core"],
+                           metadata=probe("Morophon, the Boundless", mana_cost="{2}{U}"))
+        self.assertEqual((by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5)),
+                         ([1, 2, 3, 4, 4], [0, 0, 0, 2, 3]))
+
+    def test_a_mana_creature_that_is_a_changeling_counts_as_one(self):
+        # T1: any land pays the Mascot at {1}. The Servant, T2, is none.
+        stats = drawn_game(["Mountain", "Mountain", "Three Tree Mascot", "Dragonlord's Servant"])
+        self.assertEqual(by_turn(stats, "changelings_by_turn", 3), [1, 1, 1])
+
+    def test_only_a_card_with_changeling_is_cast(self):
+        # Made up, {B}, off a Swamp: a Shapeshifter with changeling is cast on
+        # T1, one without it stays in the hand, castable on T2.
+        got = {text: drawn_game(["Swamp", "Swamp", "Probe"], metadata=probe(
+            "Probe", type_line="Creature — Shapeshifter", mana_cost="{B}", oracle_text=text))
+               for text in (CHANGELING, "You may have this creature enter as a copy of a creature.")}
+        self.assertEqual([(by_turn(stats, "changelings_by_turn", 2), by_turn(stats, "castable_spell_by_turn", 2))
+                          for stats in got.values()], [([1, 1], [1, 0]), ([0, 0], [1, 1])])
+
+    def test_a_changeling_whose_cost_takes_no_mana_is_not_cast(self):
+        # Made up: no cost, {0}, a Phyrexian symbol alone (paid with life), and
+        # {X} alone, the one of the four that counts as a castable spell.
+        for cost, castable in ((None, 0), ("", 0), ("{0}", 0), ("{G/P}", 0), ("{X}", 1)):
+            with self.subTest(cost=cost):
+                stats = drawn_game(["Swamp", "Swamp", "Probe"], metadata=probe(
+                    "Probe", type_line="Creature — Shapeshifter", mana_cost=cost, oracle_text=CHANGELING))
+                self.assertEqual((by_turn(stats, "changelings_by_turn", 2),
+                                  by_turn(stats, "castable_spell_by_turn", 2)), ([0, 0], [castable] * 2))
+
+
+class SearchTests(unittest.TestCase):
+    """Nature's Lore, Three Visits ({1}{G}): each puts a Forest card onto the
+    battlefield."""
+
+    def test_one_land_search_is_cast_a_turn(self):
+        # T1: a Forest pays Sol Ring: {C}{C}, 2. T2: two Forests and Sol Ring,
+        # 4; the Forests pay one search; {C}{C} and the Forest found would pay
+        # the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
+        # both been cast on T2); the other search. T4, no land: 7.
+        stats = drawn_game(["Forest"] * 3 + ["Sol Ring", "Nature's Lore", "Three Visits"], bottom=["Forest"] * 3)
+        self.assertEqual(by_turn(stats, "mana_by_turn", 4), [2, 4, 6, 7])
+
+    def test_a_search_finds_no_other_basic(self):
+        # T1 the Mountain, T2 the Forest: {R}{G} would pay the search. The
+        # library's one land is no Forest card, so it stays in the hand, a
+        # castable spell, and {R}{G} pay Priest of Titania: T3, no land, 3.
+        # (The basic found: 3 on T3, 4 on T4. Cast for nothing: no Priest.)
+        for search in ("Nature's Lore", "Three Visits"):
+            for basic in ("Plains", "Island", "Swamp", "Mountain"):
+                with self.subTest(search=search, library=basic):
+                    stats = drawn_game(["Forest", "Mountain", search, "Priest of Titania"], bottom=[basic])
+                    self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "castable_spell_by_turn", 4)),
+                                     ([1, 2, 3, 3], [0, 1, 1, 1]))
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-27: 30 nonbasic lands and nine
+        # basics (Forest 3, Mountain 2, Plains 2, Island 1, Swamp 1), three
+        # rocks, 57 other cards. A swap that moves these counts updates them by
+        # hand. No run shows them all: the console prints the lands, rocks and
+        # spells, not how many of each basic nor which cards are the rocks.
+        cards = sim.build_decklist(DECK)
+        kinds = sim.classify_cards(cards, METADATA)
+        basics = [cards.count(basic) for basic in ("Forest", "Mountain", "Plains", "Island", "Swamp")]
+        self.assertEqual((len(cards), basics,
+                          {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
+                         (99, [3, 2, 2, 1, 1], {"lands": 39, "rocks": 3, "spells": 57},
+                          ["Arcane Signet", "Fellwar Stone", "Sol Ring"]))
+
+
+class MulliganTests(unittest.TestCase):
+    def test_a_seven_with_more_than_five_lands_is_mulliganed(self):
+        # Five lands are kept, six are not (dealt the same again, then kept on
+        # the paid mulligan).
+        found = {lands: dict(drawn_game(["Plains"] * lands)["mulligan_attempts"]) for lands in (5, 6)}
+        self.assertEqual(found, {5: {0: 1}, 6: {2: 1}})
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order on turn 1's empty battlefield, written lowest
+    first: a tapped land, then an untapped one, two points for each colour
+    (so the tapped Path of Ancestry, of five, is level with the untapped lands
+    of none), five for a fetch land and three for Command Tower, Mana
+    Confluence and City of Brass; a tie goes to the later name. Reflecting
+    Pool makes nothing here."""
+
+    ORDER = [
+        "Indatha Triome", "Ketria Triome", "Raugrin Triome", "Savai Triome", "Zagoth Triome",
+        "Bonders' Enclave", "Path of Ancestry", "Reflecting Pool",
+        "Boseiju, Who Endures", "Forest", "Island", "Mountain", "Plains", "Swamp",
+        "Adarkar Wastes", "Battlefield Forge", "Blood Crypt", "Breeding Pool", "Godless Shrine", "Hallowed Fountain",
+        "Karplusan Forest", "Llanowar Wastes", "Overgrown Tomb", "Sacred Foundry", "Steam Vents", "Stomping Ground",
+        "Temple Garden", "Underground River", "Watery Grave",
+        "Fabled Passage", "Flooded Strand",
+        "Cavern of Souls",
+        "City of Brass", "Command Tower", "Mana Confluence"]
+
+    def test_the_order_names_every_land_of_the_deck(self):
+        # No game shows a land left out of ORDER: the test below would compare
+        # it with nothing.
+        self.assertEqual(sorted(self.ORDER), sorted({entry["name"] for entry in DECK["decklist"]
+                                                     if "Land" in METADATA[entry["name"]]["type_line"]}))
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Off the kept game: the record does not say which land was bottomed.
+        # Two sevens of Atarkas (no source) are mulliganed; the third deal,
+        # seven lands, is kept and bottoms the land the land drop ranks
+        # lowest. Each neighbouring pair of ORDER, either of the two held six
+        # times.
+        rest = [ATARKA] * 14
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    deals = iter([rest + [ATARKA] * 7, rest + [ATARKA] * 7, rest + seven])
+                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 
 if __name__ == "__main__":

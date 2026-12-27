@@ -4,10 +4,13 @@ record's shape, the declarations it refuses, the switches each deck sets, the
 declared facts the card data also holds, its independence of cards and of the
 hand-read mana table, and the command line. The games it plays are pinned
 through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
-_broodfire_hatchery.py, _stampede_acres.py, _mana_cards.py and _tables.py);
-three things no deck's cards show whole (how many searches a turn, a new
-colour before more colours, a hybrid cost with one colour of the deck) are
-played here on made-up decks.
+_broodfire_hatchery.py, _hidden_legion.py, _stampede_acres.py, _mana_cards.py
+and _tables.py); eight things no deck's cards show whole (how many searches a
+turn, a new colour before more colours, a search beside a fetch land that found
+nothing, a search that finds a land that copies, a kind of card and what comes
+off its cost, a mana creature of the deployed kind left for a later turn, a
+hybrid cost with one colour of the deck, a commander payable on one turn and not
+on the next) are played here on made-up decks.
 """
 
 import ast
@@ -18,6 +21,7 @@ import json
 import os
 import pickle
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +42,7 @@ METADATA_FILE = ROOT / "data" / "card-metadata.json"
 ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
 # The decks on the engine and the colours their records report.
-DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "stampede-acres": "WUBRG"}
+DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "hidden-legion": "WUBRG", "stampede-acres": "WUBRG"}
 TURNS = list(range(1, 11))
 
 
@@ -68,11 +72,16 @@ class ModuleContractTests(unittest.TestCase):
 
     # By deck: what {X}{3}{W} // {W}{W} reads as, and a deck of twenty Plains
     # after its mulligans: the hand, the library, the mulligans taken (a seven
-    # of lands is kept in anvil-chorus, mulliganed twice in the other two).
+    # of lands is kept in anvil-chorus, mulliganed twice in the other three).
     FIVE_COLOURS = {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 4, "X": True}
     PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
-              "broodfire-hatchery": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS}
-    KEPT = {"anvil-chorus": (7, 13, 0), "broodfire-hatchery": (6, 14, 2), "stampede-acres": (6, 14, 2)}
+              "broodfire-hatchery": FIVE_COLOURS, "hidden-legion": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS}
+    KEPT = {"anvil-chorus": (7, 13, 0), "broodfire-hatchery": (6, 14, 2), "hidden-legion": (6, 14, 2),
+            "stampede-acres": (6, 14, 2)}
+    ROCKS = {"anvil-chorus": {"Sol Ring": 1, "Arcane Signet": 2},
+             "broodfire-hatchery": {"Sol Ring": 1, "Arcane Signet": 2},
+             "hidden-legion": {"Sol Ring": 1, "Arcane Signet": 2, "Fellwar Stone": 2},
+             "stampede-acres": {"Sol Ring": 1, "Arcane Signet": 2}}
 
     def test_a_deck_module_offers_what_the_exporter_and_the_tests_call(self):
         # The tests import a deck module by the first name, the exporter by
@@ -102,17 +111,22 @@ class ModuleContractTests(unittest.TestCase):
         kept.play_turn(1)
         self.assertEqual((len(kept.hand), len(kept.library)), (hand, library - 1))
         self.assertEqual(sim.parse_mana_cost("{X}{3}{W} // {W}{W}"), self.PARSED[deck_id])
-        self.assertEqual({rock: entry["cmc"] for rock, entry in sim.ROCK_DEFS.items()},
-                         {"Sol Ring": 1, "Arcane Signet": 2})
+        self.assertEqual({rock: entry["cmc"] for rock, entry in sim.ROCK_DEFS.items()}, self.ROCKS[deck_id])
         self.assertEqual(sim.NUM_TURNS, 10)
         self.assertIs(sim.random, random)
 
 
-def misfits(record, games, colours):
+# The figures a deck reports beyond every deck's, and whether each holds one
+# number a game or counts games.
+FIGURES = {"hidden-legion": {"changelings_by_turn": "lists", "ur_castable_by_turn": "counts",
+                             "engine_ready_by_turn": "counts"}}
+
+
+def misfits(record, games, colours, figures):
     """The keys of ``record`` whose figures are not what the exporter reads
-    from a run of ``games`` games of a deck reporting ``colours``: whole
-    numbers (no bool, float or text), one a game in a list, a count of games
-    elsewhere, by turn or by number."""
+    from a run of ``games`` games of a deck reporting ``colours`` and
+    ``figures``: whole numbers (no bool, float or text), one a game in a list,
+    a count of games elsewhere, by turn or by number."""
     def figure(value, most):
         return type(value) is int and 0 <= value <= most
 
@@ -138,6 +152,7 @@ def misfits(record, games, colours):
                                                    and all(figure(turn, 10) and turn for turn in values)),
         "curve_out_games": lambda value: figure(value, games),
         "tapped_land_turns": lambda values: counts(values, [1, 2]),
+        **{key: {"lists": lists, "counts": counts}[kind] for key, kind in figures.items()},
     }
     return sorted(set(record) ^ set(shape)) + [key for key in shape if key in record and not shape[key](record[key])]
 
@@ -153,15 +168,19 @@ class RecordTests(unittest.TestCase):
     FIVE_COLOURS = {"w_by_turn", "u_by_turn", "b_by_turn", "r_by_turn", "g_by_turn", "zero_w_by_turn",
                     "zero_u_by_turn", "zero_b_by_turn", "zero_r_by_turn", "zero_g_by_turn"}
     COLOUR_KEYS = {"anvil-chorus": {"w_by_turn", "zero_w_by_turn"}, "broodfire-hatchery": FIVE_COLOURS,
-                   "stampede-acres": FIVE_COLOURS}
+                   "hidden-legion": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS}
 
     def test_the_record_holds_exactly_the_decks_keys(self):
-        # Read off the empty record: a run on one with a key missing stops
-        # before it returns any.
+        # Read off the empty record: a run on one with a key missing, or with
+        # a figure of its own begun as the other kind, stops before it
+        # returns any.
         for deck_id in DECKS:
             with self.subTest(deck=deck_id):
-                self.assertEqual(set(engine.new_record(deck_module(deck_id).DECK)),
-                                 self.SHARED_KEYS | self.COLOUR_KEYS[deck_id])
+                record, own = engine.new_record(deck_module(deck_id).DECK), FIGURES.get(deck_id, {})
+                self.assertEqual(set(record), self.SHARED_KEYS | self.COLOUR_KEYS[deck_id] | set(own))
+                self.assertEqual({key: record[key] for key in own},
+                                 {key: {turn: {"lists": [], "counts": 0}[kind] for turn in TURNS}
+                                  for key, kind in own.items()})
 
     def test_a_run_and_a_merged_run_return_the_decks_keys_and_whole_numbers(self):
         for deck_id, colours in DECKS.items():
@@ -171,9 +190,9 @@ class RecordTests(unittest.TestCase):
             merged = sim.merge_stats([first, second])
             for label, record, games in (("a run", first, 20), ("merged", merged, 50)):
                 with self.subTest(label, deck=deck_id):
-                    self.assertEqual((len(record), misfits(record, games, colours)),
-                                     ({"anvil-chorus": 10, "broodfire-hatchery": 18, "stampede-acres": 18}[deck_id],
-                                      []))
+                    self.assertEqual((len(record), misfits(record, games, colours, FIGURES.get(deck_id, {}))),
+                                     ({"anvil-chorus": 10, "broodfire-hatchery": 18, "hidden-legion": 21,
+                                       "stampede-acres": 18}[deck_id], []))
 
     def test_merging_leaves_its_records_as_they_were(self):
         for deck_id in DECKS:
@@ -204,6 +223,8 @@ class SwitchTests(unittest.TestCase):
                              "searches_are_spells": False},
             "broodfire-hatchery": {"colourless_first": False, "most_lands": 5, "searches_a_turn": 1,
                                    "searches_are_spells": True},
+            "hidden-legion": {"colourless_first": False, "most_lands": 5, "searches_a_turn": 1,
+                              "searches_are_spells": True},
             "stampede-acres": {"colourless_first": False, "most_lands": 5, "searches_a_turn": 1,
                                "searches_are_spells": True}})
 
@@ -215,8 +236,9 @@ class SwitchTests(unittest.TestCase):
 
     def test_as_many_searches_are_cast_a_turn_as_the_limit_says(self):
         # Made up: no deck's searches show each limit in the mana of one turn
-        # (stampede-acres has one search and broodfire-hatchery two, each deck
-        # with a limit of one; anvil-chorus's third is seen in the hand only).
+        # (stampede-acres has one search, broodfire-hatchery and hidden-legion
+        # two, each deck with a limit of one; anvil-chorus's third is seen in
+        # the hand only).
         # Three searches, {1} each, that put a Field onto the
         # battlefield untapped; two Fields in the hand, three in the library.
         # Turn 1: the Field pays the first, whose find pays the second, whose
@@ -261,6 +283,132 @@ class SearchOrderTests(unittest.TestCase):
                 self.assertEqual([[stats[key][turn][0] for turn in (1, 2)] for key in ("mana_by_turn", "r_by_turn")],
                                  [[1, 3], [1, 1]])
 
+    def test_a_fetch_land_that_finds_nothing_was_the_turns_land(self):
+        # Made up: the one deck with a fetch land has no search that finds a
+        # land for the hand. T1 a Field. T2 the Grove, for a type no card of
+        # the library has; the Field pays the Map {1}, drawn, and the Field it
+        # finds stays in the hand. T3 a Field drawn: one of the two is played, 2
+        # mana; T4 the other, 3. (Played on T2: 3 on T3.)
+        deck = engine.ManaDeck(
+            "probe-deck", "W", "{W}", engine.Rules(True, 7, 1, False),
+            lands={"Field": engine.Land("W", 0, types="Meadow"), "Bog": engine.Land("W", 0, types="Marsh"),
+                   "Grove": engine.Fetch("Marsh", 0)}, rocks={},
+            searches={"Map": engine.LandSearch("Meadow", (engine.Goes.HAND,))})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Map": {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1}}
+        order = ["Field"] + ["Blank"] * 10 + ["Field", "Map", "Blank"] + ["Field", "Grove"] + ["Blank"] * 5
+        stats = made_up_game(deck, order, metadata)
+        self.assertEqual([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3, 4)], [1, 1, 2, 3])
+
+    def test_a_search_can_find_a_land_that_copies(self):
+        # Made up: Reflecting Pool has no land type. T1 the Peak ({R}) pays
+        # the Map {1}: the Mirror ({R}, beside the Peak) before the Barrens
+        # ({C}). T2 the Field ({W}): {R}, {W} and the Mirror's either, so the
+        # commander, {W}{W}, is payable from T2: a figure of its own that
+        # needs no kind of card.
+        deck = engine.ManaDeck(
+            "probe-deck", "WR", "{W}{W}", engine.Rules(True, 7, 1, False),
+            lands={"Peak": engine.Land("R", 0), "Field": engine.Land("W", 0),
+                   "Mirror": engine.Land(engine.Copies(), 0, types="Meadow"),
+                   "Barrens": engine.Land("C", 0, types="Meadow")}, rocks={},
+            searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,))},
+            figures={"payable": engine.Figure.COMMANDER_NOW})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Map": {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1}}
+        for bottom in (["Mirror", "Barrens"], ["Barrens", "Mirror"]):
+            with self.subTest(bottom=bottom):
+                stats = made_up_game(deck, bottom + ["Blank"] * 12 + ["Peak", "Field", "Map"] + ["Blank"] * 4, metadata)
+                self.assertEqual(([[stats[key][turn][0] for turn in (1, 2)]
+                                   for key in ("mana_by_turn", "r_by_turn", "w_by_turn")],
+                                  [stats["payable"][turn] for turn in (1, 2)]),
+                                 ([[1, 3], [1, 2], [0, 2]], [0, 1]))
+
+
+class KindTests(unittest.TestCase):
+    """Kinds of card and what comes off their costs, where hidden-legion's
+    cards show less: its mana creatures that count a kind are of it, no rock
+    of its is, its kinds stand on no back face alone, no card of a kind that
+    costs less has a hybrid symbol and no reducer costs less than a mana
+    creature of the kind."""
+
+    def test_a_creature_counts_every_card_out_of_its_kind_and_no_other(self):
+        # T1 a Field pays the Stone {1}, an Elf artifact that makes {C}. T2
+        # two Fields and {C}: the Elder {2}, of a made-up kind whose name
+        # holds the word Elf. T3, no land: three and the Elder's {G} for the
+        # Stone, 4 (3 were rocks not counted, 5 were the Elder counted). The
+        # Stone is the one Elf out each turn.
+        deck = engine.ManaDeck(
+            "probe-deck", "G", "{G}", engine.Rules(True, 7, 1, False), lands={"Field": engine.Land("G", 0)},
+            rocks={"Stone": engine.Rock("{1}", "C")}, searches={}, creatures={"Elder": engine.Creature("G", per="Elf")},
+            deploys="Elf", figures={"elves": engine.Figure.KIND_OUT})
+        metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                    "Stone": {"type_line": "Kindred Artifact — Elf", "mana_cost": "{1}", "cmc": 1},
+                    "Elder": {"type_line": "Creature — Elfling", "mana_cost": "{2}", "cmc": 2}}
+        stats = made_up_game(deck, ["Blank"] * 14 + ["Field", "Field", "Stone", "Elder"] + ["Blank"] * 3, metadata)
+        self.assertEqual([[stats[key][turn][0] for turn in (1, 2, 3)] for key in ("mana_by_turn", "elves")],
+                         [[1, 3, 4], [1, 1, 1]])
+
+    def test_a_reducer_is_cast_once_and_takes_no_hybrid_symbol_off(self):
+        # The Banner {1}: Dragon spells cost {1}{W} less; no eminence. A Whelp
+        # {1}{G/W} then costs {G/W}. T1 a Field pays the Banner; nothing is
+        # left for a Whelp (were the hybrid symbol off too, both would be
+        # out). T2 two Fields pay both Whelps, the second Banner staying in
+        # the hand (cast, it would leave one). T3, two mana: the Sleeper, a
+        # Dragon on its back half only, stays in the hand.
+        deck = engine.ManaDeck(
+            "probe-deck", "WG", "{G}", engine.Rules(True, 7, 1, False), lands={"Field": engine.Land("WG", 0)},
+            rocks={}, searches={}, discounted="Dragon", reducers={"Banner": "{1}{W}"}, deploys="Dragon",
+            figures={"dragons": engine.Figure.KIND_OUT})
+        metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                    "Banner": {"type_line": "Artifact", "mana_cost": "{1}", "cmc": 1},
+                    "Whelp": {"type_line": "Creature — Dragon", "mana_cost": "{1}{G/W}", "cmc": 2},
+                    "Sleeper": {"type_line": "Creature — Human // Creature — Dragon", "mana_cost": "{W}", "cmc": 1}}
+        order = ["Blank"] * 14 + ["Field", "Field", "Banner", "Banner", "Whelp", "Whelp", "Sleeper"]
+        stats = made_up_game(deck, order, metadata)
+        self.assertEqual([stats["dragons"][turn][0] for turn in (1, 2, 3)], [0, 2, 2])
+
+    def test_a_mana_creature_of_the_deployed_kind_is_cast_in_its_own_place_only(self):
+        # The Drake {3}, a Dragon that makes {G}. T2, two Fields: it is not
+        # paid for; then the Banner {1}, drawn, takes {2} off it, and the one
+        # mana left would pay for it now, after its place in the turn. T3, no
+        # land: the Drake at {1}. T4: two Fields and its {G}.
+        deck = engine.ManaDeck(
+            "probe-deck", "G", "{G}", engine.Rules(True, 7, 1, False), lands={"Field": engine.Land("G", 0)},
+            rocks={}, searches={}, creatures={"Drake": engine.Creature("G")}, discounted="Dragon",
+            reducers={"Banner": "{2}"}, deploys="Dragon", figures={"dragons": engine.Figure.KIND_OUT})
+        metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
+                    "Banner": {"type_line": "Artifact", "mana_cost": "{1}", "cmc": 1},
+                    "Drake": {"type_line": "Creature — Dragon", "mana_cost": "{3}", "cmc": 3}}
+        order = ["Blank"] * 12 + ["Banner", "Blank"] + ["Field", "Field", "Drake"] + ["Blank"] * 4
+        stats = made_up_game(deck, order, metadata)
+        self.assertEqual([[stats[key][turn][0] for turn in (1, 2, 3, 4)] for key in ("mana_by_turn", "dragons")],
+                         [[1, 2, 2, 3], [0, 0, 1, 1]])
+
+
+class FigureTests(unittest.TestCase):
+    def test_a_commander_payable_on_one_turn_may_not_be_on_the_next(self):
+        # Made up: no game of hidden-legion was found that shows it. The
+        # commander {R/G}{R/G}{W/B}. T1 the Field ({G}) pays the Stone {1},
+        # which makes {W} or {G}. T2 the Mirror copies {G}: {G}, {G} and the
+        # Stone's {W} pay. T3 the Pass ({U} or {R}) enters tapped and the
+        # Mirror may be {G}, {U} or {R}: by the engine's rule (the source of
+        # the fewest colours first, nothing taken back) the Field and then the
+        # Stone pay the two {R/G}, and the Mirror cannot pay {W/B}. (The cards
+        # allow it: a known limit of engine.pay.) T4 the Pass, untapped,
+        # stands before the Stone, which is left for {W/B}. The figure of its
+        # own counts the turn; "payable by that turn" stays.
+        deck = engine.ManaDeck(
+            "probe-deck", "WURG", "{R/G}{R/G}{W/B}", engine.Rules(False, 7, 1, False),
+            lands={"Field": engine.Land("G", 0), "Mirror": engine.Land(engine.Copies(), 0),
+                   "Pass": engine.Land("UR", 0, engine.Tapped())},
+            rocks={"Stone": engine.Rock("{1}", "WG")}, searches={}, figures={"payable": engine.Figure.COMMANDER_NOW})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Stone": {"type_line": "Artifact", "mana_cost": "{1}", "cmc": 1}}
+        stats = made_up_game(deck, ["Blank"] * 14 + ["Field", "Mirror", "Pass", "Stone"] + ["Blank"] * 3, metadata)
+        self.assertEqual(([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3, 4)],
+                          [[stats[key][turn] for turn in (1, 2, 3, 4)] for key in ("payable", "commander_by_turn")]),
+                         ([1, 3, 3, 4], [[0, 1, 0, 1], [0, 1, 1, 1]]))
+
 
 class CardDataTests(unittest.TestCase):
     """The declared facts data/card-metadata.json also holds. A game shows a
@@ -297,6 +445,48 @@ class CardDataTests(unittest.TestCase):
             self.assertEqual({commander: deck.commander_cost, **{name: rock.cost for name, rock in deck.rocks.items()}},
                              {name: METADATA[name]["mana_cost"] for name in [commander, *deck.rocks]}, deck_id)
 
+    def test_each_declared_kind_is_on_a_card_of_the_deck(self):
+        # A kind no card has reads as nothing out, or nothing cheaper: no
+        # stop. A kind is a word after the dash of a front half that is a
+        # creature and of no other card type (Legendary is a supertype), or
+        # Changeling, the ability's name. A front of two card types is not
+        # read, since its words can be another type's (Equipment, Saga): a
+        # kind found only on such a front needs this guard extended. Read
+        # without the changeling rule, which gives a card any kind.
+        for deck_id in DECKS:
+            deck, data = deck_module(deck_id).DECK, deck_data(deck_id)
+            names = [data["commander"], *(entry["name"] for entry in data["decklist"])]
+            fronts = [METADATA[name]["type_line"].split("//")[0].partition("—") for name in names]
+            types = {word for before, _, after in fronts if set(before.split()) - {"Legendary"} == {"Creature"}
+                     for word in after.split()}
+            types |= {"Changeling" for name in names if "Changeling (" in METADATA[name]["oracle_text"]}
+            kinds = {deck.discounted, deck.deploys, *(getattr(card, "per", "") for card in deck.creatures.values())}
+            self.assertEqual(kinds - {""} - types, set(), deck_id)
+
+    def test_what_comes_off_a_cost_is_what_the_card_says(self):
+        # "cost {1} less": the commander's eminence and each reducer. The
+        # engine takes the commander to be of the kind they discount.
+        for deck_id in DECKS:
+            deck, commander = deck_module(deck_id).DECK, deck_data(deck_id)["commander"]
+            offs = {**({commander: deck.eminence} if deck.eminence else {}), **deck.reducers}
+            self.assertEqual([name for name, off in offs.items()
+                              if f" cost {off} less " not in METADATA[name]["oracle_text"]], [], deck_id)
+            if offs:
+                self.assertIn(deck.discounted, METADATA[commander]["type_line"].split(), deck_id)
+
+    def test_a_deployed_mana_card_is_a_permanent_of_the_kind_and_no_creature(self):
+        # A creature's mana would wait a turn; an entry for a card that is not
+        # deployed would never be read.
+        for deck_id in DECKS:
+            deck, names = deck_module(deck_id).DECK, {entry["name"] for entry in deck_data(deck_id)["decklist"]}
+            for name in deck.deployed_mana:
+                with self.subTest(deck=deck_id, card=name):
+                    words = METADATA[name]["type_line"].split()
+                    self.assertIn(name, names)
+                    self.assertTrue({"Artifact", "Enchantment"} & set(words))
+                    self.assertFalse({"Creature", "Instant", "Sorcery"} & set(words))
+                    self.assertTrue(deck.deploys in words or "Changeling (" in METADATA[name]["oracle_text"])
+
 
 class DeclarationTests(unittest.TestCase):
     """A made-up deck the engine plays, then one fault at a time: refused as
@@ -306,10 +496,16 @@ class DeclarationTests(unittest.TestCase):
         "deck_id": "probe-deck", "colours": "WG", "commander_cost": "{W}{G/W}",
         "rules": engine.Rules(colourless_first=True, most_lands=7, searches_a_turn=3, searches_are_spells=False),
         "lands": {"Field": engine.Land("W", 1, types="Basic Meadow"),
-                  "Slow Field": engine.Land("C", 0, engine.Tapped())},
+                  "Slow Field": engine.Land("C", 0, engine.Tapped()), "Mirror": engine.Land(engine.Copies(), 0),
+                  "Grove": engine.Fetch("Meadow", 5, untapped_from=3)},
         "rocks": {"Stone": engine.Rock("{1}", "C C")},
         "searches": {"Map": engine.LandSearch("Meadow", (engine.Goes.HAND,))},
-        "creatures": {"Druid": engine.Creature("WG")},
+        "creatures": {"Druid": engine.Creature("WG"), "Elder": engine.Creature("G", per="Elf"),
+                      "Tender": engine.CreatureColours()},
+        "discounted": "Dragon", "eminence": "{1}", "reducers": {"Banner": "{2}{W}{G}"},
+        "deploys": "Elf", "deployed_mana": {"Relic": "C WG"},
+        "figures": {"elves": engine.Figure.KIND_OUT, "payable": engine.Figure.COMMANDER_NOW,
+                    "ready": engine.Figure.COMMANDER_AND_KIND},
     }
 
     def faults(self):
@@ -322,6 +518,15 @@ class DeclarationTests(unittest.TestCase):
 
         def search(*facts):
             return {"searches": {"Odd Map": engine.LandSearch(*facts)}}
+
+        def fetch(*facts):
+            return {"lands": {**self.GOOD["lands"], "Odd Land": engine.Fetch(*facts)}}
+
+        def creature(*facts):
+            return {"creatures": {"Odd Druid": engine.Creature(*facts)}}
+        # With no kind of card named, a deck that leaves out what turns on it.
+        no_discount = {"discounted": "", "eminence": "", "reducers": {}}
+        no_deploys = {"deploys": "", "deployed_mana": {}, "figures": {}}
 
         def switch(**fields):
             return {"rules": dataclasses.replace(self.GOOD["rules"], **fields)}
@@ -394,13 +599,48 @@ class DeclarationTests(unittest.TestCase):
             ("a card that is a rock and a search", {"searches": {"Stone": engine.LandSearch("Meadow", to_hand)}},
              "Stone"),
             ("a card that is a rock and a creature", {"creatures": {"Stone": engine.Creature("W")}}, "Stone"),
+            ("a card that is a creature and a reducer", {"reducers": {"Druid": "{1}"}}, "Druid"),
+            ("a card that is a reducer and deployed for mana", {"deployed_mana": {"Banner": "C"}}, "Banner"),
+            ("a land that copies not filled in", land(engine.Copies, 1), "Odd Land"),
+            ("a fetch land that finds a type no land has", fetch("Isle", 5), "Odd Land"),
+            ("a fetch land whose second type no land has", fetch("Meadow Isle", 5), "Odd Land"),
+            ("a fetch land that finds no type", fetch("", 5), "Odd Land"),
+            ("a fetch land that finds a land by its name", fetch("Field", 5), "Odd Land"),
+            ("a fetch land whose types are no text", fetch(("Meadow",), 5), "Odd Land"),
+            ("a fetch land's rank that is a text", fetch("Meadow", "5"), "Odd Land"),
+            *((f"a find untapped from {number!r} lands", fetch("Meadow", 5, number), "Odd Land")
+              for number in ("4", 0, True, None)),
+            *((f"a creature that counts {kind!r}", creature("G", kind), "Odd Druid")
+              for kind in ("Elf Druid", " Elf", " ", None, ("Elf",))),
+            ("a creature of colours not filled in", {"creatures": {"Odd Druid": engine.CreatureColours}}, "Odd Druid"),
+            *((f"{name} that is {kind!r}", {name: kind}, repr(kind)) for name in ("discounted", "deploys")
+              for kind in ("Elf Dragon", " Elf", " ", None, ("Elf",))),
+            ("an eminence on no kind", {**no_discount, "eminence": "{1}"}, "the eminence"),
+            ("a reducer of no kind", {**no_discount, "reducers": {"Banner": "{1}"}}, "Banner"),
+            *((f"an eminence of {off!r}", {"eminence": off}, "the eminence")
+              for off in (" ", "1", "{X}", "{G/W}", "{W/P}", "{C}", "{U}", "{1} ", None, 1)),
+            *((f"a reducer of {off!r}", {"reducers": {"Banner": off}}, "Banner")
+              for off in ("", " ", "1", "{X}", "{G/W}", "{W/P}", "{C}", "{U}", None, 1)),
+            ("mana of a card deployed for no kind", {**no_deploys, "deployed_mana": {"Relic": "C"}}, "Relic"),
+            ("a deployed card of another colour", {"deployed_mana": {"Relic": "U"}}, "Relic"),
+            ("a deployed card with no mana", {"deployed_mana": {"Relic": ""}}, "Relic"),
+            ("a deployed card whose mana is no text", {"deployed_mana": {"Relic": ["C"]}}, "Relic"),
+            *((f"a figure called {key!r}", {"figures": {key: engine.Figure.COMMANDER_NOW}}, str(key))
+              for key in ("mana_by_turn", "g_by_turn", "zero_w_by_turn", "curve_out_games", 3)),
+            ("a figure it does not know", {"figures": {"payable": "COMMANDER_NOW"}}, "payable"),
+            *((f"{figure} with no kind deployed", {**no_deploys, "figures": {"odd": figure}}, "odd")
+              for figure in (engine.Figure.KIND_OUT, engine.Figure.COMMANDER_AND_KIND)),
         )
 
     def test_a_deck_the_engine_cannot_play_is_refused(self):
-        try:
-            engine.ManaDeck(**self.GOOD)
-        except ValueError as refused:
-            self.fail(f"the made-up deck is refused: {refused}")
+        no_discount = {"discounted": "", "eminence": "", "reducers": {}}
+        no_deploys = {"deploys": "", "deployed_mana": {}, "figures": {"payable": engine.Figure.COMMANDER_NOW}}
+        for label, change in (("as it is", {}), ("no kind discounted", no_discount), ("no kind deployed", no_deploys)):
+            with self.subTest("a deck the engine plays", deck=label):
+                try:
+                    engine.ManaDeck(**{**self.GOOD, **change})
+                except ValueError as refused:
+                    self.fail(f"refused: {refused}")
         for label, fault, said in self.faults():
             with self.subTest(label):
                 with self.assertRaises(Exception) as refused:
@@ -440,7 +680,8 @@ class DeclarationTests(unittest.TestCase):
         self.assertEqual(sent, deck)
         for label, copy in (("declared", deck), ("sent", sent)):
             for table, card in (("lands", "Field"), ("rocks", "Stone"), ("searches", "Map"),
-                                ("creatures", "Druid")):
+                                ("creatures", "Druid"), ("reducers", "Banner"), ("deployed_mana", "Relic"),
+                                ("figures", "elves")):
                 with self.subTest(label, table=table), self.assertRaises(TypeError):
                     getattr(copy, table)[card] = None
 
@@ -544,14 +785,22 @@ class CommandLineTests(unittest.TestCase):
                                 r"Lands: 39 \(incl\. 3 MDFCs\), rocks: 2, spells: 58"),
                "broodfire-hatchery": ("Broodfire Hatchery", "Atla Palani, Nest Tender",
                                       r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60"),
+               "hidden-legion": ("Hidden Legion", "The Ur-Dragon",
+                                 r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 3, spells: 57"),
                "stampede-acres": ("Field of Blades", "Baylen, the Haymaker",
                                   r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60")}
+    MEDIANS = ", ".join(rf"T{turn} \d+(\.5)?" for turn in TURNS)
+    SHARES = ", ".join(rf"T{turn} \d+\.\d%" for turn in TURNS)
+    # The lines of the figures a deck reports beyond every deck's.
+    FIGURE_LINES = {"hidden-legion": (rf"  changelings_by_turn: {MEDIANS}\n  ur_castable_by_turn: {SHARES}\n"
+                                      rf"  engine_ready_by_turn: {SHARES}\n")}
 
     def test_the_json_mode_writes_the_decks_simulation(self):
         # The real run, exporter included, over a marker. The literals: the
         # commander, 100,000 games, a deck of 99.
         for deck_id, commander in (("anvil-chorus", "Fíli the Pathfinder"),
-                                   ("broodfire-hatchery", "Atla Palani, Nest Tender")):
+                                   ("broodfire-hatchery", "Atla Palani, Nest Tender"),
+                                   ("hidden-legion", "The Ur-Dragon")):
             with self.subTest(deck=deck_id):
                 repo = copied_repo(self, deck_id)
                 written = repo / deck_file(deck_id).parent.relative_to(ROOT) / "simulation.json"
@@ -586,8 +835,8 @@ class CommandLineTests(unittest.TestCase):
                     self.assertIn("unrecognized arguments: --nope", done.stderr)
 
     def test_the_console_mode_prints_the_deck_and_its_figures(self):
-        # Turn 1 pays for no deck's commander: one land and the two rocks make
-        # at most {C}{C}, or one coloured mana.
+        # Turn 1 pays for no deck's commander: one land and the rocks make at
+        # most {C}{C}, or one coloured mana.
         for deck_id, (_, commander, counts) in self.CONSOLE.items():
             with self.subTest(deck=deck_id):
                 done = run_copy(copied_repo(self, deck_id), deck_id)
@@ -598,11 +847,19 @@ class CommandLineTests(unittest.TestCase):
                     rf"{counts}\n",
                     r"Running 100,000 game simulations \(\d+ workers\)\.\.\.\n",
                     r"\n--- Results \(100,000 games\) ---\n",
-                    r"  Median mana: ", ", ".join(rf"T{turn} \d+(\.5)?" for turn in TURNS), r"\n",
+                    r"  Median mana: ", self.MEDIANS, r"\n",
                     r"  Kept first hand: \d+\.\d%\n",
                     r"  Commander payable by turn: T1 0\.0%, ",
                     ", ".join(rf"T{turn} \d+\.\d%" for turn in TURNS[1:]), r"\n",
-                    r"  Commander median turn: \d+(\.5)?\n\Z")))
+                    r"  Commander median turn: \d+(\.5)?\n", self.FIGURE_LINES.get(deck_id, ""), r"\Z")))
+                if deck_id == "hidden-legion":
+                    # Its last two lines. Ready is payable with a changeling
+                    # out: on no turn the likelier of the two, and on T8 some
+                    # games that pay have none (about 52% and 43%).
+                    payable, ready = ([float(share) for share in re.findall(r"T\d+ (\d+\.\d)%", line)]
+                                      for line in done.stdout.splitlines()[-2:])
+                    self.assertEqual([turn for turn in TURNS if ready[turn - 1] > payable[turn - 1]], [])
+                    self.assertLess(ready[7], payable[7])
 
 
 if __name__ == "__main__":

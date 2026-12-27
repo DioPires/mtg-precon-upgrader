@@ -21,6 +21,8 @@ these):
 - Exotic Orchard makes the deck's three colours, whatever the opponents' lands.
 - Delighted Halfling makes one mana of the deck's three colours for any spell
   (the card: {C}, or any colour for a legendary spell; reads high).
+- The library is not shuffled after Nature's Lore takes its land (the card says
+  shuffle): the other cards are drawn in the order they were dealt in.
 """
 
 import sys

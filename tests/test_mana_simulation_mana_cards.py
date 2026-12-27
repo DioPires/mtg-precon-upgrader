@@ -1,10 +1,10 @@
 """The mana cards the per-deck mana simulations play (owner-approved
 2026-12-22), one fixed game a case.
 
-Each game runs through the deck module's public entry (``run_simulation``;
-hidden-legion's ``_run_chunk``, which the exporter calls) with the shuffle
-pinned, and reads published figures only. Every expected figure is worked by
-hand from the card texts of data/card-metadata.json, quoted in each class.
+Each game runs through the deck module's public entry (``run_simulation``)
+with the shuffle pinned, and reads published figures only. Every expected
+figure is worked by hand from the card texts of data/card-metadata.json,
+quoted in each class.
 
 A turn's mana is its highest point: the mana after the land drop, or what is
 left after a card is paid for plus what that card makes at once.
@@ -28,8 +28,6 @@ def module(deck_id):
 def run(deck_id, decklist, shuffle):
     sim = module(deck_id)
     with patch.object(sim.random, "shuffle", shuffle):
-        if deck_id == "hidden-legion":
-            return sim._run_chunk((decklist, METADATA, 1))
         return sim.run_simulation(decklist, METADATA, 1)
 
 
@@ -877,7 +875,7 @@ class BlankManaCostTests(unittest.TestCase):
         cases = (("anvil-chorus", "Plains", (MAP, "Solemn Simulacrum", "Stoic Farmer")),
                  ("the-white-forge", "Plains", (MAP, "Solemn Simulacrum", MONUMENT)),
                  ("witherbloom-the-balancer", "Forest", ("Three Visits", "Bloom Tender", "Llanowar Elves")),
-                 ("hidden-legion", "Forest", ("Manaweft Sliver",)))
+                 ("hidden-legion", "Forest", ("Manaweft Sliver", "Dragonlord's Servant", "Three Visits")))
         for deck_id, basic, cards in cases:
             for card in cards:
                 with self.subTest(deck=deck_id, card=card), \

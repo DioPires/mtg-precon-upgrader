@@ -16,6 +16,9 @@ these):
 - Stoic Farmer's Plains always goes to the hand and waits a turn (it enters
   tapped when an opponent controls more lands). His foretell, the second
   ability of Archaeomancer's Map and Solemn Simulacrum's draw are not read.
+- The library is not shuffled after one of the three searches takes its land
+  (the cards say shuffle): the other cards are drawn in the order they were
+  dealt in.
 """
 
 import sys

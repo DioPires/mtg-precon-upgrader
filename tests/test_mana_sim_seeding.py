@@ -9,7 +9,7 @@ takes two chunks in a row is part of the test.
 
 Hidden Legion's Bloom Tender built its mana sources in set order, which follows
 the string hash seed of each worker process; BloomTenderOrderTests guards the
-fixed WUBRG order.
+fixed WUBRG order, by what a game pays with it.
 """
 import copy
 import importlib
@@ -60,16 +60,39 @@ class ManaSimSeedingTests(unittest.TestCase):
 
 
 class BloomTenderOrderTests(unittest.TestCase):
-    def test_bloom_tender_sources_follow_wubrg_order(self):
-        # Set order follows the string hash seed, which differs per process.
-        # With all five colors, set order matched WUBRG for 1 of 200 hash
-        # seeds (0 to 199), so the old code fails this test 199 times in 200.
-        sources = exporter.sim_hidden_legion.dork_sources(
-            "Bloom Tender", {"colors_present": {"G", "R", "B", "U", "W"}})
-        self.assertEqual(sources, [frozenset({c}) for c in "WUBRG"])
-        sources = exporter.sim_hidden_legion.dork_sources(
-            "Bloom Tender", {"colors_present": set()})
-        self.assertEqual(sources, [frozenset({"G"})])
+    def test_bloom_tenders_mana_stands_in_wubrg_order(self):
+        # Generic mana is paid from the narrowest sources, the first of equals
+        # first, so what a payment leaves shows their order. Set order follows
+        # the string hash seed, which differs per process: with five colours it
+        # matched WUBRG for 1 of 200 hash seeds (0 to 199).
+        # Three Mana Confluences, T1 to T3. T2 Bloom Tender; T3 the made-up
+        # Bringer ({3}, {1} less: the eminence), a changeling of all five
+        # colours. T4, eight mana: any colour three times, then the Tender's
+        # five. Payer, drawn, is cast for ``generic`` of those five; Reader,
+        # {c}{c}{c}{c}, takes the three Confluences and the Tender's {c}: the
+        # third changeling out if that one is left.
+        # With no colour out the old module read {G}: no game gets there, as
+        # the Tender is a green creature card herself.
+        sim = exporter.sim_hidden_legion
+        with open(exporter.METADATA_FILE) as f:
+            metadata = json.load(f)
+        changeling = {"type_line": "Creature — Shapeshifter", "oracle_text": "Changeling", "cmc": 4, "colors": []}
+        metadata["Bringer"] = {**changeling, "mana_cost": "{3}", "colors": ["B", "G", "R", "U", "W"]}
+        atarka = "Atarka, World Render"
+        seven = ["Mana Confluence"] * 3 + ["Bloom Tender", "Bringer", "Reader", atarka]
+        # 14 cards to draw, the last first.
+        order = [atarka] * 10 + ["Payer"] + [atarka] * 3 + seven
+        left = {}
+        for generic in (1, 2, 3, 4):
+            metadata["Payer"] = {**changeling, "mana_cost": f"{{{generic + 1}}}"}
+            for colour in "WUBRG":
+                metadata["Reader"] = {**changeling, "mana_cost": f"{{{colour}}}" * 4}
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    out = sim._run_chunk((order, metadata, 1))["changelings_by_turn"]
+                self.assertEqual((out[2], out[3]), ([0], [1]))
+                self.assertIn(out[4], ([2], [3]))
+                left[generic] = left.get(generic, "") + colour * (out[4] == [3])
+        self.assertEqual(left, {1: "UBRG", 2: "BRG", 3: "RG", 4: "G"})
 
 
 def draw_chunk(args):
