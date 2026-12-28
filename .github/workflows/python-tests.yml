@@ -51,7 +51,10 @@ permissions:
 jobs:
   pytest:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The suite took 6.5 minutes here on 2026-12-27 and passed 15 on 2026-12-28:
+    # each deck on the shared mana engine adds full exports to the engine's
+    # command-line tests, which a runner with few cores plays slowly.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       # setup-uv stopped publishing floating major tags at v8; v10.3.0 is an
