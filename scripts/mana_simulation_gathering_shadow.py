@@ -17,6 +17,16 @@ How the lands are read (mana-table fix, owner-approved 2026-11-30):
   lands out before it): Smoldering Marsh tapped unless two or more basic
   lands are out; Turbulent Springs and Turbulent Wetlands tapped before the
   fourth land drop (DEC-688 / DEC-946); shock lands untapped (2 life paid).
+- Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
+  land types.", 2026-12-27): while it is out, each land on the battlefield
+  makes {B} beside its other colours, from the turn Urborg enters, and Drowned
+  Catacomb, Dragonskull Summit and Gloomlake Verge see a Swamp. A land that
+  makes only {C} makes {B} alone, one colour: no cost of the deck asks for
+  {C}, so its {C} is dropped, as a pain land's is. A search reads printed
+  types, and no land becomes basic. The rank of a land played after Urborg and
+  a fetch land's choice count that {B}. Floors: Urborg's own land drop is
+  ranked as a land that makes {B}, not by the {B} it would give the lands
+  already out; a fetch land is cracked as it is played, never kept as a Swamp.
 - Kept (plan decision 3): Barad-dûr always tapped (legendary creatures are
   not tracked); Cascade Bluffs as one free mana of U or R; Chrome Mox
   credited with no card exiled; The Black Gate's 3 life always paid.
@@ -116,6 +126,10 @@ ISLAND_TYPED_LANDS = {"Island", "Watery Grave", "Steam Vents", "Turbulent Wetlan
 SWAMP_TYPED_LANDS = {"Swamp", "Watery Grave", "Blood Crypt", "Turbulent Wetlands", "Smoldering Marsh"}
 MOUNTAIN_TYPED_LANDS = {"Mountain", "Blood Crypt", "Steam Vents", "Smoldering Marsh", "Turbulent Springs"}
 
+# "Each land is a Swamp in addition to its other land types.", on the
+# battlefield only: not in SWAMP_TYPED_LANDS, which a fetch land searches.
+URBORG = "Urborg, Tomb of Yawgmoth"
+
 BASIC_LANDS = {"Island", "Swamp", "Mountain"}
 
 FETCH_LANDS = {"Bloodstained Mire", "Polluted Delta"}
@@ -136,10 +150,10 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
 
     # Check lands (need matching basic land type on board)
     if name == "Drowned Catacomb":
-        return not any(l in ISLAND_TYPED_LANDS or l in SWAMP_TYPED_LANDS
+        return not any(l in ISLAND_TYPED_LANDS or l in SWAMP_TYPED_LANDS or l == URBORG
                        for l in battlefield_lands)
     if name == "Dragonskull Summit":
-        return not any(l in SWAMP_TYPED_LANDS or l in MOUNTAIN_TYPED_LANDS
+        return not any(l in SWAMP_TYPED_LANDS or l in MOUNTAIN_TYPED_LANDS or l == URBORG
                        for l in battlefield_lands)
     if name == "Sulfur Falls":
         return not any(l in ISLAND_TYPED_LANDS or l in MOUNTAIN_TYPED_LANDS
@@ -177,6 +191,13 @@ def compute_land_sources(name: str, battlefield_lands: list[str]) -> list[frozen
     Each frozenset in the returned list represents one mana atom.
     Most lands return a single atom; special lands may return 0.
     """
+    # Beside Urborg the land is a Swamp too: {B} beside its own colours
+    # (Gloomlake Verge's {B} included). {C} is dropped, as a pain land's is:
+    # no cost here asks for it, and the land makes one colour.
+    if URBORG in battlefield_lands:
+        others = [l for l in battlefield_lands if l != URBORG]
+        return [(atom - {"C"}) | {"B"} for atom in compute_land_sources(name, others)]
+
     # Basics
     if name == "Swamp":
         return [frozenset({"B"})]
@@ -216,8 +237,8 @@ def compute_land_sources(name: str, battlefield_lands: list[str]) -> list[frozen
     # Single-color lands
     if name == "Bojuka Bog":
         return [frozenset({"B"})]
-    # Urborg makes every land a Swamp; itself taps for {B}
-    if name == "Urborg, Tomb of Yawgmoth":
+    # Urborg is a Swamp itself
+    if name == URBORG:
         return [frozenset({"B"})]
 
     # LotR legendary lands — produce colored mana

@@ -217,5 +217,138 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual(got, {"Orcish Siegemaster": 1, "Windfall": 0})
 
 
+URBORG = "Urborg, Tomb of Yawgmoth"
+
+
+class UrborgTests(unittest.TestCase):
+    """"Each land is a Swamp in addition to its other land types.": while
+    Urborg is on the battlefield each land there, itself included, can tap for
+    {B} beside what it makes, and a card that asks for a Swamp sees one. Cards
+    in the hand or the library keep their printed types. Land-drop ranks
+    (module docstring above): 10 untapped, plus 2 for each of {U}, {B}, {R}
+    the land would make on that board; ties by the later name (Urborg, Swamp,
+    Mountain, Island). Colours read (U, B, R)."""
+
+    def test_lands_that_make_no_black_pay_black_costs_beside_urborg(self):
+        # Claim the Precious costs {1}{B}{B}. Urborg, Mountain, Island (one a
+        # turn): turn 3 pays {B}{B} with two of the three lands and {1} with
+        # the third. Without Urborg's sentence there is one {B}: never.
+        self.assertEqual(METADATA["Claim the Precious"]["mana_cost"], "{1}{B}{B}")
+        stats = drawn_game([URBORG, "Mountain", "Island", "Claim the Precious"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_a_land_that_makes_only_colourless_makes_black_beside_urborg(self):
+        # Rogue's Passage and The Grey Havens: "{T}: Add {C}." Urborg (12)
+        # on turn 1, the other land on turn 2: two mana, each can be {B}.
+        for land in ("Rogue's Passage", "The Grey Havens"):
+            with self.subTest(land=land):
+                stats = drawn_game([URBORG, land])
+                self.assertEqual((turns(stats, 1, 2), colours(stats, 1), colours(stats, 2)),
+                                 ([1, 2], (0, 1, 0), (0, 2, 0)))
+
+    def test_a_colourless_land_beside_urborg_pays_generic_before_a_dual(self):
+        # Beside Urborg, Rogue's Passage makes one colour, {B}: generic mana
+        # takes it before mana of two colours. Urborg, a second land and the
+        # Passage on turns 1 to 3; the rock is drawn on turn 3, and its {2}
+        # takes Urborg's and the Passage's {B}, which leaves the second land
+        # and the rock.
+        # Mountain ({B} or {R}), Talisman of Creativity ({U} or {R}): {R}{R}
+        # pays Moria Marauder. Watery Grave ({U} or {B}), Arcane Signet (any
+        # of the three): {U}{U} pays Counterspell. Before the rock there is
+        # one {R}, or one {U}: castable on turn 3 only, after the rock.
+        self.assertEqual([METADATA[c]["mana_cost"] for c in ("Moria Marauder", "Counterspell")], ["{R}{R}", "{U}{U}"])
+        for second, rock, spell in (("Mountain", "Talisman of Creativity", "Moria Marauder"),
+                                    ("Watery Grave", "Arcane Signet", "Counterspell")):
+            with self.subTest(spell=spell):
+                stats = drawn_game([URBORG, "Rogue's Passage", spell], draws=[LORD, second, rock])
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
+
+    def test_each_land_that_asks_for_a_swamp_sees_urborg(self):
+        # Urborg on turn 1 is the only land out when the other land enters on
+        # turn 2; no land here has the printed type Swamp.
+        # Drowned Catacomb ("enters tapped unless you control an Island or a
+        # Swamp") and Dragonskull Summit ("a Swamp or a Mountain"): untapped.
+        # Gloomlake Verge ("{T}: Add {B}. Activate only if you control an
+        # Island or a Swamp"): {U} or {B}.
+        # As (mana on turn 2, its colours, turn 2's tapped land drops).
+        cases = {
+            "Drowned Catacomb": (2, (1, 2, 0), 0),
+            "Dragonskull Summit": (2, (0, 2, 1), 0),
+            "Gloomlake Verge": (2, (1, 2, 0), 0),
+        }
+        for land, want in cases.items():
+            with self.subTest(land=land):
+                stats = drawn_game([URBORG], draws=[LORD, land])
+                self.assertEqual((stats["mana_by_turn"][2][0], colours(stats, 2), stats["tapped_land_turns"][2]),
+                                 want)
+
+    def test_urborg_gives_no_other_land_type_and_makes_no_land_basic(self):
+        # Sulfur Falls ("enters tapped unless you control an Island or a
+        # Mountain") beside Urborg alone: tapped on turn 2; on turn 3 it makes
+        # {U}, {R} or, a Swamp, {B}: (1, 2, 1).
+        falls = drawn_game([URBORG], draws=[LORD, "Sulfur Falls"])
+        self.assertEqual((turns(falls, 2, 3), falls["tapped_land_turns"][2], colours(falls, 3)),
+                         ([1, 2], 1, (1, 2, 1)))
+        # Smoldering Marsh ("enters tapped unless you control two or more
+        # basic lands") after Urborg and Otawara, Soaring City: both are
+        # Swamps, neither is basic: tapped on turn 3. Turn 4: Urborg {B},
+        # Otawara {U} or {B}, the Marsh {B} or {R}: (1, 3, 1).
+        marsh = drawn_game([URBORG], draws=[LORD, "Otawara, Soaring City", "Smoldering Marsh"])
+        self.assertEqual((turns(marsh, 3, 4), colours(marsh, 4)), ([2, 3], (1, 3, 1)))
+
+    def test_no_land_is_a_swamp_before_urborg_is_out(self):
+        # Training Center ({U} or {R}: 14) is played on turn 1 before Urborg
+        # (12), which stays in the hand: no {B}. Turn 2: Urborg enters, and
+        # the Center, already out, is a Swamp that same turn: (1, 2, 1).
+        stats = drawn_game([URBORG, "Training Center"])
+        self.assertEqual((colours(stats, 1), turns(stats, 1, 2), colours(stats, 2)), ((1, 0, 1), [1, 2], (1, 2, 1)))
+
+    def test_urborg_makes_no_library_card_a_swamp(self):
+        # Polluted Delta searches for "an Island or Swamp card". Urborg in the
+        # library has no land type: the Delta finds nothing on turn 1, no
+        # mana. With Urborg out on turn 1, the Delta drawn on turn 2 does not
+        # find a Mountain either: one mana, Urborg's (the module cracks the
+        # Delta all the same; kept as a Swamp it would make {B}, a floor). With
+        # Mountain and Island there it finds the Island, a Swamp once on the
+        # battlefield: (1, 2, 0).
+        def deltas_game(hand, bottom):
+            # The Delta is turn 2's draw, or in the hand; ``bottom`` the library's bottom.
+            draws = [LORD, "Polluted Delta"] if hand == [URBORG] else []
+            return pinned_game(hand + [LORD] * (7 - len(hand)),
+                               bottom + [LORD] * (14 - len(draws)) + list(reversed(draws)))
+        self.assertEqual(turns(deltas_game(["Polluted Delta"], [URBORG]), 1), [0])
+        self.assertEqual(turns(deltas_game([URBORG], ["Mountain"]), 1, 2), [1, 1])
+        found = deltas_game([URBORG], ["Mountain", "Island"])
+        self.assertEqual((turns(found, 2), colours(found, 2)), ([2], (1, 2, 0)))
+
+    def test_the_land_drop_and_a_fetch_count_the_black_urborg_gives(self):
+        # Turn 2 beside Urborg: the Island would make {U} or {B} (14), the
+        # Swamp {B} (12): the Island is played, (1, 2, 0).
+        drop = drawn_game([URBORG, "Swamp", "Island"])
+        self.assertEqual(colours(drop, 2), (1, 2, 0))
+        # Training Center and Steam Vents (14 each, the later name first),
+        # then Urborg: turn 3 has (2, 3, 2). Polluted Delta on turn 4, three
+        # lands out: the basic of the scarcest colour, blue on the tie with
+        # red: the Island, not the Swamp: 4 mana, (3, 4, 2).
+        fetch = pinned_game([URBORG, "Training Center", "Steam Vents"] + [LORD] * 4,
+                            ["Swamp", "Island"] + [LORD] * 10 + ["Polluted Delta"] + [LORD] * 3)
+        self.assertEqual((colours(fetch, 3), turns(fetch, 4), colours(fetch, 4)), ((2, 3, 2), [4], (3, 4, 2)))
+
+    def test_the_colours_of_each_turn_with_urborg_out(self):
+        # Turn 1 Urborg: {B}. Turn 2 Mountain (14, like the Island; the later
+        # name). Turn 3 Island. Turn 4 Rogue's Passage. Every land makes {B}
+        # too. Turn 5 (no land): Talisman of Creativity ({2}; "{T}: Add {U} or
+        # {R}"), not a land, so no {B}: before it 4 mana, (1, 4, 1); its {2}
+        # takes the two lands that make one colour, Urborg and the Passage
+        # ({B} each); left are the Mountain's {B} or {R}, the Island's {U} or
+        # {B} and the Talisman's {U} or {R}: 3 mana, (2, 2, 2). The turn, each
+        # at its highest: 4 mana, (2, 4, 2). Turn 6: 5 mana, (2, 4, 2).
+        stats = drawn_game([URBORG, "Mountain", "Island", "Rogue's Passage"],
+                           draws=[LORD] * 4 + ["Talisman of Creativity"])
+        self.assertEqual(turns(stats, 1, 2, 3, 4, 5, 6), [1, 2, 3, 4, 4, 5])
+        self.assertEqual([colours(stats, t) for t in range(1, 7)],
+                         [(0, 1, 0), (0, 2, 1), (1, 3, 1), (1, 4, 1), (2, 4, 2), (2, 4, 2)])
+
+
 if __name__ == "__main__":
     unittest.main()

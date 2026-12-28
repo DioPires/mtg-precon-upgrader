@@ -1206,9 +1206,6 @@ ACCEPTED_DIFFERENCES = {
         "why": "kept: untapped with one other land out, a stand-in for its reveal"},
     ("gathering-shadow", "Chrome Mox"): {
         "reads": {"mana": ["cmd"], "from": "now"}, "why": "kept: credited with no card exiled"},
-    ("gathering-shadow", "Urborg, Tomb of Yawgmoth"): {
-        "reads": {"mana": ["B"]},
-        "why": "no land gains {B} beside it; found by the guard, not a plan row"},
     ("hidden-legion", "Firdoch Core"): {
         # Cast on turn 2 for {2} (The Ur-Dragon's eminence), so its mana
         # counts on turn 3, which the probe reads as its cast turn: Forest,
