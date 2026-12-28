@@ -42,14 +42,18 @@ what the new card makes this turn. Total and each colour: their highest point;
 Atraxa and "a spell castable": payable at one point, from that point's pool
 and hand.
 
-Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
-wider mana, the fewest colours first, among equals as they stand. The
-Seedcore's mana, any colour for a Phyrexian creature spell, pays generic after
-mana of one colour and before wider mana; the check whether such a spell is
-castable counts it as mana of the deck's four colours, and only says whether
-the spell is castable: the pool is left as it was. Known limit: what a payment
+Generic takes {C}; then The Seedcore's mana; then mana of one colour, in the
+order W, U, B, R, G; then wider mana, the fewest colours first, among equals as
+they stand. The Seedcore's mana is any colour for a Phyrexian creature spell and
+colourless for every other cost (every rock and mana creature this module
+casts), so it goes right after {C} (owner decision 9, 2026-12-28). The check
+whether a Phyrexian creature spell is castable counts it as mana of the deck's
+four colours, coloured symbols paid before generic, and only says whether the
+spell is castable: the pool is left as it was. Known limit: what a payment
 leaves stands in that order, so a hybrid symbol paid later takes the first mana
-that fits in it; no payment looks ahead to the next cost.
+that fits in it; no payment looks ahead to the next cost, so the Seedcore's mana
+spent on a rock pays no colour of a Phyrexian creature spell that turn (reads
+low).
 """
 
 import argparse
@@ -196,7 +200,7 @@ COULD_ALSO_PRODUCE = {"The Seedcore": frozenset({"W", "U", "B", "G"})}
 PHYREXIAN_ONLY = frozenset({"any colour for a Phyrexian creature spell"})
 
 # The order in which mana of one kind pays generic (the module docstring).
-ONE_KIND_ORDER = [*(frozenset({symbol}) for symbol in "CWUBRG"), PHYREXIAN_ONLY]
+ONE_KIND_ORDER = [frozenset({"C"}), PHYREXIAN_ONLY, *(frozenset({colour}) for colour in "WUBRG")]
 
 
 def reflecting_pool_sources(other_lands: list[str]) -> list[frozenset]:
