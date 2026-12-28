@@ -18,10 +18,14 @@ texts:
   adds a commander colour the lands on the battlefield lack, the front face
   ({B}) on a tie (the goldfish's rule). A land's colours there are what it
   makes on that battlefield, tapped or not, as the pool reads it
-  (compute_land_mana: Twilight Mire, a free {B} or {G}, counts for both;
-  Bojuka Bog, Takenuma and Boseiju, which the colour sets leave out, count
-  by what they make). Its land-drop ranking still reads it
-  as a land of both colours: the face is chosen as it is played.
+  (compute_land_mana: Twilight Mire, a free {B} or {G}, counts for both).
+  Its land-drop ranking still reads it as a land of both colours: the face is
+  chosen as it is played.
+- Takenuma, Bojuka Bog and Agadeem, the Undercrypt make {B}, Boseiju {G}:
+  lands of one colour in the land drop, a paid mulligan's bottom and the
+  searches' count, as in the pool (2026-12-28). Lands of equal rank go by
+  name, the later first: Takenuma before a Swamp or a Forest, as a Swamp
+  before a Forest.
 - Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
   land types.", 2026-12-28): while it is out, each land on the battlefield
   makes {B} beside its own mana, from the turn Urborg enters, and Woodland
@@ -163,13 +167,14 @@ B_PRODUCING_LANDS = {
     "Castle Locthwain", "Urborg, Tomb of Yawgmoth",
     "Twilight Mire", "Vernal Fen", "Turbulent Fen",
     "Undergrowth Stadium", "Crypt of Agadeem", "Hagra Mauling // Hagra Broodpit",
+    "Takenuma, Abandoned Mire", "Bojuka Bog", "Agadeem's Awakening // Agadeem, the Undercrypt",
 }
 
 G_PRODUCING_LANDS = {
     "Forest", "Overgrown Tomb", "Command Tower", "Blooming Marsh",
     "Woodland Cemetery", "Llanowar Wastes", "Nurturing Peatland",
     "Darkbore Pathway", "Deathcap Glade", "Underground Mortuary",
-    "Dryad Arbor",
+    "Dryad Arbor", "Boseiju, Who Endures",
     "Twilight Mire", "Vernal Fen", "Turbulent Fen",
     "Undergrowth Stadium",
 }
@@ -592,7 +597,7 @@ class GameState:
         """The goldfish's rule: the face that adds a commander colour the lands
         on the battlefield lack, the front face on a tie. A land's colours are
         what it makes on this battlefield (compute_land_mana, the pool's
-        reading), so a land outside the colour sets counts too."""
+        reading), beside Urborg {B} too."""
         present = set()
         for land in self.battlefield_lands:
             b, g, _, flexible = compute_land_mana(land, self.battlefield_lands, self.pathway_face)

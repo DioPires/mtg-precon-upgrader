@@ -26,7 +26,11 @@ card texts in the same file (2026-12-21):
   reads as untapped once two other lands are out (its kept third-land rule).
   Verdant Catacombs puts the land it finds "onto the battlefield" and says
   nothing of tapped: the land enters as its own text says.
-- Bojuka Bog: "This land enters tapped." and "{T}: Add {B}."
+- Bojuka Bog: "This land enters tapped." and "{T}: Add {B}." Agadeem, the
+  Undercrypt (the land face of Agadeem's Awakening // Agadeem, the
+  Undercrypt): "you may pay 3 life. If you don't, it enters tapped." and
+  "{T}: Add {B}."; the module never pays (its kept reading). Takenuma,
+  Abandoned Mire: "{T}: Add {B}." Boseiju, Who Endures: "{T}: Add {G}."
 - Hall of Echoes: "{T}: Add {C}."
 - Meren of Clan Nel Toth costs {2}{B}{G}. Sol Ring {1}: "{T}: Add {C}{C}.";
   The Soul Stone {1}{B}: "{T}: Add {B}." Bastion of Remembrance costs {2}{B}
@@ -72,6 +76,9 @@ HAGRA = "Hagra Mauling // Hagra Broodpit"
 PATHWAY = "Darkbore Pathway"
 CATACOMBS = "Verdant Catacombs"
 URBORG = "Urborg, Tomb of Yawgmoth"
+TAKENUMA = "Takenuma, Abandoned Mire"
+BOSEIJU = "Boseiju, Who Endures"
+AGADEEM = "Agadeem's Awakening // Agadeem, the Undercrypt"
 SEED = 0xDEC1115
 GAMES = 10
 
@@ -363,11 +370,11 @@ class UrborgTests(unittest.TestCase):
         self.assertEqual((turn(stats, 3), turn(stats, 4)), ((2, 2, 0), (3, 3, 1)))
 
     def test_no_land_is_a_swamp_before_urborg_is_out(self):
-        # Boseiju and Hall of Echoes, one a turn (the later name first), no
-        # black; Urborg drawn on turn 3 makes both, already out, Swamps that
-        # same turn.
+        # Boseiju ({G}, played before a land that makes {C}) and Hall of
+        # Echoes, one a turn, no black; Urborg drawn on turn 3 makes both,
+        # already out, Swamps that same turn.
         drawn = drawn_game(["Boseiju, Who Endures", "Hall of Echoes"], [FILLER, FILLER, URBORG])
-        self.assertEqual([turn(drawn, t) for t in (1, 2, 3)], [(1, 0, 0), (2, 0, 1), (3, 3, 1)])
+        self.assertEqual([turn(drawn, t) for t in (1, 2, 3)], [(1, 0, 1), (2, 0, 1), (3, 3, 1)])
         # Urborg in the hand on turn 1, when the Catacombs is played first and
         # finds the Forest: no black. Turn 2 plays Urborg.
         held = pinned_game([CATACOMBS, URBORG] + [FILLER] * 5, ["Forest"] + [FILLER] * 12)
@@ -386,12 +393,12 @@ class UrborgTests(unittest.TestCase):
         self.assertEqual(turn(catacombs_on_turn_two(["Hall of Echoes", "Forest"]), 2), (2, 2, 1))
 
     def test_a_land_that_makes_two_colours_beside_urborg_is_played_before_a_land_of_one(self):
-        # Beside Urborg a Forest and Boseiju make {B} or {G}, a Swamp and a
-        # land that makes {C} make {B}. Assassin's Trophy costs {B}{G}: the
+        # Beside Urborg a Forest and Boseiju make {B} or {G}, a Swamp,
+        # Takenuma and a land that makes {C} make {B}. Assassin's Trophy costs {B}{G}: the
         # Forest, or Boseiju, on turn 2 pays it with Urborg.
         self.assertEqual(METADATA["Assassin's Trophy"]["mana_cost"], "{B}{G}")
         for land in ("Forest", "Boseiju, Who Endures"):
-            for other in ("Swamp", "Volrath's Stronghold"):
+            for other in ("Swamp", TAKENUMA, "Volrath's Stronghold"):
                 with self.subTest(land=land, other=other):
                     stats = drawn_game([URBORG, other, land, "Assassin's Trophy"])
                     self.assertEqual((turn(stats, 2), stats["castable_spell_by_turn"][2]), ((2, 2, 1), 1))
@@ -442,6 +449,120 @@ class UrborgTests(unittest.TestCase):
         stats = drawn_game([URBORG], [FILLER, "Phyrexian Tower", "Boseiju, Who Endures", "Sol Ring"])
         self.assertEqual([turn(stats, t) for t in range(1, 6)],
                          [(1, 1, 0), (2, 2, 0), (3, 3, 1), (4, 3, 1), (5, 3, 1)])
+
+
+class OneColourLandTests(unittest.TestCase):
+    """Takenuma, Bojuka Bog and Agadeem add {B}, Boseiju {G}: lands of one
+    colour wherever the module asks what colours a land makes. Land drop (its
+    order): untapped before tapped, then both colours, one colour, no colour;
+    ties go to the later name. A search looks for a Swamp unless more lands
+    out make black than green, then for a Forest."""
+
+    def test_takenuma_and_boseiju_are_played_before_a_land_of_no_colour(self):
+        # Each other land: untapped, "{T}: Add {C}." Turn 1 Takenuma's {B}, or
+        # Boseiju's {G}; turn 2 the other land beside it.
+        for land, want in ((TAKENUMA, [(1, 1, 0), (2, 1, 0)]), (BOSEIJU, [(1, 0, 1), (2, 0, 1)])):
+            for other in ("Hall of Echoes", "High Market", "Phyrexian Tower", "Volrath's Stronghold"):
+                with self.subTest(land=land, other=other):
+                    stats = drawn_game([land, other])
+                    self.assertEqual([turn(stats, t) for t in (1, 2)], want)
+
+    def test_takenuma_and_boseiju_tie_with_the_untapped_lands_of_one_colour(self):
+        # A tie goes to the later name, whatever the colour. Swamp and Forest:
+        # the Swamp on turn 1. Takenuma and Forest: Takenuma, the same {B}.
+        # Takenuma and Dryad Arbor: Takenuma; the Arbor is sick on turn 2.
+        # Boseiju and Swamp: the Swamp. Takenuma, Swamp and Woodland Cemetery
+        # ("enters tapped unless you control a Swamp or a Forest"; Takenuma is
+        # neither): Takenuma, the Swamp (untapped, before the Cemetery, tapped
+        # then), the Cemetery untapped on turn 3.
+        cases = {("Swamp", "Forest"): [(1, 1, 0), (2, 1, 1), (2, 1, 1)],
+                 (TAKENUMA, "Forest"): [(1, 1, 0), (2, 1, 1), (2, 1, 1)],
+                 (TAKENUMA, "Dryad Arbor"): [(1, 1, 0), (1, 1, 0), (2, 1, 1)],
+                 (BOSEIJU, "Swamp"): [(1, 1, 0), (2, 1, 1), (2, 1, 1)],
+                 (TAKENUMA, "Swamp", "Woodland Cemetery"): [(1, 1, 0), (2, 2, 0), (3, 3, 1)]}
+        for hand, want in cases.items():
+            with self.subTest(hand=hand):
+                stats = drawn_game(hand)
+                self.assertEqual([turn(stats, t) for t in (1, 2, 3)], want)
+
+    def test_bojuka_bog_and_agadeem_keep_the_place_of_a_tapped_land_of_one_colour(self):
+        # Hall of Echoes (untapped, {C}) on turn 1, the land tapped on turn 2:
+        # {C} on both turns. Underground Mortuary (tapped, {B} or {G}) on turn
+        # 1, the land on turn 2: the Mortuary's one mana. Castle Locthwain
+        # ("enters tapped unless you control a Swamp", {B}), tapped on turn 1:
+        # a tie, the later name, the Castle; turn 2 draws and plays the Swamp,
+        # {B}{B}; turn 3 the land, tapped: still two. (The land on turn 1
+        # would leave the Castle for turn 3, untapped beside the Swamp: three.)
+        cases = {"Hall of Echoes": ([], [(1, 0, 0), (1, 0, 0), (2, 1, 0)]),
+                 "Underground Mortuary": ([], [(0, 0, 0), (1, 1, 1), (2, 2, 1)]),
+                 "Castle Locthwain": ([FILLER, "Swamp"], [(0, 0, 0), (2, 2, 0), (2, 2, 0)])}
+        for land in ("Bojuka Bog", AGADEEM):
+            for other, (draws, want) in cases.items():
+                with self.subTest(land=land, other=other):
+                    stats = drawn_game([land, other], draws)
+                    self.assertEqual([turn(stats, t) for t in (1, 2, 3)], want)
+
+    def test_verdant_catacombs_counts_each_of_them(self):
+        # A Swamp and a Forest in the library, no Overgrown Tomb. Takenuma,
+        # the Bog or Agadeem on turn 1, the Catacombs drawn on turn 2: one
+        # black land, no green: the Forest, {B}{G}. (Uncounted, none of
+        # either: the Swamp, {B}{B}.)
+        for land in (TAKENUMA, "Bojuka Bog", AGADEEM):
+            with self.subTest(land=land):
+                stats = pinned_game([land] + [FILLER] * 6, ["Swamp", "Forest"] + [FILLER] * 8 + [CATACOMBS, FILLER])
+                self.assertEqual(turn(stats, 2), (2, 1, 1))
+        # Swamp, Boseiju, the Catacombs drawn on turn 3: one black, one green:
+        # the Swamp, {B}{B}{G}. (Uncounted, no green: the Forest, {B}{G}{G}.)
+        with self.subTest(land=BOSEIJU):
+            stats = pinned_game(["Swamp", BOSEIJU] + [FILLER] * 5,
+                                ["Swamp", "Forest"] + [FILLER] * 7 + [CATACOMBS] + [FILLER] * 2)
+            self.assertEqual(turn(stats, 3), (3, 2, 1))
+
+    def test_sakura_tribe_elder_counts_each_of_them(self):
+        # Swamp, Forest and Takenuma, the Bog or Agadeem out by turn 3, which
+        # draws the Elder ({1}{G}, payable by the other two lands beside a
+        # tapped one): two black, one green: the Forest, tapped. Turn 4 (no
+        # land): {B}{B}{G}{G}. (Uncounted, one of each: the Swamp, three {B}.)
+        for land in (TAKENUMA, "Bojuka Bog", AGADEEM):
+            with self.subTest(land=land):
+                stats = pinned_game(["Swamp", "Forest", land] + [FILLER] * 4,
+                                    ["Swamp", "Forest"] + [FILLER] * 7 + ["Sakura-Tribe Elder"] + [FILLER] * 2)
+                self.assertEqual(turn(stats, 4), (4, 2, 2))
+        # Swamp and Boseiju pay the Elder on turn 2: one black, one green: the
+        # Swamp, tapped. Turn 3 (no land): {B}{B}{G}.
+        with self.subTest(land=BOSEIJU):
+            stats = pinned_game(["Swamp", BOSEIJU, "Sakura-Tribe Elder"] + [FILLER] * 4,
+                                ["Swamp", "Forest"] + [FILLER] * 10)
+            self.assertEqual(turn(stats, 3), (3, 2, 1))
+
+    def test_simulacrum_shaper_counts_each_of_them(self):
+        # Undergrowth Stadium and Overgrown Tomb ({B} or {G} each) and
+        # Takenuma, the Bog or Agadeem out by turn 3; turn 4 (no land) draws
+        # the Shaper ({1}{G}{G}): three black, two green: the Forest, tapped.
+        # Turn 5: two of either colour, {B} and {G}: black 3, green 3.
+        # (Uncounted, two of each: the Swamp, black 4, green 2.)
+        # Undergrowth Stadium, Swamp and Boseiju: two black, two green: the
+        # Swamp. Turn 5: {B} or {G}, {B}, {G}, {B}: black 3, green 2.
+        both = ["Undergrowth Stadium", "Overgrown Tomb"]
+        cases = [(both + [land], (4, 3, 3)) for land in (TAKENUMA, "Bojuka Bog", AGADEEM)]
+        for lands, want in cases + [(["Undergrowth Stadium", "Swamp", BOSEIJU], (4, 3, 2))]:
+            with self.subTest(lands=lands):
+                stats = pinned_game(lands + [FILLER] * 4,
+                                    ["Swamp", "Forest"] + [FILLER] * 6 + ["Simulacrum Shaper"] + [FILLER] * 3)
+                self.assertEqual(turn(stats, 5), want)
+
+    def test_a_paid_mulligan_bottoms_a_land_of_no_colour_before_takenuma_and_boseiju(self):
+        # Two hands of fillers go back; the third, seven lands, bottoms the
+        # land the land drop ranks last, the one that makes {C}. Turn 6 has the
+        # other six out: five Swamps and Takenuma, or Boseiju.
+        for land, other, want in ((TAKENUMA, "Volrath's Stronghold", (6, 6, 0)), (BOSEIJU, "Hall of Echoes", (6, 5, 1))):
+            with self.subTest(land=land):
+                lands = ["Swamp"] * 5 + [land, other]
+                orders = [lands + [FILLER] * 19, lands + [FILLER] * 19, [FILLER] * 19 + lands]
+                shuffles = iter(orders)
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(shuffles))):
+                    stats = sim._run_chunk((list(orders[0]), METADATA, 1))
+                self.assertEqual((dict(stats["mulligan_attempts"]), turn(stats, 6)), ({2: 1}, want))
 
 
 class DryadArborTests(unittest.TestCase):
