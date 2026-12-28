@@ -70,6 +70,8 @@ ARTISAN, POD = "Fiend Artisan", "Birthing Pod"
 FILLER = "Liliana, Dreadhorde General"
 HAGRA = "Hagra Mauling // Hagra Broodpit"
 PATHWAY = "Darkbore Pathway"
+CATACOMBS = "Verdant Catacombs"
+URBORG = "Urborg, Tomb of Yawgmoth"
 SEED = 0xDEC1115
 GAMES = 10
 
@@ -298,6 +300,148 @@ class SpendableManaTests(unittest.TestCase):
                                   [FILLER] * 10 + ["Sol Ring", FILLER])["castable_spell_by_turn"][2]
                for spell in ("Reclamation Sage", "Toxic Deluge")}
         self.assertEqual(got, {"Reclamation Sage": 1, "Toxic Deluge": 0})
+
+
+def drawn_game(hand, draws=()):
+    """One game: ``hand`` and fillers are the opening seven, ``draws`` the
+    cards drawn on turns 1, 2, ...; every later draw is a filler."""
+    return pinned_game(list(hand) + [FILLER] * (7 - len(hand)),
+                       [FILLER] * (12 - len(draws)) + list(reversed(draws)))
+
+
+def turn(stats, t):
+    """Turn ``t``'s (mana, black, green)."""
+    return stats["mana_by_turn"][t][0], stats["b_by_turn"][t][0], stats["g_by_turn"][t][0]
+
+
+class UrborgTests(unittest.TestCase):
+    """"Each land is a Swamp in addition to its other land types.": while
+    Urborg is on the battlefield each land there, itself included, can tap for
+    {B} beside what it makes, and a card that asks for a Swamp sees one. Cards
+    in the hand or the library keep their printed types. Urborg is played
+    before every land but the Catacombs; ties between lands go to the later
+    name."""
+
+    def test_lands_that_make_green_pay_black_costs_beside_urborg(self):
+        # Bloodghast costs {B}{B}. Urborg on turn 1, the other land on turn 2:
+        # {B} and {B} or {G}, payable on turn 2. The Pathway beside Urborg's
+        # {B} is played as its {G} face, and is a Swamp. Dryad Arbor is
+        # summoning sick on turn 2 (Urborg's {B} alone), payable on turn 3.
+        self.assertEqual(METADATA["Bloodghast"]["mana_cost"], "{B}{B}")
+        for land in ("Boseiju, Who Endures", "Forest", PATHWAY):
+            with self.subTest(land=land):
+                stats = drawn_game([URBORG, land, "Bloodghast"])
+                self.assertEqual(([stats["castable_spell_by_turn"][t] for t in (1, 2)], turn(stats, 2)),
+                                 ([0, 1], (2, 2, 1)))
+        arbor = drawn_game([URBORG, "Dryad Arbor", "Bloodghast"])
+        self.assertEqual(([arbor["castable_spell_by_turn"][t] for t in (1, 2, 3)], turn(arbor, 2), turn(arbor, 3)),
+                         ([0, 0, 1], (1, 1, 0), (2, 2, 1)))
+
+    def test_a_land_that_makes_no_coloured_mana_makes_black_beside_urborg(self):
+        # Each "{T}: Add {C}." Turn 1 Urborg, turn 2 the land: two mana, both
+        # {B}, which pay Bloodghast ({B}{B}).
+        for land in ("Hall of Echoes", "High Market", "Phyrexian Tower", "Volrath's Stronghold"):
+            with self.subTest(land=land):
+                stats = drawn_game([URBORG, land, "Bloodghast"])
+                self.assertEqual((turn(stats, 2), stats["castable_spell_by_turn"][2]), ((2, 2, 0), 1))
+
+    def test_each_land_that_asks_for_a_swamp_sees_urborg(self):
+        # Urborg is the only land out when the other enters on turn 2.
+        # Woodland Cemetery ("enters tapped unless you control a Swamp or a
+        # Forest") and Castle Locthwain ("a Swamp"): untapped.
+        for land, want in (("Woodland Cemetery", (2, 2, 1)), ("Castle Locthwain", (2, 2, 0))):
+            with self.subTest(land=land):
+                stats = drawn_game([URBORG], [FILLER, land])
+                self.assertEqual((turn(stats, 2), stats["tapped_land_turns"][2]), (want, 0))
+
+    def test_urborg_makes_no_land_basic(self):
+        # Vernal Fen ("enters tapped unless you control two or more basic
+        # lands") after Urborg and Hall of Echoes: Swamps, neither basic:
+        # tapped on turn 3. Turn 4: Urborg {B}, the Hall {B}, the Fen {B} or
+        # {G}.
+        stats = drawn_game([URBORG], [FILLER, "Hall of Echoes", "Vernal Fen"])
+        self.assertEqual((turn(stats, 3), turn(stats, 4)), ((2, 2, 0), (3, 3, 1)))
+
+    def test_no_land_is_a_swamp_before_urborg_is_out(self):
+        # Boseiju and Hall of Echoes, one a turn (the later name first), no
+        # black; Urborg drawn on turn 3 makes both, already out, Swamps that
+        # same turn.
+        drawn = drawn_game(["Boseiju, Who Endures", "Hall of Echoes"], [FILLER, FILLER, URBORG])
+        self.assertEqual([turn(drawn, t) for t in (1, 2, 3)], [(1, 0, 0), (2, 0, 1), (3, 3, 1)])
+        # Urborg in the hand on turn 1, when the Catacombs is played first and
+        # finds the Forest: no black. Turn 2 plays Urborg.
+        held = pinned_game([CATACOMBS, URBORG] + [FILLER] * 5, ["Forest"] + [FILLER] * 12)
+        self.assertEqual([turn(held, t) for t in (1, 2)], [(1, 0, 1), (2, 2, 1)])
+
+    def test_urborg_makes_no_library_card_a_swamp(self):
+        # The Catacombs searches for "a Swamp or Forest card". Urborg in the
+        # library has no land type: nothing is found on turn 1. With Urborg
+        # out on turn 1, the Catacombs drawn on turn 2 does not find Hall of
+        # Echoes: Urborg's mana alone. With a Forest there it finds that, a
+        # Swamp once on the battlefield.
+        def catacombs_on_turn_two(library):
+            return pinned_game([URBORG] + [FILLER] * 6, library + [FILLER] * 10 + [CATACOMBS, FILLER])
+        self.assertEqual(turn(pinned_game([CATACOMBS] + [FILLER] * 6, [URBORG] + [FILLER] * 12), 1), (0, 0, 0))
+        self.assertEqual(turn(catacombs_on_turn_two(["Hall of Echoes"]), 2), (1, 1, 0))
+        self.assertEqual(turn(catacombs_on_turn_two(["Hall of Echoes", "Forest"]), 2), (2, 2, 1))
+
+    def test_a_land_that_makes_two_colours_beside_urborg_is_played_before_a_land_of_one(self):
+        # Beside Urborg a Forest and Boseiju make {B} or {G}, a Swamp and a
+        # land that makes {C} make {B}. Assassin's Trophy costs {B}{G}: the
+        # Forest, or Boseiju, on turn 2 pays it with Urborg.
+        self.assertEqual(METADATA["Assassin's Trophy"]["mana_cost"], "{B}{G}")
+        for land in ("Forest", "Boseiju, Who Endures"):
+            for other in ("Swamp", "Volrath's Stronghold"):
+                with self.subTest(land=land, other=other):
+                    stats = drawn_game([URBORG, other, land, "Assassin's Trophy"])
+                    self.assertEqual((turn(stats, 2), stats["castable_spell_by_turn"][2]), ((2, 2, 1), 1))
+
+    def test_the_other_lands_keep_their_place_in_the_land_drop_beside_urborg(self):
+        # Dryad Arbor, {B} or {G} from the turn after it enters, waits for the
+        # Swamp: two mana on turn 2, two on turn 3 (the Arbor is sick), three
+        # on turn 4.
+        arbor = drawn_game([URBORG, "Dryad Arbor", "Swamp"])
+        self.assertEqual([turn(arbor, t) for t in (2, 3, 4)], [(2, 2, 0), (2, 2, 0), (3, 3, 1)])
+        # Hall of Echoes makes {B}, no more than a Swamp, and is not basic:
+        # the Swamps on turns 2 and 3, Vernal Fen ("tapped unless you control
+        # two or more basic lands") untapped on turn 4, the Hall on turn 5.
+        hall = drawn_game([URBORG, "Hall of Echoes", "Swamp", "Swamp", "Vernal Fen"])
+        self.assertEqual([turn(hall, t) for t in range(1, 6)],
+                         [(1, 1, 0), (2, 2, 0), (3, 3, 0), (4, 4, 1), (5, 5, 1)])
+        # Blooming Marsh ("tapped unless you control two or fewer other
+        # lands") still goes before the Forest and Boseiju: untapped on turn
+        # 2, and four mana on turn 4.
+        marsh = drawn_game([URBORG, "Forest", "Boseiju, Who Endures", "Blooming Marsh"])
+        self.assertEqual([turn(marsh, t) for t in (2, 3, 4)], [(2, 2, 1), (3, 3, 2), (4, 4, 3)])
+
+    def test_the_searches_count_the_black_urborg_gives(self):
+        # Urborg and two Forests: all three make black, two make green. Turn
+        # 4's Catacombs takes the scarcer green, the Forest: three greens.
+        fetch = pinned_game([URBORG, "Forest", "Forest"] + [FILLER] * 4,
+                            ["Swamp", "Forest"] + [FILLER] * 8 + [CATACOMBS] + [FILLER] * 3)
+        self.assertEqual(turn(fetch, 4), (4, 4, 3))
+        # Urborg and a Forest pay Sakura-Tribe Elder ({1}{G}) on turn 2: two
+        # black, one green: it finds the Forest, tapped. Turn 3 (no land):
+        # two greens.
+        elder = pinned_game([URBORG, "Forest", "Sakura-Tribe Elder"] + [FILLER] * 4,
+                            ["Swamp", "Forest"] + [FILLER] * 12)
+        self.assertEqual((turn(elder, 2), turn(elder, 3)), ((2, 2, 1), (3, 3, 2)))
+
+    def test_the_pathway_keeps_the_goldfish_s_rule_beside_urborg(self):
+        # Urborg and Boseiju are out, both colours: a tie, the front face, {B}
+        # (a floor: the back, a Swamp too, would make {B} or {G}).
+        stats = drawn_game([URBORG, "Boseiju, Who Endures"], [FILLER, FILLER, PATHWAY])
+        self.assertEqual(turn(stats, 3), (3, 3, 1))
+
+    def test_the_colours_of_each_turn_with_urborg_out(self):
+        # Turn 1 Urborg: {B}. Turn 2 Phyrexian Tower: {B}. Turn 3 Boseiju: {B}
+        # or {G}. Turn 4 (no land) draws Sol Ring: before it (3, 3, 1); its
+        # {1} takes a {B} (generic takes mana of one colour first), leaving
+        # {B}, {B} or {G} and {C}{C}, (4, 2, 1). The turn, each at its
+        # highest: (4, 3, 1). Turn 5: the three lands and the Ring, (5, 3, 1).
+        stats = drawn_game([URBORG], [FILLER, "Phyrexian Tower", "Boseiju, Who Endures", "Sol Ring"])
+        self.assertEqual([turn(stats, t) for t in range(1, 6)],
+                         [(1, 1, 0), (2, 2, 0), (3, 3, 1), (4, 3, 1), (5, 3, 1)])
 
 
 class DryadArborTests(unittest.TestCase):

@@ -22,6 +22,21 @@ texts:
   Bojuka Bog, Takenuma and Boseiju, which the colour sets leave out, count
   by what they make). Its land-drop ranking still reads it
   as a land of both colours: the face is chosen as it is played.
+- Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
+  land types.", 2026-12-28): while it is out, each land on the battlefield
+  makes {B} beside its own mana, from the turn Urborg enters, and Woodland
+  Cemetery and Castle Locthwain see a Swamp. A land that makes only {C} makes
+  {B} alone: no cost of the deck asks for {C}, so its {C} is dropped, as a
+  pain land's is. A search reads printed types, and no land becomes basic. In
+  the land drop a Forest and Boseiju, {B} or {G} beside Urborg, rank above the
+  lands that make one colour and below the untapped lands of both colours;
+  Dryad Arbor, {B} or {G} too but not on the turn it enters, and a land that
+  gains only {B} keep their place. The searches of Verdant Catacombs,
+  Sakura-Tribe Elder and Simulacrum Shaper count every land out as black, so
+  they look for a Forest first (the Catacombs, with two lands out or fewer,
+  for Overgrown Tomb before it). Floors: the Pathway keeps its front face on a
+  tie, though its back would make {B} or {G}; Verdant Catacombs is cracked as
+  it is played, never kept as a Swamp.
 - Dryad Arbor is summoning sick: it enters untapped and makes no mana the
   turn it enters.
 - Verdant Catacombs is cracked as it is played; the land it finds enters as
@@ -398,13 +413,15 @@ def compute_land_mana(name: str, battlefield_lands: list[str],
                       pathway_face: str | None = None) -> tuple[int, int, int, int]:
     """Return (B, G, C, flexible) mana a single untapped land produces, given
     the lands on the battlefield and the face Darkbore Pathway was played as
-    ("B" or "G"). A land with no entry here stops the run."""
+    ("B" or "G"). Beside Urborg every land is a Swamp too: {B} beside its own
+    mana, {C} dropped (module docstring). A land with no entry here stops the
+    run."""
     urborg = has_urborg(battlefield_lands)
 
     # {C} only: Phyrexian Tower, High Market, Volrath's Stronghold, Hall of
     # Echoes (their other abilities make no mana or are not modelled).
     if name in C_ONLY_LANDS:
-        return (0, 0, 1, 0)
+        return (1, 0, 0, 0) if urborg else (0, 0, 1, 0)
 
     if name == PATHWAY:
         if pathway_face == "B":
@@ -426,7 +443,7 @@ def compute_land_mana(name: str, battlefield_lands: list[str],
         return (b, 0, 0, 0)
 
     if name == "Boseiju, Who Endures":
-        return (0, 1, 0, 0)
+        return (0, 0, 0, 1) if urborg else (0, 1, 0, 0)
 
     if name == "Takenuma, Abandoned Mire":
         return (1, 0, 0, 0)
@@ -435,7 +452,7 @@ def compute_land_mana(name: str, battlefield_lands: list[str],
         return (1, 0, 0, 0)
 
     if name == "Dryad Arbor":
-        return (0, 1, 0, 0)
+        return (0, 0, 0, 1) if urborg else (0, 1, 0, 0)
 
     if name in {AGADEEM, HAGRA, "Crypt of Agadeem"}:
         # {B} (Crypt of Agadeem's graveyard ability is not modelled).
@@ -550,6 +567,8 @@ class GameState:
             base += 5
         elif name == "Urborg, Tomb of Yawgmoth":
             base += 6  # Fixes all lands to Swamps
+        elif has_urborg(self.battlefield_lands) and name in {"Forest", "Boseiju, Who Endures"}:
+            base += 4  # {B} or {G} beside Urborg
         elif name in B_PRODUCING_LANDS or name in G_PRODUCING_LANDS:
             base += 2
 
@@ -563,9 +582,11 @@ class GameState:
         return ({"B"} if land in B_PRODUCING_LANDS else set()) | ({"G"} if land in G_PRODUCING_LANDS else set())
 
     def _colour_sources(self) -> tuple[int, int]:
-        """(black, green) lands on the battlefield."""
+        """(black, green) lands on the battlefield: beside Urborg every land
+        is black."""
         colours = [self._land_colours(l) for l in self.battlefield_lands]
-        return sum("B" in c for c in colours), sum("G" in c for c in colours)
+        urborg = has_urborg(self.battlefield_lands)
+        return sum(urborg or "B" in c for c in colours), sum("G" in c for c in colours)
 
     def _choose_pathway_face(self) -> str:
         """The goldfish's rule: the face that adds a commander colour the lands
