@@ -1,16 +1,16 @@
 """Every deck's mana simulation that has a cost parser prices each symbol of a
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
-one mana that either of its colours pays in gathering-shadow, eternal-harvest,
-creeping-corruption, perpetual-bloom, scorched-orbit and the six modules on
+one mana that either of its colours pays in eternal-harvest,
+creeping-corruption, perpetual-bloom, scorched-orbit and the seven modules on
 the shared engine; a Phyrexian symbol is paid with 2 life, so it adds no mana;
 any other symbol ({C}, a colour outside the parser's colours, a two-colour
 hybrid symbol in the seven modules other than those eleven, a generic hybrid,
 colourless hybrid, hybrid Phyrexian or snow symbol) stops the module. The mana
-simulations do not import gate_tags_lib: of the 18 with a cost parser, 12 have
-their own, and anvil-chorus, broodfire-hatchery, hidden-legion, stampede-acres,
-tidal-legion and zada-hedron-grinder share the one in scripts/mana_engine_lib.py,
-the engine they run on (it reads hybrid symbols for every deck on it: owner
+simulations do not import gate_tags_lib: of the 18 with a cost parser, 11 have
+their own, and anvil-chorus, broodfire-hatchery, gathering-shadow,
+hidden-legion, stampede-acres, tidal-legion and zada-hedron-grinder share the
+one in scripts/mana_engine_lib.py, the engine they run on (it reads hybrid symbols for every deck on it: owner
 decision of 2026-12-27).
 titan-convergence's module has no cost parser: it prices a spell by its mana
 value.

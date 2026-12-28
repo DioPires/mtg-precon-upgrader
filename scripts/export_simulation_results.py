@@ -3904,7 +3904,7 @@ def parse_land_entry(text: str) -> tuple | str:
     Opponents follow the vanilla four-player model of the per-deck mana
     simulations: "unless you have two or more opponents" is always met, and
     "unless your opponents control eight or more lands" is met from your
-    fourth land drop (DEC-688 / DEC-929: land_enters_tapped in
+    fourth land drop (DEC-688 / DEC-929: the land entries of
     mana_simulation_gathering_shadow.py (Turbulent Springs, Turbulent
     Wetlands), mana_simulation_eternal_agony.py and
     mana_simulation_hoard_and_bleed.py (Turbulent Crater)).
