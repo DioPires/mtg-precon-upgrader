@@ -22,11 +22,19 @@ once, with a rock's or a fetched untapped land's mana added to that pool as it
 resolves (the template refilled the pool before each group, so one mana could
 pay for several cards, until it took this one pool on 2026-12-21).
 
-Generic takes {C}; then mana of one colour, in the order W, U, B, R, G; then
-wider mana, the fewest colours first, among equals as they stand. Known
-limit: what a payment leaves stands in that order, so a hybrid symbol paid
-later takes the first mana that fits in it; no payment looks ahead to the next
-cost.
+Generic takes {C}; then the Sage's mana, for a creature spell; then mana of
+one colour, in the order W, U, B, R, G; then wider mana, the fewest colours
+first, among equals as they stand. Known limit: what a payment leaves stands
+in that order, so a hybrid symbol paid later takes the first mana that fits in
+it; no payment looks ahead to the next cost.
+
+The mana of Transdimensional Bovine and of Somberwald Sage is each all of one
+colour, chosen when a coloured or hybrid symbol first needs it (no symbol
+takes it where the rest pays them all), and stays that colour. The choice does
+not look ahead either, so some legal sequences are missed (reads low): from a
+Forest, a Plains and the Bovine, {1}{G} takes the Forest and the Plains, and
+{G}{W} is then not payable (the cards: the Forest and one green mana of the
+Bovine's pay the first, the Plains and the other green one the second).
 
 A hybrid symbol ({G/W}, Mikey & Leo, Chaos & Order) is one mana that either of its colours pays (the
 fleet's other mana simulations with a cost parser read it the same way or stop on it;
@@ -119,10 +127,11 @@ Not modeled (the numbers read low for these):
   included, at {1}{G}{W}{W}): he is not a mana card and is never cast here.
 
 Reads high:
-- "Any one color" mana (Bovine, Sage) may split between {G} and {W}.
-- Restricted mana (Somberwald Sage, Delighted Halfling, Plaza of Heroes) pays
-  for noncreature and nonlegendary mana cards in play_turn, and counts toward
-  the mana totals and the spell-castability curve, not only toward Kwia.
+- Delighted Halfling's and Plaza of Heroes' mana, a colour only for a
+  legendary spell, pays for any spell as {G} or {W}, and counts toward the
+  colour figures and the spell-castability curve so, not only toward Kwia.
+- Somberwald Sage's mana, for creature spells only, pays for nothing else but
+  counts toward the mana totals and the colour figures.
 - Fetchlands stay on the battlefield as a land that can stand, on every
   later turn, for any basic they could find (whichever the next condition
   needs), and take nothing from the library.
@@ -189,6 +198,13 @@ def parse_mana_cost(mana_cost: str) -> dict:
 
 GW = frozenset({"G", "W"})
 COLORLESS = frozenset({"C"})
+SYMBOLS = frozenset("WUBRGC")
+
+# A mana is the set of the colours it may be. Beside them the set can hold the
+# name of a card whose mana of a turn is all of one colour, while that colour
+# is open (ONE_COLOUR), and CREATURES_ONLY, on mana for creature spells only.
+CREATURES_ONLY = "creature spells only"
+ONE_COLOUR = ["Transdimensional Bovine", "Somberwald Sage"]
 
 # --- Rock definitions ---
 
@@ -221,9 +237,9 @@ DORK_DEFS = {
     # {C}, or one mana of any color for a legendary spell (Kwia is legendary).
     "Delighted Halfling":      [GW],
     # Two mana of any one color.
-    "Transdimensional Bovine": [GW, GW],
+    "Transdimensional Bovine": [GW | {"Transdimensional Bovine"}] * 2,
     # Three mana of any one color, for creature spells only (Kwia is a creature).
-    "Somberwald Sage":         [GW, GW, GW],
+    "Somberwald Sage":         [GW | {"Somberwald Sage", CREATURES_ONLY}] * 3,
 }
 # One mana of each color among permanents you control.
 VIVID_DORKS = {"Bloom Tender", "Faeburrow Elder"}
@@ -404,16 +420,57 @@ class ManaPool:
     def count_color(self, color: str) -> int:
         return sum(1 for s in self.sources if color in s)
 
-    def _allocate(self, pips: dict) -> tuple[bool, list[frozenset] | None]:
-        needed = {c: pips.get(c, 0) for c in "WUBRG"}
+    def _allocate(self, pips: dict, creature: bool = False) -> tuple[bool, list[frozenset] | None]:
+        """``creature``: whether the cost is a creature spell's.
+
+        Mana all of one colour pays no symbol where the rest pays them all,
+        and its colour stays open (generic that leaves one of it leaves plain
+        mana); else it is taken as white, then green, the Sage's before the
+        Bovine's, and what is left of it is of that colour."""
         generic = pips.get("generic", 0)
-        hybrid = pips.get("hybrid", [])
-        total_needed = sum(needed.values()) + generic + len(hybrid)
-
-        if self.total < total_needed:
+        total_needed = sum(pips.get(c, 0) for c in "WUBRG") + generic + len(pips.get("hybrid", []))
+        spendable = [s for s in self.sources if creature or CREATURES_ONLY not in s]
+        if len(spendable) < total_needed:
             return False, None
+        cards = [name for name in ONE_COLOUR if any(name in s for s in spendable)]
+        for colours in itertools.product(("", "W", "G"), repeat=len(cards)):
+            taken = dict(zip(cards, colours))
+            pool = []
+            for s in spendable:
+                name = next((name for name in cards if name in s), None)
+                if name:
+                    s = s - SYMBOLS if not taken[name] else s - GW - {name} | {taken[name]}
+                pool.append(s)
+            available = self._pay_symbols(pool, pips)
+            if available is None:
+                continue
+            available = [s if s & SYMBOLS else s | GW for s in available]
+            # Generic mana, in the module docstring's order.
+            available.sort(key=self._generic_order)
+            available = available[generic:]
+            for name in cards:
+                if sum(1 for s in available if name in s) == 1:
+                    available = [s - {name} for s in available]
+            return True, available + [s for s in self.sources if not creature and CREATURES_ONLY in s]
+        return False, None
 
-        available = list(self.sources)
+    @staticmethod
+    def _generic_order(source: frozenset) -> tuple:
+        colours = source & SYMBOLS
+        if CREATURES_ONLY in source:
+            return 1, 0, 0
+        if colours == COLORLESS:
+            return 0, 0, 0
+        return 2, len(colours), "WUBRG".index(*colours) if len(colours) == 1 else 0
+
+    @staticmethod
+    def _pay_symbols(sources: list[frozenset], pips: dict) -> list[frozenset] | None:
+        needed = {c: pips.get(c, 0) for c in "WUBRG"}
+        hybrid = pips.get("hybrid", [])
+        available = list(sources)
+
+        def width(source):
+            return len(source & SYMBOLS), CREATURES_ONLY in source
 
         for _ in range(sum(needed.values())):
             best_color = None
@@ -423,7 +480,7 @@ class ManaPool:
                     continue
                 supply = sum(1 for s in available if color in s)
                 if supply == 0:
-                    return False, None
+                    return None
                 ratio = supply / needed[color]
                 if ratio < best_ratio:
                     best_ratio = ratio
@@ -433,19 +490,19 @@ class ManaPool:
                 break
 
             best_idx = None
-            best_flex = float("inf")
+            best_flex = (float("inf"),)
             for i, s in enumerate(available):
-                if best_color in s and len(s) < best_flex:
+                if best_color in s and width(s) < best_flex:
                     best_idx = i
-                    best_flex = len(s)
+                    best_flex = width(s)
 
             if best_idx is None:
-                return False, None
+                return None
             available.pop(best_idx)
             needed[best_color] -= 1
 
         if any(v > 0 for v in needed.values()):
-            return False, None
+            return None
 
         # Hybrid symbols after the coloured pips: each takes the narrowest
         # source that makes one of its colours.
@@ -455,22 +512,16 @@ class ManaPool:
         for colours in hybrid:
             fits = [i for i, s in enumerate(available) if s & colours]
             if not fits:
-                return False, None
-            available.pop(min(fits, key=lambda i: len(available[i])))
+                return None
+            available.pop(min(fits, key=lambda i: width(available[i])))
+        return available
 
-        # Generic mana, in the module docstring's order.
-        available.sort(key=lambda s: (len(s), "CWUBRG".index(*s) if len(s) == 1 else 0))
-        if len(available) < generic:
-            return False, None
-
-        return True, available[generic:]
-
-    def can_cast(self, pips: dict) -> bool:
-        ok, _ = self._allocate(pips)
+    def can_cast(self, pips: dict, creature: bool = False) -> bool:
+        ok, _ = self._allocate(pips, creature)
         return ok
 
-    def after_spending(self, pips: dict) -> "ManaPool":
-        ok, remaining = self._allocate(pips)
+    def after_spending(self, pips: dict, creature: bool = False) -> "ManaPool":
+        ok, remaining = self._allocate(pips, creature)
         return ManaPool(remaining if ok else [])
 
 
@@ -733,8 +784,8 @@ class GameState:
             candidates.append((pips["total"], DORK_ORDER.index(name), name, pips))
         candidates.sort()
         for _, _, name, pips in candidates:
-            if pool.can_cast(pips):
-                pool = pool.after_spending(pips)
+            if pool.can_cast(pips, creature=True):
+                pool = pool.after_spending(pips, creature=True)
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
                 self._point(pool)
@@ -797,7 +848,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
         # Known limit: a cost of Phyrexian symbols only (paid with life) reads as 0 and is skipped here.
         if pips["total"] == 0 and not pips["X"]:
             continue
-        if pool.can_cast(pips):
+        if pool.can_cast(pips, "Creature" in meta.get("type_line", "").split("//")[0]):
             castable.append(card)
     return castable
 
@@ -879,7 +930,7 @@ def run_simulation(decklist: list[str], metadata: dict,
                 zero_g_by_turn[t] += 1
 
             # Commander cast tracking: first turn Kwia Vigorbloom is castable.
-            if cmd_cast_turn is None and any(pool.can_cast(KWIA_PIPS) for pool in pools):
+            if cmd_cast_turn is None and any(pool.can_cast(KWIA_PIPS, creature=True) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 

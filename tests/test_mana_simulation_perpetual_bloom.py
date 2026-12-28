@@ -18,6 +18,7 @@ METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 G, W, C, GW = frozenset("G"), frozenset("W"), frozenset("C"), frozenset("GW")
 WITCH = "Witch Enchanter // Witch-Blessed Meadow"
 BALA = "Bala Ged Recovery // Bala Ged Sanctuary"
+BOVINE, SAGE = "Transdimensional Bovine", "Somberwald Sage"
 FILLER = "Swords to Plowshares"   # an instant: never a land drop or a mana card here
 
 
@@ -95,9 +96,9 @@ class CreatureManaTests(unittest.TestCase):
             ("Faeburrow Elder", both, 1, [W, G]),
             # "{G} equal to the number of counters on her": one more each first main phase
             ("Jadzia Dax, Living Legacy", green, 3, [G, G, G]),
-            # "two mana of any one color" / "three mana of any one color"
-            ("Transdimensional Bovine", green, 1, [GW, GW]),
-            ("Somberwald Sage", green, 1, [GW, GW, GW]),
+            # "two mana of any one color" / "three mana of any one color ... only to cast creature spells"
+            (BOVINE, green, 1, [GW | {BOVINE}] * 2),
+            (SAGE, green, 1, [GW | {SAGE, sim.CREATURES_ONLY}] * 3),
         ]
         for name, board, turns_ready, want in cases:
             with self.subTest(card=name, board=board["permanent_colors"]):
@@ -201,14 +202,15 @@ def one_game(seven, metadata=METADATA, bottom=()):
 HERD = "Storm Herd"   # {8}{W}{W}: a filler no turn here can cast, so it never counts as a castable spell
 
 
-def drawn_game(seven, draws=(), filler=HERD):
+def drawn_game(seven, draws=(), filler=HERD, bottom=(), metadata=METADATA):
     """run_simulation over one pinned game: ``seven`` padded with ``filler``
     is the opening hand, ``draws`` the cards drawn on turns 1, 2, ... in that
-    order, then ``filler`` for every later draw."""
+    order, then ``filler`` for every later draw; ``bottom`` lies under them,
+    where a search finds it and no draw reaches it."""
     later = list(draws) + [filler] * (15 - len(draws))
-    order = list(reversed(later)) + list(seven) + [filler] * (7 - len(seven))
+    order = list(bottom) + list(reversed(later)) + list(seven) + [filler] * (7 - len(seven))
     with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+        return sim.run_simulation(list(order), metadata, 1)
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -284,6 +286,107 @@ class SpendableManaTests(unittest.TestCase):
         # {W}{C}{C} (3) can. Turn 1: {W}, no.
         stats = drawn_game(["Plains", "Plains", "The Gaffer"], draws=[HERD, "Sol Ring"])
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+
+
+class ManaOfOneColourTests(unittest.TestCase):
+    """Transdimensional Bovine ({2}{G}): "{T}: Add two mana of any one color."
+    Somberwald Sage ({2}{G}): "{T}: Add three mana of any one color. Spend this
+    mana only to cast creature spells." The board of these games: Forest,
+    Winding Canyons and Gavony Township ("{T}: Add {C}.") on turns 1 to 3, in
+    that order (a land that makes a colour first, then the last by name); turn
+    3 pays for the Sage or the Bovine, which makes its mana from turn 4."""
+
+    LANDS = ["Forest", "Winding Canyons", "Gavony Township"]
+
+    def castable(self, card, creatures, turn, metadata=METADATA):
+        """Whether ``card`` counts as castable on ``turn``, with ``creatures``
+        cast on turns 3, 4, ..., one a turn."""
+        stats = drawn_game(self.LANDS + [card], draws=[HERD] * 2 + creatures, metadata=metadata)
+        return stats["castable_spell_by_turn"][turn]
+
+    def test_the_mana_of_one_card_pays_one_colour(self):
+        # Turn 4 draws Elvish Mystic ({G}): the Forest pays it. Faeburrow
+        # Elder ({1}{G}{W}) then asks {G} and {W} of the card's mana, which is
+        # of one colour: it waits. Turn 5 adds the Mystic's {G}.
+        # Bovine: turn 4, {G}{C}{C} and two, 5; turn 5, 6. Sage: 6, then 7.
+        # (Were each mana of its own colour, the Elder would come out on turn
+        # 4 and turn 5 have its {G}{W} too: 8 and 9.)
+        for card, want in ((BOVINE, [1, 2, 3, 5, 6]), (SAGE, [1, 2, 3, 6, 7])):
+            with self.subTest(card=card):
+                stats = drawn_game(self.LANDS + [card, "Faeburrow Elder"], draws=[HERD] * 3 + ["Elvish Mystic"])
+                self.assertEqual([stats["mana_by_turn"][t][0] for t in range(1, 6)], want)
+
+    def test_the_sage_pays_for_creature_spells_alone(self):
+        # Turn 4: {G}{C}{C} and the Sage's three. Sunscorch Regent ({3}{W}{W},
+        # a creature): {W}{W} and one more off the Sage. Well of Lost Dreams
+        # ({4}, an artifact) and Dawn of Hope ({1}{W}, an enchantment) have
+        # {G}{C}{C} alone: three mana, none white. The Bovine's two pay for
+        # any spell: {W}{W} of the Regent's five, one of the Well's four, the
+        # Hope's {W}.
+        cases = {(SAGE, "Sunscorch Regent"): 1, (SAGE, "Well of Lost Dreams"): 0, (SAGE, "Dawn of Hope"): 0,
+                 (BOVINE, "Sunscorch Regent"): 1, (BOVINE, "Well of Lost Dreams"): 1, (BOVINE, "Dawn of Hope"): 1}
+        self.assertEqual({case: self.castable(case[1], [case[0]], 4) for case in cases}, cases)
+
+    def test_the_sage_pays_for_kwia(self):
+        # Turn 4: Kwia Vigorbloom ({3}{G}{W}{W}, a creature): {G} off the
+        # Forest, {W}{W} and {1} off the Sage, {C}{C}.
+        stats = drawn_game(self.LANDS + [SAGE])
+        self.assertEqual(([stats["mana_by_turn"][t][0] for t in (3, 4)], stats["commander_castable_turn"]),
+                         ([3, 6], [4]))
+
+    def test_the_sage_pays_for_no_search(self):
+        # Winding Canyons, Gavony Township, and Gathering Place ({C}; {G} or
+        # {W} only on the turn it entered or with a basic land) drawn on turn
+        # 3: its {G} casts the Sage. Turn 4: {C}{C}{C} and the Sage's three,
+        # 6. Three Visits ({1}{G}, a sorcery), drawn then, has no {G}: it
+        # waits, and turn 5 has 6 again (were it cast, Temple Garden, no basic
+        # land, would make 7). Kwia ({3}{G}{W}{W}) is payable on no turn: the
+        # Sage's mana alone has a colour, and it is one colour.
+        stats = drawn_game(["Winding Canyons", "Gavony Township", SAGE],
+                           draws=[HERD, HERD, "Gathering Place", "Three Visits"], bottom=["Temple Garden"])
+        self.assertEqual(([stats["mana_by_turn"][t][0] for t in (3, 4, 5)], stats["commander_castable_turn"]),
+                         ([3, 6, 6], []))
+
+    def test_the_sage_pays_for_no_aura(self):
+        # The same three lands and the Sage. Turn 4: Canopy Vista, a Forest,
+        # enters tapped (no basic land out): {C}{C}{C} and the Sage's three, 6.
+        # Utopia Sprawl ({G}, an enchantment) has no {G}: it waits for the
+        # Vista's on turn 5, 7 at that turn's first point, and adds its {W}
+        # from turn 6: 8. (Cast on turn 4 it would make turn 5 have 8.)
+        stats = drawn_game(["Winding Canyons", "Gavony Township", SAGE, "Utopia Sprawl"],
+                           draws=[HERD, HERD, "Gathering Place", "Canopy Vista"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (3, 4, 5, 6)], [3, 6, 7, 8])
+
+    def test_the_sage_pays_for_no_rock(self):
+        # Forest, Plains, Plains, the Sage on turn 3. Turn 4 draws Arcane
+        # Signet ({2}, an artifact): two of the three lands pay it, and the
+        # third and the Signet are two mana for Well of Lost Dreams ({4}, an
+        # artifact), three before the Signet. (Did the Sage pay for the
+        # Signet, the lands and the Signet would be the Well's four.) Turn 5:
+        # three lands and the Signet cast it.
+        stats = drawn_game(["Forest", "Plains", "Plains", SAGE, "Well of Lost Dreams"],
+                           draws=[HERD] * 3 + ["Arcane Signet"])
+        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (4, 5)], [0, 1])
+
+    def test_both_in_one_pool_are_each_of_one_colour(self):
+        # Sage on turn 3, Bovine on turn 4 ({G} off the Forest). Turn 5:
+        # {G}{C}{C}, three of one colour and two of one colour. A made-up spell
+        # of coloured symbols alone, beside them:
+        # {W}{W}{G}{G}{G}{G}: white off the Bovine, green off the Sage and the
+        # Forest. {W}{W}{W}{G}{G}{G}: the other way round. Five {W} and a {G}:
+        # both white. {W}{W}{W}{W}{G}{G}: four {W} take both cards, and the
+        # Forest alone is green (were each mana of its own colour, one of the
+        # five would be the second {G}). A sorcery has {G}{C}{C} and the
+        # Bovine's two: {W}{W} beside the Forest's {G}, never three {W}, nor a
+        # {W} and two {G}.
+        cases = {("Creature", "{W}{W}{G}{G}{G}{G}"): 1, ("Creature", "{W}{W}{W}{G}{G}{G}"): 1,
+                 ("Creature", "{W}{W}{W}{W}{W}{G}"): 1, ("Creature", "{W}{W}{W}{W}{G}{G}"): 0,
+                 ("Sorcery", "{2}{W}{W}{G}"): 1, ("Sorcery", "{W}{W}{W}"): 0, ("Sorcery", "{W}{G}{G}"): 0}
+        got = {}
+        for type_line, cost in cases:
+            metadata = {**METADATA, "Probe": {"type_line": type_line, "mana_cost": cost, "colors": ["W", "G"]}}
+            got[type_line, cost] = self.castable("Probe", [SAGE, BOVINE], 5, metadata)
+        self.assertEqual(got, cases)
 
 
 class LandEntryTests(unittest.TestCase):
