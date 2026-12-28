@@ -1,5 +1,5 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
-hidden-legion, stampede-acres and zada-hedron-grinder).
+hidden-legion, stampede-acres, tidal-legion and zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
@@ -75,7 +75,12 @@ class FromTurn:
     turn: int
 
 
-Entry = Untapped | Tapped | NeedsLand | NeedsOtherLands | AtMostOtherLands | FromTurn
+@dataclass(frozen=True)
+class NeedsCommander:
+    """Enters tapped unless the commander is out, in a deck that casts it."""
+
+
+Entry = Untapped | Tapped | NeedsLand | NeedsOtherLands | AtMostOtherLands | FromTurn | NeedsCommander
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,14 @@ class Copies:
     when there is none. Lands that copy have no type to copy."""
 
 
+class Category(Enum):
+    """Where the published composition counts a card: a key of what
+    ``ManaEngine.classify_cards`` returns."""
+    LANDS = "lands"
+    ROCKS = "rocks"
+    SPELLS = "spells"
+
+
 @dataclass(frozen=True)
 class Land:
     """``makes``: the one mana it taps for. ``rank``: what the deck adds to
@@ -92,12 +105,15 @@ class Land:
     when it would enter untapped; the highest is played. ``types``: the land
     types a rule or a search can name. ``castable``: a spell // land card that
     counts as a castable spell too while it is in the hand, at its front
-    half's cost; it is played as the land alone."""
+    half's cost; it is played as the land alone. ``published``: where the
+    composition counts it, among the lands or, a spell // land card, among the
+    spells; a game does not read it."""
     makes: str | Copies
     rank: int
     entry: Entry = Untapped()
     types: str = ""
     castable: bool = False
+    published: Category = Category.LANDS
 
 
 @dataclass(frozen=True)
@@ -111,7 +127,7 @@ class Fetch:
     rank: int
     untapped_from: int = 1
     # Itself it makes nothing, enters untapped, has no type and is no spell.
-    makes, entry, types, castable = "", Untapped(), "", False
+    makes, entry, types, castable, published = "", Untapped(), "", False, Category.LANDS
 
 
 @dataclass(frozen=True)
@@ -182,6 +198,13 @@ class PayoffsCast:
 def is_count(number) -> bool:
     """Whether ``number`` is a whole number of 1 or more."""
     return type(number) is int and number > 0
+
+
+def games_argument(text: str) -> int:
+    """The command line's number of games."""
+    if not re.fullmatch("0*[1-9][0-9]*", text):
+        raise argparse.ArgumentTypeError(f"{text!r} is no whole number of 1 or more")
+    return int(text)
 
 
 def is_kind(kind) -> bool:
@@ -256,7 +279,7 @@ class ManaDeck:
             makes_one = isinstance(land, Fetch) or isinstance(land, Land) and (
                 isinstance(land.makes, Copies) or self.reads_mana(land.makes) and len(land.makes.split()) == 1)
             if not (makes_one and type(land.rank) is int and isinstance(land.types, str)
-                    and type(land.castable) is bool):
+                    and type(land.castable) is bool and land.published in (Category.LANDS, Category.SPELLS)):
                 raise self.refusal(f"{name}: {land} is not read")
         for name, land in self.lands.items():
             if isinstance(land, Fetch) and not (self.reads_types(land.finds) and is_count(land.untapped_from)):
@@ -337,6 +360,8 @@ class ManaDeck:
                 return self.reads_types(types) and is_count(count)
             case NeedsOtherLands(number) | AtMostOtherLands(number) | FromTurn(number):
                 return is_count(number)
+            case NeedsCommander():
+                return self.casts_commander
         return False
 
     def check_typed_cost(self, name: str, cost: str):
@@ -644,7 +669,7 @@ class Game:
                 self.hand.append(self.library.pop())
 
     def enters_tapped(self, name: str) -> bool:
-        return self.engine.enters_tapped(name, self.lands, self.turn)
+        return self.engine.enters_tapped(name, self.lands, self.turn, self.commander_out)
 
     def land_makes(self, name: str) -> Pool:
         """The mana of a land beside the lands out."""
@@ -857,6 +882,17 @@ class ManaEngine:
 
     # Facts
 
+    def is_land(self, name: str, metadata: dict) -> bool:
+        """Whether a card is a land: its front face is one, or the deck
+        declares it in ``lands``. A card with a land back that is not declared
+        is a spell when it transforms ("layout": "transform"); any other, a
+        spell // land card, is a land with no entry, which stops the run."""
+        if name in self.deck.lands:
+            return True
+        card = metadata.get(name, {})
+        front, _, back = card.get("type_line", "").partition("//")
+        return "Land" in front or "Land" in back and card.get("layout") != "transform"
+
     def land(self, name: str) -> Land | Fetch:
         """A land with no entry stops the run."""
         if name not in self.deck.lands:
@@ -864,7 +900,7 @@ class ManaEngine:
                                     "read its mana and how it enters off its text and add them")
         return self.deck.lands[name]
 
-    def enters_tapped(self, name: str, others: list[str], turn: int) -> bool:
+    def enters_tapped(self, name: str, others: list[str], turn: int, commander_out: bool) -> bool:
         match self.land(name).entry:
             case Untapped():
                 return False
@@ -878,6 +914,8 @@ class ManaEngine:
                 return len(others) > count
             case FromTurn(first):
                 return turn < first
+            case NeedsCommander():
+                return not commander_out
 
     def parse_mana_cost(self, mana_cost: str) -> dict:
         return self.deck.parse_mana_cost(mana_cost)
@@ -896,12 +934,17 @@ class ManaEngine:
         return cards
 
     def classify_cards(self, decklist: list[str], metadata: dict) -> dict:
-        """The composition the exporter publishes; a card with a land face is a land."""
-        classified = {"lands": [], "rocks": [], "spells": []}
+        """The composition the exporter publishes: a land (``is_land``) counts
+        where it is declared ``published``."""
+        classified = {category.value: [] for category in Category}
         for name in decklist:
-            kind = ("rocks" if name in self.deck.rocks
-                    else "lands" if "Land" in metadata.get(name, {}).get("type_line", "") else "spells")
-            classified[kind].append(name)
+            if name in self.deck.rocks:
+                category = Category.ROCKS
+            elif not self.is_land(name, metadata):
+                category = Category.SPELLS
+            else:
+                category = self.deck.lands[name].published if name in self.deck.lands else Category.LANDS
+            classified[category.value].append(name)
         return classified
 
     # Mulligan
@@ -975,7 +1018,7 @@ class ManaEngine:
     def run_simulation(self, decklist: list[str], metadata: dict, num_games: int = NUM_GAMES) -> dict:
         """``num_games`` games as one record. A turn is read at its points: the
         total and each colour at their own highest, a cost payable at one."""
-        land_set = {name for name in decklist if "Land" in metadata.get(name, {}).get("type_line", "")}
+        land_set = {name for name in decklist if self.is_land(name, metadata)}
         for name in sorted(land_set):
             self.land(name)                  # before the first shuffle, drawn or not
         cards = self.cards_of(decklist, metadata, land_set)
@@ -1042,13 +1085,16 @@ class ManaEngine:
         return self.run_simulation(*args)
 
     def main(self, deck_name: str, commander: str):
-        """The deck module's command line: figures on the console, or, with
-        --json, the exporter's simulation.json. The names are for its texts;
-        the arguments are read before any file."""
+        """The deck module's command line: figures on the console, off as many
+        games as --games says, or, with --json, the exporter's
+        simulation.json, off the exporter's own number of games. The names are
+        for its texts; the arguments are read before any file."""
         parser = argparse.ArgumentParser(
             description=f"Monte Carlo mana base simulation for {deck_name} ({commander})")
         parser.add_argument("--json", action="store_true",
                             help="Write simulation.json instead of console output")
+        parser.add_argument("--games", type=games_argument, default=NUM_GAMES,
+                            help=f"Games the console output is read off (default: {NUM_GAMES}); not read with --json")
         args = parser.parse_args()
         folder = PROJECT_ROOT / "data" / "commanders" / self.deck.deck_id
         deck_data = json.loads((folder / "deck.json").read_text())
@@ -1074,19 +1120,19 @@ class ManaEngine:
             return
 
         workers = os.cpu_count() or 4
-        print(f"Running {NUM_GAMES:,} game simulations ({workers} workers)...")
-        sizes = [NUM_GAMES // workers + (i < NUM_GAMES % workers) for i in range(workers)]
+        print(f"Running {args.games:,} game simulations ({workers} workers)...")
+        sizes = [args.games // workers + (i < args.games % workers) for i in range(workers)]
         with multiprocessing.Pool(workers) as pool:
             stats = self.merge_stats(pool.map(self.run_chunk, [(decklist, metadata, n) for n in sizes]))
         turns = range(1, NUM_TURNS + 1)
-        print(f"\n--- Results ({NUM_GAMES:,} games) ---")
+        print(f"\n--- Results ({args.games:,} games) ---")
         print("  Median mana: " + ", ".join(f"T{t} {statistics.median(stats['mana_by_turn'][t]):g}" for t in turns))
-        print(f"  Kept first hand: {stats['mulligan_attempts'][0] / NUM_GAMES * 100:.1f}%")
+        print(f"  Kept first hand: {stats['mulligan_attempts'][0] / args.games * 100:.1f}%")
         print("  Commander payable by turn: "
-              + ", ".join(f"T{t} {stats['commander_by_turn'][t] / NUM_GAMES * 100:.1f}%" for t in turns))
+              + ", ".join(f"T{t} {stats['commander_by_turn'][t] / args.games * 100:.1f}%" for t in turns))
         if stats["commander_castable_turn"]:
             print(f"  Commander median turn: {statistics.median(stats['commander_castable_turn']):g}")
         for key, figure in self.deck.figures.items():
             print(f"  {key}: " + ", ".join(
                 f"T{t} {statistics.median(stats[key][t]):g}" if figure is Figure.KIND_OUT
-                else f"T{t} {stats[key][t] / NUM_GAMES * 100:.1f}%" for t in turns))
+                else f"T{t} {stats[key][t] / args.games * 100:.1f}%" for t in turns))

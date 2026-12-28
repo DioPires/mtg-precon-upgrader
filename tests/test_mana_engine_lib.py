@@ -5,15 +5,17 @@ declared facts the card data also holds, its independence of cards and of the
 hand-read mana table, and the command line. The games it plays are pinned
 through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
 _broodfire_hatchery.py, _hidden_legion.py, _stampede_acres.py,
-_zada_hedron_grinder.py, _mana_cards.py and _tables.py); thirteen things no
-deck's cards show whole (how many searches a turn, the order of generic mana, a
-new colour before more colours, a search beside a fetch land that found nothing,
-a search that finds a land that copies, a kind of card and what comes off its
-cost, a mana creature of the deployed kind left for a later turn, a fixed number
-of mana of one colour, one mana of one colour, made or left, that is plain mana,
-a hybrid cost with one colour of the deck, a commander payable on one turn and
-not on the next, the place of the commander and the payoffs among the turn's
-other casts, a payoff held twice) are played here on made-up decks.
+_tidal_legion.py, _zada_hedron_grinder.py, _mana_cards.py and _tables.py);
+thirteen things no deck's cards show whole (how many searches a turn, the order
+of generic mana, a new colour before more colours, a search beside a fetch land
+that found nothing, a search that finds a land that copies, a kind of card and
+what comes off its cost, a mana creature of the deployed kind left for a later
+turn, a fixed number of mana of one colour, one mana of one colour, made or
+left, that is plain mana, a hybrid cost with one colour of the deck, a commander
+payable on one turn and not on the next, the place of the commander and the
+payoffs among the turn's other casts, a payoff held twice) are played here on
+made-up decks, and which cards are lands on two of the decks, with a card added
+or its data damaged.
 """
 
 import ast
@@ -46,7 +48,7 @@ ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
 # The decks on the engine and the colours their records report.
 DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "hidden-legion": "WUBRG", "stampede-acres": "WUBRG",
-         "zada-hedron-grinder": "R"}
+         "tidal-legion": "U", "zada-hedron-grinder": "R"}
 TURNS = list(range(1, 11))
 
 
@@ -77,19 +79,22 @@ class ModuleContractTests(unittest.TestCase):
     # By deck: a basic land and its colour (Plains and {W} where none is
     # named); what {X}{3}{W} // {W}{W}, of that colour, reads as; and a deck of
     # twenty of that basic after its mulligans: the hand, the library, the
-    # mulligans taken (a seven of lands is kept in anvil-chorus and
-    # zada-hedron-grinder, mulliganed twice in the other three).
-    BASIC = {"zada-hedron-grinder": ("Mountain", "R")}
+    # mulligans taken (a seven of lands is kept in anvil-chorus, tidal-legion
+    # and zada-hedron-grinder, mulliganed twice in the other three).
+    BASIC = {"tidal-legion": ("Island", "U"), "zada-hedron-grinder": ("Mountain", "R")}
     FIVE_COLOURS = {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 4, "X": True}
     PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
               "broodfire-hatchery": FIVE_COLOURS, "hidden-legion": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS,
+              "tidal-legion": {"generic": 3, "U": 1, "hybrid": [], "total": 4, "X": True},
               "zada-hedron-grinder": {"generic": 3, "R": 1, "hybrid": [], "total": 4, "X": True}}
     KEPT = {"anvil-chorus": (7, 13, 0), "broodfire-hatchery": (6, 14, 2), "hidden-legion": (6, 14, 2),
-            "stampede-acres": (6, 14, 2), "zada-hedron-grinder": (7, 13, 0)}
+            "stampede-acres": (6, 14, 2), "tidal-legion": (7, 13, 0), "zada-hedron-grinder": (7, 13, 0)}
     ROCKS = {"anvil-chorus": {"Sol Ring": 1, "Arcane Signet": 2},
              "broodfire-hatchery": {"Sol Ring": 1, "Arcane Signet": 2},
              "hidden-legion": {"Sol Ring": 1, "Arcane Signet": 2, "Fellwar Stone": 2},
              "stampede-acres": {"Sol Ring": 1, "Arcane Signet": 2},
+             "tidal-legion": {"Sol Ring": 1, "Arcane Signet": 2, "Thought Vessel": 2, "Commander's Sphere": 3,
+                              "Patchwork Banner": 3},
              "zada-hedron-grinder": {"Sol Ring": 1}}
 
     def test_a_deck_module_offers_what_the_exporter_and_the_tests_call(self):
@@ -125,11 +130,21 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(sim.NUM_TURNS, 10)
         self.assertIs(sim.random, random)
 
+    def test_a_castable_land_is_published_among_the_lands_unless_declared_otherwise(self):
+        # Both are spell // land cards that count as castable spells; the
+        # exporter's composition is not read off a game.
+        for deck_id, name, kind in (("zada-hedron-grinder", "Valakut Awakening // Valakut Stoneforge", "lands"),
+                                    ("tidal-legion", "Sink into Stupor // Soporific Springs", "spells")):
+            with self.subTest(deck=deck_id, card=name):
+                self.assertEqual(deck_module(deck_id).classify_cards([name, "Sol Ring"], METADATA),
+                                 {"lands": [], "rocks": ["Sol Ring"], "spells": [], kind: [name]})
+
 
 # The figures a deck reports beyond every deck's, and whether each holds one
 # number a game or counts games.
 FIGURES = {"hidden-legion": {"changelings_by_turn": "lists", "ur_castable_by_turn": "counts",
                              "engine_ready_by_turn": "counts"},
+           "tidal-legion": {"engine_ready_by_turn": "counts"},
            "zada-hedron-grinder": {"engine_ready_by_turn": "counts"}}
 
 
@@ -168,6 +183,74 @@ def misfits(record, games, colours, figures):
     return sorted(set(record) ^ set(shape)) + [key for key in shape if key in record and not shape[key](record[key])]
 
 
+class LandRuleTests(unittest.TestCase):
+    """Which cards are lands: a card whose front face is one, and a card the
+    deck declares in ``lands``. The decks hold no transforming card, so the
+    games are played with one added."""
+
+    def test_a_transforming_card_with_a_land_back_is_a_spell(self):
+        # Search for Azcanta {1}{U}, Legendary Enchantment, and Ojer Axonil,
+        # Deepest Might {2}{R}{R}, Legendary Creature, transform into a land on
+        # the battlefield; neither can be played as one. As many basics as the
+        # card costs: castable from the turn of the last one, never a land
+        # drop, and the kept hand holds the basics alone.
+        azcanta = {"type_line": "Legendary Enchantment // Legendary Land", "mana_cost": "{1}{U}", "cmc": 2,
+                   "layout": "transform"}
+        for deck_id, basic, cost, card, data in (
+                ("tidal-legion", "Island", 2, "Search for Azcanta // Azcanta, the Sunken Ruin", azcanta),
+                ("zada-hedron-grinder", "Mountain", 4, "Ojer Axonil, Deepest Might // Temple of Power", None)):
+            with self.subTest(deck=deck_id, card=card):
+                sim, metadata = deck_module(deck_id), {**METADATA, **({card: data} if data else {})}
+                self.assertEqual(sim.classify_cards([basic, card], metadata),
+                                 {"lands": [basic], "rocks": [], "spells": [card]})
+                stats = self.play(sim, [basic] * cost + [card], metadata)
+                self.assertEqual(([stats["mana_by_turn"][turn][0] for turn in TURNS],
+                                  [stats["castable_spell_by_turn"][turn] for turn in TURNS],
+                                  dict(stats["hand_land_counts"])),
+                                 ([min(turn, cost) for turn in TURNS], [int(turn >= cost) for turn in TURNS],
+                                  {cost: 1}))
+
+    def test_a_declared_land_is_one_whatever_its_card_data_says(self):
+        # With its type line lost, a declared spell // land card is still a
+        # land of the kept hand (a hand of one source would be mulliganed) and
+        # the turn-2 land drop: Soporific Springs untapped, Valakut Stoneforge
+        # tapped. It is published where it is declared to be.
+        for deck_id, basic, name, kind, second in (
+                ("tidal-legion", "Island", "Sink into Stupor // Soporific Springs", "spells", 2),
+                ("zada-hedron-grinder", "Mountain", "Valakut Awakening // Valakut Stoneforge", "lands", 1)):
+            for damage in ("", "Instant"):
+                with self.subTest(deck=deck_id, card=name, type_line=damage):
+                    sim, metadata = deck_module(deck_id), {**METADATA, name: {**METADATA[name], "type_line": damage}}
+                    self.assertEqual(sim.classify_cards([name], metadata), {"lands": [], "rocks": [], "spells": [],
+                                                                           kind: [name]})
+                    stats = self.play(sim, [basic, name], metadata)
+                    self.assertEqual((dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"]),
+                                      [stats["mana_by_turn"][turn][0] for turn in (1, 2, 3)]),
+                                     ({0: 1}, {2: 1}, [1, second, 2]))
+
+    def test_any_other_card_with_a_land_face_needs_an_entry(self):
+        # A modal card with a land back (how it is read is each deck's to
+        # declare), one whose data does not say which kind it is, and a land
+        # that transforms into a creature.
+        modal = "Hydroelectric Specimen // Hydroelectric Laboratory"
+        abbey = "Westvale Abbey // Ormendahl, Profane Prince"
+        unsaid = {key: value for key, value in METADATA[modal].items() if key not in ("layout", "back_face")}
+        for label, card, metadata in (("modal", modal, METADATA), ("no layout", modal, {**METADATA, modal: unsaid}),
+                                      ("a land in front", abbey, METADATA)):
+            with self.subTest(label, card=card):
+                with self.assertRaisesRegex(ValueError, f"mana_simulation_tidal_legion: {card} has no land entry"):
+                    deck_module("tidal-legion").run_simulation([card] + ["Island"] * 17, metadata, 1)
+
+    def play(self, sim, hand, metadata):
+        """One game's record: ``hand``, then cards with no data."""
+        order = ([*hand, *["Filler Card"] * (19 - len(hand))])[::-1]
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            try:
+                return sim.run_simulation(list(order), metadata, 1)
+            except ValueError as error:
+                self.fail(f"the run stopped: {error}")
+
+
 class RecordTests(unittest.TestCase):
     """The record's keys and types, and the empty record before play. A fixed
     game asserts only the few figures it is about, so the games do not show
@@ -180,6 +263,7 @@ class RecordTests(unittest.TestCase):
                     "zero_u_by_turn", "zero_b_by_turn", "zero_r_by_turn", "zero_g_by_turn"}
     COLOUR_KEYS = {"anvil-chorus": {"w_by_turn", "zero_w_by_turn"}, "broodfire-hatchery": FIVE_COLOURS,
                    "hidden-legion": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS,
+                   "tidal-legion": {"u_by_turn", "zero_u_by_turn"},
                    "zada-hedron-grinder": {"r_by_turn", "zero_r_by_turn"}}
 
     def test_the_record_holds_exactly_the_decks_keys(self):
@@ -204,7 +288,8 @@ class RecordTests(unittest.TestCase):
                 with self.subTest(label, deck=deck_id):
                     self.assertEqual((len(record), misfits(record, games, colours, FIGURES.get(deck_id, {}))),
                                      ({"anvil-chorus": 10, "broodfire-hatchery": 18, "hidden-legion": 21,
-                                       "stampede-acres": 18, "zada-hedron-grinder": 11}[deck_id], []))
+                                       "stampede-acres": 18, "tidal-legion": 11,
+                                       "zada-hedron-grinder": 11}[deck_id], []))
 
     def test_merging_leaves_its_records_as_they_were(self):
         for deck_id in DECKS:
@@ -239,6 +324,8 @@ class SwitchTests(unittest.TestCase):
                               "searches_are_spells": True},
             "stampede-acres": {"most_lands": 5, "searches_a_turn": 1,
                                "searches_are_spells": True},
+            "tidal-legion": {"most_lands": 7, "searches_a_turn": 1,
+                             "searches_are_spells": False},
             "zada-hedron-grinder": {"most_lands": 7, "searches_a_turn": 1,
                                     "searches_are_spells": False}})
 
@@ -400,9 +487,9 @@ class KindTests(unittest.TestCase):
 
 
 class TurnOrderTests(unittest.TestCase):
-    """Made up: the one deck that casts its commander and its payoffs,
-    zada-hedron-grinder, has no search, mana creature, cost reducer or card
-    cast for its kind, and holds each payoff once. A turn pays for those that
+    """Made up: the two decks that cast their commander and their payoffs,
+    tidal-legion and zada-hedron-grinder, have no search, mana creature, cost
+    reducer or card cast for its kind, and hold each payoff once. A turn pays for those that
     make or save mana, then the commander, then the cards of the deployed
     kind, then the payoffs.
 
@@ -692,6 +779,27 @@ class CardDataTests(unittest.TestCase):
                         self.assertNotIn("Land", METADATA[name]["type_line"].split(" // ")[0].split())
                         self.assertRegex(METADATA[name]["mana_cost"].split(" // ")[0], r"\A(\{[^{}]+\})+\Z")
 
+    def test_a_land_published_as_a_spell_has_a_spell_half(self):
+        # No game reads where the composition counts a card.
+        for deck_id in DECKS:
+            for name, land in deck_module(deck_id).DECK.lands.items():
+                if land.published is not engine.Category.LANDS:
+                    with self.subTest(deck=deck_id, card=name):
+                        self.assertNotIn("Land", METADATA[name]["type_line"].split(" // ")[0].split())
+
+    def test_a_land_that_needs_the_commander_asks_for_what_the_commander_is(self):
+        # "unless you control a legendary creature": the entry rule reads the
+        # commander alone, so he must be one. A game reads the rule, not the
+        # card.
+        waiting = {(deck_id, name) for deck_id in DECKS for name, land in deck_module(deck_id).DECK.lands.items()
+                   if isinstance(land.entry, engine.NeedsCommander)}
+        self.assertEqual(waiting, {("tidal-legion", "Rivendell")})
+        for deck_id, name in waiting:
+            with self.subTest(deck=deck_id, card=name):
+                self.assertIn(" enters tapped unless you control a legendary creature.", METADATA[name]["oracle_text"])
+                front = METADATA[deck_data(deck_id)["commander"]]["type_line"].split("—")[0].split()
+                self.assertEqual({"Legendary", "Creature"} - set(front), set())
+
     def test_every_plains_of_anvil_chorus_is_basic(self):
         # Archaeomancer's Map and Stoic Farmer find a "basic Plains card"; the
         # declaration says the land type Plains, and a search that names two
@@ -761,7 +869,8 @@ class DeclarationTests(unittest.TestCase):
         "lands": {"Field": engine.Land("W", 1, types="Basic Meadow"),
                   "Slow Field": engine.Land("C", 0, engine.Tapped()), "Mirror": engine.Land(engine.Copies(), 0),
                   "Grove": engine.Fetch("Meadow", 5, untapped_from=3),
-                  "Ruse // Ruins": engine.Land("G", -1, castable=True)},
+                  "Ruse // Ruins": engine.Land("G", -1, castable=True, published=engine.Category.SPELLS),
+                  "Hall": engine.Land("G", 0, engine.NeedsCommander())},
         "rocks": {"Stone": engine.Rock("{1}", "C C")},
         "searches": {"Map": engine.LandSearch("Meadow", (engine.Goes.HAND,))},
         "creatures": {"Druid": engine.Creature("WG"), "Elder": engine.Creature("G", per="Elf"),
@@ -816,7 +925,8 @@ class DeclarationTests(unittest.TestCase):
             ("a commander cost of two halves", {"commander_cost": "{W//U}"}, "the commander"),
             ("a commander cost with {X}", {"commander_cost": "{X}{W}"}, "the commander"),
             ("a land that is no Land", {"lands": {**self.GOOD["lands"], "Odd Land": SimpleNamespace(
-                makes="W", rank=1, entry=engine.Untapped(), types="", castable=False)}}, "Odd Land"),
+                makes="W", rank=1, entry=engine.Untapped(), types="", castable=False,
+                published=engine.Category.LANDS)}}, "Odd Land"),
             ("a land of either of two colours, one another deck's", land("WU", 1), "Odd Land"),
             ("a land of another colour", land("U", 1), "Odd Land"),
             ("a land that makes two mana", land("W G", 1), "Odd Land"),
@@ -828,7 +938,11 @@ class DeclarationTests(unittest.TestCase):
             ("land types that are no text", land("W", 1, engine.Tapped(), ("Meadow",)), "Odd Land"),
             *((f"a castable mark that is {mark!r}", land("W", 1, engine.Tapped(), "", mark), "Odd Land")
               for mark in (1, 0, "{2}{W}", None)),
+            *((f"a land published among {where!r}", land("W", 1, engine.Tapped(), "", False, where), "Odd Land")
+              for where in ("lands", "spells", engine.Category.ROCKS, engine.Category, True, None)),
             ("an entry rule it does not know", land("W", 1, "tapped"), "Odd Land"),
+            ("a land that needs a commander never cast", {"casts_commander": False}, "Hall"),
+            ("a land that needs the commander, not filled in", land("W", 1, engine.NeedsCommander), "Odd Land"),
             ("an entry rule not filled in", land("W", 1, engine.Tapped), "Odd Land"),
             *((f"{rule.__name__} of {number!r}", land("W", 1, rule(number)), "Odd Land")
               for rule in (engine.NeedsOtherLands, engine.AtMostOtherLands, engine.FromTurn)
@@ -1087,6 +1201,8 @@ class CommandLineTests(unittest.TestCase):
                                  r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 3, spells: 57"),
                "stampede-acres": ("Field of Blades", "Baylen, the Haymaker",
                                   r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60"),
+               "tidal-legion": ("Tidal Legion", "Namor the Sub-Mariner",
+                                r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 5, spells: 57"),
                "zada-hedron-grinder": ("Hedron Storm", "Zada, Hedron Grinder",
                                        r"Lands: 34 \(incl\. 1 MDFCs\), rocks: 1, spells: 64")}
     MEDIANS = ", ".join(rf"T{turn} \d+(\.5)?" for turn in TURNS)
@@ -1094,20 +1210,94 @@ class CommandLineTests(unittest.TestCase):
     # The lines of the figures a deck reports beyond every deck's.
     FIGURE_LINES = {"hidden-legion": (rf"  changelings_by_turn: {MEDIANS}\n  ur_castable_by_turn: {SHARES}\n"
                                       rf"  engine_ready_by_turn: {SHARES}\n"),
+                    "tidal-legion": rf"  engine_ready_by_turn: {SHARES}\n",
                     "zada-hedron-grinder": rf"  engine_ready_by_turn: {SHARES}\n"}
+
+    # A decklist of a deck's own cards whose every printed figure is certain,
+    # whatever the shuffle, and those figures, worked by hand: seven cards are
+    # the opening hand whole; of 99 of one land every hand and draw is that
+    # land. The figures: the deck's counts, the mana of turns 1 to 10, whether
+    # the first hand is kept, the turn the commander is payable from, and the
+    # lines of the deck's own figures.
+    CERTAIN = {
+        # {3}{W}. Seven lands are kept.
+        "anvil-chorus": [({"Plains": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, True, 4, [])],
+        # {1}{R}{G}{W} and {R}{G}{W}, a Tower a turn. More than five lands are
+        # mulliganed.
+        "broodfire-hatchery": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS,
+                                False, 4, [])],
+        "stampede-acres": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS,
+                            False, 3, [])],
+        "hidden-legion": [
+            # {4}{W}{U}{B}{R}{G}: T9, with no changeling, so never ready.
+            ({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 9,
+             [("changelings_by_turn", [0] * 10), ("ur_castable_by_turn", 9), ("engine_ready_by_turn", None)]),
+            # T1 the Tower pays Sol Ring, {C}{C} left. T4, 6 mana: Morophon
+            # {7}, a changeling and so a Dragon, {1} less by The Ur-Dragon. T5,
+            # 7 mana: he takes {W}{U}{B}{R}{G} off The Ur-Dragon; {4} is paid.
+            ({"Command Tower": 5, "Sol Ring": 1, "Morophon, the Boundless": 1},
+             "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 5, 6, 7, 7, 7, 7, 7, 7], True, 5,
+             [("changelings_by_turn", [0, 0, 0, 1, 1, 1, 1, 1, 1, 1]), ("ur_castable_by_turn", 5),
+              ("engine_ready_by_turn", 5)])],
+        # {1}{U}{U}. T2 the Pilgrimage {1}{U}, T3 Namor, T4 the Mentor
+        # {1}{U}{U}, the second payoff.
+        "tidal-legion": [({"Island": 5, "Deeproot Pilgrimage": 1, "Lullmage Mentor": 1},
+                          "Lands: 5 (incl. 0 MDFCs), rocks: 0, spells: 2", [1, 2, 3, 4, 5, 5, 5, 5, 5, 5], True, 3,
+                          [("engine_ready_by_turn", 4)])],
+        # {3}{R}. The three payoffs cost {R} each: one on T1, two on T2.
+        "zada-hedron-grinder": [({"Mountain": 4, "Expedite": 1, "Crimson Wisps": 1, "Ancestral Anger": 1},
+                                 "Lands: 4 (incl. 0 MDFCs), rocks: 0, spells: 3", [1, 2, 3, 4, 4, 4, 4, 4, 4, 4],
+                                 True, 4, [("engine_ready_by_turn", 2)])]}
+
+    def test_the_console_figures_are_read_off_as_many_games_as_asked(self):
+        def medians(mana):
+            return ", ".join(f"T{turn} {number}" for turn, number in zip(TURNS, mana))
+
+        def shares(first):
+            return ", ".join(f"T{turn} {'100.0' if first and turn >= first else '0.0'}%" for turn in TURNS)
+
+        self.assertEqual(set(self.CERTAIN), set(DECKS))
+        for deck_id, cases in self.CERTAIN.items():
+            for cards, counts, mana, kept, payable, figures in cases:
+                with self.subTest(deck=deck_id, cards=cards):
+                    repo = copied_repo(self, deck_id)
+                    copied = repo / deck_file(deck_id).relative_to(ROOT)
+                    copied.write_text(json.dumps({**deck_data(deck_id), "decklist": [
+                        {"name": name, "quantity": number} for name, number in cards.items()]}))
+                    done = run_copy(repo, deck_id, "--games", "3")
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual(re.sub(r"\(\d+ workers\)", "(N workers)", done.stdout).splitlines(), [
+                        f"Building {self.CONSOLE[deck_id][1]} decklist...",
+                        f"Decklist: {sum(cards.values())} cards",
+                        counts,
+                        "Running 3 game simulations (N workers)...",
+                        "",
+                        "--- Results (3 games) ---",
+                        f"  Median mana: {medians(mana)}",
+                        f"  Kept first hand: {'100.0' if kept else '0.0'}%",
+                        f"  Commander payable by turn: {shares(payable)}",
+                        f"  Commander median turn: {payable}",
+                        *(f"  {key}: {medians(figure) if isinstance(figure, list) else shares(figure)}"
+                          for key, figure in figures)])
 
     def test_the_json_mode_writes_the_decks_simulation(self):
         # The real run, exporter included, over a marker. The literals: the
-        # commander, 100,000 games, a deck of 99.
+        # commander, 100,000 games, a deck of 99. --games is checked beside
+        # --json, and then not read: tidal-legion's run asks for three.
         for deck_id, commander in (("anvil-chorus", "Fíli the Pathfinder"),
                                    ("broodfire-hatchery", "Atla Palani, Nest Tender"),
                                    ("hidden-legion", "The Ur-Dragon"),
+                                   ("tidal-legion", "Namor the Sub-Mariner"),
                                    ("zada-hedron-grinder", "Zada, Hedron Grinder")):
             with self.subTest(deck=deck_id):
                 repo = copied_repo(self, deck_id)
                 written = repo / deck_file(deck_id).parent.relative_to(ROOT) / "simulation.json"
                 written.write_text("marker")
-                done = run_copy(repo, deck_id, "--json")
+                asked = ["--games", "3"] if deck_id == "tidal-legion" else []
+                if asked:
+                    done = run_copy(repo, deck_id, "--json", "--games", "0")
+                    self.assertEqual((done.returncode, written.read_text()), (2, "marker"), done.stderr)
+                done = run_copy(repo, deck_id, "--json", *asked)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 text = written.read_text()
                 self.assertNotEqual(text, "marker")
@@ -1120,7 +1310,8 @@ class CommandLineTests(unittest.TestCase):
 
     def test_the_arguments_are_read_before_any_file(self):
         # With no deck.json, then one that is no JSON: --help still explains
-        # the module and an unknown option is still refused as one.
+        # the module, an unknown option is still refused as one, and so is a
+        # number of games that is not a whole number of 1 or more.
         for deck_id, (deck_name, commander, _) in self.CONSOLE.items():
             repo = copied_repo(self, deck_id)
             copied = repo / deck_file(deck_id).relative_to(ROOT)
@@ -1135,6 +1326,11 @@ class CommandLineTests(unittest.TestCase):
                     done = run_copy(repo, deck_id, "--nope")
                     self.assertEqual(done.returncode, 2, done.stderr)
                     self.assertIn("unrecognized arguments: --nope", done.stderr)
+                for number in ("0", "-3", "2.5", "1e3", "ten", ""):
+                    with self.subTest(label, deck=deck_id, option="--games", number=number):
+                        done = run_copy(repo, deck_id, "--games", number)
+                        self.assertEqual(done.returncode, 2, done.stderr)
+                        self.assertIn(f"argument --games: {number!r} is no whole number of 1 or more", done.stderr)
 
     def test_the_console_mode_prints_the_deck_and_its_figures(self):
         # Turn 1 pays for no deck's commander: one land and the rocks make at
@@ -1154,14 +1350,6 @@ class CommandLineTests(unittest.TestCase):
                     r"  Commander payable by turn: T1 0\.0%, ",
                     ", ".join(rf"T{turn} \d+\.\d%" for turn in TURNS[1:]), r"\n",
                     r"  Commander median turn: \d+(\.5)?\n", self.FIGURE_LINES.get(deck_id, ""), r"\Z")))
-                if deck_id == "hidden-legion":
-                    # Its last two lines. Ready is payable with a changeling
-                    # out: on no turn the likelier of the two, and on T8 some
-                    # games that pay have none (about 52% and 43%).
-                    payable, ready = ([float(share) for share in re.findall(r"T\d+ (\d+\.\d)%", line)]
-                                      for line in done.stdout.splitlines()[-2:])
-                    self.assertEqual([turn for turn in TURNS if ready[turn - 1] > payable[turn - 1]], [])
-                    self.assertLess(ready[7], payable[7])
 
 
 if __name__ == "__main__":
