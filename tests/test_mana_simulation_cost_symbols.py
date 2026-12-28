@@ -2,19 +2,19 @@
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
 one mana that either of its colours pays in eternal-harvest, perpetual-bloom,
-scorched-orbit and the twelve modules on the shared engine; a Phyrexian symbol
-is paid with 2 life, so it adds no mana; any other symbol ({C}, a colour
-outside the parser's colours, a two-colour hybrid symbol in the three modules
-other than those fifteen, a generic hybrid, colourless hybrid, hybrid
+scorched-orbit and the thirteen modules on the shared engine; a Phyrexian
+symbol is paid with 2 life, so it adds no mana; any other symbol ({C}, a colour
+outside the parser's colours, a two-colour hybrid symbol in the two modules
+other than those sixteen, a generic hybrid, colourless hybrid, hybrid
 Phyrexian or snow symbol) stops the module. The mana simulations do not import
-gate_tags_lib: of the 18 with a cost parser, 6 have their own, and
+gate_tags_lib: of the 18 with a cost parser, 5 have their own, and
 anvil-chorus, broodfire-hatchery, chain-ignition, creeping-corruption,
 eternal-agony, gathering-shadow, hidden-legion, hoard-and-bleed,
-stampede-acres, tidal-legion, witherbloom-the-balancer and zada-hedron-grinder
-share the one in scripts/mana_engine_lib.py, the engine they run on (it reads
-hybrid symbols for every deck on it: owner decision of 2026-12-27).
-titan-convergence's module has no cost parser: it prices a spell by its mana
-value.
+stampede-acres, tidal-legion, verdant-tide, witherbloom-the-balancer and
+zada-hedron-grinder share the one in scripts/mana_engine_lib.py, the engine
+they run on (it reads hybrid symbols for every deck on it: owner decision of
+2026-12-27). titan-convergence's module has no cost parser: it prices a spell
+by its mana value.
 """
 
 import importlib
@@ -38,7 +38,7 @@ MODULE_COLOURS = {
 # The modules that price a two-colour hybrid symbol.
 HYBRID = {"anvil_chorus", "broodfire_hatchery", "hidden_legion", "stampede_acres", "tidal_legion", "zada_hedron_grinder",
           "chain_ignition", "gathering_shadow", "eternal_agony", "eternal_harvest", "creeping_corruption",
-          "perpetual_bloom", "scorched_orbit", "witherbloom_the_balancer", "hoard_and_bleed"}
+          "perpetual_bloom", "scorched_orbit", "witherbloom_the_balancer", "hoard_and_bleed", "verdant_tide"}
 NO_PARSER = "titan_convergence"
 
 
@@ -203,16 +203,16 @@ class FleetCostTests(unittest.TestCase):
                                      (METADATA[card]["mana_cost"], METADATA[card]["cmc"]))
 
     def test_each_deck_is_read_by_its_own_parser(self):
-        # Control, through the fleet loop: one verdant-tide card given
-        # {G/W}{G/W} stops verdant-tide's parser, naming the deck and the
+        # Control, through the fleet loop: one the-white-forge card given
+        # {G/W}{G/W} stops the-white-forge's parser, naming the deck and the
         # card; perpetual-bloom's parser would price it (two mana).
         fleet = self.fleet_costs()
-        card = next(iter(fleet["verdant-tide"]))
-        fleet["verdant-tide"] = dict(fleet["verdant-tide"], **{card: ("{G/W}{G/W}", 2)})
+        card = next(iter(fleet["the-white-forge"]))
+        fleet["the-white-forge"] = dict(fleet["the-white-forge"], **{card: ("{G/W}{G/W}", 2)})
         with self.assertRaises(AssertionError) as raised:
             self.check_fleet(fleet)
-        # The refusal itself, from verdant-tide's own module, naming the symbol.
-        self.assertIn(f"verdant-tide: {card} ({{G/W}}{{G/W}}): mana_simulation_verdant_tide: {{G/W}} in "
+        # The refusal itself, from the-white-forge's own module, naming the symbol.
+        self.assertIn(f"the-white-forge: {card} ({{G/W}}{{G/W}}): mana_simulation_the_white_forge: {{G/W}} in "
                       "{G/W}{G/W} is not priced here", str(raised.exception))
         self.assertEqual(module("perpetual_bloom").parse_mana_cost("{G/W}{G/W}")["total"], 2)
 

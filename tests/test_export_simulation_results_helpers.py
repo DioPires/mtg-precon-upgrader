@@ -763,6 +763,13 @@ CARDS = {
         "oracle_text": "({T}: Add {G}.)",
         "colors": [],
     },
+    "Snow-Covered Forest": {
+        "type_line": "Basic Snow Land — Forest",
+        "mana_cost": "",
+        "cmc": 0.0,
+        "oracle_text": "({T}: Add {G}.)",
+        "colors": [],
+    },
     "Mountain": {
         "type_line": "Basic Land — Mountain",
         "mana_cost": "",
@@ -2484,8 +2491,8 @@ def basic_of(deck_id):
     """A basic land for a deck's mana simulation to play, which stops on a land
     it does not declare: of the deck's colours, in data/index.json's order, the
     first whose basic the deck holds (creeping-corruption, white first, holds
-    no Plains), or its first colour's where it holds none of them
-    (titan-convergence; verdant-tide holds Snow-Covered Forests)."""
+    no Plains), snow-covered where it holds that one (verdant-tide), or its
+    first colour's where it holds none of them (titan-convergence)."""
     root = Path(__file__).resolve().parent.parent
     colors, = (deck["colors"] for deck in json.loads((root / "data" / "index.json").read_text())["commanders"]
                if deck["id"] == deck_id)
@@ -2493,12 +2500,12 @@ def basic_of(deck_id):
         (root / "data" / "commanders" / deck_id / "deck.json").read_text())["decklist"]}
     basics = [{"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest", "C": "Wastes"}[color]
               for color in colors]
-    return next((basic for basic in basics if basic in held), basics[0])
+    return next((basic for name in basics for basic in (name, f"Snow-Covered {name}") if basic in held), basics[0])
 
 
 def commander_of(deck_id):
     """The card data of a deck's commander, which a mana simulation whose
-    ``DECK`` names one stops without (creeping-corruption's)."""
+    ``DECK`` names one stops without (creeping-corruption's, verdant-tide's)."""
     root = Path(__file__).resolve().parent.parent
     name = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())["commander"]
     return {name: FLEET_METADATA[name]}

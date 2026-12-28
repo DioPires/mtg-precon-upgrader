@@ -28,6 +28,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_verdant_tide")
+import mana_engine_lib
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 FOREST = "Snow-Covered Forest"
@@ -307,6 +308,583 @@ class SpendableManaTests(unittest.TestCase):
                 stats = one_game([FOREST, "Delighted Halfling", "Probe Creature"], [COSTLY, COSTLY],
                                  metadata=metadata, filler=COSTLY)
                 self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, second])
+
+
+SHIRE, NYKTHOS, CITY = "The Shire", "Nykthos, Shrine to Nyx", "Three Tree City"
+GARDEN, ELVEN, FABLED = "Disciple of Freyalise // Garden of Freyalise", "Elven Passage", "Fabled Passage"
+ORAN_RIEF, PATH, ROGUES, LODGE = "Oran-Rief, the Vastwood", "Path of Ancestry", "Rogue's Passage", "Wirewood Lodge"
+SOL_RING, NECKLACE = "Sol Ring", "Necklace of Girion"
+LLANOWAR, MYSTIC, HALFLING = "Llanowar Elves", "Elvish Mystic", "Delighted Halfling"
+PRIEST, ARCHDRUID, CUB = "Priest of Titania", "Elvish Archdruid", "Badgermole Cub"
+TRIBE, DRUID, MARWYN = "Llanowar Tribe", "Circle of Dreams Druid", "Marwyn, the Nurturer"
+LORE, VISITS, CULTIVATE, CLAIM = "Nature's Lore", "Three Visits", "Cultivate", "Skyshroud Claim"
+DECK = json.loads((ROOT / "data" / "commanders" / "verdant-tide" / "deck.json").read_text())
+BLANK = "Filler Card"   # no card of the game: never a land, a mana source, a castable spell or a creature
+METADATA[BLANK] = {"type_line": "Sorcery"}
+
+
+def dealt(hand, draws=(), bottom=()):
+    """A deck in the order it is dealt from its end: ``hand`` padded with
+    blanks, the draws of turns 1, 2, ... in order, blanks after them, and
+    ``bottom``, from the bottom up, where a search finds it and no draw
+    reaches it."""
+    return [*bottom, *[BLANK] * (14 - len(draws)), *reversed(draws), *[BLANK] * (7 - len(hand)), *reversed(hand)]
+
+
+def played(hand, draws=(), bottom=(), last=4):
+    """The record of one game dealt so, as (mana, green) on turns 1 to
+    ``last``, and the record itself."""
+    order = dealt(hand, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        stats = sim.run_simulation(list(order), METADATA, 1)
+    return [(stats["mana_by_turn"][t][0], stats["g_by_turn"][t][0]) for t in range(1, last + 1)], stats
+
+
+def kept(hand, draws=(), bottom=(), last=1):
+    """The same game itself after turns 1 to ``last``: the cards out, the
+    cards in the hand and the turn's points are in no figure of the record."""
+    order = dealt(hand, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
+    for turn in range(1, last + 1):
+        game.play_turn(turn)
+    return game
+
+
+def held(game):
+    return sorted(card for card in game.hand if card != BLANK)
+
+
+def points(game):
+    """The mana of each point of the game's last turn, as ({G}, Delighted
+    Halfling's {G}, {C}) counts."""
+    green, colourless = mana_engine_lib.BIT["G"], mana_engine_lib.BIT["C"]
+    halfling = green | mana_engine_lib.RESTRICTED
+    return [tuple(point.pool.count(mana) for mana in (green, halfling, colourless)) for point in game.points]
+
+
+def castable(hand, last, draws=(), bottom=()):
+    """Whether a spell in the hand is payable on each of turns 1 to
+    ``last``."""
+    stats = played(hand, draws, bottom)[1]
+    return [stats["castable_spell_by_turn"][t] for t in range(1, last + 1)]
+
+
+def bottomed(seven):
+    """A game kept on the paid mulligan with ``seven``, drawn from the last to
+    the first: the mulligans taken, the card at the library's bottom, the
+    number of cards left in the hand."""
+    # The two sevens before it are blanks and hold the same 21 cards.
+    first = [*seven, *[BLANK] * 14]
+    deals = iter([first, first, [*[BLANK] * 14, *seven]])
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.commander_mulligan(list(first), METADATA, {*seven} & {*LandOrderTests.ORDER})
+    return game.mulligan_attempt, game.library[0], len(game.hand)
+
+
+class HalflingTests(unittest.TestCase):
+    """Delighted Halfling {G}: "{T}: Add {C}." and "{T}: Add one mana of any
+    color. Spend this mana only to cast a legendary spell, and that spell
+    can't be countered." More of its games are in
+    tests/test_mana_simulation_mana_cards.py."""
+
+    def test_it_makes_its_mana_from_the_turn_after_and_counts_as_green(self):
+        # T1: the Forest pays for it, and nothing is left. T2, no land: the
+        # Forest and the Halfling, 2, both counted as {G}.
+        self.assertEqual([points(kept([FOREST, HALFLING], last=turn)) for turn in (1, 2)],
+                         [[(1, 0, 0), (0, 0, 0)], [(1, 1, 0)]])
+        self.assertEqual(played([FOREST, HALFLING], last=2)[0], [(1, 1), (2, 2)])
+
+    def test_generic_takes_it_right_after_colourless(self):
+        # The Halfling off the first Forest. T3: two Forests, the Halfling and
+        # Rogue's Passage; Nature's Lore {1}{G}, drawn, takes a Forest and the
+        # {C}, and the Forest it finds adds {G}. T2, no Passage: it takes a
+        # Forest and the Halfling's, not the other Forest.
+        self.assertEqual(points(kept([FOREST, FOREST, ROGUES, HALFLING], [BLANK, BLANK, LORE], [FOREST], last=3)),
+                         [(2, 1, 1), (2, 1, 0)])
+        self.assertEqual(points(kept([FOREST, FOREST, HALFLING], [BLANK, LORE], [FOREST], last=2)),
+                         [(2, 1, 0), (2, 0, 0)])
+
+    def test_after_a_legendary_spell_it_is_still_for_legendary_spells_alone(self):
+        # T1: the Forest pays Sol Ring. T2 (Rogue's Passage): it pays the
+        # Halfling. T3 (Wirewood Lodge): {G}, the Halfling's and four {C}.
+        # Marwyn {2}{G} takes the Forest's {G}, the Halfling's being the last
+        # a {G} takes, and two {C}: the Halfling's and two {C} are left. They
+        # do not pay Cultivate {2}{G}, with two Forests to find; they pay
+        # Necklace of Girion {2}{G}, a legendary artifact, which adds {G}.
+        board = [FOREST, ROGUES, LODGE, SOL_RING, HALFLING, MARWYN]
+        cultivate = kept([*board, CULTIVATE], bottom=[FOREST] * 2, last=3)
+        self.assertEqual((points(cultivate), held(cultivate)), ([(1, 1, 4), (0, 1, 2)], [CULTIVATE]))
+        necklace = kept([*board, NECKLACE], last=3)
+        self.assertEqual((points(necklace), held(necklace)), ([(1, 1, 4), (0, 1, 2), (1, 0, 0)], []))
+
+    def test_the_games_the_correction_of_its_mana_was_shown_on(self):
+        # Forest, the Halfling, Rogue's Passage: T1 the Halfling, T2 {G}, the
+        # Halfling's and {C}. Leaf-Crowned Visionary {G}{G} is never payable.
+        # Elvish Archdruid {1}{G}{G} is not cast. Nature's Lore {1}{G}: with
+        # Llanowar Elves drawn on T2, which take the Forest, not on T2; on T3
+        # ({G}{G}, the Halfling's, {C}) it is. Ezuri, Renegade Leader
+        # {1}{G}{G}, legendary, is payable on T2.
+        board = [FOREST, HALFLING, ROGUES]
+        self.assertEqual(castable([*board, "Leaf-Crowned Visionary"], 4), [0, 0, 0, 0])
+        self.assertEqual(played([*board, ARCHDRUID])[0], [(1, 1), (3, 2), (3, 2), (3, 2)])
+        self.assertEqual(held(kept([*board, ARCHDRUID], last=4)), [ARCHDRUID])
+        self.assertEqual([held(kept([*board, LORE], [BLANK, LLANOWAR], [FOREST], last=turn)) for turn in (2, 3)],
+                         [[LORE], []])
+        self.assertEqual(played([*board, LORE], [BLANK, LLANOWAR], [FOREST])[0], [(1, 1), (3, 2), (4, 3), (5, 4)])
+        self.assertEqual(castable([*board, "Ezuri, Renegade Leader"], 4), [0, 1, 1, 1])
+
+    def test_its_green_is_for_a_legendary_spell_that_is_no_creature(self):
+        # The Great Henge {7}{G}{G}, a legendary artifact, and Apex Altisaur
+        # {7}{G}{G}, not legendary. T1 Forest and Sol Ring, T2 the Halfling;
+        # three lands of {C}, then Rogue's Passage twice more (made up: the
+        # deck has one). T6: the Forest's {G}, the Halfling's and seven {C}.
+        # The Henge is payable then. The Henge's own reduction is not read.
+        for spell, sixth in (("The Great Henge", 1), ("Apex Altisaur", 0)):
+            with self.subTest(spell=spell):
+                hand, draws = [FOREST, SOL_RING, HALFLING, ROGUES, CITY, LODGE, spell], [ROGUES, ROGUES]
+                self.assertEqual(castable(hand, 7, draws), [0, 0, 0, 0, 0, sixth, sixth])
+
+    def test_it_pays_for_eladamri(self):
+        # Eladamri, Korvecdal {1}{G}{G}, legendary: T2 off a Forest, the
+        # Halfling and Rogue's Passage; off two lands of {C} beside it, with
+        # no Forest, there is no {G} to cast it.
+        self.assertEqual([played(hand)[1]["commander_castable_turn"]
+                          for hand in ([FOREST, HALFLING, ROGUES], [ROGUES, HALFLING, CITY])], [[2], []])
+
+
+class ManaCreatureTests(unittest.TestCase):
+    """The nine creatures that make mana, from the turn after they are cast
+    (their texts: tests/test_mana_simulation_mana_cards.py)."""
+
+    def test_what_each_costs_and_makes(self):
+        # Three Forests, the creature drawn on T3: the turn's first point, 3,
+        # and what is left once it is paid for; then T4's first point, no land
+        # drop: 3 and its mana. Priest of Titania and Elvish Archdruid make
+        # {G}{G} (the module's stand-in, alone more than the card's one);
+        # Badgermole Cub's {G} is its earthbent land's; Circle of Dreams Druid
+        # counts itself; Marwyn's power is 1.
+        for creature, left, after in ((LLANOWAR, 2, (4, 0, 0)), (MYSTIC, 2, (4, 0, 0)), (HALFLING, 2, (3, 1, 0)),
+                                      (PRIEST, 1, (5, 0, 0)), (ARCHDRUID, 0, (5, 0, 0)), (CUB, 1, (4, 0, 0)),
+                                      (TRIBE, 0, (6, 0, 0)), (DRUID, 0, (4, 0, 0)), (MARWYN, 0, (4, 0, 0))):
+            with self.subTest(creature=creature):
+                self.assertEqual([points(kept([FOREST] * 3, [BLANK, BLANK, creature], last=turn)) for turn in (3, 4)],
+                                 [[(3, 0, 0), (left, 0, 0)], [after]])
+
+    def test_which_symbols_each_asks_for(self):
+        # As many lands as it costs mana: with as many Forests as it has {G},
+        # the rest Rogue's Passage and Three Tree City, it is cast on that
+        # turn; with one Forest fewer (none for one {G}) it is in the hand,
+        # that turn and the next.
+        for creature, enough, short in (
+                (LLANOWAR, [FOREST], [ROGUES]), (MYSTIC, [FOREST], [ROGUES]), (HALFLING, [FOREST], [ROGUES]),
+                (CUB, [FOREST, ROGUES], [ROGUES, CITY]), (PRIEST, [FOREST, ROGUES], [ROGUES, CITY]),
+                (ARCHDRUID, [FOREST, FOREST, ROGUES], [FOREST, ROGUES, CITY]),
+                (TRIBE, [FOREST] * 3, [FOREST, FOREST, ROGUES]), (DRUID, [FOREST] * 3, [FOREST, FOREST, ROGUES]),
+                (MARWYN, [FOREST, ROGUES, CITY], [ROGUES, CITY, LODGE])):
+            with self.subTest(creature=creature):
+                self.assertEqual(list(kept([*enough, creature], last=len(enough)).creatures), [creature])
+                self.assertEqual([held(kept([*short, creature], last=turn)) for turn in (len(short), len(short) + 1)],
+                                 [[creature], [creature]])
+
+    def test_the_two_elf_lords_make_two_whatever_elves_are_out(self):
+        # The stand-in, low beside many Elves. T1 the Elves, T2 (two Forests
+        # and the Elves, 3) the Mystic and the Priest. T3: 2, 1, 1 and the
+        # Priest's 2, 6 (the card: three Elves, 7). T1 the Elves, T2 the
+        # Mystic, T3 (5) the Archdruid. T4: 3, 1, 1 and 2, 7 (the card: 8).
+        self.assertEqual(points(kept([FOREST] * 2 + [LLANOWAR, MYSTIC, PRIEST], last=3)), [(6, 0, 0)])
+        self.assertEqual(points(kept([FOREST] * 3 + [LLANOWAR, MYSTIC, ARCHDRUID], last=4)), [(7, 0, 0)])
+
+    def test_the_tribe_makes_three_whatever_elves_are_out(self):
+        # T1 the Elves. T2: two Forests and the Elves pay the Tribe {G}{G}{G}.
+        # T3: three Forests, the Elves' one and the Tribe's three, 7.
+        self.assertEqual(points(kept([FOREST] * 3 + [LLANOWAR, TRIBE], last=3)), [(7, 0, 0)])
+
+    def test_the_druid_counts_the_mana_creatures_and_no_rock(self):
+        # T1 Sol Ring; T2 the Elves; T3: three Forests, the Elves and {C}{C}:
+        # {G}{G}{G} pay the Druid. T4: 3, 1 and one for each of the two
+        # creatures, 6, beside {C}{C}: Sol Ring is none.
+        game = [FOREST] * 3 + [SOL_RING, LLANOWAR, DRUID]
+        self.assertEqual([points(kept(game, last=turn)) for turn in (3, 4)], [[(4, 0, 2), (1, 0, 2)], [(6, 0, 2)]])
+
+    def test_the_druid_is_read_as_the_turn_starts(self):
+        # A floor. T3 the Druid. T4: three Forests and the Druid's one, 4; the
+        # Elves, drawn, take one: 3, though the Druid, unspent, would now
+        # count two (the cards: 4, which pay Skyshroud Claim). T5: 3, 1 and 2.
+        hand, draws = [FOREST] * 3 + [DRUID, CLAIM], [BLANK, BLANK, BLANK, LLANOWAR]
+        fourth = kept(hand, draws, [FOREST], last=4)
+        self.assertEqual((points(fourth), held(fourth)), ([(4, 0, 0), (3, 0, 0)], [CLAIM]))
+        self.assertEqual(points(kept(hand, draws, last=5)), [(6, 0, 0)])
+
+    def test_the_cub_adds_one_for_each_other_mana_creature_out(self):
+        # T1 the Halfling. T2 (two Forests and it) the Cub: a Forest and the
+        # Halfling's. T3: three Forests, the Halfling's, the Cub's land's one
+        # and one, plain {G}, for the Halfling: 5 and 1; the Tribe takes
+        # three. T4: 3, the Halfling's, the Tribe's three, and 1, 1 and 1: 9
+        # and 1.
+        hand = [FOREST] * 3 + [HALFLING, CUB, TRIBE]
+        self.assertEqual([points(kept(hand, last=turn)) for turn in (2, 3, 4)],
+                         [[(2, 1, 0), (1, 0, 0)], [(5, 1, 0), (2, 1, 0)], [(9, 1, 0)]])
+
+    def test_the_cub_adds_nothing_for_a_rock(self):
+        # T1 Sol Ring. T2: two Forests and {C}{C}, of which {C} and {G} pay
+        # the Cub. T3, no land: 2, {C}{C} and the Cub's land's one.
+        self.assertEqual([points(kept([FOREST] * 2 + [SOL_RING, CUB], last=turn)) for turn in (2, 3)],
+                         [[(2, 0, 2), (1, 0, 1)], [(3, 0, 2)]])
+
+    def test_marwyn_makes_one_whatever_elf_enters_after_her(self):
+        # A floor: her counters are not tracked. T3 Marwyn, T4 the Elves,
+        # drawn. T5, no land: 3, 1 and 1 (the card: her power is 2, so 6).
+        self.assertEqual(points(kept([FOREST] * 3 + [MARWYN], [BLANK, BLANK, BLANK, LLANOWAR], last=5)), [(5, 0, 0)])
+
+
+class RockTests(unittest.TestCase):
+    """Sol Ring {1} "{T}: Add {C}{C}."; Necklace of Girion {2}{G} "{T}: Add
+    {G}.": each makes its mana the turn it is cast."""
+
+    def test_what_each_costs_and_makes(self):
+        # Sol Ring off a Forest, and off a land of {C}. The Necklace off three
+        # Forests on T3, T4 no land; off three lands of {C} never.
+        self.assertEqual([points(kept([land, SOL_RING], last=turn)) for land in (FOREST, LODGE) for turn in (1, 2)],
+                         [[(1, 0, 0), (0, 0, 2)], [(1, 0, 2)], [(0, 0, 1), (0, 0, 2)], [(0, 0, 3)]])
+        self.assertEqual([points(kept([FOREST] * 3 + [NECKLACE], last=turn)) for turn in (2, 3, 4)],
+                         [[(2, 0, 0)], [(3, 0, 0), (1, 0, 0)], [(4, 0, 0)]])
+        self.assertEqual(held(kept([ROGUES, CITY, LODGE, NECKLACE], last=4)), [NECKLACE])
+
+
+class CastOrderTests(unittest.TestCase):
+    """The order a turn casts its mana cards in, each at most once, whatever
+    the order of the hand."""
+
+    def test_two_neighbours_of_the_order_and_mana_for_one(self):
+        # Both in the hand from the start, in either order; one Forest a turn,
+        # and on the turn named, the first that pays for either, they pay for
+        # one. Three Forests at the library's bottom for the searches: the one
+        # that the Lore or the Visits find pays for no second card of {1}{G}.
+        for first, second, turn in ((SOL_RING, LLANOWAR, 1), (LLANOWAR, MYSTIC, 1), (MYSTIC, HALFLING, 1),
+                                    (LORE, VISITS, 2), (VISITS, CUB, 2), (CUB, PRIEST, 2), (ARCHDRUID, TRIBE, 3),
+                                    (TRIBE, DRUID, 3), (DRUID, MARWYN, 3), (MARWYN, CULTIVATE, 3)):
+            for hand in ([first, second], [second, first]):
+                with self.subTest(hand=hand):
+                    game = kept([*hand, *[FOREST] * turn], bottom=[FOREST] * 3, last=turn)
+                    self.assertEqual((first in game.hand, second in game.hand), (False, True))
+
+    def test_two_neighbours_of_different_cost(self):
+        # The cheaper one would be cast a turn earlier, so it is drawn on the
+        # turn named, the other in the hand from the start. T2: the Halfling
+        # {G} leaves one mana for the Lore's {1}{G}. T3: the Priest {1}{G}
+        # leaves one for the Archdruid's {1}{G}{G}. T4: Cultivate {2}{G} leaves
+        # one for the Claim's {3}{G}; and the Claim's two Forests make two for
+        # the Necklace's {2}{G}.
+        for first, second, turn, held_from_the_start, drawn in (
+                (HALFLING, LORE, 2, LORE, HALFLING), (PRIEST, ARCHDRUID, 3, ARCHDRUID, PRIEST),
+                (CULTIVATE, CLAIM, 4, CLAIM, CULTIVATE), (CLAIM, NECKLACE, 4, CLAIM, NECKLACE)):
+            with self.subTest(first=first, second=second):
+                game = kept([held_from_the_start, *[FOREST] * turn], [BLANK] * (turn - 1) + [drawn], [FOREST] * 3,
+                            last=turn)
+                self.assertEqual((first in game.hand, second in game.hand), (False, True))
+
+    def test_a_turn_casts_all_four_searches(self):
+        # Rogue's Passage five times (made up: the deck has one) and Sol Ring
+        # on T1: {C} alone, so no search is cast; T6 The Shire, tapped. T7 a
+        # Forest: {G}{G} and seven {C}. The Lore and the Visits {1}{G} each
+        # put out a Forest that makes {G}; Cultivate {2}{G} one tapped and one
+        # into the hand; the Claim {3}{G} two.
+        hand = [SOL_RING, LORE, VISITS, CULTIVATE, CLAIM, ROGUES, ROGUES]
+        game = kept(hand, [ROGUES, ROGUES, ROGUES, BLANK, BLANK, SHIRE, FOREST], [FOREST] * 6, last=7)
+        self.assertEqual((points(game), held(game)),
+                         ([(2, 0, 7), (2, 0, 6), (2, 0, 5), (1, 0, 3), (2, 0, 0)], [FOREST]))
+
+
+class SearchTests(unittest.TestCase):
+    """What the four searches find and where it goes (their texts and more of
+    their games: EmptySearchTests, tests/test_mana_simulation_mana_cards.py)."""
+
+    # What each costs: that many Forests, one a turn, cast it on that turn.
+    TURN = {LORE: 2, VISITS: 2, CULTIVATE: 3, CLAIM: 4}
+
+    def test_where_each_land_goes(self):
+        # Three Forests in the library. The lands out, which of them are
+        # tapped, the hand, and the Forests left in the library.
+        for search, lands, tapped, hand, left in ((LORE, 3, set(), [], 2), (VISITS, 3, set(), [], 2),
+                                                  (CULTIVATE, 4, {3}, [FOREST], 1), (CLAIM, 6, set(), [], 1)):
+            with self.subTest(search=search):
+                game = kept([FOREST] * self.TURN[search] + [search], bottom=[FOREST] * 3, last=self.TURN[search])
+                self.assertEqual((list(game.lands), game.tapped, held(game), game.library.count(FOREST)),
+                                 ([FOREST] * lands, tapped, hand, left))
+
+    def test_no_other_land_of_the_deck_is_one_they_find(self):
+        # Snow-Covered Forest is the deck's one land with a land type, and its
+        # one basic. The library holds every other land: nothing is cast, on
+        # that turn or the next.
+        others = [ORAN_RIEF, PATH, SHIRE, LODGE, ROGUES, CITY, GARDEN, ELVEN, FABLED, NYKTHOS]
+        for search, turn in self.TURN.items():
+            with self.subTest(search=search):
+                game = kept([FOREST] * turn + [search], bottom=others, last=turn + 1)
+                self.assertEqual((held(game), len(game.lands)), ([search], turn))
+
+    def test_the_forest_that_is_cultivates_land_drop(self):
+        # T1 the Forest and Sol Ring; T2, no land in the hand: {G}{C}{C} pay
+        # Cultivate. Two Forests left: one tapped, the other the turn's land
+        # drop, untapped. One left: tapped, and no land drop. Neither is a
+        # land drop that entered tapped.
+        for left, lands in ((2, 3), (1, 2)):
+            with self.subTest(left=left):
+                game = kept([FOREST, SOL_RING, CULTIVATE], bottom=[FOREST] * left, last=2)
+                self.assertEqual((len(game.lands), game.tapped, held(game)), (lands, {1}, []))
+                self.assertEqual(played([FOREST, SOL_RING, CULTIVATE], bottom=[FOREST] * left)[1]["tapped_land_turns"],
+                                 {1: 0, 2: 0})
+
+
+class LandTests(unittest.TestCase):
+    """What each land makes and how it enters, the kept readings among them."""
+
+    def test_each_land_alone(self):
+        # Turns 1 and 2, (mana, green), and the turns whose land drop entered
+        # tapped. The Shire is read as always tapped; Nykthos, Elven Passage
+        # and Fabled Passage as one {G}; the Garden's 3 life as paid.
+        untapped, green, colourless = {1: 0, 2: 0}, [(1, 1)] * 2, [(1, 0)] * 2
+        tapped = {1: 1, 2: 0}
+        for land, mana, drops in (
+                (FOREST, green, untapped), (NYKTHOS, green, untapped), (GARDEN, green, untapped),
+                (ELVEN, green, untapped), (FABLED, green, untapped), (CITY, colourless, untapped),
+                (ROGUES, colourless, untapped), (LODGE, colourless, untapped), (SHIRE, [(0, 0), (1, 1)], tapped),
+                (ORAN_RIEF, [(0, 0), (1, 1)], tapped), (PATH, [(0, 0), (1, 1)], tapped)):
+            with self.subTest(land=land):
+                # Beside it Necklace of Girion, which keeps the hand and which
+                # these turns cannot pay for.
+                figures, stats = played([land, NECKLACE], last=2)
+                self.assertEqual((figures, stats["tapped_land_turns"]), (mana, drops))
+
+    def test_the_shire_is_tapped_beside_a_legendary_creature(self):
+        # A floor. T3 Marwyn, legendary. T4 The Shire, drawn: 3 and her one,
+        # 4 (the card: untapped, 5). T5: 5.
+        self.assertEqual([points(kept([FOREST] * 3 + [MARWYN], [BLANK] * 3 + [SHIRE], last=turn)) for turn in (4, 5)],
+                         [[(4, 0, 0)], [(5, 0, 0)]])
+
+    def test_the_two_passages_stand_and_are_never_cracked(self):
+        # With a Forest in the library, and with none: the same land stands,
+        # its one {G} each turn, and the Forest stays where it is.
+        for passage in (ELVEN, FABLED):
+            for bottom in ([FOREST], []):
+                with self.subTest(passage=passage, bottom=bottom):
+                    game = kept([passage, NECKLACE], bottom=bottom, last=2)
+                    self.assertEqual((list(game.lands), points(game), game.library.count(FOREST)),
+                                     ([passage], [(1, 0, 0)], len(bottom)))
+
+    def test_no_second_ability_is_read(self):
+        # On a board where each would make more. T1 Llanowar Elves; T2 (3)
+        # Elvish Mystic and Priest of Titania; T3 (three Forests, 1, 1 and the
+        # Priest's 2: 7) Llanowar Tribe. T4 the land, drawn: 3, 1, 1, 2 and the
+        # Tribe's three, 10, and the land's one, 11. The cards beside those
+        # ten: Wirewood Lodge "{G}, {T}: Untap target Elf", the Tribe tapped
+        # twice, 12; Three Tree City "{2}, {T}", {G} for each of four Elves,
+        # 12; Nykthos "{2}, {T}", {G} for each {G} in the four Elves' costs
+        # ({G}, {G}, {1}{G}, {G}{G}{G}), six, 14.
+        hand = [FOREST] * 3 + [LLANOWAR, MYSTIC, PRIEST, TRIBE]
+        for land, want in ((LODGE, (10, 0, 1)), (CITY, (10, 0, 1)), (NYKTHOS, (11, 0, 0))):
+            with self.subTest(land=land):
+                game = kept(hand, [BLANK] * 3 + [land], last=4)
+                self.assertEqual((list(game.creatures), points(game)), ([LLANOWAR, MYSTIC, PRIEST, TRIBE], [want]))
+
+    def test_the_garden_in_the_hand_is_no_castable_spell(self):
+        # Disciple of Freyalise {3}{G}{G}{G}: six Forests, T6, would pay it.
+        # It is played as the Garden on T7. Whiptongue Hydra {5}{G} in its
+        # place counts from T6.
+        self.assertEqual([castable([FOREST] * 6 + [card], 7) for card in (GARDEN, "Whiptongue Hydra")],
+                         [[0] * 7, [0, 0, 0, 0, 0, 1, 1]])
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order, written lowest first: a land that enters tapped
+    before one that does not; among each a land of {C} before one of {G}, and
+    within these the module's own ranking; a tie goes to the later name."""
+
+    ORDER = [ORAN_RIEF, PATH, SHIRE, LODGE, ROGUES, CITY, GARDEN, ELVEN, FABLED, NYKTHOS, FOREST]
+
+    def test_a_land_drop_takes_the_higher_of_two_lands(self):
+        # Off the played game's hand: the record does not say which of two
+        # lands of the same mana was played.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for hand in ([lower, higher], [higher, lower]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(held(kept(hand)), [lower])
+        # The third drop, after two Forests, drawn on T1 and T2.
+        for lower, higher in zip(self.ORDER[:-1], self.ORDER[1:-1]):
+            with self.subTest(third=(lower, higher)):
+                self.assertEqual(held(kept([lower, higher], [FOREST, FOREST], last=3)), [lower])
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Either of the two held six times.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    self.assertEqual(bottomed(seven), (2, lower, 6))
+
+    def test_the_order_names_every_land_of_the_deck(self):
+        # No game shows a land left out: the tests above would compare it with
+        # nothing. Growing Rites of Itlimoc, which transforms into a land, is
+        # cast as its front.
+        lands = {entry["name"] for entry in DECK["decklist"] if "Land" in METADATA[entry["name"]]["type_line"]}
+        self.assertEqual(sorted(self.ORDER), sorted(lands - {"Growing Rites of Itlimoc"}))
+
+
+class MulliganTests(unittest.TestCase):
+    """A hand of one mana source or none is mulliganed: the lands, the two
+    rocks and five of the nine mana creatures are the sources. The first
+    mulligan is free, the second bottoms one card."""
+
+    def test_which_cards_keep_a_hand_with_one_land(self):
+        # The same seven is dealt each time.
+        for card, taken in ((SOL_RING, 0), (NECKLACE, 0), (LLANOWAR, 0), (MYSTIC, 0), (HALFLING, 0), (PRIEST, 0),
+                            (ARCHDRUID, 0), (GARDEN, 0), (ELVEN, 0), (ROGUES, 0),
+                            (CUB, 2), (TRIBE, 2), (DRUID, 2), (MARWYN, 2),
+                            (LORE, 2), (VISITS, 2), (CULTIVATE, 2), (CLAIM, 2), ("Growing Rites of Itlimoc", 2)):
+            with self.subTest(card=card):
+                self.assertEqual(dict(played([FOREST, card])[1]["mulligan_attempts"]), {taken: 1})
+
+    def test_a_source_the_hand_cannot_cast_counts(self):
+        # Two creatures or two rocks and no land.
+        for hand in ([PRIEST, ARCHDRUID], [SOL_RING, NECKLACE]):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(played(hand)[1]["mulligan_attempts"]), {0: 1})
+
+    def test_no_hand_has_too_many_lands(self):
+        for lands in (2, 5, 6, 7):
+            with self.subTest(lands=lands):
+                self.assertEqual(dict(played([FOREST] * lands)[1]["mulligan_attempts"]), {0: 1})
+
+    def test_what_a_paid_mulligan_bottoms(self):
+        # Two sevens of blanks are mulliganed; the third is kept and bottoms
+        # one card, read off the kept game's library. The dearest card that is
+        # no source (Craterhoof Behemoth {5}{G}{G}{G}), the first drawn among
+        # equals (a seven is drawn from its last card). With none, the dearest
+        # source that is no land of a hand of fewer than five lands; with five
+        # or more, a land.
+        for seven, bottom in (([FOREST] * 3 + [LLANOWAR, SOL_RING, MARWYN, COSTLY], COSTLY),
+                              ([FOREST] * 3 + [LLANOWAR, SOL_RING, MARWYN, CUB], MARWYN),
+                              ([FOREST] * 3 + [LLANOWAR, ARCHDRUID, TRIBE, DRUID], DRUID),
+                              ([FOREST] * 3 + [LLANOWAR, ARCHDRUID, DRUID, TRIBE], TRIBE),
+                              ([FOREST] * 4 + [LLANOWAR, NECKLACE, LORE], LORE),
+                              ([FOREST] * 6 + [CUB], CUB),
+                              ([FOREST] * 4 + [ARCHDRUID, PRIEST, LLANOWAR], ARCHDRUID),
+                              ([FOREST] * 4 + [HALFLING, PRIEST, SOL_RING], PRIEST),
+                              ([FOREST] * 4 + [NECKLACE, ARCHDRUID, MYSTIC], ARCHDRUID),
+                              ([FOREST] * 4 + [ARCHDRUID, NECKLACE, MYSTIC], NECKLACE),
+                              ([FOREST] * 5 + [LLANOWAR, SOL_RING], FOREST),
+                              ([FOREST] * 3 + [LODGE, SHIRE, ARCHDRUID, NECKLACE], SHIRE)):
+            with self.subTest(seven=seven):
+                self.assertEqual(bottomed(seven), (2, bottom, 6))
+
+
+class CommanderTests(unittest.TestCase):
+    """Eladamri, Korvecdal {1}{G}{G}, read as payable or not and never
+    cast."""
+
+    def test_the_first_turn_that_pays_for_him(self):
+        # Two {G} and a third mana. T2 with Llanowar Elves, or Sol Ring, from
+        # T1. One Forest beside lands of {C}: never.
+        for hand, first in (([FOREST] * 3, [3]), ([FOREST, FOREST, LODGE], [3]), ([FOREST, FOREST, LLANOWAR], [2]),
+                            ([FOREST, FOREST, SOL_RING], [2]), ([FOREST, FOREST], []),
+                            ([FOREST, ROGUES, CITY, LODGE], [])):
+            with self.subTest(hand=hand):
+                self.assertEqual(played(hand)[1]["commander_castable_turn"], first)
+
+    def test_he_takes_no_mana(self):
+        # Three Forests pay for him from T3 on: 3 mana each turn, all of it
+        # left at T3's one point.
+        figures, stats = played([FOREST] * 3, last=5)
+        self.assertEqual(([mana for mana, _ in figures], [stats["commander_by_turn"][turn] for turn in range(1, 6)]),
+                         ([1, 2, 3, 3, 3], [0, 0, 1, 1, 1]))
+        self.assertEqual(points(kept([FOREST] * 3, last=3)), [(3, 0, 0)])
+
+
+class CastableTests(unittest.TestCase):
+    """"A spell castable": a card in the hand payable at a point of the turn,
+    by the printed cost of its front half, {X} as 0. No land, rock, mana
+    creature or search counts."""
+
+    def test_which_cards_in_the_hand_count(self):
+        # One Forest a turn, four turns, and a Forest at the library's bottom.
+        for card in (SOL_RING, NECKLACE, LLANOWAR, MYSTIC, HALFLING, PRIEST, ARCHDRUID, CUB, TRIBE, DRUID, MARWYN,
+                     LORE, VISITS, CULTIVATE, CLAIM, ROGUES, GARDEN):
+            with self.subTest(card=card):
+                self.assertEqual(castable([FOREST] * 4 + [card], 4, bottom=[FOREST]), [0, 0, 0, 0])
+        # Heritage Druid {G} and Dionus {3}{G}, whose mana is not played, are
+        # spells. Emeritus of Abundance {2}{G} // Regrowth {1}{G}: the front
+        # half's cost. Finale of Devastation and Nature's Rhythm {X}{G}{G}: X
+        # is 0 (reads high). Champions of the Perfect {3}{G} "behold an Elf and
+        # exile it": no Elf is asked for (high). Sapling Nursery {6}{G}{G}:
+        # affinity for Forests is not read (low: {2}{G}{G} on T4).
+        for card, want in (("Haywire Mite", [1, 1, 1, 1]), ("Heritage Druid", [1, 1, 1, 1]),
+                           ("Leaf-Crowned Visionary", [0, 1, 1, 1]), ("Finale of Devastation", [0, 1, 1, 1]),
+                           ("Nature's Rhythm", [0, 1, 1, 1]), ("Emeritus of Abundance // Regrowth", [0, 0, 1, 1]),
+                           ("Growing Rites of Itlimoc", [0, 0, 1, 1]), ("Champions of the Perfect", [0, 0, 0, 1]),
+                           ("Dionus, Elvish Archdruid", [0, 0, 0, 1]), ("Sapling Nursery", [0, 0, 0, 0])):
+            with self.subTest(card=card):
+                self.assertEqual(castable([FOREST] * 4 + [card], 4), want)
+
+
+class TopCardTests(unittest.TestCase):
+    """The figure creature_on_top_by_turn: the games in which a creature card
+    is on top of the library at the end of the turn (Eladamri: "You may cast
+    creature spells from the top of your library."). The top card is the next
+    turn's draw."""
+
+    def top(self, hand, draws, last):
+        stats = played(hand, draws)[1]
+        return [stats["creature_on_top_by_turn"][t] for t in range(1, last + 1)]
+
+    def test_it_is_read_at_the_end_of_each_turn(self):
+        # After the draw: T1 reads T2's card, and so on. T10 reads the
+        # eleventh. A Forest and Rogue's Passage never pay for Eladamri: the
+        # figure does not ask whether he could be out.
+        draws = [COSTLY, COSTLY, BLANK, COSTLY, COSTLY, BLANK, BLANK, COSTLY, BLANK, BLANK, COSTLY]
+        self.assertEqual(self.top([FOREST, ROGUES], draws, 10), [1, 0, 1, 1, 0, 0, 1, 0, 0, 1])
+
+    def test_which_cards_are_creatures(self):
+        # By the type line of the front: Disciple of Freyalise, though the
+        # module plays it as a land; an artifact creature; an enchantment
+        # creature; a creature // sorcery card. Not a creature: a land, a
+        # sorcery, a planeswalker, an artifact, Growing Rites of Itlimoc.
+        for card, want in ((LLANOWAR, 1), (GARDEN, 1), ("Haywire Mite", 1), ("Springheart Nantuko", 1),
+                           ("Emeritus of Abundance // Regrowth", 1), (FOREST, 0), (LORE, 0), ("Vivien Reid", 0),
+                           (SOL_RING, 0), ("Growing Rites of Itlimoc", 0)):
+            with self.subTest(card=card):
+                self.assertEqual(self.top([FOREST, ROGUES], [BLANK, card], 1), [want])
+
+    def test_an_empty_library_has_no_top_card(self):
+        # Ten cards: seven in the hand, three draws. T1 and T2 a creature on
+        # top; T3 draws the last card.
+        order = [COSTLY, COSTLY, BLANK, *[BLANK] * 5, FOREST, FOREST]
+        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            stats = sim.run_simulation(list(order), METADATA, 1)
+        self.assertEqual([stats["creature_on_top_by_turn"][t] for t in range(1, 11)], [1, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+
+    def test_it_is_read_after_the_turns_searches(self):
+        # T2: the library's one Forest is its top card. With no search it is
+        # still there; Nature's Lore takes it, and the creature below it is on
+        # top (the library is not shuffled). T3 draws the creature, or the
+        # Forest, and reads the card below.
+        draws = [BLANK, BLANK, FOREST, COSTLY]
+        self.assertEqual([self.top(hand, draws, 3) for hand in ([FOREST, FOREST], [FOREST, FOREST, LORE])],
+                         [[0, 0, 1], [0, 1, 0]])
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-28: 25 Snow-Covered Forests,
+        # nine other lands and Disciple of Freyalise, played as its land; two
+        # rocks and nine mana creatures, published as rocks; 53 other cards. A
+        # swap that moves these counts updates them by hand. No run shows them
+        # all: the console prints the numbers, not which cards are the rocks.
+        cards = sim.build_decklist(DECK)
+        kinds = sim.classify_cards(cards, METADATA)
+        self.assertEqual((len(cards), cards.count(FOREST), {kind: len(names) for kind, names in kinds.items()},
+                          sorted(kinds["rocks"])),
+                         (99, 25, {"lands": 35, "rocks": 11, "spells": 53},
+                          [CUB, DRUID, HALFLING, ARCHDRUID, MYSTIC, LLANOWAR, TRIBE, MARWYN, NECKLACE, PRIEST,
+                           SOL_RING]))
 
 
 if __name__ == "__main__":

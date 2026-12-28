@@ -1,6 +1,6 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
 chain-ignition, creeping-corruption, eternal-agony, gathering-shadow,
-hidden-legion, hoard-and-bleed, stampede-acres, tidal-legion,
+hidden-legion, hoard-and-bleed, stampede-acres, tidal-legion, verdant-tide,
 witherbloom-the-balancer and zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
@@ -296,10 +296,12 @@ class ManaCreature:
 @dataclass(frozen=True)
 class Creature(ManaCreature):
     """A creature that makes ``makes`` from the turn after it is cast; with
-    ``per``, a kind, once for each card of that kind out as the turn starts
-    (no land is counted). ``one_colour``: all its mana of a turn is of one of
-    the colours ``makes`` names, chosen as it is spent ("X mana of any one
-    color"); one card of a deck, in one copy. ``only_for``: as a Land's."""
+    ``per``, a kind, once for each card of that kind out as the turn starts,
+    itself and its other copies among them if they are of it (no land is
+    counted).
+    ``one_colour``: all its mana of a turn is of one of the colours ``makes``
+    names, chosen as it is spent ("X mana of any one color"); one card of a
+    deck, in one copy. ``only_for``: as a Land's."""
     makes: str
     per: str = ""
     one_colour: bool = False
@@ -372,6 +374,7 @@ class Figure(Enum):
     KIND_OUT = "the cards of the deployed kind out at the end of the turn"
     COMMANDER_NOW = "the games in which that turn pays for the commander"
     COMMANDER_AND_KIND = "the games in which a point of the turn pays for it with a card of the deployed kind out"
+    CREATURE_ON_TOP = "the games in which the library's top card at the end of the turn is a creature by its front half"
 
 
 @dataclass(frozen=True)
@@ -577,11 +580,15 @@ class ManaDeck:
             if not (self.deploys and self.reads_mana(makes)):
                 raise self.refusal(f"{name}: {makes!r} is not read as the mana of a deployed card")
         for key, figure in self.figures.items():
+            if not (isinstance(key, str) and key and is_spaced(key)):
+                raise self.refusal(f"{key!r} is no name of a figure: it is one word or more, one blank between two and "
+                                   "no other")
             if isinstance(figure, PayoffsCast):
                 reported = is_count(figure.least) and figure.least <= len(self.payoffs)
             else:
-                reported = isinstance(figure, Figure) and (self.deploys or figure is Figure.COMMANDER_NOW)
-            if not (isinstance(key, str) and key not in standard_record(self.colours) and reported):
+                reported = isinstance(figure, Figure) and (
+                    self.deploys or figure in (Figure.COMMANDER_NOW, Figure.CREATURE_ON_TOP))
+            if key in standard_record(self.colours) or not reported:
                 raise self.refusal(f"{key}: {figure} is no figure of its own that this deck can report")
 
     def __reduce__(self):
@@ -988,6 +995,8 @@ class Cards:
         may_be = self.may_be[name]
         if not may_be:
             return pay(pool, cost)
+        if len(pool) < cost.total:      # pay's own first test, before the pool is rebuilt
+            return None
         left = pay(tuple([may_be.get(mana, mana) for mana in pool]), cost)
         return left and tuple([self.counted.get(mana, mana) for mana in left])
 
@@ -1654,7 +1663,8 @@ class ManaEngine:
         record = new_record(self.deck)
         colours = [(BIT[colour], record[f"{colour.lower()}_by_turn"], record[f"zero_{colour.lower()}_by_turn"])
                    for colour in self.deck.colours]
-        by_point = any(isinstance(figure, Figure) for figure in self.deck.figures.values())
+        by_point = any(isinstance(figure, Figure) and figure is not Figure.CREATURE_ON_TOP
+                       for figure in self.deck.figures.values())
         for _ in range(num_games):
             game = self._deal(decklist, cards)
             record["mulligan_attempts"][game.mulligan_attempt] += 1
@@ -1688,6 +1698,8 @@ class ManaEngine:
                             record[key][t] += any(point.kind_out for point in paying)
                         case PayoffsCast(least):
                             record[key][t] += len(game.payoffs) >= least
+                        case Figure.CREATURE_ON_TOP:
+                            record[key][t] += bool(game.library) and cards.is_a(game.library[-1], "Creature")
             if commander_turn is not None:
                 record["commander_castable_turn"].append(commander_turn)
             record["curve_out_games"] += curve_out

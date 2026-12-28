@@ -7,9 +7,9 @@ The games it plays are pinned
 through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
 _broodfire_hatchery.py, _chain_ignition.py, _creeping_corruption.py,
 _eternal_agony.py, _gathering_shadow.py, _hidden_legion.py,
-_hoard_and_bleed.py, _stampede_acres.py, _tidal_legion.py,
+_hoard_and_bleed.py, _stampede_acres.py, _tidal_legion.py, _verdant_tide.py,
 _witherbloom_the_balancer.py, _zada_hedron_grinder.py, _mana_cards.py and
-_tables.py); thirty-three things no deck's cards show whole (what a land that
+_tables.py); thirty-four things no deck's cards show whole (what a land that
 copies takes of a land whose richer mana is not there, and of one that could
 make more beside it, which mana a land waits for, a land placed as mana it does
 not make then where lands are played, counted or found, which cards out are an
@@ -25,18 +25,18 @@ more colours, a search beside a fetch land that found nothing, a search that
 finds a land that copies, a kind of card and what comes off its cost, a mana
 creature of the deployed kind left for a later turn, a fixed number of mana of
 one colour, one mana of one colour, made or left, that is plain mana, mana
-restricted to spells of a kind that a creature or a land of a colour makes,
-that the figures count or that casts the commander, whose front face says
+restricted to spells of a kind that a land of a colour makes, or two cards for
+spells of two kinds, or that casts the commander, whose front face says
 whether it may, a rock that enters tapped beside a land that waits for other
 mana, a fetch land's choice by missing colours beside a land placed as another,
 a land of two faces of any mana, mana for each land of several types, a Signet
 beside mana that is of neither of its colours, mana that creatures add to lands
 of several types, a hybrid cost with one colour of the deck, a commander
 payable on one turn and not on the next, the place of the commander and the
-payoffs among the turn's other casts, a payoff held twice, a land that
-transforms among the modal ones the console counts) are played here on made-up
-decks, and which cards are lands on the decks themselves, two of them with a
-card added or its data damaged.
+payoffs among the turn's other casts, a payoff held twice, which cards are a
+creature on top of the library, a land that transforms among the modal ones the
+console counts) are played here on made-up decks, and which cards are lands on
+the decks themselves, two of them with a card added or its data damaged.
 """
 
 import ast
@@ -70,8 +70,8 @@ METADATA = json.loads(METADATA_FILE.read_text())
 # The decks on the engine and the colours their records report.
 DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "chain-ignition": "UR", "creeping-corruption": "WUBG",
          "eternal-agony": "BR", "gathering-shadow": "UBR", "hidden-legion": "WUBRG", "hoard-and-bleed": "BR",
-         "stampede-acres": "WUBRG", "tidal-legion": "U", "witherbloom-the-balancer": "BG",
-         "zada-hedron-grinder": "R"}
+         "stampede-acres": "WUBRG", "tidal-legion": "U", "verdant-tide": "G",
+         "witherbloom-the-balancer": "BG", "zada-hedron-grinder": "R"}
 TURNS = list(range(1, 11))
 
 
@@ -104,11 +104,12 @@ class ModuleContractTests(unittest.TestCase):
     # twenty of that basic after its mulligans: the hand, the library, the
     # mulligans taken (a seven of lands is kept in anvil-chorus,
     # chain-ignition, creeping-corruption, eternal-agony, gathering-shadow,
-    # hoard-and-bleed, tidal-legion, witherbloom-the-balancer and
+    # hoard-and-bleed, tidal-legion, verdant-tide, witherbloom-the-balancer and
     # zada-hedron-grinder, mulliganed twice in the other three).
     BASIC = {"chain-ignition": ("Island", "U"), "creeping-corruption": ("Island", "U"),
              "eternal-agony": ("Swamp", "B"), "gathering-shadow": ("Swamp", "B"), "hoard-and-bleed": ("Swamp", "B"),
-             "tidal-legion": ("Island", "U"), "witherbloom-the-balancer": ("Swamp", "B"),
+             "tidal-legion": ("Island", "U"), "verdant-tide": ("Snow-Covered Forest", "G"),
+             "witherbloom-the-balancer": ("Swamp", "B"),
              "zada-hedron-grinder": ("Mountain", "R")}
     FIVE_COLOURS = {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 4, "X": True}
     PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
@@ -120,12 +121,14 @@ class ModuleContractTests(unittest.TestCase):
               "gathering-shadow": {"generic": 3, "U": 0, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
               "hoard-and-bleed": {"generic": 3, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
               "tidal-legion": {"generic": 3, "U": 1, "hybrid": [], "total": 4, "X": True},
+              "verdant-tide": {"generic": 3, "G": 1, "hybrid": [], "total": 4, "X": True},
               "witherbloom-the-balancer": {"generic": 3, "B": 1, "G": 0, "hybrid": [], "total": 4, "X": True},
               "zada-hedron-grinder": {"generic": 3, "R": 1, "hybrid": [], "total": 4, "X": True}}
     KEPT = {"anvil-chorus": (7, 13, 0), "broodfire-hatchery": (6, 14, 2), "chain-ignition": (7, 13, 0),
             "creeping-corruption": (7, 13, 0), "eternal-agony": (7, 13, 0), "gathering-shadow": (7, 13, 0),
             "hidden-legion": (6, 14, 2), "hoard-and-bleed": (7, 13, 0), "stampede-acres": (6, 14, 2),
-            "tidal-legion": (7, 13, 0), "witherbloom-the-balancer": (7, 13, 0), "zada-hedron-grinder": (7, 13, 0)}
+            "tidal-legion": (7, 13, 0), "verdant-tide": (7, 13, 0), "witherbloom-the-balancer": (7, 13, 0),
+            "zada-hedron-grinder": (7, 13, 0)}
     ROCKS = {"anvil-chorus": {"Sol Ring": 1, "Arcane Signet": 2},
              "broodfire-hatchery": {"Sol Ring": 1, "Arcane Signet": 2},
              "chain-ignition": {"Mox Amber": 0, "Lotus Petal": 0, "Sol Ring": 1, "Arcane Signet": 2,
@@ -140,6 +143,7 @@ class ModuleContractTests(unittest.TestCase):
              "stampede-acres": {"Sol Ring": 1, "Arcane Signet": 2},
              "tidal-legion": {"Sol Ring": 1, "Arcane Signet": 2, "Thought Vessel": 2, "Commander's Sphere": 3,
                               "Patchwork Banner": 3},
+             "verdant-tide": {"Sol Ring": 1, "Necklace of Girion": 3},
              "witherbloom-the-balancer": {"Sol Ring": 1, "Arcane Signet": 2},
              "zada-hedron-grinder": {"Sol Ring": 1}}
 
@@ -191,6 +195,7 @@ class ModuleContractTests(unittest.TestCase):
 FIGURES = {"hidden-legion": {"changelings_by_turn": "lists", "ur_castable_by_turn": "counts",
                              "engine_ready_by_turn": "counts"},
            "tidal-legion": {"engine_ready_by_turn": "counts"},
+           "verdant-tide": {"creature_on_top_by_turn": "counts"},
            "zada-hedron-grinder": {"engine_ready_by_turn": "counts"}}
 
 
@@ -400,7 +405,7 @@ class RecordTests(unittest.TestCase):
                                         "zero_r_by_turn"},
                    "hidden-legion": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS,
                    "hoard-and-bleed": {"b_by_turn", "r_by_turn", "zero_b_by_turn", "zero_r_by_turn"},
-                   "tidal-legion": {"u_by_turn", "zero_u_by_turn"},
+                   "tidal-legion": {"u_by_turn", "zero_u_by_turn"}, "verdant-tide": {"g_by_turn", "zero_g_by_turn"},
                    "witherbloom-the-balancer": {"b_by_turn", "g_by_turn", "zero_b_by_turn", "zero_g_by_turn"},
                    "zada-hedron-grinder": {"r_by_turn", "zero_r_by_turn"}}
 
@@ -428,7 +433,7 @@ class RecordTests(unittest.TestCase):
                                      ({"anvil-chorus": 10, "broodfire-hatchery": 18, "chain-ignition": 12,
                                        "creeping-corruption": 16, "eternal-agony": 12, "gathering-shadow": 14,
                                        "hidden-legion": 21, "hoard-and-bleed": 12, "stampede-acres": 18,
-                                       "tidal-legion": 11, "witherbloom-the-balancer": 12,
+                                       "tidal-legion": 11, "verdant-tide": 11, "witherbloom-the-balancer": 12,
                                        "zada-hedron-grinder": 11}[deck_id], []))
 
     def test_merging_leaves_its_records_as_they_were(self):
@@ -476,6 +481,8 @@ class SwitchTests(unittest.TestCase):
                                "searches_are_spells": True},
             "tidal-legion": {"most_lands": 7, "searches_a_turn": 1,
                              "searches_are_spells": False},
+            "verdant-tide": {"most_lands": 7, "searches_a_turn": 4,
+                             "searches_are_spells": False},
             "witherbloom-the-balancer": {"most_lands": 7, "searches_a_turn": 1,
                                          "searches_are_spells": False},
             "zada-hedron-grinder": {"most_lands": 7, "searches_a_turn": 1,
@@ -491,7 +498,7 @@ class SwitchTests(unittest.TestCase):
         # Made up: no deck's searches show each limit in the mana of one turn
         # (stampede-acres has one search, broodfire-hatchery and hidden-legion
         # two, each deck with a limit of one; anvil-chorus's third is seen in
-        # the hand only).
+        # the hand only; verdant-tide's limit is the four it has).
         # Three searches, {1} each, that put a Field onto the
         # battlefield untapped; two Fields in the hand, three in the library.
         # Turn 1: the Field pays the first, whose find pays the second, whose
@@ -515,7 +522,8 @@ class SwitchTests(unittest.TestCase):
 
     def test_the_limit_of_searches_holds_in_an_order_of_the_decks_own(self):
         # Made up: of the decks with a cast_order witherbloom-the-balancer has
-        # one search and creeping-corruption none. Two Maps {1}, each for a Field onto the battlefield
+        # one search, creeping-corruption none and verdant-tide no more than
+        # its limit. Two Maps {1}, each for a Field onto the battlefield
         # untapped, then the Stone {1}, {C}{C}, against the engine's own order
         # of rocks before searches. T1: the Field pays Map A, whose find pays
         # Map B, or with a limit of one goes by it to the Stone; then the
@@ -541,8 +549,8 @@ class SwitchTests(unittest.TestCase):
                 self.assertEqual([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3)], mana)
 
     def test_an_order_of_the_decks_own_may_put_a_search_before_a_rock(self):
-        # Made up: the decks with a cast_order cast the rocks they have beside a
-        # search before it, as a deck with no order does. T1: the Field pays the Map {1}, for a tapped
+        # Made up, to play one hand by both orders: verdant-tide casts its four
+        # searches before the Necklace of Girion and after Sol Ring. T1: the Field pays the Map {1}, for a tapped
         # Field, and nothing is left for the Stone {1}, {C}{C}: 1. T2: three
         # Fields pay it: two and {C}{C}, 4. The other way round, or with no
         # order: T1 the Stone pays the Map, 2; T2 three Fields and the Stone, 5.
@@ -1307,10 +1315,11 @@ class OneColourTests(unittest.TestCase):
 
 class RestrictedManaTests(unittest.TestCase):
     """Mana a card makes for spells of a kind alone (OnlyFor), where
-    creeping-corruption's land (its games: SeedcoreTests in
-    tests/test_mana_simulation_creeping_corruption.py) shows less: a creature
-    that makes it, the figures counting its colours (``counted``), what is left
-    after a card is paid for, two kinds in one deck. Made up: a deck of {W} and
+    creeping-corruption's land and verdant-tide's creature (their games:
+    SeedcoreTests in tests/test_mana_simulation_creeping_corruption.py,
+    HalflingTests in tests/test_mana_simulation_verdant_tide.py) show less: a
+    creature's with the figures counting its colours (``counted``) or not, what
+    is left after a card is paid for, two kinds in one deck. Made up: a deck of {W} and
     {G}. The Nest makes {C}, or {G} for a legendary spell, the Hive for an Elf
     creature spell; the Halfling, a creature {G}, makes the Nest's. Every land
     makes no mana on turn 1 where ``played`` says ``late``. The Mox {0} makes
@@ -1757,6 +1766,47 @@ class FigureTests(unittest.TestCase):
                          ([1, 3, 3, 4], [[0, 1, 0, 1], [0, 1, 1, 1]]))
 
 
+class CreatureOnTopTests(unittest.TestCase):
+    """The figure of the library's top card (Figure.CREATURE_ON_TOP), on cards
+    and beside a figure that verdant-tide (its games: TopCardTests in
+    tests/test_mana_simulation_verdant_tide.py) does not have."""
+
+    # The cards on top at the end of turns 1 to 9, by type line and text, and
+    # whether each is a creature card (a card in the library is its front face;
+    # changeling gives every creature type, not the card type). Turn n + 1
+    # draws turn n's.
+    TOPS = (("Creature — Elf Druid", "", 1), ("Sorcery", "", 0), ("Legendary Enchantment Creature — God", "", 1),
+            ("Enchantment // Creature — Elf", "", 0), ("Creature — Elf // Land", "", 1),
+            ("Land Creature — Forest Dryad", "", 1), ("Creature — Elf // Artifact — Vehicle", "", 1),
+            ("Kindred Instant — Shapeshifter", "Changeling (This card is every creature type.)", 0),
+            ("Legendary Planeswalker — Elf // Creature — Elf", "", 0))
+    ON_TOP = [1, 0, 1, 0, 1, 1, 1, 0, 0, 0]     # turn 10: the library is empty
+
+    def test_which_cards_are_a_creature_on_top_of_the_library(self):
+        # Alone, and before or after the figure that reads the commander: {G},
+        # payable from T1 on the Field, or {U}{U}, never. (Two of the cards
+        # have a land face and are declared as lands.)
+        own, now = {"on top": engine.Figure.CREATURE_ON_TOP}, {"payable": engine.Figure.COMMANDER_NOW}
+        metadata = {**{f"Card {n}": {"type_line": line, "oracle_text": text}
+                       for n, (line, text, _) in enumerate(self.TOPS, 1)},
+                    "Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"}}
+        # The seven, two Fields and five Blanks, is kept: a mulligan would put
+        # a card on the bottom. Under it ten cards: T1 draws the Blank, T2 to
+        # T10 Cards 1 to 9, the last one the library holds.
+        order = [*(f"Card {n}" for n in range(9, 0, -1)), "Blank", *["Field"] * 2, *["Blank"] * 5]
+        self.assertEqual([want for *_, want in self.TOPS], self.ON_TOP[:9])
+        for figures in (own, {**own, **now}, {**now, **own}):
+            for cost, payable in (("{G}", [1] * 10), ("{U}{U}", [0] * 10)):
+                with self.subTest(figures=list(figures), commander=cost):
+                    deck = engine.ManaDeck(
+                        "probe-deck", "UG", cost, engine.Rules(7, 1, False), rocks={}, searches={}, figures=figures,
+                        lands={name: engine.Land("G", 0) for name in ("Field", "Card 5", "Card 6")})
+                    stats = made_up_game(deck, order, metadata)
+                    self.assertEqual(dict(stats["mulligan_attempts"]), {0: 1})
+                    self.assertEqual({key: list(stats[key].values()) for key in figures},
+                                     {key: self.ON_TOP if key == "on top" else payable for key in figures})
+
+
 class CardDataTests(unittest.TestCase):
     """The declared facts data/card-metadata.json also holds. A game shows a
     wrong fact only where its figures turn on it; a land type such as Jetmir's
@@ -2017,7 +2067,8 @@ class CardDataTests(unittest.TestCase):
                         self.assertEqual((card.makes, sorted(only.makes), only.kind.split()),
                                          (said[1], sorted(deck.colours), kind))
                         self.assertEqual(deck.commander, deck_data(deck_id)["commander"])
-        self.assertEqual((found, unread), ({("creeping-corruption", "The Seedcore"): False}, {
+        self.assertEqual((found, unread), ({
+            ("creeping-corruption", "The Seedcore"): False, ("verdant-tide", "Delighted Halfling"): True}, {
             ("chain-ignition", "Cavern of Souls"), ("hidden-legion", "Cavern of Souls"),
             ("zada-hedron-grinder", "Cavern of Souls"), ("stampede-acres", "Delighted Halfling")}))
 
@@ -2135,7 +2186,8 @@ class DeclarationTests(unittest.TestCase):
         "deploys": "Elf", "deployed_mana": {"Relic": "C WG"},
         "casts_commander": True, "payoffs": ("Spark", "Flare"), "commander": "Queen",
         "figures": {"elves": engine.Figure.KIND_OUT, "payable": engine.Figure.COMMANDER_NOW,
-                    "ready": engine.Figure.COMMANDER_AND_KIND, "all cast": engine.PayoffsCast(2)},
+                    "ready": engine.Figure.COMMANDER_AND_KIND, "all cast": engine.PayoffsCast(2),
+                    "on top": engine.Figure.CREATURE_ON_TOP},
     }
 
     def faults(self):
@@ -2499,8 +2551,15 @@ class DeclarationTests(unittest.TestCase):
             ("a deployed card with no mana", {"deployed_mana": {"Relic": ""}}, "Relic"),
             ("a deployed card whose mana is no text", {"deployed_mana": {"Relic": ["C"]}}, "Relic"),
             *((f"a figure called {key!r}", {"figures": {key: engine.Figure.COMMANDER_NOW}}, str(key))
-              for key in ("mana_by_turn", "g_by_turn", "zero_w_by_turn", "curve_out_games", 3)),
+              for key in ("mana_by_turn", "g_by_turn", "zero_w_by_turn", "curve_out_games")),
+            *((f"a figure called {key!r}", {"figures": {key: figure}}, f"{key!r} is no name of a figure")
+              for key in ("", " ", "\t", " on top", "on top ", "on top\n", "on  top", 3, None)
+              for figure in (engine.Figure.CREATURE_ON_TOP, engine.Figure.KIND_OUT, engine.PayoffsCast(1))),
             ("a figure it does not know", {"figures": {"payable": "COMMANDER_NOW"}}, "payable"),
+            *((f"a creature on top given as {value!r}", {"figures": {"on top": value}}, "on top")
+              for value in ("CREATURE_ON_TOP", engine.Figure, True, None)),
+            *((f"a creature on top called {key!r}", {"figures": {key: engine.Figure.CREATURE_ON_TOP}}, str(key))
+              for key in ("commander_by_turn",)),
             *((f"casts_commander that is {value!r}", {"casts_commander": value}, f"casts_commander={value!r}")
               for value in (1, 0, "yes", None)),
             *((f"payoffs that are {names!r}", {"payoffs": names, "figures": {}}, "payoffs=")
@@ -2529,7 +2588,8 @@ class DeclarationTests(unittest.TestCase):
     def test_a_deck_the_engine_cannot_play_is_refused(self):
         no_discount = {"discounted": "", "eminence": "", "reducers": {}}
         no_deploys = {"deploys": "", "deployed_mana": {},
-                      "figures": {"payable": engine.Figure.COMMANDER_NOW, "all cast": engine.PayoffsCast(2)}}
+                      "figures": {"payable": engine.Figure.COMMANDER_NOW, "all cast": engine.PayoffsCast(2),
+                                  "on top": engine.Figure.CREATURE_ON_TOP}}
         # Blanks around a mana are not read, in most fields that hold mana
         # (refused: only_for, back and its front, PerType, Signet, AddsToLands).
         blanks = {"lands": {**self.GOOD["lands"], "Verge": engine.Land(
@@ -2730,6 +2790,8 @@ class CommandLineTests(unittest.TestCase):
                                   r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 2, spells: 60"),
                "tidal-legion": ("Tidal Legion", "Namor the Sub-Mariner",
                                 r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 5, spells: 57"),
+               "verdant-tide": ("Verdant Tide", "Eladamri, Korvecdal",
+                                r"Lands: 35 \(incl\. 1 MDFCs\), rocks: 11, spells: 53"),
                "witherbloom-the-balancer": ("Witherbloom Balance", "Witherbloom, the Balancer",
                                             r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 8, spells: 54"),
                "zada-hedron-grinder": ("Hedron Storm", "Zada, Hedron Grinder",
@@ -2740,14 +2802,16 @@ class CommandLineTests(unittest.TestCase):
     FIGURE_LINES = {"hidden-legion": (rf"  changelings_by_turn: {MEDIANS}\n  ur_castable_by_turn: {SHARES}\n"
                                       rf"  engine_ready_by_turn: {SHARES}\n"),
                     "tidal-legion": rf"  engine_ready_by_turn: {SHARES}\n",
+                    "verdant-tide": rf"  creature_on_top_by_turn: {SHARES}\n",
                     "zada-hedron-grinder": rf"  engine_ready_by_turn: {SHARES}\n"}
 
     # A decklist of a deck's own cards whose every printed figure is certain,
     # whatever the shuffle, and those figures, worked by hand: seven cards are
     # the opening hand whole; of 99 of one land every hand and draw is that
     # land. The figures: the deck's counts, the mana of turns 1 to 10, whether
-    # the first hand is kept, the turn the commander is payable from, and the
-    # lines of the deck's own figures.
+    # the first hand is kept, the turn the commander is payable from (None:
+    # never, and the console gives no median), and the lines of the deck's own
+    # figures.
     CERTAIN = {
         # {3}{W}. Seven lands are kept.
         "anvil-chorus": [({"Plains": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, True, 4, [])],
@@ -2796,6 +2860,14 @@ class CommandLineTests(unittest.TestCase):
         "tidal-legion": [({"Island": 5, "Deeproot Pilgrimage": 1, "Lullmage Mentor": 1},
                           "Lands: 5 (incl. 0 MDFCs), rocks: 0, spells: 2", [1, 2, 3, 4, 5, 5, 5, 5, 5, 5], True, 3,
                           [("engine_ready_by_turn", 4)])],
+        "verdant-tide": [
+            # {1}{G}{G}. Seven lands are kept; the top card is a Forest.
+            ({"Snow-Covered Forest": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, True, 3,
+             [("creature_on_top_by_turn", None)]),
+            # A creature that makes no mana, so no source to keep and nothing
+            # to pay with; the top card is one from T1 on.
+            ({"Champions of the Perfect": 99}, "Lands: 0 (incl. 0 MDFCs), rocks: 0, spells: 99", [0] * 10, False,
+             None, [("creature_on_top_by_turn", 1)])],
         "witherbloom-the-balancer": [
             # {6}{B}{G}, {1} less for each creature: T5, with three assumed,
             # {3}{B}{G}. Seven lands are kept.
@@ -2837,7 +2909,7 @@ class CommandLineTests(unittest.TestCase):
                         f"  Median mana: {medians(mana)}",
                         f"  Kept first hand: {'100.0' if kept else '0.0'}%",
                         f"  Commander payable by turn: {shares(payable)}",
-                        f"  Commander median turn: {payable}",
+                        *([f"  Commander median turn: {payable}"] if payable else []),
                         *(f"  {key}: {medians(figure) if isinstance(figure, list) else shares(figure)}"
                           for key, figure in figures)])
 
@@ -2854,6 +2926,7 @@ class CommandLineTests(unittest.TestCase):
                                    ("hidden-legion", "The Ur-Dragon"),
                                    ("hoard-and-bleed", "Smaug, Wicked Worm"),
                                    ("tidal-legion", "Namor the Sub-Mariner"),
+                                   ("verdant-tide", "Eladamri, Korvecdal"),
                                    ("witherbloom-the-balancer", "Witherbloom, the Balancer"),
                                    ("zada-hedron-grinder", "Zada, Hedron Grinder")):
             with self.subTest(deck=deck_id):
