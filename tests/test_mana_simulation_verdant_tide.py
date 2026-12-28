@@ -293,6 +293,21 @@ class SpendableManaTests(unittest.TestCase):
                  for spell in ("Lightning Greaves", "Heroic Intervention")}
         self.assertEqual(found, {"Lightning Greaves": 1, "Heroic Intervention": 0})
 
+    def test_a_two_faced_card_is_legendary_by_its_front_face(self):
+        # A made-up {G}{G} creature that transforms: a spell cast from the
+        # hand has its front face's type line. The kept seven: a Forest,
+        # Delighted Halfling ({G}, "{T}: Add {C}." or "one mana of any color.
+        # Spend this mana only to cast a legendary spell"), the creature and
+        # four Craterhoofs. Turn 1: the Halfling. Turn 2: the Forest's {G} and
+        # the Halfling's, {G} for a legendary front face, else {C}.
+        for type_line, second in (("Creature // Legendary Creature", 0), ("Legendary Creature // Creature", 1)):
+            with self.subTest(type_line=type_line):
+                metadata = {**METADATA, "Probe Creature": {"type_line": type_line, "layout": "transform",
+                                                           "mana_cost": "{G}{G}", "cmc": 2}}
+                stats = one_game([FOREST, "Delighted Halfling", "Probe Creature"], [COSTLY, COSTLY],
+                                 metadata=metadata, filler=COSTLY)
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, second])
+
 
 if __name__ == "__main__":
     unittest.main()

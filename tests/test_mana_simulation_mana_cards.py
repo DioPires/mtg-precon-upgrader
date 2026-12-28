@@ -82,7 +82,10 @@ class VerdantTideTests(unittest.TestCase):
     equal to Marwyn's power."; Badgermole Cub {1}{G} "earthbend 1" (a land
     becomes a creature) and "Whenever you tap a creature for mana, add an
     additional {G}."; Delighted Halfling {G} "{T}: Add {C}." or "one mana of
-    any color. Spend this mana only to cast a legendary spell".
+    any color. Spend this mana only to cast a legendary spell"; Nature's
+    Lore, Three Visits {1}{G} "Search your library for a Forest card, put that
+    card onto the battlefield"; Priest of Titania {1}{G}, Elvish Archdruid
+    {1}{G}{G}, {G} for each Elf: two {G} here (the module's stand-in).
 
     A creature makes mana from the turn after it is cast."""
 
@@ -242,6 +245,84 @@ class VerdantTideTests(unittest.TestCase):
         stats = self.game([FOREST] * 3 + ["Delighted Halfling", "Llanowar Tribe"],
                           [FILLER, FILLER, "Nature's Lore"], [FOREST])
         self.assertEqual(mana(stats, 4), [1, 3, 4, 8])
+
+    def test_delighted_halfling_pays_no_green_for_a_two_mana_card(self):
+        # T1: the Halfling. T2: Forest, Passage and the Halfling, 3; the
+        # Forest pays the Elves just drawn, and the Passage's {C} and the
+        # Halfling do not make the card's {G}. T3: 4, of them the Forest's and
+        # the Elves' {G}: cast. T4: 4 and the Forest found, 5, or the Priest's
+        # two, 6. (Cast on T2, T3 would have had that mana.)
+        for card, fourth in (("Nature's Lore", 5), ("Three Visits", 5), ("Priest of Titania", 6)):
+            with self.subTest(card=card):
+                stats = self.game([FOREST, PASSAGE, "Delighted Halfling", card], [FILLER, "Llanowar Elves"], [FOREST])
+                self.assertEqual(mana(stats, 4), [1, 3, 4, fourth])
+
+    def test_delighted_halfling_pays_no_green_for_elvish_archdruid(self):
+        # T1: the Halfling. T2 and T3: Forest, Passage and the Halfling, 3,
+        # one {G} short of {1}{G}{G}. T4: a second Forest, 4: cast. T5: 4 and
+        # the Archdruid's two, 6.
+        stats = self.game([FOREST, PASSAGE, "Delighted Halfling", "Elvish Archdruid"], [FILLER] * 3 + [FOREST])
+        self.assertEqual(mana(stats, 5), [1, 3, 3, 4, 6])
+
+    def test_delighted_halfling_pays_elvish_archdruids_generic(self):
+        # T2: two Forests pay {G}{G} and the Halfling's {C} pays {1}. T3: 3
+        # and the Archdruid's two, 5.
+        stats = self.game([FOREST] * 2 + ["Delighted Halfling", "Elvish Archdruid"])
+        self.assertEqual(mana(stats, 3), [1, 3, 5])
+
+    def test_delighted_halfling_pays_the_necklaces_green(self):
+        # Necklace of Girion is a legendary artifact ({2}{G}). T1: the Forest
+        # pays Sol Ring: 2. T2: Forest, Passage and Sol Ring, 4; the Forest
+        # pays the Halfling. T3: 5; the Forest pays the Elves just drawn, and
+        # two {C} and the Halfling's {G} pay the Necklace. T4: the two lands,
+        # Sol Ring's 2, the Halfling, the Elves and the Necklace, 7 (6 had it
+        # waited for the Forest's {G}).
+        stats = self.game([FOREST, PASSAGE, "Sol Ring", "Delighted Halfling", "Necklace of Girion"],
+                          [FILLER, FILLER, "Llanowar Elves"])
+        self.assertEqual(mana(stats, 4), [2, 4, 5, 7])
+
+    def test_a_forest_and_the_halfling_do_not_make_a_double_green_spell_castable(self):
+        # Leaf-Crowned Visionary {G}{G}, not legendary. T2 and T3: the
+        # Forest's {G} and the Halfling's {C}. T4: a second Forest.
+        stats = self.game([FOREST, "Delighted Halfling", "Leaf-Crowned Visionary"], [FILLER] * 3 + [FOREST])
+        self.assertEqual(count(stats, 4, "castable_spell_by_turn"), [0, 0, 0, 1])
+
+    def test_the_halflings_green_makes_only_a_legendary_spell_castable(self):
+        # T1: the Forest pays Sol Ring. T2: Forest, Passage and Sol Ring, one
+        # {G}; the Forest pays the Halfling. T3: {G}{C}{C}{C} and the Halfling:
+        # its {G} is the second of a legendary spell's; for another spell it is
+        # {C}. T4: a second Forest makes {G}{G} for either.
+        for spell, third in (
+                ("Radagast of Rhosgobel", 1),    # legendary creature, {2}{G}{G}
+                ("Dwynen, Gilt-Leaf Daen", 1),   # legendary creature, {2}{G}{G}
+                ("Timeless Witness", 0),         # creature, {2}{G}{G}
+                ("Vivien Reid", 1)):             # legendary planeswalker, {3}{G}{G}
+            with self.subTest(spell=spell):
+                stats = self.game([FOREST, PASSAGE, "Sol Ring", "Delighted Halfling", spell],
+                                  [FILLER] * 3 + [FOREST])
+                self.assertEqual(count(stats, 4, "castable_spell_by_turn"), [0, 0, third, 1])
+
+    def test_the_halflings_green_casts_eladamri_and_counts_as_green(self):
+        # Eladamri, Korvecdal {1}{G}{G}, legendary. T1: the Halfling, which
+        # makes nothing that turn. T2: Forest, Passage and the Halfling pay
+        # him: 3 mana, two of it {G} (the figure counts the Halfling's).
+        stats = self.game([FOREST, PASSAGE, "Delighted Halfling"])
+        self.assertEqual((mana(stats, 2), mana(stats, 2, "g_by_turn"), count(stats, 2, "commander_by_turn")),
+                         ([1, 3], [1, 2], [0, 1]))
+
+    def test_the_halflings_mana_pays_a_castable_spells_generic(self):
+        # Timeless Witness {2}{G}{G}, not legendary. T3: two Forests' {G}{G},
+        # the Passage's {C} and the Halfling's {C}.
+        stats = self.game([FOREST] * 2 + [PASSAGE, "Delighted Halfling", "Timeless Witness"])
+        self.assertEqual(count(stats, 3, "castable_spell_by_turn"), [0, 0, 1])
+
+    def test_the_halflings_mana_once_spent_withholds_no_castable_spell(self):
+        # T1: the Forest pays Sol Ring. T2: the Forest pays the Halfling. T3:
+        # {G}{C}{C} and the Halfling's {C} pay Skyshroud Claim ({3}{G}); the
+        # two Forests found make {G}{G}, Leaf-Crowned Visionary's cost.
+        stats = self.game([FOREST, "Sol Ring", "Delighted Halfling", "Skyshroud Claim", "Leaf-Crowned Visionary"],
+                          library=[FOREST] * 2)
+        self.assertEqual(count(stats, 3, "castable_spell_by_turn"), [0, 0, 1])
 
     NEW_CREATURES = ("Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Marwyn, the Nurturer")
 

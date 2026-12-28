@@ -1348,8 +1348,8 @@ NOT_PROBED = {
 # the table on every probe; of the other 37, 29 are in ACCEPTED_DIFFERENCES and
 # 8 here (the NO_LEGEND and FILTER_NETTED rows). The entries after those are
 # readings of the change of 2026-12-22: tests/test_mana_simulation_mana_cards.py
-# pins the Steppe's, the Farmer's, the Temple's and the Halfling's on games that
-# show them; the other three are floors.
+# pins the Steppe's, the Farmer's and the Temple's on games that show them; the
+# other three are floors.
 FILTER_NETTED = ("kept: one free mana of either colour, as the table nets a filter land; the two differ only in "
                  "{C}, which the module does not report")
 NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary creature' is always read unmet (the "
@@ -1402,9 +1402,6 @@ KEPT_NOT_PROBED = {
     ("titan-convergence", "Eldrazi Temple"): (
         "its second {C} does not pay for Ugin, Eye of the Storms, no Eldrazi, and is read in full for every other "
         "cast (reads high); a land's probe holds no Ugin"),
-    ("verdant-tide", "Delighted Halfling"): (
-        "its {G} does not pay the {G} of five nonlegendary cards (the module's NO_HALFLING_GREEN) and is read in "
-        "full for every other cast (reads high); its probe casts none of the five"),
 }
 
 # The table's reading of each EXTRA_BOARDS board, worked from the cards' text

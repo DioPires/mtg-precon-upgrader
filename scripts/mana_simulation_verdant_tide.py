@@ -44,10 +44,14 @@ Mana cards read below what the cards say (floors):
   Skyshroud Claim).
 - Badgermole Cub adds nothing the turn it is cast; from the next turn, one {G}
   for its land creature and one for each other mana creature.
-Delighted Halfling's coloured mana is for legendary spells: it pays only the
-generic part of the nonlegendary cards in NO_HALFLING_GREEN. The casts the
-module made before 2026-12-22, and a castable spell, read it as any {G} (kept,
-reads high).
+
+Delighted Halfling's {G} is for legendary spells ("{T}: Add {C}." or "one mana
+of any color. Spend this mana only to cast a legendary spell"): it pays the
+{G} of Eladamri and of a card whose front face is legendary, and only the
+generic part of any other card's cost, cast or counted as castable (can_pay).
+The {G} figures count it as {G}: it pays Eladamri's. Convoke is not read (a
+floor: a creature tapped for it pays nothing): the Halfling, a green creature,
+could pay one {G} of Selfless Safewright that way.
 
 The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
 at its points, after the land drop and after each mana card paid for, each the
@@ -165,10 +169,6 @@ SORCERY_RAMP = {
     "Skyshroud Claim": {"cmc": 4, "pips": {"generic": 3, "G": 1}, "fetch": "forest", "tapped": False, "count": 2},
 }
 
-# Nonlegendary cards whose {G} Delighted Halfling's mana does not pay (module
-# docstring).
-NO_HALFLING_GREEN = {"Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Cultivate", "Skyshroud Claim"}
-
 # --- Land definitions ---
 
 # "This land enters tapped." (Oran-Rief, Path of Ancestry); The Shire "enters
@@ -247,6 +247,14 @@ class ManaPool:
         pool.halfling = max(0, self.halfling - halfling_for_G - need_generic)
 
         return pool
+
+
+def can_pay(pool: ManaPool, pips: dict, meta: dict) -> bool:
+    """Whether ``pool`` pays for the card: Delighted Halfling's mana pays the
+    {G} of a legendary spell only, read off the type line's front face."""
+    if "Legendary" in meta.get("type_line", "").split("//")[0]:
+        return pool.can_cast(pips)
+    return pool.can_cast_without_halfling_green(pips)
 
 
 def compute_land_mana(name: str) -> tuple[int, int]:
@@ -467,7 +475,7 @@ class GameState:
     def _point(self, pool: ManaPool):
         """Record a point of the turn: the pool spendable now and the hand."""
         snapshot = ManaPool()
-        snapshot.G, snapshot.C = pool.G, pool.C
+        snapshot.G, snapshot.C, snapshot.halfling = pool.G, pool.C, pool.halfling
         self.points.append((snapshot, tuple(self.hand)))
 
     def play_turn(self):
@@ -536,13 +544,13 @@ class GameState:
         for ramp_type, name in priority_order:
             if name not in self.hand:
                 continue
-            can_cast = pool.can_cast_without_halfling_green if name in NO_HALFLING_GREEN else pool.can_cast
+            meta = self.metadata.get(name, {})
 
             if ramp_type == "rock":
                 rdef = ROCK_DEFS[name]
                 g_pips = rdef.get("G_pips", 0)
                 rock_pips = {"generic": rdef["cmc"] - g_pips, "G": g_pips}
-                if pool.can_cast(rock_pips):
+                if can_pay(pool, rock_pips, meta):
                     self.hand.remove(name)
                     self.battlefield_rocks.append(name)
                     pool = pool.after_spending(rock_pips)
@@ -557,7 +565,7 @@ class GameState:
             elif ramp_type == "dork":
                 ddef = DORK_DEFS[name]
                 pips = ddef["pips"]
-                if can_cast(pips):
+                if can_pay(pool, pips, meta):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     self.battlefield_dorks.append(name)
@@ -567,7 +575,7 @@ class GameState:
             elif ramp_type == "sorcery_ramp":
                 sramp = SORCERY_RAMP[name]
                 pips = sramp["pips"]
-                if any(c in ("Forest", "Snow-Covered Forest") for c in self.library) and can_cast(pips):
+                if any(c in ("Forest", "Snow-Covered Forest") for c in self.library) and can_pay(pool, pips, meta):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     found = len(self.battlefield_lands)
@@ -638,7 +646,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool, hand) -> list[str]:
         pips = parse_mana_cost(mc)
         if pips["total"] == 0 and not pips["X"]:
             continue
-        if pool.can_cast(pips):
+        if can_pay(pool, pips, meta):
             castable.append(card)
     return castable
 
