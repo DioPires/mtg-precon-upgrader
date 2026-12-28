@@ -8,8 +8,9 @@ adds {C}; Lotus Petal {0}, sacrificed for one mana of any colour (the module
 credits it on the turn it is cast only). Island adds {U}. A rock's mana can pay
 for the next rock the turn it enters; mana spent on one rock cannot pay for
 another. Mox Amber {0}, "{T}: Add one mana of any color among legendary
-creatures and planeswalkers you control.", is outside the rock table: it makes
-{U} or {R} once Vivi is out (its games are in
+creatures and planeswalkers you control.", makes {U} or {R} once Vivi is out
+(kept: the deck's other legendary cards are not read) and is no mana source for
+a mulligan (more of its games are in
 tests/test_mana_simulation_mana_cards.py).
 
 Lands (data/card-metadata.json, 2026-12-21): Reflecting Pool, "{T}: Add one
@@ -37,117 +38,185 @@ of either colour.
 
 import copy
 import importlib
+import itertools
 import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_chain_ignition")
+import mana_engine_lib
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 DECK = json.loads((ROOT / "data" / "commanders" / "chain-ignition" / "deck.json").read_text())
-FILLER = "Brainstorm"   # never a land drop or a mana card here
 RUN_FILLER = "Hullbreaker Horror"
+BLANK = "Filler Card"   # no card data: never a land, a mana source or a castable spell
 POOL = "Reflecting Pool"
 STONEFORGE = "Valakut Awakening // Valakut Stoneforge"
+SPRINGS = "Sink into Stupor // Soporific Springs"
+PEAK = "Pinnacle Monk // Mystic Peak"
+LABORATORY = "Hydroelectric Specimen // Hydroelectric Laboratory"
+OTAWARA = "Otawara, Soaring City"
+BLUFFS, VERGE, SNARL = "Cascade Bluffs", "Riverpyre Verge", "Frostboil Snarl"
 
 
-def state(hand, lands=(), library=(FILLER,) * 5):
-    """A game state with this hand and these lands (all untapped), and
-    ``library`` drawn from its end."""
-    names = set(hand) | set(lands) | set(library)
-    land_set = {n for n in names if sim.is_land_card(n, METADATA)}
-    st = sim.GameState(list(library), METADATA, land_set)
-    st.library = list(library)
-    st.hand = list(hand)
-    st.battlefield_lands = list(lands)
-    return st
+def dealt(hand, draws=(), bottom=()):
+    """A deck in the order it is dealt from its end: ``hand`` padded with
+    blanks, the draws of turns 1, 2, ... in order, blanks after them, and
+    ``bottom``, from the bottom up, where a fetch land finds it and no draw
+    reaches it."""
+    return [*bottom, *[BLANK] * (14 - len(draws)), *reversed(draws), *[BLANK] * (7 - len(hand)), *reversed(hand)]
+
+
+def played(hand, draws=(), bottom=(), last=4):
+    """The record of one game dealt so, as (mana, blue, red) on turns 1 to
+    ``last``, and the record itself."""
+    order = dealt(hand, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        stats = sim.run_simulation(list(order), METADATA, 1)
+    return [tuple(stats[key][t][0] for key in ("mana_by_turn", "u_by_turn", "r_by_turn"))
+            for t in range(1, last + 1)], stats
+
+
+def kept(hand, draws=(), bottom=(), last=1):
+    """The same game itself after turns 1 to ``last``: the cards out, the
+    cards in the hand and the turn's points are in no figure of the record."""
+    order = dealt(hand, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
+    for turn in range(1, last + 1):
+        game.play_turn(turn)
+    return game
+
+
+def points(game):
+    """The mana of each point of the game's last turn, as ({U}, {R}, {C}, {U}
+    or {R}) counts."""
+    bit = mana_engine_lib.BIT
+    return [tuple(point.pool.count(mana) for mana in (bit["U"], bit["R"], bit["C"], bit["U"] | bit["R"]))
+            for point in game.points]
+
+
+def castable(hand, last, draws=()):
+    """Whether a spell in the hand is payable on each of turns 1 to
+    ``last``."""
+    stats = played(hand, draws)[1]
+    return [stats["castable_spell_by_turn"][t] for t in range(1, last + 1)]
 
 
 class RockCastTests(unittest.TestCase):
+    """The texts of the rocks are above. An Island is played a turn; Vivi
+    Ornitier ({1}{U}{R}) is cast after the rocks, from what they leave."""
+
+    ROCKS = ["Arcane Signet", "Lotus Petal", "Sol Ring", "Talisman of Creativity", "Thought Vessel"]
+
     def test_every_rock_the_deck_runs_is_cast(self):
-        # Three Islands, no land drop. Each rock of the rock table that the
-        # deck lists, alone in the hand, is cast. The turn's points, as
-        # ({U}, {C}, either colour) counts: the three Islands, then what is
-        # left of them after the rock's cost plus the rock's mana; with Lotus
-        # Petal, whose mana can be Vivi's {R}, a third: she is paid for
-        # ({1}{U}{R}) and one {U} is left. It reads
-        # the module's point list, not a run result: the point after the
-        # rock is the state no run result shows (a turn's figures are its
-        # highest points), and it is what each rock's cost and mana come
-        # down to.
-        deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
-        expected = {"Arcane Signet": [(3, 0, 0), (1, 0, 1)], "Lotus Petal": [(3, 0, 0), (3, 0, 1), (1, 0, 0)],
-                    "Sol Ring": [(3, 0, 0), (2, 2, 0)], "Talisman of Creativity": [(3, 0, 0), (1, 0, 1)],
-                    "Thought Vessel": [(3, 0, 0), (1, 1, 0)]}
-        self.assertEqual(deck_rocks, sorted(expected))
-        for rock in deck_rocks:
+        # Three Islands, the rock drawn on T3. The turn's points: the three
+        # Islands, then what is left once the rock is paid for plus its mana;
+        # Lotus Petal's is Vivi's {R}, a third point: she is paid for and one
+        # {U} is left. The points after the rock are in no figure of the
+        # record (a turn's figures are its highest points), and they are what
+        # each rock's cost and mana come down to. The Petal is used up.
+        expected = {"Arcane Signet": [(3, 0, 0, 0), (1, 0, 0, 1)],
+                    "Lotus Petal": [(3, 0, 0, 0), (3, 0, 0, 1), (1, 0, 0, 0)],
+                    "Sol Ring": [(3, 0, 0, 0), (2, 0, 2, 0)], "Talisman of Creativity": [(3, 0, 0, 0), (1, 0, 0, 1)],
+                    "Thought Vessel": [(3, 0, 0, 0), (1, 0, 1, 0)]}
+        self.assertEqual(sorted({card["name"] for card in DECK["decklist"]} & set(sim.ROCK_DEFS) - {"Mox Amber"}),
+                         self.ROCKS)
+        self.assertEqual(sorted(expected), self.ROCKS)
+        for rock in self.ROCKS:
             with self.subTest(rock=rock):
-                st = state([rock], lands=["Island"] * 3)
-                st.play_turn()
-                points = [(p.U, p.C, p.flexible) for p in st.points_per_turn[-1]]
-                self.assertEqual((st.battlefield_rocks, rock in st.hand, points),
-                                 ([rock], False, expected[rock]))
+                game = kept(["Island"] * 3, [BLANK, BLANK, rock], last=3)
+                self.assertEqual((rock in game.hand, game.rocks, points(game)),
+                                 (False, [] if rock == "Lotus Petal" else [rock], expected[rock]))
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
-        cases = [
-            # Exactly the cost: cast.
-            ("Lotus Petal", 0, True),            # {0}
-            ("Sol Ring", 1, True),               # {1}
-            ("Arcane Signet", 2, True),          # {2}
-            ("Talisman of Creativity", 2, True),  # {2}
-            ("Thought Vessel", 2, True),         # {2}
-            # One mana short: not cast.
-            ("Sol Ring", 0, False),
-            ("Arcane Signet", 1, False),
-            ("Talisman of Creativity", 1, False),
-            ("Thought Vessel", 1, False),
-        ]
-        for rock, islands, cast in cases:
-            with self.subTest(rock=rock, islands=islands):
-                st = state([rock], lands=["Island"] * islands)
-                st.play_turn()
-                self.assertEqual(rock in st.battlefield_rocks, cast)
+        # As many Islands as the rock costs: cast on the turn of the last one,
+        # its mana there on the next. One Island fewer: never cast, in the
+        # hand on T3.
+        for rock, cost, after in (("Sol Ring", 1, 3), ("Arcane Signet", 2, 3), ("Talisman of Creativity", 2, 3),
+                                  ("Thought Vessel", 2, 3)):
+            with self.subTest(rock=rock, islands=cost):
+                self.assertEqual(kept(["Island"] * cost + [rock], last=cost).rocks, [rock])
+                self.assertEqual(played(["Island"] * cost + [rock])[0][cost][0], after)
+            with self.subTest(rock=rock, islands=cost - 1):
+                game = kept(["Island"] * (cost - 1) + [rock], last=3)
+                self.assertEqual((game.rocks, rock in game.hand), ([], True))
+        # Lotus Petal ({0}), no land: cast on T1.
+        self.assertEqual([figures[0] for figures in played(["Lotus Petal"])[0]], [1, 0, 0, 0])
 
     def test_mana_spent_on_a_rock_does_not_pay_for_the_next(self):
-        cases = [
-            # Two Islands pay Arcane Signet; its one mana alone cannot pay
-            # Thought Vessel's {2}.
-            (2, ["Arcane Signet", "Thought Vessel"], ["Arcane Signet"]),
-            # Island pays Sol Ring; Sol Ring's {C}{C} pays Arcane Signet.
-            (1, ["Sol Ring", "Arcane Signet"], ["Sol Ring", "Arcane Signet"]),
-            # No land: Lotus Petal's one mana pays Sol Ring.
-            (0, ["Lotus Petal", "Sol Ring"], ["Lotus Petal", "Sol Ring"]),
-        ]
-        for islands, hand, want in cases:
-            with self.subTest(islands=islands, hand=hand):
-                st = state(hand, lands=["Island"] * islands)
-                st.play_turn()
-                self.assertEqual(st.battlefield_rocks, want)
+        # Two Islands pay the Signet on T2; its one mana cannot pay the
+        # Vessel's {2}: the Vessel on T3 (3 mana, 1 left and {C}); T4: 4.
+        hand = ["Island", "Island", "Arcane Signet", "Thought Vessel"]
+        self.assertEqual([kept(hand, last=turn).rocks for turn in (1, 2, 3)],
+                         [[], ["Arcane Signet"], ["Arcane Signet", "Thought Vessel"]])
+        self.assertEqual(played(hand)[0], [(1, 1, 0), (2, 2, 1), (3, 3, 1), (4, 3, 1)])
 
-    def test_a_card_outside_the_rock_table_is_not_cast_as_a_rock(self):
-        # Mox Amber (in the deck, outside the table) and Fellwar Stone (not in
-        # the deck) are not in the rock table. With three Islands the Mox
-        # ({0}) leaves the hand by its own step, with a point of its own (the
-        # same three {U}), and the Stone stays in it. The hand, the rocks out
-        # and the points are the state no run result shows: with no
-        # legendary creature out the Mox makes no mana.
-        for card, in_hand, points in (("Mox Amber", False, [3, 3]), ("Fellwar Stone", True, [3])):
+    def test_a_rocks_mana_pays_for_the_next_rock_the_turn_it_enters(self):
+        # T1, one Island: it pays Sol Ring, whose {C}{C} pay the Signet. T2:
+        # {U}, {C}{C} and the Signet's one. No land: Lotus Petal's one pays
+        # Sol Ring.
+        self.assertEqual(kept(["Island", "Sol Ring", "Arcane Signet"]).rocks, ["Sol Ring", "Arcane Signet"])
+        self.assertEqual(played(["Island", "Sol Ring", "Arcane Signet"], last=2)[0], [(2, 1, 1), (4, 2, 1)])
+        self.assertEqual(kept(["Lotus Petal", "Sol Ring"]).rocks, ["Sol Ring"])
+        self.assertEqual(played(["Lotus Petal", "Sol Ring"], last=2)[0], [(2, 1, 1), (2, 0, 0)])
+
+    def test_the_order_in_which_the_rocks_are_cast(self):
+        # Riptide Laboratory ({C}) and the four rocks, in either order in the
+        # hand. T1: {C}; the Petal, 2; it stays while the {C} pays Sol Ring, 3;
+        # {C}{C} pay the Signet, two mana of {U} or {R}; they pay the Vessel.
+        # T2 (no land): {C}, {C}{C}, the Signet's one and {C}: 5.
+        rocks = ["Lotus Petal", "Sol Ring", "Arcane Signet", "Thought Vessel"]
+        for hand in (rocks, rocks[::-1]):
+            with self.subTest(hand=hand):
+                self.assertEqual(played(["Riptide Laboratory", *hand], last=2)[0], [(3, 2, 2), (5, 1, 1)])
+        # T2: {C}{C} pay one of two rocks that cost {2}: the Signet or the
+        # Talisman before the Vessel, whichever way they are held.
+        for first, second in itertools.permutations(("Talisman of Creativity", "Thought Vessel")):
+            with self.subTest(first=first):
+                self.assertEqual(kept(["Riptide Laboratory", "Cavern of Souls", first, second], last=2).rocks,
+                                 ["Talisman of Creativity"])
+
+    def test_the_points_show_the_order_of_two_rocks(self):
+        # An Island, Lotus Petal and Mox Amber ({0} each), T1: {U}; the Mox,
+        # out first, adds nothing without Vivi: {U}; the Petal's one. The Petal
+        # is used up. Two Islands, the Signet and the Talisman ({2} each, one
+        # of {U} or {R} each): the Signet alone on T2, the Talisman in the
+        # hand; T3 (no land): the Islands pay it, two of either are left. The
+        # points and the rocks out are in no figure of the record.
+        for hand in itertools.permutations(("Lotus Petal", "Mox Amber")):
+            with self.subTest(hand=hand):
+                game = kept(["Island", *hand])
+                self.assertEqual((points(game), game.rocks, set(game.hand)),
+                                 ([(1, 0, 0, 0), (1, 0, 0, 0), (1, 0, 0, 1)], ["Mox Amber"], {BLANK}))
+        for hand in itertools.permutations(("Arcane Signet", "Talisman of Creativity")):
+            with self.subTest(hand=hand):
+                game = kept(["Island", "Island", *hand], last=2)
+                self.assertEqual((points(game), game.rocks, set(game.hand)),
+                                 ([(2, 0, 0, 0), (0, 0, 0, 1)], ["Arcane Signet"], {BLANK, "Talisman of Creativity"}))
+                game = kept(["Island", "Island", *hand], last=3)
+                self.assertEqual((points(game), game.rocks),
+                                 ([(2, 0, 0, 1), (0, 0, 0, 2)], ["Arcane Signet", "Talisman of Creativity"]))
+
+    def test_mox_amber_alone_and_a_card_that_is_no_rock_of_the_deck(self):
+        # Three Islands. Fellwar Stone (not in the deck) stays in the hand,
+        # no point of its own and no rock out. Mox Amber ({0}) leaves it, with a point of its
+        # own, the same three {U}: with no legendary creature out it makes no
+        # mana. The hand, the rocks out and the points are in no figure of the
+        # record.
+        for card, in_hand, out, seen in (("Mox Amber", False, ["Mox Amber"], [(3, 0, 0, 0)] * 2),
+                                         ("Fellwar Stone", True, [], [(3, 0, 0, 0)])):
             with self.subTest(card=card):
-                st = state([card], lands=["Island"] * 3)
-                st.play_turn()
-                self.assertEqual((st.battlefield_rocks, card in st.hand, [p.U for p in st.points_per_turn[-1]],
-                                  [p.total for p in st.points_per_turn[-1]]), ([], in_hand, points, points))
+                game = kept(["Island"] * 3, [BLANK, BLANK, card], last=3)
+                self.assertEqual((card in game.hand, game.rocks, points(game)), (in_hand, out, seen))
 
     def test_mox_amber_makes_mana_the_turn_vivi_is_cast(self):
         # Two Islands and a Mountain, 3; the Mox ({0}) adds nothing yet; Vivi
-        # ({1}{U}{R}) takes all three, and the Mox then makes one {U} or {R}.
-        # The points, as ({U}, {R}, {C}, either colour): the last is the
-        # state no run result shows, below the turn's highest.
-        st = state(["Mox Amber"], lands=["Island", "Island", "Mountain"])
-        st.play_turn()
-        self.assertEqual([(p.U, p.R, p.C, p.flexible) for p in st.points_per_turn[-1]],
-                         [(2, 1, 0, 0), (2, 1, 0, 0), (0, 0, 0, 1)])
+        # ({1}{U}{R}) takes all three, and the Mox then makes one {U} or {R}:
+        # a point below the turn's highest, in no figure of the record.
+        game = kept(["Island", "Island", "Mountain"], [BLANK, BLANK, "Mox Amber"], last=3)
+        self.assertEqual(points(game), [(2, 1, 0, 0), (2, 1, 0, 0), (0, 0, 0, 1)])
 
 
 def pinned_game(seven, rest=(RUN_FILLER,) * 12):
@@ -302,9 +371,335 @@ class SpendableManaTests(unittest.TestCase):
                          ([0, 0, 1], 1))
 
 
+class MoxAmberTests(unittest.TestCase):
+    """More of its games: tests/test_mana_simulation_mana_cards.py."""
+
+    def test_it_makes_nothing_that_vivi_is_not_there_for(self):
+        # Cascade Bluffs ({C} alone) and Riptide Laboratory ({C}): the Mox,
+        # out from T1, neither makes {U} or {R} nor lets the Bluffs do so.
+        self.assertEqual(played([BLUFFS, "Riptide Laboratory", "Mox Amber"], last=3)[0],
+                         [(1, 0, 0), (2, 0, 0), (2, 0, 0)])
+
+    def test_vivi_then_the_mox_the_turn_after_a_rock_is_cast_instead(self):
+        # Mountain, Island, Island. T3: the Signet drawn takes {U}{U}; {R} and
+        # its one do not pay Vivi, payable before it. T4: 4 pay her. T5: 3
+        # lands, the Signet and the Mox.
+        figures, stats = played(["Island", "Mountain", "Island", "Mox Amber"], [BLANK, BLANK, "Arcane Signet"], last=5)
+        self.assertEqual((figures, stats["commander_castable_turn"]),
+                         ([(1, 0, 1), (2, 1, 1), (3, 2, 2), (4, 3, 2), (5, 4, 3)], [3]))
+
+    def test_it_is_no_mana_source_and_no_castable_spell(self):
+        # Its {0} takes no mana, so a hand of it and three Islands never has a
+        # castable spell. An Island and the Mox: one source, mulliganed twice
+        # (dealt the same again); an Island and any other rock: kept.
+        self.assertEqual(castable(["Island"] * 3 + ["Mox Amber"], 4), [0, 0, 0, 0])
+        for card, mulligans in (("Mox Amber", 2), *((rock, 0) for rock in RockCastTests.ROCKS)):
+            with self.subTest(beside_an_island=card):
+                self.assertEqual(dict(played(["Island", card])[1]["mulligan_attempts"]), {mulligans: 1})
+
+
+class MulliganTests(unittest.TestCase):
+    def test_no_hand_has_too_many_lands(self):
+        for lands in (2, 6, 7):
+            with self.subTest(lands=lands):
+                self.assertEqual(dict(played(["Island"] * lands)[1]["mulligan_attempts"]), {0: 1})
+
+    def test_what_a_paid_mulligan_bottoms(self):
+        # Two sevens of blanks are mulliganed; the third is kept and bottoms
+        # one card, read off the kept game's library. A card that is no mana
+        # source goes first, the dearest, and the Mox is none: not the dearest
+        # rock. With no such card, the dearest rock of a hand of fewer than
+        # five lands. With five, a land: the lowest in the order of the land
+        # drop.
+        rocks = ["Lotus Petal", "Sol Ring", "Arcane Signet"]
+        for seven, bottom in ((["Island"] * 3 + [*rocks, "Mox Amber"], "Mox Amber"),
+                              (["Island"] * 3 + [*rocks, "Mox Amber", "Curiosity"][1:], "Curiosity"),
+                              (["Island"] * 4 + rocks, "Arcane Signet"),
+                              (["Island"] * 4 + [SPRINGS, "Sol Ring", "Arcane Signet"], SPRINGS)):
+            with self.subTest(seven=seven):
+                self.assertEqual(bottomed(seven)[:2], (2, bottom))
+
+
+def bottomed(seven):
+    """A game kept on the paid mulligan with ``seven``: the mulligans taken,
+    the card at the library's bottom, the cards left in the hand."""
+    rest = [BLANK] * 14
+    deals = iter([rest + [BLANK] * 7, rest + [BLANK] * 7, rest + list(seven)])
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.commander_mulligan(rest + list(seven), METADATA, {*seven} & {*LandOrderTests.ORDER})
+    return game.mulligan_attempt, game.library[0], len(game.hand)
+
+
+class CommanderTests(unittest.TestCase):
+    """Vivi Ornitier {1}{U}{R}: payable, then cast from what the rocks leave,
+    once a game."""
+
+    def test_three_lands_pay_her_only_with_each_colour(self):
+        # A land a turn. {U} and {R} and any third; none of one colour.
+        for lands, want in ((["Island", "Mountain", "Riptide Laboratory"], [3]),
+                            (["Island", "Island", "Mountain"], [3]),
+                            (["Island", "Island", "Riptide Laboratory"], []),
+                            (["Mountain", "Mountain", "Mountain"], []),
+                            (["Shivan Reef", "Riptide Laboratory", "Island"], [3])):
+            with self.subTest(lands=lands):
+                self.assertEqual(played(lands)[1]["commander_castable_turn"], want)
+
+    def test_she_is_cast_once_and_leaves_what_she_does_not_take(self):
+        # T3 three lands pay her: nothing left. T4 a fourth: all four at both
+        # points, and no second cast.
+        hand = ["Island", "Mountain", "Island", "Mountain"]
+        self.assertEqual([points(kept(hand, last=turn)) for turn in (3, 4)],
+                         [[(1, 2, 0, 0), (0, 0, 0, 0)], [(2, 2, 0, 0)]])
+
+
+class CavernOfSoulsTests(unittest.TestCase):
+    """"{T}: Add {C}." and any colour for a creature spell of the chosen type.
+    Kept reading (owner, 2026-12-28): {C} for every spell."""
+
+    def test_its_colours_pay_for_no_creature(self):
+        # Beside Riptide Laboratory ({C}): Harmonic Prodigy {1}{R}, a Wizard,
+        # is not castable; nor, with an Island, is Vivi, a Wizard. (By the
+        # card, Wizard chosen, both are: reads low.)
+        self.assertEqual(castable(["Cavern of Souls", "Riptide Laboratory", "Harmonic Prodigy"], 3), [0, 0, 0])
+        self.assertEqual(played(["Cavern of Souls", "Riptide Laboratory", "Island"])[1]["commander_castable_turn"], [])
+
+
+class RiverpyreVergeTests(unittest.TestCase):
+    """"{T}: Add {R}. {T}: Add {U}. Activate only if you control an Island or
+    a Mountain." One mana, {R} or, beside a land of either type, {U} or {R}.
+    Its place in the land drop is that of a land of both colours, whatever it
+    makes then (kept: which land goes first is decided for every deck later).
+    Figures as (mana, blue, red) on turns 1, 2, ..."""
+
+    def test_its_blue_needs_an_island_or_a_mountain(self):
+        # The Verge on T1, alone: {R}. T2 the other land: Otawara, Soaring
+        # City makes {U} and has no type; Turbulent Springs (Island Mountain)
+        # is enough while tapped.
+        for other, second in ((OTAWARA, (2, 1, 1)), ("Riptide Laboratory", (2, 0, 1)), ("Island", (2, 2, 1)),
+                              ("Mountain", (2, 1, 2)), ("Turbulent Springs", (1, 1, 1))):
+            with self.subTest(beside=other):
+                self.assertEqual(played([VERGE, other], last=2)[0], [(1, 0, 1), second])
+
+    def test_its_mana_pays_one_symbol_of_either_colour(self):
+        # Mana Drain {U}{U}: beside an Island the Verge is the second {U};
+        # beside Otawara it is not. Prismari Charm {U}{R}: beside a Mountain
+        # it is the {U}, beside an Island the {R}; beside Riptide Laboratory
+        # there is no {U}.
+        for other, spell, want in (("Island", "Mana Drain", [0, 1]), (OTAWARA, "Mana Drain", [0, 0]),
+                                   ("Mountain", "Prismari Charm", [0, 1]), ("Island", "Prismari Charm", [0, 1]),
+                                   ("Riptide Laboratory", "Prismari Charm", [0, 0])):
+            with self.subTest(beside=other, spell=spell):
+                self.assertEqual(castable([VERGE, other, spell], 2), want)
+
+    def test_it_goes_down_as_a_land_of_both_colours_though_it_makes_red_alone(self):
+        # Before an Island, a Mountain (one colour) and Command Tower (both, an
+        # earlier name): {R} on T1. After Steam Vents (a later name), which
+        # opens its {U}. (By what it makes now: after the Tower, {U} or {R} on
+        # T1.)
+        for other, want in (("Island", [(1, 0, 1), (2, 2, 1)]), ("Command Tower", [(1, 0, 1), (2, 1, 2)]),
+                            ("Steam Vents", [(1, 1, 1), (2, 2, 2)])):
+            with self.subTest(beside=other):
+                self.assertEqual(played([other, VERGE], last=2)[0], want)
+        self.assertEqual(kept([VERGE, "Mountain"]).hand.count("Mountain"), 1)
+
+
+class CascadeBluffsReadingTests(unittest.TestCase):
+    """"{T}: Add {C}. {U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}." Kept reading
+    (owner, 2026-12-27): {C} alone, or one {U} or {R} beside another coloured
+    source, read as the turn's cards begin to be cast. Its place in the land
+    drop is that of a land of both colours. (mana, blue, red) by turn."""
+
+    def test_a_coloured_source_out_and_untapped_opens_its_colours(self):
+        cases = {
+            # Either colour pays its cost.
+            "red alone": ([BLUFFS, "Mountain"], [(1, 0, 0), (2, 1, 2)]),
+            "two sources": ([BLUFFS, "Island", "Mountain"], [(1, 0, 0), (2, 1, 2), (3, 2, 2)]),
+            "a rock": ([BLUFFS, "Riptide Laboratory", "Arcane Signet"], [(1, 0, 0), (2, 1, 1), (3, 2, 2)]),
+            # Valakut Stoneforge, tapped on T2, is no source until T3.
+            "a tapped land": ([BLUFFS, STONEFORGE], [(1, 0, 0), (1, 0, 0), (2, 1, 2)]),
+        }
+        for label, (hand, want) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(played(hand, last=len(want))[0], want)
+
+    def test_colourless_mana_and_a_source_that_comes_later_do_not(self):
+        cases = {
+            "Cavern of Souls, {C} here": ([BLUFFS, "Cavern of Souls"], [(1, 0, 0), (2, 0, 0)]),
+            "Sol Ring": ([BLUFFS, "Sol Ring"], [(2, 0, 0), (3, 0, 0)]),
+            # Read before the Petal, which is gone on T2.
+            "Lotus Petal": ([BLUFFS, "Lotus Petal"], [(2, 1, 1), (1, 0, 0)]),
+            # T1: Bluffs {C} pays Sol Ring, {C}{C} the Signet, whose {U} or
+            # {R} is the turn's one; T2, no land: the Signet, a source as the
+            # turn begins, the Bluffs' and {C}{C}.
+            "a rock of the turn": ([BLUFFS, "Sol Ring", "Arcane Signet"], [(2, 1, 1), (4, 2, 2)]),
+        }
+        for label, (hand, want) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(played(hand, last=2)[0], want)
+
+    def test_its_one_mana_is_of_either_colour_not_two_of_one(self):
+        # Beside an Island: {U}{U} pays Mana Drain, {U} and {R} Prismari
+        # Charm; {R}{R} for Crackle with Power ({X} as 0) is not there. (By
+        # the card the Island's {U} pays for it: reads low.)
+        for spell, want in (("Mana Drain", [0, 1]), ("Prismari Charm", [0, 1]), ("Crackle with Power", [0, 0])):
+            with self.subTest(spell=spell):
+                self.assertEqual(castable([BLUFFS, "Island", spell], 2), want)
+
+    def test_it_goes_down_as_a_land_of_both_colours_though_it_makes_none(self):
+        # Before an Island and a colourless land of a later name; after
+        # Command Tower, of a later name. (By what it makes now: Riptide and
+        # the Island first.)
+        for other, want in (("Island", [(1, 0, 0), (2, 2, 1)]), ("Command Tower", [(1, 1, 1), (2, 2, 2)])):
+            with self.subTest(beside=other):
+                self.assertEqual(played([other, BLUFFS], last=2)[0], want)
+        self.assertEqual(kept([BLUFFS, "Riptide Laboratory"]).hand.count("Riptide Laboratory"), 1)
+
+
+class FrostboilSnarlTests(unittest.TestCase):
+    """"As this land enters, you may reveal an Island or Mountain card from
+    your hand. If you don't, this land enters tapped. {T}: Add {U} or {R}."
+    (mana, blue, red) by turn."""
+
+    def test_an_island_or_mountain_card_in_the_hand_lets_it_enter_untapped(self):
+        # It then goes before the Island or the Mountain, on T1; Turbulent
+        # Springs (Island Mountain), held on T1, enters tapped on T2.
+        for other, second in (("Island", (2, 2, 1)), ("Mountain", (2, 1, 2)), ("Turbulent Springs", (1, 1, 1))):
+            with self.subTest(in_hand=other):
+                figures, stats = played([other, SNARL], last=2)
+                self.assertEqual((figures, stats["tapped_land_turns"][1]), ([(1, 1, 1), second], 0))
+
+    def test_without_one_it_enters_tapped(self):
+        # Beside Otawara, Riptide Laboratory (no land type) and Valakut
+        # Awakening, a red card and no Mountain, it is tapped: played on T2,
+        # after the first two, and on T1 before the third, a spell // land
+        # card.
+        for other, want, tapped in ((OTAWARA, [(1, 1, 0), (1, 1, 0), (2, 2, 1)], {1: 0, 2: 1}),
+                                    ("Riptide Laboratory", [(1, 0, 0), (1, 0, 0), (2, 1, 1)], {1: 0, 2: 1}),
+                                    (STONEFORGE, [(0, 0, 0), (1, 1, 1), (2, 1, 2)], {1: 1, 2: 1})):
+            with self.subTest(in_hand=other):
+                figures, stats = played([other, SNARL], last=3)
+                self.assertEqual((figures, stats["tapped_land_turns"]), (want, tapped))
+
+    def test_the_hand_is_what_counts_not_the_battlefield(self):
+        # T1 the Island; T2 the Snarl drawn, no other land in the hand:
+        # tapped. Steam Vents, a later name, is played on T1 and is no longer
+        # there to reveal on T2.
+        self.assertEqual(played(["Island"], [BLANK, SNARL], last=3)[0], [(1, 1, 0), (1, 1, 0), (2, 2, 1)])
+        self.assertEqual(played([SNARL, "Steam Vents"], last=3)[0], [(1, 1, 1), (1, 1, 1), (2, 2, 2)])
+
+
+class PollutedDeltaTests(unittest.TestCase):
+    """"Search your library for an Island or Swamp card": Island, Steam Vents
+    or Turbulent Springs. The Delta is the land drop of the turn it is drawn.
+    With two lands or fewer out it finds the Vents if the library holds it;
+    else, while the lands out that make {U} are no more than those that make
+    {R}, a basic Island; else the card it can find nearest to the bottom.
+    Riverpyre Verge counts for both whatever it makes. ``bottom``: the
+    library from the bottom up. (mana, blue, red) of the Delta's turn."""
+
+    def found(self, hand, bottom):
+        """The Delta is drawn on the turn after the lands in ``hand`` are
+        out."""
+        turn = len(hand) + 1
+        return played(hand, [BLANK] * len(hand) + ["Polluted Delta"], bottom, last=turn)[0][-1]
+
+    def test_with_two_lands_or_fewer_out_steam_vents(self):
+        # The Vents above the Island, none or two lands out, blue ahead or
+        # red.
+        for hand, want in (([], (1, 1, 1)), (["Island", OTAWARA], (3, 3, 1)), (["Mountain", "Mountain"], (3, 1, 3))):
+            with self.subTest(out=hand):
+                self.assertEqual(self.found(hand, ["Island", "Steam Vents"]), want)
+
+    def test_else_a_basic_island_while_blue_is_not_ahead(self):
+        # Three lands out: the Island above the Vents. Blue behind red; blue
+        # level with it: Island, Mountain, Riptide. Two lands out and no
+        # Vents: the Island above the Springs.
+        for hand, bottom, want in ((["Island", "Mountain", "Mountain"], ["Steam Vents", "Island"], (4, 2, 2)),
+                                   (["Island", "Mountain", "Riptide Laboratory"], ["Steam Vents", "Island"], (4, 2, 1)),
+                                   (["Mountain", "Island"], ["Turbulent Springs", "Island"], (3, 2, 1))):
+            with self.subTest(out=hand):
+                self.assertEqual(self.found(hand, bottom), want)
+
+    def test_else_the_card_nearest_to_the_bottom(self):
+        # Two Islands and a Mountain, blue ahead: the Vents or the Island,
+        # whichever lies lower. Blue not ahead and no basic Island: the
+        # Springs, untapped as the fourth land.
+        ahead = ["Island", "Island", "Mountain"]
+        for hand, bottom, want in ((ahead, ["Steam Vents", "Island"], (4, 3, 2)),
+                                   (ahead, ["Island", "Steam Vents"], (4, 3, 1)),
+                                   (["Mountain"] * 3, ["Turbulent Springs", "Steam Vents"], (4, 1, 4)),
+                                   (["Mountain"] * 3, ["Mountain", "Steam Vents"], (4, 1, 4))):
+            with self.subTest(out=hand, bottom=bottom):
+                self.assertEqual(self.found(hand, bottom), want)
+
+    def test_the_verge_counts_for_both_colours_while_it_makes_red_alone(self):
+        # Otawara and the Verge ({R}: no Island or Mountain out): blue 2, red
+        # 1: the lowest card, Turbulent Springs, tapped as the third land: 2
+        # mana, the Verge's now {U} or {R}. With Command Tower too, 3 to 2:
+        # Steam Vents and not the Island. (Counted for {R} alone: level, and
+        # the Island: (3, 3, 1) and (4, 4, 2).)
+        self.assertEqual(self.found([OTAWARA, VERGE], ["Turbulent Springs", "Island"]), (2, 2, 1))
+        self.assertEqual(self.found([OTAWARA, VERGE, "Command Tower"], ["Steam Vents", "Island"]), (4, 4, 3))
+
+    def test_a_rock_changes_no_find(self):
+        # Every rock makes both colours or none. T2 the Signet; T4: Mountain,
+        # Island, Island and the Signet: blue ahead, the lowest card.
+        self.assertEqual(played(["Island", "Mountain", "Island", "Arcane Signet"], [BLANK] * 3 + ["Polluted Delta"],
+                                ["Steam Vents", "Island"])[0][3], (5, 4, 3))
+
+    def test_the_land_found_enters_by_its_own_rule_and_leaves_the_library(self):
+        # T1: Turbulent Springs, tapped. A second Delta (made up: the deck has
+        # one) finds nothing on T2: no land, no tapped land drop.
+        figures, stats = played(["Polluted Delta"], [BLANK, "Polluted Delta"], ["Turbulent Springs"], last=2)
+        self.assertEqual((figures, stats["tapped_land_turns"]), ([(0, 0, 0), (1, 1, 1)], {1: 1, 2: 0}))
+
+
+class SpellLandTests(unittest.TestCase):
+    """Valakut Stoneforge ("This land enters tapped. {T}: Add {R}."), Mystic
+    Peak, Soporific Springs and Hydroelectric Laboratory ("you may pay 3 life.
+    If you don't, it enters tapped", always paid here): the back faces of four
+    spells, lands of this deck in every way (kept: no castable spell)."""
+
+    def test_they_are_played_after_every_other_land_the_last_name_first(self):
+        # T1 Turbulent Springs, tapped, before Soporific Springs. The four
+        # alone: the Stoneforge, tapped; Soporific Springs {U}; the Peak {R};
+        # the Laboratory {U}.
+        self.assertEqual(played([SPRINGS, "Turbulent Springs"], last=2)[0], [(0, 0, 0), (2, 2, 1)])
+        figures, stats = played([LABORATORY, SPRINGS, PEAK, STONEFORGE])
+        self.assertEqual((figures, stats["tapped_land_turns"]),
+                         ([(0, 0, 0), (2, 1, 1), (3, 1, 2), (4, 2, 2)], {1: 1, 2: 0}))
+
+    def test_none_is_a_castable_spell(self):
+        # Four Islands and four Mountains a turn would pay each front half;
+        # Ojer Axonil, a creature that becomes a land, is a spell, at {2}{R}{R}.
+        for card in (STONEFORGE, SPRINGS, PEAK, LABORATORY):
+            with self.subTest(card=card):
+                self.assertEqual(castable(["Island", "Mountain"] * 3 + [card], 5), [0] * 5)
+        self.assertEqual(castable(["Island", "Mountain"] * 3 + ["Ojer Axonil, Deepest Might // Temple of Power"], 5),
+                         [0, 0, 0, 1, 1])
+
+
 class LandEntryTests(unittest.TestCase):
     """Every land of the deck is played through the run by the mana-table
     guard (tests/test_mana_simulation_tables.py)."""
+
+    def test_how_many_lands_each_entry_rule_asks_for(self):
+        # Each land drawn and played on turn n, after n - 1 others of no type,
+        # and the mana of that turn: n untapped, n - 1 tapped. "Eight or more
+        # lands" of the opponents: three others here.
+        plain = ["Riptide Laboratory", "Cavern of Souls", OTAWARA]
+        cases = {"Turbulent Springs": [0, 1, 2, 4], "Stormcarved Coast": [0, 1, 3, 4], "Spirebluff Canal": [1, 2, 3, 3],
+                 "Sulfur Falls": [0, 1, 2, 3], SNARL: [0, 1, 2, 3], STONEFORGE: [0, 1, 2, 3],
+                 **dict.fromkeys((PEAK, SPRINGS, LABORATORY, "Training Center", "Steam Vents"), [1, 2, 3, 4])}
+        for land, want in cases.items():
+            with self.subTest(land=land):
+                self.assertEqual([played(plain[:n - 1], [BLANK] * (n - 1) + [land], last=n)[0][-1][0]
+                                  for n in (1, 2, 3, 4)], want)
+
+    def test_sulfur_falls_enters_untapped_beside_either_type(self):
+        for first, mana in (("Island", 2), ("Mountain", 2), ("Steam Vents", 2), (OTAWARA, 1), (VERGE, 1)):
+            with self.subTest(beside=first):
+                self.assertEqual(played([first], [BLANK, "Sulfur Falls"], last=2)[0][1][0], mana)
 
     def test_a_colourless_land_still_reads_colourless(self):
         # Riptide Laboratory "{T}: Add {C}."; Cavern of Souls' coloured mana
@@ -334,6 +729,107 @@ class LandEntryTests(unittest.TestCase):
         stats = pinned_game(["Polluted Delta", "Mountain"] + [RUN_FILLER] * 5, ["Island"] + [RUN_FILLER] * 12)
         self.assertEqual((by_turn(stats, "u_by_turn", (1, 2)), by_turn(stats, "r_by_turn", (1, 2))),
                          ([[1], [1]], [[0], [1]]))
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order, written lowest first: the four spell // land
+    cards; a land that would enter tapped before one that would not; then the
+    fewer colours, Riverpyre Verge and Cascade Bluffs always as two; the Delta
+    after every other; a tie goes to the later name. Frostboil Snarl is
+    tapped in both lists: no neighbour of it there is an Island or Mountain
+    card."""
+
+    # On an empty battlefield, where Reflecting Pool makes nothing.
+    ORDER = [
+        LABORATORY, PEAK, SPRINGS, STONEFORGE,
+        SNARL, "Stormcarved Coast", "Sulfur Falls", "Turbulent Springs",
+        "Cavern of Souls", POOL, "Riptide Laboratory",
+        "Island", "Mountain", OTAWARA,
+        BLUFFS, "City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence",
+        "Riverglide Pathway // Lavaglide Pathway", VERGE, "Shivan Reef", "Spirebluff Canal", "Steam Vents",
+        "Training Center",
+        "Polluted Delta"]
+
+    # On turn 4 beside Steam Vents and two Islands: Spirebluff Canal enters
+    # tapped, the other lands with a condition on the battlefield untapped,
+    # and the Pool makes {U} or {R}.
+    LATE_ORDER = [
+        LABORATORY, PEAK, SPRINGS, STONEFORGE,
+        SNARL, "Spirebluff Canal",
+        "Cavern of Souls", "Riptide Laboratory",
+        "Island", "Mountain", OTAWARA,
+        BLUFFS, "City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence", POOL,
+        "Riverglide Pathway // Lavaglide Pathway", VERGE, "Shivan Reef", "Steam Vents", "Stormcarved Coast",
+        "Sulfur Falls", "Training Center", "Turbulent Springs"]
+
+    def held(self, hand, bottom=(), last=1):
+        return sorted(card for card in kept(hand, bottom=bottom, last=last).hand if card != BLANK)
+
+    def test_the_first_land_drop_takes_the_higher_of_two_lands(self):
+        # Off the played game's hand: the record does not say which of two
+        # lands of the same mana was played.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for hand in ([lower, higher], [higher, lower]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(self.held(hand), [lower])
+
+    def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
+        # Three Deltas (made up: the deck has one) go first and find the
+        # Vents, then an Island, blue level with red, then the lowest card,
+        # an Island.
+        for lower, higher in zip(self.LATE_ORDER, self.LATE_ORDER[1:]):
+            with self.subTest(lower=lower, higher=higher):
+                hand, bottom = ["Polluted Delta"] * 3 + [higher, lower], ["Island", "Island", "Steam Vents"]
+                self.assertEqual((self.held(hand, bottom, 3), self.held(hand, bottom, 4)),
+                                 (sorted([lower, higher]), [lower]))
+
+    def test_the_snarl_beside_an_island_stands_among_the_lands_of_both_colours(self):
+        # Untapped then: after Fiery Islet and before Mana Confluence by name,
+        # so before the one and after the other in the land drop.
+        for other, played_first in (("Fiery Islet", SNARL), ("Mana Confluence", "Mana Confluence")):
+            for hand in ([other, SNARL, "Island"], [SNARL, other, "Island"]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(self.held(hand), sorted({*hand} - {played_first}))
+
+    def test_the_pool_beside_an_island_stands_among_the_lands_of_one_colour(self):
+        # The Delta goes first and finds the Island; the Pool then makes {U}:
+        # by name after Otawara, and before every land of both colours.
+        for lower, higher in ((OTAWARA, POOL), (POOL, BLUFFS)):
+            for hand in ([lower, higher], [higher, lower]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(self.held(["Polluted Delta", *hand], ["Island"], 2), [lower])
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Either of the two held six times. The place is that of the first
+        # land drop.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    self.assertEqual(bottomed(seven), (2, lower, 6))
+
+    def test_the_orders_name_every_land_of_the_deck(self):
+        # No game shows a land left out: the tests above would compare it with
+        # nothing.
+        lands = {entry["name"] for entry in DECK["decklist"] if "Land" in METADATA[entry["name"]]["type_line"]
+                 and METADATA[entry["name"]].get("layout") != "transform"}
+        self.assertEqual((sorted(self.ORDER), sorted(self.LATE_ORDER)),
+                         (sorted(lands), sorted(lands - {"Polluted Delta"})))
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-28: 25 single lands, five
+        # Islands and three Mountains, five rocks, 61 other cards, Mox Amber
+        # among them. A swap that moves these counts updates them by hand. No
+        # run shows them all: the console prints the lands, rocks and spells,
+        # not how many of each basic nor which cards are the rocks.
+        cards = sim.build_decklist(DECK)
+        kinds = sim.classify_cards(cards, METADATA)
+        self.assertEqual((len(cards), [cards.count(basic) for basic in ("Island", "Mountain")],
+                          {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
+                         (99, [5, 3], {"lands": 33, "rocks": 5, "spells": 61}, RockCastTests.ROCKS))
+        self.assertIn("Mox Amber", kinds["spells"])
+        self.assertEqual({LABORATORY, PEAK, SPRINGS, STONEFORGE} - set(kinds["lands"]), set())
 
 
 if __name__ == "__main__":
