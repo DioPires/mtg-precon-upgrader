@@ -6,10 +6,10 @@ independence of cards and of the hand-read mana table, and the command line.
 The games it plays are pinned
 through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
 _broodfire_hatchery.py, _chain_ignition.py, _creeping_corruption.py,
-_eternal_agony.py, _gathering_shadow.py, _hidden_legion.py,
+_eternal_agony.py, _eternal_harvest.py, _gathering_shadow.py, _hidden_legion.py,
 _hoard_and_bleed.py, _stampede_acres.py, _tidal_legion.py, _verdant_tide.py,
 _witherbloom_the_balancer.py, _zada_hedron_grinder.py, _mana_cards.py and
-_tables.py); thirty-four things no deck's cards show whole (what a land that
+_tables.py); thirty-seven things no deck's cards show whole (what a land that
 copies takes of a land whose richer mana is not there, and of one that could
 make more beside it, which mana a land waits for, a land placed as mana it does
 not make then where lands are played, counted or found, which cards out are an
@@ -29,6 +29,9 @@ restricted to spells of a kind that a land of a colour makes, or two cards for
 spells of two kinds, or that casts the commander, whose front face says
 whether it may, a rock that enters tapped beside a land that waits for other
 mana, a fetch land's choice by missing colours beside a land placed as another,
+a land that is a creature that a search or a fetch land puts out, that a land
+waits for or that makes either of two colours, a land whose place does not count what a land out
+grants it, a creature or not, a search that finds a land for the scarcest colour,
 a land of two faces of any mana, mana for each land of several types, a Signet
 beside mana that is of neither of its colours, mana that creatures add to lands
 of several types, a hybrid cost with one colour of the deck, a commander
@@ -69,8 +72,8 @@ ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
 # The decks on the engine and the colours their records report.
 DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "chain-ignition": "UR", "creeping-corruption": "WUBG",
-         "eternal-agony": "BR", "gathering-shadow": "UBR", "hidden-legion": "WUBRG", "hoard-and-bleed": "BR",
-         "stampede-acres": "WUBRG", "tidal-legion": "U", "verdant-tide": "G",
+         "eternal-agony": "BR", "eternal-harvest": "BG", "gathering-shadow": "UBR", "hidden-legion": "WUBRG",
+         "hoard-and-bleed": "BR", "stampede-acres": "WUBRG", "tidal-legion": "U", "verdant-tide": "G",
          "witherbloom-the-balancer": "BG", "zada-hedron-grinder": "R"}
 TURNS = list(range(1, 11))
 
@@ -103,13 +106,14 @@ class ModuleContractTests(unittest.TestCase):
     # named); what {X}{3}{W} // {W}{W}, of that colour, reads as; and a deck of
     # twenty of that basic after its mulligans: the hand, the library, the
     # mulligans taken (a seven of lands is kept in anvil-chorus,
-    # chain-ignition, creeping-corruption, eternal-agony, gathering-shadow,
-    # hoard-and-bleed, tidal-legion, verdant-tide, witherbloom-the-balancer and
-    # zada-hedron-grinder, mulliganed twice in the other three).
+    # chain-ignition, creeping-corruption, eternal-agony, eternal-harvest,
+    # gathering-shadow, hoard-and-bleed, tidal-legion, verdant-tide,
+    # witherbloom-the-balancer and zada-hedron-grinder, mulliganed twice in the
+    # other three).
     BASIC = {"chain-ignition": ("Island", "U"), "creeping-corruption": ("Island", "U"),
-             "eternal-agony": ("Swamp", "B"), "gathering-shadow": ("Swamp", "B"), "hoard-and-bleed": ("Swamp", "B"),
-             "tidal-legion": ("Island", "U"), "verdant-tide": ("Snow-Covered Forest", "G"),
-             "witherbloom-the-balancer": ("Swamp", "B"),
+             "eternal-agony": ("Swamp", "B"), "eternal-harvest": ("Swamp", "B"), "gathering-shadow": ("Swamp", "B"),
+             "hoard-and-bleed": ("Swamp", "B"), "tidal-legion": ("Island", "U"),
+             "verdant-tide": ("Snow-Covered Forest", "G"), "witherbloom-the-balancer": ("Swamp", "B"),
              "zada-hedron-grinder": ("Mountain", "R")}
     FIVE_COLOURS = {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 4, "X": True}
     PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
@@ -118,6 +122,7 @@ class ModuleContractTests(unittest.TestCase):
               "creeping-corruption": {"generic": 3, "W": 0, "U": 1, "B": 0, "G": 0, "hybrid": [], "total": 4,
                                       "X": True},
               "eternal-agony": {"generic": 3, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
+              "eternal-harvest": {"generic": 3, "B": 1, "G": 0, "hybrid": [], "total": 4, "X": True},
               "gathering-shadow": {"generic": 3, "U": 0, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
               "hoard-and-bleed": {"generic": 3, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
               "tidal-legion": {"generic": 3, "U": 1, "hybrid": [], "total": 4, "X": True},
@@ -125,7 +130,8 @@ class ModuleContractTests(unittest.TestCase):
               "witherbloom-the-balancer": {"generic": 3, "B": 1, "G": 0, "hybrid": [], "total": 4, "X": True},
               "zada-hedron-grinder": {"generic": 3, "R": 1, "hybrid": [], "total": 4, "X": True}}
     KEPT = {"anvil-chorus": (7, 13, 0), "broodfire-hatchery": (6, 14, 2), "chain-ignition": (7, 13, 0),
-            "creeping-corruption": (7, 13, 0), "eternal-agony": (7, 13, 0), "gathering-shadow": (7, 13, 0),
+            "creeping-corruption": (7, 13, 0), "eternal-agony": (7, 13, 0), "eternal-harvest": (7, 13, 0),
+            "gathering-shadow": (7, 13, 0),
             "hidden-legion": (6, 14, 2), "hoard-and-bleed": (7, 13, 0), "stampede-acres": (6, 14, 2),
             "tidal-legion": (7, 13, 0), "verdant-tide": (7, 13, 0), "witherbloom-the-balancer": (7, 13, 0),
             "zada-hedron-grinder": (7, 13, 0)}
@@ -135,6 +141,7 @@ class ModuleContractTests(unittest.TestCase):
                                 "Talisman of Creativity": 2, "Thought Vessel": 2},
              "creeping-corruption": {"Sol Ring": 1, "Arcane Signet": 2, "Glistening Sphere": 3},
              "eternal-agony": {"Sol Ring": 1, "Arcane Signet": 2, "Rakdos Signet": 2, "Talisman of Indulgence": 2},
+             "eternal-harvest": {"Sol Ring": 1, "The Soul Stone": 2},
              "gathering-shadow": {"Chrome Mox": 0, "Sol Ring": 1, "Arcane Signet": 2, "Talisman of Dominance": 2,
                                   "Talisman of Indulgence": 2, "Talisman of Creativity": 2, "Relic of Sauron": 4},
              "hidden-legion": {"Sol Ring": 1, "Arcane Signet": 2, "Fellwar Stone": 2},
@@ -401,6 +408,7 @@ class RecordTests(unittest.TestCase):
                    "creeping-corruption": {"w_by_turn", "u_by_turn", "b_by_turn", "g_by_turn", "zero_w_by_turn",
                                            "zero_u_by_turn", "zero_b_by_turn", "zero_g_by_turn"},
                    "eternal-agony": {"b_by_turn", "r_by_turn", "zero_b_by_turn", "zero_r_by_turn"},
+                   "eternal-harvest": {"b_by_turn", "g_by_turn", "zero_b_by_turn", "zero_g_by_turn"},
                    "gathering-shadow": {"u_by_turn", "b_by_turn", "r_by_turn", "zero_u_by_turn", "zero_b_by_turn",
                                         "zero_r_by_turn"},
                    "hidden-legion": FIVE_COLOURS, "stampede-acres": FIVE_COLOURS,
@@ -431,7 +439,8 @@ class RecordTests(unittest.TestCase):
                 with self.subTest(label, deck=deck_id):
                     self.assertEqual((len(record), misfits(record, games, colours, FIGURES.get(deck_id, {}))),
                                      ({"anvil-chorus": 10, "broodfire-hatchery": 18, "chain-ignition": 12,
-                                       "creeping-corruption": 16, "eternal-agony": 12, "gathering-shadow": 14,
+                                       "creeping-corruption": 16, "eternal-agony": 12, "eternal-harvest": 12,
+                                       "gathering-shadow": 14,
                                        "hidden-legion": 21, "hoard-and-bleed": 12, "stampede-acres": 18,
                                        "tidal-legion": 11, "verdant-tide": 11, "witherbloom-the-balancer": 12,
                                        "zada-hedron-grinder": 11}[deck_id], []))
@@ -471,6 +480,8 @@ class SwitchTests(unittest.TestCase):
                                     "searches_are_spells": False},
             "eternal-agony": {"most_lands": 7, "searches_a_turn": 1,
                               "searches_are_spells": False},
+            "eternal-harvest": {"most_lands": 7, "searches_a_turn": 2,
+                                "searches_are_spells": False},
             "gathering-shadow": {"most_lands": 7, "searches_a_turn": 1,
                                  "searches_are_spells": False},
             "hidden-legion": {"most_lands": 5, "searches_a_turn": 1,
@@ -497,8 +508,9 @@ class SwitchTests(unittest.TestCase):
     def test_as_many_searches_are_cast_a_turn_as_the_limit_says(self):
         # Made up: no deck's searches show each limit in the mana of one turn
         # (stampede-acres has one search, broodfire-hatchery and hidden-legion
-        # two, each deck with a limit of one; anvil-chorus's third is seen in
-        # the hand only; verdant-tide's limit is the four it has).
+        # two, each deck with a limit of one; eternal-harvest two and as many a
+        # turn; anvil-chorus's third is seen in the hand only; verdant-tide's
+        # limit is the four it has).
         # Three searches, {1} each, that put a Field onto the
         # battlefield untapped; two Fields in the hand, three in the library.
         # Turn 1: the Field pays the first, whose find pays the second, whose
@@ -521,9 +533,10 @@ class SwitchTests(unittest.TestCase):
         self.assertEqual(found, {1: [1, 3, 4, 5], 2: [1, 4, 5, 5], 3: [1, 5, 5, 5]})
 
     def test_the_limit_of_searches_holds_in_an_order_of_the_decks_own(self):
-        # Made up: of the decks with a cast_order witherbloom-the-balancer has
-        # one search, creeping-corruption none and verdant-tide no more than
-        # its limit. Two Maps {1}, each for a Field onto the battlefield
+        # Made up: of the decks with a cast_order eternal-harvest and
+        # verdant-tide have no more searches than a turn may cast,
+        # witherbloom-the-balancer has one and creeping-corruption none. Two
+        # Maps {1}, each for a Field onto the battlefield
         # untapped, then the Stone {1}, {C}{C}, against the engine's own order
         # of rocks before searches. T1: the Field pays Map A, whose find pays
         # Map B, or with a limit of one goes by it to the Stone; then the
@@ -1534,12 +1547,172 @@ def figures(stats, turns, colours):
             for turn in turns]
 
 
+class CreatureLandTests(unittest.TestCase):
+    """A land that is a creature too (Land.creature), where eternal-harvest's
+    Dryad Arbor (its games: DryadArborRuleTests in
+    tests/test_mana_simulation_eternal_harvest.py) shows less: one that a
+    search puts out, that enters tapped by its own rule, whose mana a land
+    waits for, of two colours; and a place that does not count what a land out
+    grants (Land.placed_ungranted), on a land that is a creature or not. Made
+    up: the Dryad, {W}; the Map costs {0}."""
+
+    LANDS = {"Field": engine.Land("W", 0, types="Basic Meadow"), "Hill": engine.Land("G", 0, types="Basic Meadow"),
+             "Dryad": engine.Land("W", 0, types="Thicket", creature=True),
+             "Sieve": engine.Land("C", 5, richer=("WG", engine.NeedsOtherMana("W")))}
+
+    def played(self, hand, draws=(), bottom=(), lands=None, search=None):
+        """One game's (mana, white, green) of turns 1 to 3, and its record."""
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(7, 1, False), rocks={},
+                               lands={**self.LANDS, **(lands or {})}, searches={"Map": search} if search else {})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Dryad": {"type_line": "Land Creature — Elf"}, "Bait": BAIT,
+                    "Map": {"type_line": "Sorcery", "mana_cost": "{0}", "cmc": 0}}
+        stats = made_up_game(deck, dealt(hand, draws, bottom), metadata)
+        return figures(stats, [1, 2, 3], "WG"), stats
+
+    def test_one_that_a_search_puts_out_makes_its_mana_from_the_next_turn(self):
+        # T1 the Hill and the Dryad the Map finds, untapped (a land that is no
+        # creature: 2 mana on T1) or tapped: 1, then 2. Into the hand, with no
+        # land played: it is T1's land, 0, then 1.
+        for goes, hand, want in ((engine.Goes.BATTLEFIELD, ["Hill"], [(1, 0, 1), (2, 1, 1), (2, 1, 1)]),
+                                 (engine.Goes.TAPPED, ["Hill"], [(1, 0, 1), (2, 1, 1), (2, 1, 1)]),
+                                 (engine.Goes.HAND, [], [(0, 0, 0), (1, 1, 0), (1, 1, 0)])):
+            with self.subTest(goes=goes):
+                found, _ = self.played([*hand, "Map", "Bait"], bottom=["Dryad"],
+                                       search=engine.LandSearch("Thicket", (goes,)))
+                self.assertEqual(found, want)
+
+    def test_it_enters_by_its_own_rule(self):
+        # T1 the Dryad. By {W}'s rule untapped, no tapped land drop; one that
+        # enters tapped is one. Its mana comes on T2 all the same.
+        for entry, tapped in ((engine.Untapped(), 0), (engine.Tapped(), 1)):
+            with self.subTest(entry=entry):
+                found, stats = self.played(["Dryad", "Bait"], lands={
+                    "Dryad": engine.Land("W", 0, entry, creature=True)})
+                self.assertEqual((found, stats["tapped_land_turns"][1]), ([(0, 0, 0), (1, 1, 0), (1, 1, 0)], tapped))
+
+    def test_a_fetch_land_that_finds_it_may_put_it_out_tapped(self):
+        # T1 the Grove finds the Dryad, untapped by its own rule. As the first
+        # land it is a tapped land drop where the Grove asks for four lands.
+        for untapped_from, tapped in ((1, 0), (4, 1)):
+            with self.subTest(untapped_from=untapped_from):
+                found, stats = self.played(["Grove", "Bait"], bottom=["Dryad"], lands={
+                    "Grove": engine.Fetch("Thicket", 0, untapped_from=untapped_from)})
+                self.assertEqual((found, stats["tapped_land_turns"][1]), ([(0, 0, 0), (1, 1, 0), (1, 1, 0)], tapped))
+
+    def test_a_land_waits_for_its_mana(self):
+        # T1 the Sieve, {C}. T2 the Dryad: no {W} to pay with, so {C}. T3 its
+        # {W} is there, and the Sieve makes {W} or {G}.
+        found, _ = self.played(["Sieve", "Bait"], ["Blank", "Dryad"])
+        self.assertEqual(found, [(1, 0, 0), (1, 0, 0), (2, 2, 1)])
+
+    def test_both_its_colours_count_for_its_place(self):
+        # The Nymph, {W} or {G}: 14, before a Meadow of rank 1: 13. T1 none,
+        # T2 the Meadow's {W} and the Nymph's either.
+        found, _ = self.played(["Meadow", "Nymph"], lands={"Meadow": engine.Land("W", 1),
+                                                           "Nymph": engine.Land("WG", 0, creature=True)})
+        self.assertEqual(found, [(0, 0, 0), (2, 2, 1), (2, 2, 1)])
+
+    def test_it_is_counted_among_the_lands_the_turn_it_enters(self):
+        # T1 the Dryad, {W}, then the Map: green is the colour that is not
+        # there, though the Field is nearer to the bottom. Not counted, the
+        # Field: white 2 on T2.
+        for choice in (None, engine.ScarcestColour(())):
+            with self.subTest(choice=choice):
+                found, _ = self.played(["Dryad", "Map"], bottom=["Field", "Hill"], search=engine.LandSearch(
+                    "Meadow", (engine.Goes.TAPPED,), choice))
+                self.assertEqual(found[:2], [(0, 0, 0), (2, 1, 1)])
+
+    def test_a_place_that_does_not_count_a_granted_colour(self):
+        # T1 the Well: {G}, and each land makes {G} besides. T2: the Dryad, of
+        # two colours then (14), before the Hill (13), or after it when its
+        # place counts its {W} alone (12). A creature makes nothing the turn it
+        # enters, whatever its place.
+        lands = {"Well": engine.Land("G", 9, types="Marsh", grants=("Marsh", "G")), "Hill": engine.Land("G", 1)}
+        for creature, ungranted, want in ((False, False, [(1, 0, 1), (2, 1, 2), (3, 1, 3)]),
+                                          (True, False, [(1, 0, 1), (1, 0, 1), (3, 1, 3)]),
+                                          (False, True, [(1, 0, 1), (2, 0, 2), (3, 1, 3)]),
+                                          (True, True, [(1, 0, 1), (2, 0, 2), (2, 0, 2)])):
+            with self.subTest(creature=creature, placed_ungranted=ungranted):
+                found, _ = self.played(["Well", "Dryad", "Hill"], lands={**lands, "Dryad": engine.Land(
+                    "W", 0, creature=creature, placed_ungranted=ungranted)})
+                self.assertEqual(found, want)
+
+
+class SearchChoiceTests(unittest.TestCase):
+    """A search that finds a land for the scarcest colour (LandSearch.choice),
+    and a choice that counts the rocks or not (ScarcestColour.rocks), where
+    eternal-harvest's (its games: LandSearchTests in
+    tests/test_mana_simulation_eternal_harvest.py) shows less: beside a land of
+    both colours, with an early land, for several lands, by the rocks too. Made
+    up: a Field ({W}) and a Hill ({G}), both basic, and the Heath, either; the
+    Map costs {0}."""
+
+    LANDS = {"Field": engine.Land("W", 0, types="Basic Meadow"), "Hill": engine.Land("G", 0, types="Basic Meadow"),
+             "Heath": engine.Land("WG", 0, types="Meadow")}
+
+    def played(self, hand, search, draws=(), bottom=(), lands=None):
+        """(mana, white, green) of turns 1 to 5."""
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(7, 1, False),
+                               lands={**self.LANDS, **(lands or {})}, rocks={"Stone": engine.Rock("{0}", "G G")},
+                               searches={"Map": search} if search else {})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Bait": BAIT, "Map": {"type_line": "Sorcery", "mana_cost": "{0}", "cmc": 0},
+                    "Stone": {"type_line": "Artifact", "mana_cost": "{0}", "cmc": 0}}
+        return figures(made_up_game(deck, dealt(hand, draws, bottom), metadata), range(1, 6), "WG")
+
+    def test_it_finds_the_basic_land_of_the_scarcest_colour(self):
+        # T1 the Field, then the Map: green is the scarcest. With a choice the
+        # Hill; by default the Heath, of more colours.
+        for choice, want in ((engine.ScarcestColour(()), (2, 1, 1)), (None, (2, 2, 1))):
+            with self.subTest(choice=choice):
+                search = engine.LandSearch("Meadow", (engine.Goes.TAPPED,), choice)
+                self.assertEqual(self.played(["Field", "Map", "Bait"], search, bottom=["Heath", "Hill"])[1], want)
+
+    def test_an_early_land_is_looked_for_with_at_most_two_lands_out(self):
+        # The Fields, one a turn; the Map on the turn of the first, the second
+        # or the third. With one or two out the Heath, with three the Hill:
+        # the next turn's white and green.
+        search = engine.LandSearch("Meadow", (engine.Goes.TAPPED,), engine.ScarcestColour(("Heath",)))
+        for turn, want in ((1, (2, 2, 1)), (2, (3, 3, 1)), (3, (4, 3, 1))):
+            with self.subTest(cast_on_turn=turn):
+                draws = ["Blank"] * (turn - 1) + ["Map"]
+                self.assertEqual(self.played(["Field"] * turn + ["Bait"], search, draws, ["Heath", "Hill"])[turn], want)
+
+    def test_each_land_it_finds_is_chosen_with_the_lands_out_by_then(self):
+        # T1 the Field, then the Map: the Hill for green; then, one of each,
+        # white, the first in the order WUBRG: the second Field. In the hand
+        # the first is not out: green again, both Hills. T2 the Map's two, or
+        # the Field and one Hill; T3 the second Hill too.
+        tapped, hand = engine.Goes.TAPPED, engine.Goes.HAND
+        for goes, want in (((tapped, tapped), [(1, 1, 0), (3, 2, 1), (3, 2, 1)]),
+                           ((hand, hand), [(1, 1, 0), (2, 1, 1), (3, 1, 2)])):
+            with self.subTest(goes=goes):
+                search = engine.LandSearch("Meadow", goes, engine.ScarcestColour(()))
+                self.assertEqual(self.played(["Field", "Map", "Bait"], search,
+                                             bottom=["Field", "Field", "Hill", "Hill"])[:3], want)
+
+    def test_the_rocks_count_unless_the_choice_says_not(self):
+        # T1 the Field ({W}) and the Stone ({G}{G}); then the Map, or on T2
+        # the Trail. With the rocks white is the scarcer, a Field; the lands
+        # alone, green, a Hill. T2: (mana, white, green).
+        for rocks, want in ((True, (4, 2, 2)), (False, (4, 1, 3))):
+            choice = engine.ScarcestColour((), rocks=rocks)
+            with self.subTest("a search", rocks=rocks):
+                self.assertEqual(self.played(["Field", "Stone", "Map"], engine.LandSearch(
+                    "Meadow", (engine.Goes.TAPPED,), choice), bottom=["Field", "Hill"])[1], want)
+            with self.subTest("a fetch land", rocks=rocks):
+                self.assertEqual(self.played(["Field", "Stone"], None, ["Blank", "Trail"], ["Field", "Hill"],
+                                             {"Trail": engine.Fetch("Meadow", 5, choice=choice)})[1], want)
+
+
 class TwoFacesTests(unittest.TestCase):
-    """A land played as one of two faces (Land.back), where eternal-agony's
-    (its games: PathwayTests and PathwayFaceTests in
-    tests/test_mana_simulation_eternal_agony.py) shows less: faces of other
-    mana than one colour each, lands placed as other mana than they make,
-    a creature that adds another colour, a second copy."""
+    """A land played as one of two faces (Land.back), where eternal-agony's and
+    eternal-harvest's (their games: PathwayTests and PathwayFaceTests in
+    tests/test_mana_simulation_eternal_agony.py, PathwayFaceTests in
+    _eternal_harvest.py) show less: faces of other mana than one colour each,
+    lands placed as other mana than they make, a creature that adds another
+    colour, a second copy."""
 
     LANDS = {"Field": engine.Land("W", 0), "Lake": engine.Land("U", 0)}
 
@@ -1785,7 +1958,8 @@ class CreatureOnTopTests(unittest.TestCase):
     def test_which_cards_are_a_creature_on_top_of_the_library(self):
         # Alone, and before or after the figure that reads the commander: {G},
         # payable from T1 on the Field, or {U}{U}, never. (Two of the cards
-        # have a land face and are declared as lands.)
+        # have a land face and are declared as lands, the Dryad as one that is a
+        # creature: no count of the cards out, so it is read as any card.)
         own, now = {"on top": engine.Figure.CREATURE_ON_TOP}, {"payable": engine.Figure.COMMANDER_NOW}
         metadata = {**{f"Card {n}": {"type_line": line, "oracle_text": text}
                        for n, (line, text, _) in enumerate(self.TOPS, 1)},
@@ -1800,7 +1974,8 @@ class CreatureOnTopTests(unittest.TestCase):
                 with self.subTest(figures=list(figures), commander=cost):
                     deck = engine.ManaDeck(
                         "probe-deck", "UG", cost, engine.Rules(7, 1, False), rocks={}, searches={}, figures=figures,
-                        lands={name: engine.Land("G", 0) for name in ("Field", "Card 5", "Card 6")})
+                        lands={"Field": engine.Land("G", 0), "Card 5": engine.Land("G", 0),
+                               "Card 6": engine.Land("G", 0, creature=True)})
                     stats = made_up_game(deck, order, metadata)
                     self.assertEqual(dict(stats["mulligan_attempts"]), {0: 1})
                     self.assertEqual({key: list(stats[key].values()) for key in figures},
@@ -1917,6 +2092,7 @@ class CardDataTests(unittest.TestCase):
                     with self.subTest(deck=deck_id, card=name):
                         self.assertEqual(land.grants, (said[1], colour))
         self.assertEqual(found, {("eternal-agony", "Urborg, Tomb of Yawgmoth"): ("Swamp", "B"),
+                                 ("eternal-harvest", "Urborg, Tomb of Yawgmoth"): ("Swamp", "B"),
                                  ("gathering-shadow", "Urborg, Tomb of Yawgmoth"): ("Swamp", "B")})
 
     def test_the_two_faces_of_a_land_make_what_the_card_says(self):
@@ -1934,8 +2110,23 @@ class CardDataTests(unittest.TestCase):
                                          ("modal_dfc", f"{{T}}: Add {{{land.makes}}}.", f"{{T}}: Add {{{land.back}}}."))
                 elif card.get("layout") == "modal_dfc" and card["type_line"].split(" // ")[0] == "Land":
                     unread.add((deck_id, name))
-        self.assertEqual((found, unread), ({("eternal-agony", "Blightstep Pathway // Searstep Pathway"): "R"}, {
+        self.assertEqual((found, unread), ({("eternal-agony", "Blightstep Pathway // Searstep Pathway"): "R",
+                                            ("eternal-harvest", "Darkbore Pathway"): "G"}, {
             ("chain-ignition", "Riverglide Pathway // Lavaglide Pathway")}))
+
+    def test_a_land_that_is_a_creature_is_one_on_its_front_face(self):
+        # Both ways: "Land Creature — Forest Dryad" makes no mana the turn it
+        # enters, and a game reads the declaration, not the card. A land whose
+        # other face is a creature is none.
+        found = set()
+        for deck_id in DECKS:
+            for name, land in deck_module(deck_id).DECK.lands.items():
+                front = METADATA[name]["type_line"].split(" // ")[0].partition("—")[0].split()
+                with self.subTest(deck=deck_id, card=name):
+                    self.assertIs(land.creature, {"Land", "Creature"} <= set(front))
+                if land.creature:
+                    found.add((deck_id, name))
+        self.assertEqual(found, {("eternal-harvest", "Dryad Arbor")})
 
     def test_mana_for_each_land_of_a_type_is_what_the_card_says(self):
         # "{2}, {T}: Add {B} for each Swamp you control.", less the mana it
@@ -2330,6 +2521,49 @@ class DeclarationTests(unittest.TestCase):
             ("another face on a land with only_for", beside(
                 {name: card for name, card in no_copies.items() if name != "Well"} | {"Bog": no_grant["lands"]["Bog"]},
                 "W", 1, back="G", only_for=engine.OnlyFor("G", "Elf")), "Odd Land: back="),
+            *((f"a land that is a creature: {mark!r}", land("W", 1, creature=mark), "Odd Land: Land(makes=")
+              for mark in (1, 0, "yes", None)),
+            *((f"a land that is a creature with {label}", facts, "Odd Land: creature=True is not read beside richer")
+              for label, facts in (
+                ("richer mana", land("W", 1, richer=("WG", meadow), creature=True)),
+                ("no mana until its condition holds", land("", 1, richer=("WG", meadow), creature=True)),
+                ("a place of its own", land("W", 1, placed_as="C", creature=True)),
+                ("another face", beside(no_copies, "W", 1, back="G", creature=True)),
+                ("a mana for each land", beside(no_copies, engine.PerType("W", "Meadow"), 1, creature=True)),
+                ("the mana it copies", land(engine.Copies(), 1, creature=True)))),
+            *((f"a land that is a creature beside {label}", {
+                "lands": {"Field": self.GOOD["lands"]["Field"], "Odd Land": engine.Land("W", 1, creature=True)},
+                **no_deploys, "creatures": {}, **change},
+               f"Odd Land: creature=True is not read beside {counting}: these counts read no land")
+              for label, counting, change in (
+                ("a creature that counts a kind", "Elder", {"creatures": {"Elder": engine.Creature("G", per="Elf")}}),
+                ("a creature of the creatures' colours", "Tender", {"creatures": {"Tender": engine.CreatureColours()}}),
+                ("a commander that costs less for each creature", "commander_less", {
+                    "creatures": {"Druid": engine.Creature("G")}, **less("{1}", ("Druid",))}),
+                ("a commander taken to cost less", "commander_less", less("{1}", (), (1,))),
+                ("a deployed kind, no figure asked for", "deploys='Creature'", {"deploys": "Creature"}),
+                ("a deployed kind of its own", "deploys='Dryad'", {"deploys": "Dryad"}),
+                ("the cards of a kind out", "deploys='Elf'", {
+                    "deploys": "Elf", "figures": {"elves": engine.Figure.KIND_OUT}}),
+                ("the commander and a card of a kind", "deploys='Elf'", {
+                    "deploys": "Elf", "figures": {"ready": engine.Figure.COMMANDER_AND_KIND}}),
+                ("each of them", "Elder and Tender and commander_less and deploys='Elf'", {
+                    "creatures": {"Elder": engine.Creature("G", per="Elf"), "Tender": engine.CreatureColours()},
+                    "deploys": "Elf", **less("{1}", ("Elder",))}))),
+            *((f"a place without what is granted: {mark!r}", land("W", 1, placed_ungranted=mark),
+               "Odd Land: Land(makes=") for mark in (1, 0, "yes", None)),
+            *((f"a place without what is granted {label}", facts, "Odd Land: placed_ungranted=True is not read")
+              for label, facts in (
+                ("where no land grants", {"lands": {**no_grant["lands"], "Odd Land": engine.Land(
+                    "W", 1, placed_ungranted=True)}}),
+                ("on the one land that grants", {"lands": {**no_grant["lands"], "Odd Land": engine.Land(
+                    "W", 1, types="Marsh", grants=("Marsh", "G"), placed_ungranted=True)}}),
+                ("on a land of that colour", land("WG", 1, placed_ungranted=True)),
+                ("beside richer mana", land("W", 1, richer=("WG", meadow), placed_ungranted=True)),
+                ("beside a place of its own", land("W", 1, placed_as="C", placed_ungranted=True)),
+                ("beside another face", beside(no_copies, "W", 1, back="G", placed_ungranted=True)),
+                ("on a mana for each land", beside(no_copies, engine.PerType("W", "Meadow"), 1, placed_ungranted=True)),
+                ("on the mana it copies", land(engine.Copies(), 1, placed_ungranted=True)))),
             ("another face on a land that copies", beside(no_copies, engine.Copies(), 1, back="G"), "Odd Land: back="),
             ("another face on a land that makes a mana for each land", beside(
                 no_copies, engine.PerType("W", "Meadow"), 1, back="G"), "Odd Land: back="),
@@ -2411,6 +2645,21 @@ class DeclarationTests(unittest.TestCase):
                                                                 richer=("W", engine.NeedsArtifact())),
                 "Odd Land": engine.Fetch("Meadow", 5, choice=engine.ScarcestColour(("Bare Field",)))}},
              "Odd Land: Scarcest"),
+            *((f"{made}'s choice whose rocks count: {mark!r}", facts(engine.ScarcestColour(("Field",), mark)),
+               "each once, and says whether the rocks count") for made, facts in (
+                   ("a fetch land", lambda choice: fetch("Meadow", 5, choice=choice)),
+                   ("a search", lambda choice: search("Meadow", to_hand, choice))) for mark in (1, 0, "yes", None)),
+            *((f"a search's choice {choice!r}", search("Meadow", to_hand, choice),
+               "is not read: it names lands of a colour that the search finds")
+              for choice in ("scarcest", engine.ScarcestColour, engine.MissingColours, engine.MissingColours(),
+                             ("Field",), False, 0)),
+            *((f"a search's early lands {early!r}", search("Meadow", to_hand, engine.ScarcestColour(early)),
+               "Odd Map: Scarcest")
+              for early in ("Field", ["Field"], ("Nowhere",), ("Verge",), ("Field ",), ("",), ("Field", "Field"), (3,),
+                            (["Field"],), None)),
+            ("an early land of a search placed as {C}, so never one for a colour", {
+                "lands": {**self.GOOD["lands"], "Bare Field": engine.Land("W", 0, types="Meadow", placed_as="C")},
+                **search("Meadow", to_hand, engine.ScarcestColour(("Field", "Bare Field")))}, "Odd Map: Scarcest"),
             ("a land that needs an artifact to enter untapped", land("W", 1, engine.NeedsArtifact()), "Odd Land"),
             ("an early land placed as {C}, so never one for a colour", {"lands": {
                 **self.GOOD["lands"], "Bare Field": engine.Land("W", 0, types="Meadow", placed_as="C"),
@@ -2615,7 +2864,24 @@ class DeclarationTests(unittest.TestCase):
                            "Tower": engine.Land("C", 1, placed_as="C")}}
         seal = {"rocks": {**self.GOOD["rocks"], "Seal": engine.Signet("{2}", "GW", keeps=False)}}
         ghast = {"creatures": {**self.GOOD["creatures"], "Ghast": engine.AddsToLands("G C", "Meadow Marsh")}}
+        # Constructed, with no game played. A land that is a creature, by itself
+        # and beside its other facts, is not refused where no creatures or cards
+        # of a kind are counted: beside a Forge that asks for an artifact, a
+        # Sieve for other mana, a Mirror that copies, a Ghast that adds to lands
+        # and figures that read no such count. Nor is a place that does not
+        # count what a land grants, or a search with a choice.
+        dryads = {**no_deploys, "creatures": {name: ghast["creatures"][name] for name in ("Druid", "Ghast")},
+                  "lands": {**self.GOOD["lands"], "Dryad": engine.Land("G", 1, types="Meadow", creature=True),
+                            "Nymph": engine.Land("WG", 1, engine.Tapped(), "Marsh", True, engine.Category.SPELLS,
+                                                 grants=("Marsh", "G"), creature=True),
+                            "Imp": engine.Land("C", 1, could="WG", creature=True),
+                            "Elf": engine.Land("W", 1, creature=True, placed_ungranted=True),
+                            "Den": engine.Land("C", 1, placed_ungranted=True)}}
+        chosen = {"searches": {
+            "Map": engine.LandSearch("Meadow", (engine.Goes.HAND,), engine.ScarcestColour(("Field",), rocks=False)),
+            "Chart": engine.LandSearch("Marsh Meadow", (engine.Goes.TAPPED,), choice=engine.ScarcestColour(()))}}
         for label, change in (("as it is", {}), ("no kind discounted", no_discount), ("no kind deployed", no_deploys),
+                              ("lands that are creatures", dryads), ("searches with a choice", chosen),
                               ("a creature's mana for a kind", halfling), ("a rock that enters tapped", sphere),
                               ("a land's mana for a kind", core), ("no commander named", {"commander": ""}),
                               ("two faces, and mana for each land", faces), ("a Signet", seal),
@@ -2780,6 +3046,8 @@ class CommandLineTests(unittest.TestCase):
                                        r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 8, spells: 54"),
                "eternal-agony": ("Eternal Agony", "Valgavoth, Harrower of Souls",
                                  r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 4, spells: 58"),
+               "eternal-harvest": ("Eternal Harvest", "Meren of Clan Nel Toth",
+                                   r"Lands: 37 \(incl\. 3 MDFCs\), rocks: 4, spells: 58"),
                "gathering-shadow": ("Gathering Shadow", "Sauron, the Dark Lord",
                                     r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 7, spells: 53"),
                "hidden-legion": ("Hidden Legion", "The Ur-Dragon",
@@ -2836,6 +3104,15 @@ class CommandLineTests(unittest.TestCase):
                           ({"Blood Crypt": 1, "Swamp": 4, "Sol Ring": 1, "Crypt Ghast": 1},
                            "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 8, 10, 12, 12, 12, 12, 12, 12],
                            True, 2, [])],
+        # {2}{B}{G}. Seven lands are kept. T1 the Tower, of both colours before
+        # Dryad Arbor, pays Llanowar Elves; T2 The Soul Stone {1}{B}, of 3
+        # mana. T3 three Towers and the two, which are published among the
+        # rocks: 5. T5 the Arbor, whose mana comes on T6.
+        "eternal-harvest": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, True, 4,
+                             []),
+                            ({"Command Tower": 4, "Dryad Arbor": 1, "Llanowar Elves": 1, "The Soul Stone": 1},
+                             "Lands: 5 (incl. 0 MDFCs), rocks: 2, spells: 0", [1, 3, 5, 6, 6, 7, 7, 7, 7, 7], True, 3,
+                             [])],
         # {3}{U}{B}{R}. Seven lands are kept.
         "gathering-shadow": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, True,
                               6, [])],
@@ -2922,6 +3199,7 @@ class CommandLineTests(unittest.TestCase):
                                    ("chain-ignition", "Vivi Ornitier"),
                                    ("creeping-corruption", "Atraxa, Praetors' Voice"),
                                    ("eternal-agony", "Valgavoth, Harrower of Souls"),
+                                   ("eternal-harvest", "Meren of Clan Nel Toth"),
                                    ("gathering-shadow", "Sauron, the Dark Lord"),
                                    ("hidden-legion", "The Ur-Dragon"),
                                    ("hoard-and-bleed", "Smaug, Wicked Worm"),

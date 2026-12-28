@@ -1,7 +1,7 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
-chain-ignition, creeping-corruption, eternal-agony, gathering-shadow,
-hidden-legion, hoard-and-bleed, stampede-acres, tidal-legion, verdant-tide,
-witherbloom-the-balancer and zada-hedron-grinder).
+chain-ignition, creeping-corruption, eternal-agony, eternal-harvest,
+gathering-shadow, hidden-legion, hoard-and-bleed, stampede-acres,
+tidal-legion, verdant-tide, witherbloom-the-balancer and zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
@@ -31,7 +31,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 NUM_GAMES = 100_000
 NUM_TURNS = 10
 MAX_MULLIGANS = 2          # the first is free, the second bottoms one card
-EARLY_LANDS = 2            # a fetch land's early lands (ScarcestColour) are looked for with at most these out
+EARLY_LANDS = 2            # the early lands of a choice (ScarcestColour) are looked for with at most these out
 
 
 # --- The deck declaration ---
@@ -199,7 +199,18 @@ class Land:
     creatures out make is not counted. In the hand it counts as a land of the
     colours of both. It has no type a search could name, and no other mana of
     its own. A deck declares no land that copies beside it, and a second copy in
-    the decklist stops the run, since the engine keeps one face for the card."""
+    the decklist stops the run, since the engine keeps one face for the card.
+    ``creature``: a land that is a creature too. It makes no mana the turn it
+    enters, which is no entering tapped: like any land it enters by its own
+    rule, or tapped where the fetch land (``untapped_from``) or the search
+    (``Goes.TAPPED``) that finds it says so. Wherever lands are counted it
+    counts at once. Refused, since no deck has such a land: beside ``richer``,
+    copied or counted mana, ``placed_as`` or ``back``, and in a deck with a
+    count of creatures or of cards of a kind, since these counts read no land
+    (``counts_without_lands``).
+    ``placed_ungranted``: its place in the land drop does not count the colour
+    a land out ``grants`` it. ``placed_as`` could not say so: a search and a
+    fetch land would not count that colour either, and here they do."""
     makes: str | Copies | PerType
     rank: int
     entry: Entry = Untapped()
@@ -212,18 +223,22 @@ class Land:
     grants: tuple[str, str] | None = None
     only_for: OnlyFor | None = None
     back: str = ""
+    creature: bool = False
+    placed_ungranted: bool = False
 
 
 @dataclass(frozen=True)
 class ScarcestColour:
-    """Which land a fetch land finds: one for the deck's colour that the lands
-    and rocks out make the least mana of, the first in the order WUBRG among
-    equals. While at most EARLY_LANDS lands are out, the first of the lands
-    ``early`` that is in the library and makes it; else the basic land that
-    makes it; else the land it can find nearest to the library's bottom. A
-    land in the library makes what it is declared to (``makes``, or what it is
-    ``placed_as``), whatever a land out ``grants``."""
+    """Which land a fetch land or a land search finds: one for the deck's
+    colour that the lands and rocks out make the least mana of, the first in
+    the order WUBRG among equals. While at most EARLY_LANDS lands are out, the
+    first of the lands ``early`` that is in the library and makes it; else the
+    basic land that makes it; else the land it can find nearest to the
+    library's bottom. A land in the library makes what it is declared to
+    (``makes``, or what it is ``placed_as``), whatever a land out ``grants``.
+    ``rocks``: whether the rocks are counted, or the lands alone."""
     early: tuple[str, ...]
+    rocks: bool = True
 
 
 @dataclass(frozen=True)
@@ -246,9 +261,9 @@ class Fetch:
     rank: int
     untapped_from: int = 1
     choice: ScarcestColour | MissingColours | None = None
-    # Itself it makes nothing, enters untapped, has no type and is no spell.
-    makes, entry, types, castable, published = "", Untapped(), "", False, Category.LANDS
-    richer, placed_as, could, grants, only_for, back = None, None, "", None, None, ""
+    # Itself it makes nothing, enters untapped, has no type and is no spell and no creature.
+    makes, entry, types, castable, published, creature = "", Untapped(), "", False, Category.LANDS, False
+    richer, placed_as, could, grants, only_for, back, placed_ungranted = None, None, "", None, None, "", False
 
 
 @dataclass(frozen=True)
@@ -355,9 +370,12 @@ class Goes(Enum):
 @dataclass(frozen=True)
 class LandSearch:
     """A card, cast while the library holds a land of the types ``finds``,
-    that takes one out for each entry of ``goes``, in order."""
+    that takes one out for each entry of ``goes``, in order. ``choice``: which
+    of those lands, each with the lands out by then; by default the one
+    ``Game.find`` takes."""
     finds: str
     goes: tuple[Goes, ...]
+    choice: ScarcestColour | None = None
 
 
 @dataclass(frozen=True)
@@ -484,7 +502,9 @@ class ManaDeck:
                 or self.reads_mana(land.makes) and len(land.makes.split()) == 1
                 or isinstance(land.makes, PerType))
             if not (makes_one and type(land.rank) is int and isinstance(land.types, str)
-                    and type(land.castable) is bool and land.published in (Category.LANDS, Category.SPELLS)):
+                    and type(land.castable) is bool and type(land.creature) is bool
+                    and type(land.placed_ungranted) is bool
+                    and land.published in (Category.LANDS, Category.SPELLS)):
                 raise self.refusal(f"{name}: {land} is not read")
         for name, land in self.lands.items():
             if isinstance(land, Fetch) and not (self.reads_types(land.finds) and is_count(land.untapped_from)):
@@ -496,7 +516,7 @@ class ManaDeck:
                                    "land types of the deck, one blank between them, and how many less, 0 or more")
             if isinstance(land, Fetch) and not self.reads_choice(land):
                 raise self.refusal(f"{name}: {land.choice} is not read: it is MissingColours(), or names lands of a "
-                                   "colour that the fetch land finds, each once")
+                                   "colour that the fetch land finds, each once, and says whether the rocks count")
             if land.richer is not None and not self.reads_richer(land):
                 raise self.refusal(f"{name}: richer={land.richer!r} is not read: it is one mana of every colour the "
                                    "land makes and more, and the NeedsLand, NeedsOtherMana or "
@@ -515,6 +535,13 @@ class ManaDeck:
                 raise self.refusal(f"{name}: back={land.back!r} is not read: it is one mana of a colour that the front "
                                    "does not make, on a land of no type whose front makes one mana, both with no "
                                    "blanks, and that declares no other mana, place or spell")
+            if land.creature and (land.richer or land.placed_as or land.back or not isinstance(land.makes, str)):
+                raise self.refusal(f"{name}: creature=True is not read beside richer, copied or counted mana, a "
+                                   "placed_as or another face")
+            if land.placed_ungranted and not self.reads_placed_ungranted(name, land):
+                raise self.refusal(f"{name}: placed_ungranted=True is not read: another land of the deck grants a "
+                                   "colour that this one does not make, and it has no richer, copied or counted "
+                                   "mana, no placed_as and no other face")
             if isinstance(land.makes, Copies) and any(isinstance(other.makes, PerType) or other.back
                                                       for other in self.lands.values()):
                 raise self.refusal(f"{name}: {land.makes} is not read beside a land of two faces or one that makes a "
@@ -538,6 +565,9 @@ class ManaDeck:
                     and all(isinstance(goes, Goes) for goes in search.goes)):
                 raise self.refusal(f"{name}: {search} is not read: it finds land types of the deck, "
                                    "and each land goes where Goes says")
+            if not (search.choice is None or isinstance(search.choice, ScarcestColour) and self.reads_choice(search)):
+                raise self.refusal(f"{name}: {search.choice} is not read: it names lands of a colour that the search "
+                                   "finds, each once, and says whether the rocks count")
         for name, creature in self.creatures.items():
             if not ((isinstance(creature, CreatureColours | AddsToLands) or isinstance(creature, Creature)
                      and self.reads_mana(creature.makes) and is_kind(creature.per)
@@ -590,6 +620,11 @@ class ManaDeck:
                     self.deploys or figure in (Figure.COMMANDER_NOW, Figure.CREATURE_ON_TOP))
             if key in standard_record(self.colours) or not reported:
                 raise self.refusal(f"{key}: {figure} is no figure of its own that this deck can report")
+        counts = counts_without_lands(self)
+        for name, land in self.lands.items():
+            if land.creature and counts:
+                raise self.refusal(f"{name}: creature=True is not read beside {' and '.join(counts)}: these counts "
+                                   "read no land")
 
     def __reduce__(self):
         """How a worker process gets it: a read-only table cannot be sent, so
@@ -660,19 +695,19 @@ class ManaDeck:
                 and self.reads_mana(land.back) and land.back.split() == [land.back]
                 and bool(pool_of(land.back)[0] & COLOURED & ~pool_of(land.makes)[0]))
 
-    def reads_choice(self, land: Fetch) -> bool:
+    def reads_choice(self, land: Fetch | LandSearch) -> bool:
         match land.choice:
             case None | MissingColours():
                 return True
-            case ScarcestColour(tuple(early)):
+            case ScarcestColour(tuple(early), bool()):
                 return (all(isinstance(name, str) and name in self.lands_of(land.finds)
                             and self.makes_a_colour(self.lands[name]) for name in early)
                         and len(set(early)) == len(early))
         return False
 
     def makes_a_colour(self, land: Land) -> bool:
-        """Whether the mana a fetch land's choice counts it as may be of a
-        colour."""
+        """Whether the mana a fetch land's or a search's choice counts it as may
+        be of a colour."""
         counted = land.makes if land.placed_as is None else land.placed_as
         return self.reads_mana(counted) and bool(sum(pool_of(counted)) & COLOURED)
 
@@ -694,6 +729,13 @@ class ManaDeck:
         return (self.reads_mana(land.placed_as) and len(land.placed_as.split()) == 1
                 and (land.richer is not None or isinstance(land.makes, Copies | PerType)
                      or pool_of(land.placed_as) != pool_of(land.makes) or not granted <= set(land.placed_as)))
+
+    def reads_placed_ungranted(self, name: str, land: Land) -> bool:
+        """Whether its place would count a colour another land grants it."""
+        granted = {other.grants[1] for other_name, other in self.lands.items()
+                   if other_name != name and other.grants and self.reads_grants(other.grants)}
+        return (isinstance(land.makes, str) and not (land.richer or land.placed_as or land.back)
+                and not granted <= set(land.makes))
 
     def reads_could(self, land: Land) -> bool:
         if not (isinstance(land.makes, str) and self.reads_mana(land.could) and len(land.could.split()) == 1):
@@ -1066,6 +1108,19 @@ class Point(NamedTuple):
     commander: Cost             # what the commander costs
 
 
+def counts_without_lands(deck: ManaDeck) -> list[str]:
+    """What a deck declares that makes a game count creatures or cards of a
+    kind, each by its name; these counts read no land. The counts:
+    ``Game.creature_makes`` (``per``, ``CreatureColours``),
+    ``Game.commander_cost`` (``commander_less``) and ``Game.point``
+    (``deploys``, whatever figures are asked for). A count added to ``Game`` is
+    named here too."""
+    return [*(name for name, creature in deck.creatures.items()
+              if isinstance(creature, CreatureColours) or isinstance(creature, Creature) and creature.per),
+            *["commander_less"] * (deck.commander_less is not None),
+            *[f"deploys={deck.deploys!r}"] * bool(deck.deploys)]
+
+
 class Game:
     """One game's zones, from a shuffled library."""
 
@@ -1076,6 +1131,7 @@ class Game:
         self.hand: list[str] = []
         self.lands: list[str] = []
         self.tapped: set[int] = set()        # indices into lands
+        self.sick: set[int] = set()          # those of the lands that are creatures and entered this turn
         self.rocks: list[str] = []
         self.tapped_rocks: set[int] = set()  # indices into rocks
         self.faces: dict[str, Pool] = {}     # the mana of the face each land of two faces was played as
@@ -1147,7 +1203,9 @@ class Game:
 
     def land_rank(self, name: str) -> tuple[int, str]:
         """The land drop's order, ties broken by name."""
-        rank = self.engine.land(name).rank + 2 * self.land_colours(name).bit_count()
+        land = self.engine.land(name)
+        colours = bits_of(self.engine.makes[name]) & COLOURED if land.placed_ungranted else self.land_colours(name)
+        rank = land.rank + 2 * colours.bit_count()
         return 10 * (not self.enters_tapped(name)) + rank, name
 
     def put_land(self, name: str, tapped: bool) -> Pool:
@@ -1155,6 +1213,9 @@ class Game:
         self.lands.append(name)
         if tapped:
             self.tapped.add(len(self.lands) - 1)
+        if self.deck.lands[name].creature:
+            self.sick.add(len(self.lands) - 1)
+            return ()
         return () if tapped else self.land_makes(name)
 
     def play_land(self, name: str) -> Pool:
@@ -1206,7 +1267,7 @@ class Game:
         without ``waiting``, less that of the lands that wait for other mana."""
         made: list[int] = []
         for i, name in enumerate(self.lands):
-            if i not in self.tapped and (waiting or name not in self.engine.waiting):
+            if i not in self.tapped and i not in self.sick and (waiting or name not in self.engine.waiting):
                 makes = self.land_makes(name)
                 made += makes + self.added(name) if makes and self.engine.adds else makes
         for i, name in enumerate(self.rocks):
@@ -1225,6 +1286,7 @@ class Game:
         self.draw()
         self.turn = turn
         self.tapped.clear()
+        self.sick.clear()
         self.tapped_rocks.clear()
         self.points, self.land_played, self.land_drop = [], False, None
         in_hand = [card for card in self.hand if card in self.cards.land_set]
@@ -1345,7 +1407,7 @@ class Game:
         play now."""
         made: Pool = ()
         for goes in search.goes:
-            found = self.find(search.finds)
+            found = self.find_scarcest(search) if search.choice else self.find(search.finds)
             if found is None:
                 break
             if goes is Goes.TAPPED:
@@ -1403,13 +1465,14 @@ class Game:
         self.library.remove(best)
         return best
 
-    def find_scarcest(self, land: Fetch) -> str | None:
-        """Take the land ``land`` finds by its ``choice`` (ScarcestColour) out
-        of the library, not shuffled afterwards."""
+    def find_scarcest(self, land: Fetch | LandSearch) -> str | None:
+        """Take the land ``land``, a fetch land or a land search, finds by its
+        ``choice`` (ScarcestColour) out of the library, not shuffled
+        afterwards."""
         found = [card for card in self.library if card in self.engine.of_types[land.finds]]
         if not found:
             return None
-        out = self.mana_out()
+        out = self.mana_out(land.choice.rocks)
         scarcest = min((BIT[colour] for colour in self.deck.colours),
                        key=lambda bit: sum(1 for mana in out if mana & bit))
         early = [name for name in land.choice.early if name in found] if len(self.lands) <= EARLY_LANDS else []
@@ -1419,11 +1482,11 @@ class Game:
         self.library.remove(best)
         return best
 
-    def mana_out(self) -> list[int]:
+    def mana_out(self, rocks: bool = True) -> list[int]:
         """The mana of the lands and rocks out, tapped or not, a land's as it
-        counts (``land_counts``)."""
+        counts (``land_counts``); without ``rocks``, the lands' alone."""
         return ([mana for name in self.lands for mana in self.land_counts(name)]
-                + [mana for name in self.rocks for mana in self.rock_makes(name)])
+                + [mana for name in self.rocks if rocks for mana in self.rock_makes(name)])
 
 
 # --- The engine ---
