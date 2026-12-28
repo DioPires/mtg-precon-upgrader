@@ -18,8 +18,6 @@ Stand-ins, each a stated simplification:
   no opponents.
 - Simic Growth Chamber makes {G}{U}; its return of a land to the hand is not
   played.
-- Vineglimmer Snarl enters untapped once one other land is out (in place of
-  its reveal of a Forest or Island card).
 - Turbulent Wilderness always enters tapped (no opponents).
 - Fabled Passage is cracked as it is played: the basic search below finds an
   Island or a Forest, which enters tapped unless four or more lands are out
@@ -35,6 +33,18 @@ They take the one the land drop would play first: a land that enters untapped
 before one that enters tapped, then one that makes both colours before a Forest
 (among equals, the one nearest the library's bottom). It enters as its own text
 says, as those lands do from the hand.
+
+Vineglimmer Snarl enters untapped when the hand it leaves holds a Forest or
+Island card to reveal ("you may reveal a Forest or Island card from your
+hand"): a Forest, an Island, Breeding Pool, Sodden Verdure or Turbulent
+Wilderness. The reveal costs nothing and is always made. The land-drop ranking
+(and the mulligan's, which reads it) ranks the Snarl by how it would enter then,
+as every land with a condition: with no such card, among the lands that enter
+tapped. A floor: the mulligan ranks the lands before the card it bottoms leaves
+the hand, so when that card is the only one the Snarl could reveal (Turbulent
+Wilderness, beside the Snarl and five untapped lands of neither type), the
+Snarl, ranked as untapped, enters tapped unless such a card is in the hand
+when it enters.
 
 A search spell is cast only while the module's search has a card to find in
 the library (owner-approved 2026-12-27): a Forest card for Three Visits and
@@ -178,7 +188,7 @@ C_ONLY_LANDS = {
     "Alchemist's Refuge",
 }
 
-# Lands with Forest subtype (for ramp-fetch targeting):
+# Lands with Forest subtype (for ramp-fetch targeting and the Snarl's reveal):
 FOREST_TYPED_LANDS = {"Forest", "Breeding Pool", "Sodden Verdure", "Turbulent Wilderness"}
 # Lands with Island subtype:
 ISLAND_TYPED_LANDS = {"Island", "Breeding Pool", "Sodden Verdure", "Turbulent Wilderness"}
@@ -223,8 +233,9 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
 
 # --- Board state helpers ---
 
-def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
-    """ETB-tapped rules for the deck's lands."""
+def land_enters_tapped(name: str, battlefield_lands: list[str], hand: list[str]) -> bool:
+    """ETB-tapped rules for the deck's lands, beside the lands out and the
+    cards in the hand."""
     other_count = len(battlefield_lands)
 
     if name == "Botanical Sanctum":
@@ -243,9 +254,9 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
         return other_count < 2
 
     if name == "Vineglimmer Snarl":
-        # Snarl: enters untapped if you can reveal a Forest/Island; approximate
-        # as untapped once you control at least one other land.
-        return other_count < 1
+        # Snarl: untapped if you reveal a Forest or Island card from your hand
+        # (it is neither itself).
+        return not any(c in FOREST_TYPED_LANDS or c in ISLAND_TYPED_LANDS for c in hand)
 
     if name == "Sodden Verdure":
         # Enters tapped unless you control two or more basic lands.
@@ -460,7 +471,7 @@ class GameState:
 
     def _land_play_priority(self, name: str) -> float:
         """Higher = play first. Untapped > tapped; UG duals preferred."""
-        tapped = land_enters_tapped(name, self.battlefield_lands)
+        tapped = land_enters_tapped(name, self.battlefield_lands, self.hand)
 
         base = 0 if tapped else 10
 
@@ -499,7 +510,7 @@ class GameState:
             idx = targets[0]
             card = self.library.pop(idx)
             if enters_tapped is None:
-                enters_tapped = land_enters_tapped(card, self.battlefield_lands)
+                enters_tapped = land_enters_tapped(card, self.battlefield_lands, self.hand)
             self.battlefield_lands.append(card)
             if enters_tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -564,7 +575,7 @@ class GameState:
                 self._fetch_land("basic", before + 1 < 4)
             if len(self.battlefield_lands) == before:
                 # Any other land, or a Passage with no basic left to find.
-                tapped = land_enters_tapped(land_name, self.battlefield_lands)
+                tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)

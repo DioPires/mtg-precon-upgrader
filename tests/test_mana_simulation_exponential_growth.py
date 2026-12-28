@@ -57,6 +57,7 @@ DECK = json.loads((ROOT / "data" / "commanders" / "exponential-growth" / "deck.j
 # Never a land drop or a mana card here; a card of the deck's colours ({U}{U}),
 # since the module's cost parser stops on a colour it does not read.
 FILLER = "Counterspell"
+SNARL = "Vineglimmer Snarl"
 
 
 def state(hand, lands=(), library=(FILLER,) * 5):
@@ -536,6 +537,105 @@ class ForestSearchTests(unittest.TestCase):
                          {3: (3, 1, 2, 1), 4: (4, 2, 3, 1)})
 
 
+class VineglimmerSnarlTests(unittest.TestCase):
+    """"As this land enters, you may reveal a Forest or Island card from your
+    hand. If you don't, this land enters tapped. {T}: Add {G} or {U}." The
+    deck's Forest or Island cards, by type line: Forest, Island, and Breeding
+    Pool, Sodden Verdure and Turbulent Wilderness ("Land - Forest Island").
+    The reveal is free, so it is made whenever the hand holds one. The land
+    drop's order (LandTableTests) ranks the Snarl by how it would enter: an
+    untapped land of both colours with one, else a tapped land. Fillers are
+    Counterspells. figures: total, {U}, {G}, Zimone; ``tapped``: whether the
+    land drops of turns 1 and 2 entered tapped."""
+
+    def played(self, seven, want, tapped=None, **game):
+        stats = one_game(seven, **game)
+        self.assertEqual({turn: figures(stats, turn) for turn in want}, want)
+        if tapped is not None:
+            self.assertEqual(stats["tapped_land_turns"], tapped)
+
+    def test_a_forest_or_island_card_in_the_hand_lets_it_enter_untapped(self):
+        # Turn 1: the Snarl goes first and enters untapped: one {G} or {U}.
+        # Turn 2: the other card: a Forest adds {G}, an Island {U}, Breeding
+        # Pool either; Sodden Verdure (no basic land out) and Turbulent
+        # Wilderness enter tapped, so the Snarl's mana alone.
+        for card, second, late in (("Forest", (2, 1, 2, 0), 0), ("Island", (2, 2, 1, 0), 0),
+                                   ("Breeding Pool", (2, 2, 2, 0), 0), ("Sodden Verdure", (1, 1, 1, 0), 1),
+                                   ("Turbulent Wilderness", (1, 1, 1, 0), 1)):
+            for hand in ([card, SNARL], [SNARL, card]):
+                with self.subTest(hand=hand):
+                    self.played(hand, {1: (1, 1, 1, 0), 2: second}, tapped={1: 0, 2: late})
+
+    def test_alone_in_the_hand_it_enters_tapped_on_turn_1(self):
+        # Turn 1: tapped, no mana. Turn 2 (no land): one {G} or {U}.
+        self.played([SNARL], {1: (0, 0, 0, 0), 2: (1, 1, 1, 0)}, tapped={1: 1, 2: 0})
+
+    def test_a_card_without_either_type_is_not_revealed(self):
+        # Otawara ("Legendary Land", {U}), Yavimaya Coast ("Land", {G} or
+        # {U}) and Reliquary Tower ("Land", {C}) enter untapped and go first;
+        # turn 2: the Snarl, tapped though another land is out: turn 1's mana
+        # again; turn 3 (no land): both. Nature's Lore names a Forest card and
+        # is none; with no Forest card in the library it is not cast.
+        for card, first, both in (("Otawara, Soaring City", (1, 1, 0, 0), (2, 2, 1, 0)),
+                                  ("Yavimaya Coast", (1, 1, 1, 0), (2, 2, 2, 0)),
+                                  ("Reliquary Tower", (1, 0, 0, 0), (2, 1, 1, 0))):
+            for spells in ([], ["Nature's Lore"]):
+                with self.subTest(card=card, spells=spells):
+                    self.played([card, SNARL, *spells], {1: first, 2: first, 3: both}, tapped={1: 0, 2: 1})
+
+    def test_a_second_snarl_is_not_revealed(self):
+        # Two Snarls (made up: the deck has one), type line "Land": each
+        # enters tapped. Turn 2: the first's mana; turn 3: both.
+        self.played([SNARL, SNARL], {1: (0, 0, 0, 0), 2: (1, 1, 1, 0), 3: (2, 2, 2, 0)}, tapped={1: 1, 2: 1})
+
+    def test_later_the_hand_counts_and_not_the_lands_out(self):
+        # Island on turn 1, Forest on turn 2, the Snarl drawn on turn 3. No
+        # other land in the hand: tapped, {U}{G} (2); turn 4: 3, Zimone. With
+        # a second Forest in the hand: untapped, 3 and Zimone on turn 3; turn
+        # 4 that Forest: 4.
+        draws = [FILLER, FILLER, SNARL]
+        self.played(["Island", "Forest"], {2: (2, 1, 1, 0), 3: (2, 1, 1, 0), 4: (3, 2, 2, 1)}, draws=draws)
+        self.played(["Island", "Forest", "Forest"], {2: (2, 1, 1, 0), 3: (3, 2, 2, 1), 4: (4, 2, 3, 1)}, draws=draws)
+
+    def test_it_waits_behind_untapped_lands_until_a_card_can_be_revealed(self):
+        # Turn 1 Command Tower; turn 2 Reliquary Tower ({C}, untapped) before
+        # the Snarl, which would enter tapped: one {G} or {U} and {C}. Turn 3
+        # draws a Forest: the Snarl reveals it and goes first: two of either
+        # colour and {C}, Zimone. Turn 4: the Forest.
+        self.played(["Command Tower", "Reliquary Tower", SNARL],
+                    {1: (1, 1, 1, 0), 2: (2, 1, 1, 0), 3: (3, 2, 2, 1), 4: (4, 2, 3, 1)},
+                    tapped={1: 0, 2: 0}, draws=[FILLER, FILLER, "Forest"])
+
+    def test_a_basic_kodamas_reach_puts_into_the_hand_is_revealed(self):
+        # Command Tower, Island, Forest; turn 3's three mana pay Kodama's
+        # Reach ({2}{G}), after the land drop: an Island onto the battlefield
+        # tapped (two lands out make {U}, two {G}), the library's other basic
+        # to the hand. Turn 4 draws the Snarl. Two Islands in the library: one
+        # is in the hand, the Snarl enters untapped: Tower, two Islands,
+        # Forest, Snarl: 5, 4 blue, 3 green. One Island: it is on the
+        # battlefield, nothing to reveal: tapped: 4, 3 blue, 2 green.
+        hand, draws = ["Command Tower", "Island", "Forest", "Kodama's Reach"], [FILLER, FILLER, FILLER, SNARL]
+        self.played(hand, {3: (3, 2, 2, 1), 4: (5, 4, 3, 1)}, draws=draws, bottom=["Island", "Island"])
+        self.played(hand, {3: (3, 2, 2, 1), 4: (4, 3, 2, 1)}, draws=draws, bottom=["Island"])
+
+    def test_a_paid_mulligan_ranks_it_by_the_hand(self):
+        # Two hands of fillers are mulliganed; the third, seven lands, is kept
+        # and gives up one card, its lowest land by turn 1's land drop order.
+        # With a Forest to reveal the Snarl is an untapped land of both
+        # colours: the first by name of the untapped lands that make {C}
+        # goes. With Command Tower in its place the Snarl would enter tapped,
+        # the only one: it goes.
+        colourless = ["Alchemist's Refuge", "Fountainport", "Hall of Oracles", "Opal Palace", "Reliquary Tower"]
+        for card, want in (("Forest", "Alchemist's Refuge"), ("Command Tower", SNARL)):
+            with self.subTest(beside=card):
+                seven = [SNARL, card, *colourless]
+                deals = iter([[FILLER] * 9, [FILLER] * 9, [FILLER] * 2 + seven])
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                    game = sim.commander_mulligan([FILLER] * 9, METADATA, set(seven))
+                self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
+                                 (2, want, sorted(set(seven) - {want})))
+
+
 class LandTableTests(unittest.TestCase):
     """Each land of the deck read from its card (data/card-metadata.json) and
     the hand-read table (tests/fixtures/goldfish_mana.json), through the whole
@@ -562,12 +662,13 @@ class LandTableTests(unittest.TestCase):
         self.assertEqual(figures(stats, 3), (3, 2, 2, 1))
 
     def test_vineglimmer_snarl_makes_green_or_blue(self):
-        # Vineglimmer Snarl: "{T}: Add {G} or {U}." Its entry stays the
-        # module's stand-in for the reveal (untapped with one other land out).
-        # Island, then the Snarl (untapped), then Island: {G} from turn 2,
-        # Zimone on turn 3.
-        stats = one_game(["Island", "Island", "Vineglimmer Snarl"])
-        self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 2, 1, 0), (3, 3, 1, 1)))
+        # Vineglimmer Snarl: "{T}: Add {G} or {U}." Turn 1: it reveals an
+        # Island (VineglimmerSnarlTests) and, untapped and of both colours,
+        # goes before it; then the two Islands: {G} from turn 1 (from turn 2
+        # under the stand-in this module had, an Island first), Zimone on
+        # turn 3.
+        stats = one_game(["Island", "Island", SNARL])
+        self.assertEqual([figures(stats, turn) for turn in (1, 2, 3)], [(1, 1, 1, 0), (2, 2, 1, 0), (3, 3, 1, 1)])
 
     def test_filter_lands_are_netted_to_one_green_or_blue(self):
         # Overflowing Basin ("{1}, {T}: Add {G}{U}.", table: one {U} or {G})

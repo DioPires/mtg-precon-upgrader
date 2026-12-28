@@ -1198,9 +1198,6 @@ ACCEPTED_DIFFERENCES = {
         "reads": {"mana": ["G", "U"], "entry": "tapped"}, "why": "kept: its return of a land is not played"},
     ("exponential-growth", "Turbulent Wilderness"): {
         "reads": {"mana": ["UG"], "entry": "tapped"}, "why": "kept: always enters tapped"},
-    ("exponential-growth", "Vineglimmer Snarl"): {
-        "reads": {"mana": ["UG"], "entry": "otherLandsAtLeast:1"},
-        "why": "kept: untapped with one other land out, a stand-in for its reveal"},
     ("gathering-shadow", "Chrome Mox"): {
         "reads": {"mana": ["cmd"], "from": "now"}, "why": "kept: credited with no card exiled"},
     ("hidden-legion", "Firdoch Core"): {
