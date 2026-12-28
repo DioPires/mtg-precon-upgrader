@@ -3,8 +3,8 @@
 Each ``scripts/mana_simulation_{deck}.py`` keeps tables keyed by card name
 (rocks, dorks, ramp, land colours, tapped lands, cast-order lists, engine
 payoffs) and code that tests a card name; anvil-chorus's, broodfire-hatchery's,
-hidden-legion's and stampede-acres's each hold one, the ``DECK`` declaration, played by
-``scripts/mana_engine_lib.py``, which names no card
+hidden-legion's, stampede-acres's and zada-hedron-grinder's each hold one, the
+``DECK`` declaration, played by ``scripts/mana_engine_lib.py``, which names no card
 (tests/test_mana_engine_lib.py). An entry for a card the deck no
 longer runs is dead: nothing reads it, and it reads as if the card were still
 modeled. This guard reads every string constant in a module's code that is a
@@ -1511,7 +1511,8 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # reads counts, the same for both readings.
         decks = {deck_id: sim.DECK for deck_id in self.colours
                  if hasattr(sim := self.guard(deck_id).sim, "ENGINE")}
-        self.assertLessEqual({"anvil-chorus", "broodfire-hatchery", "hidden-legion", "stampede-acres"}, set(decks))
+        self.assertLessEqual({"anvil-chorus", "broodfire-hatchery", "hidden-legion", "stampede-acres",
+                              "zada-hedron-grinder"}, set(decks))
         self.assertEqual([problem for deck in decks.values() for problem in one_colour_misreadings(deck, self.table)],
                          [])
 

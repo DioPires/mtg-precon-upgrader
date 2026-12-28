@@ -113,17 +113,19 @@ class OnePoolTests(unittest.TestCase):
     def test_mana_spent_on_sol_ring_and_the_commander_does_not_pay_for_a_payoff(self):
         # Turn 1: Mountain pays Sol Ring; {C}{C} cannot pay a {R} payoff.
         # Turn 2: two Mountains and Sol Ring ({R}{R}{C}{C}) pay Zada, nothing
-        # is left. Turn 3: no land; {R}{R} pay Expedite and Crimson Wisps.
-        # Turn 4: the third, Ancestral Anger.
+        # is left. Turn 3: no land; {R}{R} pay Ancestral Anger and Crimson
+        # Wisps, first in the hand (``seven`` is drawn from its end). Turn 4:
+        # the third, Expedite.
         stats = pinned_game(["Mountain", "Mountain", "Sol Ring", "Expedite", "Crimson Wisps", "Ancestral Anger",
                              COSTLY], rest=[COSTLY] * 12)
         self.assertEqual([stats["engine_ready_by_turn"][t] for t in (1, 2, 3, 4)], [0, 0, 0, 1])
 
     def test_sol_rings_mana_pays_for_the_commander_the_turn_it_enters(self):
-        # Turn 1: Mountain pays Expedite. Turn 2: two Mountains pay Fists of
-        # Flame. Turn 3 draws Sol Ring: a Mountain pays it; the other two and
-        # its {C}{C} pay Zada, and nothing is left for Ancestors' Aid. Turn
-        # 4: no land; the Aid is the third payoff.
+        # Turn 1: Mountain pays Expedite. Turn 2: two Mountains pay Ancestors'
+        # Aid, which the hand holds before Fists of Flame. Turn 3 draws Sol
+        # Ring: a Mountain pays it; the other two and its {C}{C} pay Zada, and
+        # nothing is left for the Fists. Turn 4: no land; they are the third
+        # payoff.
         stats = pinned_game(["Mountain"] * 3 + ["Expedite", "Fists of Flame", "Ancestors' Aid", COSTLY],
                             rest=[COSTLY] * 9 + ["Sol Ring", COSTLY, COSTLY])
         self.assertEqual([stats["engine_ready_by_turn"][t] for t in (2, 3, 4)], [0, 0, 1])
@@ -135,6 +137,171 @@ class OnePoolTests(unittest.TestCase):
         # castable spell on turn 2.
         stats = pinned_game(["Mountain", "Mountain", "Expedite"] + [COSTLY] * 4, rest=[COSTLY] * 12)
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [1, 0])
+
+
+BLANK = "Filler Card"   # no card data: never a land, a mana source or a castable spell
+
+
+def held_game(hand, draws=()):
+    """pinned_game with the opening hand in the order the hand holds it, blanks
+    behind it, and the draws of turns 1, 2, ... in order, blanks after them."""
+    held, drawn = [*hand, *[BLANK] * (7 - len(hand))], [*draws, *[BLANK] * (12 - len(draws))]
+    return pinned_game(held[::-1], rest=drawn[::-1])
+
+
+def games(stats, key, n):
+    return [stats[key][t] for t in range(1, n + 1)]
+
+
+class CastOrderTests(unittest.TestCase):
+    """A turn casts Sol Ring, then Zada, Hedron Grinder ({3}{R}), once, then
+    the payoffs in the order the hand holds them, each paid from what is left.
+    Costs: Expedite, Crimson Wisps, Ancestral Anger {R}; Fists of Flame,
+    Ancestors' Aid {1}{R}; Sol Ring {1}, "{T}: Add {C}{C}."; Mountain {R};
+    Buried Ruin {C}. What was cast is no longer castable from the hand, so the
+    castable turns say how long a card stayed there."""
+
+    def test_the_commander_is_cast_on_the_first_turn_that_pays_for_her_and_leaves_the_rest(self):
+        # Three Mountains; Sol Ring drawn on T2. T1: {R} pays Expedite. T2:
+        # {R}{R}, one pays Sol Ring: {R}{C}{C}, 3; the {R} pays Crimson Wisps.
+        # T3: {R}{R}{R}{C}{C}, 5, the first turn with four: Zada takes {R} for
+        # her symbol and {C}{C} and {R} for {3}; the {R} left pays Ancestral
+        # Anger, the third payoff, and not Fists of Flame. T4, 5 mana: she is
+        # not cast again; the Fists are castable and are cast. T5: nothing is
+        # left to cast. (Zada not cast: the Fists would go on T3. Cast every
+        # turn: they would still be there on T5.)
+        stats = held_game(["Mountain"] * 3 + ["Expedite", "Crimson Wisps", "Ancestral Anger", "Fists of Flame"],
+                          [BLANK, "Sol Ring"])
+        self.assertEqual((stats["commander_castable_turn"], turns(stats, "mana_by_turn", 5),
+                          turns(stats, "r_by_turn", 5), games(stats, "engine_ready_by_turn", 5),
+                          games(stats, "castable_spell_by_turn", 5)),
+                         ([3], [1, 3, 5, 5, 5], [1, 2, 3, 3, 3], [0, 0, 1, 1, 1], [1, 1, 1, 1, 0]))
+
+    def test_the_payoffs_wait_for_sol_ring_and_the_commander(self):
+        # Expedite is first in the hand. T1: the Mountain pays Sol Ring, so
+        # the turn's most is {C}{C}, 2 (Expedite first: 1), and {C} pays no
+        # {R}. T2: {R}{R}{C}{C} pay Zada and nothing is left. T3, no land:
+        # {R}{R} pay Expedite and Crimson Wisps. T4: Ancestral Anger, the
+        # third. T5: nothing left. (Payoffs before Zada: the third on T3.)
+        stats = held_game(["Expedite", "Mountain", "Mountain", "Sol Ring", "Crimson Wisps", "Ancestral Anger"])
+        self.assertEqual((turns(stats, "mana_by_turn", 5), stats["commander_castable_turn"],
+                          games(stats, "engine_ready_by_turn", 5), games(stats, "castable_spell_by_turn", 5)),
+                         ([2, 4, 4, 4, 4], [2], [0, 0, 0, 1, 1], [1, 1, 1, 1, 0]))
+
+    def test_the_payoffs_are_cast_in_the_order_the_hand_holds_them(self):
+        # Three Mountains and the same four payoffs in two orders; no fourth
+        # land, so no Zada. Wisps before Fists: T1 Expedite; T2 Wisps, and the
+        # {R} left pays no {1}{R}; T3 Fists, the third, and the {R} left does
+        # not pay the Aid; T4 the Aid; T5 nothing. Fists and Aid before Wisps:
+        # T1 Expedite; T2 Fists; T3 the Aid and Wisps; T4 nothing. (One order
+        # for both hands, the declared one or the cheapest first, gives one
+        # record for both.)
+        found = [games(held_game(["Mountain"] * 3 + payoffs), "castable_spell_by_turn", 5) for payoffs in (
+            ["Expedite", "Crimson Wisps", "Fists of Flame", "Ancestors' Aid"],
+            ["Expedite", "Fists of Flame", "Ancestors' Aid", "Crimson Wisps"])]
+        self.assertEqual(found, [[1, 1, 1, 1, 0], [1, 1, 1, 0, 0]])
+
+    def test_the_engine_is_ready_from_the_turn_the_third_payoff_is_cast(self):
+        # One {R} a turn: a Mountain on T1, Buried Ruin on T2. T1 Expedite; T2
+        # {R}{C}: Crimson Wisps, two cast; T3 Ancestral Anger, three; T4
+        # Ancestors' Aid, off both lands, four; T5 nothing left to cast.
+        stats = held_game(["Mountain", "Buried Ruin", "Expedite", "Crimson Wisps", "Ancestral Anger",
+                           "Ancestors' Aid"])
+        self.assertEqual((games(stats, "engine_ready_by_turn", 5), games(stats, "castable_spell_by_turn", 5)),
+                         ([0, 0, 1, 1, 1], [1, 1, 1, 1, 0]))
+
+    def test_the_five_payoffs_are_cast_and_no_other_spell(self):
+        # Six Mountains, one a turn, and one spell of the deck, none dearer
+        # than five mana nor with more than three {R}. From T6 on, Zada being
+        # out since T4, six mana pay for any of them: a payoff has left the
+        # hand by T10, any other spell is still castable from it.
+        deck = json.loads((ROOT / "data" / "commanders" / "zada-hedron-grinder" / "deck.json").read_text())
+        spells = [card["name"] for card in deck["decklist"]
+                  if "Land" not in METADATA[card["name"]]["type_line"] and card["name"] != "Sol Ring"]
+        self.assertEqual([spell for spell in spells
+                          if not held_game(["Mountain"] * 6 + [spell])["castable_spell_by_turn"][10]],
+                         ["Expedite", "Crimson Wisps", "Fists of Flame", "Ancestral Anger", "Ancestors' Aid"])
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop: a land that enters untapped before one that does not,
+    {R} before {C}, and Valakut Awakening {2}{R} // Valakut Stoneforge ("This
+    land enters tapped. {T}: Add {R}.") after every other land."""
+
+    def test_valakut_is_a_castable_spell_until_it_is_played_after_every_other_land(self):
+        # T1 to T3 the Mountains: on T3 they pay for Awakening. T4 Spinerock
+        # Knoll, tapped: 3, Awakening still in the hand and castable. T5 the
+        # Stoneforge, tapped: 4 off the other lands, and nothing castable. T6:
+        # 5. The kept hand holds five lands, the Stoneforge one of them.
+        stats = held_game(["Mountain"] * 3 + ["Valakut Awakening // Valakut Stoneforge", "Spinerock Knoll"])
+        self.assertEqual((turns(stats, "mana_by_turn", 6), games(stats, "castable_spell_by_turn", 6),
+                          dict(stats["hand_land_counts"])),
+                         ([1, 2, 3, 3, 4, 5], [0, 0, 1, 1, 0, 0], {5: 1}))
+
+    COLOURLESS = ("Buried Ruin", "Kher Keep")   # "{T}: Add {C}."
+
+    def test_an_untapped_red_land_comes_before_a_colourless_one(self):
+        # T1 the red land, T2 the other: {R} 1 and 1 (the other first: 0 and
+        # 1). Arena of Glory and Castle Embereth enter untapped once T1's
+        # Mountain is out: {R} 2 on T2, and T3 the colourless land.
+        for colourless in self.COLOURLESS:
+            for red in ("Mountain", "Sokenzan, Crucible of Defiance", "Cavern of Souls", "Den of the Bugbear"):
+                with self.subTest(red=red, colourless=colourless):
+                    self.assertEqual(turns(held_game([colourless, red]), "r_by_turn", 2), [1, 1])
+            for red in ("Arena of Glory", "Castle Embereth"):
+                with self.subTest(red=red, colourless=colourless):
+                    stats = held_game([colourless, red, "Mountain"])
+                    self.assertEqual((turns(stats, "r_by_turn", 3), turns(stats, "mana_by_turn", 3)),
+                                     ([1, 2, 2], [1, 2, 3]))
+
+    # Arena of Glory and Castle Embereth enter tapped with no Mountain out,
+    # Spinerock Knoll always.
+    OTHER_RED = ("Sokenzan, Crucible of Defiance", "Cavern of Souls", "Den of the Bugbear", "Arena of Glory",
+                 "Castle Embereth", "Spinerock Knoll")
+
+    def test_mountain_is_the_first_land_played(self):
+        # T1: Mountain out, the other land still in the hand.
+        for other in self.OTHER_RED + self.COLOURLESS:
+            with self.subTest(other=other):
+                order = [BLANK] * 12 + ["Mountain", other] + [BLANK] * 5
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    kept = sim.commander_mulligan(list(order), METADATA, {"Mountain", other})
+                kept.play_turn(1)
+                self.assertEqual((kept.lands, other in kept.hand), (["Mountain"], True))
+
+    def test_a_paid_seven_of_lands_bottoms_the_other_land_and_keeps_the_mountains(self):
+        # Two hands of blanks, then six Mountains and the other land: one card
+        # goes to the bottom of the library, which is drawn from its end.
+        for other in self.OTHER_RED + self.COLOURLESS:
+            with self.subTest(other=other):
+                blanks, lands = [BLANK] * 19, [BLANK] * 12 + ["Mountain"] * 6 + [other]
+                orders = iter((blanks, blanks, lands))
+                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
+                    kept = sim.commander_mulligan(list(lands), METADATA, {"Mountain", other})
+                self.assertEqual((kept.mulligan_attempt, kept.library[0], kept.hand), (2, other, ["Mountain"] * 6))
+
+    def test_other_untapped_red_lands_are_played_by_name_the_last_first(self):
+        # With Mountain, played first, and Den of the Bugbear, which enters tapped as the
+        # third land. T1 Mountain, T2 the Den, T3 the other land: 3. Sokenzan
+        # comes before the Den, which is then T3's, tapped: 2.
+        for name, mana in (("Cavern of Souls", [1, 2, 3, 3]), ("Castle Embereth", [1, 2, 3, 3]),
+                           ("Arena of Glory", [1, 2, 3, 3]), ("Sokenzan, Crucible of Defiance", [1, 2, 2, 3])):
+            with self.subTest(land=name):
+                self.assertEqual(turns(held_game([name, "Den of the Bugbear", "Mountain"]), "mana_by_turn", 4), mana)
+
+    def test_an_untapped_colourless_land_comes_before_a_tapped_red_one(self):
+        # T1 the colourless land, {C}. T2 Spinerock Knoll, tapped: 1, no {R}.
+        # T3: 2.
+        for colourless in self.COLOURLESS:
+            with self.subTest(colourless=colourless):
+                stats = held_game([colourless, "Spinerock Knoll"])
+                self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "r_by_turn", 3)),
+                                 ([1, 1, 2], [0, 0, 1]))
+
+    def test_castle_embereth_enters_tapped_with_no_mountain(self):
+        # T1 Buried Ruin: the Castle would enter tapped. T2 the Castle, tapped
+        # beside it: 1. T3: 2.
+        self.assertEqual(turns(held_game(["Castle Embereth", "Buried Ruin"]), "mana_by_turn", 3), [1, 1, 2])
 
 
 class SpendableManaTests(unittest.TestCase):
