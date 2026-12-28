@@ -159,7 +159,7 @@ B_PRODUCING_LANDS = {
     "Deathcap Glade", "Underground Mortuary",
     "Castle Locthwain",
     "Twilight Mire", "Exotic Orchard", "Hissing Quagmire",
-    "Crypt of Agadeem", "Memorial to Folly", HAGRA,
+    "Bojuka Bog", "Crypt of Agadeem", "Memorial to Folly", HAGRA,
 }
 
 G_PRODUCING_LANDS = {

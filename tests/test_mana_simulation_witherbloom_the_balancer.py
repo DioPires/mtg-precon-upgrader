@@ -90,6 +90,7 @@ class TappedLandTests(unittest.TestCase):
             "Crypt of Agadeem": (1, 0),
             "Memorial to Folly": (1, 0),
             HAGRA: (1, 0),
+            "Bojuka Bog": (1, 0),
             "Hissing Quagmire": (1, 1),
             "Krosan Verge": (0, 0),
             "Myriad Landscape": (0, 0),
@@ -220,6 +221,70 @@ class FetchTests(unittest.TestCase):
                 self.assertEqual((stats["mana_by_turn"][1], stats["b_by_turn"][1],
                                   stats["mana_by_turn"][2], stats["tapped_land_turns"]),
                                  (turn_1, black_1, turn_2, tapped))
+
+
+def colours(stats, t):
+    """Turn ``t``'s (mana, black, green)."""
+    return stats["mana_by_turn"][t][0], stats["b_by_turn"][t][0], stats["g_by_turn"][t][0]
+
+
+class BojukaBogTests(unittest.TestCase):
+    """"This land enters tapped." and "{T}: Add {B}.": a land of one colour
+    wherever the module asks what colours a land makes. Land drop (its stated
+    order): untapped before tapped, then both colours, one colour, no colour;
+    ties go to the later name."""
+
+    def test_the_bog_is_played_before_a_tapped_land_of_no_colour(self):
+        # Krosan Verge and Myriad Landscape: tapped, "{T}: Add {C}." Turn 1
+        # the Bog, tapped; turn 2 the other land, tapped: the Bog's {B}; turn
+        # 3 (no land): {B}{C}.
+        for other in ("Krosan Verge", "Myriad Landscape"):
+            with self.subTest(other=other):
+                stats = pinned_game(["Bojuka Bog", other] + [FILLER] * 5)
+                self.assertEqual([colours(stats, t) for t in (1, 2, 3)], [(0, 0, 0), (1, 1, 0), (2, 1, 0)])
+
+    def test_the_bog_is_played_after_an_untapped_land_and_a_tapped_land_of_both_colours(self):
+        # High Market ("{T}: Add {C}.", untapped) on turn 1, the Bog tapped on
+        # turn 2: {C} on both. Hissing Quagmire (tapped, {B} or {G}) on turn 1,
+        # the Bog on turn 2: the Quagmire's one mana. Turn 3: both lands.
+        cases = {"High Market": [(1, 0, 0), (1, 0, 0), (2, 1, 0)],
+                 "Hissing Quagmire": [(0, 0, 0), (1, 1, 1), (2, 2, 1)]}
+        for other, want in cases.items():
+            with self.subTest(other=other):
+                stats = pinned_game(["Bojuka Bog", other] + [FILLER] * 5)
+                self.assertEqual([colours(stats, t) for t in (1, 2, 3)], want)
+
+    def test_the_bog_ties_with_a_tapped_land_of_one_colour(self):
+        # Castle Locthwain ("enters tapped unless you control a Swamp", "{T}:
+        # Add {B}."), tapped on turn 1: a tie, the later name first, the
+        # Castle. Turn 2 draws and plays the Swamp: {B}{B}. Turn 3 the Bog,
+        # tapped: still two. (The Bog on turn 1 would leave the Castle for turn
+        # 3, untapped beside the Swamp: three.) Turn 4: three.
+        stats = pinned_game(["Bojuka Bog", "Castle Locthwain"] + [FILLER] * 5,
+                            rest=[FILLER] * 10 + ["Swamp", FILLER])
+        self.assertEqual([colours(stats, t) for t in (1, 2, 3, 4)],
+                         [(0, 0, 0), (2, 2, 0), (2, 2, 0), (3, 3, 0)])
+
+    def test_verdant_catacombs_counts_the_bog_as_black(self):
+        # Swamp, Forest and the Bog on turns 1 to 3: two black lands, one
+        # green. Turn 4 draws the Catacombs, which takes the basic of the
+        # scarcer colour, the Forest: {B}{B}{G}{G}. Without the Bog's black
+        # the tie would go to the Swamp: {B}{B}{B}{G}.
+        stats = pinned_game(["Swamp", "Forest", "Bojuka Bog"] + [FILLER] * 4,
+                            rest=["Swamp", "Forest"] + [FILLER] * 8 + ["Verdant Catacombs"] + [FILLER] * 3)
+        self.assertEqual(colours(stats, 4), (4, 2, 2))
+
+    def test_a_paid_mulligan_bottoms_a_land_of_no_colour_before_the_bog(self):
+        # Two hands of fillers go back; the third, seven lands, bottoms the
+        # land the land drop ranks last: Krosan Verge (tapped, {C}), not the
+        # Bog. Swamps on turns 1 to 5, the Bog on turn 6: turn 7 has six {B}.
+        # (The Bog on the bottom: the Verge's {C} instead, five {B}.)
+        lands = ["Swamp"] * 5 + ["Bojuka Bog", "Krosan Verge"]
+        orders = [lands + [FILLER] * 19, lands + [FILLER] * 19, [FILLER] * 19 + lands]
+        shuffles = iter(orders)
+        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(shuffles))):
+            stats = sim._run_chunk((list(orders[0]), METADATA, 1))
+        self.assertEqual((dict(stats["mulligan_attempts"]), colours(stats, 7)), ({2: 1}, (6, 6, 0)))
 
 
 class LandEntryTests(unittest.TestCase):
