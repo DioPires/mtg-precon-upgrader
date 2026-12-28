@@ -52,6 +52,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_exponential_growth")
+import mana_engine_lib
+
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 DECK = json.loads((ROOT / "data" / "commanders" / "exponential-growth" / "deck.json").read_text())
@@ -59,44 +61,91 @@ DECK = json.loads((ROOT / "data" / "commanders" / "exponential-growth" / "deck.j
 # since the module's cost parser stops on a colour it does not read.
 FILLER = "Counterspell"
 SNARL = "Vineglimmer Snarl"
+CHAMBER, WILDERNESS = "Simic Growth Chamber", "Turbulent Wilderness"
+PASSAGE, TOWER = "Fabled Passage", "Reliquary Tower"
+# A made-up card that is no land, no mana and no castable spell.
+BLANK = "Blank Card"
+METADATA[BLANK] = {"type_line": "Sorcery", "cmc": 0}
+LANDS = {name for name, card in METADATA.items() if "Land" in card.get("type_line", "").split("//")[0]}
 
 
-def state(hand, lands=(), library=(FILLER,) * 5):
-    """A game state with this hand and these lands (all untapped), and
-    ``library`` drawn from its end."""
-    names = set(hand) | set(lands) | set(library)
-    land_set = {n for n in names if "Land" in METADATA[n].get("type_line", "")}
-    st = sim.GameState(list(library), METADATA, land_set)
-    st.library = list(library)
-    st.hand = list(hand)
-    st.battlefield_lands = list(lands)
-    return st
+def dealt(seven, draws=(), bottom=()):
+    """The library, from its bottom, whose opening hand is ``seven``, padded
+    with blanks, whose turns 1, 2, ... draw ``draws`` and then blanks, and
+    which has ``bottom`` under all of these; no draw reaches it."""
+    return [*bottom, *[BLANK] * (14 - len(draws)), *reversed(draws), *[BLANK] * (7 - len(seven)), *reversed(seven)]
 
 
-def counts(pool):
-    return (pool.U, pool.G, pool.C, pool.flexible)
+def kept(seven, draws=(), bottom=(), last=1):
+    """A game itself after turns 1 to ``last``: the cards out, those in the
+    hand and the points of the turn are in no figure of the record. Every deal
+    is this one, so a hand that is mulliganed comes back as six cards, a card
+    that is no mana source (a blank, unless a dearer one is held) put on the
+    bottom."""
+    order = dealt(seven, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.commander_mulligan(list(order), METADATA, {*order} & LANDS)
+    for turn in range(1, last + 1):
+        game.play_turn(turn)
+    return game
+
+
+def record(seven, draws=(), bottom=()):
+    """The record of the same game."""
+    order = dealt(seven, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), METADATA, 1)
+
+
+def castable(seven, last, draws=(), bottom=()):
+    """Whether a spell in the hand is payable on each of turns 1 to
+    ``last``."""
+    stats = record(seven, draws, bottom)
+    return [stats["castable_spell_by_turn"][turn] for turn in range(1, last + 1)]
+
+
+def held(game):
+    """The hand but for its blanks."""
+    return sorted(card for card in game.hand if card != BLANK)
+
+
+def points(game):
+    """The mana of each point of the game's last turn, as ({U}, {G}, {C}, one
+    mana of either colour) counts; mana of any other kind fails the test."""
+    blue, green, colourless = (mana_engine_lib.BIT[symbol] for symbol in "UGC")
+    kinds = (blue, green, colourless, blue | green)
+    assert all({*point.pool} <= {*kinds} for point in game.points), [point.pool for point in game.points]
+    return [tuple(point.pool.count(mana) for mana in kinds) for point in game.points]
+
+
+def bottomed(seven):
+    """A game kept on the paid mulligan with ``seven``, drawn from the last to
+    the first, and the card it bottomed. The two sevens before it are blanks
+    and hold the same 21 cards."""
+    first = [*seven, *[BLANK] * 14]
+    deals = iter([first, first, [*[BLANK] * 14, *seven]])
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.commander_mulligan(list(first), METADATA, {*seven} & LANDS)
+    return game, (game.mulligan_attempt, game.library[0], len(game.hand))
 
 
 class RampCastTests(unittest.TestCase):
-    """These tests read the module's point list of a turn, not a run result:
+    """What each ramp card costs and makes, off the game's points and cards:
     the point after a ramp card is the state no run result shows (a turn's
-    figures are its highest points), and it is what each card's cost and
-    mana come down to."""
+    figures are its highest points). In the tests with three lands and a card
+    drawn on turn 4, that turn plays no land."""
 
     def test_every_ramp_card_the_deck_runs_is_cast(self):
-        # Forest, Island, Forest, no land in hand; each ramp card of the
-        # module's tables that the deck lists, alone in the hand, is cast.
-        # The turn's points: the three lands ({U}, {G}{G}), then what is
-        # left after the card's cost plus what it adds this turn: a rock its
-        # mana (Simic Signet: its {2} takes {U} and {G}, the {G} left pays its
-        # {1} and becomes {G}{U}), a creature nothing (it entered this turn), Nature's Lore and
-        # Three Visits the library's only Forest card, a Forest (untapped), Kodama's
-        # Reach, as the turn's land drop, an untapped basic (its other basic
-        # enters tapped). Which basics are the module's choice (docstring):
-        # the tapped one is the library's only Island, so the untapped one is
-        # a Forest.
-        tables = set(sim.ROCK_DEFS) | set(sim.DORK_DEFS) | set(sim.CREATURE_RAMP)
-        deck_ramp = sorted({c["name"] for c in DECK["decklist"]} & tables)
+        # Island, Forest, Forest; turn 4 draws the ramp card and no land, and
+        # the card is cast. The turn's points: the three lands ({U}, {G}{G}),
+        # then what is left after the card's cost plus what it adds this turn:
+        # a rock its mana (Simic Signet: its {2} takes {U} and {G}, the {G}
+        # left pays its {1} and becomes {G}{U}), a creature nothing (it
+        # entered this turn), Nature's Lore and Three Visits the library's
+        # only Forest card, a Forest (untapped), Kodama's Reach, as the turn's
+        # land drop, an untapped basic (its other basic enters tapped). Which
+        # basics are the module's choice (docstring): the tapped one is the
+        # library's only Island, so the untapped one is a Forest.
         lands = (1, 2, 0, 0)
         expected = {
             "Arcane Signet": [lands, (0, 1, 0, 1)], "Birds of Paradise": [lands, (1, 1, 0, 0)],
@@ -105,164 +154,137 @@ class RampCastTests(unittest.TestCase):
             "Nature's Lore": [lands, (0, 2, 0, 0)], "Simic Signet": [lands, (1, 1, 0, 0)],
             "Sol Ring": [lands, (0, 2, 2, 0)], "Three Visits": [lands, (0, 2, 0, 0)],
         }
-        self.assertEqual(deck_ramp, sorted(expected))
-        for card in deck_ramp:
+        for card, want in expected.items():
             with self.subTest(card=card):
-                st = state([card], lands=["Forest", "Island", "Forest"],
-                           library=[FILLER, "Forest", "Island", FILLER, FILLER])
-                st.play_turn()
-                self.assertEqual((card in st.hand, [counts(p) for p in st.points_per_turn[-1]]),
-                                 (False, expected[card]))
+                game = kept(["Island", "Forest", "Forest"], [BLANK] * 3 + [card], ["Forest", "Island"], last=4)
+                self.assertEqual((card in game.hand, points(game)), (False, want))
+        # The ramp cards the module declares are these nine, each in the deck.
+        declared = [*sim.DECK.rocks, *sim.DECK.searches, *sim.DECK.creatures]
+        in_deck = {card["name"] for card in DECK["decklist"]}
+        self.assertEqual((sorted(declared), sorted(expected.keys() & in_deck)), (sorted(expected), sorted(expected)))
 
     def test_a_ramp_card_is_cast_only_when_its_cost_is_paid(self):
         cases = [
             # Exactly the cost: cast.
             ("Sol Ring", ["Island"], True),                           # {1}
             ("Arcane Signet", ["Forest", "Island"], True),            # {2}
+            ("Simic Signet", ["Forest", "Island"], True),             # {2}
+            ("Birds of Paradise", ["Forest"], True),                  # {G}
             ("Llanowar Elves", ["Forest"], True),                     # {G}
+            ("Three Visits", ["Forest", "Island"], True),             # {1}{G}
+            ("Nature's Lore", ["Forest", "Island"], True),            # {1}{G}
             ("Kodama's Reach", ["Forest", "Island", "Island"], True),  # {2}{G}
+            ("Kami of Whispered Hopes", ["Forest", "Island", "Island"], True),  # {2}{G}
             # One mana short, or no green: not cast.
             ("Arcane Signet", ["Forest"], False),
+            ("Simic Signet", ["Forest"], False),
+            ("Birds of Paradise", ["Island"], False),
             ("Llanowar Elves", ["Island"], False),
+            ("Three Visits", ["Forest"], False),
+            ("Three Visits", ["Island", "Island"], False),
+            ("Nature's Lore", ["Forest"], False),
+            ("Nature's Lore", ["Island", "Island"], False),
             ("Kodama's Reach", ["Forest", "Island"], False),
             ("Kodama's Reach", ["Island", "Island", "Island"], False),
+            ("Kami of Whispered Hopes", ["Forest", "Island"], False),
+            ("Kami of Whispered Hopes", ["Island", "Island", "Island"], False),
         ]
         for card, lands, cast in cases:
             with self.subTest(card=card, lands=lands):
-                st = state([card], lands=lands, library=[FILLER, "Forest", "Island", FILLER, FILLER])
-                st.play_turn()
-                self.assertEqual(card not in st.hand, cast)
+                # The lands on turns 1, 2, ...; the card is drawn on the next.
+                turn = len(lands) + 1
+                game = kept(lands, [BLANK] * len(lands) + [card], ["Forest", "Island"], last=turn)
+                self.assertEqual(card not in game.hand, cast)
 
     def test_a_cost_paid_is_spent(self):
-        cases = [
-            # Forest and Island pay Arcane Signet; its one mana cannot pay
-            # Simic Signet's {2}.
-            (["Forest", "Island"], ["Arcane Signet", "Simic Signet"], ["Arcane Signet"]),
-            # Forest pays Sol Ring; Sol Ring's {C}{C} pays Arcane Signet.
-            (["Forest"], ["Sol Ring", "Arcane Signet"], ["Sol Ring", "Arcane Signet"]),
-        ]
-        for lands, hand, want in cases:
-            with self.subTest(lands=lands, hand=hand):
-                st = state(hand, lands=lands)
-                st.play_turn()
-                self.assertEqual(st.battlefield_rocks, want)
+        # Turn 2: Forest and Island pay Arcane Signet; its one mana cannot pay
+        # Simic Signet's {2}.
+        game = kept(["Forest", "Island", "Arcane Signet", "Simic Signet"], last=2)
+        self.assertEqual((list(game.rocks), held(game)), (["Arcane Signet"], ["Simic Signet"]))
+        # Turn 1: Forest pays Sol Ring; Sol Ring's {C}{C} pays Arcane Signet.
+        game = kept(["Forest", "Sol Ring", "Arcane Signet"])
+        self.assertEqual((list(game.rocks), held(game)), (["Sol Ring", "Arcane Signet"], []))
 
     def test_one_forest_pays_for_one_mana_creature(self):
         # Birds of Paradise and Llanowar Elves cost {G} each; one Forest pays
         # for one of them, and the other stays in the hand.
-        pair = ["Birds of Paradise", "Llanowar Elves"]
-        st = state(pair, lands=["Forest"])
-        st.play_turn()
-        dorks = list(st.battlefield_dorks)
-        self.assertEqual((len(dorks), sorted(dorks + [c for c in st.hand if c in pair])), (1, pair))
+        game = kept(["Forest", "Birds of Paradise", "Llanowar Elves"])
+        self.assertEqual((len(game.creatures), sorted([*game.creatures, *held(game)])),
+                         (1, ["Birds of Paradise", "Llanowar Elves"]))
 
     def test_a_mana_creature_cost_is_spent_before_the_next_card(self):
-        # Forest, Island, Forest: three mana pay for Llanowar Elves ({G}) or
-        # Kodama's Reach ({2}{G}), not both. The module casts the Elves first
-        # (its order), so the Reach stays in the hand.
-        st = state(["Llanowar Elves", "Kodama's Reach"], lands=["Forest", "Island", "Forest"],
-                   library=[FILLER, "Forest", "Island", FILLER, FILLER])
-        st.play_turn()
-        self.assertEqual((st.battlefield_dorks, st.hand),
-                         (["Llanowar Elves"], ["Kodama's Reach", FILLER]))
-
-    def test_a_rock_with_no_mana_cost_in_the_card_data_stops_the_run(self):
-        # Card data that does not give Arcane Signet's {2}: the module must
-        # stop with a clear error, not read the rock as free and cast it from
-        # one Forest.
-        signet = METADATA["Arcane Signet"]
-        cases = {
-            "card missing": {k: v for k, v in METADATA.items() if k != "Arcane Signet"},
-            "no mana_cost": {**METADATA, "Arcane Signet": {k: v for k, v in signet.items() if k != "mana_cost"}},
-            "blank mana_cost": {**METADATA, "Arcane Signet": {**signet, "mana_cost": ""}},
-            "whitespace mana_cost": {**METADATA, "Arcane Signet": {**signet, "mana_cost": " "}},
-        }
-        for case, metadata in cases.items():
-            with self.subTest(case=case):
-                st = state(["Arcane Signet"], lands=["Forest"])
-                st.metadata = metadata
-                with self.assertRaisesRegex(ValueError, "Arcane Signet: no mana cost"):
-                    st.play_turn()
+        # Islands on turns 1 and 2, the Forest on turn 3: three mana pay for
+        # Llanowar Elves ({G}) or Kodama's Reach ({2}{G}), not both. The module
+        # casts the Elves first (its order), so the Reach stays in the hand.
+        game = kept(["Island", "Island", "Forest", "Llanowar Elves", "Kodama's Reach"], bottom=["Forest", "Island"],
+                    last=3)
+        self.assertEqual((list(game.creatures), game.hand), (["Llanowar Elves"], ["Kodama's Reach"] + [BLANK] * 5))
 
     def test_an_untapped_land_a_search_finds_pays_for_the_next_card(self):
         # Three Visits or Nature's Lore ({1}{G}), then Kodama's Reach ({2}{G});
         # the library's Forest cards are basic Forests, which enter untapped.
-        # (A) Island, Island, Forest, Island: the search takes the Forest's
-        # {G} and an Island, leaving {U}{U}; the found Forest adds {G}, the
-        # only green left, and the Reach is cast. (B) Island, Forest, Island:
-        # the search leaves {U}; with the found Forest's {G} that is two mana,
-        # one short of the Reach. (C) Forest, Island, Forest, Island with no
-        # Forest in the library: the search has nothing to find and stays in
-        # the hand, and the four mana cast the Reach.
-        with_forest = ["Forest", "Island", "Island", FILLER, FILLER]
-        cases = [
-            ("A", ["Island", "Island", "Forest", "Island"], with_forest, True, True),
-            ("B", ["Island", "Forest", "Island"], with_forest, True, False),
-            ("C", ["Forest", "Island", "Forest", "Island"], ["Island", "Island", FILLER, FILLER, FILLER], False, True),
-        ]
+        # Islands first, the Forest last. (A) Turn 4, Island, Island, Island,
+        # Forest: the search takes the Forest's {G} and an Island, leaving
+        # {U}{U}; the found Forest adds {G}, the only green left, and the Reach
+        # is cast. (B) Turn 3, Island, Island, Forest: the search leaves {U};
+        # with the found Forest's {G} that is two mana, one short of the Reach.
+        # (C) The same turn with no Forest in the library: the search has
+        # nothing to find and stays in the hand, and the three mana cast the
+        # Reach, which puts one of the two Islands into the hand.
         for search in ("Three Visits", "Nature's Lore"):
-            for case, lands, library, search_cast, reach_cast in cases:
+            hand = ["Island", "Island", "Forest", search, "Kodama's Reach"]
+            for case, extra, library, turn, want in (
+                    ("A", ["Island"], ["Forest", "Island", "Island"], 4, ["Island"]),
+                    ("B", [], ["Forest", "Island", "Island"], 3, ["Kodama's Reach"]),
+                    ("C", [], ["Island", "Island"], 3, ["Island", search])):
                 with self.subTest(search=search, case=case):
-                    st = state([search, "Kodama's Reach"], lands=lands, library=library)
-                    st.play_turn()
-                    self.assertEqual((search in st.hand, "Kodama's Reach" in st.hand),
-                                     (not search_cast, not reach_cast))
+                    self.assertEqual(held(kept([*extra, *hand], bottom=library, last=turn)), want)
 
     def test_a_mana_creature_makes_no_mana_the_turn_it_is_cast(self):
-        # One Forest, no land drops: turn 1 the creature is cast with the
+        # One Forest, no other land: turn 1 the creature is cast with the
         # Forest's {G} and adds nothing (points: the Forest, then nothing);
         # turn 2 it adds its mana: Birds one of any colour, Llanowar Elves
-        # {G}.
-        cases = [("Birds of Paradise", [[(0, 1, 0, 0), (0, 0, 0, 0)], [(0, 1, 0, 1)]]),
-                 ("Llanowar Elves", [[(0, 1, 0, 0), (0, 0, 0, 0)], [(0, 2, 0, 0)]])]
-        for card, want in cases:
-            with self.subTest(card=card):
-                st = state([card], lands=["Forest"])
-                st.play_turn()
-                st.play_turn()
-                self.assertEqual([[counts(p) for p in turn] for turn in st.points_per_turn], want)
+        # {G}. Kami ({2}{G}) off three Forests on turn 3, and one mana of
+        # either colour from turn 4.
+        for seven, turn, cast, then in (
+                (["Forest", "Birds of Paradise"], 1, [(0, 1, 0, 0), (0, 0, 0, 0)], [(0, 1, 0, 1)]),
+                (["Forest", "Llanowar Elves"], 1, [(0, 1, 0, 0), (0, 0, 0, 0)], [(0, 2, 0, 0)]),
+                (["Forest"] * 3 + ["Kami of Whispered Hopes"], 3, [(0, 3, 0, 0), (0, 0, 0, 0)], [(0, 3, 0, 1)])):
+            with self.subTest(card=seven[-1]):
+                self.assertEqual((points(kept(seven, last=turn)), points(kept(seven, last=turn + 1))), (cast, then))
 
     def test_kodamas_reach_basic_is_the_land_drop_when_none_was_played(self):
-        # Forest, Island, Forest, no land in hand; the library's only basics
-        # are two Islands. One enters tapped (index 3), the other is the
-        # turn's land drop (index 4), untapped; nothing new in the hand. The
-        # turn's points: the three lands ({U}{G}{G}); then the Reach's
-        # {2}{G} has spent them and the untapped Island adds {U}.
-        st = state(["Kodama's Reach"], lands=["Forest", "Island", "Forest"],
-                   library=["Island", "Island", FILLER, FILLER, FILLER])
-        st.play_turn()
-        self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, st.hand,
-                          [counts(p) for p in st.points_per_turn[-1]]),
-                         (["Forest", "Island", "Forest", "Island", "Island"], {3}, 4, [FILLER],
+        # Island, Forest, Forest, no land in hand on turn 4; the library's only
+        # basics are two Islands. One enters tapped (index 3), the other is the
+        # turn's land drop (index 4), untapped; the hand is the four blanks
+        # dealt and the three drawn. The turn's points: the three lands ({U}{G}{G}); then the Reach's {2}{G}
+        # has spent them and the untapped Island adds {U}.
+        game = kept(["Island", "Forest", "Forest"], [BLANK] * 3 + ["Kodama's Reach"], ["Island", "Island"], last=4)
+        self.assertEqual((list(game.lands), game.tapped, game.land_drop, game.hand, points(game)),
+                         (["Island", "Forest", "Forest", "Island", "Island"], {3}, 4, [BLANK] * 7,
                           [(1, 2, 0, 0), (1, 0, 0, 0)]))
 
     def test_kodamas_reach_basic_stays_in_hand_after_a_land_drop(self):
-        # As above, with a Forest in the hand: the Forest is the land drop
-        # (index 3), one Island enters tapped (index 4) and the other stays in
-        # the hand. The turn's points: the four lands ({U}{G}{G}{G}), then
-        # the {G} the Reach's {2}{G} leaves.
-        st = state(["Kodama's Reach", "Forest"], lands=["Forest", "Island", "Forest"],
-                   library=["Island", "Island", FILLER, FILLER, FILLER])
-        st.play_turn()
-        self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, sorted(st.hand),
-                          [counts(p) for p in st.points_per_turn[-1]]),
-                         (["Forest", "Island", "Forest", "Forest", "Island"], {4}, 3, sorted(["Island", FILLER]),
+        # As above, with a third Forest in the hand: that Forest is turn 4's
+        # land drop (index 3), one Island enters tapped (index 4) and the other
+        # stays in the hand. The turn's points: the four lands ({U}{G}{G}{G}),
+        # then the {G} the Reach's {2}{G} leaves.
+        game = kept(["Island", "Forest", "Forest", "Forest"], [BLANK] * 3 + ["Kodama's Reach"], ["Island", "Island"],
+                    last=4)
+        self.assertEqual((list(game.lands), game.tapped, game.land_drop, game.hand, points(game)),
+                         (["Island", "Forest", "Forest", "Forest", "Island"], {4}, 3, [BLANK] * 6 + ["Island"],
                           [(1, 3, 0, 0), (0, 1, 0, 0)]))
 
     def test_a_land_played_last_turn_leaves_this_turns_land_drop_free(self):
-        # Island out; Forest, Llanowar Elves and Kodama's Reach in hand; the
-        # library's only basics are two Islands. Turn 1: Forest (the land
-        # drop), Llanowar Elves with the Forest's {G}; only the Island's {U}
-        # is left, so the Reach ({2}{G}) is two mana short, with no green. Turn 2:
-        # no land in hand; Island, Forest and the Elves pay for the Reach. One
-        # Island enters tapped (index 2), and as no land was played this turn
-        # the other is the land drop (index 3), untapped.
-        st = state(["Forest", "Llanowar Elves", "Kodama's Reach"], lands=["Island"],
-                   library=["Island", "Island", FILLER, FILLER, FILLER])
-        st.play_turn()
-        st.play_turn()
-        self.assertEqual((st.battlefield_lands, st.tapped_lands, st.land_drop_idx, st.hand),
-                         (["Island", "Forest", "Island", "Island"], {2}, 3, [FILLER, FILLER]))
+        # Turn 1: Island. Turn 2: Forest (the land drop), Llanowar Elves with
+        # the Forest's {G}; only the Island's {U} is left, so the Reach
+        # ({2}{G}) is two mana short, with no green. Turn 3: no land in hand;
+        # Island, Forest and the Elves pay for the Reach. The library's only
+        # basics are two Islands: one enters tapped (index 2), and as no land
+        # was played this turn the other is the land drop (index 3), untapped.
+        game = kept(["Island", "Forest", "Llanowar Elves", "Kodama's Reach"], bottom=["Island", "Island"], last=3)
+        self.assertEqual((list(game.lands), game.tapped, game.land_drop, game.hand),
+                         (["Island", "Forest", "Island", "Island"], {2}, 3, [BLANK] * 6))
 
     def test_the_tapped_land_drop_figure_counts_only_the_land_drop(self):
         # run_simulation's turn-1/2 figure (etbTapped), one pinned game each:
@@ -289,13 +311,60 @@ class RampCastTests(unittest.TestCase):
 
     def test_a_card_outside_the_tables_is_not_cast_as_ramp(self):
         # Brass Infiniscope, Elementalist's Palette and Fyndhorn Elves are in
-        # none of the module's tables (the deck runs none of them): with five
-        # lands each stays in the hand.
+        # none of the module's tables (the deck runs none of them): turn 5,
+        # with five lands, two of them Forests, each is still in the hand.
         for card in ("Brass Infiniscope", "Elementalist's Palette", "Fyndhorn Elves"):
             with self.subTest(card=card):
-                st = state([card], lands=["Forest", "Forest", "Forest", "Island", "Island"])
-                st.play_turn()
-                self.assertEqual(card in st.hand, True)
+                game = kept(["Island"] * 3 + ["Forest"] * 2, [BLANK] * 4 + [card], last=5)
+                self.assertEqual((len(game.lands), held(game)), (5, [card]))
+
+
+class CastOrderTests(unittest.TestCase):
+    """A turn casts the ramp cards in one order: Sol Ring, Birds of Paradise,
+    Llanowar Elves, Arcane Signet, Simic Signet, Three Visits, Nature's Lore,
+    Kodama's Reach, Kami of Whispered Hopes."""
+
+    def test_two_neighbours_of_the_order_and_mana_for_one(self):
+        # The turn named is the first with mana for either card, and pays for
+        # one. Sol Ring off one Forest leaves {C}{C}, no green. Llanowar Elves,
+        # drawn on turn 2, leave one {G} of two Forests. Three Visits off two
+        # Forests finds the library's Forest: one {G} is left. Turn 3 off
+        # Island, Forest, Forest: Nature's Lore, drawn then, leaves {G} and
+        # the {G} of the Forest it finds; the Reach leaves nothing (the
+        # Island it finds enters tapped, the land drop is made), and the
+        # Forest it puts into the hand stays there.
+        three = ["Island", "Forest", "Forest"]
+        for first, second, seven, draws, bottom, turn, more in (
+                ("Sol Ring", "Birds of Paradise", ["Forest", "Sol Ring", "Birds of Paradise"], [], [], 1, []),
+                ("Birds of Paradise", "Llanowar Elves", ["Forest", "Llanowar Elves", "Birds of Paradise"], [], [], 1,
+                 []),
+                ("Llanowar Elves", "Arcane Signet", ["Forest", "Forest", "Arcane Signet"], [BLANK, "Llanowar Elves"],
+                 [], 2, []),
+                ("Arcane Signet", "Simic Signet", ["Forest", "Forest", "Simic Signet", "Arcane Signet"], [], [], 2, []),
+                ("Simic Signet", "Three Visits", ["Forest", "Forest", "Three Visits", "Simic Signet"], [], ["Forest"],
+                 2, []),
+                ("Three Visits", "Nature's Lore", ["Forest", "Forest", "Nature's Lore", "Three Visits"], [],
+                 ["Forest", "Forest"], 2, []),
+                ("Nature's Lore", "Kodama's Reach", [*three, "Kodama's Reach"], [BLANK, BLANK, "Nature's Lore"],
+                 ["Forest", "Island", "Forest"], 3, []),
+                ("Kodama's Reach", "Kami of Whispered Hopes", [*three, "Kami of Whispered Hopes", "Kodama's Reach"], [],
+                 ["Forest", "Island"], 3, ["Forest"])):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(held(kept(seven, draws, bottom, last=turn)), sorted([second, *more]))
+
+    def test_a_turn_casts_all_three_searches(self):
+        # Islands on turns 1 to 4: no green, nothing is cast. Turn 5 draws a
+        # Forest: {U}{U}{U}{U}{G}. Three Visits takes the {G} and a {U} and
+        # finds a Forest ({G}); Nature's Lore the same; {U}{U}{G} are left and
+        # pay Kodama's Reach: four lands make {U}, three {G}: a Forest, tapped;
+        # four and four: the Island, to the hand. Turn 6: that Island: five
+        # Islands, four Forests.
+        hand, draws = ["Island"] * 4 + ["Three Visits", "Nature's Lore", "Kodama's Reach"], [BLANK] * 4 + ["Forest"]
+        library = ["Forest", "Forest", "Forest", "Island"]
+        game = kept(hand, draws, library, last=5)
+        self.assertEqual((held(game), list(game.lands[4:]), game.tapped, points(game)),
+                         (["Island"], ["Forest"] * 4, {7}, [(4, 1, 0, 0), (3, 1, 0, 0), (2, 1, 0, 0), (0, 0, 0, 0)]))
+        self.assertEqual(points(kept(hand, draws, library, last=6)), [(5, 4, 0, 0)])
 
 
 def one_game(seven, draws=(), bottom=(), metadata=METADATA):
@@ -675,7 +744,7 @@ class VineglimmerSnarlTests(unittest.TestCase):
         self.played(hand, {3: (3, 2, 2, 1), 4: (4, 3, 2, 1)}, draws=draws, bottom=["Island"])
 
     def test_a_paid_mulligan_ranks_it_by_the_hand(self):
-        # Two hands of fillers are mulliganed; the third, seven lands, is kept
+        # Two hands of blanks are mulliganed; the third, seven lands, is kept
         # and gives up one card, its lowest land by turn 1's land drop order.
         # With a Forest to reveal the Snarl is an untapped land of both
         # colours: the first by name of the untapped lands that make {C}
@@ -685,11 +754,8 @@ class VineglimmerSnarlTests(unittest.TestCase):
         for card, want in (("Forest", "Alchemist's Refuge"), ("Command Tower", SNARL)):
             with self.subTest(beside=card):
                 seven = [SNARL, card, *colourless]
-                deals = iter([[FILLER] * 9, [FILLER] * 9, [FILLER] * 2 + seven])
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                    game = sim.commander_mulligan([FILLER] * 9, METADATA, set(seven))
-                self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
-                                 (2, want, sorted(set(seven) - {want})))
+                game, bottom = bottomed(seven)
+                self.assertEqual((bottom, sorted(game.hand)), ((2, want, 6), sorted(set(seven) - {want})))
 
 
 class LandTableTests(unittest.TestCase):
@@ -833,6 +899,440 @@ class LandTableTests(unittest.TestCase):
         metadata = {**METADATA, "Probe Land": {"type_line": "Land", "oracle_text": "", "cmc": 0}}
         with self.assertRaisesRegex(ValueError, "mana_simulation_exponential_growth: .*Probe Land"):
             one_game(["Island"] * 3, bottom=["Probe Land"], metadata=metadata)
+
+
+class SimicSignetTests(unittest.TestCase):
+    """"{1}, {T}: Add {G}{U}." Its cast turn with nothing, a {G}, a {C}, or a
+    {G} and a {U} left is in SpendableManaTests. On later turns it is one mana
+    of either colour, a stand-in."""
+
+    def test_a_colourless_mana_pays_its_one_beside_a_green_and_a_blue(self):
+        # Turns 1 to 3 three lands of {C}; turn 4 Simic Growth Chamber,
+        # tapped; turn 5 draws the Signet and no land: {C}{C}{C}{U}{G}. No
+        # green before that turn, so Three Visits waits. The Signet's {2} takes
+        # {C}{C}; {C}, {U}, {G} are left, and the {C} pays its {1}: {U}{U}{G}{G}
+        # (had the {U} or the {G} paid it, a {C} would stand among them).
+        # Three Visits takes a {G} and, generic taking blue before green, a
+        # {U}; Breeding Pool enters untapped: {U}{G} and one of either.
+        game = kept([TOWER, "Opal Palace", "Alchemist's Refuge", CHAMBER, "Three Visits"],
+                    [BLANK] * 4 + ["Simic Signet"], ["Breeding Pool"], last=5)
+        self.assertEqual((held(game), points(game)), ([], [(1, 1, 3, 0), (2, 2, 0, 0), (1, 1, 0, 1)]))
+
+    def test_later_it_is_one_mana_of_either_colour_whatever_is_beside_it(self):
+        # Cast on turn 2 off its two lands. Turn 3 with two Islands: {U}{U}
+        # and one of either, so three blue: high, by the card one {U} pays for
+        # {G}{U}, two blue at most. With Reliquary Tower and Opal Palace:
+        # {C}{C} and one of either, which does not pay Simic Ascendancy
+        # ({G}{U}): low, by the card a {C} becomes {G}{U}.
+        self.assertEqual(points(kept(["Island", "Island", "Simic Signet"], last=3)), [(2, 0, 0, 1)])
+        self.assertEqual(record(["Island", "Island", "Simic Signet"])["u_by_turn"][3], [3])
+        colourless = [TOWER, "Opal Palace", "Simic Signet", "Simic Ascendancy"]
+        self.assertEqual((points(kept(colourless, last=3)), castable(colourless, 3)), ([(0, 0, 2, 1)], [0, 0, 0]))
+
+
+class SimicGrowthChamberTests(unittest.TestCase):
+    """"This land enters tapped. When this land enters, return a land you
+    control to its owner's hand. {T}: Add {G}{U}." Two mana, one of each
+    colour; the return is not played, so alone on the battlefield it stays,
+    where the card would return itself: reads high."""
+
+    def test_it_enters_tapped_and_then_makes_one_green_and_one_blue(self):
+        # Turn 1: tapped. Sol Ring in the hand waits. Turn 2: {G}{U}; generic
+        # takes blue before green, so Sol Ring's {1} leaves the {G}, and it
+        # adds {C}{C}.
+        self.assertEqual([points(kept([CHAMBER, "Sol Ring"], last=turn)) for turn in (1, 2)],
+                         [[(0, 0, 0, 0)], [(1, 1, 0, 0), (0, 1, 2, 0)]])
+        self.assertEqual(record([CHAMBER, "Sol Ring"])["tapped_land_turns"], {1: 1, 2: 0})
+
+    def test_which_costs_it_pays_alone(self):
+        # Turn 2, the spell drawn then: {G}{U}, and a cost of one or two mana
+        # with at most one symbol of each colour; not {U}{U} nor {G}{G}.
+        for spell, want in (("Simic Ascendancy", 1),        # {G}{U}
+                            ("Reality Shift", 1),           # {1}{U}
+                            ("Heroic Intervention", 1),     # {1}{G}
+                            ("The Ozolith", 1),             # {1}
+                            ("Mystic Remora", 1),           # {U}
+                            ("Hardened Scales", 1),         # {G}
+                            ("Counterspell", 0),            # {U}{U}
+                            ("Primordial Hydra", 0),        # {X}{G}{G}
+                            ("Inspiring Call", 0)):         # {2}{G}
+            with self.subTest(spell=spell):
+                self.assertEqual(castable([CHAMBER], 2, draws=[BLANK, spell]), [0, want])
+
+    def test_it_is_played_after_every_untapped_land(self):
+        # Turn 1 Reliquary Tower ({C}, untapped), turn 2 the Chamber, tapped;
+        # turn 3: {C}{G}{U}.
+        self.assertEqual([points(kept([CHAMBER, TOWER], last=turn)) for turn in (1, 2, 3)],
+                         [[(0, 0, 1, 0)], [(0, 0, 1, 0)], [(1, 1, 1, 0)]])
+
+    def test_fabled_passage_counts_it_for_both_colours(self):
+        # Alone it makes as much blue as green: an Island, though a Forest lies
+        # lower. Beside an Island (turn 1) blue leads: a Forest, though an
+        # Island lies lower.
+        self.assertEqual(kept([CHAMBER], [BLANK, PASSAGE], ["Forest", "Island"], last=2).lands, [CHAMBER, "Island"])
+        self.assertEqual(kept([CHAMBER, "Island"], [BLANK, BLANK, PASSAGE], ["Island", "Forest"], last=3).lands,
+                         ["Island", CHAMBER, "Forest"])
+
+    def test_kodamas_reach_counts_it_for_both_colours(self):
+        # Turn 1 the Island, turn 2 the Chamber; turn 3 draws the Reach and no
+        # land: {U}{U}{G} pay it. Two blue and one green out: a Forest, tapped;
+        # two and two: an Island, the land drop.
+        game = kept([CHAMBER, "Island"], [BLANK, BLANK, "Kodama's Reach"], ["Forest", "Island", "Forest", "Island"],
+                    last=3)
+        self.assertEqual((game.lands, game.tapped, points(game)),
+                         (["Island", CHAMBER, "Forest", "Island"], {2}, [(2, 1, 0, 0), (1, 0, 0, 0)]))
+
+
+class SearchCardsTests(unittest.TestCase):
+    """Which cards a search takes and which it leaves, off the lands out and
+    the hand: the record says neither."""
+
+    def test_of_two_untapped_duals_the_lower_in_the_library_is_taken(self):
+        # Turn 2, two Forests out: Breeding Pool and Sodden Verdure would both
+        # enter untapped and make both colours.
+        for search in ("Three Visits", "Nature's Lore"):
+            for lower, higher in (("Breeding Pool", "Sodden Verdure"), ("Sodden Verdure", "Breeding Pool")):
+                with self.subTest(search=search, lower=lower):
+                    game = kept(["Forest", "Forest", search], bottom=["Forest", lower, higher], last=2)
+                    self.assertEqual((game.lands, game.tapped, game.library[:2]),
+                                     (["Forest", "Forest", lower], set(), ["Forest", higher]))
+
+    def test_a_search_with_nothing_to_find_stays_in_the_hand(self):
+        # Turn 3's three lands pay each of them. A Forest card for Three
+        # Visits and Nature's Lore: an Island, Command Tower, the Chamber and
+        # Fabled Passage are none. A basic land for Kodama's Reach: Breeding
+        # Pool ("Land - Forest Island") is none.
+        for search, library in (("Three Visits", ["Island", "Command Tower", CHAMBER, PASSAGE]),
+                                ("Nature's Lore", ["Island", "Command Tower", CHAMBER, PASSAGE]),
+                                ("Kodama's Reach", ["Breeding Pool", "Command Tower", CHAMBER, PASSAGE])):
+            with self.subTest(search=search):
+                game = kept(["Island", "Forest", "Forest", search], bottom=library, last=3)
+                self.assertEqual((held(game), game.lands), ([search], ["Island", "Forest", "Forest"]))
+
+    def test_kodamas_reach_with_no_land_drop_plays_the_scarcer_colour(self):
+        # Three Forests; turn 4 draws the Reach and no land. No blue: an
+        # Island, tapped; one blue and three green: an Island again, though a
+        # Forest lies lower, untapped as the land drop: {U} at that point.
+        game = kept(["Forest"] * 3, [BLANK] * 3 + ["Kodama's Reach"], ["Forest", "Island", "Island"], last=4)
+        self.assertEqual((game.lands, game.tapped, held(game), points(game)),
+                         (["Forest"] * 3 + ["Island"] * 2, {3}, [], [(0, 3, 0, 0), (1, 0, 0, 0)]))
+
+    def test_kodamas_reach_with_no_land_drop_and_one_basic_left(self):
+        # The one Island enters tapped, and the turn has no land drop.
+        game = kept(["Forest"] * 3, [BLANK] * 3 + ["Kodama's Reach"], ["Island"], last=4)
+        self.assertEqual((game.lands, game.tapped, game.land_drop, points(game)),
+                         (["Forest"] * 3 + ["Island"], {3}, None, [(0, 3, 0, 0), (0, 0, 0, 0)]))
+
+    def test_fabled_passage_finds_the_scarcer_colour(self):
+        # Island, Island, Forest out: a Forest, though an Island lies lower;
+        # the fourth land, so untapped. Island, Forest out, as many of each: an
+        # Island, though a Forest lies lower; the third land, tapped.
+        game = kept(["Island", "Forest", "Island"], [BLANK] * 3 + [PASSAGE], ["Island", "Forest"], last=4)
+        self.assertEqual((game.lands, game.tapped), (["Island", "Island", "Forest", "Forest"], set()))
+        game = kept(["Island", "Forest"], [BLANK] * 2 + [PASSAGE], ["Forest", "Island"], last=3)
+        self.assertEqual((game.lands, game.tapped), (["Island", "Forest", "Island"], {2}))
+
+    def test_fabled_passage_finds_no_dual(self):
+        # "Search your library for a basic land card": Breeding Pool ("Land -
+        # Forest Island") is none, so no land is out and it stays in the library.
+        game = kept([PASSAGE], bottom=["Breeding Pool"])
+        self.assertEqual((game.lands, "Breeding Pool" in game.library, points(game)), ([], True, [(0, 0, 0, 0)]))
+
+
+class LandFactsTests(unittest.TestCase):
+    """What each land makes and how it enters, the kept readings among
+    them."""
+
+    def test_each_land_alone(self):
+        # The turn's mana on turns 1 and 2 with no other land, and the turns
+        # whose land drop entered tapped. Kept readings: Flooded Grove and
+        # Overflowing Basin one free mana of either colour (high here: by
+        # their cards {C} and nothing), Exotic Orchard either colour (high: no
+        # opponent has a land here), Opal Palace and Hall of Oracles {C}
+        # alone. Breeding Pool's 2 life is paid. Fabled Passage finds nothing.
+        blue, green, colourless, either, none = (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1), (0, 0, 0, 0)
+        for land, first, second, drops in (
+                ("Island", blue, blue, {1: 0, 2: 0}), ("Forest", green, green, {1: 0, 2: 0}),
+                ("Otawara, Soaring City", blue, blue, {1: 0, 2: 0}),
+                ("Breeding Pool", either, either, {1: 0, 2: 0}), ("Command Tower", either, either, {1: 0, 2: 0}),
+                ("Exotic Orchard", either, either, {1: 0, 2: 0}), ("Yavimaya Coast", either, either, {1: 0, 2: 0}),
+                ("Flooded Grove", either, either, {1: 0, 2: 0}), ("Overflowing Basin", either, either, {1: 0, 2: 0}),
+                ("Botanical Sanctum", either, either, {1: 0, 2: 0}),
+                ("Dreamroot Cascade", none, either, {1: 1, 2: 0}), ("Hinterland Harbor", none, either, {1: 1, 2: 0}),
+                ("Sodden Verdure", none, either, {1: 1, 2: 0}), (SNARL, none, either, {1: 1, 2: 0}),
+                (WILDERNESS, none, either, {1: 1, 2: 0}), (CHAMBER, none, (1, 1, 0, 0), {1: 1, 2: 0}),
+                ("Alchemist's Refuge", colourless, colourless, {1: 0, 2: 0}),
+                ("Fountainport", colourless, colourless, {1: 0, 2: 0}),
+                ("Hall of Oracles", colourless, colourless, {1: 0, 2: 0}),
+                ("Opal Palace", colourless, colourless, {1: 0, 2: 0}), (TOWER, colourless, colourless, {1: 0, 2: 0}),
+                ("Rogue's Passage", colourless, colourless, {1: 0, 2: 0}), (PASSAGE, none, none, {1: 0, 2: 0})):
+            with self.subTest(land=land):
+                self.assertEqual((points(kept([land])), points(kept([land], last=2)),
+                                  record([land])["tapped_land_turns"]), ([first], [second], drops))
+
+    def test_when_a_land_enters_tapped(self):
+        # The lands named are played on turns 1, 2, ..., and the land under
+        # test, drawn on the next turn, is that turn's only land.
+        for land, out, tapped in (
+                # "unless you control a Forest or an Island"
+                ("Hinterland Harbor", ["Island"], False), ("Hinterland Harbor", ["Forest"], False),
+                ("Hinterland Harbor", ["Breeding Pool"], False), ("Hinterland Harbor", ["Sodden Verdure"], False),
+                ("Hinterland Harbor", [WILDERNESS], False), ("Hinterland Harbor", ["Command Tower"], True),
+                ("Hinterland Harbor", ["Otawara, Soaring City"], True), ("Hinterland Harbor", [CHAMBER], True),
+                # "unless you control two or fewer other lands"
+                ("Botanical Sanctum", ["Island"] * 2, False), ("Botanical Sanctum", ["Island"] * 3, True),
+                # "unless you control two or more other lands"
+                ("Dreamroot Cascade", ["Island"], True), ("Dreamroot Cascade", ["Command Tower", TOWER], False),
+                # "unless you control two or more basic lands"
+                ("Sodden Verdure", ["Island", "Forest"], False), ("Sodden Verdure", ["Forest"] * 2, False),
+                ("Sodden Verdure", ["Island"], True), ("Sodden Verdure", ["Island", "Command Tower"], True),
+                ("Sodden Verdure", ["Island", "Breeding Pool"], True),
+                # "unless your opponents control eight or more lands": always
+                # tapped here, a floor (four players' opponents have them by
+                # about turn 3).
+                (WILDERNESS, ["Island"] * 3, True), (WILDERNESS, ["Island"] * 6, True)):
+            with self.subTest(land=land, out=out):
+                game = kept(out, [BLANK] * len(out) + [land], last=len(out) + 1)
+                self.assertEqual((game.lands[-1], len(out) in game.tapped), (land, tapped))
+
+    def test_the_filter_lands_beside_another_land_read_low(self):
+        # Turn 2. Reliquary Tower and Overflowing Basin: {C} and one of either
+        # do not pay {G}{U} (by the card the {C} becomes {G}{U}). An Island and
+        # Flooded Grove: {U} and one of either do not pay {G}{G} (by the card
+        # the {U} becomes {G}{G}).
+        self.assertEqual(castable([TOWER, "Overflowing Basin", "Simic Ascendancy"], 2), [0, 0])
+        self.assertEqual(castable(["Island", "Flooded Grove", "Primordial Hydra"], 2), [0, 0])
+
+    def test_opal_palace_and_hall_of_oracles_never_make_a_colour(self):
+        # Turn 2: an Island and either: {U}{C} do not pay Hardened Scales
+        # ({G}). By the cards the Island pays "{1}, {T}: Add one mana of any
+        # color": low.
+        for land in ("Opal Palace", "Hall of Oracles"):
+            with self.subTest(land=land):
+                self.assertEqual((points(kept(["Island", land], last=2)),
+                                  castable(["Island", land, "Hardened Scales"], 2)), ([(1, 0, 1, 0)], [0, 0]))
+
+    def test_fountainport_makes_no_treasure(self):
+        # Turn 5: four Islands and Fountainport. Turn 6 (no land): the same
+        # five mana. By the card turn 5's four Islands pay "{4}, {T}: Create a
+        # Treasure token", a sixth mana on turn 6: low.
+        hand = ["Island"] * 4 + ["Fountainport"]
+        self.assertEqual([points(kept(hand, last=turn)) for turn in (5, 6)], [[(4, 0, 1, 0)]] * 2)
+
+
+class LandOrderTests(unittest.TestCase):
+    """The land drop's order, written lowest first: a land that enters tapped
+    before one that does not; among each a land of {C}, then one of one colour,
+    then one of both; a tie goes to the later name. Fabled Passage counts as an
+    untapped land of both colours. Vineglimmer Snarl, whose place the hand
+    decides, stands apart."""
+
+    TAPPED = ["Dreamroot Cascade", "Hinterland Harbor", "Simic Growth Chamber", "Sodden Verdure",
+              "Turbulent Wilderness"]
+    ORDER = [*TAPPED, "Alchemist's Refuge", "Fountainport", "Hall of Oracles", "Opal Palace", "Reliquary Tower",
+             "Rogue's Passage", "Forest", "Island", "Otawara, Soaring City", "Botanical Sanctum", "Breeding Pool",
+             "Command Tower", "Exotic Orchard", "Fabled Passage", "Flooded Grove", "Overflowing Basin",
+             "Yavimaya Coast"]
+
+    def test_a_land_drop_takes_the_higher_of_two_lands(self):
+        # Turn 1, nothing out.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for hand in ([lower, higher], [higher, lower]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(held(kept(hand)), [lower])
+
+    def test_the_snarls_place(self):
+        # Beside a Forest it would enter untapped: after Yavimaya Coast, before
+        # Overflowing Basin. With no Forest or Island card in the hand it would
+        # enter tapped: before Simic Growth Chamber, after Alchemist's Refuge.
+        for hand, played in ((["Yavimaya Coast", SNARL, "Forest"], "Yavimaya Coast"),
+                             (["Overflowing Basin", SNARL, "Forest"], SNARL),
+                             ([CHAMBER, SNARL], SNARL), (["Alchemist's Refuge", SNARL], "Alchemist's Refuge")):
+            with self.subTest(hand=hand):
+                self.assertEqual(kept(hand).lands, [played])
+
+    def test_the_place_follows_how_a_land_would_enter_then(self):
+        # Islands on the turns before. Turn 2: Hinterland Harbor, tapped on
+        # turn 1, would enter untapped beside the Island: before Command Tower,
+        # just drawn, by name. Turn 3: so would Dreamroot Cascade beside two
+        # other lands and Sodden Verdure beside two basic lands, each tapped
+        # until then. Turn 4: Botanical Sanctum, just drawn, would enter tapped
+        # beside three: after Reliquary Tower.
+        for hand, draws, turn, want, left in (
+                (["Island", "Hinterland Harbor"], [BLANK, "Command Tower"], 2, "Hinterland Harbor", "Command Tower"),
+                (["Island"] * 2 + ["Dreamroot Cascade"], [BLANK] * 2 + ["Command Tower"], 3, "Dreamroot Cascade",
+                 "Command Tower"),
+                (["Island"] * 2 + ["Sodden Verdure"], [BLANK] * 2 + ["Command Tower"], 3, "Sodden Verdure",
+                 "Command Tower"),
+                (["Island"] * 3 + [TOWER], [BLANK] * 3 + ["Botanical Sanctum"], 4, TOWER, "Botanical Sanctum")):
+            with self.subTest(land=want, turn=turn):
+                game = kept(hand, draws, last=turn)
+                self.assertEqual((game.lands, held(game)), (["Island"] * (turn - 1) + [want], [left]))
+
+    def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
+        # Either of the two held six times.
+        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+            for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                with self.subTest(lower=lower, higher=higher, seven=seven[1]):
+                    self.assertEqual(bottomed(seven)[1], (2, lower, 6))
+
+    def test_the_order_names_every_land_of_the_deck(self):
+        # No game shows a land left out: the tests above would compare it with
+        # nothing.
+        self.assertEqual(sorted([*self.ORDER, SNARL]), sorted({card["name"] for card in DECK["decklist"]} & LANDS))
+
+
+class MulliganTests(unittest.TestCase):
+    """A hand of one mana source or none is mulliganed: the lands, the three
+    rocks, Birds of Paradise and Llanowar Elves are the sources. The first
+    mulligan is free, the second bottoms one card."""
+
+    def test_which_cards_keep_a_hand_with_one_land(self):
+        # The same seven is dealt each time.
+        for card, taken in (("Sol Ring", 0), ("Arcane Signet", 0), ("Simic Signet", 0), ("Birds of Paradise", 0),
+                            ("Llanowar Elves", 0), (TOWER, 0), (CHAMBER, 0), (PASSAGE, 0),
+                            ("Kami of Whispered Hopes", 2), ("Three Visits", 2), ("Nature's Lore", 2),
+                            ("Kodama's Reach", 2), ("Stonecoil Serpent", 2)):
+            with self.subTest(card=card):
+                self.assertEqual(dict(record(["Forest", card])["mulligan_attempts"]), {taken: 1})
+
+    def test_a_source_the_hand_cannot_cast_counts(self):
+        # Two rocks or two creatures and no land; Birds of Paradise beside an
+        # Island.
+        for hand in (["Arcane Signet", "Simic Signet"], ["Birds of Paradise", "Llanowar Elves"],
+                     ["Island", "Birds of Paradise"]):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(record(hand)["mulligan_attempts"]), {0: 1})
+
+    def test_no_hand_has_too_many_lands(self):
+        for lands in (2, 5, 6, 7):
+            with self.subTest(lands=lands):
+                self.assertEqual(dict(record(["Forest"] * lands)["mulligan_attempts"]), {0: 1})
+
+    def test_what_a_paid_mulligan_bottoms(self):
+        # Off the kept game's library. The dearest card that is no source (Kami
+        # {2}{G} is none), the first drawn among equals (a seven is drawn from
+        # its last card). With none: of five lands or more the land drop's
+        # lowest on turn 1 (Forest before Island; the tapped Chamber before a
+        # land of {C}); of fewer, the dearest source that is no land.
+        four, five = ["Forest"] * 4, ["Forest"] * 5
+        for seven, bottom in ((four + ["Sol Ring", "Llanowar Elves", "Kami of Whispered Hopes"],
+                               "Kami of Whispered Hopes"),
+                              (four + ["Llanowar Elves", "Kodama's Reach", "Kami of Whispered Hopes"],
+                               "Kami of Whispered Hopes"),
+                              (four + ["Llanowar Elves", "Kami of Whispered Hopes", "Kodama's Reach"],
+                               "Kodama's Reach"),
+                              (five + ["Birds of Paradise", "Three Visits"], "Three Visits"),
+                              (four + ["Sol Ring", "Arcane Signet", "Birds of Paradise"], "Arcane Signet"),
+                              (four + ["Arcane Signet", "Simic Signet", "Sol Ring"], "Simic Signet"),
+                              (four + ["Simic Signet", "Arcane Signet", "Sol Ring"], "Arcane Signet"),
+                              (["Forest", "Island", "Island", "Island", "Island", "Llanowar Elves", "Simic Signet"],
+                               "Forest"),
+                              (["Forest", "Island", CHAMBER, TOWER, "Opal Palace", "Llanowar Elves", "Simic Signet"],
+                               CHAMBER)):
+            with self.subTest(seven=seven):
+                self.assertEqual(bottomed(seven)[1], (2, bottom, 6))
+
+    def test_the_snarl_is_ranked_before_the_bottomed_card_leaves(self):
+        # The Snarl, a land it could reveal and five untapped lands of neither
+        # type. It ranks as an untapped land of both colours: the other is the
+        # lowest and is bottomed. (Ranked as it would enter without that card,
+        # it would be below a Forest or an Island and bottomed for it.) With
+        # nothing left to reveal it goes last, on turn 6, tapped. A floor.
+        colourless = ["Rogue's Passage", TOWER, "Opal Palace", "Hall of Oracles", "Fountainport"]
+        both = ["Yavimaya Coast", "Overflowing Basin", "Flooded Grove", "Exotic Orchard", "Command Tower"]
+        for card, five in ((WILDERNESS, colourless), ("Sodden Verdure", colourless), ("Forest", both),
+                           ("Island", both)):
+            with self.subTest(card=card):
+                game, bottom = bottomed([SNARL, card, *five])
+                for turn in range(1, 7):
+                    game.play_turn(turn)
+                self.assertEqual((bottom, game.lands, game.tapped), ((2, card, 6), [*five, SNARL], {5}))
+
+
+class ZimoneTests(unittest.TestCase):
+    """Zimone, Infinite Analyst {1}{G}{U}, read as payable or not and never
+    cast."""
+
+    def test_the_first_turn_that_pays_for_her(self):
+        # A {G}, a {U} and a third mana. Turn 2 with Llanowar Elves off
+        # Command Tower on turn 1 ({G}, {U} and one of either). With no blue or
+        # no green: never.
+        for hand, first in ((["Island", "Forest", TOWER], [3]), (["Command Tower", "Island", "Llanowar Elves"], [2]),
+                            (["Forest", "Island", "Birds of Paradise"], [3]), ([TOWER, CHAMBER], [3]),
+                            (["Island", "Forest"], []), (["Island", "Island", TOWER], []),
+                            (["Forest", "Forest", "Sol Ring", "Llanowar Elves"], [])):
+            with self.subTest(hand=hand):
+                self.assertEqual(record(hand)["commander_castable_turn"], first)
+
+    def test_she_takes_no_mana(self):
+        # Island, Forest and Reliquary Tower pay for her from turn 3 on: 3 mana
+        # each turn, all of it left at turn 3's one point.
+        hand = ["Island", "Forest", TOWER]
+        stats = record(hand)
+        self.assertEqual(([stats["mana_by_turn"][turn][0] for turn in range(1, 6)],
+                          [stats["commander_by_turn"][turn] for turn in range(1, 6)]),
+                         ([1, 2, 3, 3, 3], [0, 0, 1, 1, 1]))
+        self.assertEqual(points(kept(hand, last=3)), [(1, 1, 1, 0)])
+
+
+class CastableSpellTests(unittest.TestCase):
+    """"A spell castable": a card in the hand payable at a point of the turn,
+    by its printed cost, {X} as 0, whether or not it has a target. No land,
+    rock, search or mana creature counts."""
+
+    def test_which_cards_in_the_hand_count(self):
+        # Islands on turns 1 and 2, Forests on turns 3 and 4: {U}, {U}{U},
+        # {U}{U}{G}, {U}{U}{G}{G}; a Forest at the library's bottom.
+        lands = ["Island", "Island", "Forest", "Forest"]
+        for card in ("Sol Ring", "Arcane Signet", "Simic Signet", "Birds of Paradise", "Llanowar Elves",
+                     "Kami of Whispered Hopes", "Three Visits", "Nature's Lore", "Kodama's Reach", TOWER, CHAMBER):
+            with self.subTest(card=card):
+                self.assertEqual(castable([*lands, card], 4, bottom=["Forest"]), [0, 0, 0, 0])
+        for card, want in (("Stonecoil Serpent", [1, 1, 1, 1]),         # {X}
+                           ("Swan Song", [1, 1, 1, 1]),                 # {U}
+                           ("Hardened Scales", [0, 0, 1, 1]),           # {G}
+                           ("Counterspell", [0, 1, 1, 1]),              # {U}{U}
+                           ("Mathemagics", [0, 1, 1, 1]),               # {X}{X}{U}{U}
+                           ("Primordial Hydra", [0, 0, 0, 1]),          # {X}{G}{G}
+                           ("The Goose Mother", [0, 0, 1, 1]),          # {X}{G}{U}
+                           ("Reality Shift", [0, 1, 1, 1]),             # {1}{U}
+                           ("Fierce Guardianship", [0, 0, 1, 1]),       # {2}{U}; free beside a commander: low
+                           ("Zegana, Utopian Speaker", [0, 0, 0, 1]),   # {2}{G}{U}
+                           ("Oversimplify", [0, 0, 0, 0])):             # {3}{G}{U}
+            with self.subTest(card=card):
+                self.assertEqual(castable([*lands, card], 4), want)
+
+    def test_a_cost_of_x_alone_counts_with_no_mana_at_all(self):
+        # Turn 1: the Chamber, tapped: no mana, and Stonecoil Serpent ({X}),
+        # drawn that turn, counts all the same: high.
+        self.assertEqual((points(kept([CHAMBER], ["Stonecoil Serpent"])),
+                          castable([CHAMBER], 1, draws=["Stonecoil Serpent"])), ([(0, 0, 0, 0)], [1]))
+
+    def test_the_great_henge_is_never_cast(self):
+        # {7}{G}{G}: payable from the ninth Forest, on turn 9. It stays in the
+        # hand, and turn 10 (no land) has nine mana again: its {G}{G} is not
+        # read, nor what a creature's power takes off its cost: low.
+        hand, draws = ["Forest"] * 6 + ["The Great Henge"], ["Forest"] * 3
+        self.assertEqual(castable(hand, 10, draws=draws), [0] * 8 + [1, 1])
+        game = kept(hand, draws, last=10)
+        self.assertEqual((points(game), held(game)), ([(0, 9, 0, 0)], ["The Great Henge"]))
+
+
+class DeckTests(unittest.TestCase):
+    def test_the_decklist_and_its_composition(self):
+        # Counted by hand in deck.json, 2026-12-28: twelve Forests, four
+        # Islands and 21 other lands; three rocks and three mana creatures,
+        # published as rocks; 56 other cards, the three searches among them. A
+        # swap that moves these counts updates them by hand. No run shows them
+        # all: the console prints the numbers, not which cards are the rocks.
+        cards = sim.build_decklist(DECK)
+        kinds = sim.classify_cards(cards, METADATA)
+        self.assertEqual((len(cards), cards.count("Forest"), cards.count("Island"),
+                          {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
+                         (99, 12, 4, {"lands": 37, "rocks": 6, "spells": 56},
+                          ["Arcane Signet", "Birds of Paradise", "Kami of Whispered Hopes", "Llanowar Elves",
+                           "Simic Signet", "Sol Ring"]))
 
 
 if __name__ == "__main__":

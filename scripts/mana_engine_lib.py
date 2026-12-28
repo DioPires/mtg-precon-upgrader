@@ -1,7 +1,8 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
 chain-ignition, creeping-corruption, eternal-agony, eternal-harvest,
-gathering-shadow, hidden-legion, hoard-and-bleed, stampede-acres,
-tidal-legion, verdant-tide, witherbloom-the-balancer and zada-hedron-grinder).
+exponential-growth, gathering-shadow, hidden-legion, hoard-and-bleed,
+stampede-acres, tidal-legion, verdant-tide, witherbloom-the-balancer and
+zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
@@ -167,12 +168,16 @@ class Category(Enum):
 
 @dataclass(frozen=True)
 class Land:
-    """``makes``: the one mana it taps for. ``rank``: what the deck adds to
-    its place in the land drop, which is 2 for each colour it makes and 10
-    when it would enter untapped; the highest is played. ``types``: the land
-    types a rule or a search can name. ``castable``: a spell // land card that
-    counts as a castable spell too while it is in the hand, at its front
-    half's cost; it is played as the land alone. ``published``: where the
+    """``makes``: the one mana it taps for, or two, each a word: "{T}: Add
+    {G}{U}" is "G U". A land of two mana has no ``richer``, ``back`` or
+    ``only_for`` and is no ``creature``, and no land of its deck ``grants`` a
+    type, which would have it make one mana of the colour granted. ``rank``:
+    what the deck adds to its place in the land drop, which is 2 for each
+    colour it makes and 10 when it would enter untapped; the highest is
+    played. ``types``: the land types a rule or a search can name.
+    ``castable``: a spell // land card that counts as a castable spell too
+    while it is in the hand, at its front half's cost; it is played as the
+    land alone. ``published``: where the
     composition counts it, among the lands or, a spell // land card, among the
     spells; a game does not read it.
 
@@ -205,7 +210,7 @@ class Land:
     rule, or tapped where the fetch land (``untapped_from``) or the search
     (``Goes.TAPPED``) that finds it says so. Wherever lands are counted it
     counts at once. Refused, since no deck has such a land: beside ``richer``,
-    copied or counted mana, ``placed_as`` or ``back``, and in a deck with a
+    copied, counted or two mana, ``placed_as`` or ``back``, and in a deck with a
     count of creatures or of cards of a kind, since these counts read no land
     (``counts_without_lands``).
     ``placed_ungranted``: its place in the land drop does not count the colour
@@ -500,6 +505,7 @@ class ManaDeck:
             makes_one = isinstance(land, Fetch) or isinstance(land, Land) and (
                 isinstance(land.makes, Copies) or land.makes == "" and land.richer is not None
                 or self.reads_mana(land.makes) and len(land.makes.split()) == 1
+                or isinstance(land.makes, str) and len(land.makes.split()) > 1    # read below
                 or isinstance(land.makes, PerType))
             if not (makes_one and type(land.rank) is int and isinstance(land.types, str)
                     and type(land.castable) is bool and type(land.creature) is bool
@@ -514,6 +520,10 @@ class ManaDeck:
             if isinstance(land.makes, PerType) and not self.reads_per_type(land.makes):
                 raise self.refusal(f"{name}: {land.makes} is not read: it is one mana of the deck, with no blanks, "
                                    "land types of the deck, one blank between them, and how many less, 0 or more")
+            if isinstance(land.makes, str) and len(land.makes.split()) > 1 and not self.reads_two_mana(land):
+                raise self.refusal(f"{name}: makes={land.makes!r} is not read: a land makes one mana or two, each a "
+                                   "word of the deck's colours or C, one blank between them and no other; and one that "
+                                   "makes two has no richer, in a deck where no land grants a type")
             if isinstance(land, Fetch) and not self.reads_choice(land):
                 raise self.refusal(f"{name}: {land.choice} is not read: it is MissingColours(), or names lands of a "
                                    "colour that the fetch land finds, each once, and says whether the rocks count")
@@ -535,8 +545,9 @@ class ManaDeck:
                 raise self.refusal(f"{name}: back={land.back!r} is not read: it is one mana of a colour that the front "
                                    "does not make, on a land of no type whose front makes one mana, both with no "
                                    "blanks, and that declares no other mana, place or spell")
-            if land.creature and (land.richer or land.placed_as or land.back or not isinstance(land.makes, str)):
-                raise self.refusal(f"{name}: creature=True is not read beside richer, copied or counted mana, a "
+            if land.creature and (land.richer or land.placed_as or land.back or not isinstance(land.makes, str)
+                                  or len(land.makes.split()) > 1):
+                raise self.refusal(f"{name}: creature=True is not read beside richer, copied, counted or two mana, a "
                                    "placed_as or another face")
             if land.placed_ungranted and not self.reads_placed_ungranted(name, land):
                 raise self.refusal(f"{name}: placed_ungranted=True is not read: another land of the deck grants a "
@@ -687,6 +698,10 @@ class ManaDeck:
                 and self.reads_types(makes.types) and is_spaced(makes.types)
                 and type(makes.less) is int and makes.less >= 0)
 
+    def reads_two_mana(self, land: Land) -> bool:
+        return (self.reads_mana(land.makes) and len(land.makes.split()) == 2 and is_spaced(land.makes)
+                and land.richer is None and all(other.grants is None for other in self.lands.values()))
+
     def reads_back(self, land: Land) -> bool:
         if (land.types or land.castable or land.published is not Category.LANDS or land.richer or land.placed_as
                 or land.could or land.grants or land.only_for):
@@ -709,7 +724,7 @@ class ManaDeck:
         """Whether the mana a fetch land's or a search's choice counts it as may
         be of a colour."""
         counted = land.makes if land.placed_as is None else land.placed_as
-        return self.reads_mana(counted) and bool(sum(pool_of(counted)) & COLOURED)
+        return self.reads_mana(counted) and bool(bits_of(pool_of(counted)) & COLOURED)
 
     def reads_richer(self, land: Land) -> bool:
         match land.richer:
@@ -1179,7 +1194,7 @@ class Game:
                 if other in self.engine.grants:
                     brought |= self.engine.grants[other][1]
             if brought:
-                return (sum(made) & COLOURED | brought,)
+                return (bits_of(made) & COLOURED | brought,)
         return made
 
     def holds(self, condition: NeedsLand | NeedsOtherMana | NeedsArtifact) -> bool:
@@ -1478,7 +1493,7 @@ class Game:
         early = [name for name in land.choice.early if name in found] if len(self.lands) <= EARLY_LANDS else []
         basics = [name for name in found if name in self.engine.of_types["Basic"]]
         best = next((name for name in early + basics
-                     if sum(self.engine.placed_as.get(name, self.engine.makes[name])) & scarcest), found[0])
+                     if bits_of(self.engine.placed_as.get(name, self.engine.makes[name])) & scarcest), found[0])
         self.library.remove(best)
         return best
 

@@ -4,9 +4,9 @@ Each ``scripts/mana_simulation_{deck}.py`` keeps tables keyed by card name
 (rocks, dorks, ramp, land colours, tapped lands, cast-order lists, engine
 payoffs) and code that tests a card name; anvil-chorus's, broodfire-hatchery's,
 chain-ignition's, creeping-corruption's, eternal-agony's, eternal-harvest's,
-gathering-shadow's, hidden-legion's, hoard-and-bleed's, stampede-acres's,
-tidal-legion's, verdant-tide's, witherbloom-the-balancer's and
-zada-hedron-grinder's each hold one, the ``DECK`` declaration, played by
+exponential-growth's, gathering-shadow's, hidden-legion's, hoard-and-bleed's,
+stampede-acres's, tidal-legion's, verdant-tide's, witherbloom-the-balancer's
+and zada-hedron-grinder's each hold one, the ``DECK`` declaration, played by
 ``scripts/mana_engine_lib.py``, which names no card
 (tests/test_mana_engine_lib.py). An entry for a card the deck no longer runs is
 dead: nothing reads it, and it reads as if the card were still modeled.
@@ -1505,8 +1505,8 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         decks = {deck_id: sim.DECK for deck_id in self.colours
                  if hasattr(sim := self.guard(deck_id).sim, "ENGINE")}
         self.assertLessEqual({"anvil-chorus", "broodfire-hatchery", "chain-ignition", "creeping-corruption",
-                              "eternal-agony", "eternal-harvest", "gathering-shadow", "hidden-legion",
-                              "hoard-and-bleed", "stampede-acres", "tidal-legion", "verdant-tide",
+                              "eternal-agony", "eternal-harvest", "exponential-growth", "gathering-shadow",
+                              "hidden-legion", "hoard-and-bleed", "stampede-acres", "tidal-legion", "verdant-tide",
                               "witherbloom-the-balancer", "zada-hedron-grinder"}, set(decks))
         self.assertEqual([problem for deck in decks.values() for problem in one_colour_misreadings(deck, self.table)],
                          [])

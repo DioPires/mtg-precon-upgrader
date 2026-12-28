@@ -43,10 +43,12 @@ def game(deck_id, seven, draws=(), library=()):
 
 def paid_mulligan(deck_id, seven):
     """One game kept on the paid mulligan: two sevens of fillers, mulliganed,
-    then ``seven`` over fillers, one of its cards put on the bottom."""
+    then ``seven`` over fillers, one of its cards put on the bottom. Each deal
+    holds the same 21 cards."""
     rest = [FILLER] * 14
-    deals = iter([rest + [FILLER] * 7, rest + [FILLER] * 7, rest + list(seven)])
-    return run(deck_id, rest + list(seven), lambda cards: cards.__setitem__(slice(None), next(deals)))
+    first = list(seven) + rest
+    deals = iter([first, first, rest + list(seven)])
+    return run(deck_id, first, lambda cards: cards.__setitem__(slice(None), next(deals)))
 
 
 def mana(stats, turns, key="mana_by_turn"):
@@ -957,13 +959,15 @@ class SeedcoreTests(unittest.TestCase):
 
 class BlankManaCostTests(unittest.TestCase):
     """A mana card whose card data gives no cost stops the run, naming it,
-    instead of being cast for nothing (exponential-growth's rule for its
-    rocks). The data is broken by hand: every nonland card of these decks has a cost."""
+    instead of being cast for nothing. The data is broken by hand: every
+    nonland card of these decks has a cost."""
 
     def test_a_mana_card_with_no_cost_stops_the_run(self):
         cases = (("anvil-chorus", "Plains", (MAP, "Solemn Simulacrum", "Stoic Farmer")),
                  ("the-white-forge", "Plains", (MAP, "Solemn Simulacrum", MONUMENT)),
                  ("witherbloom-the-balancer", "Forest", ("Three Visits", "Bloom Tender", "Llanowar Elves")),
+                 ("exponential-growth", "Forest", ("Nature's Lore", "Kodama's Reach", "Birds of Paradise",
+                                                    "Kami of Whispered Hopes")),
                  ("hidden-legion", "Forest", ("Manaweft Sliver", "Dragonlord's Servant", "Three Visits")))
         for deck_id, basic, cards in cases:
             for card in cards:

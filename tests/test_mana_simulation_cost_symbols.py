@@ -2,19 +2,19 @@
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
 one mana that either of its colours pays in perpetual-bloom, scorched-orbit
-and the fourteen modules on the shared engine; a Phyrexian symbol is paid with
+and the fifteen modules on the shared engine; a Phyrexian symbol is paid with
 2 life, so it adds no mana; any other symbol ({C}, a colour outside the
-parser's colours, a two-colour hybrid symbol in the two modules other than
-those sixteen, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow
+parser's colours, a two-colour hybrid symbol in the one module other than
+those seventeen, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow
 symbol) stops the module. The mana simulations do not import gate_tags_lib: of
-the 18 with a cost parser, 4 have their own, and anvil-chorus,
+the 18 with a cost parser, 3 have their own, and anvil-chorus,
 broodfire-hatchery, chain-ignition, creeping-corruption, eternal-agony,
-eternal-harvest, gathering-shadow, hidden-legion, hoard-and-bleed,
-stampede-acres, tidal-legion, verdant-tide, witherbloom-the-balancer and
-zada-hedron-grinder share the one in scripts/mana_engine_lib.py, the engine
-they run on (it reads hybrid symbols for every deck on it: owner decision of
-2026-12-27). titan-convergence's module has no cost parser: it prices a spell
-by its mana value.
+eternal-harvest, exponential-growth, gathering-shadow, hidden-legion,
+hoard-and-bleed, stampede-acres, tidal-legion, verdant-tide,
+witherbloom-the-balancer and zada-hedron-grinder share the one in
+scripts/mana_engine_lib.py, the engine they run on (it reads hybrid symbols for
+every deck on it: owner decision of 2026-12-27). titan-convergence's module has
+no cost parser: it prices a spell by its mana value.
 """
 
 import importlib
@@ -37,8 +37,9 @@ MODULE_COLOURS = {
 }
 # The modules that price a two-colour hybrid symbol.
 HYBRID = {"anvil_chorus", "broodfire_hatchery", "hidden_legion", "stampede_acres", "tidal_legion", "zada_hedron_grinder",
-          "chain_ignition", "gathering_shadow", "eternal_agony", "eternal_harvest", "creeping_corruption",
-          "perpetual_bloom", "scorched_orbit", "witherbloom_the_balancer", "hoard_and_bleed", "verdant_tide"}
+          "chain_ignition", "gathering_shadow", "eternal_agony", "eternal_harvest", "exponential_growth",
+          "creeping_corruption", "perpetual_bloom", "scorched_orbit", "witherbloom_the_balancer", "hoard_and_bleed",
+          "verdant_tide"}
 NO_PARSER = "titan_convergence"
 
 
