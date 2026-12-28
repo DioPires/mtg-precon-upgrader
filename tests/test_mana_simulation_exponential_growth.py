@@ -787,12 +787,36 @@ class LandTableTests(unittest.TestCase):
                           {turn: stats["tapped_land_turns"][turn] for turn in (1, 2)}),
                          ([0, 2, 2], {1: 1, 2: 0}))
 
-    def test_a_fabled_passage_with_no_basic_to_find_stays_and_makes_no_mana(self):
-        # No basic land left in the library: the Passage, the only land of
-        # the kept seven, stays on the battlefield as a land and adds no mana
-        # (it has no mana ability); Sol Ring ({1}) is never paid.
-        stats = one_game(["Fabled Passage", "Sol Ring"])
-        self.assertEqual((figures(stats, 1), figures(stats, 2)), ((0, 0, 0, 0), (0, 0, 0, 0)))
+    def test_a_fabled_passage_with_no_basic_to_find_uses_up_the_land_drop(self):
+        # No basic land in the library. Turn 1: the Passage keeps its rank and
+        # goes before the Island in the hand; sacrificed, it finds nothing:
+        # no mana, no land that entered tapped, and the Island waits. Turn 2:
+        # the Island, {U}. Turn 3 (no land): {U}.
+        stats = one_game(["Island", "Fabled Passage"])
+        self.assertEqual(([figures(stats, turn) for turn in (1, 2, 3)], stats["tapped_land_turns"]),
+                         ([(0, 0, 0, 0), (1, 1, 0, 0), (1, 1, 0, 0)], {1: 0, 2: 0}))
+
+    def test_a_fabled_passage_that_found_nothing_is_no_other_land_for_the_sanctum(self):
+        # The Passage puts no land out (owner decision 2026-12-28; it stayed
+        # as a land with no mana before). No basic land in the library.
+        # Botanical Sanctum: "enters tapped unless you control two or fewer
+        # other lands." Untapped lands of both colours go by name, last name
+        # first: Yavimaya Coast, the Passage (nothing), Command Tower, the
+        # Sanctum. Turn 4: two other lands, untapped: 3 of either colour,
+        # Zimone (tapped beside a Passage that stayed: 2).
+        stats = one_game(["Yavimaya Coast", "Fabled Passage", "Command Tower", "Botanical Sanctum"])
+        self.assertEqual([figures(stats, turn) for turn in (1, 2, 3, 4)],
+                         [(1, 1, 1, 0), (1, 1, 1, 0), (2, 2, 2, 0), (3, 3, 3, 1)])
+
+    def test_a_fabled_passage_that_found_nothing_is_no_other_land_for_the_cascade(self):
+        # Dreamroot Cascade: "enters tapped unless you control two or more
+        # other lands." The Passage (nothing), the Island (untapped, before
+        # the Cascade, which would enter tapped), the Cascade on turn 3 beside
+        # one other land, tapped: {U} (2 mana beside a Passage that stayed).
+        # Turn 4 (no land): 2, 2 blue, 1 green.
+        stats = one_game(["Fabled Passage", "Island", "Dreamroot Cascade"])
+        self.assertEqual([figures(stats, turn) for turn in (1, 2, 3, 4)],
+                         [(0, 0, 0, 0), (1, 1, 0, 0), (1, 1, 0, 0), (2, 2, 1, 0)])
 
     def test_a_colourless_land_still_makes_colourless(self):
         # Reliquary Tower: "{T}: Add {C}." Island, Forest, then the Tower:

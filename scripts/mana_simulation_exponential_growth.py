@@ -22,9 +22,10 @@ Stand-ins, each a stated simplification:
 - Fabled Passage is cracked as it is played: the basic search below finds an
   Island or a Forest, which enters tapped unless four or more lands are out
   once it is there; that basic is the turn's land drop. With no basic left in
-  the library the Passage stays as a land that makes no mana. The land-drop
-  ranking (and the mulligan's, which reads it) keeps the Passage's rank: an
-  untapped land of both colours.
+  the library it is played and sacrificed all the same and finds nothing: no
+  land is out for it, and the turn's land drop is used. The land-drop ranking
+  (and the mulligan's, which reads it) keeps the Passage's rank: an untapped
+  land of both colours, whether or not a basic is left.
 - No search shuffles the library.
 
 Three Visits and Nature's Lore find any Forest card ("Search your library for a
@@ -409,7 +410,7 @@ def compute_land_mana(name: str) -> tuple[int, int, int, int]:
     if name == "Simic Growth Chamber":
         return (1, 1, 0, 0)
 
-    # No mana ability: stays only when no basic was left to find.
+    # No mana ability, and never out: sacrificed as it is played.
     if name == FABLED_PASSAGE:
         return (0, 0, 0, 0)
 
@@ -457,7 +458,8 @@ class GameState:
         self.battlefield_rocks: list[str] = []
         self.battlefield_dorks: list[str] = []
         self.dorks_active: list[str] = []
-        # Index of this turn's land drop in battlefield_lands (None: no land played).
+        # Index of this turn's land drop in battlefield_lands (None: no land
+        # played, or a Passage that found nothing).
         self.land_drop_idx: int | None = None
         self.metadata = metadata
         self.land_set = land_set
@@ -584,15 +586,15 @@ class GameState:
                 # Cracked as it is played: the basic enters tapped unless four
                 # or more lands are out once it is there (the Passage is gone).
                 self._fetch_land("basic", before + 1 < 4)
-            if len(self.battlefield_lands) == before:
-                # Any other land, or a Passage with no basic left to find.
+            else:
                 tapped = land_enters_tapped(land_name, self.battlefield_lands, self.hand)
                 self.battlefield_lands.append(land_name)
                 if tapped:
                     self.tapped_lands.add(len(self.battlefield_lands) - 1)
             # The land just played (or the basic its Passage found) is this
-            # turn's land drop.
-            self.land_drop_idx = len(self.battlefield_lands) - 1
+            # turn's land drop; a Passage with no basic left puts no land out.
+            if len(self.battlefield_lands) > before:
+                self.land_drop_idx = before
 
         self.points_per_turn.append([])
         pool = self.compute_mana_pool()
@@ -667,6 +669,8 @@ class GameState:
                     if cramp.get("to_hand") and self.land_drop_idx is None:
                         # Kodama's Reach, no land played this turn: the basic it puts
                         # into the hand is the land drop (untapped, colour rule above).
+                        # (After a Passage that found nothing no basic is left, so the
+                        # Reach is not cast.)
                         before = len(self.battlefield_lands)
                         self._fetch_land("basic", False)
                         if len(self.battlefield_lands) > before:
