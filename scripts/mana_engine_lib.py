@@ -936,6 +936,20 @@ class Cards:
         return self.spells[name]
 
 
+def type_line_fault(entry) -> str | None:
+    """What a card's entry in the card data lacks, for this engine and the
+    exporter, or None: it and, where it has the key, its ``back_face`` are each
+    a mapping whose type line is a text with a front half."""
+    def has_type_line(face) -> bool:
+        line = face.get("type_line") if isinstance(face, Mapping) else None
+        return isinstance(line, str) and bool(line.split("//")[0].strip())
+    if not has_type_line(entry):
+        return "no type line in the card data"
+    if "back_face" in entry and not has_type_line(entry["back_face"]):
+        return "no type line in the card data for its back face"
+    return None
+
+
 def cost_of(symbols: dict) -> Cost:
     """A parsed cost, as ``pay`` takes it."""
     return Cost(symbols["generic"], tuple(symbols.get(colour, 0) for colour in "WUBRG"),
@@ -1439,18 +1453,24 @@ class ManaEngine:
         """A game with its opening hand kept."""
         return self._deal(decklist, self.cards_of(decklist, metadata, land_set))
 
+    def check_type_lines(self, decklist: list[str], metadata: dict) -> None:
+        """Every card, the commander the deck names included, has an entry in
+        the card data with its type lines (``type_line_fault``)."""
+        for name in dict.fromkeys([*decklist, *([self.deck.commander] if self.deck.commander else [])]):
+            if fault := type_line_fault(metadata.get(name)):
+                raise ValueError(f"{name}: {fault}")
+
     def cards_of(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Cards:
         """What ``_deal`` takes beside a decklist. Two copies of a card whose
         mana is all of one colour stop here, before the first shuffle, and so
-        does a card with no front type line in the card data, the commander the
-        deck names included, rather than being read as no land and of no kind."""
+        does a card with no front type line in the card data, or none in its
+        ``back_face``, the commander the deck names included, rather than being
+        read as no land and of no kind."""
         for name in self.deck.of_one_colour:
             if decklist.count(name) > 1:
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: the mana of one "
                                         "copy alone can be of one colour")
-        for name in dict.fromkeys([*decklist, *([self.deck.commander] if self.deck.commander else [])]):
-            if not (metadata.get(name, {}).get("type_line") or "").split("//")[0].strip():
-                raise ValueError(f"{name}: no type line in the card data")
+        self.check_type_lines(decklist, metadata)
         return Cards(self.deck, metadata, land_set, self.restricted)
 
     def _deal(self, decklist: list[str], cards: Cards) -> Game:
@@ -1569,6 +1589,7 @@ class ManaEngine:
         print(f"Building {commander} decklist...")
         decklist = self.build_decklist(deck_data)
         print(f"Decklist: {len(decklist)} cards")
+        self.check_type_lines(decklist, metadata)
         classified = self.classify_cards(decklist, metadata)
         modal = sum(self.has_land_back(metadata.get(name, {})) for name in classified["lands"])
         print(f"Lands: {len(classified['lands'])} (incl. {modal} MDFCs), "

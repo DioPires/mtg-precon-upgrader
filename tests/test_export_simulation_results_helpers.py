@@ -12,6 +12,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.test_mana_engine_lib import malformed_entries
+
 
 exporter = importlib.import_module("scripts.export_simulation_results")
 
@@ -16429,25 +16431,68 @@ class SubstituteFleetTests(unittest.TestCase):
 
     def test_a_to_graveyard_tutor_of_no_known_card_type_stops_the_export(self):
         # A feeder is an instant or sorcery (the plan's pairing rule). The
-        # export of a deck whose Entomb has its type line missing, empty or of
-        # a type the exporter does not know stops and names it; a null type
-        # line stops it sooner, in the deck's mana simulation. As an instant,
+        # export of a deck whose Entomb is of a type the exporter does not
+        # know stops and names it; a missing, empty or null type line stops it
+        # sooner, as any card's does (the next test). As an instant,
         # a sorcery or a kindred instant the deck exports, and Entomb feeds
         # Reanimate ({B} + {B}, turn 2: GraveyardRecursionTests).
         export, printed = exporter.DECK_MAP["eternal-harvest"][1], FLEET_METADATA["Entomb"]
-        named = (ValueError, "eternal-harvest: Entomb: .*type line")
-        for label, entomb, (error, words) in (
-                ("missing", {key: value for key, value in printed.items() if key != "type_line"}, named),
-                ("empty", dict(printed, type_line=""), named),
-                ("unknown", dict(printed, type_line="Conspiracy"), named),
-                ("null", dict(printed, type_line=None), (TypeError, "NoneType"))):
-            with self.subTest(label), self.assertRaisesRegex(error, words):
+        no_line = "^Entomb: no type line in the card data$"
+        for label, entomb, words in (
+                ("missing", {key: value for key, value in printed.items() if key != "type_line"}, no_line),
+                ("empty", dict(printed, type_line=""), no_line),
+                ("unknown", dict(printed, type_line="Conspiracy"), "eternal-harvest: Entomb: .*type line"),
+                ("null", dict(printed, type_line=None), no_line)):
+            with self.subTest(label), self.assertRaisesRegex(ValueError, words):
                 small_export(export, {**FLEET_METADATA, "Entomb": entomb})
         for type_line in ("Instant", "Sorcery", "Kindred Instant — Zombie"):
             with self.subTest(type_line), patch.dict(FLEET_METADATA, {"Entomb": dict(printed, type_line=type_line)}):
                 small_export(export)
                 rules = GraveyardRecursionTests()
                 self.assertEqual(rules.ready([rules.RELIC, "Entomb", "Reanimate"], ["Swamp"] * 8), rules.from_turn(2))
+
+    def three_cards(self, deck_id: str) -> tuple[str, str, str]:
+        """The deck's commander, its first land and its first removal card that
+        is no land on either face."""
+        deck = json.loads((self.ROOT / "data" / "commanders" / deck_id / "deck.json").read_text())
+        return (deck["commander"],
+                next(e["name"] for e in deck["decklist"] if "Land" in FLEET_METADATA[e["name"]]["type_line"]),
+                next(e["name"] for e in deck["decklist"] if e.get("primary_role") == "removal-spot"
+                     and "Land" not in FLEET_METADATA[e["name"]]["type_line"]))
+
+    def test_a_card_with_no_type_line_stops_every_deck_s_export_and_is_named(self):
+        # Before the first shuffle, for every deck: its commander's and first
+        # land's type line null, and its removal card's a number, which each
+        # deck's own classify_cards fails on without a name, so that case
+        # shows the check comes before it. Then every malformed entry of a
+        # spell with a land back, in a deck on its own mana module and in one
+        # on the shared engine, whose own check comes later.
+        cases = []
+        for deck_id in exporter.DECK_MAP:
+            commander, land, removal = self.three_cards(deck_id)
+            cases += [(deck_id, name, repr(line), dict(FLEET_METADATA[name], type_line=line),
+                       "no type line in the card data")
+                      for name, line in ((commander, None), (land, None), (removal, 5))]
+        self.assertEqual(len(cases), 19 * 3)
+        for deck_id, name in (("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow"),
+                              ("anvil-chorus", "Emeria's Call // Emeria, Shattered Skyclave")):
+            cases += [(deck_id, name, *case) for case in malformed_entries(FLEET_METADATA[name])]
+        for deck_id, name, label, card, said in cases:
+            with self.subTest(label, deck=deck_id, name=name), patch.object(random, "shuffle") as shuffle:
+                with self.assertRaises(Exception) as stopped:
+                    small_export(exporter.DECK_MAP[deck_id][1], {**FLEET_METADATA, name: card})
+                self.assertEqual((type(stopped.exception), str(stopped.exception)), (ValueError, f"{name}: {said}"))
+                self.assertFalse(shuffle.called)
+
+    def test_a_card_with_no_entry_in_the_card_data_stops_every_deck_s_export_and_is_named(self):
+        # The readers' own refusals: the shared mana engine's, or the
+        # goldfish's, which finds no mana cost.
+        for deck_id in exporter.DECK_MAP:
+            for name in self.three_cards(deck_id):
+                metadata = {key: value for key, value in FLEET_METADATA.items() if key != name}
+                with self.subTest(deck=deck_id, name=name), \
+                        self.assertRaisesRegex(ValueError, f"^{re.escape(name)}: no (type line|rule reads)"):
+                    small_export(exporter.DECK_MAP[deck_id][1], metadata)
 
     def test_every_deck_file_loads_through_the_vocabulary(self):
         gate_tags_lib = importlib.import_module("scripts.gate_tags_lib")

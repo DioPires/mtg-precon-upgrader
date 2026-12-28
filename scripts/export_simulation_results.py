@@ -45,6 +45,7 @@ import mana_simulation_perpetual_bloom as sim_perpetual_bloom
 import mana_simulation_chain_ignition as sim_chain_ignition
 import mana_simulation_scorched_orbit as sim_scorched_orbit
 import gate_tags_lib
+import mana_engine_lib
 
 PROJECT_ROOT = SCRIPTS_DIR.parent
 METADATA_FILE = PROJECT_ROOT / "data" / "card-metadata.json"
@@ -3131,6 +3132,17 @@ def pct(count: int, total: int) -> float:
 def r1(val: float) -> float:
     """Round to 1 decimal."""
     return round(val, 1)
+
+
+def check_type_lines(decklist: list[str], commander_name: str, metadata: dict) -> None:
+    """Stop the export, naming the card, when the card data has an entry for a
+    card of the deck or its commander that lacks a type line
+    (mana_engine_lib.type_line_fault): the readers after this one would fail
+    without a name, or read a card of no type. A card with no entry is left to
+    them: the mana engine and the goldfish name it."""
+    for name in gate_tags_lib.combo_line_cards(commander_name, decklist):
+        if name in metadata and (fault := mana_engine_lib.type_line_fault(metadata[name])):
+            raise ValueError(f"{name}: {fault}")
 
 
 def compute_avg_cmc(decklist: list[str], metadata: dict) -> float:
@@ -13174,6 +13186,7 @@ def export_titan(metadata: dict) -> dict:
         deck_data = json.load(f)
 
     decklist = sim_titan.build_decklist(deck_data)
+    check_type_lines(decklist, "Zhulodok, Void Gorger", metadata)
     classified = sim_titan.classify_cards(decklist, metadata)
     avg_cmc = compute_avg_cmc(decklist, metadata)
 
@@ -13285,6 +13298,7 @@ def _export_colored(sim_module, deck_id: str, deck_name: str,
         deck_data = json.load(f)
 
     decklist = sim_module.build_decklist(deck_data)
+    check_type_lines(decklist, commander_name, metadata)
     classified = sim_module.classify_cards(decklist, metadata)
     avg_cmc = compute_avg_cmc(decklist, metadata)
 

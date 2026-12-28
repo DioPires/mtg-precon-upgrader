@@ -301,6 +301,23 @@ class LandRuleTests(unittest.TestCase):
                 self.fail(f"the run stopped: {error}")
 
 
+def malformed_entries(printed: dict) -> list[tuple[str, object, str]]:
+    """Each way a card data entry can lack a type line, made from a sound entry
+    with a back face, and what is said of it after the card's name: for the
+    engine's command line and, in tests/test_export_simulation_results_helpers.py,
+    the exporter."""
+    def lost(face):
+        return [("missing", {key: value for key, value in face.items() if key != "type_line"}),
+                *((repr(line), {**face, "type_line": line})
+                  for line in (None, 5, ["Land"], "", "  ", " // Land"))]
+    front, back = "no type line in the card data", "no type line in the card data for its back face"
+    return [*((f"type line {label}", entry, front) for label, entry in lost(printed)),
+            *((f"entry {entry!r}", entry, front) for entry in (None, [], [1], "Land")),
+            *((f"back face {face!r}", {**printed, "back_face": face}, back) for face in ({}, None, [], "", [1], "Land")),
+            *((f"back face's type line {label}", {**printed, "back_face": face}, back)
+              for label, face in lost(printed["back_face"]))]
+
+
 class TypeLineTests(unittest.TestCase):
     def test_a_card_with_no_type_line_stops_the_run(self):
         # Read as of no type, the Stone would leave the Forge at {C}, and the
@@ -332,6 +349,31 @@ class TypeLineTests(unittest.TestCase):
                         self.assertEqual((type(refused.exception), str(refused.exception)),
                                          (ValueError, f"{name}: no type line in the card data"))
                         self.assertFalse(shuffle.called)
+
+    def test_the_command_line_names_a_card_with_no_type_line_before_it_classifies(self):
+        # A made-up deck, its Rite in no declaration, so its type line says
+        # whether it is a land. Every malformed entry, and no entry at all, for
+        # --json, which writes nothing, and for the console.
+        repo = copied_repo(self, "hoard-and-bleed")
+        (repo / module_file("probe-deck").relative_to(ROOT)).write_text(
+            "from mana_engine_lib import Land, ManaDeck, ManaEngine, Rules\n"
+            "if __name__ == '__main__':\n"
+            "    ManaEngine(ManaDeck('probe-deck', 'B', '{B}', Rules(7, 1, False), {'Bog': Land('B', 0)}, {}, {})"
+            ").main('Probe', 'It')\n")
+        folder = repo / deck_file("probe-deck").parent.relative_to(ROOT)
+        folder.mkdir()
+        (folder / "deck.json").write_text(json.dumps({"decklist": [{"name": "Bog", "quantity": 9}, {"name": "Rite"}]}))
+        rite = {"type_line": "Sorcery // Land", "back_face": {"type_line": "Land", "oracle_text": ""}}
+        cases = [(label, {"Rite": entry}, said) for label, entry, said in malformed_entries(rite)]
+        for label, entry, said in [*cases, ("no entry", {}, "no type line in the card data")]:
+            (repo / METADATA_FILE.relative_to(ROOT)).write_text(json.dumps({"Bog": {"type_line": "Land"}, **entry}))
+            for mode in (["--json"], ["--games", "1"]):
+                with self.subTest(label, mode=mode):
+                    done = run_copy(repo, "probe-deck", *mode)
+                    self.assertEqual((done.returncode, done.stdout.splitlines(), done.stderr.splitlines()[-1]),
+                                     (1, ["Building It decklist...", "Decklist: 10 cards"],
+                                      f"ValueError: Rite: {said}"))
+                    self.assertFalse((folder / "simulation.json").exists())
 
 
 class RecordTests(unittest.TestCase):
