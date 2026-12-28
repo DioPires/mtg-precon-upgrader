@@ -330,20 +330,18 @@ class FixedGameTests(unittest.TestCase):
                 self.assertEqual(figures(stats, "castable_spell_by_turn", (1,)), [castable])
 
     def test_a_cost_that_is_a_number_stops_the_run(self):
-        # Bad card data (a number, not a text) is no free spell.
-        with self.assertRaises(TypeError):
+        # Bad card data (a number, not a text) is no free spell; the card is named.
+        with self.assertRaisesRegex(ValueError, "^Probe: the mana cost in the card data is not text$"):
             game(["Plains", "Plains", "Probe"], metadata=self.with_probe(3))
 
     def test_a_spell_with_no_cost_in_the_card_data_is_passed_over(self):
-        # A made-up sorcery whose cost is null, then blank: the run goes on
-        # and counts no castable spell on turn 1.
-        for cost in (None, ""):
-            with self.subTest(cost=cost):
-                try:
-                    stats = game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))
-                except (TypeError, ValueError) as error:
-                    self.fail(f"the run stopped: {error!r}")
-                self.assertEqual(figures(stats, "castable_spell_by_turn", (1,)), [0])
+        # A made-up sorcery whose cost is blank: the run goes on and counts no
+        # castable spell on turn 1.
+        try:
+            stats = game(["Plains", "Plains", "Probe"], metadata=self.with_probe(""))
+        except (TypeError, ValueError) as error:
+            self.fail(f"the run stopped: {error!r}")
+        self.assertEqual(figures(stats, "castable_spell_by_turn", (1,)), [0])
 
     @staticmethod
     def with_probe(cost):

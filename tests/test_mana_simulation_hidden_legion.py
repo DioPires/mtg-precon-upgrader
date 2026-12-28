@@ -1083,7 +1083,7 @@ class DeployTests(unittest.TestCase):
     def test_a_changeling_whose_cost_takes_no_mana_is_not_cast(self):
         # Made up: no cost, {0}, a Phyrexian symbol alone (paid with life), and
         # {X} alone, the one of the four that counts as a castable spell.
-        for cost, castable in ((None, 0), ("", 0), ("{0}", 0), ("{G/P}", 0), ("{X}", 1)):
+        for cost, castable in (("", 0),("{0}", 0), ("{G/P}", 0), ("{X}", 1)):
             with self.subTest(cost=cost):
                 stats = drawn_game(["Swamp", "Swamp", "Probe"], metadata=probe(
                     "Probe", type_line="Creature — Shapeshifter", mana_cost=cost, oracle_text=CHANGELING))

@@ -372,6 +372,24 @@ class TypeLineTests(unittest.TestCase):
                                          (ValueError, f"{name}: no type line in the card data"))
                         self.assertFalse(shuffle.called)
 
+    def test_a_type_line_that_is_no_text_stops_a_deck_s_run_before_it_finds_the_lands(self):
+        # Which cards are lands is read off their type lines: a number there
+        # would end in an error that names no card. Alone, and beside a mana
+        # cost that is no text either, of which the type line is named.
+        for deck_id, name in (("witherbloom-the-balancer", "Llanowar Elves"),
+                              ("anvil-chorus", "Swords to Plowshares")):
+            sim = deck_module(deck_id)
+            decklist = sim.build_decklist(deck_data(deck_id))
+            self.assertIn(name, decklist)
+            for broken in ({"type_line": 5}, {"type_line": 5, "mana_cost": 5}):
+                with self.subTest(deck=deck_id, card=name, broken=broken), \
+                        patch.object(random, "shuffle") as shuffle:
+                    with self.assertRaises(Exception) as stopped:
+                        sim.run_simulation(decklist, {**METADATA, name: {**METADATA[name], **broken}}, 1)
+                    self.assertEqual((type(stopped.exception), str(stopped.exception)),
+                                     (ValueError, f"{name}: no type line in the card data"))
+                    self.assertFalse(shuffle.called)
+
     def test_the_command_line_names_a_card_with_no_type_line_before_it_classifies(self):
         # A made-up deck, its Rite in no declaration, so its type line says
         # whether it is a land. Every malformed entry, and no entry at all, for
@@ -396,6 +414,66 @@ class TypeLineTests(unittest.TestCase):
                                      (1, ["Building It decklist...", "Decklist: 10 cards"],
                                       f"ValueError: Rite: {said}"))
                     self.assertFalse((folder / "simulation.json").exists())
+
+
+class ManaCostTests(unittest.TestCase):
+    """The data is broken by hand: every card of the card data has a text for
+    its cost. A blank cost that stops the run is in
+    tests/test_mana_simulation_mana_cards.py (BlankManaCostTests)."""
+
+    def test_a_card_whose_mana_cost_is_no_text_stops_the_run(self):
+        # Each deck's own decklist, the card on top of the library, so that its
+        # cost would be read in the first game: named before the first shuffle.
+        # Unchecked, a mana creature, a search and a payoff end in an error
+        # that names no card (an empty value, null too, in "no mana cost in the
+        # card data"); so do a plain spell and a land declared castable, but an
+        # empty value makes them no castable spell, without a word; and the
+        # cost of a rock, any other land and the commander is not read.
+        for kind, deck_id, name in (
+                ("a mana creature", "witherbloom-the-balancer", "Llanowar Elves"),
+                ("a mana creature", "hidden-legion", "Manaweft Sliver"),
+                ("a search", "witherbloom-the-balancer", "Three Visits"),
+                ("a search", "anvil-chorus", "Solemn Simulacrum"),
+                ("a payoff", "tidal-legion", "Deeproot Pilgrimage"),
+                ("a plain spell", "witherbloom-the-balancer", "Viscera Seer"),
+                ("a plain spell", "anvil-chorus", "Swords to Plowshares"),
+                ("a plain spell", "hidden-legion", "Changeling Outcast"),
+                ("a castable land", "hoard-and-bleed", "Fell the Profane"),
+                ("a rock", "witherbloom-the-balancer", "Sol Ring"),
+                ("a land", "witherbloom-the-balancer", "Forest"),
+                ("the commander", "creeping-corruption", "Atraxa, Praetors' Voice"),
+                ("the commander", "verdant-tide", "Eladamri, Korvecdal")):
+            sim = deck_module(deck_id)
+            decklist = sorted(sim.build_decklist(deck_data(deck_id)), key=lambda card: card == name)
+            self.assertEqual(decklist[-1] == name, kind != "the commander", name)
+            for cost in (None, 0, False, [], {}, 5, True, ["{G}"], {"front": "{G}"}):
+                metadata = {**METADATA, name: {**METADATA[name], "mana_cost": cost}}
+                with self.subTest(kind, deck=deck_id, card=name, cost=cost), \
+                        patch.object(random, "shuffle") as shuffle:
+                    with self.assertRaises(Exception) as stopped:
+                        sim.run_simulation(decklist, metadata, 1)
+                    self.assertEqual((type(stopped.exception), str(stopped.exception)),
+                                     (ValueError, f"{name}: the mana cost in the card data is not text"))
+                    self.assertFalse(shuffle.called)
+
+    def test_a_card_with_no_mana_cost_is_no_castable_spell(self):
+        # Two Swamps and Viscera Seer {B}: castable from T1; with a blank cost,
+        # or none, on no turn, and the run goes on. A mana creature with none
+        # stops it, as one with a blank cost does (BlankManaCostTests).
+        sim = deck_module("witherbloom-the-balancer")
+
+        def castable(name, cost):
+            card = {key: value for key, value in METADATA[name].items() if key != "mana_cost"} | cost
+            with patch.object(random, "shuffle"):
+                stats = sim.run_simulation(dealt(["Swamp", "Swamp", name]),
+                                           {**METADATA, "Blank": {"type_line": "Sorcery"}, name: card}, 1)
+            return [stats["castable_spell_by_turn"][turn] for turn in (1, 2, 3)]
+        self.assertEqual(castable("Viscera Seer", {"mana_cost": "{B}"}), [1, 1, 1])
+        for cost in ({}, {"mana_cost": ""}, {"mana_cost": "  "}):
+            with self.subTest(cost=cost):
+                self.assertEqual(castable("Viscera Seer", cost), [0, 0, 0])
+        with self.assertRaisesRegex(ValueError, "^Llanowar Elves: no mana cost in the card data$"):
+            castable("Llanowar Elves", {})
 
 
 class RecordTests(unittest.TestCase):

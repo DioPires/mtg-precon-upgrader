@@ -1107,6 +1107,15 @@ def type_line_fault(entry) -> str | None:
     return None
 
 
+def mana_cost_fault(entry: Mapping) -> str | None:
+    """What is wrong with the mana cost in a card's entry in the card data, for
+    this engine, or None: one that is there is a text. A blank or missing one
+    is left to its readers (``Cards.printed_cost``, ``Cards.spell``)."""
+    if "mana_cost" in entry and not isinstance(entry["mana_cost"], str):
+        return "the mana cost in the card data is not text"
+    return None
+
+
 def cost_of(symbols: dict) -> Cost:
     """A parsed cost, as ``pay`` takes it."""
     return Cost(symbols["generic"], tuple(symbols.get(colour, 0) for colour in "WUBRG"),
@@ -1677,21 +1686,26 @@ class ManaEngine:
 
     def commander_mulligan(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Game:
         """A game with its opening hand kept."""
+        self.check_card_data(decklist, metadata)
         return self._deal(decklist, self.cards_of(decklist, metadata, land_set))
 
-    def check_type_lines(self, decklist: list[str], metadata: dict) -> None:
+    def check_card_data(self, decklist: list[str], metadata: dict) -> None:
         """Every card, the commander the deck names included, has an entry in
-        the card data with its type lines (``type_line_fault``)."""
+        the card data with its type lines (``type_line_fault``) and no mana
+        cost that is not text (``mana_cost_fault``), read here or not. Each
+        entry point (a run, an opening hand, the command line) calls it before
+        it reads the card data: a card with no type line stops there rather
+        than being read as no land and of no kind."""
         for name in dict.fromkeys([*decklist, *([self.deck.commander] if self.deck.commander else [])]):
-            if fault := type_line_fault(metadata.get(name)):
+            entry = metadata.get(name)
+            if fault := type_line_fault(entry) or mana_cost_fault(entry):
                 raise ValueError(f"{name}: {fault}")
 
     def cards_of(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Cards:
-        """What ``_deal`` takes beside a decklist. Two copies of a card whose
-        mana is all of one colour, or of a land of two faces, stop here, before
-        the first shuffle, and so does a card with no front type line in the
-        card data, or none in its ``back_face``, the commander the deck names
-        included, rather than being read as no land and of no kind."""
+        """What ``_deal`` takes beside a decklist, off card data that
+        ``check_card_data`` passed. Two copies of a card whose mana is all of
+        one colour, or of a land of two faces, stop here, before the first
+        shuffle."""
         for name in self.deck.of_one_colour:
             if decklist.count(name) > 1:
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: the mana of one "
@@ -1700,7 +1714,6 @@ class ManaEngine:
             if decklist.count(name) > 1:
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: one copy alone can "
                                         "be played as one of two faces")
-        self.check_type_lines(decklist, metadata)
         return Cards(self.deck, metadata, land_set, self.restricted)
 
     def _deal(self, decklist: list[str], cards: Cards) -> Game:
@@ -1734,6 +1747,7 @@ class ManaEngine:
     def run_simulation(self, decklist: list[str], metadata: dict, num_games: int = NUM_GAMES) -> dict:
         """``num_games`` games as one record. A turn is read at its points: the
         total and each colour at their own highest, a cost payable at one."""
+        self.check_card_data(decklist, metadata)
         land_set = {name for name in decklist if self.is_land(name, metadata)}
         for name in sorted(land_set):
             self.land(name)                  # before the first shuffle, drawn or not
@@ -1822,7 +1836,7 @@ class ManaEngine:
         print(f"Building {commander} decklist...")
         decklist = self.build_decklist(deck_data)
         print(f"Decklist: {len(decklist)} cards")
-        self.check_type_lines(decklist, metadata)
+        self.check_card_data(decklist, metadata)
         classified = self.classify_cards(decklist, metadata)
         modal = sum(self.has_land_back(metadata.get(name, {})) for name in classified["lands"])
         print(f"Lands: {len(classified['lands'])} (incl. {modal} MDFCs), "
