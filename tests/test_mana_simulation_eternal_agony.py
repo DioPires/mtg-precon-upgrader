@@ -66,6 +66,8 @@ METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 FILLER = "Wound Reflection"
 PATHWAY = "Blightstep Pathway // Searstep Pathway"
 MIRE = "Bloodstained Mire"
+URBORG = "Urborg, Tomb of Yawgmoth"
+COFFERS = "Cabal Coffers"
 SEED = 0xDEC1115
 GAMES = 10
 
@@ -158,12 +160,12 @@ class CryptGhastTests(unittest.TestCase):
         # Crypt, the Crater and the Marsh {B} or {R} plus {B}, the Swamps
         # {B}{B}: 10, black 10, red 3.
         # (B) Urborg, Command Tower, Swamp, Mountain and Crypt Ghast. Turn 1
-        # Urborg, turn 2 Command Tower, turn 3 the Swamp, turn 4 the
-        # Mountain; turn 4's four mana (Urborg {B}, Command Tower {B} or
-        # {R}, Swamp {B}, Mountain {R}: 4, black 3, red 2) cast Crypt Ghast.
-        # Turn 5 (no land): with Urborg every land is a Swamp: Urborg
-        # {B}{B}, Command Tower {B} or {R} plus {B}, Swamp {B}{B}, Mountain
-        # {R}{B}: 8 mana, black 7, red 2.
+        # Urborg, turn 2 Command Tower, turn 3 the Mountain (beside Urborg it
+        # makes {B} or {R}), turn 4 the Swamp; turn 4's four mana (Urborg {B},
+        # Command Tower and Mountain {B} or {R}, Swamp {B}: 4, black 4, red 2)
+        # cast Crypt Ghast. Turn 5 (no land): with Urborg every land is a
+        # Swamp: Urborg and the Swamp {B}{B}, Command Tower and the Mountain
+        # {B} or {R} plus {B}: 8 mana, black 8, red 2.
         a = pinned_game(["Blood Crypt", "Swamp", "Swamp", "Smoldering Marsh", "Turbulent Crater",
                          "Crypt Ghast", FILLER])
         b = pinned_game(["Urborg, Tomb of Yawgmoth", "Command Tower", "Swamp", "Mountain",
@@ -174,7 +176,7 @@ class CryptGhastTests(unittest.TestCase):
              (b["mana_by_turn"][4], b["b_by_turn"][4], b["r_by_turn"][4],
               b["mana_by_turn"][5], b["b_by_turn"][5], b["r_by_turn"][5])),
             (([1, 2, 3, 4, 10], [4], [2], [10], [3]),
-             ([4], [3], [2], [8], [7], [2])))
+             ([4], [4], [2], [8], [8], [2])))
 
 
 def turn_three_draws(card):
@@ -298,6 +300,149 @@ class SpendableManaTests(unittest.TestCase):
                             [FILLER] * 10 + ["Rakdos Signet", FILLER])
         self.assertEqual((stats["mana_by_turn"][2], stats["b_by_turn"][2], stats["r_by_turn"][2]),
                          ([4], [2], [2]))
+
+
+def drawn_game(hand, draws=()):
+    """One game: ``hand`` and fillers are the opening seven, ``draws`` the
+    cards drawn on turns 1, 2, ...; every later draw is a filler."""
+    return pinned_game(list(hand) + [FILLER] * (7 - len(hand)),
+                       [FILLER] * (12 - len(draws)) + list(reversed(draws)))
+
+
+def turn(stats, t):
+    """Turn ``t``'s (mana, black, red)."""
+    return stats["mana_by_turn"][t][0], stats["b_by_turn"][t][0], stats["r_by_turn"][t][0]
+
+
+class UrborgTests(unittest.TestCase):
+    """"Each land is a Swamp in addition to its other land types.": while
+    Urborg is on the battlefield each land there, itself included, can tap for
+    {B} beside what it makes, and a card that asks for a Swamp sees one. Cards
+    in the hand or the library keep their printed types. Urborg is played
+    before every land but the Mire; ties between lands go to the later name."""
+
+    def test_lands_that_make_no_black_pay_black_costs_beside_urborg(self):
+        # Necropotence costs {B}{B}{B}; Urborg and two Mountains, one a turn:
+        # the three lands pay it on turn 3. Sign in Blood costs {B}{B}; the
+        # Pathway beside Urborg's {B} is played as its {R} face, and is a
+        # Swamp: payable on turn 2, which also has a red.
+        self.assertEqual([METADATA[c]["mana_cost"] for c in ("Necropotence", "Sign in Blood")], ["{B}{B}{B}", "{B}{B}"])
+        mountains = drawn_game([URBORG, "Mountain", "Mountain", "Necropotence"])
+        pathway = drawn_game([URBORG, PATHWAY, "Sign in Blood"])
+        self.assertEqual(([mountains["castable_spell_by_turn"][t] for t in (1, 2, 3)], turn(mountains, 3)),
+                         ([0, 0, 1], (3, 3, 2)))
+        self.assertEqual(([pathway["castable_spell_by_turn"][t] for t in (1, 2)], turn(pathway, 2)),
+                         ([0, 1], (2, 2, 1)))
+
+    def test_a_land_that_makes_no_coloured_mana_makes_black_beside_urborg(self):
+        # Each "{T}: Add {C}." (Graven Cairns' filter is not played). Turn 1
+        # Urborg, turn 2 the land: two mana, both {B}.
+        for land in ("Ash Barrens", "Graven Cairns", "Phyrexian Tower", "Shivan Gorge"):
+            with self.subTest(land=land):
+                self.assertEqual(turn(drawn_game([URBORG, land]), 2), (2, 2, 0))
+
+    def test_cabal_coffers_taps_as_a_swamp_when_its_own_ability_makes_less(self):
+        # "{2}, {T}: Add {B} for each Swamp you control.", read as that many
+        # {B} less the {2}. Urborg on turn 1, the Coffers on turn 2, a Swamp
+        # on turns 3 and 4. Turn 2: two Swamps, the ability nets nothing; as a
+        # Swamp the Coffers makes {B}: 2. Turn 3: three Swamps, one either
+        # way: 3. Turn 4: four Swamps, two: 3 + 2.
+        stats = drawn_game([URBORG], [FILLER, COFFERS, "Swamp", "Swamp"])
+        self.assertEqual([turn(stats, t) for t in (1, 2, 3, 4)], [(1, 1, 0), (2, 2, 0), (3, 3, 0), (5, 5, 0)])
+
+    def test_each_card_that_asks_for_a_swamp_sees_urborg(self):
+        # Urborg is the only land out when the other enters on turn 2.
+        # Dragonskull Summit ("enters tapped unless you control a Swamp or a
+        # Mountain") and Castle Locthwain ("a Swamp"): untapped. Tainted Peak
+        # ("Add {B} or {R}. Activate only if you control a Swamp"): a red too.
+        for land, want in (("Dragonskull Summit", (2, 2, 1)), ("Castle Locthwain", (2, 2, 0)),
+                           ("Tainted Peak", (2, 2, 1))):
+            with self.subTest(land=land):
+                stats = drawn_game([URBORG], [FILLER, land])
+                self.assertEqual((turn(stats, 2), stats["tapped_land_turns"][2]), (want, 0))
+
+    def test_urborg_makes_no_land_basic(self):
+        # Smoldering Marsh ("enters tapped unless you control two or more
+        # basic lands") after Urborg and Ash Barrens: Swamps, neither basic:
+        # tapped on turn 3. Turn 4: Urborg {B}, the Barrens {B}, the Marsh {B}
+        # or {R}.
+        stats = drawn_game([URBORG], [FILLER, "Ash Barrens", "Smoldering Marsh"])
+        self.assertEqual((turn(stats, 3), turn(stats, 4)), ((2, 2, 0), (3, 3, 1)))
+
+    def test_no_land_is_a_swamp_before_urborg_is_out(self):
+        # Mountain, then Ash Barrens, no black; Urborg drawn on turn 3 makes
+        # both, already out, Swamps that same turn.
+        drawn = drawn_game(["Mountain", "Ash Barrens"], [FILLER, FILLER, URBORG])
+        self.assertEqual([turn(drawn, t) for t in (1, 2, 3)], [(1, 0, 1), (2, 0, 1), (3, 3, 1)])
+        # Urborg in the hand on turn 1, when the Mire is played first and
+        # finds the Mountain: no black. Turn 2 plays Urborg.
+        held = pinned_game([MIRE, URBORG] + [FILLER] * 5, ["Mountain"] + [FILLER] * 12)
+        self.assertEqual([turn(held, t) for t in (1, 2)], [(1, 0, 1), (2, 2, 1)])
+
+    def test_urborg_makes_no_library_card_a_swamp(self):
+        # The Mire searches for "a Swamp or Mountain card". Urborg in the
+        # library has no land type: nothing is found on turn 1. With Urborg
+        # out on turn 1, the Mire drawn on turn 2 does not find Ash Barrens:
+        # Urborg's mana alone. With a Mountain there it finds that, a Swamp
+        # once on the battlefield.
+        def mire_on_turn_two(library):
+            return pinned_game([URBORG] + [FILLER] * 6, library + [FILLER] * 10 + [MIRE, FILLER])
+        self.assertEqual(turn(pinned_game([MIRE] + [FILLER] * 6, [URBORG] + [FILLER] * 12), 1), (0, 0, 0))
+        self.assertEqual(turn(mire_on_turn_two(["Ash Barrens"]), 2), (1, 1, 0))
+        self.assertEqual(turn(mire_on_turn_two(["Ash Barrens", "Mountain"]), 2), (2, 2, 1))
+
+    def test_the_land_drop_and_the_fetch_count_the_black_urborg_gives(self):
+        # Turn 2 beside Urborg: the Mountain makes {B} or {R}, the Swamp {B}:
+        # the Mountain is played.
+        self.assertEqual(turn(drawn_game([URBORG, "Swamp", "Mountain"]), 2), (2, 2, 1))
+        # Urborg and two Mountains: all three make black, two make red. Turn
+        # 4's Mire takes the scarcer red, the Mountain: three reds, not two.
+        fetch = pinned_game([URBORG, "Mountain", "Mountain"] + [FILLER] * 4,
+                            ["Swamp", "Mountain"] + [FILLER] * 8 + [MIRE] + [FILLER] * 3)
+        self.assertEqual(turn(fetch, 4), (4, 4, 3))
+
+    def test_a_land_that_gains_only_black_keeps_its_place_in_the_land_drop(self):
+        # Beside Urborg a land that makes {C} makes {B}, no more than a Swamp,
+        # and is not basic.
+        # Urborg, Ash Barrens, two Swamps and Smoldering Marsh ("enters tapped
+        # unless you control two or more basic lands"): the Swamps on turns 2
+        # and 3, the Marsh untapped on turn 4, the first red; the Barrens on
+        # turn 5.
+        marsh = drawn_game([URBORG, "Ash Barrens", "Swamp", "Swamp", "Smoldering Marsh"])
+        self.assertEqual([turn(marsh, t) for t in range(1, 6)],
+                         [(1, 1, 0), (2, 2, 0), (3, 3, 0), (4, 4, 1), (5, 5, 1)])
+
+    def test_a_mountain_is_played_before_a_land_that_makes_one_colour_beside_urborg(self):
+        # Urborg, a land that makes {C}, a Mountain and Rakdos Charm
+        # ({B}{R}): the Mountain, {B} or {R}, on turn 2 pays the Charm with
+        # Urborg.
+        self.assertEqual(METADATA["Rakdos Charm"]["mana_cost"], "{B}{R}")
+        for land in ("Phyrexian Tower", "Shivan Gorge"):
+            with self.subTest(land=land):
+                charm = drawn_game([URBORG, land, "Mountain", "Rakdos Charm"])
+                self.assertEqual((turn(charm, 2), charm["castable_spell_by_turn"][2]), ((2, 2, 1), 1))
+
+    def test_the_pathway_keeps_the_goldfish_s_rule_beside_urborg(self):
+        # Urborg and a Mountain are out, both colours: a tie, the front face,
+        # {B} (a floor: the back, a Swamp too, would make {B} or {R}).
+        self.assertEqual(turn(drawn_game([URBORG, "Mountain"], [FILLER, FILLER, PATHWAY]), 3), (3, 3, 1))
+
+    def test_the_colours_of_each_turn_with_urborg_out(self):
+        # Turn 1 Urborg: {B}. Turn 2 Shivan Gorge: {B}. Turn 3 the Mountain:
+        # {B} or {R}. Turn 4 (no land) draws Talisman of Indulgence ({2}; {B}
+        # or {R}): before it (3, 3, 1); its {2} takes the two {B} (generic
+        # takes mana of one colour first), leaving the Mountain and the
+        # Talisman, (2, 2, 2). The turn, each at its highest: (3, 3, 2).
+        # Turn 5: the four, (4, 4, 2).
+        stats = drawn_game([URBORG], [FILLER, "Shivan Gorge", "Mountain", "Talisman of Indulgence"])
+        self.assertEqual([turn(stats, t) for t in range(1, 6)],
+                         [(1, 1, 0), (2, 2, 0), (3, 3, 1), (3, 3, 2), (4, 4, 2)])
+
+    def test_crypt_ghast_adds_one_black_to_the_black_a_land_makes_beside_urborg(self):
+        # Urborg, Ash Barrens and two Swamps pay Crypt Ghast ({3}{B}) on turn
+        # 4. Turn 5 (no land): each land {B} and one more {B}.
+        stats = drawn_game([URBORG, "Ash Barrens", "Swamp", "Swamp", "Crypt Ghast"])
+        self.assertEqual((turn(stats, 4), turn(stats, 5)), ((4, 4, 0), (8, 8, 0)))
 
 
 class FetchTests(unittest.TestCase):

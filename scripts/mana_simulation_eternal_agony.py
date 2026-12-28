@@ -24,11 +24,36 @@ texts:
 - Mount Doom and Exotic Orchard make {B} or {R} (Exotic Orchard: the
   commander's colours; a goldfish has no opponents). Turbulent Crater makes
   {B} or {R} and enters untapped from the fourth land drop (DEC-946).
+- Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
+  land types.", 2026-12-28): while it is out, each land on the battlefield
+  makes {B} beside its own mana, from the turn Urborg enters, and Dragonskull
+  Summit, Castle Locthwain, Tainted Peak and Cabal Coffers' count see it as a
+  Swamp. A land that makes only {C} makes {B} alone: no cost of the deck asks
+  for {C}, so its {C} is dropped, as a pain land's is. Cabal Coffers makes one
+  {B}, as a Swamp, when its own ability nets less. A search reads printed
+  types, and no land becomes basic. In the land drop a Mountain, {B} or {R}
+  beside Urborg, ranks above the lands that make one colour and below the
+  untapped lands of both colours; a land that gains only {B} keeps its place;
+  the fetch land's choice counts every land out as black. Floors: the Pathway
+  keeps its front face on a tie, though its back would make {B} or {R}; the
+  fetch land is cracked as it is played, never kept as a Swamp.
 - Crypt Ghast adds one {B} for each Swamp tapped for mana: the Swamp-typed
   lands (Swamp, Leechridden Swamp, Blood Crypt, Smoldering Marsh, Turbulent
   Crater) and, while Urborg, Tomb of Yawgmoth is out, every land. Kept as
   they read: Cabal Coffers (its own count of Swamps, never doubled) and
-  Graven Cairns ({C} only, "conservative").
+  Graven Cairns (its filter ability is not played, "conservative": {C}, or
+  {B} beside Urborg).
+- Cabal Coffers ("{2}, {T}: Add {B} for each Swamp you control.") is read as
+  that many {B} less two. Its {2} is not taken out of the colours the other
+  lands report: a turn can report red that the activation spent (reads high),
+  and black reads low when mana that is not black could pay it.
+- Limits of the land drop: untapped lands of one colour or none (Urborg, played
+  first of them, aside) share one place, whatever they make, and the later
+  name goes first: Swamp, Shivan Gorge, Phyrexian Tower, Mountain (without
+  Urborg), Graven Cairns, Castle Locthwain, Cabal Coffers (also when it would
+  net several mana), Ash Barrens. Tainted Peak goes before them, also with no
+  Swamp out, when it makes only {C}. Blackcleave Cliffs waits for the lands of
+  both colours that always enter untapped, and can then enter tapped.
 - Bloodstained Mire is cracked as it is played; the land it finds enters as
   its own text says (Smoldering Marsh tapped below two basic lands,
   Leechridden Swamp tapped, Turbulent Crater tapped before the fourth land).
@@ -392,6 +417,8 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
     with no entry here stops the run.
 
     flexible = can produce B or R (dual lands, Command Tower, etc.)
+    Beside Urborg every land is a Swamp too: {B} beside its own mana, {C}
+    dropped (module docstring).
     Crypt Ghast: one extra {B} for each Swamp tapped for mana (is_swamp).
     """
     urborg = has_urborg(battlefield_lands)
@@ -409,12 +436,14 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
             # Crypt Ghast adds 1 extra B per Swamp tapped for mana, not per Coffers activation.
             # Don't double Coffers output. Reset.
             net = max(0, swamps - 2)
+        if urborg:
+            net = max(net, 1)  # or tapped as the Swamp it is
         return (net, 0, 0, 0)
 
     if name == "Graven Cairns":
         # Default: {C}. Filter mode requires B/R input from elsewhere.
         # Model as C-only for simplicity (conservative).
-        return (0, 0, 1, 0)
+        return (1, 0, 0, 0) if urborg else (0, 0, 1, 0)
 
     if name == "Bloodstained Mire":
         # Should already be cracked; if somehow on board, treat as 0
@@ -426,13 +455,13 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
         if pathway_face == "B":
             return (1 + ghast, 0, 0, 0)
         if pathway_face == "R":
-            return (ghast, 1, 0, 0)
+            return (ghast, 0, 0, 1) if urborg else (ghast, 1, 0, 0)
         raise ValueError(f"mana_simulation_eternal_agony: {PATHWAY} has no face ({pathway_face!r})")
 
     if name in {"Phyrexian Tower", "Ash Barrens", "Shivan Gorge"}:
         # {C} only (Phyrexian Tower's sacrifice mode, Ash Barrens'
         # landcycling and Shivan Gorge's damage are outside the mana model)
-        return (ghast, 0, 1, 0)
+        return (1 + ghast, 0, 0, 0) if urborg else (ghast, 0, 1, 0)
 
     if name in {"Urborg, Tomb of Yawgmoth", "Swamp", "Leechridden Swamp", "Castle Locthwain"}:
         # {B}
@@ -454,7 +483,7 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
 
     # Basic Mountain ({R}; a Swamp too while Urborg is out)
     if name == "Mountain":
-        return (ghast, 1, 0, 0)
+        return (ghast, 0, 0, 1) if urborg else (ghast, 1, 0, 0)
 
     raise ValueError(f"mana_simulation_eternal_agony: no land entry for {name}")
 
@@ -542,6 +571,8 @@ class GameState:
                 base += 4
             else:
                 base += 1
+        elif has_urborg(self.battlefield_lands) and name in R_PRODUCING_LANDS:
+            base += 2  # A Mountain beside Urborg: {B} or {R}
 
         return base
 
@@ -580,7 +611,7 @@ class GameState:
         card, which enters as its own text says (_put_land)."""
         # Determine color need
         b_sources = sum(1 for l in self.battlefield_lands
-                       if "B" in self._land_colours(l) or l in SWAMP_TYPED_LANDS)
+                       if "B" in self._land_colours(l) or is_swamp(l, self.battlefield_lands))
         r_sources = sum(1 for l in self.battlefield_lands
                        if "R" in self._land_colours(l) or l in MOUNTAIN_TYPED_LANDS)
 

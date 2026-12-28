@@ -1192,10 +1192,6 @@ ACCEPTED_DIFFERENCES = {
                "(tests/test_mana_simulation_mana_cards.py)"},
     ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
-    ("eternal-agony", "Urborg, Tomb of Yawgmoth"): {
-        "reads": {"mana": ["B"], "eachLandIs": "Swamp"},
-        "why": "every land is a Swamp for Crypt Ghast and Cabal Coffers, but no land gains {B}; found by the guard, "
-               "not a plan row"},
     ("eternal-harvest", "Agadeem's Awakening // Agadeem, the Undercrypt"): {
         "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
     ("exponential-growth", "Simic Growth Chamber"): {
