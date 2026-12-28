@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 DECK = json.loads((ROOT / "data" / "commanders" / "tidal-legion" / "deck.json").read_text())
 FILLER = "Swords to Plowshares"   # never a land drop or a mana card here
-BLANK = "Filler Card"             # no card data: never a land, a mana source or a castable spell
+BLANK = "Filler Card"             # no card of the game: never a land, a mana source or a castable spell
+METADATA[BLANK] = {"type_line": "Sorcery"}
 SINK = "Sink into Stupor // Soporific Springs"
 
 

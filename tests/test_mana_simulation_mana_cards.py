@@ -18,7 +18,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
-FILLER = "Filler Card"   # no card data: never a land, a mana source or a castable spell
+FILLER = "Filler Card"   # no card of the game: never a land, a mana source or a castable spell
+METADATA[FILLER] = {"type_line": "Sorcery"}
 
 
 def module(deck_id):

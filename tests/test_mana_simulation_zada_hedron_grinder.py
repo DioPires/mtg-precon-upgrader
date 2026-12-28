@@ -139,7 +139,8 @@ class OnePoolTests(unittest.TestCase):
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [1, 0])
 
 
-BLANK = "Filler Card"   # no card data: never a land, a mana source or a castable spell
+BLANK = "Filler Card"   # no card of the game: never a land, a mana source or a castable spell
+METADATA[BLANK] = {"type_line": "Sorcery"}
 
 
 def held_game(hand, draws=()):

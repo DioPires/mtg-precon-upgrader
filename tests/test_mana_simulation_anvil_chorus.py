@@ -376,7 +376,8 @@ class PaidMulliganTests(unittest.TestCase):
 
     def test_a_land_with_no_entry_is_not_read_beside_a_spell(self):
         # A made-up land, two Plains and four Swords: a Swords is bottomed.
-        game = self.kept(["Made-up Land", "Plains", "Plains"] + [FILLER] * 4, METADATA, {"Made-up Land", "Plains"})
+        metadata = {**METADATA, "Made-up Land": {"type_line": "Land"}}
+        game = self.kept(["Made-up Land", "Plains", "Plains"] + [FILLER] * 4, metadata, {"Made-up Land", "Plains"})
         self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
                          (2, FILLER, ["Made-up Land", "Plains", "Plains"] + [FILLER] * 3))
 

@@ -321,7 +321,8 @@ class LandEntryTests(unittest.TestCase):
                          ([0], [1], [2]))
 
 
-BLANK = "Filler Card"   # no card data: never a land, a mana source or a castable spell
+BLANK = "Filler Card"   # no card of the game: never a land, a mana source or a castable spell
+METADATA[BLANK] = {"type_line": "Sorcery"}
 LLANOWAR, DEEP_SHADOW, BIRDS = "Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"
 CUB, TENDER, VITALITY = "Badgermole Cub", "Bloom Tender", "Enduring Vitality"
 SOL_RING, SIGNET, VISITS = "Sol Ring", "Arcane Signet", "Three Visits"

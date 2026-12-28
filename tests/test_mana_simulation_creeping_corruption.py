@@ -36,7 +36,8 @@ from scripts.mana_engine_lib import BIT
 sim = importlib.import_module("scripts.mana_simulation_creeping_corruption")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
-BLANK = "Blank Card"   # no card data: never a land, a mana source or a castable spell; mana value 0
+BLANK = "Blank Card"   # no card of the game: never a land, a mana source or a castable spell; mana value 0
+METADATA[BLANK] = {"type_line": "Sorcery"}
 SOL_RING, SIGNET, SPHERE = "Sol Ring", "Arcane Signet", "Glistening Sphere"
 LLANOWAR, DEEP_SHADOW, HIERARCH = "Llanowar Elves", "Elves of Deep Shadow", "Noble Hierarch"
 BIRDS, TENDER = "Birds of Paradise", "Bloom Tender"

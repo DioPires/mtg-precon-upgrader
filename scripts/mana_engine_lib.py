@@ -1,6 +1,6 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
 chain-ignition, creeping-corruption, gathering-shadow, hidden-legion,
-stampede-acres, tidal-legion, witherbloom-the-balancer and
+hoard-and-bleed, stampede-acres, tidal-legion, witherbloom-the-balancer and
 zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
@@ -109,6 +109,13 @@ class NeedsOtherMana:
 
 
 @dataclass(frozen=True)
+class NeedsArtifact:
+    """A condition of a land's ``richer`` mana: an artifact is out, tapped or
+    not, a land that is one included. Any card on the battlefield counts by its
+    type line; the commander and the payoffs cast are counted for no type."""
+
+
+@dataclass(frozen=True)
 class Copies:
     """In place of the mana a land makes: one mana of any type the other lands
     out could produce, tapped or not, a colour where there is one; nothing
@@ -157,7 +164,8 @@ class Land:
 
     ``richer``: the one mana it taps for in place of ``makes`` while a
     condition holds: every colour of ``makes`` and more, {C} being below any
-    colour. ``placed_as``: the one mana it counts as, whatever it makes, where
+    colour, and no mana (``makes`` "", allowed here alone) below {C}.
+    ``placed_as``: the one mana it counts as, whatever it makes, where
     its place in the land drop is read and where a search or a fetch land
     counts colours or picks a land; by default what it makes then. ``could``:
     the colours it could produce, for a land that copies, beside those of the
@@ -177,7 +185,7 @@ class Land:
     types: str = ""
     castable: bool = False
     published: Category = Category.LANDS
-    richer: tuple[str, NeedsLand | NeedsOtherMana] | None = None
+    richer: tuple[str, NeedsLand | NeedsOtherMana | NeedsArtifact] | None = None
     placed_as: str | None = None
     could: str = ""
     grants: tuple[str, str] | None = None
@@ -416,7 +424,8 @@ class ManaDeck:
                 raise self.refusal(f"{name} is declared more than once")
         for name, land in self.lands.items():
             makes_one = isinstance(land, Fetch) or isinstance(land, Land) and (
-                isinstance(land.makes, Copies) or self.reads_mana(land.makes) and len(land.makes.split()) == 1)
+                isinstance(land.makes, Copies) or land.makes == "" and land.richer is not None
+                or self.reads_mana(land.makes) and len(land.makes.split()) == 1)
             if not (makes_one and type(land.rank) is int and isinstance(land.types, str)
                     and type(land.castable) is bool and land.published in (Category.LANDS, Category.SPELLS)):
                 raise self.refusal(f"{name}: {land} is not read")
@@ -430,7 +439,8 @@ class ManaDeck:
                                    "colour that the fetch land finds, each once")
             if land.richer is not None and not self.reads_richer(land):
                 raise self.refusal(f"{name}: richer={land.richer!r} is not read: it is one mana of every colour the "
-                                   "land makes and more, and the NeedsLand or NeedsOtherMana it asks for")
+                                   "land makes and more, and the NeedsLand, NeedsOtherMana or "
+                                   "NeedsArtifact it asks for")
             if land.placed_as is not None and not self.reads_placed_as(land):
                 raise self.refusal(f"{name}: placed_as={land.placed_as!r} is not read: it is one mana, and not the "
                                    "one that is all the land ever makes")
@@ -573,13 +583,13 @@ class ManaDeck:
 
     def reads_richer(self, land: Land) -> bool:
         match land.richer:
-            case tuple((str(makes), NeedsLand() | NeedsOtherMana() as condition)):
+            case tuple((str(makes), NeedsLand() | NeedsOtherMana() | NeedsArtifact() as condition)):
                 read = (self.reads_entry(condition) if isinstance(condition, NeedsLand)
-                        else self.reads_mana(condition.makes))
+                        else isinstance(condition, NeedsArtifact) or self.reads_mana(condition.makes))
                 if not (read and isinstance(land.makes, str) and self.reads_mana(makes)):
                     return False
                 made, richer = pool_of(land.makes), pool_of(makes)
-                return len(richer) == 1 and made != richer and not made[0] & COLOURED & ~richer[0]
+                return len(richer) == 1 and made != richer and not bits_of(made) & COLOURED & ~richer[0]
         return False
 
     def reads_placed_as(self, land: Land) -> bool:
@@ -994,8 +1004,11 @@ class Game:
                 return (sum(made) & COLOURED | brought,)
         return made
 
-    def holds(self, condition: NeedsLand | NeedsOtherMana) -> bool:
+    def holds(self, condition: NeedsLand | NeedsOtherMana | NeedsArtifact) -> bool:
         """Whether the condition of a land's ``richer`` mana holds."""
+        if isinstance(condition, NeedsArtifact):
+            return any(self.cards.is_a(card, "Artifact")
+                       for card in self.lands + self.rocks + self.creatures + self.others)
         if isinstance(condition, NeedsOtherMana):
             made = (self.engine.of_none.get(mana, mana) for mana in self.pool(waiting=False))
             return bool(bits_of(made) & bits_of(pool_of(condition.makes)))
@@ -1314,6 +1327,13 @@ class ManaEngine:
 
     # Facts
 
+    @staticmethod
+    def has_land_back(card: dict) -> bool:
+        """Whether a card can be played as the land on its back; one that
+        transforms into it ("layout": "transform") cannot."""
+        back = (card.get("type_line") or "").partition("//")[2]
+        return "Land" in back and card.get("layout") != "transform"
+
     def is_land(self, name: str, metadata: dict) -> bool:
         """Whether a card is a land: its front face is one, or the deck
         declares it in ``lands``. A card with a land back that is not declared
@@ -1322,8 +1342,7 @@ class ManaEngine:
         if name in self.deck.lands:
             return True
         card = metadata.get(name, {})
-        front, _, back = card.get("type_line", "").partition("//")
-        return "Land" in front or "Land" in back and card.get("layout") != "transform"
+        return "Land" in (card.get("type_line") or "").partition("//")[0] or self.has_land_back(card)
 
     def land(self, name: str) -> Land | Fetch:
         """A land with no entry stops the run."""
@@ -1423,15 +1442,15 @@ class ManaEngine:
     def cards_of(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Cards:
         """What ``_deal`` takes beside a decklist. Two copies of a card whose
         mana is all of one colour stop here, before the first shuffle, and so
-        does a commander the deck names with no front type line in the card
-        data, rather than being read as of no kind."""
+        does a card with no front type line in the card data, the commander the
+        deck names included, rather than being read as no land and of no kind."""
         for name in self.deck.of_one_colour:
             if decklist.count(name) > 1:
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: the mana of one "
                                         "copy alone can be of one colour")
-        commander = self.deck.commander
-        if commander and not (metadata.get(commander, {}).get("type_line") or "").split("//")[0].strip():
-            raise ValueError(f"{commander}: no type line in the card data")
+        for name in dict.fromkeys([*decklist, *([self.deck.commander] if self.deck.commander else [])]):
+            if not (metadata.get(name, {}).get("type_line") or "").split("//")[0].strip():
+                raise ValueError(f"{name}: no type line in the card data")
         return Cards(self.deck, metadata, land_set, self.restricted)
 
     def _deal(self, decklist: list[str], cards: Cards) -> Game:
@@ -1551,7 +1570,8 @@ class ManaEngine:
         decklist = self.build_decklist(deck_data)
         print(f"Decklist: {len(decklist)} cards")
         classified = self.classify_cards(decklist, metadata)
-        print(f"Lands: {len(classified['lands'])} (incl. {sum('//' in name for name in classified['lands'])} MDFCs), "
+        modal = sum(self.has_land_back(metadata.get(name, {})) for name in classified["lands"])
+        print(f"Lands: {len(classified['lands'])} (incl. {modal} MDFCs), "
               f"rocks: {len(classified['rocks'])}, spells: {len(classified['spells'])}")
 
         if args.json:
