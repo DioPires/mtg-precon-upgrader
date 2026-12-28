@@ -27,13 +27,18 @@ Stand-ins, each a stated simplification:
   the library the Passage stays as a land that makes no mana. The land-drop
   ranking (and the mulligan's, which reads it) keeps the Passage's rank: an
   untapped land of both colours.
-- Three Visits and Nature's Lore find only a basic Forest (the cards find any
-  Forest card, Breeding Pool included).
+- No search shuffles the library.
+
+Three Visits and Nature's Lore find any Forest card ("Search your library for a
+Forest card"): a Forest, Breeding Pool, Sodden Verdure or Turbulent Wilderness.
+They take the one the land drop would play first: a land that enters untapped
+before one that enters tapped, then one that makes both colours before a Forest
+(among equals, the one nearest the library's bottom). It enters as its own text
+says, as those lands do from the hand.
 
 A search spell is cast only while the module's search has a card to find in
-the library (owner-approved 2026-12-27): a basic Forest for Three Visits and
-Nature's Lore, also with a Forest dual left; an Island or a Forest for Kodama's
-Reach.
+the library (owner-approved 2026-12-27): a Forest card for Three Visits and
+Nature's Lore, an Island or a Forest for Kodama's Reach.
 
 Mana is read at the points of each turn (spendable-mana reading, owner-
 approved 2026-11-30): after the land drop, and after each rock, mana creature
@@ -133,13 +138,13 @@ KEEPABLE_SOURCES = (set(ROCK_DEFS) | set(DORK_DEFS)) - {"Kami of Whispered Hopes
 
 # --- Creature ramp definitions ---
 # Three Visits / Nature's Lore: {1}{G} sorceries that search for a Forest card
-# and put it onto the battlefield (it enters as its own text says). The module
-# finds only a basic Forest, which enters untapped, behind a {1}{G} cost gate.
+# and put it onto the battlefield; it enters as its own text says ("tapped":
+# None), behind a {1}{G} cost gate.
 # Kodama's Reach: one basic onto the battlefield tapped, the other to the hand.
 
 CREATURE_RAMP = {
-    "Three Visits":  {"cmc": 2, "pips": {"generic": 1, "U": 0, "G": 1}, "fetch": "forest", "tapped": False},
-    "Nature's Lore": {"cmc": 2, "pips": {"generic": 1, "U": 0, "G": 1}, "fetch": "forest", "tapped": False},
+    "Three Visits":  {"cmc": 2, "pips": {"generic": 1, "U": 0, "G": 1}, "fetch": "forest", "tapped": None},
+    "Nature's Lore": {"cmc": 2, "pips": {"generic": 1, "U": 0, "G": 1}, "fetch": "forest", "tapped": None},
     "Kodama's Reach":{"cmc": 3, "pips": {"generic": 2, "U": 0, "G": 1}, "fetch": "basic", "tapped": True,
                       "to_hand": True},
 }
@@ -468,16 +473,18 @@ class GameState:
 
         return base
 
-    def _fetch_basic_land(self, fetch_type: str, enters_tapped: bool):
-        """Basic land search (Three Visits, Nature's Lore, Kodama's Reach,
-        Fabled Passage): "forest" takes a Forest; "basic" an Island while the
-        lands out that make {U} are no more than those that make {G}, else a
-        Forest, falling back to the other."""
+    def _fetch_land(self, fetch_type: str, enters_tapped: bool | None):
+        """Land search. "forest" (Three Visits, Nature's Lore) takes the
+        Forest card the land drop would play first; "basic" (Kodama's Reach,
+        Fabled Passage) an Island while the lands out that make {U} are no
+        more than those that make {G}, else a Forest, falling back to the
+        other. ``enters_tapped`` None: as the land's own text says."""
         u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
 
         if fetch_type == "forest":
-            targets = [i for i, c in enumerate(self.library) if c == "Forest"]
+            targets = [i for i, c in enumerate(self.library) if c in FOREST_TYPED_LANDS]
+            targets.sort(key=lambda i: self._land_play_priority(self.library[i]), reverse=True)
         else:
             if u_sources <= g_sources:
                 targets = [i for i, c in enumerate(self.library) if c == "Island"]
@@ -491,6 +498,8 @@ class GameState:
         if targets:
             idx = targets[0]
             card = self.library.pop(idx)
+            if enters_tapped is None:
+                enters_tapped = land_enters_tapped(card, self.battlefield_lands)
             self.battlefield_lands.append(card)
             if enters_tapped:
                 self.tapped_lands.add(len(self.battlefield_lands) - 1)
@@ -552,7 +561,7 @@ class GameState:
             if land_name == FABLED_PASSAGE:
                 # Cracked as it is played: the basic enters tapped unless four
                 # or more lands are out once it is there (the Passage is gone).
-                self._fetch_basic_land("basic", before + 1 < 4)
+                self._fetch_land("basic", before + 1 < 4)
             if len(self.battlefield_lands) == before:
                 # Any other land, or a Passage with no basic left to find.
                 tapped = land_enters_tapped(land_name, self.battlefield_lands)
@@ -619,15 +628,15 @@ class GameState:
             elif ramp_type == "creature_ramp":
                 cramp = CREATURE_RAMP[name]
                 pips = cramp["pips"]
-                finds = BASIC_FORESTS if cramp["fetch"] == "forest" else BASIC_FORESTS | BASIC_ISLANDS
+                finds = FOREST_TYPED_LANDS if cramp["fetch"] == "forest" else BASIC_FORESTS | BASIC_ISLANDS
                 if not finds.isdisjoint(self.library) and pool.can_cast(pips):
                     pool = pool.after_spending(pips)
                     self.hand.remove(name)
                     found = len(self.battlefield_lands)
-                    self._fetch_basic_land(cramp["fetch"], cramp["tapped"])
-                    if not cramp["tapped"] and len(self.battlefield_lands) > found:
-                        # Nature's Lore / Three Visits: the untapped land found
-                        # adds its mana for the next card this turn.
+                    self._fetch_land(cramp["fetch"], cramp["tapped"])
+                    if len(self.battlefield_lands) > found and found not in self.tapped_lands:
+                        # Nature's Lore / Three Visits: a land found that enters
+                        # untapped adds its mana for the next card this turn.
                         u, g, c, f = compute_land_mana(self.battlefield_lands[found])
                         pool.U += u
                         pool.G += g
@@ -637,7 +646,7 @@ class GameState:
                         # Kodama's Reach, no land played this turn: the basic it puts
                         # into the hand is the land drop (untapped, colour rule above).
                         before = len(self.battlefield_lands)
-                        self._fetch_basic_land("basic", False)
+                        self._fetch_land("basic", False)
                         if len(self.battlefield_lands) > before:
                             self.land_drop_idx = before
                             # The untapped basic adds its mana at this point.

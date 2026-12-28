@@ -21,8 +21,8 @@ mana of {U} or {G}. Arcane Signet and Birds of Paradise each add one flexible
 cast: one mana left after its {2} pays its {1} and becomes {G}{U}; with none
 left it adds nothing. On later turns it adds one flexible: that is the
 module's stand-in for its text (it takes {1} and adds {G}{U}, one mana more
-than it takes), not the text itself. For Nature's Lore and Three Visits the
-module finds only a basic Forest, which enters untapped.
+than it takes), not the text itself. Nature's Lore and Three Visits find any
+Forest card, basic or not, which enters as its own text says (ForestSearchTests).
 
 How the module plays Kodama's Reach (its choices, where the card leaves them
 to the player): it takes as many basics as the library holds, up to two. The
@@ -88,7 +88,7 @@ class RampCastTests(unittest.TestCase):
         # left after the card's cost plus what it adds this turn: a rock its
         # mana (Simic Signet: its {2} takes {U} and {G}, the {G} left pays its
         # {1} and becomes {G}{U}), a creature nothing (it entered this turn), Nature's Lore and
-        # Three Visits the basic Forest the module finds (untapped), Kodama's
+        # Three Visits the library's only Forest card, a Forest (untapped), Kodama's
         # Reach, as the turn's land drop, an untapped basic (its other basic
         # enters tapped). Which basics are the module's choice (docstring):
         # the tapped one is the library's only Island, so the untapped one is
@@ -184,7 +184,7 @@ class RampCastTests(unittest.TestCase):
 
     def test_an_untapped_land_a_search_finds_pays_for_the_next_card(self):
         # Three Visits or Nature's Lore ({1}{G}), then Kodama's Reach ({2}{G});
-        # the module's search finds a basic Forest, which enters untapped.
+        # the library's Forest cards are basic Forests, which enter untapped.
         # (A) Island, Island, Forest, Island: the search takes the Forest's
         # {G} and an Island, leaving {U}{U}; the found Forest adds {G}, the
         # only green left, and the Reach is cast. (B) Island, Forest, Island:
@@ -431,15 +431,109 @@ class EmptySearchTests(unittest.TestCase):
             with self.subTest(search=search, library=bottom):
                 self.assertEqual(self.mana(search, bottom), want)
 
-    def test_a_forest_search_with_only_a_dual_left_is_not_cast(self):
-        # Three Visits and Nature's Lore say "a Forest card", which Breeding
-        # Pool is; the module's search takes only a basic Forest (its stated
-        # stand-in), so with the Pool alone in the library it would find
-        # nothing. A search that takes the Pool changes this test: the card
-        # is then cast.
+    def test_a_forest_search_with_only_a_dual_left_is_cast(self):
+        # Three Visits and Nature's Lore say "a Forest card", which each "Land
+        # - Forest Island" of the deck is. Turn 3's three lands pay {1}{G};
+        # Breeding Pool and Sodden Verdure (three basic lands out) enter
+        # untapped, so 2 mana are left, one short of Kami; Turbulent
+        # Wilderness enters tapped, 1 left. Turn 4: four lands, 4, cast Kami;
+        # turn 5: 5.
+        for search in ("Three Visits", "Nature's Lore"):
+            for land in ("Breeding Pool", "Sodden Verdure", "Turbulent Wilderness"):
+                with self.subTest(search=search, land=land):
+                    self.assertEqual(self.mana(search, [land]), self.CAST)
+
+    def test_a_land_without_the_forest_type_is_not_a_forest_card(self):
+        # Type lines: Fabled Passage, Command Tower, Yavimaya Coast,
+        # Hinterland Harbor and Simic Growth Chamber "Land" (the last four make
+        # {G}); Island "Basic Land - Island". With all of them in the library
+        # and no Forest card, the search has nothing to find.
+        others = ["Fabled Passage", "Command Tower", "Yavimaya Coast", "Hinterland Harbor", "Simic Growth Chamber",
+                  "Island"]
         for search in ("Three Visits", "Nature's Lore"):
             with self.subTest(search=search):
-                self.assertEqual(self.mana(search, ["Breeding Pool"]), self.NOT_CAST)
+                self.assertEqual(self.mana(search, others), self.NOT_CAST)
+
+
+class ForestSearchTests(unittest.TestCase):
+    """Three Visits and Nature's Lore ({1}{G}): "Search your library for a
+    Forest card", put it onto the battlefield, "then shuffle". The deck's
+    Forest cards: Forest; Breeding Pool ("you may pay 2 life. If you don't, it
+    enters tapped": paid, life is not tracked); Sodden Verdure (tapped unless
+    two or more basic lands are out); Turbulent Wilderness (tapped unless the
+    opponents control eight or more lands: a goldfish has none). The last three
+    are "Land - Forest Island", {G} or {U}. Which one is taken is the module's
+    choice, its land drop's order: one that enters untapped before one that
+    enters tapped, then one of both colours before a Forest. ``bottom`` lists
+    the library's lands, the lowest first. figures: total, {U}, {G}, Zimone."""
+
+    def each_search(self, seven, bottom, want):
+        """The figures of the turns ``want`` names, for each of the two cards."""
+        for search in ("Three Visits", "Nature's Lore"):
+            with self.subTest(search=search, library=bottom):
+                stats = one_game([*seven, search], bottom=bottom)
+                self.assertEqual({turn: figures(stats, turn) for turn in want}, want)
+
+    def test_an_untapped_land_of_both_colours_is_taken_before_a_forest(self):
+        # Turn 2: two Forests ({G}{G}, 2) pay the search; Breeding Pool, or
+        # Sodden Verdure beside those two basic lands, enters untapped: one
+        # {G} or {U} (blue 1). Turn 3 (no land): {G}{G} and {G} or {U}: 3, 1
+        # blue, 3 green, Zimone. So too with a Forest lower or higher in the
+        # library, or with a dual that would enter tapped lower.
+        for land in ("Breeding Pool", "Sodden Verdure"):
+            for bottom in ([land], ["Forest", land], [land, "Forest"], ["Turbulent Wilderness", land]):
+                self.each_search(["Forest", "Forest"], bottom, {2: (2, 1, 2, 0), 3: (3, 1, 3, 1)})
+
+    def test_a_land_that_enters_tapped_makes_mana_from_the_next_turn(self):
+        # Turbulent Wilderness: as above, but tapped on turn 2: no blue.
+        self.each_search(["Forest", "Forest"], ["Turbulent Wilderness"], {2: (2, 0, 2, 0), 3: (3, 1, 3, 1)})
+        # Sodden Verdure beside one basic land: turn 1 Forest, turn 2
+        # Reliquary Tower ({C}); {G}{C} pay the search and the Verdure enters
+        # tapped: no blue. Turn 3: {G}{C} and {G} or {U}: 3, 1 blue, 2 green.
+        self.each_search(["Forest", "Reliquary Tower"], ["Sodden Verdure"], {2: (2, 0, 1, 0), 3: (3, 1, 2, 1)})
+
+    def test_a_forest_is_taken_before_a_land_that_would_enter_tapped(self):
+        # The two games above with a Forest also in the library, higher up:
+        # the Forest is taken, no blue on turn 3.
+        self.each_search(["Forest", "Forest"], ["Turbulent Wilderness", "Forest"],
+                         {2: (2, 0, 2, 0), 3: (3, 0, 3, 0)})
+        self.each_search(["Forest", "Reliquary Tower"], ["Sodden Verdure", "Forest"],
+                         {2: (2, 0, 1, 0), 3: (3, 0, 2, 0)})
+
+    def test_the_land_found_has_left_the_library(self):
+        # Both searches in the kept seven, Breeding Pool and a Forest in the
+        # library. Turn 2: Three Visits takes the Pool. Turn 3 (no land): 3;
+        # {G}{G} pay Nature's Lore, which takes the Forest. Turn 4: three
+        # Forests and the Pool: 4, 1 blue, 4 green.
+        stats = one_game(["Forest", "Forest", "Three Visits", "Nature's Lore"], bottom=["Breeding Pool", "Forest"])
+        self.assertEqual([figures(stats, turn) for turn in (2, 3, 4)], [(2, 1, 2, 0), (3, 1, 3, 1), (4, 1, 4, 1)])
+
+    def test_the_untapped_land_found_pays_for_the_next_card(self):
+        # Islands on turns 1 to 3 (the land drop's order), the Forest on turn
+        # 4: {U}{U}{U}{G}, 4. The search takes the {G} and a {U}; Breeding
+        # Pool's {G} and the {U}{U} left pay Kodama's Reach ({2}{G}), which
+        # puts the library's one basic, a Forest, out tapped. Turn 5: six
+        # lands, three Islands, two Forests and the Pool: 6, 4 blue, 3 green.
+        self.each_search(["Island", "Island", "Island", "Forest", "Kodama's Reach"], ["Forest", "Breeding Pool"],
+                         {4: (4, 3, 1, 1), 5: (6, 4, 3, 1)})
+
+    def test_kodamas_reach_chooses_its_basics_beside_the_dual_found(self):
+        # Islands on turns 1 and 2, the Forest on turn 3: {G} and {U} pay the
+        # search, which takes Breeding Pool. Turn 4 (no land): 4 pay Kodama's
+        # Reach ({2}{G}): three lands out make {U}, two {G}, so its first
+        # basic is a Forest (tapped); then three and three, the Island (not the
+        # second Forest), the land drop. Turn 5: three Islands, two Forests, the Pool: 6, 4 blue,
+        # 3 green.
+        self.each_search(["Island", "Island", "Forest", "Kodama's Reach"],
+                         ["Forest", "Forest", "Island", "Breeding Pool"],
+                         {3: (3, 2, 1, 1), 5: (6, 4, 3, 1)})
+
+    def test_a_dual_found_is_no_basic_land_for_sodden_verdure(self):
+        # Turn 1 Forest, turn 2 Reliquary Tower (untapped; the Verdure would
+        # enter tapped); the search takes Breeding Pool. Turn 3: Sodden Verdure
+        # with one basic land out enters tapped: 3. Turn 4: 4, 2 blue, 3 green.
+        self.each_search(["Forest", "Reliquary Tower", "Sodden Verdure"], ["Forest", "Breeding Pool"],
+                         {3: (3, 1, 2, 1), 4: (4, 2, 3, 1)})
 
 
 class LandTableTests(unittest.TestCase):
