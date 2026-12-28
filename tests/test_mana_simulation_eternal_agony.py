@@ -444,6 +444,33 @@ class UrborgTests(unittest.TestCase):
         stats = drawn_game([URBORG, "Ash Barrens", "Swamp", "Swamp", "Crypt Ghast"])
         self.assertEqual((turn(stats, 4), turn(stats, 5)), ((4, 4, 0), (8, 8, 0)))
 
+    def test_crypt_ghast_counts_coffers_and_cairns_as_swamps_beside_urborg(self):
+        # "Whenever you tap a Swamp for mana, add an additional {B}.": one for
+        # each tap, whatever the land made.
+        # (A) Urborg and three Swamps pay the Ghast ({3}{B}) on turn 4. Turn 5,
+        # Cabal Coffers: the four other lands, {B}{B} each: 8; the Coffers'
+        # five Swamps less 2, and one more: 4. 12.
+        # (B) The Coffers tapped as a Swamp. Turn 1: Urborg pays Sol Ring,
+        # whose {C}{C} pays Arcane Signet. Turn 2, the Coffers: {B}{B}{C}{C}
+        # and the Signet, 5, pay the Ghast. Turn 3 (no land): Urborg {B}{B},
+        # the Coffers {B}{B}, {C}{C} and the Signet's {B} or {R}: 7.
+        # (C) Urborg, Graven Cairns and two Swamps pay the Ghast on turn 4.
+        # Turn 5 (no land): four lands, {B}{B} each.
+        cases = {"A": ([COFFERS, "Swamp", "Swamp", "Swamp"], 4, (4, 4, 0), (12, 12, 0)),
+                 "B": ([COFFERS, "Sol Ring", "Arcane Signet"], 2, (5, 3, 1), (7, 5, 1)),
+                 "C": (["Graven Cairns", "Swamp", "Swamp"], 4, (4, 4, 0), (8, 8, 0))}
+        for case, (cards, cast, before, after) in cases.items():
+            with self.subTest(case=case):
+                stats = drawn_game([URBORG, "Crypt Ghast"] + cards)
+                self.assertEqual((turn(stats, cast), turn(stats, cast + 1)), (before, after))
+
+    def test_coffers_and_cairns_are_no_swamps_for_crypt_ghast_without_urborg(self):
+        # Three Swamps and Graven Cairns pay the Ghast on turn 4. Turn 5, the
+        # Coffers: the Swamps {B}{B} each, the Coffers' three Swamps less 2,
+        # Cairns {C}: 8, 7 of it black.
+        stats = drawn_game(["Swamp", "Swamp", "Swamp", "Graven Cairns", "Crypt Ghast"], [FILLER] * 4 + [COFFERS])
+        self.assertEqual((turn(stats, 4), turn(stats, 5)), ((4, 3, 0), (8, 7, 0)))
+
 
 class FetchTests(unittest.TestCase):
     def test_a_fetched_land_enters_as_its_own_text_says(self):

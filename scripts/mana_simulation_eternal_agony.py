@@ -39,10 +39,11 @@ texts:
   fetch land is cracked as it is played, never kept as a Swamp.
 - Crypt Ghast adds one {B} for each Swamp tapped for mana: the Swamp-typed
   lands (Swamp, Leechridden Swamp, Blood Crypt, Smoldering Marsh, Turbulent
-  Crater) and, while Urborg, Tomb of Yawgmoth is out, every land. Kept as
-  they read: Cabal Coffers (its own count of Swamps, never doubled) and
-  Graven Cairns (its filter ability is not played, "conservative": {C}, or
-  {B} beside Urborg).
+  Crater) and, while Urborg, Tomb of Yawgmoth is out, every land, Cabal
+  Coffers and Graven Cairns included (2026-12-28). It is one {B} for each
+  tap, whatever the land makes: a Coffers tapped for several mana gets one.
+- Graven Cairns: its filter ability is not played ("conservative"): {C}, or
+  {B} beside Urborg.
 - Cabal Coffers ("{2}, {T}: Add {B} for each Swamp you control.") is read as
   that many {B} less two. Its {2} is not taken out of the colours the other
   lands report: a turn can report red that the activation spent (reads high),
@@ -422,34 +423,22 @@ def compute_land_mana(name: str, battlefield_lands: list[str], has_crypt_ghast: 
     Crypt Ghast: one extra {B} for each Swamp tapped for mana (is_swamp).
     """
     urborg = has_urborg(battlefield_lands)
+    ghast = 1 if has_crypt_ghast and is_swamp(name, battlefield_lands) else 0
 
-    # Special cases first (kept readings: no Crypt Ghast bonus)
     if name == "Cabal Coffers":
-        swamps = count_swamps(battlefield_lands)
-        net = max(0, swamps - 2)
-        if has_crypt_ghast:
-            net *= 2  # Crypt Ghast doubles each Swamp's B production, but Coffers isn't a Swamp...
-            # Actually: Crypt Ghast triggers per Swamp, Coffers adds B per Swamp.
-            # Coffers itself is not a Swamp (unless Urborg). Model: Coffers produces net B.
-            # If Urborg active, Coffers IS a Swamp, so Crypt Ghast would add extra B.
-            # Simplification: Coffers produces net B = swamps - 2.
-            # Crypt Ghast adds 1 extra B per Swamp tapped for mana, not per Coffers activation.
-            # Don't double Coffers output. Reset.
-            net = max(0, swamps - 2)
+        net = max(0, count_swamps(battlefield_lands) - 2)
         if urborg:
             net = max(net, 1)  # or tapped as the Swamp it is
-        return (net, 0, 0, 0)
+        return (net + ghast, 0, 0, 0)
 
     if name == "Graven Cairns":
         # Default: {C}. Filter mode requires B/R input from elsewhere.
         # Model as C-only for simplicity (conservative).
-        return (1, 0, 0, 0) if urborg else (0, 0, 1, 0)
+        return (1 + ghast, 0, 0, 0) if urborg else (0, 0, 1, 0)
 
     if name == "Bloodstained Mire":
         # Should already be cracked; if somehow on board, treat as 0
         return (0, 0, 0, 0)
-
-    ghast = 1 if has_crypt_ghast and is_swamp(name, battlefield_lands) else 0
 
     if name == PATHWAY:
         if pathway_face == "B":
