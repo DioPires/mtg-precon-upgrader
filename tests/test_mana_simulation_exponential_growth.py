@@ -28,9 +28,10 @@ How the module plays Kodama's Reach (its choices, where the card leaves them
 to the player): it takes as many basics as the library holds, up to two. The
 first goes onto the battlefield tapped: an Island while the lands out that
 make {U} are no more than those that make {G}, else a Forest, falling back to
-the other. If no land was played this turn, the second is played as the land
-drop, untapped, chosen the same way; otherwise it goes to the hand, the first
-basic in library order. The module never shuffles after a search.
+the other. The second is chosen the same way, the first counted among the
+lands out: if no land was played this turn it is played as the land drop,
+untapped; otherwise it goes to the hand. The module never shuffles after a
+search.
 
 The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 2026-11-30): the pool is looked at after the land drop and after each card
@@ -535,6 +536,61 @@ class ForestSearchTests(unittest.TestCase):
         # with one basic land out enters tapped: 3. Turn 4: 4, 2 blue, 3 green.
         self.each_search(["Forest", "Reliquary Tower", "Sodden Verdure"], ["Forest", "Breeding Pool"],
                          {3: (3, 1, 2, 1), 4: (4, 2, 3, 1)})
+
+
+class KodamasReachTests(unittest.TestCase):
+    """Kodama's Reach ({2}{G}): "Search your library for up to two basic land
+    cards, reveal those cards, put one onto the battlefield tapped and the
+    other into your hand, then shuffle." Which basic is which is the module's
+    choice (owner decision 2026-12-28 for the one that goes to the hand): each
+    by the scarcer colour, an Island while the lands out that make {U} are no
+    more than those that make {G}, else a Forest, else the other; the first,
+    tapped, counts for the second. Here turn 3's land drop is made and its
+    three lands pay the Reach; the basic in the hand is turn 4's land drop.
+    ``bottom`` lists the library's basics, the lowest first. figures: total,
+    {U}, {G}, Zimone."""
+
+    def played(self, lands, bottom, want):
+        stats = one_game([*lands, "Kodama's Reach"], bottom=bottom)
+        self.assertEqual({turn: figures(stats, turn) for turn in want}, want)
+
+    def test_the_basic_for_the_hand_is_of_the_scarcer_colour(self):
+        # Island, Forest, Forest: one land makes {U}, two {G}: the first is an
+        # Island; two and two, a tie: again an Island, wherever a Forest lies.
+        # Turn 4: three Islands, two Forests: 5, 3 blue, 2 green.
+        for bottom in (["Forest", "Island", "Island"], ["Island", "Forest", "Island"], ["Island", "Island", "Forest"]):
+            with self.subTest(library=bottom):
+                self.played(["Island", "Forest", "Forest"], bottom, {3: (3, 1, 2, 1), 4: (5, 3, 2, 1)})
+
+    def test_the_first_basic_counts_for_the_second(self):
+        # Command Tower ({G} or {U}), Island, Forest: two make {U}, two {G}:
+        # the first is an Island; three and two: the second is a Forest.
+        # Turn 4: the Tower, two Islands, two Forests: 5, 3 blue, 3 green.
+        for bottom in (["Island", "Island", "Forest"], ["Forest", "Island", "Island"]):
+            with self.subTest(library=bottom):
+                self.played(["Command Tower", "Island", "Forest"], bottom, {3: (3, 2, 2, 1), 4: (5, 3, 3, 1)})
+
+    def test_the_lands_in_the_hand_do_not_count(self):
+        # As above with a second Forest in the hand (the land drop's order:
+        # the Tower, the Island, a Forest): on the battlefield three make {U}
+        # and two {G}, so the second is a Forest all the same (with the hand's
+        # Forest counted, a tie: an Island). Turn 4 plays one Forest, turn 5
+        # the other: 6, 3 blue, 4 green.
+        self.played(["Command Tower", "Island", "Forest", "Forest"], ["Island", "Island", "Forest"],
+                    {4: (5, 3, 3, 1), 5: (6, 3, 4, 1)})
+
+    def test_with_one_basic_type_left_the_other_goes_to_the_hand(self):
+        # Island, Forest, Forest: the first is the one Island; two and two
+        # ask for an Island, none is left: a Forest: 2 blue, 3 green. The
+        # Tower, Island, Forest: the first is an Island; three and two ask for
+        # a Forest, none is left: an Island: 4 blue, 2 green.
+        self.played(["Island", "Forest", "Forest"], ["Forest", "Island", "Forest"], {4: (5, 2, 3, 1)})
+        self.played(["Command Tower", "Island", "Forest"], ["Island", "Island"], {4: (5, 4, 2, 1)})
+
+    def test_with_one_basic_left_none_goes_to_the_hand(self):
+        # The library's one basic enters tapped: turn 4 has no land drop: 4.
+        self.played(["Island", "Forest", "Forest"], ["Island"], {4: (4, 2, 2, 1), 5: (4, 2, 2, 1)})
+        self.played(["Island", "Forest", "Forest"], ["Forest"], {4: (4, 1, 3, 1), 5: (4, 1, 3, 1)})
 
 
 class VineglimmerSnarlTests(unittest.TestCase):

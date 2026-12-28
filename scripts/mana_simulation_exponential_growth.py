@@ -34,6 +34,13 @@ before one that enters tapped, then one that makes both colours before a Forest
 (among equals, the one nearest the library's bottom). It enters as its own text
 says, as those lands do from the hand.
 
+Kodama's Reach puts one basic onto the battlefield tapped and the other into
+the hand, each chosen by the scarcer colour, the first counted for the second
+(owner decision 2026-12-28 for the one that goes to the hand): an Island while
+the lands out that make {U} are no more than those that make {G}, else a
+Forest, else the other. With no land played this turn, the one for the hand is
+played at once as the land drop.
+
 Vineglimmer Snarl enters untapped when the hand it leaves holds a Forest or
 Island card to reveal ("you may reveal a Forest or Island card from your
 hand"): a Forest, an Island, Breeding Pool, Sodden Verdure or Turbulent
@@ -484,12 +491,13 @@ class GameState:
 
         return base
 
-    def _fetch_land(self, fetch_type: str, enters_tapped: bool | None):
+    def _fetch_land(self, fetch_type: str, enters_tapped: bool | None, to_hand: bool = False):
         """Land search. "forest" (Three Visits, Nature's Lore) takes the
         Forest card the land drop would play first; "basic" (Kodama's Reach,
         Fabled Passage) an Island while the lands out that make {U} are no
         more than those that make {G}, else a Forest, falling back to the
-        other. ``enters_tapped`` None: as the land's own text says."""
+        other. ``enters_tapped`` None: as the land's own text says.
+        ``to_hand``: the land found goes to the hand instead."""
         u_sources = sum(1 for l in self.battlefield_lands if l in U_PRODUCING_LANDS)
         g_sources = sum(1 for l in self.battlefield_lands if l in G_PRODUCING_LANDS)
 
@@ -509,6 +517,9 @@ class GameState:
         if targets:
             idx = targets[0]
             card = self.library.pop(idx)
+            if to_hand:
+                self.hand.append(card)
+                return
             if enters_tapped is None:
                 enters_tapped = land_enters_tapped(card, self.battlefield_lands, self.hand)
             self.battlefield_lands.append(card)
@@ -668,11 +679,8 @@ class GameState:
                             pool.flexible += f
                     elif cramp.get("to_hand"):
                         # Kodama's Reach after the land drop: the second basic goes
-                        # to the hand (the first one in library order).
-                        extra = next((c for c in self.library if c in BASIC_FORESTS | BASIC_ISLANDS), None)
-                        if extra is not None:
-                            self.library.remove(extra)
-                            self.hand.append(extra)
+                        # to the hand (colour rule above).
+                        self._fetch_land("basic", None, to_hand=True)
                     self._record_point(pool)
 
 
