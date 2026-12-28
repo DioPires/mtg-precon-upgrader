@@ -1,6 +1,6 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
-chain-ignition, gathering-shadow, hidden-legion, stampede-acres, tidal-legion
-and zada-hedron-grinder).
+chain-ignition, gathering-shadow, hidden-legion, stampede-acres, tidal-legion,
+witherbloom-the-balancer and zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
@@ -40,7 +40,10 @@ EARLY_LANDS = 2            # a fetch land's early lands (ScarcestColour) are loo
 # or green. Land types: "Mountain Plains"; a basic land has the type "Basic"
 # too. Where a rule or a search names several types, any one of them will do.
 # A kind of card is one word of its type line's front half ("Dragon"); a card
-# with changeling is of every kind, "Changeling" itself among them.
+# with changeling is of every kind, "Changeling" itself among them, but for the
+# words before the dash (CARD_TYPES): it is a "Creature" when its line says so.
+CARD_TYPES = frozenset({"Basic", "Legendary", "Snow", "World", "Artifact", "Battle", "Creature", "Enchantment",
+                        "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"})
 
 
 @dataclass(frozen=True)
@@ -202,8 +205,20 @@ class Rock:
     published: Category = Category.ROCKS
 
 
+@dataclass(frozen=True, kw_only=True)
+class ManaCreature:
+    """What a creature that makes mana is counted as, whatever it makes, each
+    fact as a Rock's or a Land's of that name. ``keeps``: whether a mulligan
+    counts it as a mana source. ``castable``: whether it counts as a castable
+    spell while it is in the hand. ``published``: where the composition counts
+    it, among the rocks or the spells; a game does not read it."""
+    keeps: bool = False
+    castable: bool = True
+    published: Category = Category.SPELLS
+
+
 @dataclass(frozen=True)
-class Creature:
+class Creature(ManaCreature):
     """A creature that makes ``makes`` from the turn after it is cast; with
     ``per``, a kind, once for each card of that kind out as the turn starts
     (no land is counted). ``one_colour``: all its mana of a turn is of one of
@@ -215,10 +230,26 @@ class Creature:
 
 
 @dataclass(frozen=True)
-class CreatureColours:
+class CreatureColours(ManaCreature):
     """A creature that makes, from the turn after it is cast, one mana of each
     colour among the creature cards out as the turn starts, in the order
     WUBRG."""
+
+
+@dataclass(frozen=True)
+class LessPerCreature:
+    """What comes off the commander's cost for the creatures out, read at each
+    payment: ``off`` for each card of ``counted``, mana creatures of the deck,
+    from the moment it is paid for, and for each creature the deck is assumed
+    to have besides. ``assumed``: how many those are on turns 1, 2, ..., the
+    last number standing for every later turn; they cost no mana, make none and
+    are counted nowhere else. A number may be lower than the one before it:
+    each is how many are out that turn, and creatures die. Empty, where
+    ``counted`` names a card, is none on any turn. A creature that is not in
+    ``counted`` comes off only as one of the assumed."""
+    off: str
+    counted: tuple[str, ...]
+    assumed: tuple[int, ...] = ()
 
 
 class Goes(Enum):
@@ -282,17 +313,18 @@ class ManaDeck:
     """One deck's facts. ``colours``: those of its coloured symbols and of its
     record, in the order WUBRG. A turn casts ``rocks`` then ``searches`` in
     the order written, each at most once, then ``creatures``, the cheapest as
-    printed first, then ``reducers`` in the order written, each once a game,
-    then the commander, once a game, where ``casts_commander`` says so, then
-    every other permanent card of the kind ``deploys`` whose cost takes mana,
-    the cheapest first, then ``payoffs``, the cards named, in the order the
-    hand holds them, each once a game.
+    printed first, or, with a ``cast_order``, all three in the one order it
+    names them in, each at most once, then ``reducers`` in the order written,
+    each once a game, then the commander, once a game, where
+    ``casts_commander`` says so, then every other permanent card of the kind
+    ``deploys`` whose cost takes mana, the cheapest first, then ``payoffs``,
+    the cards named, in the order the hand holds them, each once a game.
 
     ``eminence`` comes off each spell of the kind ``discounted``, whatever is
     out, and what ``reducers`` gives a card comes off each once that card is
     out: symbol by symbol, never below nothing, a hybrid symbol never. The
     commander, taken to be of that kind, gets the reducers' and not the
-    eminence.
+    eminence, and ``commander_less`` for the creatures out.
 
     ``deployed_mana``: what a deployed card makes from the moment it is paid
     for. The commander on the battlefield and the payoffs cast make no mana and
@@ -317,6 +349,8 @@ class ManaDeck:
     casts_commander: bool = False
     payoffs: tuple[str, ...] = ()
     figures: Mapping[str, Figure | PayoffsCast] = field(default_factory=dict)
+    cast_order: tuple[str, ...] = ()
+    commander_less: LessPerCreature | None = None
 
     def __post_init__(self):
         cards = ("lands", "rocks", "searches", "creatures", "reducers", "deployed_mana")
@@ -380,21 +414,30 @@ class ManaDeck:
                 raise self.refusal(f"{name}: {search} is not read: it finds land types of the deck, "
                                    "and each land goes where Goes says")
         for name, creature in self.creatures.items():
-            if not (isinstance(creature, CreatureColours) or isinstance(creature, Creature)
-                    and self.reads_mana(creature.makes) and is_kind(creature.per)
-                    and type(creature.one_colour) is bool):
+            if not ((isinstance(creature, CreatureColours) or isinstance(creature, Creature)
+                     and self.reads_mana(creature.makes) and is_kind(creature.per)
+                     and type(creature.one_colour) is bool)
+                    and type(creature.keeps) is bool and type(creature.castable) is bool
+                    and creature.published in (Category.ROCKS, Category.SPELLS)):
                 raise self.refusal(f"{name}: {creature} is not read")
             if name in self.of_one_colour and ("C" in creature.makes or len(set(pool_of(creature.makes))) > 1):
                 raise self.refusal(f"{name}: {creature} is not read: mana that is all of one colour is each of the "
                                    "same colours, and colourless is none")
         if len(self.of_one_colour) > 1:
             raise self.refusal(f"{' and '.join(self.of_one_colour)}: the mana of one card alone can be of one colour")
+        order, mana_cards = self.cast_order, sorted([*self.rocks, *self.searches, *self.creatures])
+        if not (isinstance(order, tuple) and all(isinstance(name, str) for name in order)
+                and (order == () or sorted(order) == mana_cards)):
+            raise self.refusal(f"cast_order={order!r} is not read: it is a tuple that names each rock, search and "
+                               "mana creature once")
+        if self.commander_less is not None and not self.reads_less(self.commander_less):
+            raise self.refusal(f"commander_less={self.commander_less!r} is not read: a cost comes off for mana "
+                               f"creatures of the deck, each once, and for those assumed on turns 1 to {NUM_TURNS}")
         if not (is_kind(self.discounted) and is_kind(self.deploys)):
             raise self.refusal(f"{self.discounted!r} or {self.deploys!r} is no kind of card")
         discounts = {**({} if self.eminence == "" else {"the eminence": self.eminence}), **self.reducers}
         for name, off in discounts.items():
-            if not (self.discounted and isinstance(off, str)
-                    and re.fullmatch(rf"(\{{([0-9]+|[{self.colours}])\}})+", off)):
+            if not (self.discounted and self.reads_off(off)):
                 raise self.refusal(f"{name}: {off!r} is not read: numbers and the deck's colours come off "
                                    "the spells of a kind the deck names")
         for name, makes in self.deployed_mana.items():
@@ -425,6 +468,21 @@ class ManaDeck:
         colours."""
         return isinstance(makes, str) and bool(makes.split()) and all(
             word == "C" or len(set(word)) == len(word) and set(word) <= set(self.colours) for word in makes.split())
+
+    def reads_off(self, off: str) -> bool:
+        """Whether ``off`` is what can come off a cost: numbers and the deck's
+        colours."""
+        return isinstance(off, str) and bool(re.fullmatch(rf"(\{{([0-9]+|[{self.colours}])\}})+", off))
+
+    def reads_less(self, less: LessPerCreature) -> bool:
+        match less:
+            case LessPerCreature(off, tuple(counted), tuple(assumed)):
+                return (self.reads_off(off) and self.parse_mana_cost(off)["total"] > 0
+                        and all(isinstance(name, str) and name in self.creatures for name in counted)
+                        and len(set(counted)) == len(counted)
+                        and all(type(number) is int and number >= 0 for number in assumed)
+                        and len(assumed) <= NUM_TURNS and (any(assumed) or bool(counted) and not assumed))
+        return False
 
     def reads_types(self, types: str) -> bool:
         """Whether each of ``types`` is a type of a land of the deck."""
@@ -695,8 +753,8 @@ def pay_symbols(pool: list[int], cost: Cost) -> list[int] | None:
 class Cards:
     """The costs and kinds of a run's cards, read off the card data when a game
     first asks and kept. Of costs, as printed: what a mana card costs and, apart
-    from it, what a castable spell costs (a mana creature's, and a land search's
-    that counts as a spell, are kept as both)."""
+    from it, what a castable spell costs (a mana creature's and a land search's
+    that count as spells are kept as both)."""
 
     def __init__(self, deck: ManaDeck, metadata: dict, land_set: set[str]):
         self.deck, self.metadata, self.land_set = deck, metadata, land_set
@@ -712,8 +770,8 @@ class Cards:
 
     def is_a(self, name: str, kind: str) -> bool:
         if (name, kind) not in self.kinds:
-            self.kinds[name, kind] = (kind in self.types(name)
-                                      or "Changeling" in (self.metadata.get(name, {}).get("oracle_text") or ""))
+            self.kinds[name, kind] = (kind in self.types(name) or kind not in CARD_TYPES
+                                      and "Changeling" in (self.metadata.get(name, {}).get("oracle_text") or ""))
         return self.kinds[name, kind]
 
     def colours(self, name: str) -> int:
@@ -747,13 +805,15 @@ class Cards:
 
     def spell(self, name: str) -> Cost | None:
         """What a card that counts as a castable spell costs: no land (but one
-        declared ``castable``), rock or (Rules.searches_are_spells) land
-        search, with a cost that takes mana or holds {X}. None for any other
-        card, one paid with life alone included (a known limit)."""
+        declared ``castable``), mana creature declared not to be, rock or
+        (Rules.searches_are_spells) land search, with a cost that takes mana or
+        holds {X}. None for any other card, one paid with life alone included
+        (a known limit)."""
         if name not in self.spells:
             cost = self.metadata.get(name, {}).get("mana_cost")
             if (not cost or name in self.land_set and not self.deck.lands[name].castable or name in self.deck.rocks
-                    or name in self.deck.searches and not self.deck.rules.searches_are_spells):
+                    or name in self.deck.searches and not self.deck.rules.searches_are_spells
+                    or name in self.deck.creatures and not self.deck.creatures[name].castable):
                 self.spells[name] = None
             else:
                 symbols = self.deck.parse_mana_cost(cost)
@@ -774,6 +834,7 @@ class Point(NamedTuple):
     hand: tuple[str, ...]
     offs: tuple[Cost, ...]      # what each cost reducer out takes off
     kind_out: int               # the cards of the deployed kind out
+    commander: Cost             # what the commander costs
 
 
 class Game:
@@ -912,17 +973,16 @@ class Game:
             self.hand.remove(land)
             self.play_land(land)
         self.point(self.pool())
-        for name in self.deck.rocks:
-            if name in self.hand and (left := self.cast(name, self.engine.rock_costs[name])) is not None:
-                if self.deck.rocks[name].once:
-                    self.point(left + self.engine.makes[name])
-                else:
-                    self.rocks.append(name)
-                    self.point(left + self.rock_makes(name))
-        self.cast_searches()
-        for name in sorted((name for name in self.hand if name in self.deck.creatures),
-                           key=lambda name: (self.cards.printed_cost(name).total, name)):
-            if (left := self.cast(name, self.cards.printed_cost(name))) is not None:
+        searched = 0
+        for name in self.mana_cards():
+            if name not in self.hand:
+                continue
+            if name in self.deck.rocks:
+                self.cast_rock(name)
+            elif name in self.deck.searches:
+                if searched < self.deck.rules.searches_a_turn:
+                    searched += self.cast_search(name)
+            elif (left := self.cast(name, self.cards.printed_cost(name))) is not None:
                 self.creatures.append(name)
                 self.point(left)
         for name, off in self.engine.reducers.items():
@@ -932,7 +992,7 @@ class Game:
                 self.offs += off,
                 self.point(left)
         if (self.deck.casts_commander and not self.commander_out
-                and (left := pay(self.points[-1].pool, self.engine.commander.less(self.offs))) is not None):
+                and (left := pay(self.points[-1].pool, self.points[-1].commander)) is not None):
             self.commander_out = True
             self.point(left + tuple(mana for name in self.rocks if self.deck.rocks[name].needs
                                     for mana in self.rock_makes(name)))
@@ -943,6 +1003,35 @@ class Game:
                     and (left := self.cast(name, self.cards.printed_cost(name))) is not None):
                 self.payoffs.append(name)
                 self.point(left)
+
+    def mana_cards(self) -> Iterable[str]:
+        """The deck's rocks, searches and mana creatures, in the order a turn
+        casts them. With no ``cast_order``, every copy of a creature in the
+        hand, read once the rocks and searches are cast."""
+        if self.deck.cast_order:
+            yield from self.deck.cast_order
+            return
+        yield from self.deck.rocks
+        yield from self.deck.searches
+        yield from sorted((name for name in self.hand if name in self.deck.creatures),
+                          key=lambda name: (self.cards.printed_cost(name).total, name))
+
+    def cast_rock(self, name: str):
+        if (left := self.cast(name, self.engine.rock_costs[name])) is None:
+            return
+        if self.deck.rocks[name].once:
+            self.point(left + self.engine.makes[name])
+        else:
+            self.rocks.append(name)
+            self.point(left + self.rock_makes(name))
+
+    def commander_cost(self) -> Cost:
+        """What the commander costs beside the cards out now."""
+        offs, less = self.offs, self.deck.commander_less
+        if less:
+            assumed = less.assumed[min(self.turn, len(less.assumed)) - 1] if less.assumed else 0
+            offs += self.engine.commander_off * (assumed + sum(name in less.counted for name in self.creatures))
+        return self.engine.commander.less(offs)
 
     def deploy(self):
         """The cards cast for their kind alone, the cheapest first, ties broken
@@ -957,7 +1046,7 @@ class Game:
     def point(self, pool: Pool):
         kind = self.deck.deploys
         out = sum(self.cards.is_a(card, kind) for card in self.rocks + self.creatures + self.others) if kind else 0
-        self.points.append(Point(pool, tuple(self.hand), self.offs, out))
+        self.points.append(Point(pool, tuple(self.hand), self.offs, out, self.commander_cost()))
 
     def cast(self, name: str, cost: Cost) -> Pool | None:
         """Pay for a card in the hand from the turn's last point; what is left,
@@ -967,17 +1056,13 @@ class Game:
             self.hand.remove(name)
         return left
 
-    def cast_searches(self):
-        """One with nothing to find stays in the hand."""
-        cast = 0
-        for name, search in self.deck.searches.items():
-            if name not in self.hand or cast == self.deck.rules.searches_a_turn:
-                continue
-            cost = self.cards.printed_cost(name)
-            if (not self.engine.of_types[search.finds].isdisjoint(self.library)
-                    and (left := self.cast(name, cost)) is not None):
-                cast += 1
-                self.point(left + self.search(search))
+    def cast_search(self, name: str) -> bool:
+        """Whether it was cast: one with nothing to find stays in the hand."""
+        search, cost = self.deck.searches[name], self.cards.printed_cost(name)
+        if self.engine.of_types[search.finds].isdisjoint(self.library) or (left := self.cast(name, cost)) is None:
+            return False
+        self.point(left + self.search(search))
+        return True
 
     def search(self, search: LandSearch) -> Pool:
         """Resolve a land search; returns the mana of the lands it lets us
@@ -1051,6 +1136,8 @@ class ManaEngine:
     def __init__(self, deck: ManaDeck):
         self.deck = deck
         self.commander = cost_of(deck.parse_mana_cost(deck.commander_cost))
+        self.commander_off = ((cost_of(deck.parse_mana_cost(deck.commander_less.off)),)
+                              if deck.commander_less else ())       # for each creature
         # What each mana card makes, whatever else is out.
         makes = {name: card.makes for table in (deck.lands, deck.rocks, deck.creatures) for name, card in table.items()
                  if not isinstance(card, CreatureColours)}
@@ -1059,7 +1146,8 @@ class ManaEngine:
                       for name, made in {**makes, **deck.deployed_mana}.items()}
         self.reducers = {name: cost_of(deck.parse_mana_cost(off)) for name, off in deck.reducers.items()}
         self.rock_costs = {name: cost_of(deck.parse_mana_cost(rock.cost)) for name, rock in deck.rocks.items()}
-        self.mulligan_rocks = {name for name, rock in deck.rocks.items() if rock.keeps}
+        self.mulligan_sources = {name for table in (deck.rocks, deck.creatures) for name, card in table.items()
+                                 if card.keeps}
         # A land's richer mana and its condition; the mana it is placed as; a type granted and the bit of its colour.
         self.richer = {name: (pool_of(land.richer[0]), land.richer[1])
                        for name, land in deck.lands.items() if land.richer}
@@ -1140,12 +1228,14 @@ class ManaEngine:
         return cards
 
     def classify_cards(self, decklist: list[str], metadata: dict) -> dict:
-        """The composition the exporter publishes: a land (``is_land``) or a
-        rock counts where it is declared ``published``."""
+        """The composition the exporter publishes: a land (``is_land``), a rock
+        or a mana creature counts where it is declared ``published``."""
         classified = {category.value: [] for category in Category}
         for name in decklist:
             if name in self.deck.rocks:
                 category = self.deck.rocks[name].published
+            elif name in self.deck.creatures:
+                category = self.deck.creatures[name].published
             elif not self.is_land(name, metadata):
                 category = Category.SPELLS
             else:
@@ -1156,26 +1246,26 @@ class ManaEngine:
     # Mulligan
 
     def should_mulligan(self, hand: list[str], land_set: set[str]) -> bool:
-        """At most one mana source (lands and the rocks that ``keeps`` counts),
-        or too many lands."""
-        return (sum(card in land_set or card in self.mulligan_rocks for card in hand) <= 1
+        """At most one mana source (lands, and the rocks and mana creatures
+        that ``keeps`` counts), or too many lands."""
+        return (sum(card in land_set or card in self.mulligan_sources for card in hand) <= 1
                 or sum(card in land_set for card in hand) > self.deck.rules.most_lands)
 
     def bottom_cards(self, game: Game, count: int) -> list[str]:
         """The cards a paid mulligan bottoms: the ones that are no mana source,
         highest mana value first. Only when those run out are the rest ranked:
         a hand of five or more lands gives up its lands next, the land drop's
-        lowest first, then its rocks; any other hand its rocks before its
-        lands."""
+        lowest first, then its other sources, highest mana value first; any
+        other hand those before its lands."""
         land_set = game.cards.land_set
 
         def by_value(cards):
             return sorted(cards, key=lambda c: game.cards.metadata.get(c, {}).get("cmc", 0), reverse=True)
-        bottom = by_value(c for c in game.hand if c not in land_set and c not in self.mulligan_rocks)
+        bottom = by_value(c for c in game.hand if c not in land_set and c not in self.mulligan_sources)
         if len(bottom) < count:
             lands = sorted((c for c in game.hand if c in land_set), key=game.land_rank)
-            rocks = by_value(c for c in game.hand if c not in land_set and c in self.mulligan_rocks)
-            bottom += lands + rocks if len(lands) >= 5 else rocks + lands
+            others = by_value(c for c in game.hand if c not in land_set and c in self.mulligan_sources)
+            bottom += lands + others if len(lands) >= 5 else others + lands
         return bottom[:count]
 
     def commander_mulligan(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Game:
@@ -1246,7 +1336,7 @@ class ManaEngine:
                     by_turn[t].append(most)
                     without[t] += most == 0
                 # The points that pay for the commander, read while a figure turns on them.
-                paying = [point for point in game.points if self.pays(point, self.commander.less(point.offs))
+                paying = [point for point in game.points if self.pays(point, point.commander)
                           ] if by_point or commander_turn is None else []
                 if commander_turn is None and paying:
                     commander_turn = t

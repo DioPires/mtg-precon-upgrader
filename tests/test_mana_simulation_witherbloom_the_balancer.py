@@ -30,8 +30,9 @@ Expected values are read off the card texts (data/card-metadata.json,
   Remembrance costs {2}{B} and Swiftfoot Boots {2}: spells the module never
   casts, read by its "a spell castable" figure. Forest adds {G}.
 
-The module counts {B}, {G}, {C} and flexible ({B} or {G}) mana; the colour
-figures are black plus flexible and green plus flexible. Under the
+The module's declaration is played by scripts/mana_engine_lib.py. A mana is
+{B}, {G}, {C} or one of either colour, which counts in both colour figures.
+Under the
 spendable-mana reading (owner-approved plan, decisions 2 and 3, 2026-11-30)
 the pool is looked at after the land drop and after each card paid for; the
 turn's total and each colour are the highest over those points, and
@@ -40,8 +41,9 @@ count when payable at one of them. A generic cost is paid with {C} first,
 then {B}, then {G}, then mana of either colour.
 
 Each case runs the module's simulation (``_run_chunk``, the function the
-exporter's ``run_parallel`` runs for each chunk) with the random generator
-seeded, or with the shuffle pinned where the library order decides the case.
+exporter's ``run_parallel`` runs for each chunk, or ``run_simulation``, which
+it calls) with the random generator seeded, or with the shuffle pinned where
+the library order decides the case.
 """
 
 import importlib
@@ -317,6 +319,486 @@ class LandEntryTests(unittest.TestCase):
                             rest=["Forest"] + [FILLER] * 12)
         self.assertEqual((stats["b_by_turn"][1], stats["g_by_turn"][1], stats["mana_by_turn"][2]),
                          ([0], [1], [2]))
+
+
+BLANK = "Filler Card"   # no card data: never a land, a mana source or a castable spell
+LLANOWAR, DEEP_SHADOW, BIRDS = "Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"
+CUB, TENDER, VITALITY = "Badgermole Cub", "Bloom Tender", "Enduring Vitality"
+SOL_RING, SIGNET, VISITS = "Sol Ring", "Arcane Signet", "Three Visits"
+WOOD, MIRE, MARKET, CATACOMBS = "Tainted Wood", "Twilight Mire", "High Market", "Verdant Catacombs"
+TOMB, MORTUARY = "Overgrown Tomb", "Underground Mortuary"
+
+
+def dealt(hand, draws=(), bottom=()):
+    """A deck in the order it is dealt from its end: ``hand`` padded with
+    blanks, the draws of turns 1, 2, ... in order, blanks after them, and
+    ``bottom``, from the bottom up, where a search finds it and no draw
+    reaches it."""
+    return [*bottom, *[BLANK] * (14 - len(draws)), *reversed(draws), *[BLANK] * (7 - len(hand)), *reversed(hand)]
+
+
+def played(hand, draws=(), bottom=()):
+    """The record of one game dealt so."""
+    order = dealt(hand, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.run_simulation(list(order), METADATA, 1)
+
+
+def game_of(hand, draws=(), bottom=()):
+    """One game dealt so, no turn played: the lands out, in the order they came
+    out, and what she costs at a point are in no figure of the record."""
+    order = dealt(hand, draws, bottom)
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.commander_mulligan(list(order), METADATA, {*order} & {*sim.DECK.lands})
+
+
+def lands_out(hand, draws=(), bottom=()):
+    """The lands of one game of lands and blanks dealt so, in the order they
+    came out, one a turn."""
+    game = game_of(hand, draws, bottom)
+    for turn in range(1, len(hand) + len(draws) + 1):
+        game.play_turn(turn)
+    return game.lands
+
+
+def on(stats, *which):
+    """(mana, black, green) on each of the turns ``which``."""
+    return [colours(stats, t) for t in which]
+
+
+def mulligans(stats):
+    (taken,) = stats["mulligan_attempts"]
+    return taken
+
+
+class CastOrderTests(unittest.TestCase):
+    """A turn casts, each once and from what the ones before it leave: Sol Ring
+    {1}, Arcane Signet {2}, Llanowar Elves {G}, Elves of Deep Shadow {G}, Birds
+    of Paradise {G}, Three Visits {1}{G}, Badgermole Cub {1}{G}, Bloom Tender
+    {1}{G}, Enduring Vitality {1}{G}{G}. Each game holds two neighbours of that
+    order and the mana for one of them. Figures: (mana, black, green)."""
+
+    def test_two_neighbours_and_mana_for_one(self):
+        cases = {
+            # T1: the Forest pays Sol Ring, whose {C}{C} pay the Signet ({B}
+            # or {G}): 2, B 1, G 1. (The Signet first: not payable, T1 (2, 0, 1).)
+            (SOL_RING, SIGNET): (["Forest", SOL_RING, SIGNET], [], [], {1: (2, 1, 1)}),
+            # T2: two Forests pay the Signet, whose one pays the Elves, drawn.
+            # T3: two Forests, the Signet, the Elves: 4. (The Elves first: the
+            # one Forest left cannot pay the Signet: T2 no black, T3 3.)
+            (SIGNET, LLANOWAR): (["Forest", "Forest", SIGNET], [BLANK, LLANOWAR], [], {2: (2, 1, 2), 3: (4, 1, 4)}),
+            # T1: the Forest pays Llanowar Elves. T2: {G}{G}. (Deep Shadow:
+            # {G}{B}.)
+            (LLANOWAR, DEEP_SHADOW): (["Forest", LLANOWAR, DEEP_SHADOW], [], [], {1: (1, 0, 1), 2: (2, 0, 2)}),
+            # T1: Deep Shadow. T2: {G}{B}. (The Birds: one of either, G 2.)
+            (DEEP_SHADOW, BIRDS): (["Forest", DEEP_SHADOW, BIRDS], [], [], {1: (1, 0, 1), 2: (2, 1, 1)}),
+            # T2: two Forests; one pays the Birds, drawn; the other cannot pay
+            # Three Visits. T3: two Forests and the Birds, 3; they pay it, and
+            # the Forest found is untapped. T4: 4. (Three Visits first: its
+            # Forest pays the Birds, T3 4.)
+            (BIRDS, VISITS): (["Forest", "Forest", VISITS], [BLANK, BIRDS], ["Forest"],
+                              {2: (2, 0, 2), 3: (3, 1, 3), 4: (4, 1, 4)}),
+            # T2: two Forests pay Three Visits, which finds the Tomb, {B} or
+            # {G}: B 1. (The Cub: no black.)
+            (VISITS, CUB): (["Forest", "Forest", VISITS, CUB], [], [TOMB], {2: (2, 1, 2), 3: (3, 1, 3)}),
+            # T1: Llanowar Elves. T2: {G}{G}{G} pay the Cub, one left. T3: two
+            # Forests, the Elves, and the Cub's two (its land and the Elves):
+            # 5. (The Tender: its {G}, 4.)
+            (CUB, TENDER): (["Forest", "Forest", LLANOWAR, CUB, TENDER], [], [], {2: (3, 0, 3), 3: (5, 0, 5)}),
+            # T3: three Forests pay the Tender, drawn, one left. T4: three
+            # Forests and its {G}: 4, no black. (The Vitality: {B} or {G}, B 1.)
+            (TENDER, VITALITY): (["Forest"] * 3 + [VITALITY], [BLANK, BLANK, TENDER], [],
+                                 {3: (3, 0, 3), 4: (4, 0, 4)}),
+        }
+        for (first, second), (hand, draws, bottom, want) in cases.items():
+            for held in (hand, hand[::-1]):
+                with self.subTest(first=first, then=second, hand=held):
+                    self.assertEqual(on(played(held, draws, bottom), *want), list(want.values()))
+
+    def test_the_points_of_a_turn_with_a_rock_a_search_and_a_creature(self):
+        # T1: a Forest pays Llanowar Elves. T2: two Forests and the Elves,
+        # {G}{G}{G}; Sol Ring, drawn: {G}{G}{C}{C}; Three Visits ({C}, {G})
+        # finds the Tomb: {G}{C} and {B} or {G}; the Cub ({C}, {G}): the
+        # Tomb's one. The turn: 4 mana, B 1, G 3. A spell counts as castable
+        # when one of the four pays for it: Eternal Witness {1}{G}{G} the
+        # first, Parallel Lives {3}{G} the second, Cauldron of Essence
+        # {1}{B}{G} the third; Pitiless Plunderer {3}{B}, four mana and a
+        # black, none.
+        for spell, castable in (("Eternal Witness", 1), ("Parallel Lives", 1), ("Cauldron of Essence", 1),
+                                ("Pitiless Plunderer", 0)):
+            with self.subTest(spell=spell):
+                stats = played(["Forest", "Forest", LLANOWAR, VISITS, CUB, spell], [BLANK, SOL_RING], [TOMB])
+                self.assertEqual((on(stats, 1, 2), turns(stats, "castable_spell_by_turn", 2)),
+                                 ([(1, 0, 1), (4, 1, 3)], [0, castable]))
+
+
+class ManaCreatureTests(unittest.TestCase):
+    """Llanowar Elves {G} "{T}: Add {G}."; Elves of Deep Shadow {G} "{T}: Add
+    {B}. This creature deals 1 damage to you." (life is not tracked); Birds of
+    Paradise {G} "{T}: Add one mana of any color."; Badgermole Cub {1}{G} "When
+    this creature enters, earthbend 1." (a land becomes a creature) and
+    "Whenever you tap a creature for mana, add an additional {G}."; Bloom
+    Tender {1}{G}, one mana of each colour among the permanents (green, its
+    own; a black one is not read); Enduring Vitality {1}{G}{G} "Creatures you
+    control have '{T}: Add one mana of any color.'" (its own one is read)."""
+
+    def test_each_makes_its_mana_from_the_turn_after_it_is_cast(self):
+        # As many Forests as the card costs, the last one played on the turn
+        # it is cast: their mana alone that turn, and the card's beside it on
+        # the next (no land then): (mana, black, green).
+        cases = {LLANOWAR: (1, (2, 0, 2)), DEEP_SHADOW: (1, (2, 1, 1)), BIRDS: (1, (2, 1, 2)),
+                 CUB: (2, (3, 0, 3)), TENDER: (2, (3, 0, 3)), VITALITY: (3, (4, 1, 4))}
+        for creature, (cost, after) in cases.items():
+            with self.subTest(creature=creature):
+                self.assertEqual(on(played(["Forest"] * cost + [creature]), cost, cost + 1),
+                                 [(cost, 0, cost), after])
+
+    def test_a_creature_is_not_cast_a_mana_short(self):
+        # One Forest fewer than the card costs: the Forests' mana for good.
+        for creature, cost in ((CUB, 2), (TENDER, 2), (VITALITY, 3)):
+            with self.subTest(creature=creature):
+                self.assertEqual(turns(played(["Forest"] * (cost - 1) + [creature] + [SIGNET] * (cost == 2)),
+                                       "mana_by_turn", 4)[2:], [[cost - 1]] * 2)
+
+    def test_the_cub_counts_the_other_mana_creatures_and_no_rock(self):
+        # T1: the Forest pays Sol Ring, {C}{C}. T2: {G}{G}{C}{C}, 4, pay the
+        # Elves and the Cub. T3: the lands and Sol Ring, 4; the Elves; one
+        # more for the Cub's land and one for the Elves: 7, G 5 (8 with Sol
+        # Ring counted).
+        stats = played(["Forest", "Forest", SOL_RING, CUB, LLANOWAR])
+        self.assertEqual(on(stats, 1, 2, 3, 4), [(2, 0, 1), (4, 0, 2), (7, 0, 5), (7, 0, 5)])
+
+    def test_the_cub_counts_a_creature_from_the_turn_it_makes_mana(self):
+        # T2: the Cub. T3: two Forests and its land's one, 3; Deep Shadow,
+        # drawn, is cast. T4: 3, its {B}, and one more {G} for tapping it: 5.
+        stats = played(["Forest", "Forest", CUB], [BLANK, BLANK, DEEP_SHADOW])
+        self.assertEqual(on(stats, 2, 3, 4), [(2, 0, 2), (3, 0, 3), (5, 1, 4)])
+
+
+class MulliganTests(unittest.TestCase):
+    """A hand of one mana source or none is mulliganed: the lands, the two
+    rocks, Llanowar Elves, Elves of Deep Shadow and Birds of Paradise are the
+    sources. The first mulligan is free, the second bottoms one card; the same
+    seven is dealt each time here."""
+
+    def test_which_cards_keep_a_hand_with_one_land(self):
+        for card, taken in ((SOL_RING, 0), (SIGNET, 0), (LLANOWAR, 0), (DEEP_SHADOW, 0), (BIRDS, 0), (CUB, 2),
+                            (TENDER, 2), (VITALITY, 2), (VISITS, 2), ("Swiftfoot Boots", 2)):
+            with self.subTest(card=card):
+                self.assertEqual(mulligans(played(["Forest", card])), taken)
+
+    def test_no_hand_has_too_many_lands(self):
+        self.assertEqual(mulligans(played(["Swamp"] * 7)), 0)
+
+    def test_a_paid_mulligan_keeps_a_source_over_a_blank(self):
+        # The creature alone is one source: mulliganed twice, a blank (mana
+        # value 0) on the bottom. T1: a Forest, drawn, pays the creature. T2:
+        # 2. (On the bottom, for its mana value 1: 1.) The Cub is no source:
+        # it goes, and two Forests, drawn, make 2 on T3 (3 with it).
+        for creature in (LLANOWAR, DEEP_SHADOW, BIRDS):
+            with self.subTest(creature=creature):
+                stats = played([creature], ["Forest"])
+                self.assertEqual((mulligans(stats), turns(stats, "mana_by_turn", 2)), (2, [[1], [2]]))
+        stats = played([CUB], ["Forest", "Forest"])
+        self.assertEqual((mulligans(stats), turns(stats, "mana_by_turn", 3)), (2, [[1], [2], [2]]))
+
+    def test_when_every_card_is_a_source_which_goes(self):
+        # Two sevens of blanks go back; every card of the third is a source.
+        # Four lands: the sources go first, the highest mana value, then the
+        # first drawn: of three Forests, Tainted Wood and the three creatures
+        # of {G}, Llanowar Elves, drawn first. T1: Deep Shadow (cast before
+        # the Birds). T2: two Forests and its {B}. (A land on the bottom: T1
+        # Llanowar Elves, T2 no black.) Five lands: a land, the one the land
+        # drop ranks last, the Wood, and all four Forests are played: T4
+        # 4 Forests and the two creatures, 6; T5 no more land, 6 (7 with it).
+        def third(seven):
+            orders = iter([[BLANK] * 21, [BLANK] * 21, [BLANK] * 14 + seven[::-1]])
+            with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
+                return sim.run_simulation([BLANK] * 14 + seven, METADATA, 1)
+        four = third([LLANOWAR, "Forest", "Forest", "Forest", WOOD, DEEP_SHADOW, BIRDS])
+        self.assertEqual((mulligans(four), on(four, 1, 2)), (2, [(1, 0, 1), (3, 1, 2)]))
+        five = third([LLANOWAR, "Forest", WOOD, "Forest", "Forest", "Forest", BIRDS])
+        self.assertEqual((mulligans(five), turns(five, "mana_by_turn", 5)), (2, [[1], [3], [5], [6], [6]]))
+
+
+class CastableTests(unittest.TestCase):
+    def test_no_mana_card_in_the_hand_is_a_castable_spell(self):
+        # As many lands as the card costs, all of them {G} or {B} as it asks:
+        # payable from that turn. A rock, a search and a mana creature never
+        # count, nor does Hagra Mauling {2}{B}{B}, played as a land; Swiftfoot
+        # Boots {2} and Eternal Witness {1}{G}{G} do.
+        for card, land, cost, castable in (
+                (SOL_RING, "Forest", 1, 0), (SIGNET, "Forest", 2, 0), (VISITS, "Forest", 2, 0),
+                (LLANOWAR, "Forest", 1, 0), (DEEP_SHADOW, "Forest", 1, 0), (BIRDS, "Forest", 1, 0),
+                (CUB, "Forest", 2, 0), (TENDER, "Forest", 2, 0), (VITALITY, "Forest", 3, 0), (HAGRA, "Swamp", 4, 0),
+                ("Swiftfoot Boots", "Forest", 2, 1), ("Eternal Witness", "Forest", 3, 1)):
+            with self.subTest(card=card):
+                # Two sources keep each hand: a land more than the card costs.
+                stats = played([land] * (cost + 1) + [card])
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (cost, cost + 1)], [castable] * 2)
+
+
+class CompositionTests(unittest.TestCase):
+    def test_the_deck_as_published(self):
+        # data/commanders/witherbloom-the-balancer/deck.json: 37 lands (16
+        # basic), the two rocks and the six mana creatures among the rocks,
+        # Three Visits among the 54 spells. No game reads where a card is
+        # counted.
+        deck = json.loads((ROOT / "data" / "commanders" / "witherbloom-the-balancer" / "deck.json").read_text())
+        found = sim.classify_cards(sim.build_decklist(deck), METADATA)
+        self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 8, "spells": 54})
+        self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET, LLANOWAR, DEEP_SHADOW, BIRDS, CUB, TENDER,
+                                                         VITALITY]))
+        self.assertEqual((found["lands"].count("Swamp"), found["lands"].count("Forest"), HAGRA in found["lands"],
+                          VISITS in found["spells"]), (10, 6, True, True))
+
+
+class WitherbloomCostTests(unittest.TestCase):
+    """{6}{B}{G}, {1} less for each of Llanowar Elves, Elves of Deep Shadow and
+    Birds of Paradise out and for the creatures the module assumes: one on turn
+    3, two on 4, three on 5, four on 6, five from 7 on (the other three mana
+    creatures are among them). She is never cast. The first turn a point pays
+    for her:"""
+
+    def first(self, hand, draws=(), bottom=()):
+        return played(hand, draws, bottom)["commander_castable_turn"]
+
+    def test_with_no_creature_out(self):
+        # Turn 7, three lands: {1}{B}{G}, and not turn 6, {2}{B}{G}. Turn 6
+        # with four. Turn 5 with five lands: {3}{B}{G}. Turn 4 with four lands
+        # and Sol Ring, 6 mana: {4}{B}{G}.
+        for hand, turn in ((["Swamp", "Forest", "Swamp"], 7), (["Swamp", "Forest"] * 2, 6),
+                           (["Swamp", "Forest"] * 2 + ["Swamp"], 5), (["Swamp", "Forest"] * 2 + [SOL_RING], 4)):
+            with self.subTest(hand=hand):
+                self.assertEqual(self.first(hand), [turn])
+
+    def test_on_turn_three(self):
+        # T1: a Swamp (before the Forest by name) pays Sol Ring, which pays the
+        # Signet. T2: two Swamps, {C}{C} and the Signet, 5; {C} and the
+        # Signet's {G} pay Three Visits, which finds the Tomb. T3: the Forest;
+        # four lands and the rocks' 3: 7 mana, {5}{B}{G}. (With none assumed on
+        # turn 3, {6}{B}{G}, turn 4.)
+        hand = ["Forest", "Swamp", "Swamp", SOL_RING, SIGNET, VISITS]
+        stats = played(hand, bottom=[TOMB])
+        self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([[2], [5], [7]], [3]))
+        # One and no more: three lands, {C}{C} and the Signet, 6 mana, are one
+        # short of {5}{B}{G}; turn 4, {4}{B}{G}. (Two assumed: turn 3.)
+        self.assertEqual(self.first(["Forest", "Swamp", "Swamp", SOL_RING, SIGNET]), [4])
+
+    def test_none_is_assumed_on_turn_two(self):
+        # T1: the Swamp (before the Forest by name) pays Sol Ring, {C}{C} the
+        # Signet, its {G} Llanowar Elves. T2: Swamp, Forest, {C}{C}, the Signet
+        # and the Elves: 6 mana, and {5}{B}{G}. T3 (no land): 6 mana, one more
+        # creature: {4}{B}{G}.
+        stats = played(["Forest", "Swamp", SOL_RING, SIGNET, LLANOWAR])
+        self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([[2], [6], [6]], [3]))
+
+    def test_what_she_costs_at_each_point(self):
+        # T1: the Forest, {6}{B}{G}, none assumed; it pays Llanowar Elves, one
+        # creature out: {5}{B}{G}. T2 (no land, one point): {5}{B}{G}, none
+        # assumed. T3: one assumed, {4}{B}{G}.
+        def cost(generic):
+            return generic, (0, 0, 1, 0, 1), ()      # and {B}{G}: the pips in the order WUBRG, no hybrid
+        game, found = game_of(["Forest", LLANOWAR]), []
+        for turn in (1, 2, 3):
+            game.play_turn(turn)
+            found.append([point.commander for point in game.points])
+        self.assertEqual(found, [[cost(6), cost(5)], [cost(5)], [cost(4)]])
+
+    def test_five_are_assumed_at_most(self):
+        # Two lands: {1}{B}{G} from turn 7 to turn 10, one mana short. A third
+        # on turn 8, 9 or 10 pays it: five are still assumed.
+        self.assertEqual(self.first(["Swamp", "Forest"]), [])
+        for turn in (8, 9, 10):
+            with self.subTest(third_land=turn):
+                self.assertEqual(self.first(["Swamp", "Forest"], [BLANK] * (turn - 1) + ["Swamp"]), [turn])
+
+    def test_her_colours_are_never_reduced(self):
+        # Ten Forests: ten mana on turn 10 and no {B}.
+        self.assertEqual(self.first(["Forest"] * 7, ["Forest"] * 3), [])
+
+    def test_with_one_creature_out(self):
+        # Swamp, Forest and the creature's one, 3 from turn 3 on. Each of the
+        # three counted: {1}{B}{G} on turn 6. The Cub and the Tender are among
+        # the assumed ones: turn 7. The Vitality is too: four lands and its
+        # one, 5, pay {3}{B}{G} on turn 5 (counted: {3}{B}{G} on turn 4).
+        for creature, turn in ((LLANOWAR, 6), (DEEP_SHADOW, 6), (BIRDS, 6), (CUB, 7), (TENDER, 7)):
+            with self.subTest(creature=creature):
+                self.assertEqual(self.first(["Swamp", "Forest", creature]), [turn])
+        self.assertEqual(self.first(["Forest"] * 3 + ["Swamp", VITALITY]), [5])
+
+    def test_with_three_creatures_out(self):
+        # T1: the Forest pays Llanowar Elves. T2: {G}{G} pay Deep Shadow and
+        # the Birds. T3: {G}{G}{B} and the Birds' one, 4, and three creatures
+        # beside the one assumed: {2}{B}{G}. (One of the three not counted:
+        # {3}{B}{G}, turn 4.)
+        self.assertEqual(self.first(["Forest", LLANOWAR, DEEP_SHADOW, BIRDS]), [3])
+
+    def test_a_creature_cast_this_turn_counts_from_the_point_it_is_paid_for(self):
+        # Three lands. Turn 6: 3 mana and {2}{B}{G}; the Birds, drawn, take
+        # one mana and one off the cost: 2 and {1}{B}{G}. Turn 7: 4 mana and
+        # {B}{G}. (Counted from the turn's start: turn 6.)
+        self.assertEqual(self.first(["Swamp", "Forest", "Swamp"], [BLANK] * 5 + [BIRDS]), [7])
+
+
+class TaintedWoodPlaceTests(unittest.TestCase):
+    """"{T}: Add {C}. / {T}: Add {B} or {G}. Activate only if you control a
+    Swamp." The module places it in the land drop, and counts it when Verdant
+    Catacombs looks for the scarcer colour, as a land of no colour, whatever is
+    out (kept)."""
+
+    def test_alone_it_makes_colourless(self):
+        self.assertEqual(on(played([WOOD, BIRDS]), 1, 2), [(1, 0, 0), (1, 0, 0)])
+
+    def test_it_waits_for_a_basic_even_beside_a_swamp(self):
+        # T1: the Swamp (one colour, before the Forest by name). T2: the
+        # Forest, though the Wood would make {B} or {G}. T3: the Wood.
+        # (Placed by what it makes: T2 (2, 2, 1).)
+        self.assertEqual(on(played(["Forest", WOOD, "Swamp"]), 1, 2, 3), [(1, 1, 0), (2, 1, 1), (3, 2, 2)])
+
+    def test_the_catacombs_do_not_count_it(self):
+        # Swamp, Forest and the Wood on turns 1 to 3: one source of each
+        # colour. Turn 4: the Catacombs take the Swamp (black first among
+        # equals): {B}{B}{G} and the Wood's one. Counted as a black source it
+        # would send them for the Forest: (4, 2, 3). (Counted as both colours,
+        # still a tie: no game tells that from none.)
+        stats = played(["Swamp", "Forest", WOOD], [BLANK] * 3 + [CATACOMBS], ["Swamp", "Forest"])
+        self.assertEqual(on(stats, 3, 4), [(3, 2, 2), (4, 3, 2)])
+
+    def test_a_swamp_found_later_in_the_turn_leaves_its_mana_colourless(self):
+        # T1: the Forest pays Sol Ring. T2: the Wood: {G}{C}{C}{C}, 4; Three
+        # Visits finds the Tomb: {C}{C} and one {B} or {G}, so the Vitality
+        # {1}{G}{G} is not payable (it is by the cards: the Wood's {G}). T3:
+        # High Market, 6: the Vitality. T4: 7.
+        stats = played(["Forest", SOL_RING, WOOD, VISITS, VITALITY], [BLANK, BLANK, MARKET], [TOMB])
+        self.assertEqual(turns(stats, "mana_by_turn", 4)[1:], [[4], [6], [7]])
+
+
+class LandReadingTests(unittest.TestCase):
+    """The order of the land drop: a fetch land; an untapped land of both
+    colours, of one, of none; a tapped land of both colours, of one, of none;
+    the later name among equals. Hissing Quagmire "enters tapped", {B} or {G};
+    Memorial to Folly "enters tapped", {B}; Krosan Verge "enters tapped",
+    {C}."""
+
+    def test_twilight_mire_is_a_free_mana_of_either_colour(self):
+        # Kept: the card alone makes {C} ("{B/G}, {T}: Add {B}{B}, {B}{G}, or
+        # {G}{G}." costs one). T1: one, {B} or {G}, which pays Llanowar Elves.
+        # T2: the two.
+        self.assertEqual(on(played([MIRE, LLANOWAR]), 1, 2), [(1, 1, 1), (2, 1, 2)])
+
+    def test_the_cemetery_enters_untapped_beside_a_swamp_or_a_forest(self):
+        # "This land enters tapped unless you control a Swamp or a Forest."
+        for basic, want in (("Swamp", [(1, 1, 0), (2, 2, 1)]), ("Forest", [(1, 0, 1), (2, 1, 2)])):
+            with self.subTest(beside=basic):
+                self.assertEqual(on(played([basic, "Woodland Cemetery"]), 1, 2), want)
+
+    def test_the_land_drop_plays_each_rank_in_order(self):
+        # T1: Verdant Catacombs for a Swamp. T2: Command Tower. T3: the Swamp.
+        # T4: High Market. T5 to T7: the Quagmire, the Memorial, the Verge,
+        # each tapped on its turn. T8: all seven.
+        hand = [CATACOMBS, "Command Tower", "Swamp", MARKET, "Hissing Quagmire", "Memorial to Folly", "Krosan Verge"]
+        for held in (hand, hand[::-1]):
+            with self.subTest(hand=held):
+                self.assertEqual(on(played(held, bottom=["Swamp"]), *range(1, 9)),
+                                 [(1, 1, 0), (2, 2, 1), (3, 3, 1), (4, 3, 1), (4, 3, 1), (5, 4, 2), (6, 5, 2),
+                                  (7, 5, 2)])
+
+    def test_the_order_of_the_lands_of_a_rank(self):
+        # The later name first, by what each is that turn. The record tells
+        # few of these apart, so the lands out are read: the Marsh is tapped
+        # beside three lands, the Glade beside fewer than two, the Cemetery
+        # with no Swamp or Forest out, the Castle with no Swamp.
+        marsh, glade, cemetery, castle = "Blooming Marsh", "Deathcap Glade", "Woodland Cemetery", "Castle Locthwain"
+        both = [marsh, "Command Tower", glade, "Exotic Orchard", "Llanowar Wastes", TOMB, MIRE]
+        for hand, draws, bottom, want in (
+                (both, [cemetery], [], [MIRE, TOMB, cemetery, *both[4:0:-1], marsh]),
+                ([marsh, "Command Tower"], [], [], ["Command Tower", marsh]),
+                ([TOMB, cemetery], [BLANK, MIRE], [], [TOMB, cemetery, MIRE]),
+                ([TOMB, cemetery], [BLANK, CATACOMBS], ["Swamp"], [TOMB, "Swamp", cemetery]),
+                (["Forest", castle, "Swamp"], [], [], ["Swamp", "Forest", castle]),
+                ([MARKET, "Phyrexian Tower", WOOD], [], [], [WOOD, "Phyrexian Tower", MARKET]),
+                ([glade, "Hissing Quagmire", MORTUARY, cemetery], [], [],
+                 [cemetery, MORTUARY, glade, "Hissing Quagmire"]),
+                ([glade, "Hissing Quagmire"], [], [], ["Hissing Quagmire", glade]),
+                (["Bojuka Bog", castle, "Crypt of Agadeem", HAGRA, "Memorial to Folly"], [], [],
+                 ["Memorial to Folly", HAGRA, "Crypt of Agadeem", castle, "Bojuka Bog"]),
+                (["Krosan Verge", "Myriad Landscape"], [], [], ["Myriad Landscape", "Krosan Verge"])):
+            with self.subTest(hand=hand, draws=draws):
+                self.assertEqual(lands_out(hand, draws, bottom), want)
+
+    def test_the_later_name_goes_first_among_equals(self):
+        for held in (["Forest", "Swamp"], ["Swamp", "Forest"]):
+            self.assertEqual(on(played(held), 1, 2), [(1, 1, 0), (2, 1, 1)])
+
+
+class CatacombsTests(unittest.TestCase):
+    """Verdant Catacombs: "Search your library for a Swamp or Forest card, put
+    it onto the battlefield". With at most two lands out, Overgrown Tomb where
+    it is there; else the basic of the colour the lands out make less of, black
+    among equals; else the card nearest to the library's bottom."""
+
+    def test_overgrown_tomb_with_at_most_two_lands_out(self):
+        library = ["Swamp", "Forest", TOMB]
+        for hand, draws, turn, want in ((["Forest", CATACOMBS], [], 1, (1, 1, 1)),
+                                        (["Swamp", "Forest"], [BLANK, BLANK, CATACOMBS], 3, (3, 2, 2)),
+                                        # Three out, two of them black: the Forest. (The Tomb: B 3.)
+                                        (["Swamp", "Forest", "Swamp"], [BLANK] * 3 + [CATACOMBS], 4, (4, 2, 2))):
+            with self.subTest(lands_out=turn - 1):
+                self.assertEqual(on(played(hand, draws, library), turn), [want])
+
+    def test_the_basic_of_the_scarcer_colour_black_among_equals(self):
+        # One black, one green, High Market: the Swamp, wherever the two
+        # stand. Beside Deep Shadow too, whose {B} is not counted: T4 5 mana.
+        for library in (["Forest", "Swamp"], ["Swamp", "Forest"]):
+            for creature, want in ((BLANK, (4, 2, 1)), (DEEP_SHADOW, (5, 3, 1))):
+                with self.subTest(library=library, beside=creature):
+                    stats = played(["Swamp", "Forest", MARKET, creature], [BLANK] * 3 + [CATACOMBS], library)
+                    self.assertEqual(on(stats, 4), [want])
+            # Two black, one green: the Forest.
+            stats = played(["Swamp", "Forest", "Swamp"], [BLANK] * 3 + [CATACOMBS], library)
+            self.assertEqual(on(stats, 4), [(4, 2, 2)])
+
+    def test_no_other_land_goes_before_the_basic(self):
+        # T1: the Catacombs before the Forest, no land out: a tie, so black,
+        # and the Swamp, untapped, not Underground Mortuary, nearer to the
+        # bottom (tapped, T1 no mana). T2: the Forest.
+        stats = played(["Forest", CATACOMBS], bottom=[MORTUARY, "Swamp"])
+        self.assertEqual(on(stats, 1, 2), [(1, 1, 0), (2, 1, 1)])
+
+    def test_with_no_such_basic_the_card_nearest_to_the_bottom(self):
+        # A tie, so black, and no Swamp there. Underground Mortuary, the
+        # lowest: tapped, T4 the three lands, T5 four, {B} or {G} among them.
+        # The Forest, the lowest: T4 four.
+        for library, want in (([MORTUARY, "Forest"], [(3, 1, 1), (4, 2, 2)]),
+                              (["Forest", MORTUARY], [(4, 1, 2), (4, 1, 2)])):
+            with self.subTest(library=library):
+                stats = played(["Swamp", "Forest", MARKET], [BLANK] * 3 + [CATACOMBS], library)
+                self.assertEqual(on(stats, 4, 5), want)
+
+
+class ThreeVisitsTests(unittest.TestCase):
+    """More of its games are in tests/test_mana_simulation_mana_cards.py."""
+
+    def test_overgrown_tomb_then_a_forest_then_underground_mortuary(self):
+        # T1, T2: Swamp and Forest, {B}{G}, pay it. The Tomb and the Forest
+        # are untapped, one more point below the turn's highest: B 1, G 1
+        # either way. T3 (no land): three lands, the Tomb's one of either, the
+        # Forest's {G}, the Mortuary's (tapped on T2) of either. With none of
+        # them left it is not cast: 2.
+        for library, want in ((["Forest", MORTUARY, TOMB], (3, 2, 2)), ([TOMB, MORTUARY, "Forest"], (3, 2, 2)),
+                              ([MORTUARY, "Forest"], (3, 1, 2)), ([MORTUARY], (3, 2, 2)), (["Swamp"], (2, 1, 1))):
+            with self.subTest(library=library):
+                self.assertEqual(on(played(["Swamp", "Forest", VISITS], bottom=library), 2, 3), [(2, 1, 1), want])
+
+    def test_the_land_it_finds_pays_this_turn_unless_it_enters_tapped(self):
+        # T1: Llanowar Elves. T2: {G}{G}{G} pay it; the one left and the land
+        # found pay the Tender, whose {G} is there on T3: 5; the Mortuary is
+        # tapped: no Tender on T2, 4 on T3.
+        for found, third in ((TOMB, 5), ("Forest", 5), (MORTUARY, 4)):
+            with self.subTest(found=found):
+                stats = played(["Forest", "Forest", LLANOWAR, VISITS, TENDER], bottom=[found])
+                self.assertEqual(turns(stats, "mana_by_turn", 3), [[1], [3], [third]])
 
 
 if __name__ == "__main__":
