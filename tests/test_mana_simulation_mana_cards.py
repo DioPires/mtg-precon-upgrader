@@ -938,10 +938,11 @@ class SeedcoreTests(unittest.TestCase):
 
     def test_it_pays_no_colour_of_another_spell(self):
         # Neither an instant nor a creature that is not Phyrexian; a generic
-        # cost it pays (the Apparition's {1} beside a Plains).
+        # cost it pays (the Apparition's {1} beside a Godless Shrine, {W} or
+        # {B}).
         self.assertEqual((self.castable([SEEDCORE] * 2 + ["Swords to Plowshares"], 1),
                           self.castable([SEEDCORE, "Island", "Grateful Apparition"], 2),
-                          self.castable([SEEDCORE, "Plains", "Grateful Apparition"], 2)),
+                          self.castable([SEEDCORE, "Godless Shrine", "Grateful Apparition"], 2)),
                          ([0], [0, 0], [0, 1]))
 
     def test_reflecting_pool_copies_its_colours_without_the_restriction(self):

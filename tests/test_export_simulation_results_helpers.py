@@ -2478,6 +2478,30 @@ class DrawEngineGoldfishTests(unittest.TestCase):
         self.assertIn(self.RECURRING_PARAGRAPH, methodology)
 
 
+def basic_of(deck_id):
+    """A basic land for a deck's mana simulation to play, which stops on a land
+    it does not declare: of the deck's colours, in data/index.json's order, the
+    first whose basic the deck holds (creeping-corruption, white first, holds
+    no Plains), or its first colour's where it holds none of them
+    (titan-convergence; verdant-tide holds Snow-Covered Forests)."""
+    root = Path(__file__).resolve().parent.parent
+    colors, = (deck["colors"] for deck in json.loads((root / "data" / "index.json").read_text())["commanders"]
+               if deck["id"] == deck_id)
+    held = {entry["name"] for entry in json.loads(
+        (root / "data" / "commanders" / deck_id / "deck.json").read_text())["decklist"]}
+    basics = [{"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest", "C": "Wastes"}[color]
+              for color in colors]
+    return next((basic for basic in basics if basic in held), basics[0])
+
+
+def commander_of(deck_id):
+    """The card data of a deck's commander, which a mana simulation whose
+    ``DECK`` names one stops without (creeping-corruption's)."""
+    root = Path(__file__).resolve().parent.parent
+    name = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())["commander"]
+    return {name: FLEET_METADATA[name]}
+
+
 class TurnOneDrawTests(unittest.TestCase):
     """Turn 1 has a draw step (owner-approved 2026-11-23). The simulators
     model a four-player free-for-all Commander game, in which no player skips
@@ -2489,8 +2513,6 @@ class TurnOneDrawTests(unittest.TestCase):
     FILLER = "Probe Filler"
     FILLER_CARD = {"type_line": "Sorcery", "mana_cost": "{9}", "cmc": 9.0,
                    "oracle_text": "", "colors": []}
-    BASIC = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain",
-             "G": "Forest", "C": "Wastes"}
     TAPPED_FOREST = {"type_line": "Land", "mana_cost": "", "cmc": 0.0,
                      "oracle_text": "This land enters tapped.\n{T}: Add {G}.", "colors": []}
 
@@ -2564,7 +2586,7 @@ class TurnOneDrawTests(unittest.TestCase):
         # the shuffle pinned (library order = list order; draws pop the end).
         # Opening seven: two copies of the deck's dearest rock (two mana
         # sources: the hand is kept) and five fillers, no land. On top of the
-        # library: the deck's first-colour basic. The turn-1 draw takes it,
+        # library: the deck's basic (basic_of). The turn-1 draw takes it,
         # the land drop plays it, and a rock of mana value 2 or more cannot be
         # cast from one land: one mana on turn 1. zada-hedron-grinder's and
         # scorched-orbit's only rock is Sol Ring ({1}: "{T}: Add {C}{C}."): the
@@ -2576,9 +2598,6 @@ class TurnOneDrawTests(unittest.TestCase):
         # has no land: 0. Skipping the turn-1 draw, drawing it after the land
         # drop or drawing two on turn 2 would leave turn 1 at 0 too; drawing
         # two on turn 1 would reach the basic in the control.
-        root = Path(__file__).resolve().parent.parent
-        colors = {deck["id"]: deck["colors"] for deck in json.loads(
-            (root / "data" / "index.json").read_text())["commanders"]}
         self.assertTrue(exporter.DECKS)
         for deck_id, _name, _export in exporter.DECKS:
             with self.subTest(deck=deck_id):
@@ -2587,8 +2606,8 @@ class TurnOneDrawTests(unittest.TestCase):
                 rock = max(sorted(module.ROCK_DEFS),
                            key=lambda name: self._rock_cost(module.ROCK_DEFS[name]))
                 cost = self._rock_cost(module.ROCK_DEFS[rock])
-                land = self.BASIC[colors[deck_id][0]]
-                metadata = {land: CARDS[land], self.FILLER: self.FILLER_CARD,
+                land = basic_of(deck_id)
+                metadata = {land: CARDS[land], self.FILLER: self.FILLER_CARD, **commander_of(deck_id),
                             rock: {"type_line": "Artifact", "mana_cost": "{%d}" % cost,
                                    "cmc": float(cost), "oracle_text": "", "colors": []}}
                 turn_one = {}
@@ -2616,7 +2635,6 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
     ManaSimPaidMulliganCountTests tests what is chosen once a hand runs out
     of the module's own candidates."""
 
-    BASIC = TurnOneDrawTests.BASIC
     # Made up: a sorcery with no mana cost (mana value 0), which no mana
     # simulation counts as castable, and a {9} sorcery, castable with nine
     # lands.
@@ -2630,7 +2648,7 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
     def test_every_mana_simulation_draws_the_bottomed_card_last(self):
         # Each deck's mana simulation through run_simulation, one game with
         # the shuffle pinned (library order = list order; draws pop the end).
-        # The deck: nine of its first-colour basic under a seven of six
+        # The deck: nine of its basic (basic_of) under a seven of six
         # Probe Blanks and the {9} sorcery. The seven has no mana source, so
         # it is mulliganed twice (the pinned shuffle deals it again each
         # time) and kept on the paid mulligan, which bottoms the most
@@ -2644,17 +2662,14 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
         # On the top of the library instead it would be drawn on turn 1:
         # mana 0, 1, ..., 9. Lost instead of bottomed, turn 10 would have
         # nothing castable; kept in hand as well, turn 9 would.
-        root = Path(__file__).resolve().parent.parent
-        colors = {deck["id"]: deck["colors"] for deck in json.loads(
-            (root / "data" / "index.json").read_text())["commanders"]}
         self.assertTrue(exporter.DECKS)
         for deck_id, _name, _export in exporter.DECKS:
             with self.subTest(deck=deck_id):
                 module = importlib.import_module(
                     "mana_simulation_" + deck_id.replace("-", "_"))
-                land = self.BASIC[colors[deck_id][0]]
+                land = basic_of(deck_id)
                 metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD,
-                            self.NINE: self.NINE_CARD}
+                            self.NINE: self.NINE_CARD, **commander_of(deck_id)}
                 args = ([land] * 9 + [self.NINE] + [self.BLANK] * 6, metadata)
                 if deck_id == "titan-convergence":  # run_simulation rebinds it
                     self.addCleanup(setattr, module, "_land_set", module._land_set)
@@ -2681,7 +2696,6 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
     GameState): two sevens of Probe Blanks, which hold no mana source and are
     mulliganed, then the seven under test, kept on the paid mulligan."""
 
-    BASIC = TurnOneDrawTests.BASIC
     BLANK = ManaSimMulliganBottomTests.BLANK
     BLANK_CARD = ManaSimMulliganBottomTests.BLANK_CARD
     SOL_RING = {"type_line": "Artifact", "mana_cost": "{1}", "cmc": 1.0,
@@ -2720,22 +2734,19 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         return blanks, rest
 
     def _setup(self, deck_id):
-        root = Path(__file__).resolve().parent.parent
-        colors = {deck["id"]: deck["colors"] for deck in json.loads(
-            (root / "data" / "index.json").read_text())["commanders"]}
         module = importlib.import_module("mana_simulation_" + deck_id.replace("-", "_"))
-        land = self.BASIC[colors[deck_id][0]]
+        land = basic_of(deck_id)
         rock = max(sorted(module.ROCK_DEFS),
                    key=lambda name: TurnOneDrawTests._rock_cost(module.ROCK_DEFS[name]))
         cost = TurnOneDrawTests._rock_cost(module.ROCK_DEFS[rock])
-        metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD,
+        metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD, **commander_of(deck_id),
                     rock: {"type_line": "Artifact", "mana_cost": "{%d}" % cost,
                            "cmc": float(cost), "oracle_text": "", "colors": []}}
         return module, land, rock, metadata
 
     def test_every_mana_simulation_bottoms_a_land_from_a_seven_of_lands(self):
         # run_simulation, one game. The kept seven: seven of the deck's
-        # first-colour basic, over nine Probe Blanks. One basic goes to the
+        # basic (basic_of), over nine Probe Blanks. One basic goes to the
         # bottom: six lands in the kept hand, played on turns 1-6 (one mana
         # each); turns 1-9 draw the Blanks and turn 10 draws the bottomed
         # basic, the seventh land. Mana on turns 1-10: 1, ..., 6, 6, 6, 6, 7.
@@ -2760,8 +2771,8 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                     ({2: 1}, {6: 1}, [[1], [2], [3], [4], [5], [6], [6], [6], [6], [7]]))
 
     def test_every_mana_simulation_bottoms_from_a_seven_of_lands_and_sources(self):
-        # Four kept sevens, each over nine Probe Blanks, of the deck's first-
-        # colour basic and its dearest rock: seven rocks; one basic and six
+        # Four kept sevens, each over nine Probe Blanks, of the deck's
+        # basic (basic_of) and its dearest rock: seven rocks; one basic and six
         # rocks; four basics and three rocks; five basics and two rocks. The
         # first three hands hold fewer than five lands, so a rock goes to the
         # bottom and every basic is kept; the five-land hand bottoms a basic.

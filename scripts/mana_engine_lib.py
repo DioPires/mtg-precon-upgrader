@@ -1,6 +1,7 @@
 """The mana simulation's shared engine (anvil-chorus, broodfire-hatchery,
-chain-ignition, gathering-shadow, hidden-legion, stampede-acres, tidal-legion,
-witherbloom-the-balancer and zada-hedron-grinder).
+chain-ignition, creeping-corruption, gathering-shadow, hidden-legion,
+stampede-acres, tidal-legion, witherbloom-the-balancer and
+zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
@@ -116,6 +117,25 @@ class Copies:
     ``could``. Lands that copy have no type to copy."""
 
 
+@dataclass(frozen=True)
+class OnlyFor:
+    """Other mana the one mana of a card may be, spent on one spell alone
+    ("Spend this mana only to cast ..."). ``makes``: its colours, one word, one
+    or more of them not in the card's own. ``kind``: the words the front half
+    of a spell's type line holds, all of them ("Phyrexian Creature"); a card
+    with changeling is of every creature type and of no card type its line does
+    not name. The commander is read the same way (``ManaDeck.commander``). For
+    such a spell the mana is of any of these colours or the card's own (no cost
+    read here asks for {C}); for any other spell, and for an ability, it is
+    what the card ``makes``.
+    ``counted``: whether the colour figures, the land drop, a fetch land and a
+    search count it as the first or as the second. Its place in a payment is
+    one for every deck (``pay``)."""
+    makes: str
+    kind: str
+    counted: bool = False
+
+
 class Category(Enum):
     """Where the published composition counts a card: a key of what
     ``ManaEngine.classify_cards`` returns."""
@@ -148,7 +168,9 @@ class Land:
     colourless mana makes that colour alone, since no cost read here asks for
     {C}. A card in the hand or the library has its declared types, and the
     place of the granting land in the land drop does not count what it would
-    bring the others."""
+    bring the others.
+    ``only_for``: what its mana may be besides, for spells of a kind; a land
+    that copies takes those colours free of the restriction."""
     makes: str | Copies
     rank: int
     entry: Entry = Untapped()
@@ -159,6 +181,7 @@ class Land:
     placed_as: str | None = None
     could: str = ""
     grants: tuple[str, str] | None = None
+    only_for: OnlyFor | None = None
 
 
 @dataclass(frozen=True)
@@ -174,6 +197,14 @@ class ScarcestColour:
 
 
 @dataclass(frozen=True)
+class MissingColours:
+    """Which land a fetch land finds: the one of the most colours that no land
+    out makes, then of the most colours, then the nearest to the library's
+    bottom. What the rocks and creatures out make is not counted, and how the
+    land would enter decides nothing."""
+
+
+@dataclass(frozen=True)
 class Fetch:
     """A land sacrificed as it is played for a land of the types ``finds``
     out of the library, which is the turn's land drop: tapped by its own entry
@@ -184,17 +215,18 @@ class Fetch:
     finds: str
     rank: int
     untapped_from: int = 1
-    choice: ScarcestColour | None = None
+    choice: ScarcestColour | MissingColours | None = None
     # Itself it makes nothing, enters untapped, has no type and is no spell.
     makes, entry, types, castable, published = "", Untapped(), "", False, Category.LANDS
-    richer, placed_as, could, grants = None, None, "", None
+    richer, placed_as, could, grants, only_for = None, None, "", None, None
 
 
 @dataclass(frozen=True)
 class Rock:
     """An artifact that makes ``makes`` from the moment it is paid for.
     ``needs``: while that condition holds only. ``once``: at that moment only,
-    used up. ``keeps``: whether a mulligan counts it as a mana source.
+    used up. ``tapped``: enters tapped, so from the turn after it is paid for.
+    ``keeps``: whether a mulligan counts it as a mana source.
     ``published``: where the composition counts it, among the rocks or the
     spells; a game does not read it."""
     cost: str
@@ -203,6 +235,7 @@ class Rock:
     once: bool = False
     keeps: bool = True
     published: Category = Category.ROCKS
+    tapped: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -223,10 +256,11 @@ class Creature(ManaCreature):
     ``per``, a kind, once for each card of that kind out as the turn starts
     (no land is counted). ``one_colour``: all its mana of a turn is of one of
     the colours ``makes`` names, chosen as it is spent ("X mana of any one
-    color"); one card of a deck, in one copy."""
+    color"); one card of a deck, in one copy. ``only_for``: as a Land's."""
     makes: str
     per: str = ""
     one_colour: bool = False
+    only_for: OnlyFor | None = None
 
 
 @dataclass(frozen=True)
@@ -326,6 +360,10 @@ class ManaDeck:
     commander, taken to be of that kind, gets the reducers' and not the
     eminence, and ``commander_less`` for the creatures out.
 
+    ``commander``: the commander's name, which a deck with an OnlyFor states:
+    whether that mana may be of its further colours for the commander is read
+    off the type line of that name in the card data.
+
     ``deployed_mana``: what a deployed card makes from the moment it is paid
     for. The commander on the battlefield and the payoffs cast make no mana and
     are counted for no kind and no colour. ``figures``: the record's keys beyond
@@ -351,6 +389,7 @@ class ManaDeck:
     figures: Mapping[str, Figure | PayoffsCast] = field(default_factory=dict)
     cast_order: tuple[str, ...] = ()
     commander_less: LessPerCreature | None = None
+    commander: str = ""
 
     def __post_init__(self):
         cards = ("lands", "rocks", "searches", "creatures", "reducers", "deployed_mana")
@@ -368,6 +407,7 @@ class ManaDeck:
         if not isinstance(self.payoffs, tuple):
             raise self.refusal(f"payoffs={self.payoffs!r} is not read: it is a tuple of card names")
         named = [name for table in (*(getattr(self, table) for table in cards), self.payoffs) for name in table]
+        named += [self.commander] if self.commander != "" else []
         for name in named:
             if not (isinstance(name, str) and name and name == name.strip()):
                 raise self.refusal(f"{name!r} is no card name")
@@ -386,8 +426,8 @@ class ManaDeck:
             if not self.reads_entry(land.entry):
                 raise self.refusal(f"{name}: {land.entry} is not read")
             if isinstance(land, Fetch) and not self.reads_choice(land):
-                raise self.refusal(f"{name}: {land.choice} is not read: it names lands of a colour "
-                                   "that the fetch land finds, each once")
+                raise self.refusal(f"{name}: {land.choice} is not read: it is MissingColours(), or names lands of a "
+                                   "colour that the fetch land finds, each once")
             if land.richer is not None and not self.reads_richer(land):
                 raise self.refusal(f"{name}: richer={land.richer!r} is not read: it is one mana of every colour the "
                                    "land makes and more, and the NeedsLand or NeedsOtherMana it asks for")
@@ -400,9 +440,11 @@ class ManaDeck:
             if land.grants is not None and not self.reads_grants(land.grants):
                 raise self.refusal(f"{name}: grants={land.grants!r} is not read: it is a type of a land of the deck, "
                                    "not Basic, and one of the deck's colours")
+            self.check_only_for(name, land)
         for name, rock in self.rocks.items():
             if not (isinstance(rock, Rock) and self.reads_mana(rock.makes) and type(rock.once) is bool
                     and type(rock.keeps) is bool and rock.published in (Category.ROCKS, Category.SPELLS)
+                    and type(rock.tapped) is bool and not (rock.tapped and (rock.once or rock.needs))
                     and (rock.needs is None or rock.needs == NeedsCommander() and self.casts_commander
                          and not rock.once)):
                 raise self.refusal(f"{name}: {rock} is not read")
@@ -423,6 +465,12 @@ class ManaDeck:
             if name in self.of_one_colour and ("C" in creature.makes or len(set(pool_of(creature.makes))) > 1):
                 raise self.refusal(f"{name}: {creature} is not read: mana that is all of one colour is each of the "
                                    "same colours, and colourless is none")
+            if isinstance(creature, Creature):
+                self.check_only_for(name, creature)
+        if self.commander == "" and any(getattr(card, "only_for", None)
+                                        for card in (*self.lands.values(), *self.creatures.values())):
+            raise self.refusal("commander='' is not read: a deck with mana for spells of a kind names its commander, "
+                               "whose type line says whether that mana is for the commander too")
         if len(self.of_one_colour) > 1:
             raise self.refusal(f"{' and '.join(self.of_one_colour)}: the mana of one card alone can be of one colour")
         order, mana_cards = self.cast_order, sorted([*self.rocks, *self.searches, *self.creatures])
@@ -509,7 +557,7 @@ class ManaDeck:
 
     def reads_choice(self, land: Fetch) -> bool:
         match land.choice:
-            case None:
+            case None | MissingColours():
                 return True
             case ScarcestColour(tuple(early)):
                 return (all(isinstance(name, str) and name in self.lands_of(land.finds)
@@ -551,6 +599,27 @@ class ManaDeck:
                 return (self.reads_types(kind) and is_kind(kind) and kind != "Basic"
                         and len(colour) == 1 and colour in self.colours)
         return False
+
+    def check_only_for(self, name: str, card: Land | Fetch | Creature):
+        """``only_for`` is one mana beside the card's one: of a card whose mana
+        is neither counted by a kind, of one colour, richer nor copied. Nor is
+        it a land's in a deck where a land ``grants`` a colour, which that same
+        mana could be for any spell; a granted type is a land's, so it changes
+        nothing of a creature's mana."""
+        match card.only_for:
+            case None:
+                return
+            case OnlyFor(str(makes), str(kind), bool()):
+                if (self.reads_mana(makes) and makes.split() == [makes] and kind and " ".join(kind.split()) == kind
+                        and isinstance(card.makes, str) and len(card.makes.split()) == 1
+                        and pool_of(makes)[0] & COLOURED & ~pool_of(card.makes)[0]
+                        and (not (card.richer or any(land.grants for land in self.lands.values()))
+                             if isinstance(card, Land) else not (card.per or card.one_colour))):
+                    return
+        raise self.refusal(f"{name}: only_for={card.only_for!r} is not read: beside the card's one mana it is one of "
+                           "a further colour of the deck, with no blanks, and the words of the type line it is for, "
+                           "one blank between them; and that card's mana is not richer, copied, counted by a kind or "
+                           "of one colour, nor a land's in a deck where a land grants a type")
 
     def check_typed_cost(self, name: str, cost: str):
         """A cost written in the declaration is symbols and nothing else: one
@@ -637,11 +706,15 @@ def standard_record(colours: str) -> dict:
 
 # One mana is a number: a bit for each colour it may be, or the one for
 # colourless; and ONE_COLOUR on each of several mana that will all be of the
-# same one of their colours (a pool holds one such group). A pool is the mana
-# to spend, in the order its sources stand.
+# same one of their colours (a pool holds one such group). RESTRICTED and the
+# bits above it, one for each card of a deck with an OnlyFor, mark the mana it
+# restricts; the mana's other bits are what it counts as, and, in the pool a
+# spell is paid from, what it may be for that spell (Cards.pay). A pool is the
+# mana to spend, in the order its sources stand.
 BIT = {symbol: 1 << place for place, symbol in enumerate("WUBRGC")}
 COLOURED, COLOURLESS = sum(BIT[colour] for colour in "WUBRG"), BIT["C"]
 ONE_COLOUR = 1 << len(BIT)
+RESTRICTED = ONE_COLOUR << 1
 Pool = tuple[int, ...]
 
 
@@ -676,15 +749,23 @@ class Cost(NamedTuple):
 
 def generic_order(mana: int) -> tuple[int, bool, int]:
     """The place of a mana among those that pay generic (``pay``)."""
+    if mana >= RESTRICTED:
+        return 1, True, 0
     colours = mana & ~ONE_COLOUR
     width = colours.bit_count()
     return width, colours != COLOURLESS, colours if width == 1 else 0
 
 
+def symbol_order(mana: int) -> tuple[int, bool]:
+    """The place of a mana among those that make a symbol (``pay_symbols``)."""
+    return (mana & (COLOURED | COLOURLESS)).bit_count(), mana >= RESTRICTED
+
+
 def pay(pool: Pool, cost: Cost) -> Pool | None:
     """What is left after ``cost``, or None when this rule cannot pay it. The
     coloured and hybrid symbols first (``pay_symbols``), then generic. Generic
-    takes {C}; then mana of one colour, in the order W, U, B, R, G; then wider
+    takes {C}; then restricted mana (OnlyFor), whatever it may be for this
+    spell; then mana of one colour, in the order W, U, B, R, G; then wider
     mana, the fewest colours first, among equals as they stand.
 
     Mana that is all of one colour (ONE_COLOUR) pays no symbol where the rest
@@ -727,7 +808,7 @@ def pay_symbols(pool: list[int], cost: Cost) -> list[int] | None:
     it still needs, from the source of the fewest colours. Then each hybrid
     symbol, from the source of the fewest colours that makes one of its two.
     Among equals the first: of colours in the order WUBRG, of sources as they
-    stand."""
+    stand, restricted mana after the rest."""
     left, needed = list(pool), list(cost.pips)
 
     def sources(colour):
@@ -737,17 +818,26 @@ def pay_symbols(pool: list[int], cost: Cost) -> list[int] | None:
                        key=lambda colour: len(sources(colour)) / needed[colour])
         if not sources(scarcest):
             return None
-        left.remove(min(sources(scarcest), key=int.bit_count))
+        left.remove(min(sources(scarcest), key=symbol_order))
         needed[scarcest] -= 1
     for either in cost.hybrid:
         fits = [mana for mana in left if mana & either]
         if not fits:
             return None
-        left.remove(min(fits, key=int.bit_count))
+        left.remove(min(fits, key=symbol_order))
     return left
 
 
 # --- The game ---
+
+
+class Restricted(NamedTuple):
+    """A mana that an OnlyFor restricts, with its mark: as what it counts, what
+    it may be for a spell that is of all ``kinds``, and for any other."""
+    counted: int
+    of_kind: int
+    of_none: int
+    kinds: tuple[str, ...]
 
 
 class Cards:
@@ -756,8 +846,10 @@ class Cards:
     from it, what a castable spell costs (a mana creature's and a land search's
     that count as spells are kept as both)."""
 
-    def __init__(self, deck: ManaDeck, metadata: dict, land_set: set[str]):
-        self.deck, self.metadata, self.land_set = deck, metadata, land_set
+    def __init__(self, deck: ManaDeck, metadata: dict, land_set: set[str], restricted: "tuple[Restricted, ...]" = ()):
+        self.deck, self.metadata, self.land_set, self.restricted = deck, metadata, land_set, restricted
+        self.may_be: dict[str, dict[int, int]] = {}
+        self.counted = {mana: each.counted for each in restricted for mana in (each.of_kind, each.of_none)}
         self.printed: dict[str, Cost] = {}
         self.spells: dict[str, Cost | None] = {}
         self.kinds: dict[tuple[str, str], bool] = {}
@@ -784,6 +876,19 @@ class Cards:
         if not self.deck.discounted or not self.is_a(name, self.deck.discounted):
             return cost
         return cost.less(self.eminence + offs)
+
+    def pay(self, name: str | None, pool: Pool, cost: Cost) -> Pool | None:
+        """``pay`` for a card, or for the commander (None), restricted mana
+        read as what it may be for that spell; what is left counts as before."""
+        name = self.deck.commander if name is None else name
+        if name not in self.may_be:
+            self.may_be[name] = {each.counted: each.of_kind if all(self.is_a(name, kind) for kind in each.kinds)
+                                 else each.of_none for each in self.restricted}
+        may_be = self.may_be[name]
+        if not may_be:
+            return pay(pool, cost)
+        left = pay(tuple([may_be.get(mana, mana) for mana in pool]), cost)
+        return left and tuple([self.counted.get(mana, mana) for mana in left])
 
     def is_deployed(self, name: str) -> bool:
         """Whether it is cast for being of the deployed kind alone: a permanent
@@ -848,6 +953,7 @@ class Game:
         self.lands: list[str] = []
         self.tapped: set[int] = set()        # indices into lands
         self.rocks: list[str] = []
+        self.tapped_rocks: set[int] = set()  # indices into rocks
         self.creatures: list[str] = []       # the ones that make mana
         self.others: list[str] = []          # the cost reducers and the deployed cards
         self.offs: tuple[Cost, ...] = ()     # what each cost reducer out takes off
@@ -891,7 +997,8 @@ class Game:
     def holds(self, condition: NeedsLand | NeedsOtherMana) -> bool:
         """Whether the condition of a land's ``richer`` mana holds."""
         if isinstance(condition, NeedsOtherMana):
-            return bool(bits_of(self.pool(waiting=False)) & bits_of(pool_of(condition.makes)))
+            made = (self.engine.of_none.get(mana, mana) for mana in self.pool(waiting=False))
+            return bool(bits_of(made) & bits_of(pool_of(condition.makes)))
         return self.engine.meets(condition, self.lands)
 
     def land_counts(self, name: str) -> Pool:
@@ -921,7 +1028,7 @@ class Game:
         self.land_played = True
         land, tapped = self.deck.lands[name], self.enters_tapped(name)
         if isinstance(land, Fetch):
-            name = self.find_scarcest(land) if land.choice else self.find(land.finds, colours_first=True)
+            name = self.find_for(land)
             if name is None:
                 return ()
             tapped = self.enters_tapped(name) or len(self.lands) + 1 < land.untapped_from
@@ -952,8 +1059,9 @@ class Game:
         for i, name in enumerate(self.lands):
             if i not in self.tapped and (waiting or name not in self.engine.waiting):
                 made += self.land_makes(name)
-        for name in self.rocks:
-            made += self.rock_makes(name)
+        for i, name in enumerate(self.rocks):
+            if i not in self.tapped_rocks:
+                made += self.rock_makes(name)
         for name in self.creatures:
             made += self.creature_makes(name)
         for name in self.others:
@@ -966,6 +1074,7 @@ class Game:
         self.draw()
         self.turn = turn
         self.tapped.clear()
+        self.tapped_rocks.clear()
         self.points, self.land_played, self.land_drop = [], False, None
         in_hand = [card for card in self.hand if card in self.cards.land_set]
         if in_hand:
@@ -992,7 +1101,7 @@ class Game:
                 self.offs += off,
                 self.point(left)
         if (self.deck.casts_commander and not self.commander_out
-                and (left := pay(self.points[-1].pool, self.points[-1].commander)) is not None):
+                and (left := self.cards.pay(None, self.points[-1].pool, self.points[-1].commander)) is not None):
             self.commander_out = True
             self.point(left + tuple(mana for name in self.rocks if self.deck.rocks[name].needs
                                     for mana in self.rock_makes(name)))
@@ -1019,11 +1128,14 @@ class Game:
     def cast_rock(self, name: str):
         if (left := self.cast(name, self.engine.rock_costs[name])) is None:
             return
-        if self.deck.rocks[name].once:
+        rock = self.deck.rocks[name]
+        if rock.once:
             self.point(left + self.engine.makes[name])
-        else:
-            self.rocks.append(name)
-            self.point(left + self.rock_makes(name))
+            return
+        self.rocks.append(name)
+        if rock.tapped:
+            self.tapped_rocks.add(len(self.rocks) - 1)
+        self.point(left if rock.tapped else left + self.rock_makes(name))
 
     def commander_cost(self) -> Cost:
         """What the commander costs beside the cards out now."""
@@ -1051,7 +1163,7 @@ class Game:
     def cast(self, name: str, cost: Cost) -> Pool | None:
         """Pay for a card in the hand from the turn's last point; what is left,
         or None when it stays in the hand."""
-        left = pay(self.points[-1].pool, self.cards.price(name, cost, self.offs))
+        left = self.cards.pay(name, self.points[-1].pool, self.cards.price(name, cost, self.offs))
         if left is not None:
             self.hand.remove(name)
         return left
@@ -1103,6 +1215,30 @@ class Game:
         self.library.remove(best)
         return best
 
+    def find_for(self, land: Fetch) -> str | None:
+        """Take the land that a fetch land finds out of the library."""
+        match land.choice:
+            case ScarcestColour():
+                return self.find_scarcest(land)
+            case MissingColours():
+                return self.find_missing(land)
+        return self.find(land.finds, colours_first=True)
+
+    def find_missing(self, land: Fetch) -> str | None:
+        """Take the land ``land`` finds by its ``choice`` (MissingColours) out
+        of the library, not shuffled afterwards."""
+        found = dict.fromkeys(card for card in self.library if card in self.engine.of_types[land.finds])
+        if not found:
+            return None
+        out = bits_of(map(self.land_colours, self.lands))
+
+        def worth(name):
+            colours = self.land_colours(name)
+            return (colours & ~out).bit_count(), colours.bit_count()
+        best = max(found, key=worth)
+        self.library.remove(best)
+        return best
+
     def find_scarcest(self, land: Fetch) -> str | None:
         """Take the land ``land`` finds by its ``choice`` (ScarcestColour) out
         of the library, not shuffled afterwards."""
@@ -1144,6 +1280,16 @@ class ManaEngine:
         self.copies = {name for name, made in makes.items() if isinstance(made, Copies)}
         self.makes = {name: () if name in self.copies else pool_of(made)
                       for name, made in {**makes, **deck.deployed_mana}.items()}
+        # The mana restricted to spells of a kind, a mark for each card that makes some.
+        self.restricted: tuple[Restricted, ...] = ()
+        for name, card in {**deck.lands, **deck.creatures}.items():
+            if only := getattr(card, "only_for", None):
+                (of_none,), mark = self.makes[name], RESTRICTED << len(self.restricted)
+                of_kind = (of_none | pool_of(only.makes)[0]) & COLOURED
+                each = Restricted((of_kind if only.counted else of_none) | mark, of_kind | mark, of_none | mark,
+                                  tuple(only.kind.split()))
+                self.makes[name], self.restricted = (each.counted,), (*self.restricted, each)
+        self.of_none = {each.counted: each.of_none for each in self.restricted}
         self.reducers = {name: cost_of(deck.parse_mana_cost(off)) for name, off in deck.reducers.items()}
         self.rock_costs = {name: cost_of(deck.parse_mana_cost(rock.cost)) for name, rock in deck.rocks.items()}
         self.mulligan_sources = {name for table in (deck.rocks, deck.creatures) for name, card in table.items()
@@ -1156,7 +1302,9 @@ class ManaEngine:
         self.waiting = {name for name, (_, condition) in self.richer.items() if isinstance(condition, NeedsOtherMana)}
         # What each land could produce, whatever its condition: nothing for a land that copies or a fetch land.
         self.could_make = {name: bits_of((self.richer[name][0] if name in self.richer else self.makes[name])
-                                         + pool_of(land.could)) for name, land in deck.lands.items()}
+                                         + pool_of(land.could)
+                                         + pool_of(land.only_for.makes if land.only_for else ""))
+                           for name, land in deck.lands.items()}
         # The deck's lands of the types each search, condition and fetch land names, and its basic lands.
         named = ["Basic", *(search.finds for search in deck.searches.values())]
         named += [land.entry.types for land in deck.lands.values() if isinstance(land.entry, NeedsLand | NeedsInHand)]
@@ -1274,12 +1422,17 @@ class ManaEngine:
 
     def cards_of(self, decklist: list[str], metadata: dict, land_set: set[str]) -> Cards:
         """What ``_deal`` takes beside a decklist. Two copies of a card whose
-        mana is all of one colour stop here, before the first shuffle."""
+        mana is all of one colour stop here, before the first shuffle, and so
+        does a commander the deck names with no front type line in the card
+        data, rather than being read as of no kind."""
         for name in self.deck.of_one_colour:
             if decklist.count(name) > 1:
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: the mana of one "
                                         "copy alone can be of one colour")
-        return Cards(self.deck, metadata, land_set)
+        commander = self.deck.commander
+        if commander and not (metadata.get(commander, {}).get("type_line") or "").split("//")[0].strip():
+            raise ValueError(f"{commander}: no type line in the card data")
+        return Cards(self.deck, metadata, land_set, self.restricted)
 
     def _deal(self, decklist: list[str], cards: Cards) -> Game:
         """Commander mulligan: the first is free, then London. ``cards`` come
@@ -1298,17 +1451,14 @@ class ManaEngine:
 
     # Statistics
 
-    def pays(self, point: Point, cost: Cost) -> bool:
-        return pay(point.pool, cost) is not None
-
     def castable(self, game: Game) -> bool:
         """Whether a point of the turn pays for a spell in the hand then. Every
         cost in that hand is read, so one that is not priced stops the run
         beside a payable one; a card with no cost is passed over."""
         for point in game.points:
-            costs = [game.cards.price(card, cost, point.offs) for card in point.hand
+            costs = [(card, game.cards.price(card, cost, point.offs)) for card in point.hand
                      if (cost := game.cards.spell(card)) is not None]
-            if any(self.pays(point, cost) for cost in costs):
+            if any(game.cards.pay(card, point.pool, cost) is not None for card, cost in costs):
                 return True
         return False
 
@@ -1336,7 +1486,7 @@ class ManaEngine:
                     by_turn[t].append(most)
                     without[t] += most == 0
                 # The points that pay for the commander, read while a figure turns on them.
-                paying = [point for point in game.points if self.pays(point, point.commander)
+                paying = [point for point in game.points if cards.pay(None, point.pool, point.commander) is not None
                           ] if by_point or commander_turn is None else []
                 if commander_turn is None and paying:
                     commander_turn = t
