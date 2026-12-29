@@ -259,6 +259,41 @@ def misfits(record, games, colours, figures):
     return sorted(set(record) ^ set(shape)) + [key for key in shape if key in record and not shape[key](record[key])]
 
 
+class SimulationTests(unittest.TestCase):
+    """What a class for a kind of deck must answer (Simulation's abstract
+    methods), and what its declaration must (Declaration). No game shows a
+    missing answer: it is refused as the simulation is made, before any."""
+
+    ANSWERS = ("cards_of", "new_game", "castable_sources", "land_rank", "play")
+    DECLARED = {"deck_id", "commander", "lands", "published", "colours", "figures", "refusal"}
+
+    def test_a_class_that_lacks_an_answer_is_refused(self):
+        deck = engine.ManaDeck("probe-deck", "B", "{B}", engine.Rules(1, False), {"Bog": engine.Land("B", 0)}, {}, {})
+        engine.ManaEngine(deck)                  # which lacks none
+        for answer in self.ANSWERS:
+            lacking = type("Lacking", (engine.ManaEngine,), {answer: getattr(engine.Simulation, answer)})
+            with self.subTest(answer=answer), self.assertRaisesRegex(TypeError, f"abstract method '{answer}'"):
+                lacking(deck)
+
+    def test_a_declaration_that_lacks_an_answer_is_refused(self):
+        deck = engine.ManaDeck("probe-deck", "B", "{B}", engine.Rules(1, False), {"Bog": engine.Land("B", 0)}, {}, {})
+        whole = {name: getattr(deck, name) for name in self.DECLARED}
+        answers = {name: lambda *_: None for name in self.ANSWERS}
+        made_up = type("MadeUp", (engine.Simulation,), answers)
+        made_up(SimpleNamespace(**whole))        # which lacks none
+        for name in self.DECLARED:
+            with self.subTest(name), self.assertRaisesRegex(TypeError, "lacks an answer that Declaration lists"):
+                made_up(SimpleNamespace(**{each: value for each, value in whole.items() if each != name}))
+
+    def test_what_every_deck_shares_reads_no_more_of_a_declaration(self):
+        # Read off the code: what is read of ``deck`` or ``self.deck`` in
+        # Simulation and as the record is made.
+        shared = [node for node in ast.parse(ENGINE_FILE.read_text()).body
+                  if getattr(node, "name", "") in ("Simulation", "new_record")]
+        self.assertEqual({node.attr for part in shared for node in ast.walk(part) if isinstance(node, ast.Attribute)
+                          and ast.unparse(node.value) in ("deck", "self.deck")}, self.DECLARED)
+
+
 class LandRuleTests(unittest.TestCase):
     """Which cards are lands: a card whose front face is one, and a card the
     deck declares in ``lands``. Of the decks chain-ignition alone holds a
@@ -732,7 +767,7 @@ class SwitchTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """The one mulligan rule (ManaEngine.should_mulligan), on made-up cards:
+    """The one mulligan rule (Simulation.should_mulligan), on made-up cards:
     what each kind of land and of source pays for a hand that draws nothing.
     The decks' own hands are in their files' tests of the mulligan."""
 
@@ -854,6 +889,25 @@ class MulliganTests(unittest.TestCase):
                         MulliganTests, "METADATA", {**self.METADATA, name: {"type_line": "Land"}}):
                     self.assertEqual(self.kept([hand], lands={**wood, **land}, creatures={"Elf": self.CREATURES["Elf"]},
                                                searches={}, never_counted={}).mulligan_attempt, taken)
+
+    def test_a_land_whose_mana_waits_for_another_s_is_a_source(self):
+        # The Ridge makes nothing alone and {W} or {G} off a Wood's {G}, one
+        # other land: the two are two sources. A second Ridge has no other
+        # mana to wait for and counts all the same: each is judged alone.
+        lands = {"Wood": self.LANDS["Wood"], "Ridge": engine.Land("", 0, richer=("WG", engine.NeedsOtherMana("WG")))}
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(1, False), lands, {}, {})
+        metadata = {"Wood": {"type_line": "Land"}, "Ridge": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"}}
+        for hand in (["Wood", "Ridge"], ["Ridge", "Ridge"]):
+            with self.subTest(hand=hand):
+                stats = made_up_game(deck, ["Blank"] * 15 + hand, metadata)
+                self.assertEqual(dict(stats["mulligan_attempts"]), {0: 1})
+
+    def test_a_land_that_never_makes_mana_is_no_source(self):
+        # Asked of the rule itself: no game shows it. A ManaDeck refuses a land
+        # with no mana at all (Eye of Ugin), and a land never played is no land
+        # in a game.
+        self.assertEqual([engine.is_source(land) for land in (engine.Land("", 0), engine.NeverPlayed(),
+                                                              engine.Land("C", 0))], [False, False, True])
 
     def test_the_third_hand_is_kept_whatever_it_holds(self):
         # Two hands go back; the first is free, the second costs a card.

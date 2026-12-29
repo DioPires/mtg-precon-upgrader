@@ -231,7 +231,7 @@ def turn_four_draws(card):
 
 class SpendableManaTests(unittest.TestCase):
     """The turn's record is read at its points (this file's docstring;
-    ``ManaEngine.run_simulation``)."""
+    ``ManaEngine.play``)."""
 
     def test_lands_that_pay_for_a_rock_do_not_also_cast_smaug_that_turn(self):
         # FOUR_LANDS: Swamp, Swamp, Mountain, Mountain on turns 1-4; turn 4

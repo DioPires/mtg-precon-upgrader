@@ -6647,8 +6647,8 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     declared = MANA_DECKS.get(deck_id)
     never_a_land = () if declared is None else {name for name, land in declared.lands.items()
                                                 if isinstance(land, mana_engine_lib.NeverPlayed)}
-    needs_others = () if declared is None else {name for name, land in declared.lands.items()
-                                                if mana_engine_lib.needs_two_others(land)}
+    no_sources = () if declared is None else {name for name, land in declared.lands.items()
+                                              if not mana_engine_lib.is_source(land)}
     never_counted = () if declared is None else declared.never_counted
     mulligan_lands = frozenset(name for name in decklist if profiles[name]["isLand"]
                                and not profiles[name].get("neverPlayed") and name not in hand_only_pieces
@@ -6663,7 +6663,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # is of another (OnlyFor, Creature.spent_on), as the declaration has it.
     mulligan_shut: dict[str, dict[str, list]] = {}
     if declared is not None:
-        kinds = mana_engine_lib.Cards(declared, metadata, set())
+        kinds = mana_engine_lib.CardFacts(metadata, set())
         for card, made in {**declared.lands, **declared.creatures}.items():
             only = getattr(made, "only_for", None)
             kind = only.kind if only else getattr(made, "spent_on", "")
@@ -6683,7 +6683,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "mulliganShut": mulligan_shut,
         # Those of the lands that count as mana sources; None where the hand's own play-out says it
         # (goldfish_source_lands).
-        "mulliganSourceLands": None if declared is None else mulligan_lands.difference(needs_others),
+        "mulliganSourceLands": None if declared is None else mulligan_lands.difference(no_sources),
         "commanderName": commander_name,
         "commanderColors": commander_colors,
         "comboLines": combo_lines,
@@ -6857,7 +6857,7 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     no card drawn, as the goldfish plays it: the count the mulligan rule asks
     for (mana_engine_lib.goes_back) and the sources a paid mulligan protects
     (goldfish_bottom_cards). The rule, the owner's decisions and what is
-    assumed are stated once, at mana_engine_lib.ManaEngine.should_mulligan.
+    assumed are stated once, at mana_engine_lib.Simulation.should_mulligan.
 
     A source counts when some line of play casts it (OpeningLine): a land a
     turn, the one the land drop picks (choose_land_to_play), any land its fetch
@@ -6920,7 +6920,7 @@ def goldfish_source_lands(hand: list[str], library: list[str], context: dict) ->
     """How many lands of an opening ``hand`` the mulligan counts as mana
     sources. In a deck with a mana declaration, those its mana simulation
     counts: every one in ``mulliganLands`` but a land that needs two others to
-    make mana (mana_engine_lib.needs_two_others: Lotus Field in
+    make mana (mana_engine_lib.is_source: Lotus Field in
     the-white-forge, Cabal Coffers in eternal-agony). In a deck with none
     (titan-convergence), those that the hand can play and that make mana as
     they enter, one land drop a turn: not Eye of Ugin, and Scorched Ruins only
