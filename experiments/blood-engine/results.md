@@ -441,6 +441,7 @@ n = 1 each, 2026-12-29, the binary `05f511b1`. Each raw file starts with its com
 | Mutations 3, 11:57 to 11:58, after the second review (the test of a card beside the decklist now also compares the binary's records with and without it): the four edits that run 2 added, and a new one, every table numbered by the card data and the library by the decklist | all caught; the new one by the engine's stop for want of a second deal, before the comparison | 7 s | 22 before, 22 after | `mutations_ids_05f511b1_run3.txt` |
 | Mutations 4, 11:58, for that comparison: the table of printed costs alone numbered by the card data | caught, by the comparison | 1 s | 22 before, 22 after | `mutations_ids_05f511b1_run4.txt` |
 | Quick 3, all three binaries, 11:58 to 11:59, after the second review (tests alone changed) | 386 passed | 67.13 s | 22 before, 22 after | raw output not kept |
+| Rebuild from the commit, 12:04: `engine-1b/` of `67fb268b` unpacked by `git archive` into an empty folder and built with `--lto thin` | sha1 `05f511b16b2d8556a92670f293950b9a38ccfde4`, the one measured; the entry's commit written by the following commit | not timed | not recorded | raw output not kept |
 
 ### One-off measurements of change 2
 
