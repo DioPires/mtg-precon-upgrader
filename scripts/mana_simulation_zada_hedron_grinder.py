@@ -20,7 +20,10 @@ in the opening hand. Turn 1 the Cavern, whose {C} pays none of the three. Turn 2
 the Mountain, just drawn, pays Expedite; turn 3, with Kher Keep, Crimson Wisps.
 Turn 4, with Buried Ruin, a {C} pays Sol Ring, just drawn, and Zada takes the
 Mountain and three {C}. The Anger, the third payoff, waits for turn 5, where the
-Cavern could have paid Zada's {R} and the Mountain the Anger on turn 4.)
+Cavern could have paid Zada's {R} and the Mountain the Anger on turn 4.) The
+land drop takes it after every untapped land that makes {R} for any spell, which
+pays all that the Cavern does and the payoffs too, and before Kher Keep, Buried
+Ruin and any land that would enter tapped.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
@@ -75,7 +78,8 @@ DECK = ManaDeck(
         # First of the untapped lands that make {R}, by its rank.
         "Mountain": Land("R", 1, types="Basic Mountain"),
         "Sokenzan, Crucible of Defiance": Land("R", 0),
-        "Cavern of Souls": Land("C", 0, only_for=OnlyFor("R", "Goblin Creature", counted=True)),
+        # After the untapped lands that make {R} for any spell, before those that make {C} alone.
+        "Cavern of Souls": Land("C", -1, only_for=OnlyFor("R", "Goblin Creature", counted=True)),
         "Castle Embereth": Land("R", 0, NeedsLand("Mountain")),
         "Arena of Glory": Land("R", 0, NeedsLand("Mountain")),
         "Den of the Bugbear": Land("R", 0, AtMostOtherLands(1)),

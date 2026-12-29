@@ -283,7 +283,8 @@ class LandOrderTests(unittest.TestCase):
     def test_other_untapped_red_lands_are_played_by_name_the_last_first(self):
         # With Mountain, played first, and Den of the Bugbear, which enters tapped as the
         # third land. T1 Mountain, T2 the Den, T3 the other land: 3. Sokenzan
-        # comes before the Den, which is then T3's, tapped: 2.
+        # comes before the Den, which is then T3's, tapped: 2. The Cavern comes
+        # after every one of them (CavernTests), by its rank.
         for name, mana in (("Cavern of Souls", [1, 2, 3, 3]), ("Castle Embereth", [1, 2, 3, 3]),
                            ("Arena of Glory", [1, 2, 3, 3]), ("Sokenzan, Crucible of Defiance", [1, 2, 2, 3])):
             with self.subTest(land=name):
@@ -312,7 +313,7 @@ class CavernTests(unittest.TestCase):
     Ruin make {C}, Mountain {R}."""
 
     def test_its_red_pays_a_goblin_creature_spell_and_no_other(self):
-        # T1 Cavern (a red land before the colourless ones), T2 and T3 the
+        # T1 Cavern (before the lands that make {C} alone), T2 and T3 the
         # other two: 1, 2 and 3 mana, {R} once and for a Goblin creature
         # alone. A spell is castable from the turn its mana value is there.
         for spell, castable in (
@@ -338,6 +339,17 @@ class CavernTests(unittest.TestCase):
         stats = held_game(["Mountain", "Cavern of Souls", "Expedite", "Crimson Wisps", "Ancestral Anger"])
         self.assertEqual((games(stats, "engine_ready_by_turn", 4), games(stats, "castable_spell_by_turn", 4)),
                          ([0, 0, 1, 1], [1, 1, 1, 0]))
+
+    def test_a_land_that_makes_red_for_any_spell_goes_down_before_it(self):
+        # T1: the Mountain pays Expedite {R}. T2: the other land, untapped
+        # beside a Mountain: {R}{R} pay Crimson Wisps {R} and Ancestral Anger
+        # {R}, the third payoff. T3 the Cavern, nothing left to cast. (The
+        # Cavern on T2: its {C} pays neither, and the third waits for T3.)
+        for land in ("Arena of Glory", "Castle Embereth"):
+            with self.subTest(land=land):
+                stats = held_game(["Mountain", "Cavern of Souls", land, "Expedite", "Crimson Wisps", "Ancestral Anger"])
+                self.assertEqual((games(stats, "engine_ready_by_turn", 3), games(stats, "castable_spell_by_turn", 3),
+                                  turns(stats, "mana_by_turn", 3)), ([0, 1, 1], [1, 1, 0], [1, 2, 3]))
 
     def test_it_pays_zada_and_the_red_figure_counts_it(self):
         # T1: the Cavern pays Sol Ring {1}: {C}{C}, 2. T2: Cavern, Kher Keep
