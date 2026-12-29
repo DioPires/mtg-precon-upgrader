@@ -2,6 +2,17 @@
 """Mana simulation for Field of Blades (Baylen, the Haymaker, {R}{G}{W}), a
 Naya token deck: the deck's facts, played by mana_engine_lib.
 
+Delighted Halfling makes {C}, or one mana of any colour for a legendary spell:
+Baylen, and those in the hand (The Great Henge and Elspeth, Storm Slayer among
+them), read off the front half of the type line. That is {R}, {G} or {W} here:
+no legendary spell of the deck costs {U} or {B}, and the figures of those two
+colours do not count it. For every other cost, each mana card's among them, it
+is colourless, so it pays generic right after {C}. The {R}, {G} and {W} figures
+count it as each: reads high on a turn with no legendary spell to cast. Reads
+low once it has paid another card's generic: no payment looks ahead to the next
+cost (Plains, two Forests, the Halfling, Sol Ring just drawn: its mana pays the
+Ring, and Elspeth's second {W} is gone, where a Forest could have paid).
+
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - A fetch land is never cracked: it stands as a land that makes one mana, and
@@ -19,8 +30,6 @@ these):
   Turbulent Steppe enters untapped from turn 4: three opponents, a land a turn
   each, control eight lands by then.
 - Exotic Orchard makes the deck's three colours, whatever the opponents' lands.
-- Delighted Halfling makes one mana of the deck's three colours for any spell
-  (the card: {C}, or any colour for a legendary spell; reads high).
 - The library is not shuffled after Nature's Lore takes its land (the card says
   shuffle): the other cards are drawn in the order they were dealt in.
 """
@@ -33,10 +42,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Creature, FromTurn, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands,
-    Rock, Rules, Tapped)
+    OnlyFor, Rock, Rules, Tapped)
 
 DECK = ManaDeck(
     deck_id="stampede-acres",
+    commander="Baylen, the Haymaker",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{R}{G}{W}",
     rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
@@ -84,7 +94,7 @@ DECK = ManaDeck(
         "Birds of Paradise": Creature("WUBRG"),
         "Fyndhorn Elves": Creature("G"),
         "Elvish Mystic": Creature("G"),
-        "Delighted Halfling": Creature("RGW"),
+        "Delighted Halfling": Creature("C", only_for=OnlyFor("RGW", "Legendary", counted=True)),
     },
 )
 
@@ -103,4 +113,4 @@ _run_chunk = ENGINE.run_chunk
 merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
-    ENGINE.main("Field of Blades", "Baylen, the Haymaker")
+    ENGINE.main("Field of Blades", DECK.commander)

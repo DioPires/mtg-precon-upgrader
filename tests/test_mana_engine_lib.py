@@ -2392,7 +2392,9 @@ class CardDataTests(unittest.TestCase):
 
     def test_restricted_mana_is_what_the_card_says(self):
         # "{T}: Add {C}. / {T}: Add one mana of any color. Spend this mana
-        # only to cast Phyrexian creature spells.": what is declared, and the
+        # only to cast Phyrexian creature spells.": what is declared, any color
+        # being each of the commander's (no other pays a cost of the deck; a
+        # deck's record can hold more, stampede-acres' all five), and the
         # commander named is the deck's: the engine reads its type line for
         # this mana. A mana card of that wording with nothing declared keeps
         # another reading, which its deck's docstring says; listed by hand.
@@ -2409,13 +2411,15 @@ class CardDataTests(unittest.TestCase):
                     found[deck_id, name] = only.counted
                     with self.subTest(deck=deck_id, card=name):
                         kind = [word.capitalize() for word in said[2].split()]
+                        colours = METADATA[deck_data(deck_id)["commander"]]["colors"]
                         self.assertEqual((card.makes, sorted(only.makes), only.kind.split()),
-                                         (said[1], sorted(deck.colours), kind))
+                                         (said[1], sorted(colours), kind))
                         self.assertEqual(deck.commander, deck_data(deck_id)["commander"])
         self.assertEqual((found, unread), ({
-            ("creeping-corruption", "The Seedcore"): False, ("verdant-tide", "Delighted Halfling"): True}, {
+            ("creeping-corruption", "The Seedcore"): False, ("verdant-tide", "Delighted Halfling"): True,
+            ("stampede-acres", "Delighted Halfling"): True}, {
             ("chain-ignition", "Cavern of Souls"), ("hidden-legion", "Cavern of Souls"),
-            ("zada-hedron-grinder", "Cavern of Souls"), ("stampede-acres", "Delighted Halfling")}))
+            ("zada-hedron-grinder", "Cavern of Souls")}))
 
     def test_every_plains_of_anvil_chorus_is_basic(self):
         # Archaeomancer's Map and Stoic Farmer find a "basic Plains card"; the

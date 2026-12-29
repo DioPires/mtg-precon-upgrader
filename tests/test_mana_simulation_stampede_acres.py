@@ -267,8 +267,9 @@ class PaymentTests(unittest.TestCase):
     """Which mana pays (the module's stated rule): each coloured symbol in
     turn, the colour with the fewest sources for what it still needs first,
     from the source of the fewest colours, among equals the one that stands
-    first (lands in play order). Then generic takes {C}; then mana of one
-    colour, in the order W, U, B, R, G; then wider mana. Card texts beside
+    first (lands in play order). Then generic takes {C}; then Delighted
+    Halfling's (HalflingTests); then mana of one colour, in the order W, U, B,
+    R, G; then wider mana. Card texts beside
     those above: Sacred Foundry {R} or {W}; Temple Garden, Brushland {G} or {W}; Karplusan
     Forest, Stomping Ground {R} or {G} (Brushland's and Karplusan Forest's {C}
     is not read); Mountain {R}; Peregrin Took {2}{G}."""
@@ -438,6 +439,70 @@ class ManaCreatureTests(unittest.TestCase):
         metadata = {**METADATA, "Birds of Paradise": {**METADATA["Birds of Paradise"], "mana_cost": "{1}{G}"}}
         stats = one_game(["Forest", "Forest", "Birds of Paradise"], draws=[FILLER, "Elvish Mystic"], metadata=metadata)
         self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "u_by_turn", 3)), ([1, 2, 3], [0, 0, 0]))
+
+
+class HalflingTests(unittest.TestCase):
+    """Delighted Halfling {G}: "{T}: Add {C}." and "{T}: Add one mana of any
+    color. Spend this mana only to cast a legendary spell": {R}, {G} or {W} for
+    Baylen {R}{G}{W} and every other legendary spell, {C} for any other. It
+    makes mana from the turn after it is cast. The Craterhoofs around the hand
+    are never castable here."""
+
+    def test_its_colour_pays_a_legendary_spell_and_no_other(self):
+        # T1: a Forest pays the Halfling, the turn's castable spell. T2:
+        # {G}{G} and the Halfling's: {W} for a legendary spell, else {C}. T3, no
+        # land: the same.
+        for spell, castable in (
+                ("The Queen of Dale", 1),        # legendary creature, {1}{W}
+                ("Peregrin Took", 1),            # legendary creature, {2}{G}
+                ("Voice of Victory", 0),         # creature, {1}{W}
+                ("Staff of the Storyteller", 0),  # artifact, {1}{W}
+                ("Impact Tremors", 0),           # enchantment, {1}{R}
+                ("Winds of Abandon", 0)):        # sorcery, {1}{W}
+            with self.subTest(spell=spell):
+                stats = one_game(["Forest", "Forest", "Delighted Halfling", spell], filler=HOOF)
+                self.assertEqual(turns(stats, "castable_spell_by_turn", 3), [1, castable, castable])
+
+    def test_a_legendary_spell_need_be_no_creature(self):
+        # T1: the Plains (before the Forest by name) pays Sol Ring. T2: the
+        # Forest pays the Halfling. T3, no land: {W}{G}{C}{C} and the
+        # Halfling's, the second {W} of Elspeth, Storm Slayer {3}{W}{W}, a
+        # legendary planeswalker, but not the second {G} of Seedborn Muse
+        # {3}{G}{G}, a creature.
+        for spell, castable in (("Elspeth, Storm Slayer", 1), ("Seedborn Muse", 0)):
+            with self.subTest(spell=spell):
+                stats = one_game(["Plains", "Forest", "Sol Ring", "Delighted Halfling", spell], filler=HOOF)
+                self.assertEqual((turns(stats, "mana_by_turn", 3), stats["castable_spell_by_turn"][3]),
+                                 ([2, 4, 5], castable))
+
+    def test_it_pays_baylen_and_the_colour_figures_count_it(self):
+        # T1: a Forest pays the Halfling. T2: the Plains drawn (before the
+        # second Forest by name): {G}{W} and the Halfling's {R}: Baylen. {W} 2,
+        # {R} 1 and {G} 2 count the Halfling's; {U} and {B}, which no card of
+        # the deck costs, do not.
+        stats = one_game(["Forest", "Forest", "Delighted Halfling"], draws=[HOOF, "Plains"], filler=HOOF)
+        self.assertEqual((stats["commander_castable_turn"], [turns(stats, f"{c}_by_turn", 2) for c in "wubrg"]),
+                         ([2], [[0, 2], [0, 0], [0, 0], [0, 1], [1, 2]]))
+
+    def test_it_pays_no_green_for_a_mana_creature(self):
+        # T1: the Forest (after Eiganjo by name) pays the Halfling, first of
+        # the three by name. T2, Eiganjo {W}: 3; the Forest pays the Mystic, and
+        # neither {W} nor the Halfling's {C} the Fyndhorn Elves {G}. T3, no
+        # land: 4; the Forest pays them. T4: 5. (Paid on T2: 5 on T3.)
+        stats = one_game(["Forest", "Eiganjo, Seat of the Empire", "Delighted Halfling", "Elvish Mystic",
+                          "Fyndhorn Elves"], filler=HOOF)
+        self.assertEqual(turns(stats, "mana_by_turn", 4), [1, 3, 4, 5])
+
+    def test_it_pays_generic_mana_before_a_land_does(self):
+        # T1: a Forest pays the Halfling. T2: two Forests and the Halfling, 3.
+        # Sol Ring drawn: the Halfling's {C} pays it, and {G}{G}{C}{C}, 4, pay
+        # Natural Order {2}{G}{G}, a sorcery. (A Forest spent on the Ring: one
+        # {G} and three {C}, no.) Drumbellower {2}{W}, a creature: the
+        # Halfling's {C} is part of its {2} beside a Forest and the Plains drawn.
+        for spell, drawn, mana in (("Natural Order", "Sol Ring", 4), ("Drumbellower", "Plains", 3)):
+            with self.subTest(spell=spell):
+                stats = one_game(["Forest", "Forest", "Delighted Halfling", spell], draws=[HOOF, drawn], filler=HOOF)
+                self.assertEqual((stats["mana_by_turn"][2], stats["castable_spell_by_turn"][2]), ([mana], 1))
 
 
 class DeckTests(unittest.TestCase):
