@@ -47,6 +47,14 @@ import mana_simulation_scorched_orbit as sim_scorched_orbit
 import gate_tags_lib
 import mana_engine_lib
 
+# Each deck's declaration on the mana engine: what the goldfish's mulligan
+# takes from it by name (build_goldfish_context). titan-convergence's mana
+# module declares none.
+MANA_DECKS = {module.DECK.deck_id: module.DECK for module in (
+    sim_rakdos, sim_grixis, sim_golgari, sim_witherbloom, sim_mono_white, sim_mono_green, sim_wubg_poison,
+    sim_hoard_and_bleed, sim_hidden_legion, sim_zada, sim_exponential_growth, sim_stampede_acres, sim_tidal_legion,
+    sim_broodfire_hatchery, sim_anvil_chorus, sim_perpetual_bloom, sim_chain_ignition, sim_scorched_orbit)}
+
 PROJECT_ROOT = SCRIPTS_DIR.parent
 METADATA_FILE = PROJECT_ROOT / "data" / "card-metadata.json"
 
@@ -4405,7 +4413,8 @@ def is_mana_source(profile: dict) -> bool:
     """A permanent with lasting mana (at least one every turn), a spell that
     puts a land onto the battlefield, or a permanent with a land-fetching
     ability the goldfish activates (M7, M8): the cast order's ramp tier, the
-    mulligan's cheap ramp, the ramp count and the DEC-944 hold exemption.
+    ramp count and the DEC-944 hold exemption. The mulligan has its own list
+    (``mulliganSources``, build_goldfish_context).
     A permanent whose mana an imprint sets (Chrome Mox) is one too, and so is
     a mana Aura on a land type (Utopia Sprawl, ``enchantsLandType``: mana
     every turn once it is cast, which needs that land out). One-shot sources
@@ -4875,7 +4884,7 @@ def build_goldfish_profile(name: str, meta: dict, primary_role: str | None,
     # An X spell is not a mana source in the goldfish: it is cast under the X
     # rule (X_SPELL_MIN_X) with the mana left at its place in the cast order,
     # so it neither sorts first as ramp, skips the DEC-944 holds, counts as
-    # the mulligan's cheap ramp nor as a ramp permanent. No castable X card in
+    # a mana source for the mulligan nor as a ramp permanent. No castable X card in
     # the fleet has a mana ability of its own (Springleaf Parade grants one to
     # its creature tokens, which the goldfish does not model). Lands are
     # outside the X rule: an MDFC whose front has {X} (Agadeem's Awakening) is
@@ -6473,13 +6482,14 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # (decision 6b): reserved like a line piece, but an imprint may exile
     # them, as it may a card held back as interaction (imprint_choice).
     held_alternatives = (alternatives - line_members) & hand_only_pieces
-    # The spells a paid mulligan bottoms last of the spells (goldfish_bottom_cards): those
+    # The spells a paid mulligan bottoms last of the spells, after the other
+    # mana sources the hand can cast (goldfish_bottom_cards): those
     # the goldfish takes from the hand without casting them as filler. Every
     # combo-line and assembly-line member; the tutor and recursion cards with
     # a reachable route to a piece of one of the deck's lines (decision 6; the routes
     # the hold above reads); and the deploy engine's Equipment, never cast and
     # deployed free from the hand (deploy_engine_choice). A deck with no gate and no deploy engine keeps
-    # nothing. Unlike imprintKeep, which an imprint never exiles in any deck,
+    # none here. Unlike imprintKeep, which an imprint never exiles in any deck,
     # it holds no tutor or recursion card the checks cannot use.
     deploy_engine = COMMANDER_DEPLOY_ENGINE.get(deck_id)
     mulligan_keep = line_members | routes
@@ -6577,6 +6587,35 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     early = (frozenset(name for name, entry in cost_reducers["reducers"].items() if not entry.get("self"))
              | frozenset(cost_reducers.get("allCreatureTypes", ()))
              if cost_reducers is not None else frozenset())
+    # What the mulligan counts (should_goldfish_mulligan): the lands the
+    # goldfish plays, and the permanents it casts that make mana of their own
+    # (an "extra" term adds to another card's) or fetch a land; less the
+    # names the deck's mana declaration never plays and never counts.
+    declared = MANA_DECKS.get(deck_id)
+    never_a_land = () if declared is None else {name for name, land in declared.lands.items()
+                                                if isinstance(land, mana_engine_lib.NeverPlayed)}
+    never_counted = () if declared is None else declared.never_counted
+    mulligan_lands = frozenset(name for name in decklist if profiles[name]["isLand"]
+                               and not profiles[name].get("neverPlayed") and name not in hand_only_pieces
+                               and name not in never_a_land)
+    mulligan_sources = frozenset(
+        name for name, profile in profiles.items()
+        if name in decklist and profile["isPermanent"] and name not in never_counted and name != commander_name
+        and not goldfish_never_casts(name, profile, {"reservedPieces": reserved_pieces, "deployEngine": deploy_engine})
+        and (profile["manaAtoms"] or profile["manaOnce"] or profile["imprint"] or profile["enchantsLandType"]
+             or profile["landFetch"] or any(term[0] != "extra" for term in profile["manaBoard"])))
+    # What a card whose mana is for spells of a kind makes for each source that
+    # is of another (OnlyFor, Creature.spent_on), as the declaration has it.
+    mulligan_shut: dict[str, dict[str, list]] = {}
+    if declared is not None:
+        kinds = mana_engine_lib.Cards(declared, metadata, set())
+        for card, made in {**declared.lands, **declared.creatures}.items():
+            only = getattr(made, "only_for", None)
+            kind = only.kind if only else getattr(made, "spent_on", "")
+            left = [frozenset(mana) for mana in made.makes.split()] if only else []
+            for source in mulligan_sources if kind else ():
+                if not all(kinds.is_a(source, word) for word in kind.split()):
+                    mulligan_shut.setdefault(source, {})[card] = left
     early_moved = tuple(sorted(
         name for name in early & set(profiles) if not profiles[name]["isLand"]
         and _proactive_cast_key(name, profiles[name], commander_name, True, line_members)[0] >= 5))
@@ -6584,6 +6623,10 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "profiles": profiles,
         "imprintKeep": imprint_keep,
         "mulliganKeep": mulligan_keep,
+        "mulliganLands": mulligan_lands,
+        "mulliganSources": mulligan_sources,
+        "mulliganShut": mulligan_shut,
+        "manaDeclared": declared is not None,
         "commanderName": commander_name,
         "commanderColors": commander_colors,
         "comboLines": combo_lines,
@@ -6657,100 +6700,268 @@ def ping_finisher_tried(name: str, profile: dict, context: dict) -> bool:
             and not profile["isLand"] and not profile["isInteraction"])
 
 
-def should_goldfish_mulligan(hand: list[str], profiles: dict, hand_only: frozenset) -> bool:
-    """Simple Commander goldfish mulligan heuristic. A card in ``hand_only``
-    (the deck's handOnlyPieces, the combo-line and assembly pieces the
-    goldfish keeps in the hand: one with a land face, Agadeem's Awakening, is
-    never played as a land) is not a land here, nor is a land the goldfish
-    never plays (``neverPlayed``: Glacial Chasm)."""
-    lands = sum(1 for name in hand if profiles[name]["isLand"] and name not in hand_only
-                and not profiles[name].get("neverPlayed"))
-    cheap_ramp = sum(
-        1 for name in hand
-        if not profiles[name]["isLand"]
-        and is_mana_source(profiles[name])
-        and profiles[name]["cmc"] <= 2
-    )
-    return lands <= 1 or lands >= 6 or (lands == 2 and cheap_ramp == 0)
+class OpeningLine:
+    """One line of play of an opening hand with no card drawn, for its
+    mulligan (goldfish_castable_sources): the turns the goldfish would play,
+    on a board of its own, by the game's own steps (untap_step, end_sagas,
+    choose_land_to_play, drop_land, spend_mana, resolve_cast_effects). A step
+    returns new lines; the one it is asked of does not change."""
+
+    def __init__(self, hand: list[str], library: list[str], context: dict):
+        self.context, self.hand, self.library = context, list(hand), list(library)
+        self.turn = 0
+        self.permanents: list[dict] = []
+        self.lands: list[dict] = []
+        self.floating: list = []                      # the turn's mana made before its pool is
+        self.dropped = False                          # a land, this turn
+        self.land: dict | None = None                 # its record, or that of the land it found
+        self.pool: "GoldfishManaPool | None" = None   # what a turn's casts left
+
+    def copy(self) -> "OpeningLine":
+        line = OpeningLine(self.hand, self.library, self.context)
+        line.turn, line.lands, line.floating = self.turn, list(self.lands), list(self.floating)
+        line.permanents, line.dropped = [dict(record) for record in self.permanents], self.dropped
+        return line
+
+    def next_turn(self) -> list["OpeningLine"]:
+        """The next turn, its land drop made: a line for each land a fetch
+        land can find, or for each face of a card with two land faces."""
+        context, colors = self.context, self.context["commanderColors"]
+        profiles = context["profiles"]
+        start = self.copy()
+        start.turn += 1
+        untap_step(start.permanents)
+        start.floating = end_sagas(start.turn, start.permanents, start.lands, profiles)
+        name = choose_land_to_play(start.hand, profiles, start.lands, start.permanents, colors, start.turn,
+                                   start.library, frozenset(start.hand) - context["mulliganLands"])
+        start.dropped = name is not None
+        if name is None:
+            return [start]
+        crack, faces, finds = profiles[name]["landCrack"], profiles[name]["landFaces"] or [None], [None]
+        if crack:
+            finds = ordered_unique(select_ramp_targets(
+                list(start.library), profiles, colors, start.lands, start.permanents, crack, len(start.library),
+                tapped_test=lambda _: False, to_hand=False)) or finds
+        lines = []
+        for face, find in itertools.product(faces, finds):
+            line = start.copy()
+            played = dict(profiles, **{name: dict(profiles[name], landFaces=[face])}) if face else profiles
+            line.land = drop_land(name, line.turn, [find] if find else [], line.hand, line.permanents, line.lands,
+                                  played, context, False, set(), line.floating)
+            if find:
+                line.library.remove(find)
+            lines.append(line)
+        return lines
+
+    def casting(self, names: tuple[str, ...]) -> "OpeningLine | None":
+        """The turn with ``names`` cast in this order, or None where its mana
+        does not pay for them. The casts draw and find nothing."""
+        context, profiles = self.context, self.context["profiles"]
+        line, state = self.copy(), {"castThisTurn": set(), "counters": {}, "tokenPower": 0}
+        pool = refresh_pool(GoldfishManaPool([floated(atom) for atom in self.floating], turn=self.turn),
+                            line.permanents, profiles, self.turn)
+        for name in names:
+            profile = profiles[name]
+            if not (aura_land_out(profile, line.permanents, profiles)
+                    and can_imprint_from_hand(name, profile, line.hand, profiles, context, False)):
+                return None
+            cost = reduced_cost(profile["manaCost"], spell_cost_reduction(
+                context["spellCostReducers"], profile, line.permanents, context["commanderName"], profiles, state))
+            # Mana for spells of another kind is, for this payment, what its card makes for any (mulliganShut).
+            shut = context["mulliganShut"].get(name, {})
+            restricted = [(record, record["manaAtoms"]) for record in line.permanents if record["name"] in shut]
+            for record, _ in restricted:
+                record["manaAtoms"] = shut[record["name"]]
+            pool = spend_mana(refresh_pool(pool, line.permanents, profiles, self.turn), cost, line.permanents,
+                              line.lands, profiles)
+            if pool is None:
+                return None
+            for record, mana in restricted:
+                record["manaAtoms"] = mana
+            line.hand.remove(name)
+            resolve_cast_effects(name, profile, self.turn, pool, [], line.hand, line.permanents, line.lands, profiles,
+                                 context["commanderColors"])
+            imprint_on_entry(name, profile, self.turn, pool, line.hand, line.permanents, profiles, context, False,
+                             set())
+        line.pool = pool
+        return line
+
+    def board(self) -> tuple:
+        """What the turns to come read: the permanents, with the mana an
+        imprint or a face gave them and whether one-shot mana is spent, and
+        the hand."""
+        return (tuple(sorted((record["name"], tuple(tuple(sorted(atom)) for atom in record["manaAtoms"]),
+                              bool(record.get("onceSpent"))) for record in self.permanents)),
+                tuple(sorted(self.hand)))
 
 
-def goldfish_bottom_cards(hand: list[str], count: int, profiles: dict,
-                          commander_colors: list[str], library: list[str],
-                          keep: frozenset, hand_only: frozenset) -> list[str]:
+def goldfish_castable_sources(hand: list[str], library: list[str], context: dict) -> set[str]:
+    """The mana sources beside its lands that an opening ``hand`` can cast with
+    no card drawn, as the goldfish plays it: the count the mulligan rule asks
+    for (mana_engine_lib.goes_back) and the sources a paid mulligan protects
+    (goldfish_bottom_cards). The rule, the owner's decisions and what is
+    assumed are stated once, at mana_engine_lib.ManaEngine.should_mulligan.
+
+    A source counts when some line of play casts it (OpeningLine): a land a
+    turn, the one the land drop picks (choose_land_to_play), any land its fetch
+    land can find and either face of a Pathway; then any of the sources, in any
+    order, each paid from the mana the turn has left, a one-shot source's once.
+    The sources (``mulliganSources``, build_goldfish_context) are the
+    permanents the goldfish casts that make mana of their own or fetch a land,
+    less the names the deck's mana declaration never counts (``never_counted``);
+    its lands (``mulliganLands``) are those it plays, less the ones that
+    declaration never plays (Lotus Field in scorched-orbit).
+
+    A deck's mana for spells of a kind pays as its declaration says
+    (``mulliganShut``): Plaza of Heroes gives a creature that is not legendary
+    {C} alone.
+
+    Where it still reads a hand otherwise than the mana simulations do, or
+    than the cards, each deck's method text says with its own cards
+    (goldfish_mulligan_methodology, MULLIGAN_READINGS): restricted mana that
+    no declaration states pays for every source; a filter land makes a colour
+    with nothing paid; a land that returns a land waits for one; a card that
+    only adds to the mana of others is no source; a source that the mana
+    simulation does not play counts here alone; and a fetch land is the card,
+    any one land it can find, where a mana simulation may declare it as a land
+    of its own; and Chrome Mox needs a card in the hand to exile.
+    A cost is reduced as the goldfish's games reduce it (spell_cost_reduction)
+    by what the line has: the spell's own reduction (The Great Henge's, read
+    off the sources already cast), a card in the command zone (The Ur-Dragon)
+    and a source already cast.
+    Low, as there: no card drawn, no mana of a card never counted, no land a
+    card in the hand would find, no commander out, and no reducer or creature
+    out that is not itself a source."""
+    sources = [name for name in ordered_unique(hand) if name in context["mulliganSources"]]
+    found: set[str] = set()
+    lines = [OpeningLine(hand, library, context)]
+    while len(found) < len(sources):
+        known, after = {line.board() for line in lines}, {}
+        begun = [way for line in lines for way in line.next_turn()]
+        for start in begun:
+            orders, seen = [()], set()
+            for order in orders:            # it grows as sources are cast
+                line = start.casting(order)
+                if line is None:
+                    continue
+                found.update(order)
+                if len(found) == len(sources):
+                    return found
+                board = line.board()
+                after.setdefault(board, line)
+                left = (board, tuple(sorted(tuple(sorted(atom)) for atom in line.pool.sources)))
+                if left not in seen:
+                    seen.add(left)
+                    orders += [(*order, name) for name in sources if name in line.hand]
+        if after.keys() <= known and not any(start.dropped for start in begun):
+            break
+        lines = list(after.values())
+    return found
+
+
+def goldfish_source_lands(hand: list[str], library: list[str], context: dict) -> int:
+    """How many lands of an opening ``hand`` the mulligan counts as mana
+    sources. In a deck with a mana declaration, every one in
+    ``mulliganLands``, as its mana simulation counts them. In a deck with none
+    (titan-convergence), those that the hand can play and that make mana as
+    they enter, one land drop a turn: not Eye of Ugin, and Scorched Ruins only
+    with two other lands for it to take."""
+    if context["manaDeclared"]:
+        return sum(name in context["mulliganLands"] for name in hand)
+    line, count = OpeningLine(hand, library, context).next_turn()[0], 0
+    while line.dropped:
+        count += line.land is not None and bool(record_atoms(line.land, line.permanents, context["profiles"], line.turn))
+        line = line.next_turn()[0]
+    return count
+
+
+def should_goldfish_mulligan(hand: list[str], library: list[str], context: dict) -> bool:
+    """Whether the goldfish sends a hand of seven back: the rule of the mana
+    simulations (mana_engine_lib.goes_back) on the goldfish's own reading of
+    the hand (goldfish_source_lands, goldfish_castable_sources). Every card in
+    ``mulliganLands`` (build_goldfish_context) that is a land on its front
+    face counts toward the most lands a kept hand holds, a source or not."""
+    lands = [name for name in hand if name in context["mulliganLands"]]
+    return mana_engine_lib.goes_back(
+        goldfish_source_lands(hand, library, context), sum(context["profiles"][name]["libraryLand"] for name in lands),
+        lambda: len(goldfish_castable_sources(hand, library, context)))
+
+
+def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], context: dict) -> list[str]:
     """The ``count`` cards of the seven-card ``hand`` a paid mulligan puts on
     the bottom, in order.
 
-    Spells go first: those outside ``keep`` before those in it. Outside it,
+    Spells go first, in three groups. First those not protected:
     interaction first (held back, goldfish_holds_back: the goldfish never
     casts it, so never uses it), the most expensive first, then the other
     spells, the most expensive first, keeping the cheap ones a six-card hand
-    casts early; inside it, the most expensive first, interaction or not (a
+    casts early. Then the mana sources the hand can cast that are not in the
+    third group (goldfish_castable_sources; owner decision 2026-12-27: one it cannot cast
+    is a spell like any other), the most expensive first. Then the deck's
+    mulliganKeep, the most expensive first, interaction or not (a
     kept card is one the combo checks read from the hand: Muddle the Mixture,
-    a counterspell and a transmute tutor); lands last. ``keep`` is the deck's mulliganKeep
-    (build_goldfish_context): the cards the goldfish takes from the hand
+    a counterspell and a transmute tutor), a source among them too, castable or not;
+    lands last. mulliganKeep
+    (build_goldfish_context) holds the cards the goldfish takes from the hand
     without casting them as filler: every combo-line and assembly-line
     member; the tutor and recursion cards with a reachable route to some
     piece of one of the deck's lines (decision 6, 2026-11-24, narrowed
-    2026-12-22; route_cards, the routes the hold reads); and
+    2026-12-22; route_cards, the routes the hold reads); a land-sacrifice
+    engine's kill cards and tutors; and
     the deploy engine's configured Equipment, deployed free from the hand. A card the
     goldfish never casts, such as a spell held back as interaction whose
     secondary role is recursion, is not a card it never uses. A deck with no gate and no
-    deploy engine keeps nothing.
+    engine of these keeps none.
 
-    Exception: a hand of five or more lands it can play (a card in
-    ``hand_only`` is not one) bottoms lands first, as a pilot
+    Exception: a hand of five or more lands (``mulliganLands``) bottoms lands
+    first, as a pilot
     does not keep a flood by bottoming a spell; five lands of seven leave
     four in six. The land bottomed is the one the land
     drop ranks lowest on the empty opening battlefield (land_play_score:
     one that enters tapped, then the fewest commander colours), the fetch
     lands scored against ``library``. Ties go by name.
 
-    A card in ``hand_only`` (handOnlyPieces, the combo-line and assembly
-    pieces kept in the hand: one with a land face is never played as a land)
-    is a kept spell here, not a land. A land the goldfish never plays
-    (``neverPlayed``: Glacial Chasm) is no land here either: never used, it
-    goes first with the held interaction, as do a land-sacrifice engine's
-    held cards (``landEngineHeld``) outside ``keep``.
+    A card that is no land for the mulligan is ranked as a spell here: a
+    handOnlyPieces card with a land face, kept; a land the deck's mana
+    declaration never plays (scorched-orbit's Lotus Field), by its mana value,
+    0; and a land the goldfish never plays (``neverPlayed``: Glacial Chasm),
+    which goes first with the held interaction, as do a land-sacrifice engine's
+    held cards (``landEngineHeld``) that are not kept.
     """
-    land_names = [name for name in hand if profiles[name]["isLand"] and name not in hand_only
-                  and not profiles[name].get("neverPlayed")]
+    profiles, keep = context["profiles"], context["mulliganKeep"]
+    protected = keep | goldfish_castable_sources(hand, library, context)
+    land_names = [name for name in hand if name in context["mulliganLands"]]
     spells = sorted((name for name in hand if name not in land_names),
-                    key=lambda name: (name in keep, name in keep or not (profiles[name]["isInteraction"]
-                                                                        or profiles[name].get("neverPlayed")
-                                                                        or profiles[name].get("landEngineHeld")),
+                    key=lambda name: (name in keep, name in protected,
+                                      name in protected or not (profiles[name]["isInteraction"]
+                                                                or profiles[name].get("neverPlayed")
+                                                                or profiles[name].get("landEngineHeld")),
                                       -profiles[name]["cmc"], name))
     lands = sorted(land_names,
                    key=lambda name: land_play_score(name, hand, profiles, [], [],
-                                                    commander_colors, library))
+                                                    context["commanderColors"], library))
     return (lands + spells if len(lands) >= 5 else spells + lands)[:count]
 
 
-def commander_mulligan_goldfish(decklist: list[str], profiles: dict, commander_colors: list[str],
-                                keep: frozenset, hand_only: frozenset) -> tuple[list[str], list[str]]:
+def commander_mulligan_goldfish(decklist: list[str], context: dict) -> tuple[list[str], list[str]]:
     """Run the Commander mulligan and return library + kept hand.
 
     The first mulligan is free (a new seven); the second is paid: the third
-    seven is kept and one card goes to the bottom (goldfish_bottom_cards,
-    ``keep`` the deck's mulliganKeep; ``hand_only`` its handOnlyPieces,
-    never counted as lands). Draws pop the library's end, so the
+    seven is kept and one card goes to the bottom (goldfish_bottom_cards).
+    Draws pop the library's end, so the
     card goes in at index 0: ordinary draws leave it under the rest of the
     library, but a land search can still take it and a cascade or hatch dig
     can reach it (the goldfish does not shuffle after a search, as a real
     game would).
     """
-    attempt = 0
-    while True:
+    for attempt in range(mana_engine_lib.MAX_MULLIGANS + 1):
         library = list(decklist)
         random.shuffle(library)
         hand = [library.pop() for _ in range(7)]
-        if should_goldfish_mulligan(hand, profiles, hand_only) and attempt < 2:
-            attempt += 1
-            continue
-        break
-
-    if attempt >= 2:
-        for card in goldfish_bottom_cards(hand, attempt - 1, profiles, commander_colors, library, keep,
-                                          hand_only):
+        if not should_goldfish_mulligan(hand, library, context):
+            break
+    if attempt > 1:
+        for card in goldfish_bottom_cards(hand, attempt - 1, library, context):
             hand.remove(card)
             library.insert(0, card)
     return library, hand
@@ -9082,6 +9293,72 @@ def imprint_on_entry(name: str, profile: dict, turn: int, pool: "GoldfishManaPoo
     refresh_pool(pool, permanents, profiles, turn)
 
 
+def drop_land(land_name: str, turn: int, library: list[str], hand: list[str], permanents: list[dict],
+              battlefield_lands: list[dict], profiles: dict, context: dict, commander_in_play: bool,
+              exiled: set[str], floating: list | None, pool: "GoldfishManaPool | None" = None) -> dict | None:
+    """One land drop, from the hand: the lands it takes as it enters, its
+    crack, its entry and its imprint. Mana made on the way joins this turn
+    only: ``floating``, the list the turn's pool will be built from, or, with
+    None there, the ``pool`` that exists, as it does for a land a spell puts
+    onto the battlefield: the mana of lands given up as give_up_into_pool adds
+    it, landfall mana as fetch_lands adds it, the land's own on the next
+    refresh. Returns the record of the land that is out for it (None: a fetch
+    land that found nothing)."""
+    profile = profiles[land_name]
+    hand.remove(land_name)
+    if profile["landEntryCost"]:
+        # Mana of lands given up that was tapped first (a Lotus Field
+        # or Growth Chamber trigger) joins this turn's pool only.
+        if floating is None:
+            give_up_into_pool(profile["landEntryCost"], turn, pool, hand, permanents, battlefield_lands, profiles)
+        else:
+            floating += give_up_lands(profile["landEntryCost"], turn, hand, permanents, battlefield_lands, profiles)
+    # Each land that enters adds the landfall mana out (Lotus Cobra)
+    # to this turn's pool: a cracked fetch land enters, then the land
+    # it finds.
+    landfall = [] if floating is None else floating
+    if profile["landCrack"]:
+        record = crack_fetch_land(land_name, turn, library, hand, permanents, battlefield_lands, profiles,
+                                  context["commanderColors"], landfall)
+    else:
+        record = put_land_onto_battlefield(
+            land_name, turn, land_enters_tapped(profile["landEntry"], battlefield_lands, permanents, profiles, hand),
+            permanents, battlefield_lands, profiles, context["commanderColors"])
+        landfall += landfall_mana(permanents, record, profiles)
+    if floating is None:
+        pool.add(landfall)
+        refresh_pool(pool, permanents, profiles, turn)
+    if profile["imprint"]:
+        imprint_from_hand(record, profile, hand, profiles, context, commander_in_play, exiled)
+    return record
+
+
+def untap_step(permanents: list[dict]) -> None:
+    """Untap step (R1): every permanent untaps, except a one-shot source
+    that does not untap (its ``onceSpent`` stays until it re-arms) and
+    a LAND_SACRIFICE_ENGINE extraTrigger card once activated
+    (``landEngineTrigger``: "You may choose not to untap")."""
+    for permanent in permanents:
+        permanent["tapped"] = (bool(permanent.get("onceSpent")) and not permanent["manaAtoms"]) \
+            or bool(permanent.get("landEngineTrigger"))
+
+
+def end_sagas(turn: int, permanents: list[dict], battlefield_lands: list[dict], profiles: dict,
+              chapter=lambda name: None) -> list:
+    """A Saga's last chapter resolves after the draw step, before the land
+    drop: it is tapped for its mana in response (that mana joins this
+    turn's pool) and leaves the battlefield (F4). ``chapter``: called with
+    its name as the chapter resolves (LAND_SACRIFICE_ENGINE part 2: what it
+    finds). Returns that mana, with the extras the triggers out add for it."""
+    floating = []
+    for permanent in list(permanents):
+        if permanent.get("manaLastTurn") == turn:
+            floating += [atom for atom in board_mana(permanents, turn, profiles) if atom.source is permanent]
+            chapter(permanent["name"])
+            leave_battlefield(permanent, permanents, battlefield_lands)
+    return floating
+
+
 def land_fetch_payment(permanent: dict, turn: int, pool: "GoldfishManaPool", library: list[str],
                        permanents: list[dict], battlefield_lands: list[dict], profiles: dict,
                        commander_colors: list[str], keep=()) -> "GoldfishManaPool | None":
@@ -9166,8 +9443,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     draw_engine_activations: dict[str, int] = {}
     # The game's exile: the cards an imprint took from the hand (card_zone).
     exiled: set[str] = set()
-    library, hand = commander_mulligan_goldfish(decklist, profiles, commander_colors, context["mulliganKeep"],
-                                                context["handOnlyPieces"])
+    library, hand = commander_mulligan_goldfish(decklist, context)
     permanents = []
     battlefield_lands = ([] if land_engine is None
                          else LandLedger(land_engine, library, permanents, profiles, commander_name))
@@ -9495,44 +9771,14 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         return True
 
     def play_land(land_name: str, floating: list | None) -> None:
-        """Play ``land_name`` from the hand as a land drop. ``floating`` is
-        the list the turn's pool is built from, for the turn's first drop
-        (the pool does not exist yet); None for a land drop once the pool
-        exists (LAND_SACRIFICE_ENGINE parts 3 and 4), whose mana then joins
-        that pool as it does for a land a spell puts onto the battlefield:
-        the mana of lands given up as give_up_into_pool adds it, landfall
-        mana as fetch_lands adds it, the land's own on the next refresh."""
+        """Play ``land_name`` from the hand as a land drop (drop_land), and
+        what the deck's engines make of it. ``floating`` is the list the
+        turn's pool is built from, for the turn's first drop (the pool does
+        not exist yet); None for a land drop once the pool exists
+        (LAND_SACRIFICE_ENGINE parts 3 and 4), whose mana joins that pool."""
         nonlocal tough_eggs_on_board
-        hand.remove(land_name)
-        if profiles[land_name]["landEntryCost"]:
-            # Mana of lands given up that was tapped first (a Lotus Field
-            # or Growth Chamber trigger) joins this turn's pool only.
-            if floating is None:
-                give_up_into_pool(profiles[land_name]["landEntryCost"], turn, pool, hand, permanents,
-                                  battlefield_lands, profiles)
-            else:
-                floating += give_up_lands(profiles[land_name]["landEntryCost"], turn, hand,
-                                          permanents, battlefield_lands, profiles)
-        # Each land that enters adds the landfall mana out (Lotus Cobra)
-        # to this turn's pool: a cracked fetch land enters, then the land
-        # it finds.
-        landfall = [] if floating is None else floating
-        if profiles[land_name]["landCrack"]:
-            land_record = crack_fetch_land(land_name, turn, library, hand, permanents,
-                                           battlefield_lands, profiles, commander_colors, landfall)
-        else:
-            land_record = put_land_onto_battlefield(
-                land_name, turn,
-                land_enters_tapped(profiles[land_name]["landEntry"], battlefield_lands,
-                                   permanents, profiles, hand),
-                permanents, battlefield_lands, profiles, commander_colors)
-            landfall += landfall_mana(permanents, land_record, profiles)
-        if floating is None:
-            pool.add(landfall)
-            refresh()
-        if profiles[land_name]["imprint"]:
-            imprint_from_hand(land_record, profiles[land_name], hand, profiles, context,
-                              commander_in_play, exiled)
+        drop_land(land_name, turn, library, hand, permanents, battlefield_lands, profiles, context,
+                  commander_in_play, exiled, floating, None if floating is not None else pool)
         # TOKEN_MAKER_ENGINE landfall makers: one token per natural land
         # drop (one creation event each); lands a fetch land or a ramp
         # spell puts onto the battlefield are a floor.
@@ -9812,13 +10058,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         reducer_state["convokeTokens"] = 0
         if ping_state is not None:
             ping_state["activated"] = set()  # once each turn (rule A)
-        # Untap step (R1): every permanent untaps, except a one-shot source
-        # that does not untap (its ``onceSpent`` stays until it re-arms) and
-        # a LAND_SACRIFICE_ENGINE extraTrigger card once activated
-        # (``landEngineTrigger``: "You may choose not to untap").
-        for permanent in permanents:
-            permanent["tapped"] = (bool(permanent.get("onceSpent")) and not permanent["manaAtoms"]) \
-                or bool(permanent.get("landEngineTrigger"))
+        untap_step(permanents)
         # TOKEN_MAKER_ENGINE commander draw: the tokens untapped at the last
         # opponent's end step are every Food except any that entered tapped on
         # your last turn, and the creature tokens made then, which could not
@@ -9916,20 +10156,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     if library:
                         hand.append(library.pop())
 
-        # A Saga's last chapter resolves after the draw step, before the land
-        # drop: it is tapped for its mana in response (that mana joins this
-        # turn's pool) and leaves the battlefield (F4).
-        floating_mana = []
-        for permanent in list(permanents):
-            if permanent.get("manaLastTurn") == turn:
-                # Its mana and the extras the triggers out add for it.
-                floating_mana += [atom for atom in board_mana(permanents, turn, profiles)
-                                  if atom.source is permanent]
-                # LAND_SACRIFICE_ENGINE part 2: what the chapter finds.
-                if land_engine is not None:
-                    land_engine_saga(land_engine, permanent["name"], turn, library, hand, permanents,
-                                     battlefield_lands, profiles, commander_colors)
-                leave_battlefield(permanent, permanents, battlefield_lands)
+        floating_mana = end_sagas(
+            turn, permanents, battlefield_lands, profiles,
+            lambda name: None if land_engine is None else land_engine_saga(
+                land_engine, name, turn, library, hand, permanents, battlefield_lands, profiles, commander_colors))
         # The turn's land drops played so far (LAND_SACRIFICE_ENGINE part 3
         # plays more than one).
         land_drops_used = 0
@@ -10995,7 +11225,8 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
     "not usable that turn); land-fetching permanents (Wayfarer's Bauble, Sakura-Tribe Elder, Myriad "
     "Landscape) are cracked at the end of the turn with mana the turn left when they net a land, a "
     "{T} cost needing them untapped, and \"share a land type\" finds the most lands of one type. Mana "
-    "sources for the cast order, the mulligan and the holds: a permanent with mana every turn, a "
+    "sources for the cast order and the holds (the mulligan counts its own: the paragraph that begins "
+    "\"Mulligan\"): a permanent with mana every turn, a "
     "land-ramp spell, a land-fetching permanent, an imprint permanent. "
     "While the commander is uncast, at any point of a turn whose mana can pay for it, a mana source "
     "that costs more than the commander waits for it (owner decision 2026-12-22), both read at the "
@@ -11155,6 +11386,127 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
             + (" (the life-gain engine's Lotus is credited, below)" if life_gain else "")
             + end
             + (" In this deck, " + "; ".join(parts) + "." if parts else ""))
+
+
+# What the mulligan reads otherwise than the card, or than the deck's mana
+# simulation, and no declaration says: each deck's own cards, by hand.
+MULLIGAN_READINGS = {
+    "eternal-harvest": "Twilight Mire makes {B} or {G} with no such mana to pay for its ability, as in the mana "
+                       "simulation, where the card makes {C} (reads high).",
+    "exponential-growth": "Flooded Grove makes {G} or {U} with no such mana to pay for its ability, where the card "
+                          "makes {C}, and Overflowing Basin, whose mana costs {1}, makes one mana as the only land, "
+                          "where the card makes none, both as in the mana simulation (read high).",
+    "stampede-acres": "Fire-Lit Thicket and Wooded Bastion make either of their colours with no such mana to pay for "
+                      "their ability, as in the mana simulation, where the cards make {C} (read high).",
+    "witherbloom-the-balancer": "Twilight Mire makes {B} or {G} with no such mana to pay for its ability, as in the "
+                                "mana simulation, where the card makes {C} (reads high).",
+    "eternal-agony": "Cabal Coffers counts as a land, as in the mana simulation, though it nets no mana before three "
+                     "Swamps (reads high).",
+    "hoard-and-bleed": "Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land, and none in the mana "
+                       "simulation (reads high).",
+    "perpetual-bloom": "Gathering Place makes {C} without a basic land, also on the turn it enters, when the card and "
+                       "the mana simulation make {G} or {W} (reads low). Wooded Bastion makes {G} or {W} with no "
+                       "such mana to pay for its ability, as in the mana simulation, where the card makes {C} (reads "
+                       "high).",
+    "tidal-legion": "Hydro-Channeler's mana, for instants and sorceries alone, pays for any source (reads high).",
+    "titan-convergence": "Eye of Ugin, which makes no mana, is no source, and Scorched Ruins, which takes two other lands, "
+                         "is one only beside two others. Eldrazi Temple's second {C}, for colorless Eldrazi alone, pays "
+                         "for any source (reads high).",
+    "verdant-tide": "Nykthos, Shrine to Nyx makes {C} alone before the deck has the devotion, as the card does, and "
+                    "{G} in the mana simulation (reads low beside it).",
+}
+
+
+def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
+    """The mulligan paragraph of the goldfish methodology: the rule with its
+    numbers (mana_engine_lib), then this deck's own cards: what its mana
+    declaration takes out and where the goldfish reads a hand otherwise than
+    its mana simulation does (goldfish_castable_sources)."""
+    profiles, declared = context["profiles"], MANA_DECKS.get(deck_id)
+    lands, sources = context["mulliganLands"], context["mulliganSources"]
+    own = [MULLIGAN_READINGS[deck_id]] if deck_id in MULLIGAN_READINGS else []
+    if declared is None:
+        own.append("The deck's mana simulation keeps a mulligan of its own, not this rule.")
+    else:
+        def named(text, names):
+            if names:
+                own.append(text.format(", ".join(sorted(names))))
+        in_play = {*declared.rocks, *declared.creatures, *declared.deployed_mana} & profiles.keys()
+        takes = {name: profiles[name]["landEntryCost"] for name in lands if profiles[name]["landEntryCost"]}
+        made = {card: atoms for shut in context["mulliganShut"].values() for card, atoms in shut.items()
+                if card in profiles}
+        for card, atoms in sorted(made.items()):
+            land = declared.lands.get(card)
+            kind = land.only_for.kind if land else (
+                declared.creatures[card].only_for.kind if atoms else declared.creatures[card].spent_on)
+            own.append(f"{card} makes "
+                       + ("".join(f"{{{colour}}}" for atom in atoms for colour in sorted(atom)) or "no mana")
+                       + f" for a source that is not a {kind} card, as in the mana simulation.")
+        named("Never counted: {}.", [f"{name} ({reason})" for name, reason in declared.never_counted.items()
+                                     if name in profiles])
+        named("No land for the mulligan, though the goldfish plays it: {}.",
+              [name for name, profile in profiles.items() if profile["isLand"] and not profile["neverPlayed"]
+               and name not in context["handOnlyPieces"] and name not in lands])
+        named("Counted as a land, as in the mana simulation, also where the hand has too few others for it to take "
+              "(reads high): {}.", [name for name, cost in takes.items() if not cost["toHand"]])
+        named("Makes no mana as the only land, since it returns itself, where the mana simulation counts its mana (the "
+              "mana simulation reads high): {}.",
+              [name for name, cost in takes.items() if cost["toHand"]])
+        named("A source here alone, since the mana simulation does not count it as one: {}.", sources - in_play)
+        named("Counts here only with a card in the hand that it can exile, where the mana simulation asks for none "
+              "(the mana simulation reads high): {}.",
+              [name for name in sources if profiles[name]["imprint"] and profiles[name]["imprint"]["atoms"] is None])
+        named("A source in the mana simulation alone, since it only adds to the mana of others: {}.",
+              in_play - sources - declared.never_counted.keys())
+        reducers = context["spellCostReducers"]["reducers"]
+        named("Costs less by its own ability, read off the sources already cast alone, no other creature (reads "
+              "low): {}.", [name for name in sources if reducers.get(name, {}).get("self")])
+        named("Costs less from the first, by the commander's reduction from the command zone, as in the mana "
+              "simulation: {}.", [name for name in sources for entry in reducers.values()
+                                  if entry.get("commandZone") and spell_matches_reducer(entry, profiles[name])])
+        standing = [name for name in lands if profiles[name]["landCrack"]
+                    and not isinstance(declared.lands.get(name), mana_engine_lib.Fetch)]
+        named("Any one land it can find here, as the card has it, and in the mana simulation a land that is never "
+              "cracked: {}.", standing)
+        # Read otherwise there: a source of two colours, off a land that makes
+        # either each turn where no one land it can find does; an Aura, on a
+        # land that does not stand as its type.
+        finds = {land: select_ramp_targets(
+            list(profiles), profiles, context["commanderColors"], [], [], profiles[land]["landCrack"], len(profiles),
+            tapped_test=lambda _: False, to_hand=False) for land in sorted(standing)}
+        widened = [land for land, found in finds.items() if not any(
+            set(declared.lands[land].makes) <= land_colors(profiles[name], played=False) for name in found)]
+        two_coloured = [name for name in sources if widened
+                        and sum(profiles[name]["manaCost"].get(colour, 0) > 0 for colour in "WUBRG") > 1]
+        named(f"There {', '.join(widened)} makes any of its colours anew each turn, which no one land it can find "
+              "does, so a source of two colours can count there and not here (the mana simulation reads high): {}.",
+              two_coloured)
+        untyped = [
+            (land, aura) for land in sorted(standing) for aura in sources
+            if (kind := profiles[aura]["enchantsLandType"]) and kind not in declared.lands[land].stands_as.split()
+            and any(kind in profiles[name]["typeWords"] for name in finds[land])]
+        for land, aura in untyped:
+            kind = profiles[aura]["enchantsLandType"]
+            own.append(f"{land} is no {kind} there, though it can find one, so {aura}, and a source that its mana "
+                       "would pay for, can count here and not there (the mana simulation reads low).")
+        if standing and not two_coloured and not untyped:
+            own.append("No source counts in one simulator alone through them.")
+    return (
+        " Mulligan (owner decisions 2026-12-27 and 2026-12-29): a first or "
+        f"second hand of seven is kept with {mana_engine_lib.LEAST_SOURCES} mana sources or more that it can cast, "
+        f"{mana_engine_lib.LEAST_LANDS} or more of them a land, and with {mana_engine_lib.MOST_LANDS} lands at most; "
+        "the third is kept whatever it holds. The sources are the lands the goldfish plays ("
+        + ("each counts, whether or not it makes mana beside the rest of the hand, as in the mana simulation"
+           if declared is not None else "where the hand can play them and they make mana once out")
+        + "; a modal card with a "
+        "spell front and a land back is one, and never counts toward the most lands) and, where the hand can cast "
+        "them with no card drawn, the permanents it casts that make mana of their own, one-shot mana included, or "
+        "fetch a land. Each is judged alone, on the line of play best for it: a land a turn, as the goldfish plays "
+        "them, with any land a fetch land can find and either face of a Pathway, then any of the sources the "
+        "turn's mana pays for, in any order. A credited cost reduction counts where it is the spell's own or its card "
+        "is in the command zone or is a source already cast. Not seen, each reading low: a card drawn, a land that a "
+        "card in the hand would find, the commander out, and a reducer or a creature out that is no source."
+        + (" In this deck: " + " ".join(own) if own else ""))
 
 
 PING_FINISHER_WORDS = {
@@ -12013,12 +12365,15 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "card; a modal card with a spell front and a land back is played as that land unless it "
             "is a line piece kept in the hand (below; a Pathway, a land on both faces, enters as "
             "either), and a transforming card is cast as its front (verdant-tide's Growing Rites of "
-            "Itlimoc). A paid mulligan bottoms from a seven with fewer than five lands it can play "
-            "the spells it does not keep first (a held card or a land the goldfish never plays before "
-            "the others, then the dearest), "
-            "then the spells it keeps (the combo checks' cards"
+            "Itlimoc). A paid mulligan bottoms from a seven with fewer than five lands "
+            "the spells that are in neither of the next two groups first (a held card or a land the goldfish never "
+            "plays before the others, then the dearest; a mana source that the hand cannot cast is one of the "
+            "others), "
+            "then the mana sources the hand can cast (as the paragraph that begins \"Mulligan\" counts them) that "
+            "are not in the third group, the dearest first, then the spells it keeps (the combo checks' cards"
             + (" and a deploy engine's configured Equipment" if deploy else "")
-            + ", the dearest first, a held card among them too), then lands; from five or "
+            + ", listed where this text says \"The spells a paid mulligan keeps\"), the dearest first, a "
+            "held card or a source among them too, castable or not, then lands; from five or "
             "more, a land first. "
             "A reserved tutor or recursion card with no reachable route to a piece (below: Reanimate "
             "where nothing puts a piece into the graveyard, a tutor to the top of the library) and whose "
@@ -12089,7 +12444,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "cast from the command zone at X = 0; one named only in a KEY_COMBOS slot waits for a "
             "positive X under the X rule (no commander in the fleet has {X}). "
             "The spells a paid mulligan keeps, bottoming them last of "
-            "the spells, are the line pieces (not a card named only in a list of a combo line's pieces "
+            "the spells, after the other mana sources the hand can cast, are the line "
+            "pieces (not a card named only in a list of a combo line's pieces "
             "or in a slot flagged noPriority), the tutor and recursion cards with a reachable route "
             "(above) to one of the deck's line pieces from the hand"
             + (", and a deploy engine's configured Equipment" if deploy else "")
@@ -12098,7 +12454,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ". Other limitations: "
             "lines that do not win with the pieces they list still count, no opponent interaction, "
             "no multi-turn assembly tracking, no stack-trigger ordering."
-        ) + goldfish_mana_methodology(context, decklist),
+        ) + goldfish_mana_methodology(context, decklist) + goldfish_mulligan_methodology(context, deck_id),
     }
     if ping_engine is not None:
         section["speed"]["tableKill"] = {

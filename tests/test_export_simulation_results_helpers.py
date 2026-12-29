@@ -3267,22 +3267,16 @@ class XSpellGoldfishTests(unittest.TestCase):
              [by_turn[turn]["ramp"] for turn in range(1, 11)]),
             ([(6, 6)], [0] * 10))
 
-    def test_an_x_spell_with_a_mana_ability_is_not_cheap_ramp_for_the_mulligan(self):
-        # The mulligan rule: two lands and no cheap ramp (a mana source or
-        # land-ramp spell of mana value 2 or less) is a mulligan. With Mind
-        # Stone ({2}, "{T}: Add {C}.") as the third card the hand is kept;
-        # with Springleaf Parade in its place it is not.
-        hands = {
-            "Mind Stone": ["Forest", "Forest", "Mind Stone"] + ["Zero Trinket"] * 4,
-            "Springleaf Parade": ["Forest", "Forest", "Springleaf Parade"]
-            + ["Zero Trinket"] * 4,
-        }
-        context = exporter.build_goldfish_context(
-            hands["Mind Stone"] + hands["Springleaf Parade"], {"decklist": []},
-            CARDS, "Probe Commander", ["G"], "synthetic-x")
-        decisions = {card: exporter.should_goldfish_mulligan(hand, context["profiles"], context["handOnlyPieces"])
-                     for card, hand in hands.items()}
-        self.assertEqual(decisions, {"Mind Stone": False, "Springleaf Parade": True})
+    def test_an_x_spell_with_a_mana_ability_is_no_mana_source_for_the_mulligan(self):
+        # Games whose third seven is two Forests, the card and four Zero
+        # Trinkets ({0}). A paid mulligan protects the mana sources the hand
+        # can cast: two Forests cast Mind Stone ({2}, "{T}: Add {C}."), so a
+        # Trinket goes; they would pay for Springleaf Parade at X = 0 too
+        # ({X}{G}{G}), but it is no source, and it goes, the dearer spell.
+        games, none = GoldfishMulliganRuleTests(), ["Zero Trinket"] * 7
+        self.assertEqual([games.made(none, none, ["Forest", "Forest", card] + ["Zero Trinket"] * 4)
+                          for card in ("Mind Stone", "Springleaf Parade")],
+                         [(3, "Zero Trinket"), (3, "Springleaf Parade")])
 
     def test_a_copy_of_an_x_spell_keeps_the_x_paid(self):
         # A tap_gate copy engine (one copy of each instant or sorcery while one
@@ -3374,7 +3368,7 @@ class XSpellGoldfishTests(unittest.TestCase):
         with patch.dict(exporter.KEY_COMBOS, {self.COMBO_DECK_ID: combos or []}):
             context = exporter.build_goldfish_context(decklist, deck_data, metadata, "Synthetic Commander", ["G"],
                                                       self.COMBO_DECK_ID)
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -4379,7 +4373,7 @@ class LifeGainEngineGoldfishTests(unittest.TestCase):
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         context = life_gain_context(decklist, commander=commander, deck_id=deck_id, deck_data=deck_data,
                                     keep_reducers=keep_reducers)
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         with patch.object(exporter.random, "shuffle", shuffle):
             by_turn, assembly_turn = exporter.simulate_goldfish_game(decklist, context, 6)
         if assembly:
@@ -7075,10 +7069,19 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
         board = {"permanents": None}
         checks = []
         put_land = exporter.put_land_onto_battlefield
+        mulligan = exporter.commander_mulligan_goldfish
 
         def record_board(land_name, turn, tapped, permanents, *args, **kwargs):
             board["permanents"] = permanents
             return put_land(land_name, turn, tapped, permanents, *args, **kwargs)
+
+        def new_game(*args, **kwargs):
+            """The game's own turns are checked, not the hands the mulligan
+            plays out on boards of its own (OpeningLine)."""
+            with patch.multiple(exporter, put_land_onto_battlefield=put_land, **unhooked):
+                dealt = mulligan(*args, **kwargs)
+            board["permanents"] = None
+            return dealt
 
         def check(pool, where):
             permanents = board["permanents"]
@@ -7127,9 +7130,10 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
                  checked("resolve_cast_effects", 3, True), checked("imprint_on_entry", 3, True),
                  checked("resolve_cascade_triggers", 3, True), checked("fetch_lands", 3, True),
                  ("refresh_pool", floating_kept)]
+        unhooked = {name: getattr(exporter, name) for name, _ in hooks}
         random.seed(exporter.GOLDFISH_SEED)
-        with patch.object(exporter, "put_land_onto_battlefield", record_board), \
-                patch.multiple(exporter, **dict(hooks)):
+        with patch.multiple(exporter, put_land_onto_battlefield=record_board, commander_mulligan_goldfish=new_game,
+                            **dict(hooks)):
             for _ in range(self.GAMES):
                 board["permanents"] = None
                 exporter.simulate_goldfish_game(decklist, context, 6)
@@ -9586,20 +9590,19 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
 
     def test_the_mulligan_does_not_count_glacial_chasm_as_a_land(self):
         # The real mulligan with the shuffle pinned: every seven is Glacial
-        # Chasm, two Forests and four Probe Nines. Two lands and no cheap
-        # ramp: a mulligan, twice (the first free); the third seven is kept
+        # Chasm, a Forest and five Probe Nines. One land and no other mana
+        # source: a mulligan, twice (the first free); the third seven is kept
         # and one card is bottomed, the Chasm, never used, first. Counted as
-        # a land, three lands would keep the first seven.
-        seven = ["Glacial Chasm", "Forest", "Forest"] + ["Probe Nine"] * 4
+        # a land, two lands would keep the first seven.
+        seven = ["Glacial Chasm", "Forest"] + ["Probe Nine"] * 5
         library = ["Probe Nine"] * 20
         decklist = library + seven
         context = self._context(decklist)
         order = library + list(reversed(seven))
         with patch.object(exporter.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            library_left, hand = exporter.commander_mulligan_goldfish(
-                decklist, context["profiles"], ["B", "R", "G"], context["mulliganKeep"], context["handOnlyPieces"])
+            library_left, hand = exporter.commander_mulligan_goldfish(decklist, context)
         self.assertEqual((sorted(hand), library_left[0]),
-                         (sorted(["Forest", "Forest"] + ["Probe Nine"] * 4), "Glacial Chasm"))
+                         (sorted(["Forest"] + ["Probe Nine"] * 5), "Glacial Chasm"))
 
     def test_every_basic_land_type_is_not_applied(self):
         # "Lands you control are every basic land type in addition to their
@@ -9679,7 +9682,7 @@ class KothLandfallManaGoldfishTests(unittest.TestCase):
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(hand, library)
         context = exporter.build_goldfish_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
                                                   ["B", "R", "G"], "synthetic-koth")
-        self.assertFalse(exporter.should_goldfish_mulligan(hand, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(hand, library, context))
         with patch.object(exporter.random, "shuffle", shuffle):
             by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
         return by_turn
@@ -11206,8 +11209,8 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         self.assertEqual((lethal, self._turns(casts, "Icetill Explorer")), ([0] * 8 + [1] * 2, [6]))
 
     def test_a_paid_mulligan_bottoms_held_cards_first_and_the_kill_cards_last(self):
-        # The real mulligan with the shuffle pinned: every seven has two
-        # lands and no cheap ramp, so the third is kept and one card is
+        # The real mulligan with the shuffle pinned: two sevens of Toxic
+        # Deluges, no land, go back, so the third is kept and one card is
         # bottomed. Crop Rotation ({G}, a held tutor that supplies nothing;
         # Worldly Tutor's place here until swap round 5 of 2026-12-17)
         # goes first, as held interaction does: before Genesis Device
@@ -11229,11 +11232,10 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                 decklist = library + seven
                 context = exporter.build_goldfish_context(decklist, self.DECK, metadata, self.COMMANDER,
                                                           ["B", "R", "G"], self.DECK_ID)
-                order = library + list(reversed(seven))
-                with patch.object(exporter.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    library_left, hand = exporter.commander_mulligan_goldfish(
-                        decklist, context["profiles"], ["B", "R", "G"], context["mulliganKeep"],
-                        context["handOnlyPieces"])
+                orders = [seven + library, seven + library, library + list(reversed(seven))]
+                with patch.object(exporter.random, "shuffle",
+                                  lambda cards: cards.__setitem__(slice(None), orders.pop(0))):
+                    library_left, hand = exporter.commander_mulligan_goldfish(decklist, context)
                 self.assertEqual((library_left[0], len(hand)), (bottomed, 6))
 
     def test_the_curve_and_both_readers_show_the_turn_seven_line(self):
@@ -12543,19 +12545,20 @@ class ManaPilotHelperTests(unittest.TestCase):
         self.assertIn("mana creatures that tap instead of attacking: Elvish Archdruid.",
                       goldfish["methodology"])
 
-    def test_land_fetching_permanents_are_ramp_for_the_cast_order_and_the_mulligan(self):
+    def test_land_fetching_permanents_are_ramp_for_the_cast_order_and_sources_for_the_mulligan(self):
         context = self.context(["Sakura-Tribe Elder", "Chrome Mox", "Forest"], ("G",))
         profiles = context["profiles"]
         self.assertTrue(exporter.is_mana_source(profiles["Sakura-Tribe Elder"]))
         self.assertEqual(exporter.proactive_cast_priority(
             "Sakura-Tribe Elder", profiles["Sakura-Tribe Elder"], "Probe Commander", False)[0], 0)
         self.assertTrue(exporter.is_mana_source(profiles["Chrome Mox"]))
-        hand = ["Forest", "Forest", "Sakura-Tribe Elder", "Probe Nine", "Probe Nine", "Probe Nine",
-                "Probe Nine"]
-        profiles = dict(profiles, **self.context(["Probe Nine"], ("G",))["profiles"])
-        self.assertFalse(exporter.should_goldfish_mulligan(hand, profiles, frozenset()))
-        self.assertTrue(exporter.should_goldfish_mulligan(
-            ["Forest", "Forest"] + ["Probe Nine"] * 5, profiles, frozenset()))
+        # Games' third sevens: the Elder ({1}{G}) is a source where the hand
+        # can cast it: two Forests protect it from the bottom, one does not.
+        games, none = GoldfishMulliganRuleTests(), ["Zero Trinket"] * 7
+        self.assertEqual([games.made(none, none, seven) for seven in (
+            ["Forest", "Forest", "Sakura-Tribe Elder"] + ["Zero Trinket"] * 4,
+            ["Forest", "Sakura-Tribe Elder"] + ["Zero Trinket"] * 5)],
+            [(3, "Zero Trinket"), (3, "Sakura-Tribe Elder")])
 
 
 class GoldfishMulliganTests(unittest.TestCase):
@@ -12671,9 +12674,7 @@ class GoldfishMulliganTests(unittest.TestCase):
         received = []
         context = self.context(colors, gate)
         with patch.object(exporter.random, "shuffle", self.scripted([self.deal(s) for s in sevens], received)):
-            library, hand = exporter.commander_mulligan_goldfish(list(self.DECK), context["profiles"],
-                                                                 list(colors), context["mulliganKeep"],
-                                                                 context["handOnlyPieces"])
+            library, hand = exporter.commander_mulligan_goldfish(list(self.DECK), context)
         return library, hand, received
 
     def test_a_bottomed_card_is_drawn_after_the_rest_of_the_library(self):
@@ -12858,6 +12859,400 @@ class GoldfishMulliganTests(unittest.TestCase):
                 library, hand, received = self.mulligan(sevens)
                 self.assertEqual((hand, library, received),
                                  (good, self.deal(good)[:-7], [Counter(self.DECK)] * shuffles))
+
+
+class GoldfishMulliganRuleTests(unittest.TestCase):
+    """The mulligan rule of both simulators in the goldfish (owner decisions
+    2026-12-27, plan item 11, and 2026-12-29): a first or second seven is kept
+    with two or more mana sources that it can cast with no card drawn, a land
+    among them, and at most five lands; the third is kept whatever it holds
+    and bottoms one card: a source the hand can cast goes after every spell
+    that nothing protects and before the cards the deck keeps, unless it is
+    itself one of those: then it stays with them.
+
+    Each case is one game of simulate_goldfish_game with only the shuffle
+    scripted: one shuffle is a kept first seven, three are two mulligans, and
+    the bottomed card is the library's first card afterwards. FLEET plays the
+    decks as shipped. The other cases are real cards beside made-up ones: a
+    rock of one coloured mana for each of {W}, {U}, {B}, {R} and {G} ("{T}: Add
+    {C}."). Zero Trinket ({0}, no text) is the cheapest card that is no source,
+    so it is bottomed after any other spell that is not kept. Expected values
+    are read off the cards."""
+
+    LAND_FACE = "Emeria's Call // Emeria, Shattered Skyclave"
+    PATHWAY = "Riverglide Pathway // Lavaglide Pathway"
+    FILLERS = {
+        "anvil-chorus": [],
+        "chain-ignition": ["Hullbreaker Horror", "Niv-Mizzet, Parun", "Quicksilver Elemental",
+                           "Torbran, Thane of Red Fell", "The Theorist, Jace Beleren", "Spark Double"],
+        "creeping-corruption": ["Wurmquake", "Phyrexian Swarmlord", "Contagion Engine", "Vishgraz, the Doomhive",
+                                "Inexorable Tide"],
+        "eternal-agony": ["Wound Reflection", "Fiery Emancipation", "Bolas's Citadel", "Twinflame Tyrant",
+                          "Peer into the Abyss"],
+        "eternal-harvest": ["Griselbrand", "Avacyn, Angel of Horror", "Archon of Cruelty", "Massacre Wurm",
+                            "Kokusho, the Evening Star"],
+        "hoard-and-bleed": ["Blasphemous Act", "Mycosynth Lattice", "Marionette Master", "Hellkite Tyrant",
+                            "Goldspan Dragon"],
+        "exponential-growth": ["Kalonian Hydra", "Doubling Season", "Owlin Spiralmancer", "Forgotten Ancient",
+                               "Herald of Secret Streams"],
+        "perpetual-bloom": ["Storm Herd", "Sunscorch Regent", "Archangel of Thune", "Well of Lost Dreams",
+                            "Emiel the Blessed"],
+        "scorched-orbit": ["Bygone Colossus", "Titania, Protector of Argoth", "The Gitrog Monster",
+                           "Korvold, Fae-Cursed King", "Fraying Omnipotence"],
+        "the-white-forge": ["Portal to Phyrexia", "Threefold Thunderhulk", "Angel of the Ruins", "Sun Titan",
+                            "Farewell"],
+        "titan-convergence": ["Emrakul, the Promised End", "Rise of the Eldrazi", "Emrakul, the World Anew",
+                              "Blightsteel Colossus", "Metalwork Colossus"],
+    }
+
+    PROBES = {f"Probe {colour} Rock": {"type_line": "Artifact", "mana_cost": f"{{{symbol}}}", "cmc": 1.0,
+                                       "colors": [symbol], "oracle_text": "{T}: Add {C}."}
+              for colour, symbol in (("White", "W"), ("Blue", "U"), ("Black", "B"), ("Red", "R"), ("Green", "G"))}
+
+    def play(self, decklist, context, sevens):
+        """(shuffles, the library's first card) of one game dealt ``sevens``."""
+        orders = []
+        for seven in sevens:
+            rest = list(decklist)
+            for card in seven:
+                rest.remove(card)
+            orders.append(rest + list(reversed(seven)))
+        libraries = []
+
+        def shuffle(cards):
+            self.assertEqual(sorted(cards), sorted(decklist))
+            cards[:] = orders[len(libraries)]
+            libraries.append(cards)
+
+        with patch.object(exporter.random, "shuffle", shuffle):
+            exporter.simulate_goldfish_game(list(decklist), context, 6)
+        return len(libraries), libraries[-1][0]
+
+    def fleet(self, deck_id, *sevens):
+        deck, context = SubstituteFleetTests().deck_context(deck_id)
+        decklist = [entry["name"] for entry in deck["decklist"] for _ in range(entry.get("quantity", 1))]
+        return self.play(decklist, context, sevens)
+
+    def made(self, *sevens, library=(), pieces=()):
+        """A deck of the sevens' cards and ``library`` over forty Zero
+        Trinkets, its commander red, green, blue and black; ``pieces``: a combo
+        line's."""
+        cards = Counter(library)
+        for seven in sevens:
+            cards |= Counter(seven)
+        decklist = [*cards.elements(), *["Zero Trinket"] * 40]
+        metadata = {**FLEET_METADATA, **CARDS, **GoldfishMulliganTests.METADATA, **self.PROBES}
+        deck = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(decklist)],
+                "winConditions": [{"title": "Probe line", "kind": "combo", "description": "", "pieces": list(pieces),
+                                   "cards": list(pieces)}] if pieces else []}
+        context = exporter.build_goldfish_context(decklist, deck, metadata, "Probe Commander", ["U", "B", "R", "G"],
+                                                  "synthetic-mulligan-rule")
+        return self.play(decklist, context, sevens)
+
+    def test_which_sevens_of_the_fleet_are_kept(self):
+        kept, back = 1, 3
+        cases = [
+            # The owner's examples (item 11). A Signet costs {2}; the Island
+            # makes one mana. Sol Ring costs {1}.
+            ("chain-ignition", ["Island", "Arcane Signet"], back),
+            ("chain-ignition", ["Island", "Sol Ring", "Arcane Signet"], kept),
+            ("perpetual-bloom", ["Forest", "Llanowar Elves"], kept),
+            ("perpetual-bloom", ["Plains", "Llanowar Elves"], back),
+            ("anvil-chorus", ["Plains"] * 5 + [self.LAND_FACE], kept),
+            ("anvil-chorus", ["Plains"] * 6, back),
+            ("anvil-chorus", ["Plains", self.LAND_FACE], kept),
+            # 2026-12-29: a one-use mana card counts, a hand with no land
+            # goes back ({0}, then {1} off the Petal), Utopia Sprawl ({G},
+            # "Enchant Forest") counts beside a Forest alone, and Lotus Field
+            # is no land: neither beside one land nor beside five.
+            ("chain-ignition", ["Island", "Lotus Petal"], kept),
+            ("eternal-agony", ["Swamp", "Mana Vault"], kept),
+            ("chain-ignition", ["Lotus Petal", "Sol Ring"], back),
+            ("perpetual-bloom", ["Forest", "Utopia Sprawl"], kept),
+            ("perpetual-bloom", ["Plains", "Utopia Sprawl"], back),
+            ("scorched-orbit", ["Forest", "Lotus Field"], back),
+            ("scorched-orbit", ["Forest"] * 5 + ["Lotus Field"], kept),
+            # never_counted: Mox Amber is cast for {0}, and no hand is kept
+            # for it.
+            ("chain-ignition", ["Island", "Mox Amber"], back),
+            # "Spend this mana only to cast": The Seedcore makes {C} for any
+            # but a Phyrexian creature, Plaza of Heroes and Delighted Halfling
+            # ({G}) for any but a legendary spell, Somberwald Sage ({2}{G})
+            # nothing for a noncreature one.
+            ("creeping-corruption", ["The Seedcore", "Birds of Paradise"], back),
+            ("creeping-corruption", ["Brushland", "Birds of Paradise"], kept),
+            ("creeping-corruption", ["The Seedcore", "Sol Ring"], kept),
+            ("perpetual-bloom", ["Plaza of Heroes", "Llanowar Elves"], back),
+            ("perpetual-bloom", ["Brushland", "Llanowar Elves"], kept),
+            # Known limits, high. Twilight Mire makes {C}, or two mana for one
+            # {B} or {G} paid in, and is read as making either; Overflowing
+            # Basin and Shadowblood Ridge ask for {1}, and are read as making
+            # one mana with nothing paid.
+            ("eternal-harvest", ["Twilight Mire", "Llanowar Elves"], kept),
+            ("exponential-growth", ["Overflowing Basin", "Sol Ring"], kept),
+            ("hoard-and-bleed", ["Shadowblood Ridge", "Sol Ring"], kept),
+            # Simic Growth Chamber returns itself where no other land is out.
+            ("exponential-growth", ["Simic Growth Chamber", "Sol Ring"], back),
+            # titan-convergence: Eye of Ugin makes no mana, and Scorched Ruins
+            # needs two untapped lands to sacrifice. Its five-land limit
+            # counts them all the same.
+            ("titan-convergence", ["Wastes", "Wastes"], kept),
+            ("titan-convergence", ["Eye of Ugin", "Wastes"], back),
+            ("titan-convergence", ["Eye of Ugin", "Scorched Ruins"], back),
+            ("titan-convergence", ["Scorched Ruins", "Wastes"], back),
+            ("titan-convergence", ["Eye of Ugin", "Scorched Ruins", "Wastes"], kept),
+            ("titan-convergence", ["Eye of Ugin", "Wastes", "Sol Ring"], kept),
+            ("titan-convergence", ["Eye of Ugin", "Sol Ring"], back),
+            ("titan-convergence", ["Eye of Ugin", *["Wastes"] * 5], back),
+            # Known limit, as in the mana simulation: Lotus Field, which takes
+            # two other lands, counts beside one.
+            ("the-white-forge", ["Lotus Field", "Plains"], kept),
+        ]
+        blanks = {deck_id: [name for name in names] for deck_id, names in self.FILLERS.items()}
+        anvil = SubstituteFleetTests().deck_context("anvil-chorus")[0]
+        blanks["anvil-chorus"] = sorted(
+            (e["name"] for e in anvil["decklist"] if FLEET_METADATA[e["name"]]["cmc"] >= 4
+             and "//" not in e["name"] and "Add" not in FLEET_METADATA[e["name"]]["oracle_text"]))[:5]
+        for deck_id, cards, shuffles in cases:
+            with self.subTest(deck_id, cards=cards):
+                seven = (cards + blanks[deck_id])[:7]
+                self.assertEqual((len(seven), self.fleet(deck_id, seven, seven, seven)[0]), (7, shuffles))
+
+    def test_what_each_kind_of_land_casts(self):
+        # One land and one other source: kept (1) where the land pays for it
+        # on some turn, with no card drawn.
+        kept, back = 1, 3
+        pathway, blue, black, red, green = (self.PATHWAY, *(f"Probe {c} Rock" for c in ("Blue", "Black", "Red", "Green")))
+        cases = [
+            ("a tapped land pays from the turn after", ["Probe Tapped Forest", green], (), kept),
+            ("a fetch land as an Island", ["Polluted Delta", blue], ("Island", "Swamp"), kept),
+            ("a fetch land as a Swamp", ["Polluted Delta", black], ("Island", "Swamp"), kept),
+            ("a fetch land finds no Forest", ["Polluted Delta", green], ("Island", "Swamp", "Forest"), back),
+            ("a fetch land with nothing left to find", ["Polluted Delta", blue], ("Forest",), back),
+            ("a Pathway's front face", [pathway, blue], (), kept),
+            ("a Pathway's back face", [pathway, red], (), kept),
+            ("neither face of a Pathway", [pathway, green], (), back),
+            ("a land of two mana casts a Signet", ["Ancient Tomb", "Arcane Signet"], (), kept),
+            ("a Saga's one mana, on three turns", ["Urza's Saga", "Sol Ring"], (), kept),
+            ("a Saga's mana is not saved up", ["Urza's Saga", "Arcane Signet"], (), back),
+            ("Chrome Mox with a card to exile", ["Island", "Chrome Mox", "Llanowar Elves"], (), kept),
+            ("Chrome Mox with none", ["Island", "Chrome Mox"], (), back),
+        ]
+        for label, cards, library, shuffles in cases:
+            with self.subTest(label):
+                seven = cards + ["Zero Trinket"] * (7 - len(cards))
+                self.assertEqual(self.made(seven, seven, seven, library=library)[0], shuffles)
+
+    def test_the_second_seven_is_judged_and_the_third_is_kept_whatever_it_holds(self):
+        none, one, two = (["Forest"] * lands + ["Zero Trinket"] * (7 - lands) for lands in (0, 1, 2))
+        self.assertEqual([self.made(*sevens)[0] for sevens in ([two, one, one], [one, two, one], [one, one, two],
+                                                               [one, one, none])], [1, 2, 3, 3])
+
+    def test_a_paid_mulligan_bottoms_the_sources_the_hand_cannot_cast(self):
+        # Two sevens of no land, then the third. The Forest and Sol Ring cast
+        # Arcane Signet, which makes no {W} (the commander has none).
+        none, trinkets = ["Zero Trinket"] * 7, ["Zero Trinket"] * 4
+        white, seek = "Probe White Rock", "Probe Seek"
+        pieces = ["Probe Combo A", "Probe Combo B"]
+        cases = [
+            ("a rock it cannot cast goes before dearer ones it can",
+             ["Forest", "Sol Ring", "Arcane Signet", white] + trinkets[:3], (), white),
+            ("both cast: a card that is no source goes, though cheaper",
+             ["Forest", "Sol Ring", "Arcane Signet"] + trinkets, (), "Zero Trinket"),
+            ("a used-up Petal pays once: {1} of the Signet's {2}",
+             ["Lotus Petal", "Arcane Signet"] + ["Zero Trinket"] * 5, (), "Arcane Signet"),
+            ("the Petal and the Forest pay {2}",
+             ["Forest", "Lotus Petal", "Arcane Signet"] + trinkets, (), "Zero Trinket"),
+            ("a combo piece stays, though dearer than the rock it cannot cast",
+             ["Forest", "Probe Combo A", white] + trinkets, pieces, white),
+            ("a combo piece stays before a castable source, though dearer",
+             ["Forest"] * 4 + ["Sol Ring", "Probe Combo A", "Probe Combo B"], pieces, "Sol Ring"),
+            ("a rock it cannot cast stays where it is a combo piece",
+             ["Forest", "Sol Ring", white] + trinkets, [white, "Probe Combo B"], "Zero Trinket"),
+            ("and it goes after the castable source",
+             ["Forest"] * 4 + ["Sol Ring", white, "Probe Combo B"], [white, "Probe Combo B"], "Sol Ring"),
+        ]
+        for label, third, line, bottomed in cases:
+            with self.subTest(label):
+                self.assertEqual(self.made(none, none, third, library=line, pieces=line), (3, bottomed))
+
+    def test_a_paid_mulligan_in_the_fleet(self):
+        # hidden-legion: Three Tree Mascot ({2}; "{1}: Add one mana", no mana
+        # gained) is no source, so it goes before Firdoch Core ({3}) and Arcane
+        # Signet, both cast off four lands. Firdoch Core is a changeling, so a Dragon spell, and The
+        # Ur-Dragon takes {1} off it: two lands cast it, and Hatchery Sliver
+        # ({1}{G}), the first by name of the {2} cards that are no source,
+        # goes; at {3} the Core would. scorched-orbit: Lotus Field is ranked
+        # as a spell of mana value 0, the one card nothing protects beside the
+        # castable Sol Ring, a tutor and two kill cards; with a Mountain in its
+        # place Sol Ring goes, before the dearer kill cards.
+        # chain-ignition: Sol Ring is a piece of a combo line, so it stays with
+        # the deck's kept cards, castable as it is, and the dearest of them
+        # goes: Dramatic Reversal ({1}{U}), before Isochron Scepter ({2}) by
+        # name.
+        # perpetual-bloom, whose Tigra, Feline Fury ({1}{G}) is no source:
+        # Plaza of Heroes pays the {G} of Jadzia Dax ({1}{G}, legendary), so
+        # Tigra goes; it makes {C} for Faeburrow Elder ({1}{G}{W}), as does
+        # Delighted Halfling, and the Elder goes. Two Forests, Sol Ring and
+        # Transdimensional Bovine ({2}{G}, two mana) make six; Somberwald
+        # Sage's three are for creature spells alone, so The Great Henge
+        # ({7}{G}{G}, less the greatest power: the Sage's and the Bovine's is
+        # 0) is not cast and goes, the dearest; at nine, Tigra would.
+        legion = ["Morophon, the Boundless", "Atarka, World Render", "Thrumming Hivepool", "Lathliss, Dragon Queen",
+                  "Voja, Jaws of the Conclave", "Vanquisher's Banner", "Sliver Overlord"]
+        bloom = self.FILLERS["perpetual-bloom"] + ["Radagast of Rhosgobel", "Exemplar of Light"]
+        orbit = self.FILLERS["scorched-orbit"] + ["Lumra, Bellow of the Woods", "Will of the Sultai"]
+        ignition = self.FILLERS["chain-ignition"] + ["Veyran, Voice of Duality"]
+        cases = [
+            ("chain-ignition", ignition, ["Island"] * 4 + ["Sol Ring", "Isochron Scepter", "Dramatic Reversal"],
+             "Dramatic Reversal"),
+            ("hidden-legion", legion, ["Forest", "Forest", "Plains", "Plains", "Three Tree Mascot", "Arcane Signet",
+                                       "Firdoch Core"], "Three Tree Mascot"),
+            ("hidden-legion", legion, ["Forest", "Plains", "Firdoch Core", "Hatchery Sliver", "Predatory Sliver",
+                                       "Sinew Sliver", "Three Tree Mascot"], "Hatchery Sliver"),
+            ("scorched-orbit", orbit, ["Forest", "Swamp", "Lotus Field", "Sol Ring", "Gamble", "Scapeshift",
+                                       "Splendid Reclamation"], "Lotus Field"),
+            ("scorched-orbit", orbit, ["Forest", "Forest", "Swamp", "Mountain", "Sol Ring", "Scapeshift",
+                                       "Splendid Reclamation"], "Sol Ring"),
+            ("perpetual-bloom", bloom, ["Plains", "Plains", "Plains", "Plaza of Heroes", "Sol Ring",
+                                        "Jadzia Dax, Living Legacy", "Tigra, Feline Fury"], "Tigra, Feline Fury"),
+            ("perpetual-bloom", bloom, ["Plains", "Plains", "Plains", "Plaza of Heroes", "Sol Ring",
+                                        "Faeburrow Elder", "Tigra, Feline Fury"], "Faeburrow Elder"),
+            ("perpetual-bloom", bloom, ["Forest", "Forest", "Forest", "Delighted Halfling", "Sol Ring",
+                                        "Faeburrow Elder", "Tigra, Feline Fury"], "Faeburrow Elder"),
+            ("perpetual-bloom", bloom, ["Forest", "Forest", "Sol Ring", "Somberwald Sage", "Transdimensional Bovine",
+                                        "The Great Henge", "Tigra, Feline Fury"], "The Great Henge"),
+        ]
+        for deck_id, blanks, third, bottomed in cases:
+            with self.subTest(deck_id, third=third):
+                self.assertEqual(self.fleet(deck_id, blanks, blanks, third), (3, bottomed))
+
+    def test_the_goldfish_counts_the_cards_its_mana_simulation_counts(self):
+        """The case no game shows: which cards the two simulators count, deck
+        by deck. Every deck but titan-convergence has a declaration, whose
+        ``never_counted`` names are no source here either; each other
+        difference is listed, read by hand off what each simulator plays. Only
+        the goldfish plays The Great Henge, eternal-agony's Mana Vault and
+        Hydro-Channeler as mana; Sakura-Tribe Elder is a land search there.
+        Crypt Ghast adds to the mana of others and makes none."""
+        here_alone = {deck_id: {"The Great Henge"} for deck_id in (
+            "broodfire-hatchery", "exponential-growth", "perpetual-bloom", "stampede-acres", "verdant-tide")}
+        here_alone.update({"eternal-agony": {"Mana Vault"}, "eternal-harvest": {"Sakura-Tribe Elder"},
+                           "tidal-legion": {"Hydro-Channeler"}})
+        there_alone = {"eternal-agony": {"Crypt Ghast"}}
+        index = json.loads((Path(__file__).resolve().parent.parent / "data" / "index.json").read_text())
+        decks = {entry["id"] for entry in index["commanders"]}
+        self.assertEqual(set(exporter.MANA_DECKS), decks - {"titan-convergence"})
+        no_land = {}
+        for deck_id in sorted(decks):
+            deck, context = SubstituteFleetTests().deck_context(deck_id)
+            names = {entry["name"] for entry in deck["decklist"]}
+            no_land[deck_id] = {name for name in names if context["profiles"][name]["isLand"]
+                                } - context["mulliganLands"]
+            if deck_id in exporter.MANA_DECKS:
+                declared = exporter.MANA_DECKS[deck_id]
+                there = {*declared.rocks, *declared.creatures, *declared.deployed_mana} & names
+                with self.subTest(deck_id):
+                    self.assertEqual(
+                        context["mulliganSources"],
+                        there - {*declared.never_counted} - there_alone.get(deck_id, set())
+                        | here_alone.get(deck_id, set()))
+        self.assertEqual({deck_id: names for deck_id, names in no_land.items() if names},
+                         {"scorched-orbit": {"Glacial Chasm", "Lotus Field"}})
+
+    def test_the_method_text_states_the_rule_and_the_decks_own_cards(self):
+        texts = {deck_id: exporter.goldfish_mulligan_methodology(SubstituteFleetTests().deck_context(deck_id)[1], deck_id)
+                 for deck_id in [*exporter.MANA_DECKS, "titan-convergence"]}
+        for deck_id, text in texts.items():
+            with self.subTest(deck_id):
+                self.assertIn("kept with 2 mana sources or more that it can cast, 1 or more of them a land, and with 5 "
+                              "lands at most; the third is kept whatever it holds.", text)
+        titan = "The deck's mana simulation keeps a mulligan of its own, not this rule."
+        self.assertEqual([deck_id for deck_id, text in texts.items() if titan in text], ["titan-convergence"])
+        cases = {
+            "chain-ignition": ["Never counted: Mox Amber (it makes no mana before a legendary creature is out).",
+                               "Cavern of Souls makes {C} for a source that is not a Wizard Creature card, as in the "
+                               "mana simulation."],
+            "gathering-shadow": ["asks for none (the mana simulation reads high): Chrome Mox."],
+            "broodfire-hatchery": ["No source counts in one simulator alone through them."],
+            "stampede-acres": ["No source counts in one simulator alone through them.",
+                               "Fire-Lit Thicket and Wooded Bastion make either of their colours"],
+            "eternal-harvest": ["Twilight Mire makes {B} or {G} with no such mana"],
+            "witherbloom-the-balancer": ["Twilight Mire makes {B} or {G} with no such mana"],
+            "hoard-and-bleed": ["Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land"],
+            "scorched-orbit": ["No land for the mulligan, though the goldfish plays it: Lotus Field.",
+                               "No source counts in one simulator alone through them."],
+            "the-white-forge": ["too few others for it to take (reads high): Lotus Field."],
+            "exponential-growth": ["since it returns itself, where the mana simulation counts its mana (the mana "
+                                   "simulation reads high): Simic Growth Chamber.",
+                                   "Overflowing Basin, whose mana costs {1}, makes one mana as the only land",
+                                   "no other creature (reads low): The Great Henge."],
+            "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core."],
+            "verdant-tide": ["(reads low beside it)", "never cracked: Elven Passage, Fabled Passage. No source counts "
+                             "in one simulator alone through them."],
+            "eternal-agony": ["Cabal Coffers counts as a land", "does not count it as one: Mana Vault.",
+                              "it only adds to the mana of others: Crypt Ghast."],
+            # Faeburrow Elder costs {1}{G}{W}. Prismatic Vista finds a Forest or a Plains; the other three find
+            # Temple Garden, which makes either colour. Flooded Strand stands as a Plains, the others as a Forest.
+            "perpetual-bloom": ["Plaza of Heroes makes {C} for a source that is not a Legendary card",
+                                "Somberwald Sage makes no mana for a source that is not a Creature card",
+                                "Flooded Strand, Prismatic Vista, Verdant Catacombs, Windswept Heath. There Prismatic "
+                                "Vista makes any of its colours anew each turn, which no one land it can find does, so "
+                                "a source of two colours can count there and not here (the mana simulation reads high): "
+                                "Faeburrow Elder. Flooded Strand is no Forest there, though it can find one, so Utopia "
+                                "Sprawl, and a source that its mana would pay for, can count here and not there (the "
+                                "mana simulation reads low)."],
+            "titan-convergence": ["Eye of Ugin, which makes no mana, is no source, and Scorched Ruins",
+                                  "Eldrazi Temple's second {C}"],
+        }
+        for deck_id, own in cases.items():
+            for fragment in own:
+                with self.subTest(deck_id, fragment=fragment):
+                    self.assertIn(fragment, texts[deck_id])
+        # Flooded Strand alone of perpetual-bloom's four misses the type.
+        self.assertEqual(texts["perpetual-bloom"].count("though it can find one"), 1)
+        # titan-convergence's two are the lands of the deck that are no source
+        # beside one other: a game each, its first seven the land, a Wastes and
+        # five blanks.
+        lands = {entry["name"] for entry in SubstituteFleetTests().deck_context("titan-convergence")[0]["decklist"]
+                 if "Land" in FLEET_METADATA[entry["name"]]["type_line"]}
+        sevens = {land: [land, "Wastes", *self.FILLERS["titan-convergence"]] for land in lands}
+        self.assertEqual({land for land, seven in sevens.items()
+                          if self.fleet("titan-convergence", seven, seven, seven)[0] != 1},
+                         {"Eye of Ugin", "Scorched Ruins"})
+        # Each deck's paragraph names none of another deck's cards.
+        named = {"Mox Amber", "Lotus Field", "Simic Growth Chamber", "Cabal Coffers", "Mana Vault", "Crypt Ghast",
+                 "Plaza of Heroes", "The Seedcore", "Eldrazi Temple", "Shadowblood Ridge", "Gathering Place", "Nykthos",
+                 "Flooded Strand", "Hydro-Channeler", "Sakura-Tribe Elder", "Eye of Ugin", "Scorched Ruins",
+                 "Twilight Mire", "Flooded Grove", "Overflowing Basin", "Wooded Bastion", "Fire-Lit Thicket",
+                 "The Great Henge", "Firdoch Core", "Utopia Sprawl", "Elven Passage", "Chrome Mox",
+                 "Faeburrow Elder", "Somberwald Sage"}
+        for deck_id, text in texts.items():
+            names = " / ".join(SubstituteFleetTests().deck_context(deck_id)[1]["profiles"])
+            with self.subTest(deck_id):
+                self.assertEqual([name for name in sorted(named) if name in text and name not in names], [])
+
+    def test_every_deck_s_text_states_the_order_of_the_bottom_once(self):
+        # The three groups of spells, then the lands; the two pointers in the
+        # text name a passage that is there, once.
+        order = ("the spells that are in neither of the next two groups first (a held card or a land the goldfish "
+                 "never plays before the others, then the dearest; a mana source that the hand cannot cast is one of "
+                 "the others), then the mana sources the hand can cast (as the paragraph that begins \"Mulligan\" "
+                 "counts them) that are not in the third group, the dearest first, then the spells it keeps (the combo "
+                 "checks' cards{}, listed where this text says \"The spells a paid mulligan keeps\"), the dearest "
+                 "first, a held card or a source among them too, castable or not, then lands; from five or more, a "
+                 "land first. ")
+        kept = ("The spells a paid mulligan keeps, bottoming them last of the spells, after the other mana sources "
+                "the hand can cast, are the line pieces ")
+        for deck_id in [*exporter.MANA_DECKS, "titan-convergence"]:
+            text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
+            deploy = " and a deploy engine's configured Equipment" * (deck_id in exporter.COMMANDER_DEPLOY_ENGINE)
+            with self.subTest(deck_id):
+                self.assertEqual([text.count(part) for part in (
+                    order.format(deploy), kept, "The spells a paid mulligan keeps,",
+                    "mana sources the hand can cast",
+                    "the mulligan counts its own: the paragraph that begins \"Mulligan\"",
+                    " Mulligan (owner decisions")], [1, 1, 1, 2, 1, 1])
 
 
 class GoldfishManaTableGuardTests(unittest.TestCase):
@@ -14598,7 +14993,7 @@ class ComboLineFieldTests(unittest.TestCase):
         with patch.dict(exporter.KEY_COMBOS, {"synthetic-converter": combos}):
             context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER, ["G"],
                                                       "synthetic-converter")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -15454,7 +15849,7 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         decklist, shuffle = self.pinned_deal(opening, library)
         context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER, ["B"],
                                                   "synthetic-substitutes")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -15647,7 +16042,7 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         with patch.dict(exporter.KEY_COMBOS, {"synthetic-assembly-game": [combo]}):
             context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER,
                                                       ["W", "U", "B", "R", "G"], "synthetic-assembly-game")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -16292,8 +16687,13 @@ class PieceZoneTests(unittest.TestCase):
             events.append((name, place))
 
         def new_game(*args, **kwargs):
+            # The mulligan plays hands out on boards of its own (OpeningLine):
+            # what it moves there is no event of the game.
+            before = len(events)
+            dealt = real["commander_mulligan_goldfish"](*args, **kwargs)
+            del events[before:]
             moved.clear()
-            return real["commander_mulligan_goldfish"](*args, **kwargs)
+            return dealt
 
         def resolve(name, *args, **kwargs):
             if name in cards:  # not a token (a Lotus)
@@ -16614,9 +17014,7 @@ class SubstituteFleetTests(unittest.TestCase):
         _, context = self.deck_context("the-white-forge")
         hand = ["Plains", "Ancient Den", "Minas Tirith", "War Room", "Heliod, Sun-Crowned",
                 "Enlightened Tutor", "Hangarback Walker"]
-        self.assertEqual(exporter.goldfish_bottom_cards(hand, 1, context["profiles"], ["W"], [],
-                                                        context["mulliganKeep"], context["handOnlyPieces"]),
-                         ["Enlightened Tutor"])
+        self.assertEqual(exporter.goldfish_bottom_cards(hand, 1, [], context), ["Enlightened Tutor"])
 
 
 class ControlDeckGoldfishEqualityTests(unittest.TestCase):
@@ -16718,7 +17116,7 @@ class GoldfishHoldTests(unittest.TestCase):
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER,
                                                   ["W", "U", "B", "R", "G"], "synthetic-hold")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = []
         original_resolve = exporter.resolve_cast_effects
 
@@ -16861,7 +17259,7 @@ class GoldfishHoldTests(unittest.TestCase):
         with patch.dict(exporter.COMMANDER_CASCADE, {"synthetic-hold-cascade": cascade}):
             context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["G"],
                                                       "synthetic-hold-cascade")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts, bottoms = [], []
         original_resolve = exporter.resolve_cast_effects
         original_cascade = exporter.resolve_cascade_triggers
@@ -16983,9 +17381,9 @@ class GoldfishHoldTests(unittest.TestCase):
 
     def test_the_mulligan_does_not_count_a_kept_land_backed_piece_as_a_land(self):
         # Agadeem's Awakening, a piece of the deck's combo line, is kept in
-        # the hand, so the mulligan does not count it as a land. (a) Two
-        # Swamps, Agadeem and four spells: two lands and no cheap mana source,
-        # a free mulligan; the next seven (three Swamps) is kept. (b) Two
+        # the hand, so the mulligan does not count it as a land. (a) A
+        # Swamp, Agadeem, four spells and a Probe Nine: one land and no other
+        # mana source, a free mulligan; the next seven (three Swamps) is kept. (b) Two
         # one-land sevens, then four Swamps, Agadeem and two spells: four
         # lands, so the paid mulligan bottoms a spell, the dearest outside the
         # cards it keeps (Probe Spell D, {5}), not a land; Agadeem is kept.
@@ -17019,15 +17417,14 @@ class GoldfishHoldTests(unittest.TestCase):
                 library[:] = next(orders)
 
             with patch.object(exporter.random, "shuffle", shuffle):
-                library, hand = exporter.commander_mulligan_goldfish(
-                    list(deck), context["profiles"], ["B"], context["mulliganKeep"], context["handOnlyPieces"])
+                library, hand = exporter.commander_mulligan_goldfish(list(deck), context)
             return hand, library[0], len(received)
 
-        two_lands = ["Swamp", "Swamp", agadeem] + list(spells)
+        land_and_agadeem = ["Swamp", agadeem, "Probe Nine"] + list(spells)
         three_lands = ["Swamp"] * 3 + ["Probe Spell A", "Probe Spell B", "Probe Spell C", "Probe Spell D"]
         one_land = ["Swamp"] + ["Probe Nine"] * 6
         four_lands = ["Swamp"] * 4 + [agadeem, "Probe Spell C", "Probe Spell D"]
-        hand, _, shuffles = mulligan([two_lands, three_lands])
+        hand, _, shuffles = mulligan([land_and_agadeem, three_lands])
         self.assertEqual((hand, shuffles), (three_lands, 2))
         hand, bottomed, shuffles = mulligan([one_land, one_land, four_lands])
         self.assertEqual((hand, bottomed, shuffles),
@@ -17039,18 +17436,19 @@ class GoldfishHoldTests(unittest.TestCase):
         ComboCheckSubstituteTests.pinned_deal makes it), counting its calls,
         and resolve_cast_effects is wrapped to record each resolution (it
         calls the original). (a) Agadeem's Awakening ({X}{B}{B}{B}, mana value
-        3), a piece of the deck's combo line beside Probe Partner, with two
-        Swamps and four {2}-{5} spells, three times: two lands and no cheap
+        3), a piece of the deck's combo line beside Probe Partner, with a
+        Swamp, a Probe Nine and four {2}-{5} spells, three times: one land and no other
         mana source, so both mulligans are taken (three shuffles). (b) Two
-        one-land sevens, then four Swamps, Agadeem, Mind Stone and Sol Ring:
-        four lands, so the paid mulligan bottoms a spell outside the kept
-        cards, the dearer, Mind Stone ({2}), which is never drawn again; Sol
-        Ring is cast on turn 1. Counting Agadeem as a land (five lands) would
-        bottom a land and keep Mind Stone; losing its keep priority instead
+        one-land sevens, then four Swamps, Agadeem, Probe Spell A and Sol Ring:
+        four lands, so the paid mulligan bottoms the one spell outside the
+        cards it keeps, Probe Spell A ({2}), which is never drawn again; Sol
+        Ring, a mana source the hand can cast, is kept and cast on turn 1.
+        Counting Agadeem as a land (five lands) would
+        bottom a land and keep Probe Spell A; losing its keep priority instead
         would bottom Agadeem (mana value 3). (c) In a deck whose combo line is
-        Dark Depths and Thespian's Stage (both lands), two Swamps, Dark Depths
-        and the four spells: a line piece that is a playable land counts as
-        one, three lands, and the first seven is kept (one shuffle)."""
+        Dark Depths and Thespian's Stage (both lands), a Swamp, the Stage,
+        a Probe Nine and the four spells: a line piece that is a playable land counts as
+        one, two lands that make mana, and the first seven is kept (one shuffle)."""
         agadeem = "Agadeem's Awakening // Agadeem, the Undercrypt"
         spells = {f"Probe Spell {letter}": cost for letter, cost in zip("ABCD", (2, 3, 4, 5))}
         metadata = {name: {"type_line": "Sorcery", "mana_cost": f"{{{cost}}}", "cmc": float(cost),
@@ -17095,19 +17493,28 @@ class GoldfishHoldTests(unittest.TestCase):
                 casts.append((turn, name))
                 return original_resolve(name, profile, turn, *args, **kwargs)
 
+            original_mulligan = exporter.commander_mulligan_goldfish
+
+            def mulligan(*args):  # what it casts to judge a hand is no cast of the game
+                dealt = original_mulligan(*args)
+                casts.clear()
+                return dealt
+
             with patch.object(exporter.random, "shuffle", shuffle), \
+                    patch.object(exporter, "commander_mulligan_goldfish", mulligan), \
                     patch.object(exporter, "resolve_cast_effects", recording_resolve):
                 exporter.simulate_goldfish_game(list(deck), context, 6)
             return len(calls), casts
 
         agadeem_line = [agadeem, "Probe Partner"]
-        shuffles, _ = game(agadeem_line, [["Swamp", "Swamp", agadeem] + list(spells)] * 3)
+        shuffles, _ = game(agadeem_line, [["Swamp", agadeem, "Probe Nine"] + list(spells)] * 3)
         self.assertEqual(shuffles, 3)
         one_land = ["Swamp"] + ["Probe Nine"] * 6
-        shuffles, casts = game(agadeem_line, [one_land, one_land, ["Swamp"] * 4 + [agadeem, "Mind Stone", "Sol Ring"]])
-        self.assertEqual((shuffles, [(turn, name) for turn, name in casts if name in ("Mind Stone", "Sol Ring")]),
+        shuffles, casts = game(agadeem_line, [one_land, one_land, ["Swamp"] * 4 + [agadeem, "Probe Spell A", "Sol Ring"]])
+        self.assertEqual((shuffles, [(turn, name) for turn, name in casts if name in ("Probe Spell A", "Sol Ring")]),
                          (3, [(1, "Sol Ring")]))
-        shuffles, _ = game(["Dark Depths", "Thespian's Stage"], [["Swamp", "Swamp", "Dark Depths"] + list(spells)] * 3)
+        shuffles, _ = game(["Dark Depths", "Thespian's Stage"],
+                           [["Swamp", "Thespian's Stage", "Probe Nine"] + list(spells)] * 3)
         self.assertEqual(shuffles, 1)
 
     def test_a_deploy_engine_never_puts_out_an_x_line_piece(self):
@@ -17195,7 +17602,7 @@ class GoldfishHoldTests(unittest.TestCase):
         with patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, {"synthetic-deploy": DEPLOY_ENGINE}):
             context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["U", "B", "R"],
                                                       "synthetic-deploy")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         self.assertEqual(exporter.deploy_engine_choice(context["deployEngine"],
                                                        ["Probe Huge A", "Probe Huge B", wishclaw, "Probe Nine"],
                                                        context["profiles"], set()),
@@ -18426,7 +18833,7 @@ class EngineTableCastGuardTests(unittest.TestCase):
         with patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, {"synthetic-deploy": DEPLOY_ENGINE}):
             context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["U", "R"],
                                                       "synthetic-deploy")
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = []
         original_resolve = exporter.resolve_cast_effects
 
@@ -18468,7 +18875,7 @@ class FreedEngineCreditTests(unittest.TestCase):
                                   for name in names]}
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, list(colors), deck_id)
-        self.assertFalse(exporter.should_goldfish_mulligan(opening, context["profiles"], context["handOnlyPieces"]))
+        self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         with patch.object(exporter.random, "shuffle", shuffle):
             by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
         return [by_turn[turn]["cumulativeDamage"] for turn in range(1, 11)]

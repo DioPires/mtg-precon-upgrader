@@ -41,6 +41,19 @@ MOST_LANDS = 5             # a kept hand's cards that are lands on their front f
 EARLY_LANDS = 2            # the early lands of a choice (ScarcestColour) are looked for with at most these out
 
 
+def goes_back(lands: int, front_lands: int, castable) -> bool:
+    """Whether a first or second hand of seven is mulliganed, in the mana
+    simulations of the decks on this engine and in every deck's goldfish
+    (titan-convergence's mana simulation has a rule of its own);
+    ``ManaEngine.should_mulligan`` states the rule and its decisions.
+    ``lands``: the hand's lands that are mana sources; ``front_lands``: its
+    cards that are lands on their front face; ``castable()``: how many other
+    mana sources the hand can cast, asked for only where it decides."""
+    if lands < LEAST_LANDS or front_lands > MOST_LANDS:
+        return True
+    return lands < LEAST_SOURCES and lands + castable() < LEAST_SOURCES
+
+
 # --- The deck declaration ---
 
 # Two notations, each a text of words. Mana: one word a mana, holding the
@@ -2116,7 +2129,10 @@ class ManaEngine:
     # Mulligan
 
     def should_mulligan(self, game: Game) -> bool:
-        """Whether a hand of seven goes back; one rule for every deck.
+        """Whether a hand of seven goes back; one rule for every deck on this
+        engine, and for every deck's goldfish too (``goes_back``;
+        ``goldfish_castable_sources`` in the exporter says what the goldfish
+        reads otherwise).
 
         Decided by the owner on 2026-12-27: a hand is kept with LEAST_SOURCES
         mana sources or more that it can cast, and with MOST_LANDS lands at
@@ -2163,12 +2179,11 @@ class ManaEngine:
         commander out would take off or add, and a creature whose mana grows
         waited for with nothing else to cast. Not seen either: opponents."""
         lands = [card for card in game.hand if card in game.cards.land_set]
-        if len(lands) < LEAST_LANDS or sum(game.cards.is_a(card, "Land") for card in lands) > MOST_LANDS:
-            return True
-        if len(lands) >= LEAST_SOURCES:
-            return False
-        castable = self.castable_sources(game)
-        return len(lands) + sum(card in castable for card in game.hand) < LEAST_SOURCES
+
+        def castable():
+            sources = self.castable_sources(game)
+            return sum(card in sources for card in game.hand)
+        return goes_back(len(lands), sum(game.cards.is_a(card, "Land") for card in lands), castable)
 
     def castable_sources(self, game: Game) -> set[str]:
         """The hand's sources beside its lands (``should_mulligan``)."""
