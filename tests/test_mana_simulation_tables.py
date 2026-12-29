@@ -559,7 +559,7 @@ MODULE_CHANNELS = {
     "exponential-growth": ("UG", True), "gathering-shadow": ("UBR", True), "hidden-legion": ("WUBRG", True),
     "hoard-and-bleed": ("BR", True), "perpetual-bloom": ("WUBRG", True), "scorched-orbit": ("WUBRG", True),
     "stampede-acres": ("WUBRG", True), "the-white-forge": ("W", True), "tidal-legion": ("U", True),
-    "titan-convergence": ("", False), "verdant-tide": ("G", True), "witherbloom-the-balancer": ("BG", True),
+    "titan-convergence": ("", True), "verdant-tide": ("G", True), "witherbloom-the-balancer": ("BG", True),
     "zada-hedron-grinder": ("R", True),
 }
 
@@ -1158,9 +1158,9 @@ ACCEPTED_DIFFERENCES = {
     ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow"): {
         "values": {"after six Plains": (6, 7, 7, 0, 0, 0, 0)}, "why": PAY_LIFE},
     ("titan-convergence", "Ugin's Labyrinth"): {
-        "values": {"drop, nothing to imprint": (2, 2)}, "why": "kept: always {C}{C} (the imprint read as met)"},
+        "values": {"drop, nothing to imprint": (2, 2, 0)}, "why": "kept: always {C}{C} (the imprint read as met)"},
     ("titan-convergence", "Urza's Workshop"): {
-        "values": {"after Urza's Mine, no artifact": (3, 3)},
+        "values": {"after Urza's Mine, no artifact": (3, 3, 0)},
         "why": "kept: {C} for each Urza's land, its metalcraft (three artifacts) not counted"},
     ("perpetual-bloom", "Gathering Place"): {
         "values": {"drop, colours the turn it enters": (1, 1, 1, 0, 0, 0, 1, 0)},
@@ -1406,10 +1406,11 @@ EXTRA_BOARD_READINGS = {
     # Pays 3 life to enter untapped: 7 lands, 7 mana on both turns, 7 {U}.
     ("tidal-legion", "Sink into Stupor // Soporific Springs", "after six Islands"): (7, 7, 7),
     ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow", "after six Plains"): (7, 7, 7, 0, 0, 0, 0),
-    # Nothing exiled: "{T}: Add {C}."
-    ("titan-convergence", "Ugin's Labyrinth", "drop, nothing to imprint"): (1, 1),
-    # No artifact: Workshop's own {C} and the Mine's {C} (no Power-Plant or Tower).
-    ("titan-convergence", "Urza's Workshop", "after Urza's Mine, no artifact"): (2, 2),
+    # Nothing exiled: "{T}: Add {C}." It enters untapped.
+    ("titan-convergence", "Ugin's Labyrinth", "drop, nothing to imprint"): (1, 1, 0),
+    # No artifact: Workshop's own {C} and the Mine's {C} (no Power-Plant or
+    # Tower). It enters untapped.
+    ("titan-convergence", "Urza's Workshop", "after Urza's Mine, no artifact"): (2, 2, 0),
     # The table's floor ({C} only; the card also makes {G} or {W} that turn).
     ("perpetual-bloom", "Gathering Place", "drop, colours the turn it enters"): (1, 1, 0, 0, 0, 0, 0, 0),
     # {2} from two Swamps, {B}{B}{B} for three Swamps, the third Swamp's {B}.

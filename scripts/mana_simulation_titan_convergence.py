@@ -404,11 +404,6 @@ class GameState:
             if self.library:
                 self.hand.append(self.library.pop())
 
-    def opening_hand_stats(self) -> dict:
-        lands = sum(1 for c in self.hand if self._is_land(c))
-        rocks = sum(1 for c in self.hand if c in ROCK_DEFS or c in LAND_FETCH_DEFS)
-        return {"lands": lands, "sources": lands + rocks}
-
     def _is_land(self, name: str) -> bool:
         return name in _land_set
 
@@ -706,14 +701,15 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
     for name in sorted(_land_set):
         land_base_mana(name, [name], False, False, False)
 
-    # Stats collectors
+    # Stats collectors, named and shaped as the shared engine's record
+    # (mana_engine_lib.standard_record); cascade readiness is this deck's own.
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
     hand_land_counts = Counter()
-    hand_source_counts = Counter()
     mulligan_attempts = Counter()
-    zhulodok_turns = []
+    commander_castable_turn = []
+    commander_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
     cascade_ready_turns = []
-    t3_zhulodok = 0
+    tapped_land_turns = {1: 0, 2: 0}
 
     # Castable spell tracking
     castable_spell_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
@@ -748,10 +744,8 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
         mulligan_attempts[attempt] += 1
 
-        # Opening hand stats (on kept hand)
-        hand_stats = state.opening_hand_stats()
-        hand_land_counts[hand_stats["lands"]] += 1
-        hand_source_counts[hand_stats["sources"]] += 1
+        # Lands in the kept hand
+        hand_land_counts[sum(1 for c in state.hand if state._is_land(c))] += 1
 
         # Gemstone Caverns in the opening hand: a player who is not the starting
         # player "may" begin the game with it on the battlefield with a luck
@@ -792,6 +786,9 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
 
             if zhulodok_turn is None and best >= COMMANDER_COST:
                 zhulodok_turn = t
+            commander_by_turn[t] += zhulodok_turn is not None
+            if t in tapped_land_turns:
+                tapped_land_turns[t] += len(state.lands_entered_tapped)
             if cascade_turn is None and best >= 7:
                 cascade_turn = t
 
@@ -802,9 +799,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
                 cast_every_turn = False
 
         if zhulodok_turn is not None:
-            zhulodok_turns.append(zhulodok_turn)
-            if zhulodok_turn <= 3:
-                t3_zhulodok += 1
+            commander_castable_turn.append(zhulodok_turn)
         if cascade_turn is not None:
             cascade_ready_turns.append(cascade_turn)
         if cast_every_turn:
@@ -813,13 +808,13 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
     return {
         "mana_by_turn": mana_by_turn,
         "hand_land_counts": hand_land_counts,
-        "hand_source_counts": hand_source_counts,
         "mulligan_attempts": mulligan_attempts,
-        "zhulodok_turns": zhulodok_turns,
-        "cascade_ready_turns": cascade_ready_turns,
-        "t3_zhulodok": t3_zhulodok,
+        "commander_castable_turn": commander_castable_turn,
+        "commander_by_turn": commander_by_turn,
         "castable_spell_by_turn": castable_spell_by_turn,
         "curve_out_games": curve_out_games,
+        "tapped_land_turns": tapped_land_turns,
+        "cascade_ready_turns": cascade_ready_turns,
     }
 
 
@@ -970,23 +965,16 @@ def print_results(stats: dict, classified: dict, avg_cmc: float):
             bar = "#" * int(count / total * 50)
             print(f"      {lands} lands: {count/total*100:>5.1f}% {bar}")
 
-    print(f"\n    Mana source count (lands + rocks + fetchers):")
-    for sources in range(8):
-        count = stats["hand_source_counts"].get(sources, 0)
-        if count > 0:
-            print(f"      {sources} sources: {count/total*100:>5.1f}%")
-
     # Dimension 2: Commander & Cascade Timing
     print(f"\n--- Dimension 2: Commander & Cascade Timing ---")
 
     print(f"\n  Commander castable (Zhulodok = 6 MV):")
-    reached_z = len(stats["zhulodok_turns"])
+    reached_z = len(stats["commander_castable_turn"])
     never_z = total - reached_z
     for t in range(2, NUM_TURNS + 1):
-        count = sum(1 for zt in stats["zhulodok_turns"] if zt <= t)
-        print(f"    By T{t}: {count/total*100:.1f}%")
+        print(f"    By T{t}: {stats['commander_by_turn'][t]/total*100:.1f}%")
     if reached_z:
-        print(f"    Median (among {reached_z/total*100:.0f}% that reached): T{statistics.median(stats['zhulodok_turns']):.0f}")
+        print(f"    Median (among {reached_z/total*100:.0f}% that reached): T{statistics.median(stats['commander_castable_turn']):.0f}")
     print(f"    Never by T{NUM_TURNS}: {never_z/total*100:.1f}%")
 
     print(f"\n  Cascade readiness (7+ mana):")
@@ -1032,7 +1020,7 @@ def print_results(stats: dict, classified: dict, avg_cmc: float):
     else:
         print(f"  Paid mulligan rate: {paid_mull_rate:.1f}% — consider adding lands/rocks")
 
-    t3_zhulodok_pct = stats["t3_zhulodok"] / total * 100
+    t3_zhulodok_pct = stats["commander_by_turn"][3] / total * 100
     if t3_zhulodok_pct > 50:
         print(f"  T3 Zhulodok: {t3_zhulodok_pct:.0f}% — strong acceleration")
     else:

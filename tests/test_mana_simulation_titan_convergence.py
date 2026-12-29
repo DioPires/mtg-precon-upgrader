@@ -104,7 +104,7 @@ class LandAndRockReadingTests(unittest.TestCase):
         # fillers. Turn 1: Mirrorpool, which enters tapped: 0. Turn 2: Eye of
         # Ugin; Mirrorpool's {C}: 1.
         stats = pinned_game(["Mirrorpool", "Eye of Ugin"] + [FILLER] * 5)
-        self.assertEqual(mana(stats, 3), [0, 1, 1])
+        self.assertEqual((mana(stats, 3), stats["tapped_land_turns"]), ([0, 1, 1], {1: 1, 2: 0}))
 
     def test_mirrorpool_counts_as_a_land_the_turn_it_enters(self):
         # The kept seven: five Wastes, Shrine of the Forsaken Gods and
@@ -148,8 +148,12 @@ COSTLY = "Emrakul, the Promised End"
 
 def milestones(stats):
     """The turns Zhulodok (6 mana) and cascade readiness (7) were first
-    reached, as the exporter reads them."""
-    return stats["zhulodok_turns"], stats["cascade_ready_turns"]
+    reached in the one game. The exporter publishes Zhulodok from the by-turn
+    count, which must be 0 before his first turn and 1 from it on, whatever
+    the later turns make."""
+    first, by_turn = stats["commander_castable_turn"], stats["commander_by_turn"]
+    assert by_turn == {t: int(bool(first) and t >= first[0]) for t in range(1, 11)}, (first, by_turn)
+    return first, stats["cascade_ready_turns"]
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -322,6 +326,14 @@ class WayfarersBaubleTests(unittest.TestCase):
                             rest=[FILLER] * 8 + ["Wastes"] + [FILLER] * 3)
         self.assertEqual(mana(stats, 5), [1, 2, 3, 3, 3])
 
+    def test_the_wastes_it_finds_is_no_tapped_land_drop(self):
+        # Turn 1: Ancient Tomb, played untapped, casts Sol Ring: 1 and 2. They
+        # cast and crack the Bauble; its Wastes enters tapped, but was not
+        # played. Turn 2: the Tomb, the Ring and the Wastes, 5; no land.
+        stats = pinned_game(["Ancient Tomb", "Sol Ring", "Wayfarer's Bauble"] + [COSTLY] * 4,
+                            rest=["Wastes"] + [COSTLY] * 11)
+        self.assertEqual((mana(stats, 2), stats["tapped_land_turns"]), ([3, 5], {1: 0, 2: 0}))
+
     def test_the_mulligan_counts_it_as_a_source(self):
         # One Wastes beside the Bauble: two sources, the first hand is kept.
         # Beside a filler in its place: one, and both mulligans are taken.
@@ -388,10 +400,12 @@ class HeldManaTests(unittest.TestCase):
     def test_a_vault_and_a_monolith_held_together_are_spent_together(self):
         # Turn 1: Ancient Tomb ({C}{C}) pays the Vault: 1 and 3. Turn 2: the
         # Tomb, a Wastes and the Vault, 6, and the Monolith just drawn, paid
-        # by the two lands, leaves the Vault and itself: 6. Turn 3: 4.
+        # by the two lands, leaves the Vault and itself: 6. Turn 3: 4, and no
+        # more on any later turn; Zhulodok, payable on turn 2, stays counted.
         stats = self.game(["Ancient Tomb"] + ["Wastes"] * 2 + ["Mana Vault"] + [COSTLY] * 3,
                           [COSTLY, "Basalt Monolith"])
-        self.assertEqual(mana(stats, 3), [4, 6, 4])
+        self.assertEqual((mana(stats, 10), list(stats["commander_by_turn"].values())),
+                         ([4, 6, 4, 4, 4, 4, 4, 4, 4, 4], [0, 1, 1, 1, 1, 1, 1, 1, 1, 1]))
 
 
 MONOLITH_AND_MONUMENT = ["Basalt Monolith", "Forsaken Monument"]

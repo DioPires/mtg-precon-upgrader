@@ -13587,7 +13587,7 @@ def export_titan(metadata: dict) -> dict:
     # commanderTiming (Zhulodok = 6 CMC, cumulative % by turn)
     cmd_by_turn = {}
     for t in range(1, NUM_TURNS + 1):
-        cmd_by_turn[str(t)] = cumulative_pct(stats["zhulodok_turns"], t, total)
+        cmd_by_turn[str(t)] = pct(stats["commander_by_turn"][t], total)
 
     commander_timing = {
         "name": "Zhulodok, Void Gorger",
@@ -13611,12 +13611,17 @@ def export_titan(metadata: dict) -> dict:
     for t in range(1, NUM_TURNS + 1):
         cascade_by_turn[str(t)] = cumulative_pct(stats["cascade_ready_turns"], t, total)
 
+    # specialMetrics: etbTapped
+    etb_tapped = {}
+    for t in stats["tapped_land_turns"]:
+        etb_tapped[str(t)] = pct(stats["tapped_land_turns"][t], total)
+
     special_metrics = {
         "cascadeReadiness": {
             "byTurn": cascade_by_turn,
             "medianTurn": median_or_null(stats["cascade_ready_turns"]),
         },
-        "etbTapped": None,
+        "etbTapped": etb_tapped,
     }
 
     result = {

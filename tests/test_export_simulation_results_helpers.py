@@ -2814,26 +2814,26 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
 
     def test_titan_convergence_bottoms_from_a_seven_of_lands_and_sources(self):
         # titan-convergence mulligans inside run_simulation, so its kept
-        # hand's counts and the game's mana are the observable. Wastes (one
-        # mana) and Sol Ring ({1}: "{T}: Add {C}{C}", cast as soon as one mana
-        # is free, its mana usable at once); the rest of the deck Probe
-        # Blanks. The bottomed card is the library's last card, drawn on turn
+        # hand's lands, the game's mana and the first turn with Zhulodok's six
+        # are the observable. Wastes (one mana) and Sol Ring ({1}: "{T}: Add
+        # {C}{C}", cast as soon as one mana is free, its mana usable at once);
+        # the rest of the deck Probe Blanks. The bottomed card is the library's last card, drawn on turn
         # 10. A turn's mana is the most spendable at one point of it: each
         # Sol Ring cast spends {1} of the pool and adds {C}{C}, one more.
         #  - Seven Sol Rings, a Wastes on top of eight Blanks: a Sol Ring goes
-        #    to the bottom (6 sources, no land). Turn 1 draws the Wastes and
+        #    to the bottom (six left, no land). Turn 1 draws the Wastes and
         #    casts the six: 1 + 6 = 7 after the last; turns 2-9: 1 + 6 x 2 =
         #    13; turn 10 draws and casts the seventh: 14.
-        #  - Six Sol Rings and a Wastes over nine Blanks: a Sol Ring goes (6
-        #    sources, 1 land). Turn 1 plays the Wastes and casts five: 1 + 5 =
-        #    6; turns 2-9: 1 + 5 x 2 = 11; turn 10: 12.
+        #  - Six Sol Rings and a Wastes over nine Blanks: a Sol Ring goes
+        #    (five left, 1 land). Turn 1 plays the Wastes and casts five: 1 + 5
+        #    = 6; turns 2-9: 1 + 5 x 2 = 11; turn 10: 12.
         #  - Four Wastes and three Sol Rings over nine Blanks: four lands are
-        #    fewer than five, so a Sol Ring goes (6 sources, 4 lands). Turn 1:
+        #    fewer than five, so a Sol Ring goes (two left, 4 lands). Turn 1:
         #    Wastes and both Sol Rings, 1 + 2 = 3; turn 2: two Wastes and
         #    {C}{C} twice, 6; one more Wastes a turn to 8 on turn 4; turn 10
         #    draws and casts the third Sol Ring: 9.
-        #  - Five Wastes and two Sol Rings over nine Blanks: a Wastes goes (6
-        #    sources, 4 lands). Turn 1: Wastes and both Sol Rings, 3; turn 2,
+        #  - Five Wastes and two Sol Rings over nine Blanks: a Wastes goes (4
+        #    lands left). Turn 1: Wastes and both Sol Rings, 3; turn 2,
         #    6; one more Wastes a turn to 8 on turn 4; turn 10 draws the fifth:
         #    9.
         # On top instead, the Sol Ring would come back on turn 1 (the first
@@ -2843,25 +2843,25 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                     self.BLANK: self.BLANK_CARD}
         cases = (
             ("sources", ["Sol Ring"] * 7, [self.BLANK] * 8 + ["Wastes"],
-             {6: 1}, {0: 1}, [7] + [13] * 8 + [14]),
+             {0: 1}, 1, [7] + [13] * 8 + [14]),
             ("one land", ["Sol Ring"] * 6 + ["Wastes"], [self.BLANK] * 9,
-             {6: 1}, {1: 1}, [6] + [11] * 8 + [12]),
+             {1: 1}, 1, [6] + [11] * 8 + [12]),
             ("four lands", ["Wastes"] * 4 + ["Sol Ring"] * 3, [self.BLANK] * 9,
-             {6: 1}, {4: 1}, [3, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
+             {4: 1}, 2, [3, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
             ("five lands", ["Wastes"] * 5 + ["Sol Ring"] * 2, [self.BLANK] * 9,
-             {6: 1}, {4: 1}, [3, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
+             {4: 1}, 2, [3, 6, 7, 8, 8, 8, 8, 8, 8, 9]),
         )
-        for label, seven, under, sources, lands, mana in cases:
+        for label, seven, under, lands, six_on, mana in cases:
             with self.subTest(seven=label):
                 decklist = seven + under
                 bad = self._bad(decklist, [self.BLANK] * 7)
                 stats = self._titan_run(module, decklist, metadata,
                                         self._deals(bad, bad, (seven, under)))
                 self.assertEqual(
-                    (dict(stats["mulligan_attempts"]), dict(stats["hand_source_counts"]),
-                     dict(stats["hand_land_counts"]),
-                     [stats["mana_by_turn"][turn][0] for turn in range(1, 11)]),
-                    ({2: 1}, sources, lands, mana))
+                    (dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"]),
+                     [stats["mana_by_turn"][turn][0] for turn in range(1, 11)],
+                     stats["commander_castable_turn"], list(stats["commander_by_turn"].values())),
+                    ({2: 1}, lands, mana, [six_on], [0] * (six_on - 1) + [1] * (11 - six_on)))
 
     # (deck, kept seven of distinct lands, the land bottomed). Every hand is
     # seven lands, so the land the module's land drop ranks lowest on turn
@@ -3002,8 +3002,8 @@ class ManaSimGemstoneCavernsTests(unittest.TestCase):
         # Blanks have no mana cost (mana value 0) and never count. The kept
         # seven: Gemstone Caverns, Wastes, Probe Two and four Blanks, over ten
         # Blanks. Two lands are two mana sources, so the first seven is kept
-        # (no mulligan, nothing bottomed); the hand's counts are taken before
-        # the Caverns leave it: 2 lands, 2 sources.
+        # (no mulligan, nothing bottomed); the hand's lands are counted before
+        # the Caverns leave it: 2. Two mana never pay for Zhulodok's six.
         #  - A roll below 0.75 (0.0, 0.5, 0.7 and 0.7499999999999999, the
         #    largest float under 0.75): the Caverns begin on the battlefield
         #    and Probe Two (mana value 2, the Blanks 0) is exiled. Turn 1
@@ -3054,10 +3054,10 @@ class ManaSimGemstoneCavernsTests(unittest.TestCase):
                     roll.assert_not_called()
                 self.assertEqual(
                     (dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"]),
-                     dict(stats["hand_source_counts"]),
+                     stats["commander_castable_turn"], sum(stats["commander_by_turn"].values()),
                      [stats["mana_by_turn"][turn][0] for turn in range(1, 11)],
                      [stats["castable_spell_by_turn"][turn] for turn in range(1, 11)]),
-                    ({0: 1}, {2: 1}, {2: 1}, mana, castable))
+                    ({0: 1}, {2: 1}, [], 0, mana, castable))
 
 
 class XSpellGoldfishTests(unittest.TestCase):
@@ -23802,29 +23802,24 @@ class TransformFrontManaSourceTests(unittest.TestCase):
         self.assertEqual(self.sources("Creature — Elf", 5.0), 0)
 
 
-class TitanAncientTombExportTests(unittest.TestCase):
-    """Ancient Tomb at titan-convergence's export, which goes through the
-    module's own land tables (LAND_MANA and the land drop's ranking), not the
-    goldfish's: "{T}: Add {C}{C}. Ancient Tomb deals 2 damage to you." """
+class TitanLandExportTests(unittest.TestCase):
+    """titan-convergence's lands at its export, which goes through the module's
+    own land tables (LAND_MANA and the land drop's ranking), not the
+    goldfish's. One mana-simulation game of the deck's own 99, its shuffle
+    pinned: every nonland card of the hand and the draws has mana value 7 or
+    more and makes no mana."""
 
-    HAND = ["Ancient Tomb", "Wastes", "Wastes", "Kozilek, Butcher of Truth", "Ulamog, the Ceaseless Hunger",
-            "Void Winnower", "Kozilek, the Great Distortion"]
+    ELDRAZI = ["Kozilek, Butcher of Truth", "Ulamog, the Ceaseless Hunger", "Void Winnower",
+               "Kozilek, the Great Distortion"]
     DRAWS = ["Ulamog, the Defiler", "Blightsteel Colossus", "Emrakul, the World Anew", "Spine of Ish Sah"]
 
-    def test_the_export_reads_ancient_tomb_as_two_mana_and_plays_it_first(self):
-        # One mana-simulation game of the deck's own 99, its shuffle pinned:
-        # the kept seven are Ancient Tomb, two Wastes ("{T}: Add {C}.") and
-        # four Eldrazi of mana value 9 or 10; turns 1 to 4 draw four more
-        # cards of mana value 7 or more, none a land or a mana source. The
-        # Tomb is played on turn 1 (a two-mana land ranks above Wastes): 2
-        # mana; turn 2 adds a Wastes: 3; turn 3 the other: 4. The published
-        # medians of that one game.
+    def export(self, hand, draws):
         deck = json.loads((Path(__file__).resolve().parent.parent / "data" / "commanders" / "titan-convergence"
                            / "deck.json").read_text())
         rest = exporter.sim_titan.build_decklist(deck)
-        for card in self.HAND + self.DRAWS:
+        for card in hand + draws:
             rest.remove(card)
-        order = rest + list(reversed(self.DRAWS)) + self.HAND
+        order = rest + list(reversed(draws)) + hand
         real_run = exporter.run_parallel
 
         def pinned_run(*args):
@@ -23837,4 +23832,20 @@ class TitanAncientTombExportTests(unittest.TestCase):
         with patch.object(exporter, "NUM_GAMES", 1), patch.object(exporter, "GOLDFISH_GAMES", 16), \
                 patch("multiprocessing.Pool", SerialPool), patch.object(exporter, "run_parallel", pinned_run):
             result = exporter.export_titan(FLEET_METADATA)
-        self.assertEqual([result["manaByTurn"][str(turn)]["median"] for turn in (1, 2, 3)], [2.0, 3.0, 4.0])
+        return ([result["manaByTurn"][str(turn)]["median"] for turn in (1, 2, 3)],
+                result["specialMetrics"]["etbTapped"])
+
+    def test_the_export_reads_ancient_tomb_as_two_mana_and_plays_it_first(self):
+        # "{T}: Add {C}{C}. This land deals 2 damage to you.", beside two
+        # Wastes ("{T}: Add {C}."). The Tomb is played on turn 1 (a two-mana
+        # land ranks above Wastes): 2; turn 2 adds a Wastes: 3; turn 3 the
+        # other: 4. All three enter untapped.
+        found = self.export(["Ancient Tomb", "Wastes", "Wastes", *self.ELDRAZI], self.DRAWS)
+        self.assertEqual(found, ([2.0, 3.0, 4.0], {"1": 0.0, "2": 0.0}))
+
+    def test_the_export_publishes_the_tapped_land_drop(self):
+        # Mirrorpool: "This land enters tapped. {T}: Add {C}." Turn 1: the
+        # Wastes, one mana now. Turn 2: Mirrorpool, tapped, in the one game:
+        # 1 mana, 100%. Turn 3: both, 2.
+        found = self.export(["Mirrorpool", "Wastes", *self.ELDRAZI, self.DRAWS[-1]], self.DRAWS[:-1])
+        self.assertEqual(found, ([1.0, 1.0, 2.0], {"1": 0.0, "2": 100.0}))
