@@ -5349,9 +5349,9 @@ class CommandLineTests(unittest.TestCase):
             ({"Champions of the Perfect": 99}, "Lands: 0 (incl. 0 MDFCs), rocks: 0, spells: 99", [0] * 10, False,
              None, [("creature_on_top_by_turn", 1)])],
         "witherbloom-the-balancer": [
-            # {6}{B}{G}, {1} less for each creature: T5, with three assumed,
-            # {3}{B}{G}.
-            ({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 5, []),
+            # {6}{B}{G}, {1} less for each creature: T6, with two assumed,
+            # {4}{B}{G}.
+            ({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 6, []),
             # T1 the Tower pays Llanowar Elves; T2, 3 mana, the Birds. T3: 5
             # mana, the two and one assumed: {3}{B}{G}. Both creatures are
             # published among the rocks.

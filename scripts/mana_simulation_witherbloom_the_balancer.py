@@ -10,11 +10,20 @@ so are the other spells in the hand.
 
 Her cost is an estimate (``commander_less``, a kept reading): {1} less for each
 of Llanowar Elves, Elves of Deep Shadow and Birds of Paradise from the moment
-it is paid for, and for the creatures the deck is assumed to have besides: one
-on turn 3, one more each turn, five from turn 7 on. The deck's other 26
-creature cards are read through those five alone, Badgermole Cub, Bloom Tender
-and Enduring Vitality among them; the five take no mana and no card. Reads high
-or low: a turn's hand may hold none, or tokens may make many.
+it is paid for, and for the creatures the deck is assumed to have besides: none
+on turns 1 and 2, one on turns 3 and 4, two from turn 5 on (owner decision
+2026-12-29). Those numbers are what the deck's own goldfish has out on average
+as each of turns 1 to 7 begins, before a cast, the three above left out, in the
+games in which she is not cast yet: 0, 0.13, 0.56, 1.15, 1.62, 1.92 and 2.05,
+rounded; measured on 2026-12-29 over 10,000 games by
+    uv run python scripts/measure_witherbloom_creatures.py
+and to be measured again with it after a change to the deck's list. The last
+number stands for every later turn; the means go on to 2.25, 2.36 and 2.62 on
+turns 8 to 10, the last over 507 games. The deck's other 26 creature cards are
+read through those two alone, Badgermole Cub, Bloom Tender and Enduring
+Vitality among them; the two take no mana and no card. Reads high or low: one
+number for every game misses the spread (as turn 4 begins 22% of the goldfish's
+games have none and 32% two or more), and no token is counted.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
@@ -87,7 +96,7 @@ DECK = ManaDeck(
     commander_cost="{6}{B}{G}",
     # The assumed creatures by turn, from turn 1; the last number from then on.
     commander_less=LessPerCreature("{1}", counted=("Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"),
-                                   assumed=(0, 0, 1, 2, 3, 4, 5)),
+                                   assumed=(0, 0, 1, 1, 2, 2, 2)),
     rules=Rules(searches_a_turn=1, searches_are_spells=False),
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),

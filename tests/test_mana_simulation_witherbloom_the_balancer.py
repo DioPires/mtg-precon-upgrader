@@ -23,9 +23,9 @@ Expected values are read off the card texts (data/card-metadata.json,
 
 - Witherbloom, the Balancer costs {6}{B}{G}, "Affinity for creatures (This
   spell costs {1} less to cast for each creature you control.)"; the module
-  counts its mana creatures of cost {G} and, for the others, an estimate of
-  min(t - 2, 5) creatures on turn t (its stated heuristic). Sol Ring {1}: "{T}: Add
-  {C}{C}."; Arcane Signet {2}: one mana of the commander's colours; Llanowar
+  counts its mana creatures of cost {G} and, for the others, the number it
+  declares for the turn: none on turns 1 and 2, one on 3 and 4, two from 5 on
+  (owner decision 2026-12-29). Sol Ring {1}: "{T}: Add {C}{C}."; Arcane Signet {2}: one mana of the commander's colours; Llanowar
   Elves {G}: "{T}: Add {G}.", summoning sick the turn it is cast. Bastion of
   Remembrance costs {2}{B} and Swiftfoot Boots {2}: spells the module never
   casts, read by its "a spell castable" figure. Forest adds {G}.
@@ -49,9 +49,13 @@ the library order decides the case.
 import importlib
 import json
 import random
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.test_mana_engine_lib import copied_repo
 
 sim = importlib.import_module("scripts.mana_simulation_witherbloom_the_balancer")
 ROOT = Path(__file__).resolve().parent.parent
@@ -109,7 +113,7 @@ class TappedLandTests(unittest.TestCase):
                      [black] * GAMES, [green] * GAMES, {1: GAMES, 2: GAMES}, {0 if card == HAGRA else 2: GAMES}))
 
 
-FOUR_LANDS = ["Swamp", "Forest", "Swamp", "Forest"] + [FILLER] * 3
+FIVE_LANDS = ["Swamp", "Forest", "Swamp", "Forest", "Swamp"] + [FILLER] * 2
 
 
 def turn_five_draws(card):
@@ -118,37 +122,36 @@ def turn_five_draws(card):
 
 
 class SpendableManaTests(unittest.TestCase):
-    """The turn's record is read at its points (module docstring). On turn
-    5 the module counts three creatures besides its mana creatures of cost {G}
-    (min(5 - 2, 5)): Witherbloom costs {3}{B}{G} with none of them; on turn 6, four:
-    {2}{B}{G}."""
+    """The turn's record is read at its points (module docstring). From turn
+    5 on the module counts two creatures besides its mana creatures of cost
+    {G}: Witherbloom costs {4}{B}{G} with none of them."""
 
     def test_lands_that_pay_for_a_rock_do_not_also_cast_witherbloom_that_turn(self):
-        # Four lands ({B}{B}{G}{G}) by turn 4; turn 5 draws Arcane Signet.
-        # Turn 5: the lands (4) pay the Signet, which adds one (3): the
-        # {3}{B}{G} is payable at neither point. Turn 6 (no land): the lands
-        # and the Signet, 5, payable: the Signet counts from the next turn.
-        stats = pinned_game(FOUR_LANDS, turn_five_draws("Arcane Signet"))
+        # Five lands by turn 5, which draws Arcane Signet. Turn 5: the lands
+        # (5) pay the Signet, which adds one (4): the {4}{B}{G} is payable at
+        # neither point. Turn 6 (no land): the lands and the Signet, 6,
+        # payable: the Signet counts from the next turn.
+        stats = pinned_game(FIVE_LANDS, turn_five_draws("Arcane Signet"))
         self.assertEqual((turns(stats, "mana_by_turn", 6)[3:], stats["commander_castable_turn"]),
-                         ([[4], [4], [5]], [6]))
+                         ([[4], [5], [6]], [6]))
 
     def test_sol_ring_cast_off_one_land_casts_witherbloom_that_turn(self):
-        # Turn 5 draws Sol Ring. Turn 5: four lands (4); a Swamp pays Sol
-        # Ring, which adds {C}{C}: {B}{G}{G}{C}{C} (5) pay {3}{B}{G} that
-        # turn. Turn 6: the lands and Sol Ring, 6.
-        stats = pinned_game(FOUR_LANDS, turn_five_draws("Sol Ring"))
+        # Turn 5 draws Sol Ring. Turn 5: five lands (5); a Swamp pays Sol
+        # Ring, which adds {C}{C}: {B}{B}{G}{G}{C}{C} (6) pay {4}{B}{G} that
+        # turn. Turn 6: the lands and Sol Ring, 7.
+        stats = pinned_game(FIVE_LANDS, turn_five_draws("Sol Ring"))
         self.assertEqual((turns(stats, "mana_by_turn", 6)[3:], stats["commander_castable_turn"]),
-                         ([[4], [5], [6]], [5]))
+                         ([[4], [6], [7]], [5]))
 
     def test_a_mana_creature_lowers_the_cost_only_from_the_point_it_is_paid_for(self):
-        # Turn 5 draws Llanowar Elves. Turn 5: four lands (4) and no mana
-        # creature: {3}{B}{G} (5) is not payable. A Forest pays the Elves:
-        # 3 left, one creature more: {2}{B}{G} (4) is not payable either.
-        # Turn 6: the lands and the Elves ({G}), 5, one mana creature:
-        # {1}{B}{G}, payable.
-        stats = pinned_game(FOUR_LANDS, turn_five_draws("Llanowar Elves"))
+        # Turn 5 draws Llanowar Elves. Turn 5: five lands (5) and no mana
+        # creature: {4}{B}{G} (6) is not payable. A Forest pays the Elves:
+        # 4 left, one creature more: {3}{B}{G} (5) is not payable either.
+        # Turn 6: the lands and the Elves ({G}), 6, one mana creature:
+        # {3}{B}{G}, payable.
+        stats = pinned_game(FIVE_LANDS, turn_five_draws("Llanowar Elves"))
         self.assertEqual((turns(stats, "mana_by_turn", 6)[3:], stats["commander_castable_turn"]),
-                         ([[4], [4], [5]], [6]))
+                         ([[4], [5], [6]], [6]))
 
     def test_each_colour_is_read_at_its_own_highest_point(self):
         # The kept seven: Swamp, Swamp, Arcane Signet and four fillers. Turn
@@ -565,22 +568,23 @@ class CompositionTests(unittest.TestCase):
 
 class WitherbloomCostTests(unittest.TestCase):
     """{6}{B}{G}, {1} less for each of Llanowar Elves, Elves of Deep Shadow and
-    Birds of Paradise out and for the creatures the module assumes: one on turn
-    3, two on 4, three on 5, four on 6, five from 7 on (the other three mana
-    creatures are among them). She is never cast. The first turn a point pays
-    for her:"""
+    Birds of Paradise out and for the creatures the module assumes: none on
+    turns 1 and 2, one on 3 and 4, two from 5 on (owner decision 2026-12-29;
+    the other three mana creatures are among them). She is never cast. The
+    first turn a point pays for her:"""
 
     def first(self, hand, draws=(), bottom=()):
         return played(hand, draws, bottom)["commander_castable_turn"]
 
     def test_with_no_creature_out(self):
-        # Turn 7, three lands: {1}{B}{G}, and not turn 6, {2}{B}{G}. Turn 6
-        # with four. Turn 5 with five lands: {3}{B}{G}. Turn 4 with four lands
-        # and Sol Ring, 6 mana: {4}{B}{G}.
-        for hand, turn in ((["Swamp", "Forest", "Swamp"], 7), (["Swamp", "Forest"] * 2, 6),
-                           (["Swamp", "Forest"] * 2 + ["Swamp"], 5), (["Swamp", "Forest"] * 2 + [SOL_RING], 4)):
-            with self.subTest(hand=hand):
-                self.assertEqual(self.first(hand), [turn])
+        # Turn 4 with four lands, {C}{C} and the Signet, 7 mana: {5}{B}{G}.
+        # Turn 5, not turn 4, with four lands and {C}{C}, 6: {4}{B}{G}. Turn 6
+        # with six lands. Never with five, 5 mana.
+        four, sixth = ["Swamp", "Forest"] * 2, [BLANK] * 5 + ["Forest"]
+        for hand, draws, turn in ((four + [SOL_RING, SIGNET], [], [4]), (four + [SOL_RING], [], [5]),
+                                  (four + ["Swamp"], sixth, [6]), (four + ["Swamp"], [], [])):
+            with self.subTest(hand=hand, draws=draws):
+                self.assertEqual(self.first(hand, draws), turn)
 
     def test_on_turn_three(self):
         # T1: a Swamp (before the Forest by name) pays Sol Ring, which pays the
@@ -591,9 +595,10 @@ class WitherbloomCostTests(unittest.TestCase):
         hand = ["Forest", "Swamp", "Swamp", SOL_RING, SIGNET, VISITS]
         stats = played(hand, bottom=[TOMB])
         self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([[2], [5], [7]], [3]))
-        # One and no more: three lands, {C}{C} and the Signet, 6 mana, are one
-        # short of {5}{B}{G}; turn 4, {4}{B}{G}. (Two assumed: turn 3.)
-        self.assertEqual(self.first(["Forest", "Swamp", "Swamp", SOL_RING, SIGNET]), [4])
+        # One and no more, on turn 4 too: three lands, {C}{C} and the Signet,
+        # 6 mana, are one short of {5}{B}{G}; turn 5, {4}{B}{G}. (Two assumed
+        # on turn 3 or 4: that turn.)
+        self.assertEqual(self.first(["Forest", "Swamp", "Swamp", SOL_RING, SIGNET]), [5])
 
     def test_none_is_assumed_on_turn_two(self):
         # T1: the Swamp (before the Forest by name) pays Sol Ring, {C}{C} the
@@ -606,49 +611,145 @@ class WitherbloomCostTests(unittest.TestCase):
     def test_what_she_costs_at_each_point(self):
         # T1: the Forest, {6}{B}{G}, none assumed; it pays Llanowar Elves, one
         # creature out: {5}{B}{G}. T2 (no land, one point): {5}{B}{G}, none
-        # assumed. T3: one assumed, {4}{B}{G}.
+        # assumed. T3 and T4: one assumed, {4}{B}{G}. T5 to T10: two,
+        # {3}{B}{G}.
         def cost(generic):
             return generic, (0, 0, 1, 0, 1), ()      # and {B}{G}: the pips in the order WUBRG, no hybrid
         game, found = game_of(["Forest", LLANOWAR]), []
-        for turn in (1, 2, 3):
+        for turn in range(1, 11):
             game.play_turn(turn)
             found.append([point.commander for point in game.points])
-        self.assertEqual(found, [[cost(6), cost(5)], [cost(5)], [cost(4)]])
+        self.assertEqual(found, [[cost(6), cost(5)], [cost(5)]] + [[cost(4)]] * 2 + [[cost(3)]] * 6)
 
-    def test_five_are_assumed_at_most(self):
-        # Two lands: {1}{B}{G} from turn 7 to turn 10, one mana short. A third
-        # on turn 8, 9 or 10 pays it: five are still assumed.
-        self.assertEqual(self.first(["Swamp", "Forest"]), [])
-        for turn in (8, 9, 10):
-            with self.subTest(third_land=turn):
-                self.assertEqual(self.first(["Swamp", "Forest"], [BLANK] * (turn - 1) + ["Swamp"]), [turn])
+    def test_two_are_assumed_at_most(self):
+        # Five lands: {4}{B}{G} from turn 5 to turn 10, one mana short. A sixth
+        # on any turn from 7 to 10 pays it: two are still assumed.
+        for turn in (7, 8, 9, 10):
+            with self.subTest(sixth_land=turn):
+                self.assertEqual(self.first(FIVE_LANDS[:5], [BLANK] * (turn - 1) + ["Swamp"]), [turn])
+
+    def test_the_published_method_states_the_numbers_assumed(self):
+        published = json.loads((ROOT / "data" / "commanders" / "witherbloom-the-balancer" / "simulation.json"
+                                ).read_text())
+        self.assertIn("a fixed number of other creatures: none on turns 1 and 2, one on turns 3 and 4, two from "
+                      "turn 5 on. ", published["commanderTiming"]["method"])
+        self.assertIn("scripts/measure_witherbloom_creatures.py", published["commanderTiming"]["method"])
 
     def test_her_colours_are_never_reduced(self):
         # Ten Forests: ten mana on turn 10 and no {B}.
         self.assertEqual(self.first(["Forest"] * 7, ["Forest"] * 3), [])
 
     def test_with_one_creature_out(self):
-        # Swamp, Forest and the creature's one, 3 from turn 3 on. Each of the
-        # three counted: {1}{B}{G} on turn 6. The Cub and the Tender are among
-        # the assumed ones: turn 7. The Vitality is too: four lands and its
-        # one, 5, pay {3}{B}{G} on turn 5 (counted: {3}{B}{G} on turn 4).
-        for creature, turn in ((LLANOWAR, 6), (DEEP_SHADOW, 6), (BIRDS, 6), (CUB, 7), (TENDER, 7)):
+        # Four lands and the creature's one, 5 mana from turn 5 on. Each of
+        # the three counted: {3}{B}{G} on turn 5 ({4}{B}{G} on turn 4, 5 mana
+        # at most). The other three are among the assumed ones: {4}{B}{G},
+        # one short on every turn.
+        for creature, turn in ((LLANOWAR, [5]), (DEEP_SHADOW, [5]), (BIRDS, [5]), (CUB, []), (TENDER, []),
+                               (VITALITY, [])):
             with self.subTest(creature=creature):
-                self.assertEqual(self.first(["Swamp", "Forest", creature]), [turn])
-        self.assertEqual(self.first(["Forest"] * 3 + ["Swamp", VITALITY]), [5])
+                stats = played(["Swamp", "Forest"] * 2 + [creature])
+                self.assertEqual((stats["mana_by_turn"][5], stats["commander_castable_turn"]), ([5], turn))
 
     def test_with_three_creatures_out(self):
         # T1: the Forest pays Llanowar Elves. T2: {G}{G} pay Deep Shadow and
         # the Birds. T3: {G}{G}{B} and the Birds' one, 4, and three creatures
         # beside the one assumed: {2}{B}{G}. (One of the three not counted:
-        # {3}{B}{G}, turn 4.)
+        # {3}{B}{G}, turn 5.)
         self.assertEqual(self.first(["Forest", LLANOWAR, DEEP_SHADOW, BIRDS]), [3])
 
     def test_a_creature_cast_this_turn_counts_from_the_point_it_is_paid_for(self):
-        # Three lands. Turn 6: 3 mana and {2}{B}{G}; the Birds, drawn, take
-        # one mana and one off the cost: 2 and {1}{B}{G}. Turn 7: 4 mana and
-        # {B}{G}. (Counted from the turn's start: turn 6.)
-        self.assertEqual(self.first(["Swamp", "Forest", "Swamp"], [BLANK] * 5 + [BIRDS]), [7])
+        # Five lands. Turn 6: 5 mana and {4}{B}{G}; the Birds, drawn, take
+        # one mana and one off the cost: 4 and {3}{B}{G}. Turn 7: 6 mana and
+        # {3}{B}{G}. (Counted from the turn's start: turn 6.)
+        self.assertEqual(self.first(FIVE_LANDS[:5], [BLANK] * 5 + [BIRDS]), [7])
+
+
+class MeasuredCreaturesTests(unittest.TestCase):
+    """scripts/measure_witherbloom_creatures.py as its user runs it, in a
+    temporary copy with the exporter cut to 16 games of each simulation. The
+    deck there is of Forests made up as creatures too: a land drop puts one
+    creature more out a turn, and {G} alone never pays for Witherbloom. The
+    worked game has a deck of its own, dealt as it is written."""
+
+    DECK_FILE, CARDS = "data/commanders/witherbloom-the-balancer/deck.json", "data/card-metadata.json"
+
+    def measured(self, elves=0, changed_after=False, worked=None):
+        repo = copied_repo(self, "witherbloom-the-balancer")
+        exporter = repo / "scripts" / "export_simulation_results.py"
+        text = exporter.read_text()
+        for name, games in (("NUM_GAMES", "100_000"), ("GOLDFISH_GAMES", "10_000")):
+            self.assertEqual(text.count(f"\n{name} = {games}\n"), 1)
+            text = text.replace(f"\n{name} = {games}\n", f"\n{name} = 16\n")
+        metadata = json.loads((repo / self.CARDS).read_text())
+        if worked:
+            text += "\nrandom.shuffle = lambda cards: None\n"
+            metadata["Bear"] = {"type_line": "Creature — Bear", "cmc": 2, "mana_cost": "{1}{G}", "colors": ["G"],
+                                "oracle_text": "", "power": "2", "toughness": "2"}
+        else:
+            metadata["Forest"]["type_line"] = "Basic Land Creature — Forest"
+        exporter.write_text(text)
+        (repo / self.CARDS).write_text(json.dumps(metadata))
+        deck = json.loads((repo / self.DECK_FILE).read_text())
+
+        def run(script, *arguments):
+            return subprocess.run([sys.executable, str(repo / "scripts" / script), *arguments], cwd=repo,
+                                  capture_output=True, text=True)
+
+        def write(land):
+            deck.update(winConditions=[], decklist=[
+                {"name": name, "type": "Creature" if name == "Bear" else "Land",
+                 "primary_role": "threat" if name == "Bear" else "land"} for name in worked] if worked else [
+                {"name": land, "type": "Land", "primary_role": "land", "quantity": 99 - elves},
+                {"name": LLANOWAR, "type": "Creature", "primary_role": "ramp", "quantity": elves}])
+            (repo / self.DECK_FILE).write_text(json.dumps(deck))
+        write("Forest")
+        done = run("export_simulation_results.py", "--deck", "witherbloom-the-balancer")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        if changed_after:
+            write("Swamp")
+        return run("measure_witherbloom_creatures.py")
+
+    def test_the_creatures_out_as_each_turn_begins(self):
+        # Turn, games, mean, rounded, declared (none, none, one, one, then
+        # two), and the share of games with 0, 1, 2, 3, 4 or more.
+        done = self.measured()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        declared = [0, 0, 1, 1, 2, 2, 2, 2, 2, 2]
+        self.assertEqual([line.split() for line in done.stdout.splitlines()[1:]], [
+            [str(turn), "16", f"{turn}.00", str(turn), str(declared[turn - 1]),
+             *("100.0" if number == min(turn, 4) else "0.0" for number in range(5))] for turn in range(1, 11)])
+
+    def test_a_game_that_casts_creatures_and_then_the_commander(self):
+        # Every game is this one: three Bears ({1}{G}), two Forests and two
+        # Swamps kept, then a land a turn. The Bears are cast on turns 2, 3
+        # and 4, so turns 3, 4 and 5 begin with one, two and three (read
+        # after the casts, turn 2 would have one). Her cost {6}{B}{G}, {1}
+        # less a creature: 8 on two lands, 7 on three, 6 on four, and 5 on
+        # turn 5's five, which cast her: no game is left from turn 6 on.
+        opening = ["Forest", "Swamp", "Forest", "Swamp", "Bear", "Bear", "Bear"]
+        draws = ["Forest", "Swamp"] * 46
+        done = self.measured(worked=[*reversed(draws), *opening])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([line.split() for line in done.stdout.splitlines()[1:]], [
+            ["1", "16", "0.00", "0", "0", "100.0", "0.0", "0.0", "0.0", "0.0"],
+            ["2", "16", "0.00", "0", "0", "100.0", "0.0", "0.0", "0.0", "0.0"],
+            ["3", "16", "1.00", "1", "1", "0.0", "100.0", "0.0", "0.0", "0.0"],
+            ["4", "16", "2.00", "2", "1", "0.0", "0.0", "100.0", "0.0", "0.0"],
+            ["5", "16", "3.00", "3", "2", "0.0", "0.0", "0.0", "100.0", "0.0"],
+            *([str(turn), "0"] for turn in range(6, 11))])
+
+    def test_a_creature_the_simulation_counts_by_itself_is_left_out(self):
+        # Beside 50 Llanowar Elves, each cast for {G}: a land a turn at most,
+        # so no game has three Forests out on turn 2, nor four on turn 3.
+        done = self.measured(elves=50)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        turns_read = [line.split() for line in done.stdout.splitlines()[1:]]
+        self.assertEqual((turns_read[1][-2:], turns_read[2][-1]), (["0.0", "0.0"], "0.0"))
+
+    def test_a_simulation_file_of_another_list_stops_the_run(self):
+        done = self.measured(changed_after=True)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("export the deck first", done.stderr)
 
 
 class TaintedWoodPlaceTests(unittest.TestCase):

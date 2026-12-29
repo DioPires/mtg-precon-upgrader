@@ -207,6 +207,8 @@ export interface RawSimCommanderTiming {
   cmc?: number;
   byTurn?: Record<string, number>;
   medianTurn?: number;
+  /** How the cost is estimated, where the printed one is not used. */
+  method?: string;
 }
 
 export interface RawSimCurveEfficiency {

@@ -13942,7 +13942,7 @@ def export_golgari(metadata: dict) -> dict:
 
 def export_witherbloom(metadata: dict) -> dict:
     """Export Witherbloom Balance (Golgari aristocrats) simulation."""
-    return _export_colored(
+    result = _export_colored(
         sim_module=sim_witherbloom,
         deck_id="witherbloom-the-balancer",
         deck_name="Witherbloom Balance",
@@ -13951,6 +13951,16 @@ def export_witherbloom(metadata: dict) -> dict:
         colors=["B", "G"],
         metadata=metadata,
     )
+    # The numbers of LessPerCreature.assumed: write both from one measurement.
+    result["commanderTiming"]["method"] = (
+        "Her cost is an estimate: {1} less for each of Llanowar Elves, Elves of Deep Shadow and Birds of Paradise "
+        "the mana simulation has cast, and for a fixed number of other creatures: none on turns 1 and 2, one on "
+        "turns 3 and 4, two from turn 5 on. Those are the means of the deck's own goldfish as each of turns 1 to 7 "
+        "begins (0, 0.13, 0.56, 1.15, 1.62, 1.92, 2.05), rounded, over its games in which she is not cast yet; "
+        "measured on 2026-12-29. One number for every game misses the spread: as turn 4 begins 22% of the "
+        "goldfish's games have none and 32% two or more. The means are measured again, with "
+        "scripts/measure_witherbloom_creatures.py, after a change to the decklist.")
+    return result
 
 
 def export_mono_white(metadata: dict) -> dict:

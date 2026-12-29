@@ -23705,6 +23705,19 @@ def small_export(export, metadata=FLEET_METADATA) -> dict:
         return export(metadata)
 
 
+class CommanderTimingMethodExportTests(unittest.TestCase):
+    """witherbloom-the-balancer's export says how her cost is estimated."""
+
+    def test_the_export_writes_the_numbers_assumed(self):
+        # The numbers are the declaration's (commander_less), by turn.
+        method = small_export(exporter.export_witherbloom)["commanderTiming"]["method"]
+        for part in ("Llanowar Elves, Elves of Deep Shadow and Birds of Paradise",
+                     "a fixed number of other creatures: none on turns 1 and 2, one on turns 3 and 4, two from "
+                     "turn 5 on. ", "scripts/measure_witherbloom_creatures.py"):
+            with self.subTest(part=part):
+                self.assertIn(part, method)
+
+
 class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
     """The published coloredSourceAdequacy counts a fetchland for the colours
     of the lands it can find in the deck (the mana-table fix's addition,

@@ -397,8 +397,8 @@ class WitherbloomTests(unittest.TestCase):
     you control, add one mana of that color."; Enduring Vitality {1}{G}{G}
     "Creatures you control have '{T}: Add one mana of any color.'". Llanowar
     Elves {G} "{T}: Add {G}.". Witherbloom, the Balancer {6}{B}{G}, affinity
-    for creatures: the module counts its first mana creatures and an estimate
-    of the others, turn - 2."""
+    for creatures: the module counts its first mana creatures and a declared
+    number of others, one on turn 4 and two from turn 5 on."""
 
     def game(self, *args, **kwargs):
         return game("witherbloom-the-balancer", *args, **kwargs)
@@ -478,12 +478,12 @@ class WitherbloomTests(unittest.TestCase):
         self.assertEqual(mana(stats, 4), [1, 2, 4, 6])
 
     def test_a_new_mana_creature_is_not_counted_again_for_affinity(self):
-        # T3: the Vitality. T4: four lands and its mana, 5; the estimate is
-        # two other creatures: {4}{B}{G}, 6. T5: the estimate is three:
-        # {3}{B}{G}, payable by the 5. (The Vitality counted beside the
-        # estimate would make it payable on T4.)
-        stats = self.game(["Forest"] * 3 + ["Swamp", "Enduring Vitality"])
-        self.assertEqual((mana(stats, 4), count(stats, 5, "commander_by_turn")), ([1, 2, 3, 5], [0, 0, 0, 0, 1]))
+        # T3: the Vitality. T4: four lands and its mana, 5, and {5}{B}{G}.
+        # T5, two others assumed: {4}{B}{G}, one short. T6: a fifth land, 6,
+        # pays it. (The Vitality counted beside the two: {3}{B}{G} on T5.)
+        stats = self.game(["Forest"] * 3 + ["Swamp", "Enduring Vitality"], [FILLER] * 5 + ["Swamp"])
+        self.assertEqual((mana(stats, 6), count(stats, 6, "commander_by_turn")),
+                         ([1, 2, 3, 5, 5, 6], [0, 0, 0, 0, 0, 1]))
 
     NEW_CREATURES = ("Badgermole Cub", "Bloom Tender", "Enduring Vitality")
 
