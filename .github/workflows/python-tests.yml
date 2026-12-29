@@ -51,9 +51,10 @@ permissions:
 jobs:
   pytest:
     runs-on: ubuntu-latest
-    # The suite took 6.5 minutes here on 2026-12-27 and passed 15 on 2026-12-28:
-    # each deck on the shared mana engine adds full exports to the engine's
-    # command-line tests, which a runner with few cores plays slowly.
+    # The suite took 6.5 minutes here on 2026-12-27 and passed 15 on 2026-12-28,
+    # when the command-line tests ran each deck on the shared mana engine at full
+    # size, slow on a runner with few cores. A new deck now adds a 16-game export
+    # and a 100-game console run; the suite's time here since is not measured.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

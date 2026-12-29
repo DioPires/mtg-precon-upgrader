@@ -5130,8 +5130,10 @@ class CommandLineTests(unittest.TestCase):
 
     def test_the_json_mode_writes_the_decks_simulation(self):
         # The real run, exporter included, over a marker. The literals: the
-        # commander, 100,000 games, a deck of 99. --games is checked beside
-        # --json, and then not read: tidal-legion's run asks for three.
+        # commander, the games, a deck of 99. tidal-legion's run is the whole
+        # one, 100,000 games; each other deck's copied exporter plays 16 of
+        # each simulation. --games is checked beside --json, and then not
+        # read: tidal-legion's run asks for three.
         for deck_id, commander in (("anvil-chorus", "Fíli the Pathfinder"),
                                    ("broodfire-hatchery", "Atla Palani, Nest Tender"),
                                    ("chain-ignition", "Vivi Ornitier"),
@@ -5153,8 +5155,11 @@ class CommandLineTests(unittest.TestCase):
                 repo = copied_repo(self, deck_id)
                 written = repo / deck_file(deck_id).parent.relative_to(ROOT) / "simulation.json"
                 written.write_text("marker")
-                asked = ["--games", "3"] if deck_id == "tidal-legion" else []
-                if asked:
+                asked, games = (["--games", "3"], 100_000) if deck_id == "tidal-legion" else ([], 16)
+                if not asked:
+                    with open(repo / "scripts" / "export_simulation_results.py", "a") as exporter:
+                        exporter.write("\n\nNUM_GAMES = GOLDFISH_GAMES = 16\n")
+                else:
                     done = run_copy(repo, deck_id, "--json", "--games", "0")
                     self.assertEqual((done.returncode, written.read_text()), (2, "marker"), done.stderr)
                 done = run_copy(repo, deck_id, "--json", *asked)
@@ -5166,7 +5171,7 @@ class CommandLineTests(unittest.TestCase):
                 except json.JSONDecodeError as error:
                     self.fail(f"the file written is not JSON: {error}")
                 self.assertEqual((result["commanderTiming"]["name"], result["metadata"]["numGames"],
-                                  result["deckComposition"]["totalCards"]), (commander, 100_000, 99))
+                                  result["deckComposition"]["totalCards"]), (commander, games, 99))
 
     def test_the_arguments_are_read_before_any_file(self):
         # With no deck.json, then one that is no JSON: --help still explains
@@ -5198,17 +5203,19 @@ class CommandLineTests(unittest.TestCase):
         # three (Sauron, the Dark Lord costs six; Vivi Ornitier needs {U} and
         # {R}, and two of the three are Sol Ring's {C}{C}). The median line is printed only when a game
         # pays for the commander, which these unseeded games cannot promise:
-        # the games of CERTAIN hold it to its figure.
+        # the games of CERTAIN hold it to its figure. One deck is run with no
+        # --games, for the 100,000 it then plays; the others play 100.
         for deck_id, (_, commander, counts) in self.CONSOLE.items():
             with self.subTest(deck=deck_id):
-                done = run_copy(copied_repo(self, deck_id), deck_id)
+                asked, games = ([], "100,000") if deck_id == "verdant-tide" else (["--games", "100"], "100")
+                done = run_copy(copied_repo(self, deck_id), deck_id, *asked)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertRegex(done.stdout, "".join((
                     rf"\ABuilding {commander} decklist\.\.\.\n",
                     r"Decklist: 99 cards\n",
                     rf"{counts}\n",
-                    r"Running 100,000 game simulations \(\d+ workers\)\.\.\.\n",
-                    r"\n--- Results \(100,000 games\) ---\n",
+                    rf"Running {games} game simulations \(\d+ workers\)\.\.\.\n",
+                    rf"\n--- Results \({games} games\) ---\n",
                     r"  Median mana: ", self.MEDIANS, r"\n",
                     r"  Kept first hand: \d+\.\d%\n",
                     r"  Commander payable by turn: T1 0\.0%, ",
