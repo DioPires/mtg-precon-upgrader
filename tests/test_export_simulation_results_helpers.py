@@ -7557,6 +7557,149 @@ class ManaRoundTwoPaymentTests(unittest.TestCase):
         self.assertEqual(mana_letters(pool.pay(dict(self.ONE, generic=0, W=1, total=1)).sources), ["W"])
 
 
+class GoldfishPoolAnswerTests(unittest.TestCase):
+    """The pool remembers, for can_cast and pay alike, the payment of each cost
+    it was asked (GoldfishManaPool.answers), and pay takes it as it is when
+    nothing is to be spared. Games of simulate_goldfish_game with only the
+    shuffle pinned, read off the record's combat: a turn's attack, in which a
+    creature cast or hatched on an earlier turn counts for its mana value, at
+    most 8. The last two tests are direct calls, each with the reason no game
+    shows it."""
+
+    COMMANDER = "Atla Palani, Nest Tender"  # {1} here
+    BIG = "Probe Fifteen"
+    PROBES = {
+        name: {"type_line": type_line, "mana_cost": cost, "oracle_text": text, "colors": [],
+               "cmc": exporter.parse_generic_mana_cost(cost)["total"]}
+        for name, type_line, cost, text in (
+            (COMMANDER, "Legendary Creature — Human Shaman", "{1}", ""),
+            ("Ashnod's Altar", "Artifact", "{0}", ""),
+            ("Barren Probe", "Land", "", "{T}: Add {C}."),
+            ("Barren Quarry", "Land", "", "{T}: Add {C}{C}{C}."),
+            ("Probe Grove", "Land", "", "This land enters tapped.\n{T}: Add {G}{G}{G}."),
+            ("Probe Plains Grove", "Land", "", "{T}: Add {G} or {W}."),
+            ("Probe Island Grove", "Land", "", "{T}: Add {G} or {U}."),
+            ("Probe Engine", "Artifact", "{3}", "{T}: Add {C}{C}{C}{C}."),
+            ("Probe Harrow", "Instant", "{G}{G}{G}",
+             "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for up to two basic "
+             "land cards, put them onto the battlefield, then shuffle."),
+            *((name, "Creature — Bear", cost, "") for name, cost in (
+                (BIG, "{15}"), ("Probe Two", "{2}"), ("Probe White", "{W}{W}"), ("Probe One", "{1}"),
+                ("Probe Green Blue", "{G/U}"), ("Probe Colourless", "{C}"), ("Probe White Blue", "{W/U}"),
+                ("Probe White Green", "{W}{G}"), ("Probe Three", "{3}"))))}
+
+    def combat(self, seven, draws, deck_id="synthetic-answers"):
+        """The record's combat on turns 1 to 6 of one game: ``seven`` (filled
+        up with Probe Fifteens; its two lands make it a hand the mulligan
+        keeps), then ``draws``, then Probe Fifteens, which nothing pays for."""
+        opening = seven + [self.BIG] * (7 - len(seven))
+        decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, [self.BIG] * 20 + draws[::-1])
+        context = exporter.build_goldfish_context(
+            decklist, {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(decklist)]},
+            {**CARDS, **self.PROBES}, self.COMMANDER, ["R", "G", "W", "U"], deck_id)
+        with patch.object(exporter.random, "shuffle", side_effect=shuffle) as shuffled:
+            by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
+        self.assertEqual(shuffled.call_count, 1, "the first seven is kept")
+        return [by_turn[turn]["combat"] for turn in range(1, 7)]
+
+    def test_a_cost_the_turn_holds_is_paid_from_the_mana_that_came_since(self):
+        # broodfire-hatchery's engine: Atla Palani makes an Egg for {2} and
+        # her {T} (so she does not attack), held back from every cast, and
+        # Ashnod's Altar ({0} here) hatches it: the library's next creature
+        # enters. Turn 1: Atla and the Altar. Turn 2: two lands of {G} or
+        # {W}, the Egg: a Fifteen. Turn 3 draws the Quarry ({C}{C}{C}), which
+        # casts the Engine; the lands keep the Egg's {2}. The Engine is out:
+        # Probe Two ({2}) takes two of its {C}, not the lands, which then pay
+        # Probe White ({W}{W}); the last {C}{C} make the Egg: a second
+        # Fifteen. Turn 4: 8 + 2 + 2 + 8, and one more Fifteen a turn after it.
+        found = self.combat(["Probe Plains Grove"] * 2 + ["Ashnod's Altar", "Probe Engine", "Probe Two", "Probe White"],
+                            [self.BIG] * 3 + ["Barren Quarry"], "broodfire-hatchery")
+        self.assertEqual(found, [0, 0, 8, 20, 28, 36])
+
+    def test_a_board_that_makes_the_same_colours_pays_from_its_own_sources(self):
+        # broodfire-hatchery's engine with High Market the only outlet ("{T},
+        # Sacrifice a creature", or {T}: {C}): it hatches one Egg a turn, if
+        # its own mana was not spent. Turn 1: the Market, Atla. Turn 2: the
+        # Quarry makes the {2}, and a Fifteen hatches, as on turns 3 (Barren
+        # Probe) and 4 (the Grove, tapped). Turn 5 draws Probe Two; the Grove
+        # pays Probe Harrow ({G}{G}{G}), and the {2} held for the Egg is there
+        # in {C} five times: the Market's, the Quarry's three, the Probe's.
+        # Harrow gives up the Probe, its {C} unspent, and finds no basic land:
+        # the floating {C}, the Market's and the Quarry's three, five {C} as
+        # before. Probe Two ({2}) takes the floating one and one of the
+        # Quarry's, whose other two make the Egg, and the Market hatches a
+        # fourth Fifteen. Turn 6: 8 x 4 + 2.
+        found = self.combat(["High Market", "Barren Quarry", "Barren Probe", "Probe Grove", "Probe Harrow"],
+                            [self.BIG] * 7 + ["Probe Two"], "broodfire-hatchery")
+        self.assertEqual(found, [0, 0, 8, 16, 24, 34])
+
+    def test_each_symbol_of_a_cost_is_a_question_of_its_own(self):
+        # Two Forests: Atla ({1}) on turn 1, Probe One ({1}) and Probe Green
+        # Blue ({G/U}) on turn 2. A Forest pays neither {C} nor {W/U}, one
+        # mana each too, so three creatures attack from turn 3 on.
+        found = self.combat(["Forest", "Forest", "Probe Colourless", "Probe White Blue", "Probe One", "Probe Green Blue"],
+                            [])
+        self.assertEqual(found, [0, 1, 3, 3, 3, 3])
+
+    def test_a_one_shot_source_is_spared_by_a_pool_with_no_creature(self):
+        # Turn 1: a land of {G} or {W} pays for Atla; the Lotus Petal ({0}) is
+        # out. Turn 2, with a land of {G} or {U}: the two lands pay Probe
+        # White Green and the Petal is kept, so on turn 3 the lands and the
+        # Petal pay Probe Three, drawn then. Matching the {W} to the first
+        # land and then the {G}, one search over all three moves the {W} to
+        # the Petal. Turn 3: 1 + 2; turn 4: 1 + 2 + 3.
+        found = self.combat(["Probe Plains Grove", "Probe Island Grove", "Lotus Petal", "Probe White Green"],
+                            [self.BIG] * 2 + ["Probe Three"])
+        self.assertEqual(found, [0, 1, 3, 6, 6, 6])
+
+    ONE = PayTruth.cost(generic=1)
+
+    @staticmethod
+    def names(pool):
+        return [atom.source["name"] for atom in pool.sources]
+
+    def test_a_land_given_up_adds_its_mana_at_once(self):
+        # A direct call: the pool's answers are right before the board is read
+        # again. No game asks in between: each caller of give_up_into_pool
+        # (fetch_lands, play_land, pay_land_cost, and the land-sacrifice
+        # engine's commander ability, through play_land) reads the board again
+        # first. Two floating {G} cannot pay {B}{G}: the colour is missing, not the
+        # mana. Harrow's cost takes a Swamp whose {B} the pool has not read
+        # yet: the {B} floats, before the board is read again.
+        context = exporter.build_goldfish_context(["Swamp"], {"decklist": []}, CARDS, "Probe Commander", ["B", "G"],
+                                                  "synthetic-answers")
+        permanents, lands, cost = [], [], PayTruth.cost(B=1, G=1)
+        exporter.put_land_onto_battlefield("Swamp", 1, False, permanents, lands, context["profiles"], ["B", "G"])
+        pool = exporter.GoldfishManaPool([frozenset("G")] * 2, turn=2)
+        before = pool.can_cast(cost)
+        exporter.give_up_into_pool({"count": 1, "now": False, "toHand": False}, 2, pool, [], permanents, lands,
+                                   context["profiles"])
+        self.assertEqual((before, pool.can_cast(cost), permanents), (False, True, []))
+
+    def test_the_preferred_payment_follows_the_sources_used_and_combat(self):
+        # Direct calls: one pool whose used sources, or combat, change. No
+        # game changes them on a pool: only GoldfishManaPool.__init__ sets
+        # ``tapped`` and ``post_combat``, and a payment (_after) and the end of
+        # combat (after_combat) each make a new pool.
+        # {1} from Castle Ardenvale ({W}, listed first) and Sol Ring ({C}):
+        # the Castle pays and Sol Ring is left; once Sol Ring was used, its
+        # floating {C} pays. {G} from a G/W land or an Elf that could attack
+        # ({G}): the land pays; once combat is over the Elf, the narrower mana.
+        castle, sol = {"name": "Castle Ardenvale"}, {"name": "Sol Ring"}
+        pool = exporter.GoldfishManaPool(exporter.tag_atoms([frozenset("W")], castle, 0)
+                                         + exporter.tag_atoms([frozenset("C")], sol, 0))
+        left = [self.names(pool.pay(self.ONE))]
+        pool.tapped = frozenset({id(sol)})
+        left.append(self.names(pool.pay(self.ONE)))
+        dual, elf = {"name": "Dual"}, {"name": "Elf"}
+        pool = exporter.GoldfishManaPool(exporter.tag_atoms([frozenset("GW")], dual, 0)
+                                         + exporter.tag_atoms([frozenset("G")], elf, 3))
+        left.append(self.names(pool.pay(PayTruth.cost(G=1))))
+        pool.post_combat = True
+        left.append(self.names(pool.pay(PayTruth.cost(G=1))))
+        self.assertEqual(left, [["Sol Ring"], ["Castle Ardenvale"], ["Elf"], ["Dual"]])
+
+
 class ManaRoundTwoBoardTests(unittest.TestCase):
     """Review round 2 (2026-11-20): board readings, CARDS texts."""
 
@@ -13036,7 +13179,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
 
     def test_what_each_kind_of_land_casts(self):
         # One land and one other source: kept (1) where the land pays for it
-        # on some turn, with no card drawn.
+        # on some turn, with no card drawn. The last two hold two lands and no
+        # other source: kept where both make mana.
         kept, back = 1, 3
         pathway, blue, black, red, green = (self.PATHWAY, *(f"Probe {c} Rock" for c in ("Blue", "Black", "Red", "Green")))
         cases = [
@@ -13053,6 +13197,9 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             ("a Saga's mana is not saved up", ["Urza's Saga", "Arcane Signet"], (), back),
             ("Chrome Mox with a card to exile", ["Island", "Chrome Mox", "Llanowar Elves"], (), kept),
             ("Chrome Mox with none", ["Island", "Chrome Mox"], (), back),
+            # Eye of Ugin has no mana ability; Urborg makes it a Swamp.
+            ("a land with the mana another gives it", ["Urborg, Tomb of Yawgmoth", "Eye of Ugin"], (), kept),
+            ("that land beside a Swamp", ["Swamp", "Eye of Ugin"], (), back),
         ]
         for label, cards, library, shuffles in cases:
             with self.subTest(label):
@@ -18607,6 +18754,19 @@ class GraveyardRecursionTests(unittest.TestCase):
                         colors=("U", "B", "R")),
             self.from_turn(6))
 
+    def test_a_tutor_that_finds_breach_alone_is_enough_for_the_piece_in_the_graveyard(self):
+        # As above with Muddle the Mixture (transmute {1}{U}{U}: a card of
+        # mana value 2), which finds Breach and could not find the Petal: no
+        # card in the hand supplies the Petal, and Breach, itself supplied,
+        # lets it be cast. {1}{U}{U} + {1}{R} + {1}{U} + {0}, seven mana, turn
+        # 7 (three more Towers drawn).
+        tag = {"Muddle the Mixture": {"primary_role": "counterspell", "secondary_role": "tutor",
+                                      "tutor_targets": ["any"], "tutor_mv_exact": 2, "tutor_cost": "{1}{U}{U}"}}
+        with patch.dict(HeldForComboTests.TAGS, tag):
+            found = self.breach(["Probe Spell A", "Probe Spell B", "Probe Spell C"] + ["Command Tower"] * 3,
+                                hand=(self.PETAL, "Muddle the Mixture", self.FREEZE), bottom=[self.BREACH])
+        self.assertEqual(found, self.from_turn(7))
+
     def test_each_piece_cast_from_the_graveyard_exiles_three_other_cards(self):
         # Two pieces there: the Petal, spent on turn 1 with a Tower for
         # Sakura-Tribe Elder ({1}{G}), sacrificed that turn for the library's
@@ -22038,6 +22198,16 @@ class FleetReducerStep2RuleTests(unittest.TestCase):
                                                   profiles=context["profiles"], state=state or step2_state())
         cost = profile["manaCost"] if x is None else exporter.x_spell_cost(profile["manaCost"], x)
         return cost_text(exporter.reduced_cost(cost, reduction))
+
+    def test_an_amount_read_off_the_board_or_the_turn_stops_a_call_without_them(self):
+        # The board is empty, so nothing would be taken off: the call is
+        # stopped all the same, naming the card. A direct call: no game reaches
+        # the stop, since both callers (OpeningLine.casting and
+        # simulate_goldfish_game's reduction) pass the profiles and the state.
+        context, config = step2_context(self.ALL, ["Radagast of Rhosgobel"], "Probe Dragon Commander")
+        for given in ({}, {"profiles": context["profiles"]}, {"state": step2_state()}):
+            with self.subTest(given=sorted(given)), self.assertRaisesRegex(ValueError, "Radagast of Rhosgobel"):
+                exporter.spell_cost_reduction(config, context["profiles"]["Probe Artifact 3"], [], **given)
 
     def test_radagast_takes_two_off_the_first_creature_spell_each_turn(self):
         rad = ["Radagast of Rhosgobel"]

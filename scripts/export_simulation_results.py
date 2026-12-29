@@ -5010,6 +5010,13 @@ class GoldfishManaPool:
     (can_cast) and builds the pool a payment leaves (pay); mana leaves the
     turn's pool only through spend_mana.
 
+    ``answers``: what _any_payment has found for the pool's mana as it stands,
+    by cost, for can_cast and pay to share. It is a function of the cost,
+    ``sources``, ``tapped`` and ``post_combat`` alone (a ManaAtom's tags are
+    set before it joins a pool), so an answer holds while those three are the
+    same objects. ``sources`` is a tuple and ``tapped`` a frozenset for that
+    reason: neither can change in place, only be replaced.
+
     The spend preference, in one place (GoldfishManaPool.rank, lower first):
       0    floating mana: more mana of a source the turn has already used
            (Sol Ring's second {C}), and mana with no source (a cast trigger,
@@ -5035,8 +5042,8 @@ class GoldfishManaPool:
 
     def __init__(self, sources=None, tapped=None, added=None, post_combat=False, turn=None,
                  tapping=None, board_key=None, lasting_only=False, records=None):
-        self.sources = list(sources or [])
-        self.tapped = set(tapped or ())
+        self.sources = tuple(sources or ())
+        self.tapped = frozenset(tapped or ())
         self.tapping = set(tapping or ())
         self.added = len(self.sources) if added is None else added
         self.post_combat = post_combat
@@ -5048,6 +5055,9 @@ class GoldfishManaPool:
         # sacrificed Lotus Petal) is not freed, so its id is never reused by
         # a permanent that enters later.
         self.records = {} if records is None else records
+        # (sources, tapped, post_combat, the indices of each source's mana,
+        # {cost: payment}): _any_payment.
+        self.answers = (None, None, None, {}, {})
 
     @property
     def total(self) -> int:
@@ -5056,8 +5066,8 @@ class GoldfishManaPool:
     def add(self, atoms) -> None:
         """Mana that comes online during the turn with no source to read it
         from again: a cast trigger's, mana tapped before its source left."""
-        atoms = list(atoms)
-        self.sources.extend(atoms)
+        atoms = tuple(atoms)
+        self.sources += atoms
         self.added += len(atoms)
 
     def _derived(self, sources, tapped=None, tapping=None, post_combat=None) -> "GoldfishManaPool":
@@ -5098,8 +5108,7 @@ class GoldfishManaPool:
         """Whether some payment of ``pips`` exists, whichever ``pay`` prefers."""
         colours = coloured_pips(pips)
         need = len(colours) + pips.get("generic", 0)
-        return need == 0 or (self.total >= need
-                             and self._match(colours, need, list(range(len(self.sources)))) is not None)
+        return need == 0 or (self.total >= need and self._any_payment(colours, need)[1] is not None)
 
     def pay(self, pips: dict, keep=()) -> "GoldfishManaPool | None":
         """The pool a payment of ``pips`` leaves, or None when none can pay.
@@ -5163,15 +5172,18 @@ class GoldfishManaPool:
             return None
         if need == 0:
             return set(), {}
-        by_source: dict = {}
-        for index, atom in enumerate(self.sources):
-            by_source.setdefault(atom_source_id(atom), []).append(index)
+        by_source, first = self._any_payment(colours, need)
+        if first is None:
+            return None
         free, once, creatures = [], [], []
         for sid, indices in by_source.items():
             rank = self.rank(self.sources[indices[0]])
             (free if rank < 2 else once if rank == 2 else creatures).append(sid)
-        if self._payment(colours, need, by_source, list(by_source)) is None:
-            return None
+        if not (once or creatures):
+            # With no one-shot source and no creature that could attack,
+            # ``free`` is every source in the same order: the searches below
+            # would each be this one again.
+            return first
         combat = {sid: self.rank(self.sources[by_source[sid][0]]) for sid in creatures}
 
         def fewest_once(chosen):
@@ -5199,6 +5211,21 @@ class GoldfishManaPool:
             if best is not None:
                 return best[2]
         return None
+
+    def _any_payment(self, colours: list, need: int) -> tuple:
+        """(the indices of each source's mana, the payment _payment finds with
+        every source allowed or None). The same question of the same mana gets
+        the same answer (``answers``), which no caller changes."""
+        sources, tapped, post_combat, by_source, found = self.answers
+        if sources is not self.sources or tapped is not self.tapped or post_combat is not self.post_combat:
+            by_source, found = {}, {}
+            for index, atom in enumerate(self.sources):
+                by_source.setdefault(atom_source_id(atom), []).append(index)
+            self.answers = (self.sources, self.tapped, self.post_combat, by_source, found)
+        cost = (need, *colours)
+        if cost not in found:
+            found[cost] = self._payment(colours, need, by_source, list(by_source))
+        return by_source, found[cost]
 
     def _left(self, used: set, pinned: dict) -> list:
         """The mana a payment leaves. A one-colour activation that paid is
@@ -5438,6 +5465,9 @@ def floated(atom):
     return mana
 
 
+SUMMED_COST_KEYS = frozenset(("generic", "W", "U", "B", "R", "G", "C", "total"))
+
+
 def combine_mana_costs(costs: list[dict]) -> dict:
     """Sum a list of pip-cost dicts into one combined cost.
 
@@ -5450,8 +5480,10 @@ def combine_mana_costs(costs: list[dict]) -> dict:
         "generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "total": 0, "X": 0,
     }
     for cost in costs:
-        for key in ("generic", "W", "U", "B", "R", "G", "C", "total"):
-            combined[key] += cost.get(key, 0)
+        # Only the counts above 0 are added: most are 0, or absent.
+        for key, count in cost.items():
+            if count and key in SUMMED_COST_KEYS:
+                combined[key] += count
         if cost.get("hybrid"):
             combined.setdefault("hybrid", []).extend(cost["hybrid"])
     return combined
@@ -5530,6 +5562,17 @@ def spell_cost_reduction(config: dict | None, profile: dict, permanents: list[di
     entry takes nothing (tap_payments pays with the permanents it taps). An
     entry that reads ``profiles`` or ``state`` stops the call without them."""
     if config is None or not config["reducers"]:
+        return {}
+    # Nothing is taken off with no reducer on the battlefield, unless an entry
+    # counts from elsewhere: a "self" entry on its own card, a "commandZone"
+    # one on the commander. Every other entry below takes ``out[name]`` copies
+    # of its amount. (Without ``profiles`` or ``state`` the loop decides: it
+    # may have to stop the call.)
+    reducers = config["reducers"]
+    if (profiles is not None and state is not None
+            and not any(record["name"] in reducers for record in permanents)
+            and not reducers.get(profile["name"], {}).get("self")
+            and not reducers.get(commander_name, {}).get("commandZone")):
         return {}
     out = Counter(record["name"] for record in permanents)
     every_type = any(out[name] for name in config.get("allCreatureTypes", ()))
@@ -5963,6 +6006,12 @@ PIECE_SUPPLY = {
     (Zone.GRAVEYARD, "recursion"): Supply.READY,
     (Zone.GRAVEYARD, "permission"): Supply.WITH_OTHER_CARDS,
 }
+
+
+# The roles that supply a piece without a card in the hand: their card is a
+# piece of the line, counted as one (combo_line_costs).
+ROLES_FROM_NO_CARD = frozenset(role for (_, role), supply in PIECE_SUPPLY.items()
+                               if supply is Supply.WITH_OTHER_CARDS)
 
 
 def piece_supply(zone: Zone, role: str) -> Supply:
@@ -7331,16 +7380,18 @@ def spend_order(record: dict, profiles: dict, turn: int) -> int:
     return 2 + record["combat"]
 
 
-def record_atoms(permanent: dict, permanents: list[dict], profiles: dict, turn: int) -> list:
+def record_atoms(permanent: dict, permanents: list[dict], profiles: dict, turn: int,
+                 grant: frozenset | None = None) -> list:
     """A permanent's lasting mana this turn: its floor with its board terms
     read (board_term_atoms) and, for a land, the colours a permanent grants
-    every land (with_grant)."""
+    every land (with_grant). ``grant``: those colours when the caller has
+    read them off these same ``permanents`` (land_grant), else None."""
     atoms = permanent["manaAtoms"]
     for term in permanent.get("manaBoard", ()):
         if term[0] != "extra":
             atoms = board_term_atoms(term, atoms, permanents, profiles, turn, permanent)
     if permanent["kind"] == "land":
-        atoms = with_grant(atoms, land_grant(permanents, profiles))
+        atoms = with_grant(atoms, land_grant(permanents, profiles) if grant is None else grant)
     return atoms
 
 
@@ -7405,20 +7456,21 @@ def extra_fires(term: tuple, permanent: dict, atoms: list, profiles: dict, grant
 
 
 def permanent_mana(permanent: dict, permanents: list[dict], profiles: dict, turn: int,
-                   extras: list, urza: frozenset, granted: set) -> list:
+                   extras: list, urza: frozenset, granted: set, grant: frozenset) -> list:
     """One untapped permanent's mana for the pool, tagged: its lasting mana
     (record_atoms; one activation's mana shares a group when it is all one
     colour), its one-shot mana unless spent, the {U} Urza gives it, and the
     extras the active triggers add for it (``extras``: (term, owner)). An
     extra that fires only on the colourless choice of an activation joins
     that activation's group, so it is made only when the activation makes
-    {C}."""
+    {C}. ``grant``: the colours every land can make (land_grant), the same
+    for each permanent of one board, so board_mana reads them once."""
     profile = profiles[permanent["name"]]
     order = spend_order(permanent, profiles, turn)
     reserve = bool(profile.get("manaReserve"))
     taps = mana_taps_it(permanent, profiles)
     group = id(permanent) if profile["manaOneColour"] else None
-    lasting = list(record_atoms(permanent, permanents, profiles, turn))
+    lasting = list(record_atoms(permanent, permanents, profiles, turn, grant))
     once = [] if permanent.get("onceSpent") else list(permanent.get("manaOnce", ()))
     once_group = group
     lasting_extra, once_extra = [], []
@@ -7476,7 +7528,7 @@ def board_mana(permanents: list[dict], turn: int, profiles: dict, used=frozenset
                if sources else set())
     out = []
     for permanent in sources:
-        out += permanent_mana(permanent, permanents, profiles, turn, extras, urza, granted)
+        out += permanent_mana(permanent, permanents, profiles, turn, extras, urza, granted, grant)
     for term, owner in extras:
         if term[3]:
             # The earthbent land: a land creature, tapped for mana, that the
@@ -7521,7 +7573,7 @@ def refresh_pool(pool: "GoldfishManaPool", permanents: list[dict], profiles: dic
              if not (pool.lasting_only and atom.once)]
     fresh_after = Counter(atom_source_id(atom) for atom in fresh)
     pool.added += sum(max(0, n - fresh_before[sid]) for sid, n in fresh_after.items())
-    pool.sources = floating + fresh
+    pool.sources = tuple(floating + fresh)
     pool.board_key = key
     # Every record the pool has read stays alive for the turn (records): the
     # ids board_key, tapped and tapping hold stay unique, a source that
@@ -7783,6 +7835,13 @@ def combo_line_costs(turn: int, hand: list[str], permanents: list[dict], library
                 fixed.append(piece_cost)
                 continue
             missing.append(piece)
+        # Every option below for a missing piece takes a delivery whose card is
+        # in the hand or whose role needs no card there. A piece with no such
+        # delivery gets none, whatever its zone, and the line then adds no
+        # cost: leave it before the haste sources and zones are read.
+        if not all(any(delivery["card"] in hand_names or delivery["role"] in ROLES_FROM_NO_CARD
+                       for delivery in line["deliveries"][piece]) for piece in missing):
+            continue
         # Each ready piece not out since the turn began takes one of the line's
         # haste sources, chosen with the rest of the assignment (the cheapest
         # payable is kept): a static grant on the battlefield, free and for any
@@ -8450,7 +8509,7 @@ def give_up_into_pool(cost: dict, turn: int, pool: "GoldfishManaPool", hand: lis
     onto the battlefield takes them as it enters, or a spell's additional
     cost does (Harrow). Their unused mana is already in the pool (and in
     availableMana): it stays, floating, as they leave."""
-    pool.sources.extend(floated(atom) for atom in give_up_lands(
+    pool.sources += tuple(floated(atom) for atom in give_up_lands(
         cost, turn, hand, permanents, battlefield_lands, profiles)
         if atom_source_id(atom) not in pool.tapped)
 
