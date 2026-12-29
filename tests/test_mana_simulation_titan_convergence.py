@@ -145,6 +145,21 @@ class MulliganTests(unittest.TestCase):
                 # 6, or 9 were the Monolith to untap. Ugin goes: 10 and 3.
                 ("the Monolith is spent on the Dynamo: Ugin goes",
                  ["Wastes"] * 3 + [monolith, dynamo, ugin, "Voltaic Key"], 13),
+                # The land order, which the goldfish's differs from (its test:
+                # GoldfishMulliganRuleTests). Planar Nexus, the Tower and the
+                # Mine, in that order, make 6 on turn 3, and the Stone 1: he
+                # is cast, and the Key goes. The Ruins would cost the Tower
+                # and the Mine their mana, so they wait. Turn 10: 6, seven
+                # Wastes, the Stone 1 and Ugin 3.
+                ("three Urza's lands before the Ruins: Ugin is cast",
+                 ["Planar Nexus", "Urza's Tower", "Urza's Mine", "Scorched Ruins", "Mind Stone", ugin,
+                  "Voltaic Key"], 17),
+                # Mirrorpool goes before the Eye, so the Ruins take it and
+                # Buried Ruin on turn 3: 4 and the Ring's 2, and the Eye adds
+                # none. Ugin goes. Turn 10, of the lands drawn: the Ruins 4 on
+                # turn 3, seven more lands and the Ring 2.
+                ("Mirrorpool before the Eye: Ugin goes",
+                 ["Buried Ruin", "Mirrorpool", "Eye of Ugin", "Scorched Ruins", "Sol Ring", ugin, "Voltaic Key"], 13),
                 # The same mana pays for the Monument, which never counts.
                 ("the Monument goes", ["Ancient Tomb", "Sol Ring", vault, "Forsaken Monument"] + presence * 3, 13)):
             with self.subTest(why):

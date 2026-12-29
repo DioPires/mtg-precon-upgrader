@@ -38,7 +38,7 @@ def build_context(decklist, combo, metadata, deck_data, commander="Cmdr"):
     """Build a goldfish context with KEY_COMBOS patched for a synthetic deck."""
     with patch.dict(exporter.KEY_COMBOS, {"test-deck": [combo]}, clear=False):
         return exporter.build_goldfish_context(
-            decklist, deck_data, metadata, commander, [], deck_id="test-deck")
+            decklist, deck_data, metadata, commander, [], deck_id="test-deck", made_up=True)
 
 
 def run_assembly(context, decklist, metadata, n=1500, seed=exporter.GOLDFISH_SEED):

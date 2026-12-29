@@ -866,6 +866,11 @@ class ManaDeck:
                 for name, card in table.items()}
 
     @property
+    def counted_sources(self) -> set[str]:
+        """The cards beside its lands that a mulligan counts where the hand can cast them."""
+        return {*self.rocks, *self.creatures, *self.deployed_mana} - {*self.never_counted}
+
+    @property
     def of_one_colour(self) -> list[str]:
         """The creatures whose mana is all of one colour."""
         return [name for name, creature in self.creatures.items()
@@ -1122,7 +1127,7 @@ class OwnTurns:
     sources: Mapping[Category, tuple[str, ...]]
     never_counted: Mapping[str, str]
     first_turns: tuple[str, ...]
-    colours, figures = "", MappingProxyType({})
+    colours, figures, creatures = "", MappingProxyType({}), MappingProxyType({})
     module, refusal, __reduce__ = ManaDeck.module, ManaDeck.refusal, ManaDeck.__reduce__
 
     def __post_init__(self):
@@ -1154,6 +1159,11 @@ class OwnTurns:
     @property
     def published(self) -> dict[str, Category]:
         return {name: category for category, names in self.sources.items() for name in names}
+
+    @property
+    def counted_sources(self) -> set[str]:
+        """The cards beside its lands that a mulligan counts where the hand can cast them."""
+        return {*self.published} - {*self.never_counted}
 
 
 # --- The record ---
@@ -2412,8 +2422,7 @@ class ManaEngine(Simulation):
                 self.spent_on[mark] = tuple(kind.split())
         self.reducers = {name: cost_of(deck.parse_mana_cost(off)) for name, off in deck.reducers.items()}
         self.rock_costs = {name: cost_of(deck.parse_mana_cost(rock.cost)) for name, rock in deck.rocks.items()}
-        # The cards beside its lands that a mulligan counts where the hand can cast them.
-        self.sources = {*deck.rocks, *deck.creatures, *deck.deployed_mana} - {*deck.never_counted}
+        self.sources = deck.counted_sources
         # A land's richer mana and its condition; the mana it is placed as; a type granted and the bit of its colour.
         self.richer = {name: (pool_of(land.richer[0]), land.richer[1])
                        for name, land in deck.lands.items() if land.richer}

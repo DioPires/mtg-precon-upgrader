@@ -357,7 +357,8 @@ import type { DeckTierBLoops } from './tierB';
 // v257 -> v258 (2026-12-29): in both simulators a land that needs two other lands to make mana of its own is no mulligan source (owner decision 2026-12-29): Lotus Field in the-white-forge ("When this land enters, sacrifice two lands") and Cabal Coffers in eternal-agony ("{2}, {T}: Add {B} for each Swamp you control", which nets nothing before three Swamps); each still counts toward the five-land limit. The two decks' mana and goldfish figures move (first hands kept 80.5 to 78.9% and 81.9 to 80.4%); no grade or label changes.
 // v258 -> v259 (2026-12-29): titan-convergence's mana simulation publishes its tapped land drops like the other decks (owner decision 2026-12-29): specialMetrics.etbTapped moves from null to 0.2% (turn 1) and 0.9% (turn 2). No other figure moves.
 // v259 -> v260 (2026-12-29): titan-convergence's mana simulation plays the owner's mulligan rule (owner decision 2026-12-29): first hand kept 94.0% to 84.2%, Zhulodok by turn 4 48.7% to 50.7%, health 75.0 (A) to 72.6 (B)
-const STORAGE_PREFIX = 'gv1-deck-data-v260:';
+// v260 -> v261 (2026-12-29): titan-convergence's goldfish reads the deck's mana declaration in its mulligan (owner decision 2026-12-29): Scorched Ruins and Eye of Ugin are no sources; 13 goldfish values move, 12 of them by 0.1
+const STORAGE_PREFIX = 'gv1-deck-data-v261:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

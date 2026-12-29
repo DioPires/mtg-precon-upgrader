@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from collections import Counter, defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from tests.test_mana_engine_lib import malformed_entries
@@ -30,6 +31,19 @@ FIXTURE_BRACKET = {"bracket": "4", "landDenialRulings": [], "lastUpdatedSet": "S
 FIXTURE_INDEX_ENTRIES = {"test-deck": {"id": "test-deck", "lastUpdatedSet": "Star Trek"}}
 # The fleet's card data, for fixtures that use real cards' text.
 FLEET_METADATA = json.loads((Path(__file__).resolve().parent.parent / "data" / "card-metadata.json").read_text())
+
+
+def made_up_context(*args, **kwargs) -> dict:
+    """The goldfish context of a deck a test made up, whosever tables its id
+    reads: it has no mana declaration. A fleet deck's own cards never go here."""
+    return exporter.build_goldfish_context(*args, made_up=True, **kwargs)
+
+
+def made_up_section(*args, **kwargs) -> tuple:
+    """The goldfish section of such a deck."""
+    return exporter.compute_goldfish_section(*args, made_up=True, **kwargs)
+
+
 # The commander deploy engine (DEC-405) as armory-protocol shipped it, the
 # exporter's last COMMANDER_DEPLOY_ENGINE entry until that deck left the fleet
 # on 2026-11-27. The deploy tests patch it in under their own deck id.
@@ -577,7 +591,7 @@ class GoldfishManaSpendTests(unittest.TestCase):
                 "colors": ["G"], "color_identity": ["G"],
             }
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist]}
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, deck_data, metadata, "Bear 1", ["G"], "synthetic-two-drops")
         return decklist, metadata, context
 
@@ -2543,7 +2557,7 @@ class TurnOneDrawTests(unittest.TestCase):
         for top, under in (("Forest", "Probe Nine"), ("Probe Nine", "Forest")):
             order = ["Probe Nine"] * 90 + [under, top] + list(reversed(seven))
             decklist = sorted(order)
-            context = exporter.build_goldfish_context(
+            context = made_up_context(
                 decklist, {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist]}, cards,
                 "Probe Commander", ["G"], "synthetic-draw")
 
@@ -2559,7 +2573,7 @@ class TurnOneDrawTests(unittest.TestCase):
         decklist = ["Island"] * 99
         with patch.object(exporter, "GOLDFISH_GAMES", 16), \
                 patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data={"decklist": []}, metadata=CARDS,
                 commander_name="The Ur-Dragon", commander_colors=["U"],
                 deck_id="synthetic-draw")
@@ -3068,7 +3082,7 @@ class XSpellGoldfishTests(unittest.TestCase):
         """One pinned game: (by_turn, library size at each land choice and
         after turn 10)."""
         decklist = hand + library
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, {"decklist": []}, CARDS, commander, list(colors), deck_id)
         sizes = []
         choose_land = exporter.choose_land_to_play
@@ -3314,7 +3328,7 @@ class XSpellGoldfishTests(unittest.TestCase):
             "decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist],
             "winConditions": [{"kind": "combo", "pieces": list(pieces)}],
         }
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, deck_data, metadata, "Synthetic Commander", ["G"],
             self.COMBO_DECK_ID)
         casts = defaultdict(list)
@@ -3356,8 +3370,8 @@ class XSpellGoldfishTests(unittest.TestCase):
         deck_data = dict({"decklist": [{"name": name, **FIXTURE_ROLE} for name in names]}, **(deck_extra or {}))
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         with patch.dict(exporter.KEY_COMBOS, {self.COMBO_DECK_ID: combos or []}):
-            context = exporter.build_goldfish_context(decklist, deck_data, metadata, "Synthetic Commander", ["G"],
-                                                      self.COMBO_DECK_ID)
+            context = made_up_context(decklist, deck_data, metadata, "Synthetic Commander", ["G"],
+                                      self.COMBO_DECK_ID)
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
@@ -3419,8 +3433,8 @@ class XSpellGoldfishTests(unittest.TestCase):
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in names],
                      "winConditions": [{"kind": "combo", "pieces": ["Probe X Commander", "Piece Permanent"]}]}
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
-        context = exporter.build_goldfish_context(decklist, deck_data, metadata, "Probe X Commander", ["G"],
-                                                  self.COMBO_DECK_ID)
+        context = made_up_context(decklist, deck_data, metadata, "Probe X Commander", ["G"],
+                                  self.COMBO_DECK_ID)
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -3482,7 +3496,7 @@ class XSpellGoldfishTests(unittest.TestCase):
                      "winConditions": list(win_conditions)}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), \
                 patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data=deck_data, metadata=CARDS,
                 commander_name="The Ur-Dragon", commander_colors=["G", "U"],
                 deck_id=deck_id)
@@ -3989,7 +4003,7 @@ class TokenMakerGoldfishTests(unittest.TestCase):
         decklist = ["Secure the Wastes"] + ["Command Tower"] * 98
         with patch.object(exporter, "GOLDFISH_GAMES", 16), \
                 patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data={"decklist": []}, metadata=CARDS,
                 commander_name="Baylen, the Haymaker",
                 commander_colors=["R", "G", "W"], deck_id=deck_id)
@@ -4161,8 +4175,8 @@ def life_gain_context(names, commander="Kwia Vigorbloom", deck_id="perpetual-blo
     entry = exporter.SPELL_COST_REDUCERS.get(deck_id)
     with patch.dict(exporter.SPELL_COST_REDUCERS,
                     {deck_id: dict(entry, reducers={})} if entry and not keep_reducers else {}):
-        return exporter.build_goldfish_context(list(names), deck_data or {"decklist": []}, metadata, commander,
-                                               ["G", "W"], deck_id)
+        return made_up_context(list(names), deck_data or {"decklist": []}, metadata, commander,
+                               ["G", "W"], deck_id)
 
 
 class LifeGainEventHelperTests(unittest.TestCase):
@@ -5330,7 +5344,7 @@ class LifeGainMethodologyTests(unittest.TestCase):
         decklist = ["Heliod, Sun-Crowned", "Soul Warden", "Faeburrow Elder"] + ["Command Tower"] * 96
         metadata = {name: CARDS.get(name) or FLEET_METADATA[name] for name in set(decklist) | {"Kwia Vigorbloom"}}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data={"decklist": []}, metadata=metadata,
                 commander_name="Kwia Vigorbloom", commander_colors=["G", "W"], deck_id=deck_id)
         return goldfish["methodology"]
@@ -5890,8 +5904,8 @@ class UtopiaSprawlGoldfishTests(unittest.TestCase):
         names = list(dict.fromkeys(opening + library))
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in names]}
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
-        context = exporter.build_goldfish_context(decklist, deck_data, metadata, "Probe Commander", ["G", "W"],
-                                                  "synthetic-sprawl")
+        context = made_up_context(decklist, deck_data, metadata, "Probe Commander", ["G", "W"],
+                                  "synthetic-sprawl")
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -5988,7 +6002,7 @@ class ManaBoardTests(unittest.TestCase):
         for name in names:
             if name in self.BACKS:
                 metadata[name]["back_face"] = self.BACKS[name]
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             list(names), {"decklist": []}, metadata, "Legend" if "Legend" in names else names[0],
             list(colours), "synthetic-board")
         profiles = context["profiles"]
@@ -6099,7 +6113,7 @@ class ManaBoardTests(unittest.TestCase):
 
     def test_a_pathway_enters_as_the_face_of_a_missing_colour(self):
         metadata = {"Brightclimb Pathway": CARDS["Brightclimb Pathway"]}
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Brightclimb Pathway"], {"decklist": []}, metadata, "Brightclimb Pathway", ["W", "B"], "x")
         profiles = dict(context["profiles"], Plains={"landTypes": frozenset({"Plains"}), "eachLandIs": None})
         # No land out: a tie, the front face (W).
@@ -6129,7 +6143,7 @@ class ManaModelGoldfishTests(unittest.TestCase):
     def _run(self, hand, library, colors=("C",), commander="The Ur-Dragon", deck_id="synthetic-mana"):
         decklist = hand + library
         # Probe Kill, a removal instant, is held back as interaction by its role.
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, {"decklist": [{"name": "Probe Kill", "primary_role": "removal-spot"}]}, CARDS, commander,
             list(colors), deck_id)
         with patch.object(exporter, "commander_mulligan_goldfish", return_value=(library, hand)):
@@ -6266,7 +6280,7 @@ class ManaModelGoldfishTests(unittest.TestCase):
         for library, expected in ((["Forest", "Forest"], ["Forest", "Forest", "Krosan Verge"]),
                                   (["Forest", "Plains"], ["Forest", "Forest", "Forest", "Plains"])):
             with self.subTest(library=library):
-                context = exporter.build_goldfish_context(
+                context = made_up_context(
                     ["Krosan Verge", "Forest", "Plains"], {"decklist": []}, metadata, "Forest",
                     ["G", "W"], "synthetic-fetch")
                 profiles = context["profiles"]
@@ -6499,8 +6513,8 @@ class ManaRoundOneGoldfishTests(unittest.TestCase):
         deck_data = {"decklist": [], "winConditions": [
             {"title": "Probe line", "kind": "combo", "pieces": ["Probe Combo A", "Probe Combo B"],
              "cards": ["Probe Combo A", "Probe Combo B"], "description": ""}]}
-        context = exporter.build_goldfish_context(decklist_hand + library, deck_data, CARDS,
-                                                  "The Ur-Dragon", ["G"], "synthetic-line")
+        context = made_up_context(decklist_hand + library, deck_data, CARDS,
+                                  "The Ur-Dragon", ["G"], "synthetic-line")
         with patch.object(exporter, "commander_mulligan_goldfish",
                           return_value=(list(library), list(decklist_hand))):
             by_turn, _ = exporter.simulate_goldfish_game(decklist_hand + library, context, 6)
@@ -6817,12 +6831,14 @@ class ManaLegalityReplayTests(unittest.TestCase):
         """(violations by rule, mana spent) over the deck's seeded games: a
         fleet deck by its id, or the ``deck``, ``decklist`` and ``colours``
         given. self.observed["urza"] counts the mana Urza's grant paid."""
+        made_up = deck is not None
         if deck is None:
             deck = json.loads((self.ROOT / "data" / "commanders" / deck_id / "deck.json").read_text())
             index = {e["id"]: e for e in json.loads((self.ROOT / "data" / "index.json").read_text())["commanders"]}
             decklist = getattr(exporter, self.DECKS[deck_id]).build_decklist(deck)
             colours = list(index[deck_id]["colors"]) or ["C"]
-        context = exporter.build_goldfish_context(decklist, deck, self.meta, deck["commander"], colours, deck_id)
+        context = exporter.build_goldfish_context(decklist, deck, self.meta, deck["commander"], colours, deck_id,
+                                                  made_up)
         cmd = [c for c in context["commanderColors"] if c in "WUBRG"]
         violations = defaultdict(list)
         st = {"spent": 0}
@@ -7049,12 +7065,14 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
         the ``deck``, ``decklist`` and ``colours`` given."""
         root = Path(__file__).resolve().parent.parent
         metadata = json.loads((root / "data" / "card-metadata.json").read_text())
+        made_up = deck is not None
         if deck is None:
             deck = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())
             index = {e["id"]: e for e in json.loads((root / "data" / "index.json").read_text())["commanders"]}
             decklist = getattr(exporter, self.DECKS[deck_id]).build_decklist(deck)
             colours = list(index[deck_id]["colors"]) or ["C"]
-        context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"], colours, deck_id)
+        context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"], colours, deck_id,
+                                                  made_up)
         profiles = context["profiles"]
         board = {"permanents": None}
         checks = []
@@ -7471,7 +7489,7 @@ class ManaRoundTwoPaymentTests(unittest.TestCase):
                           pool.pay(cost, keep=[[dict(self.ONE, generic=0, B=1), held]]).sources], ["Forest"])
 
     def test_each_payment_taps_only_the_permanents_whose_own_tap_paid(self):
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Urza, Lord High Artificer", "Llanowar Elves", "Wastes"], {"decklist": []}, CARDS,
             "Probe Commander", ["U", "G"], "synthetic-pay")
         profiles = context["profiles"]
@@ -7502,7 +7520,7 @@ class ManaRoundTwoPaymentTests(unittest.TestCase):
         # Wayfarer's Bauble ({2}, {T}, sacrifice) comes first and its {2} is
         # paid with Myriad Landscape's {C} (listed first, not reserved here)
         # and a Forest: the Landscape is tapped and cannot pay its own {T}.
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Wayfarer's Bauble", "Myriad Landscape", "Forest"], {"decklist": []}, CARDS,
             "Probe Commander", ["G"], "synthetic-fetch")
         profiles = dict(context["profiles"])
@@ -7583,7 +7601,7 @@ class GoldfishPoolAnswerTests(unittest.TestCase):
         keeps), then ``draws``, then Probe Fifteens, which nothing pays for."""
         opening = seven + [self.BIG] * (7 - len(seven))
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, [self.BIG] * 20 + draws[::-1])
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(decklist)]},
             {**CARDS, **self.PROBES}, self.COMMANDER, ["R", "G", "W", "U"], deck_id)
         with patch.object(exporter.random, "shuffle", side_effect=shuffle) as shuffled:
@@ -7655,8 +7673,8 @@ class GoldfishPoolAnswerTests(unittest.TestCase):
         # first. Two floating {G} cannot pay {B}{G}: the colour is missing, not the
         # mana. Harrow's cost takes a Swamp whose {B} the pool has not read
         # yet: the {B} floats, before the board is read again.
-        context = exporter.build_goldfish_context(["Swamp"], {"decklist": []}, CARDS, "Probe Commander", ["B", "G"],
-                                                  "synthetic-answers")
+        context = made_up_context(["Swamp"], {"decklist": []}, CARDS, "Probe Commander", ["B", "G"],
+                                  "synthetic-answers")
         permanents, lands, cost = [], [], PayTruth.cost(B=1, G=1)
         exporter.put_land_onto_battlefield("Swamp", 1, False, permanents, lands, context["profiles"], ["B", "G"])
         pool = exporter.GoldfishManaPool([frozenset("G")] * 2, turn=2)
@@ -7695,7 +7713,7 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
     def test_reflecting_pool_reads_the_face_a_pathway_was_played_as(self):
         # Brightclimb Pathway played as its black face beside an Island:
         # Reflecting Pool makes {U} or {B}, not the Pathway's other face's {W}.
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Reflecting Pool", "Brightclimb Pathway", "Island"], {"decklist": []}, CARDS,
             "Probe Commander", ["W", "U", "B"], "synthetic-pool")
         profiles = context["profiles"]
@@ -7715,8 +7733,8 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
         urborg = {"type_line": "Legendary Land", "mana_cost": "", "cmc": 0, "colors": [],
                   "oracle_text": "Each land is a Swamp in addition to its other land types."}
         metadata = {"Urborg, Tomb of Yawgmoth": urborg, "Forest": CARDS["Forest"]}
-        context = exporter.build_goldfish_context(["Urborg, Tomb of Yawgmoth", "Forest"], {"decklist": []},
-                                                  metadata, "Forest", ["B", "G"], "synthetic-urborg")
+        context = made_up_context(["Urborg, Tomb of Yawgmoth", "Forest"], {"decklist": []},
+                                  metadata, "Forest", ["B", "G"], "synthetic-urborg")
         profiles = context["profiles"]
         permanents, lands = [], []
         forests = [exporter.put_land_onto_battlefield("Forest", 1, False, permanents, lands, profiles,
@@ -7737,7 +7755,7 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
         # with devotion to white 4 for {W}{W} (no extra); with devotion 3 it
         # makes {C} or {W}: one activation, whose extra {C} comes only with
         # the {C} ({C}{C} or {W}, never {W}{C}).
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Nykthos, Shrine to Nyx", "Forsaken Monument", "Probe WW", "Probe WWW", "Sol Ring"],
             {"decklist": []}, CARDS, "Probe Commander", ["W"], "synthetic-monument")
         profiles = context["profiles"]
@@ -7764,7 +7782,7 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
         # Cascade off a {4} spell finds Chrome Mox. With an empty hand it is
         # declined and bottomed (no ramp); with Probe Kill in hand it is cast,
         # exiles it, and its {B} joins the turn's pool.
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Chrome Mox", "Probe Kill", "Swamp"], {"decklist": []}, CARDS, "Probe Commander", ["B"],
             "synthetic-cascade")
         profiles = context["profiles"]
@@ -7786,7 +7804,7 @@ class ManaRoundTwoBoardTests(unittest.TestCase):
         # only a Plains out it is declined and bottomed; with a Forest out it
         # is put onto the battlefield.
         metadata = dict(CARDS, **{name: FLEET_METADATA[name] for name in ("Utopia Sprawl", "Forest", "Plains")})
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Utopia Sprawl", "Forest", "Plains", "Probe Kill"], {"decklist": []}, metadata, "Probe Commander",
             ["G", "W"], "synthetic-cascade-aura")
         profiles = context["profiles"]
@@ -7898,8 +7916,8 @@ class ManaRoundTwoGoldfishTests(unittest.TestCase):
         deck_data = {"decklist": [{"name": "Probe Tutor", "primary_role": "tutor"}]}
         combos = {"synthetic-assembly": [{"name": "Probe line", "pieces": ["Probe Combo A", "Probe Combo B"]}]}
         with patch.dict(exporter.KEY_COMBOS, combos):
-            context = exporter.build_goldfish_context(hand + library, deck_data, cards, "The Ur-Dragon", ["G"],
-                                                      "synthetic-assembly")
+            context = made_up_context(hand + library, deck_data, cards, "The Ur-Dragon", ["G"],
+                                      "synthetic-assembly")
         self.assertEqual(len(context["assemblyLines"]), 1)
         with patch.object(exporter, "commander_mulligan_goldfish", return_value=(list(library), list(hand))):
             by_turn, assembly = exporter.simulate_goldfish_game(hand + library, context, 6)
@@ -8039,8 +8057,8 @@ class ManaRoundThreeGoldfishTests(unittest.TestCase):
         decklist = hand + library
         deck_id = "synthetic-assembly" if combos else "synthetic-mana"
         with patch.dict(exporter.KEY_COMBOS, {deck_id: combos} if combos else {}):
-            context = exporter.build_goldfish_context(decklist, deck_data or {"decklist": []}, cards,
-                                                      "The Ur-Dragon", list(colors), deck_id)
+            context = made_up_context(decklist, deck_data or {"decklist": []}, cards,
+                                      "The Ur-Dragon", list(colors), deck_id)
         with patch.object(exporter, "commander_mulligan_goldfish", return_value=(list(library), list(hand))):
             return exporter.simulate_goldfish_game(decklist, context, 6)
 
@@ -8261,8 +8279,8 @@ class ManaRoundThreeUnitTests(unittest.TestCase):
     def test_spend_mana_commits_the_payment_it_was_given(self):
         # {1} keeping {G}: the payment found takes the Swamp; spend_mana
         # commits that one (the Forest, listed first, stays untapped).
-        context = exporter.build_goldfish_context(["Forest", "Swamp"], {"decklist": []}, CARDS,
-                                                  "Probe Commander", ["B", "G"], "synthetic-commit")
+        context = made_up_context(["Forest", "Swamp"], {"decklist": []}, CARDS,
+                                  "Probe Commander", ["B", "G"], "synthetic-commit")
         profiles = context["profiles"]
         permanents, lands = [], []
         forest = exporter.put_land_onto_battlefield("Forest", 1, False, permanents, lands, profiles, ["B", "G"])
@@ -8281,9 +8299,9 @@ class ManaRoundThreeUnitTests(unittest.TestCase):
         # crack Wayfarer's Bauble with two. The Bauble's payment neither
         # spends nor taps Basalt again: it stays untapped with its mana for
         # the next turn.
-        context = exporter.build_goldfish_context(["Basalt Monolith", "Wayfarer's Bauble", "Wastes"],
-                                                  {"decklist": []}, CARDS, "Probe Commander", ["C"],
-                                                  "synthetic-settle")
+        context = made_up_context(["Basalt Monolith", "Wayfarer's Bauble", "Wastes"],
+                                  {"decklist": []}, CARDS, "Probe Commander", ["C"],
+                                  "synthetic-settle")
         profiles = context["profiles"]
         permanents, lands = [], []
         for name in ("Basalt Monolith", "Wayfarer's Bauble"):
@@ -8305,7 +8323,7 @@ class ManaRoundThreeUnitTests(unittest.TestCase):
         # G5. Urza with Zero Trinket, Wayfarer's Bauble and an Island: Urza's
         # own {U} (his Construct's) does not tap him; the Trinket's and the
         # Bauble's {U} tap them.
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Urza, Lord High Artificer", "Zero Trinket", "Wayfarer's Bauble", "Island"], {"decklist": []},
             CARDS, "Probe Commander", ["U"], "synthetic-urza")
         profiles = context["profiles"]
@@ -8341,8 +8359,8 @@ class ManaRoundThreeUnitTests(unittest.TestCase):
         # could produce any colour (its second ability's condition and life
         # cost do not matter): Reflecting Pool makes {C} or any colour.
         cards = dict(CARDS, **R3_PROBES)
-        context = exporter.build_goldfish_context(["Reflecting Pool", "Spire of Industry"], {"decklist": []},
-                                                  cards, "Probe Commander", ["U", "B"], "synthetic-pool")
+        context = made_up_context(["Reflecting Pool", "Spire of Industry"], {"decklist": []},
+                                  cards, "Probe Commander", ["U", "B"], "synthetic-pool")
         profiles = context["profiles"]
         permanents, lands = [], []
         spire = exporter.put_land_onto_battlefield("Spire of Industry", 1, False, permanents, lands, profiles,
@@ -8359,7 +8377,7 @@ class ManaRoundThreeUnitTests(unittest.TestCase):
         # the untapped Forest makes {G} or {B} and, a Swamp now, Ghast's
         # extra {B}; Urborg makes {B} and the extra {B}.
         cards = dict(CARDS, **R3_PROBES)
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             ["Crypt Ghast", "Urborg, Tomb of Yawgmoth", "Forest", "Wastes", "Chromatic Lantern",
              "Forsaken Monument"], {"decklist": []}, cards, "Probe Commander", ["B", "G"], "synthetic-reread")
         profiles = context["profiles"]
@@ -8397,8 +8415,8 @@ class ManaRoundThreeUnitTests(unittest.TestCase):
         # Monument it makes {C}{C} (the extra comes with the {C}) or {W},
         # never {W} and the extra {C}.
         cards = dict(CARDS, **R3_PROBES)
-        context = exporter.build_goldfish_context(["Adarkar Wastes", "Forsaken Monument"], {"decklist": []},
-                                                  cards, "Probe Commander", ["W", "U"], "synthetic-pain")
+        context = made_up_context(["Adarkar Wastes", "Forsaken Monument"], {"decklist": []},
+                                  cards, "Probe Commander", ["W", "U"], "synthetic-pain")
         profiles = context["profiles"]
         permanents, lands = [], []
         exporter.put_land_onto_battlefield("Adarkar Wastes", 1, False, permanents, lands, profiles, ["W", "U"])
@@ -8465,8 +8483,8 @@ class ManaRoundFourGoldfishTests(unittest.TestCase):
         """(by_turn, assembly turns); ``spy(name, **kwargs)`` sees each
         metrics_from_board call's permanents."""
         decklist = hand + library
-        context = exporter.build_goldfish_context(decklist, deck_data or {"decklist": []}, self.cards(),
-                                                  "The Ur-Dragon", list(colors), deck_id)
+        context = made_up_context(decklist, deck_data or {"decklist": []}, self.cards(),
+                                  "The Ur-Dragon", list(colors), deck_id)
         metrics = exporter.metrics_from_board
 
         def recording(**kwargs):
@@ -8645,9 +8663,9 @@ class ManaRoundFourUnitTests(unittest.TestCase):
 
     @staticmethod
     def context(names, colours, deck_data=None, deck_id="synthetic-r4"):
-        return exporter.build_goldfish_context(names, deck_data or {"decklist": []},
-                                               ManaRoundFourGoldfishTests.cards(), "Probe Commander",
-                                               list(colours), deck_id)
+        return made_up_context(names, deck_data or {"decklist": []},
+                               ManaRoundFourGoldfishTests.cards(), "Probe Commander",
+                               list(colours), deck_id)
 
     def test_urza_grants_no_blue_to_a_line_member_an_artifact_creature_or_a_tapped_artifact(self):
         # Fix 2. Urza, Zero Trinket, Probe Scepter (a combo line names it),
@@ -9022,8 +9040,8 @@ class ManaRoundFiveGoldfishTests(unittest.TestCase):
 
     def _run(self, hand, library, colors):
         decklist = hand + library
-        context = exporter.build_goldfish_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
-                                                  list(colors), "synthetic-mana")
+        context = made_up_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
+                                  list(colors), "synthetic-mana")
         with patch.object(exporter, "commander_mulligan_goldfish", return_value=(list(library), list(hand))):
             return exporter.simulate_goldfish_game(decklist, context, 6)
 
@@ -9082,8 +9100,8 @@ class ManaRoundFiveGoldfishTests(unittest.TestCase):
             "type_line": "Instant", "mana_cost": "{2}", "cmc": 2.0, "oracle_text": "", "colors": []}})
         deck_data = {"decklist": [], "winConditions": [
             {"title": "Probe gate", "kind": "combo", "pieces": ["Probe Gate Instant"]}]}
-        context = exporter.build_goldfish_context(decklist, deck_data, cards, "The Ur-Dragon", ["G", "U"],
-                                                  "synthetic-mana")
+        context = made_up_context(decklist, deck_data, cards, "The Ur-Dragon", ["G", "U"],
+                                  "synthetic-mana")
         with patch.object(exporter, "commander_mulligan_goldfish", return_value=(list(library), list(hand))):
             by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
         self.assertEqual((by_turn[3]["comboLethal"], by_turn[4]["comboLethal"], by_turn[4]["combat"],
@@ -9112,9 +9130,9 @@ class ManaRoundFiveUnitTests(unittest.TestCase):
 
     @staticmethod
     def context(names, colours, deck_data=None):
-        return exporter.build_goldfish_context(names, deck_data or {"decklist": []},
-                                               ManaRoundFiveGoldfishTests.cards(), "Probe Commander",
-                                               list(colours), "synthetic-r5")
+        return made_up_context(names, deck_data or {"decklist": []},
+                               ManaRoundFiveGoldfishTests.cards(), "Probe Commander",
+                               list(colours), "synthetic-r5")
 
     def test_entering_tapped_with_a_rider_is_entering_tapped(self):
         # Item 5. Noble's Purse ("enters tapped and with three coin
@@ -9530,8 +9548,8 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
         return dict(CARDS, **cls.PROBES, **{name: FLEET_METADATA[name] for name in cls.REAL})
 
     def _context(self, decklist, colors=("B", "R", "G")):
-        return exporter.build_goldfish_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
-                                               list(colors), "synthetic-land-entry")
+        return made_up_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
+                               list(colors), "synthetic-land-entry")
 
     def _run(self, hand, library, colors=("B", "R", "G")):
         decklist = hand + library
@@ -9653,8 +9671,8 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
                 hand = ["Forest"] * 4 + ["Probe Four", "Probe Nine", "Probe Nine"]
                 library = ["Forest", "Forest"] + ["Probe Nine"] * 80 + [revealed] + ["Probe Nine"] * 4
                 with patch.dict(exporter.COMMANDER_CASCADE, {"synthetic-land-cascade": cascade}):
-                    context = exporter.build_goldfish_context(hand + library, {"decklist": []}, cards, commander,
-                                                              ["G"], "synthetic-land-cascade")
+                    context = made_up_context(hand + library, {"decklist": []}, cards, commander,
+                                              ["G"], "synthetic-land-cascade")
                 seen = []
                 original = exporter.resolve_cast_effects
 
@@ -9672,8 +9690,8 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
         hand = ["Probe Free Rock", "Probe Free Rock", "Probe Four"] + ["Probe Nine"] * 4
         library = ["Forest", "Forest"] + ["Probe Nine"] * 80 + ["Harrow", "Probe Nine"]
         with patch.dict(exporter.COMMANDER_CASCADE, {"synthetic-land-cascade": cascade}):
-            context = exporter.build_goldfish_context(hand + library, {"decklist": []}, cards, commander,
-                                                      ["G"], "synthetic-land-cascade")
+            context = made_up_context(hand + library, {"decklist": []}, cards, commander,
+                                      ["G"], "synthetic-land-cascade")
         seen = []
         original = exporter.resolve_cast_effects
 
@@ -9762,7 +9780,7 @@ class LandEntryReadingsGoldfishTests(unittest.TestCase):
         decklist = list(self.REAL) + ["Prismatic Omen"] + ["Forest"] * 87
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], "winConditions": []}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data=deck_data, metadata=self.cards(), commander_name="The Ur-Dragon",
                 commander_colors=["B", "R", "G"], deck_id="synthetic-land-entry")
         methodology = goldfish["methodology"]
@@ -9813,8 +9831,8 @@ class KothLandfallManaGoldfishTests(unittest.TestCase):
 
     def _run(self, hand, library):
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(hand, library)
-        context = exporter.build_goldfish_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
-                                                  ["B", "R", "G"], "synthetic-koth")
+        context = made_up_context(decklist, {"decklist": []}, self.cards(), "The Ur-Dragon",
+                                  ["B", "R", "G"], "synthetic-koth")
         self.assertFalse(exporter.should_goldfish_mulligan(hand, library, context))
         with patch.object(exporter.random, "shuffle", shuffle):
             by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
@@ -9951,7 +9969,7 @@ class KothLandfallManaGoldfishTests(unittest.TestCase):
         decklist = ["Koth, the Geomancer", "Lotus Cobra"] + ["Mountain"] * 97
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], "winConditions": []}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data=deck_data, metadata=self.cards(), commander_name="The Ur-Dragon",
                 commander_colors=["B", "R", "G"], deck_id="synthetic-koth")
         methodology = goldfish["methodology"]
@@ -11411,10 +11429,10 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
         # costs, the drain, the reading left open, the optional parts) and
         # the four stock sentences it qualifies, once each in the first and
         # never in the second.
-        def methodology(decklist, deck, deck_id):
+        def methodology(decklist, deck, deck_id, made_up=False):
             with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
                 goldfish, _ = exporter.compute_goldfish_section(
-                    decklist, deck, dict(CARDS, **FLEET_METADATA), self.COMMANDER, ["B", "R", "G"], deck_id)
+                    decklist, deck, dict(CARDS, **FLEET_METADATA), self.COMMANDER, ["B", "R", "G"], deck_id, made_up)
             return goldfish["methodology"]
 
         phrases = ("In this deck Combo lethal is the land-sacrifice engine's readiness (below)",
@@ -11462,7 +11480,7 @@ class LandSacrificeEngineGoldfishTests(unittest.TestCase):
                    "are not read (Genesis Device's, except in this deck's land-sacrifice engine, below);")
         decklist = [card["name"] for card in self.DECK["decklist"] for _ in range(card.get("quantity", 1))]
         this_deck = methodology(decklist, self.DECK, self.DECK_ID)
-        forests = methodology(["Forest"] * 99, {"decklist": []}, "synthetic-no-land-engine")
+        forests = methodology(["Forest"] * 99, {"decklist": []}, "synthetic-no-land-engine", made_up=True)
         self.assertEqual([(this_deck.count(phrase), forests.count(phrase)) for phrase in phrases],
                          [(1, 0)] * len(phrases))
         # The drain-multiplier rule (owner-approved 2026-12-10), with the
@@ -11701,7 +11719,7 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
 
     @classmethod
     def problems(cls, deck: dict, metadata: dict, deck_id: str, config: dict, reviewed: dict,
-                 pairs: tuple = ()) -> dict:
+                 pairs: tuple = (), made_up: bool = False) -> dict:
         """What the guard finds, by kind; every list empty when the table
         covers the deck. The goldfish context is built with ``config`` as
         ``deck_id``'s entry; ``pairs`` are the pinned two-entry sentences
@@ -11780,7 +11798,7 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
         # key is read below.
         with patch.dict(exporter.LAND_SACRIFICE_ENGINE, {deck_id: config}):
             context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
-                                                      metadata[deck["commander"]]["colors"], deck_id)
+                                                      metadata[deck["commander"]]["colors"], deck_id, made_up)
         profiles = context["profiles"]
         # The drain multipliers (read after the table check: each entry is
         # well formed), by the span of each match of a multiplier wording in
@@ -11856,7 +11874,7 @@ class LandSacrificeEngineTableGuardTests(unittest.TestCase):
                 "decklist": [{"name": name, **({} if "Land" in metadata[name]["type_line"] else FIXTURE_ROLE)}
                              for name in names]}
         return self.found(self.problems(deck, metadata, "fixture-land-engine", table or self.FIXTURE_TABLE,
-                                        reviewed or {}, pairs))
+                                        reviewed or {}, pairs, made_up=True))
 
     def table_without(self, ability: str, **keys) -> dict:
         """FIXTURE_TABLE with the notCredited entry ``ability`` removed and
@@ -12428,7 +12446,7 @@ class ManaPilotHelperTests(unittest.TestCase):
     @staticmethod
     def context(names, colors):
         # Probe Kill, a removal instant, is held back as interaction by its role.
-        return exporter.build_goldfish_context(
+        return made_up_context(
             list(names), {"decklist": [{"name": "Probe Kill", "primary_role": "removal-spot"}]}, CARDS,
             "Probe Commander", list(colors), "synthetic-pilot")
 
@@ -12477,8 +12495,8 @@ class ManaPilotHelperTests(unittest.TestCase):
                                    "Probe BB"),
                                   ({"decklist": [tutor], "winConditions": [line]}, None)):
             with self.subTest(deck=deck_data):
-                context = exporter.build_goldfish_context(names, deck_data, CARDS, "Probe Commander",
-                                                          ["B"], "synthetic-keep")
+                context = made_up_context(names, deck_data, CARDS, "Probe Commander",
+                                          ["B"], "synthetic-keep")
                 self.assertEqual(exporter.imprint_choice(context["profiles"]["Chrome Mox"], hand,
                                                          context["profiles"], context, False), exiled)
 
@@ -12607,7 +12625,7 @@ class ManaPilotHelperTests(unittest.TestCase):
         # it is no Swamp card to reveal.
         urborg = {"type_line": "Legendary Land", "mana_cost": "", "cmc": 0, "colors": [],
                   "oracle_text": "Each land is a Swamp in addition to its other land types."}
-        profiles = exporter.build_goldfish_context(
+        profiles = made_up_context(
             ["Urborg, Tomb of Yawgmoth"], {"decklist": []}, {"Urborg, Tomb of Yawgmoth": urborg},
             "Urborg, Tomb of Yawgmoth", ["B"], "x")["profiles"]
         self.assertTrue(exporter.land_enters_tapped(rule, [], [], profiles, ["Urborg, Tomb of Yawgmoth"]))
@@ -12628,7 +12646,7 @@ class ManaPilotHelperTests(unittest.TestCase):
                     "Birgi, God of Storytelling // Harnfel, Horn of Bounty"] + ["Wastes"] * 90
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist], "winConditions": []}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data=deck_data, metadata=CARDS,
                 commander_name="Probe Commander", commander_colors=["B", "G"], deck_id="synthetic-pilot")
         methodology = goldfish["methodology"]
@@ -12671,7 +12689,7 @@ class ManaPilotHelperTests(unittest.TestCase):
         # A count creature is a mana creature too (Elvish Archdruid).
         decklist = ["Elvish Archdruid"] + ["Forest"] * 98
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data={"decklist": [{"name": n, **FIXTURE_ROLE} for n in decklist]},
                 metadata=CARDS, commander_name="Probe Commander", commander_colors=["G"],
                 deck_id="synthetic-pilot")
@@ -12790,8 +12808,8 @@ class GoldfishMulliganTests(unittest.TestCase):
     def context(self, colors, gate="combo"):
         deck_data, combos, deploy = self.GATES[gate]
         with patch.dict(exporter.KEY_COMBOS, combos), patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, deploy):
-            return exporter.build_goldfish_context(list(self.DECK), deck_data, self.METADATA,
-                                                   "Probe Commander", list(colors), "synthetic-mulligan")
+            return made_up_context(list(self.DECK), deck_data, self.METADATA,
+                                   "Probe Commander", list(colors), "synthetic-mulligan")
 
     @staticmethod
     def scripted(orders, received):
@@ -13043,23 +13061,31 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
               for colour, symbol in (("White", "W"), ("Blue", "U"), ("Black", "B"), ("Red", "R"), ("Green", "G"))}
 
     def play(self, decklist, context, sevens):
-        """(shuffles, the library's first card) of one game dealt ``sevens``."""
+        """(shuffles, the library's bottom card) of one game dealt ``sevens``,
+        read as the mulligan ends: a cascade puts cards under it later."""
         orders = []
         for seven in sevens:
             rest = list(decklist)
             for card in seven:
                 rest.remove(card)
             orders.append(rest + list(reversed(seven)))
-        libraries = []
+        libraries, bottoms, mulligan = [], [], exporter.commander_mulligan_goldfish
 
         def shuffle(cards):
             self.assertEqual(sorted(cards), sorted(decklist))
             cards[:] = orders[len(libraries)]
             libraries.append(cards)
 
-        with patch.object(exporter.random, "shuffle", shuffle):
+        def kept(*args):
+            library, hand = mulligan(*args)
+            bottoms.append(library[0])
+            return library, hand
+
+        with patch.object(exporter.random, "shuffle", shuffle), \
+                patch.object(exporter, "commander_mulligan_goldfish", kept):
             exporter.simulate_goldfish_game(list(decklist), context, 6)
-        return len(libraries), libraries[-1][0]
+        (bottom,) = bottoms
+        return len(libraries), bottom
 
     def fleet(self, deck_id, *sevens):
         deck, context = SubstituteFleetTests().deck_context(deck_id)
@@ -13078,8 +13104,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         deck = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(decklist)],
                 "winConditions": [{"title": "Probe line", "kind": "combo", "description": "", "pieces": list(pieces),
                                    "cards": list(pieces)}] if pieces else []}
-        context = exporter.build_goldfish_context(decklist, deck, metadata, "Probe Commander", ["U", "B", "R", "G"],
-                                                  "synthetic-mulligan-rule")
+        context = made_up_context(decklist, deck, metadata, "Probe Commander", ["U", "B", "R", "G"],
+                                  "synthetic-mulligan-rule")
         return self.play(decklist, context, sevens)
 
     def test_which_sevens_of_the_fleet_are_kept(self):
@@ -13126,14 +13152,27 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             ("hoard-and-bleed", ["Shadowblood Ridge", "Sol Ring"], kept),
             # Simic Growth Chamber returns itself where no other land is out.
             ("exponential-growth", ["Simic Growth Chamber", "Sol Ring"], back),
-            # titan-convergence: Eye of Ugin makes no mana, and Scorched Ruins
-            # needs two untapped lands to sacrifice. Its five-land limit
-            # counts them all the same.
+            # titan-convergence, as in its mana simulation: Eye of Ugin makes
+            # no mana, and Scorched Ruins, which needs two untapped lands to
+            # sacrifice, is no source beside whatever two (owner decision
+            # 2026-12-29; low beside the Eye and a Wastes, where it would make
+            # four). The five-land limit counts them all the same.
             ("titan-convergence", ["Wastes", "Wastes"], kept),
             ("titan-convergence", ["Eye of Ugin", "Wastes"], back),
             ("titan-convergence", ["Eye of Ugin", "Scorched Ruins"], back),
             ("titan-convergence", ["Scorched Ruins", "Wastes"], back),
-            ("titan-convergence", ["Eye of Ugin", "Scorched Ruins", "Wastes"], kept),
+            ("titan-convergence", ["Eye of Ugin", "Scorched Ruins", "Wastes"], back),
+            ("titan-convergence", ["Eye of Ugin", "Scorched Ruins", "Wastes", "Wastes"], kept),
+            ("titan-convergence", ["Scorched Ruins", "Wastes", "Sol Ring"], kept),
+            # Ugin's Labyrinth makes {C}{C}, for Mind Stone, only with "a
+            # colorless card with mana value 7 or greater" to exile: Emrakul
+            # is one, and none of the first hand is.
+            ("titan-convergence", ["Ugin's Labyrinth", "Mind Stone", "Titan's Presence", "Warping Wail",
+                                   "Lightning Greaves", "Darksteel Plate", "Champion's Helm"], back),
+            ("titan-convergence", ["Ugin's Labyrinth", "Mind Stone"], kept),
+            # High: Eldrazi Temple's second {C} is for colorless Eldrazi alone.
+            ("titan-convergence", ["Eldrazi Temple", "Mind Stone"], kept),
+            ("titan-convergence", ["Scorched Ruins", *["Wastes"] * 5], back),
             ("titan-convergence", ["Eye of Ugin", "Wastes", "Sol Ring"], kept),
             ("titan-convergence", ["Eye of Ugin", "Sol Ring"], back),
             ("titan-convergence", ["Eye of Ugin", *["Wastes"] * 5], back),
@@ -13168,8 +13207,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
 
     def test_what_each_kind_of_land_casts(self):
         # One land and one other source: kept (1) where the land pays for it
-        # on some turn, with no card drawn. The last two hold two lands and no
-        # other source: kept where both make mana.
+        # on some turn, with no card drawn.
         kept, back = 1, 3
         pathway, blue, black, red, green = (self.PATHWAY, *(f"Probe {c} Rock" for c in ("Blue", "Black", "Red", "Green")))
         cases = [
@@ -13186,9 +13224,6 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             ("a Saga's mana is not saved up", ["Urza's Saga", "Arcane Signet"], (), back),
             ("Chrome Mox with a card to exile", ["Island", "Chrome Mox", "Llanowar Elves"], (), kept),
             ("Chrome Mox with none", ["Island", "Chrome Mox"], (), back),
-            # Eye of Ugin has no mana ability; Urborg makes it a Swamp.
-            ("a land with the mana another gives it", ["Urborg, Tomb of Yawgmoth", "Eye of Ugin"], (), kept),
-            ("that land beside a Swamp", ["Swamp", "Eye of Ugin"], (), back),
         ]
         for label, cards, library, shuffles in cases:
             with self.subTest(label):
@@ -13250,12 +13285,30 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         # Sage's three are for creature spells alone, so The Great Henge
         # ({7}{G}{G}, less the greatest power: the Sage's and the Bovine's is
         # 0) is not cast and goes, the dearest; at nine, Tigra would.
+        # titan-convergence, whose mana simulation plays the same two hands in
+        # another land order and bottoms the other card (its MulliganTests).
+        # Of lands alike the last by name goes first: Urza's Tower, Urza's
+        # Mine, then Scorched Ruins ({C}{C}{C}{C}), which take both, and
+        # Planar Nexus: 5 and Mind Stone's 1 never pay Ugin ({7}), who goes.
+        # Buried Ruin, Eye of Ugin, the Ruins, which take both, and
+        # Mirrorpool: 5 and Sol Ring's 2 pay him on turn 5, and Voltaic Key
+        # goes. With a Wastes, Sol Ring, Mana Vault and Ugin's Labyrinth he could
+        # be cast on turn 2 (1, 2, 3 and the Labyrinth's {C}), but he is the one
+        # card the Labyrinth can exile, which the goldfish does: he goes.
         legion = ["Morophon, the Boundless", "Atarka, World Render", "Thrumming Hivepool", "Lathliss, Dragon Queen",
                   "Voja, Jaws of the Conclave", "Vanquisher's Banner", "Sliver Overlord"]
         bloom = self.FILLERS["perpetual-bloom"] + ["Radagast of Rhosgobel", "Exemplar of Light"]
         orbit = self.FILLERS["scorched-orbit"] + ["Lumra, Bellow of the Woods", "Will of the Sultai"]
         ignition = self.FILLERS["chain-ignition"] + ["Veyran, Voice of Duality"]
+        titan = self.FILLERS["titan-convergence"] + ["Titan's Presence", "Warping Wail"]
+        ugin = "Ugin, Eye of the Storms"
         cases = [
+            ("titan-convergence", titan, ["Planar Nexus", "Urza's Tower", "Urza's Mine", "Scorched Ruins",
+                                          "Mind Stone", ugin, "Voltaic Key"], ugin),
+            ("titan-convergence", titan, ["Buried Ruin", "Mirrorpool", "Eye of Ugin", "Scorched Ruins", "Sol Ring",
+                                          ugin, "Voltaic Key"], "Voltaic Key"),
+            ("titan-convergence", titan, ["Wastes", "Buried Ruin", "Ugin's Labyrinth", "Sol Ring",
+                                          "Mana Vault", ugin, "Voltaic Key"], ugin),
             ("chain-ignition", ignition, ["Island"] * 4 + ["Sol Ring", "Isochron Scepter", "Dramatic Reversal"],
              "Dramatic Reversal"),
             ("hidden-legion", legion, ["Forest", "Forest", "Plains", "Plains", "Three Tree Mascot", "Arcane Signet",
@@ -13281,7 +13334,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
 
     def test_the_goldfish_counts_the_cards_its_mana_simulation_counts(self):
         """The case no game shows: which cards the two simulators count, deck
-        by deck. Every deck but titan-convergence is on ``MANA_DECKS``, and what
+        by deck. Every deck is on ``MANA_DECKS``, and what
         its declaration names in ``never_counted`` is no source here either; each other
         difference is listed, read by hand off what each simulator plays. Only
         the goldfish plays The Great Henge, eternal-agony's Mana Vault and
@@ -13294,34 +13347,48 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         there_alone = {"eternal-agony": {"Crypt Ghast"}}
         index = json.loads((Path(__file__).resolve().parent.parent / "data" / "index.json").read_text())
         decks = {entry["id"] for entry in index["commanders"]}
-        self.assertEqual(set(exporter.MANA_DECKS), decks - {"titan-convergence"})
+        self.assertEqual(set(exporter.MANA_DECKS), decks)
         no_land = {}
         for deck_id in sorted(decks):
             deck, context = SubstituteFleetTests().deck_context(deck_id)
             names = {entry["name"] for entry in deck["decklist"]}
             no_land[deck_id] = {name for name in names if context["profiles"][name]["isLand"]
                                 } - context["mulliganLands"]
-            if deck_id in exporter.MANA_DECKS:
-                declared = exporter.MANA_DECKS[deck_id]
-                there = {*declared.rocks, *declared.creatures, *declared.deployed_mana} & names
-                with self.subTest(deck_id):
-                    self.assertEqual(
-                        context["mulliganSources"],
-                        there - {*declared.never_counted} - there_alone.get(deck_id, set())
-                        | here_alone.get(deck_id, set()))
+            there = exporter.MANA_DECKS[deck_id].counted_sources & names
+            with self.subTest(deck_id):
+                self.assertEqual(
+                    context["mulliganSources"],
+                    there - there_alone.get(deck_id, set()) | here_alone.get(deck_id, set()))
         self.assertEqual({deck_id: names for deck_id, names in no_land.items() if names},
                          {"scorched-orbit": {"Glacial Chasm", "Lotus Field"}})
 
+    def test_the_export_refuses_a_deck_without_a_whole_declaration(self):
+        # A deck that is not listed stops, and so does one whose declaration
+        # lacks one of the four answers the mulligan reads. With the four and
+        # nothing else, no other is asked for: the text is the deck's own.
+        export, whole = exporter.DECK_MAP["titan-convergence"][1], exporter.MANA_DECKS["titan-convergence"]
+        with patch.dict(exporter.MANA_DECKS), self.assertRaisesRegex(
+                ValueError, "'titan-convergence' has no mana declaration"):
+            del exporter.MANA_DECKS["titan-convergence"]
+            small_export(export)
+        answers = ("lands", "creatures", "never_counted", "counted_sources")
+        for lacking in answers:
+            part = SimpleNamespace(**{name: getattr(whole, name) for name in answers if name != lacking})
+            with self.subTest(lacking), patch.dict(exporter.MANA_DECKS, {"titan-convergence": part}), \
+                    self.assertRaisesRegex(TypeError, "titan-convergence: its mana declaration lacks an answer"):
+                small_export(export)
+        four = SimpleNamespace(**{name: getattr(whole, name) for name in answers})
+        read = small_export(export)["goldfish"]
+        with patch.dict(exporter.MANA_DECKS, {"titan-convergence": four}):
+            self.assertEqual(small_export(export)["goldfish"], read)
+
     def test_the_method_text_states_the_rule_and_the_decks_own_cards(self):
         texts = {deck_id: exporter.goldfish_mulligan_methodology(SubstituteFleetTests().deck_context(deck_id)[1], deck_id)
-                 for deck_id in [*exporter.MANA_DECKS, "titan-convergence"]}
+                 for deck_id in exporter.MANA_DECKS}
         for deck_id, text in texts.items():
             with self.subTest(deck_id):
                 self.assertIn("kept with 2 mana sources or more that it can cast, 1 or more of them a land, and with 5 "
                               "lands at most; the third is kept whatever it holds.", text)
-        titan = ("The deck's mana simulation plays the same rule, where Scorched Ruins is never a source and that second "
-                 "{C} pays for none (reads low).")
-        self.assertEqual([deck_id for deck_id, text in texts.items() if titan in text], ["titan-convergence"])
         cases = {
             "chain-ignition": ["Never counted: Mox Amber (it makes no mana before a legendary creature is out).",
                                "Cavern of Souls makes {C} for a source that is not a Wizard Creature card, as in the "
@@ -13358,8 +13425,20 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                 "Faeburrow Elder. Flooded Strand is no Forest there, though it can find one, so Utopia "
                                 "Sprawl, and a source that its mana would pay for, can count here and not there (the "
                                 "mana simulation reads low)."],
-            "titan-convergence": ["Eye of Ugin, which makes no mana, is no source, and Scorched Ruins",
-                                  "Eldrazi Temple's second {C}"],
+            "titan-convergence": ["(each counts, but for those named below, whether or not it makes mana",
+                                  "it makes no mana: Eye of Ugin. A land that is no source, as in the mana simulation, "
+                                  "since beside one other land it makes no mana of its own, though its mana pays for "
+                                  "a source once two others are there: Scorched Ruins.",
+                                  "so it can give up Ugin's Labyrinth or Eldrazi Temple and keep that land (reads low;",
+                                  "These are the differences that a sweep of 1,200,000 hands on 2026-12-29 found, not "
+                                  "a proof that there is no other.",
+                                  "Beside Eye of Ugin and one other land Scorched Ruins makes four mana on turn 3, and "
+                                  "is still no source (reads low, as in the mana simulation).",
+                                  "Never counted: Extraplanar Lens (it makes no mana, and adds to what a land makes), "
+                                  "Forsaken Monument (it makes no mana, and adds to what other permanents make).",
+                                  "any source here (reads high) and for none in the mana simulation (low beside its "
+                                  "games).",
+                                  "the mana simulation asks for neither (it reads high)."],
         }
         for deck_id, own in cases.items():
             for fragment in own:
@@ -13382,7 +13461,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                  "Flooded Strand", "Hydro-Channeler", "Sakura-Tribe Elder", "Eye of Ugin", "Scorched Ruins",
                  "Twilight Mire", "Flooded Grove", "Overflowing Basin", "Wooded Bastion", "Fire-Lit Thicket",
                  "The Great Henge", "Firdoch Core", "Utopia Sprawl", "Elven Passage", "Chrome Mox",
-                 "Faeburrow Elder", "Somberwald Sage"}
+                 "Faeburrow Elder", "Somberwald Sage", "Ugin's Labyrinth", "Urza's Workshop"}
         for deck_id, text in texts.items():
             names = " / ".join(SubstituteFleetTests().deck_context(deck_id)[1]["profiles"])
             with self.subTest(deck_id):
@@ -13400,7 +13479,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                  "land first. ")
         kept = ("The spells a paid mulligan keeps, bottoming them last of the spells, after the other mana sources "
                 "the hand can cast, are the line pieces ")
-        for deck_id in [*exporter.MANA_DECKS, "titan-convergence"]:
+        for deck_id in exporter.MANA_DECKS:
             text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
             deploy = " and a deploy engine's configured Equipment" * (deck_id in exporter.COMMANDER_DEPLOY_ENGINE)
             with self.subTest(deck_id):
@@ -13750,7 +13829,7 @@ class CombatModifierGoldfishTests(unittest.TestCase):
         decklist = (["Forest"] * forests + ["Ruby Crystal"] * max(crystals, 1)
                     + list(self.COMBAT_CARDS) + ["Probe Red Dork"] + self.FILLERS)
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist]}
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, deck_data, metadata, self.COMMANDER, ["G"],
             self.DECK_ID if deck_id is None else deck_id)
         hand = (["Forest"] * forests + ["Ruby Crystal"] * crystals
@@ -14053,7 +14132,7 @@ class CastPriorityHoldTests(unittest.TestCase):
                 "pieces": ["Piece Permanent", "Piece Instant"],
             }],
         }
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, deck_data, metadata, self.COMBO_COMMANDER, ["G"],
             self.COMBO_DECK_ID)
         self.assertEqual(len(context["comboLines"]), 1)
@@ -14149,7 +14228,7 @@ class CastPriorityHoldTests(unittest.TestCase):
                 "startPiece": "Start Top",
             }],
         }
-        context = exporter.build_goldfish_context(
+        context = made_up_context(
             decklist, deck_data, metadata, self.COMBO_COMMANDER, ["G"],
             self.COMBO_DECK_ID)
         # library.pop() draws from the end: library_top first, then a Forest
@@ -14279,7 +14358,7 @@ class ComboStartPieceTests(unittest.TestCase):
             "decklist": [dict(entry) for entry in self.DECKLIST],
             "winConditions": [dict(wincon) for wincon in wincons],
         }
-        return exporter.build_goldfish_context(
+        return made_up_context(
             [entry["name"] for entry in self.DECKLIST], deck_data,
             self._metadata(), self.COMMANDER, ["G"], "synthetic-start-piece")
 
@@ -14479,7 +14558,7 @@ class ComboLineMinXTests(unittest.TestCase):
     def _context(self, wincons: list) -> dict:
         deck_data = {"decklist": [dict(entry) for entry in self.DECKLIST],
                      "winConditions": [dict(wincon) for wincon in wincons]}
-        return exporter.build_goldfish_context(
+        return made_up_context(
             [entry["name"] for entry in self.DECKLIST], deck_data, self._metadata(), self.COMMANDER,
             ["G"], "synthetic-min-x")
 
@@ -14657,8 +14736,8 @@ class ComboLineMinXTests(unittest.TestCase):
         decklist = hand + library
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in decklist],
                      "winConditions": [dict(self.MINX)]}
-        context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER, ["G"],
-                                                  "synthetic-min-x")
+        context = made_up_context(decklist, deck_data, metadata, self.COMMANDER, ["G"],
+                                  "synthetic-min-x")
         self.assertIn("X Piece", context["reservedPieces"])
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
@@ -14756,7 +14835,7 @@ class ComboLineFieldTests(unittest.TestCase):
         deck_data = {"decklist": [dict({"name": name, **FIXTURE_ROLE}, **self.TAGS.get(name, {})) for name in names],
                      "winConditions": [dict(line) for line in lines]}
         with patch.dict(exporter.KEY_COMBOS, {deck_id: combos or []}):
-            return exporter.build_goldfish_context(names, deck_data, metadata, commander, self.COLORS, deck_id)
+            return made_up_context(names, deck_data, metadata, commander, self.COLORS, deck_id)
 
     def board(self, context, entries) -> list[dict]:
         """Each (name, turn) onto the battlefield: a land as the land drop
@@ -15147,8 +15226,8 @@ class ComboLineFieldTests(unittest.TestCase):
                      "winConditions": [{"title": "Gate", "kind": "combo",
                                         "pieces": ["Piece Permanent", "Piece Instant"]}] + list(win_conditions)}
         with patch.dict(exporter.KEY_COMBOS, {"synthetic-converter": combos}):
-            context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER, ["G"],
-                                                      "synthetic-converter")
+            context = made_up_context(decklist, deck_data, metadata, self.COMMANDER, ["G"],
+                                      "synthetic-converter")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
@@ -15201,7 +15280,7 @@ class ComboLineFieldTests(unittest.TestCase):
                      "winConditions": [dict(line) for line in win_conditions]}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool), \
                 patch.dict(exporter.KEY_COMBOS, {deck_id: list(combos)}):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data=deck_data, metadata=metadata, commander_name=commander,
                 commander_colors=self.COLORS, deck_id=deck_id)
         return goldfish
@@ -15678,8 +15757,8 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         deck_data = {"decklist": [dict({"name": name, **FIXTURE_ROLE}, **self.TAGS.get(name, {})) for name in names],
                      "winConditions": list(win_conditions)}
         with patch.dict(exporter.KEY_COMBOS, {deck_id: combos or []}):
-            return exporter.build_goldfish_context(names, deck_data, metadata, self.COMMANDER,
-                                                   ["W", "U", "B", "R", "G"], deck_id)
+            return made_up_context(names, deck_data, metadata, self.COMMANDER,
+                                   ["W", "U", "B", "R", "G"], deck_id)
 
     @staticmethod
     def board(context, names) -> list[dict]:
@@ -16003,8 +16082,8 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         deck_data = {"decklist": [dict({"name": name, **FIXTURE_ROLE}, **self.TAGS.get(name, {})) for name in names],
                      "winConditions": [self.line("Blood Artist", "Isochron Scepter")]}
         decklist, shuffle = self.pinned_deal(opening, library)
-        context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER, ["B"],
-                                                  "synthetic-substitutes")
+        context = made_up_context(decklist, deck_data, metadata, self.COMMANDER, ["B"],
+                                  "synthetic-substitutes")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
@@ -16196,8 +16275,8 @@ class ComboCheckSubstituteTests(unittest.TestCase):
         combo = {"name": "Probe table line", "slots": slots, "requiresCommander": False}
         decklist, shuffle = self.pinned_deal(opening, library)
         with patch.dict(exporter.KEY_COMBOS, {"synthetic-assembly-game": [combo]}):
-            context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER,
-                                                      ["W", "U", "B", "R", "G"], "synthetic-assembly-game")
+            context = made_up_context(decklist, deck_data, metadata, self.COMMANDER,
+                                      ["W", "U", "B", "R", "G"], "synthetic-assembly-game")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
@@ -16422,7 +16501,7 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
             issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file),
                                                 FIXTURE_INDEX_ENTRIES)
         try:
-            exporter.build_goldfish_context(names, deck, self.METADATA, self.COMMANDER, ["B"], "test-deck")
+            made_up_context(names, deck, self.METADATA, self.COMMANDER, ["B"], "test-deck")
             error = None
         except ValueError as exc:
             error = str(exc)
@@ -16528,7 +16607,7 @@ class SubstituteTagVocabularyTests(unittest.TestCase):
             issues = validator.validate_deck_json([deck_file], validator.load_scryfall_name_index(mirror_file),
                                                 FIXTURE_INDEX_ENTRIES)
         with self.assertRaises(ValueError) as raised:
-            exporter.build_goldfish_context(["Blood Artist"], deck, self.METADATA, commander, ["B"], "test-deck")
+            made_up_context(["Blood Artist"], deck, self.METADATA, commander, ["B"], "test-deck")
         self.assertEqual(len(issues), 1)
         self.assertIn(f"{commander}: mana cost {{2}}{{S}}{{B}}", issues[0].detail)
         self.assertIn(commander, str(raised.exception))
@@ -16739,8 +16818,8 @@ class PieceZoneTests(unittest.TestCase):
             deck = {"decklist": [dict({"name": name, **FIXTURE_ROLE}, **rules.TAGS.get(name, {}))
                                  for name in names if name != commander],
                     "winConditions": [rules.line(piece, heliod)]}
-            context = exporter.build_goldfish_context([entry["name"] for entry in deck["decklist"]], deck, metadata,
-                                                      commander, ["U", "B", "G", "R"], "synthetic-zones")
+            context = made_up_context([entry["name"] for entry in deck["decklist"]], deck, metadata,
+                                      commander, ["U", "B", "G", "R"], "synthetic-zones")
             permanents = rules.board(context, [heliod, staff])
             if zone == "battlefield":
                 permanents.append({"name": piece, "kind": "spell", "enteredTurn": 3})
@@ -16802,7 +16881,7 @@ class PieceZoneTests(unittest.TestCase):
                     "winConditions": [ComboCheckSubstituteTests.line(piece, breach)]}
             commander = piece if place == "command zone" else HeldForComboTests.COMMANDER
             decklist = [entry["name"] for entry in deck["decklist"] if entry["name"] != commander]
-            context = exporter.build_goldfish_context(decklist, deck, metadata, commander, ["R"], "synthetic-zones")
+            context = made_up_context(decklist, deck, metadata, commander, ["R"], "synthetic-zones")
             return exporter.combo_ready_this_turn(
                 turn=5, hand=[breach], permanents=[], library=[piece] if place == "library" else [],
                 exiled={piece} if place == "exile" else set(), combo_lines=context["comboLines"],
@@ -17270,8 +17349,8 @@ class GoldfishHoldTests(unittest.TestCase):
                                   for name in names]}
         deck_data.update(deck_extra or {})
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
-        context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER,
-                                                  ["W", "U", "B", "R", "G"], "synthetic-hold")
+        context = made_up_context(decklist, deck_data, metadata, self.COMMANDER,
+                                  ["W", "U", "B", "R", "G"], "synthetic-hold")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = []
         original_resolve = exporter.resolve_cast_effects
@@ -17413,8 +17492,8 @@ class GoldfishHoldTests(unittest.TestCase):
                                   for name in names], "winConditions": [line]}
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         with patch.dict(exporter.COMMANDER_CASCADE, {"synthetic-hold-cascade": cascade}):
-            context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["G"],
-                                                      "synthetic-hold-cascade")
+            context = made_up_context(decklist, deck_data, metadata, commander, ["G"],
+                                      "synthetic-hold-cascade")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts, bottoms = [], []
         original_resolve = exporter.resolve_cast_effects
@@ -17527,8 +17606,8 @@ class GoldfishHoldTests(unittest.TestCase):
                 deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in names],
                              "winConditions": win_conditions}
                 decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
-                context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER,
-                                                          ["B", "U"], "synthetic-hold")
+                context = made_up_context(decklist, deck_data, metadata, self.COMMANDER,
+                                          ["B", "U"], "synthetic-hold")
                 with patch.object(exporter.random, "shuffle", shuffle):
                     by_turn, _ = exporter.simulate_goldfish_game(decklist, context, 6)
                 lands[card, label] = [by_turn[turn]["lands"] for turn in (3, 4, 5)]
@@ -17555,7 +17634,7 @@ class GoldfishHoldTests(unittest.TestCase):
         deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(deck)],
                      "winConditions": [{"title": "Probe line", "kind": "combo", "description": "",
                                         "pieces": [agadeem, "Probe Partner"], "cards": [agadeem, "Probe Partner"]}]}
-        context = exporter.build_goldfish_context(deck, deck_data, metadata, self.COMMANDER, ["B"], "synthetic-hold")
+        context = made_up_context(deck, deck_data, metadata, self.COMMANDER, ["B"], "synthetic-hold")
 
         def mulligan(sevens):
             received = []
@@ -17627,8 +17706,8 @@ class GoldfishHoldTests(unittest.TestCase):
             deck_data = {"decklist": [{"name": name, **FIXTURE_ROLE} for name in dict.fromkeys(deck)],
                          "winConditions": [{"title": "Probe line", "kind": "combo", "description": "",
                                             "pieces": pieces, "cards": pieces}]}
-            context = exporter.build_goldfish_context(deck, deck_data, metadata, self.COMMANDER, ["B"],
-                                                      "synthetic-hold")
+            context = made_up_context(deck, deck_data, metadata, self.COMMANDER, ["B"],
+                                      "synthetic-hold")
             orders = []
             for seven in sevens:
                 rest = list(deck)
@@ -17701,8 +17780,8 @@ class GoldfishHoldTests(unittest.TestCase):
                          "winConditions": win_conditions}
             decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
             with patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, {"synthetic-deploy": engine}):
-                context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["G"],
-                                                          "synthetic-deploy")
+                context = made_up_context(decklist, deck_data, metadata, commander, ["G"],
+                                          "synthetic-deploy")
             casts = []
             original_resolve = exporter.resolve_cast_effects
 
@@ -17756,8 +17835,8 @@ class GoldfishHoldTests(unittest.TestCase):
                                         "cards": ["Probe Piece A", "Probe Piece B"]}]}
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         with patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, {"synthetic-deploy": DEPLOY_ENGINE}):
-            context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["U", "B", "R"],
-                                                      "synthetic-deploy")
+            context = made_up_context(decklist, deck_data, metadata, commander, ["U", "B", "R"],
+                                      "synthetic-deploy")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         self.assertEqual(exporter.deploy_engine_choice(context["deployEngine"],
                                                        ["Probe Huge A", "Probe Huge B", wishclaw, "Probe Nine"],
@@ -17806,7 +17885,7 @@ class GoldfishHoldTests(unittest.TestCase):
         def methodology(engines: dict) -> str:
             with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool), \
                     patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, engines):
-                goldfish, _ = exporter.compute_goldfish_section(
+                goldfish, _ = made_up_section(
                     decklist=["Forest"] * 99, deck_data={"decklist": []}, metadata=CARDS,
                     commander_name="The Ur-Dragon", commander_colors=["G"], deck_id="synthetic-deploy")
             return goldfish["methodology"]
@@ -17845,8 +17924,8 @@ class GoldfishHoldTests(unittest.TestCase):
             with self.subTest(hand_order=pair):
                 opening = ["Chrome Mox", "Swamp", "Swamp"] + pair + ["Probe Nine", "Probe Nine"]
                 decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, ["Swamp"] * 12)
-                context = exporter.build_goldfish_context(decklist, deck_data, metadata, self.COMMANDER, ["B"],
-                                                          "synthetic-hold")
+                context = made_up_context(decklist, deck_data, metadata, self.COMMANDER, ["B"],
+                                          "synthetic-hold")
                 casts = []
                 original_resolve = exporter.resolve_cast_effects
 
@@ -18055,7 +18134,7 @@ class HeldForComboTests(unittest.TestCase):
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool), \
                 patch.object(exporter.random, "shuffle", shuffle):
             by_turn = exporter.enrich_result(
-                result=result, deck_id=deck_id, deck_data=deck_data, decklist=orders[-1],
+                made_up=True, result=result, deck_id=deck_id, deck_data=deck_data, decklist=orders[-1],
                 metadata=metadata, commander_name=commander, colors=list(colors),
                 mana_counts={turn: Counter({4: 1}) for turn in range(1, exporter.NUM_TURNS + 1)},
             )["goldfish"]["byTurn"]
@@ -18972,8 +19051,8 @@ class EngineTableCastGuardTests(unittest.TestCase):
         never = {}
         for label, engines in (("deploy engine", {"synthetic-deploy": DEPLOY_ENGINE}), ("no engine", {})):
             with patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, engines):
-                context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["U", "R"],
-                                                          "synthetic-deploy")
+                context = made_up_context(decklist, deck_data, metadata, commander, ["U", "R"],
+                                          "synthetic-deploy")
             never[label] = ((context["deployEngine"] or {}).get("equipmentPower", {}).get(name),
                             exporter.goldfish_never_casts(name, context["profiles"][name], context))
         self.assertEqual(never, {"deploy engine": (0, True), "no engine": (None, False)})
@@ -19000,8 +19079,8 @@ class EngineTableCastGuardTests(unittest.TestCase):
                                   if name != mjolnir] + [{"name": mjolnir, "primary_role": "wincon"}]}
         decklist, shuffle = ComboCheckSubstituteTests.pinned_deal(opening, library)
         with patch.dict(exporter.COMMANDER_DEPLOY_ENGINE, {"synthetic-deploy": DEPLOY_ENGINE}):
-            context = exporter.build_goldfish_context(decklist, deck_data, metadata, commander, ["U", "R"],
-                                                      "synthetic-deploy")
+            context = made_up_context(decklist, deck_data, metadata, commander, ["U", "R"],
+                                      "synthetic-deploy")
         self.assertFalse(exporter.should_goldfish_mulligan(opening, library, context))
         casts = []
         original_resolve = exporter.resolve_cast_effects
@@ -19214,7 +19293,7 @@ class ManaShareFigureTests(unittest.TestCase):
         }
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
             enriched = exporter.enrich_result(
-                result=result, deck_id="synthetic-density", deck_data=deck_data, decklist=decklist,
+                made_up=True, result=result, deck_id="synthetic-density", deck_data=deck_data, decklist=decklist,
                 metadata=dict(CARDS, **self.THREATS), commander_name="The Ur-Dragon", colors=["U"],
                 mana_counts=self.every_turn({3: 9, 5: 1}))
         self.assertEqual(enriched["goldfish"]["numGames"], 16)
@@ -19334,8 +19413,8 @@ class HealthFlagsFromRolesTests(unittest.TestCase):
         }
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
             return exporter.enrich_result(
-                result=result, deck_id="synthetic-health", deck_data=deck_data, decklist=names + [basic] * basics,
-                metadata=dict(CARDS, **cards), commander_name="The Ur-Dragon", colors=["U"],
+                made_up=True, result=result, deck_id="synthetic-health", deck_data=deck_data,
+                decklist=names + [basic] * basics, metadata=dict(CARDS, **cards), commander_name="The Ur-Dragon", colors=["U"],
                 mana_counts={turn: Counter({10: 1}) for turn in range(1, exporter.NUM_TURNS + 1)})
 
     def flags(self, *args, **kwargs):
@@ -19861,7 +19940,7 @@ class PingEngineGoldfishTests(unittest.TestCase):
         decklist = hand + library
         metadata = {**CARDS, **PING_CARDS}
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {self.DECK_ID: config or PING_ENGINE}):
-            context = exporter.build_goldfish_context(
+            context = made_up_context(
                 decklist, deck or {"decklist": []}, metadata, "Vivi Ornitier", ["U", "R"], self.DECK_ID)
         casts = defaultdict(list)
         sizes = []
@@ -20255,7 +20334,7 @@ class PingEngineTableGuardTests(unittest.TestCase):
                 | set(config["spellDrawers"]) | {config["drawPingName"]} | set(config["finishers"])) - {None, ""}
 
     @classmethod
-    def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str) -> tuple:
+    def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str, made_up: bool = False) -> tuple:
         commander = deck["commander"]
         in_deck = {commander} | {card["name"] for card in deck["decklist"]}
         credited = cls.credited(config, commander)
@@ -20265,7 +20344,7 @@ class PingEngineTableGuardTests(unittest.TestCase):
         decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {deck_id: config}):
             context = exporter.build_goldfish_context(decklist, deck, metadata, commander,
-                                                      metadata[commander]["colors"], deck_id)
+                                                      metadata[commander]["colors"], deck_id, made_up)
         profiles = context["profiles"]
         return (sorted(matched - credited - excluded),
                 sorted((credited | excluded) - in_deck),
@@ -20285,7 +20364,8 @@ class PingEngineTableGuardTests(unittest.TestCase):
 
     def fixture_problems(self, config=None, deck=None):
         metadata = {**CARDS, **PING_CARDS, "Anthropological Mission": REDUCER_CARDS["Anthropological Mission"]}
-        return self.problems(deck or self.FIXTURE_DECK, metadata, config or PING_ENGINE, "synthetic-ping")
+        return self.problems(deck or self.FIXTURE_DECK, metadata, config or PING_ENGINE, "synthetic-ping",
+                             made_up=True)
 
     def test_every_ping_card_of_a_configured_deck_is_credited_or_excluded(self):
         root = Path(__file__).resolve().parent.parent
@@ -20345,7 +20425,7 @@ class PingEngineMethodologyTests(unittest.TestCase):
                                   {"name": "Probe Cantrip", "primary_role": "utility"}]}
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": PING_ENGINE}), \
                 patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data=deck_data, metadata={**CARDS, **PING_CARDS},
                 commander_name="Vivi Ornitier", commander_colors=["U", "R"], deck_id=deck_id)
         return goldfish
@@ -20406,8 +20486,8 @@ class PingEngineMethodologyTests(unittest.TestCase):
         decklist = ["Tandem Lookout", "Probe Cantrip"] + ["Command Tower"] * 97
         config = dict(PING_ENGINE, attachedDrawNames=set())
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": config}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, {**CARDS, **PING_CARDS},
-                                                      "Vivi Ornitier", ["U", "R"], "synthetic-ping")
+            context = made_up_context(decklist, {"decklist": []}, {**CARDS, **PING_CARDS},
+                                      "Vivi Ornitier", ["U", "R"], "synthetic-ping")
         text = exporter.ping_engine_methodology(config, context, decklist)
         self.assertIn(" Draws: Tandem Lookout is paired with it while both are out; each draws 3 cards (one per "
                       "opponent) per commander trigger, not while the library holds 10 cards or fewer.", text)
@@ -20493,8 +20573,8 @@ class PingEngineThirdsTests(unittest.TestCase):
     def test_e_reaches_40_exactly(self):
         decklist = ["Niv-Mizzet, Parun", "Probe Instant"] + ["Command Tower"] * 97
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": PING_ENGINE}):
-            profiles = exporter.build_goldfish_context(decklist, {"decklist": []}, {**CARDS, **PING_CARDS},
-                                                       "Vivi Ornitier", ["U", "R"], "synthetic-ping")["profiles"]
+            profiles = made_up_context(decklist, {"decklist": []}, {**CARDS, **PING_CARDS},
+                                       "Vivi Ornitier", ["U", "R"], "synthetic-ping")["profiles"]
         state = exporter.new_ping_state()
         library = ["Probe Huge"] * 200
         for s in self.SEQUENCE:
@@ -20699,8 +20779,8 @@ REDUCERS = {
 def reducer_profiles(names):
     decklist = list(names) + ["Command Tower"] * (99 - len(names))
     with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-reducers": REDUCERS}):
-        return exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier",
-                                               ["U", "R"], "synthetic-reducers")["profiles"]
+        return made_up_context(decklist, {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier",
+                               ["U", "R"], "synthetic-reducers")["profiles"]
 
 
 def mana(*colours):
@@ -20835,8 +20915,8 @@ class SpellCostReducerGoldfishTests(unittest.TestCase):
         library = ["Probe Huge"] * 30 + ["Probe Sorcery One", "Probe Huge", "Probe Huge", "Probe Huge"]
         decklist = hand + library
         with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: REDUCERS}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
-                                                      "Vivi Ornitier", ["U", "R"], self.DECK_ID)
+            context = made_up_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                      "Vivi Ornitier", ["U", "R"], self.DECK_ID)
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -21084,9 +21164,9 @@ class SpellDrawerScopeTests(unittest.TestCase):
             with self.subTest(label):
                 with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": config}), \
                         self.assertRaises(ValueError) as raised:
-                    exporter.build_goldfish_context(["Anthropological Mission"] + ["Command Tower"] * 98,
-                                                    {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier",
-                                                    ["U", "R"], "synthetic-ping")
+                    made_up_context(["Anthropological Mission"] + ["Command Tower"] * 98,
+                                    {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier",
+                                    ["U", "R"], "synthetic-ping")
                 self.assertIn("synthetic-ping", str(raised.exception))
                 self.assertIn("Anthropological Mission", str(raised.exception))
 
@@ -21102,8 +21182,8 @@ class SpellDrawerScopeTests(unittest.TestCase):
     def test_the_methodology_names_each_scope(self):
         decklist = ["Anthropological Mission", "Archmage Emeritus", "Niv-Mizzet, Parun"] + ["Command Tower"] * 96
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": self.CONFIG}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
-                                                      "Vivi Ornitier", ["U", "R"], "synthetic-ping")
+            context = made_up_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                      "Vivi Ornitier", ["U", "R"], "synthetic-ping")
         text = exporter.ping_engine_methodology(self.CONFIG, context, decklist)
         self.assertEqual(
             (" Archmage Emeritus, Niv-Mizzet, Parun draw one card per instant or sorcery cast, with the doublers."
@@ -21118,9 +21198,9 @@ class SpellDrawerScopeTests(unittest.TestCase):
             "Anthropological Mission": {"types": frozenset(), "spells": "creature", "noCardTriggers": 2}})
         with patch.dict(exporter.COMMANDER_PING_ENGINE, {"synthetic-ping": config}), \
                 self.assertRaises(ValueError) as raised:
-            exporter.build_goldfish_context(["Anthropological Mission"] + ["Command Tower"] * 98,
-                                            {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier", ["U", "R"],
-                                            "synthetic-ping")
+            made_up_context(["Anthropological Mission"] + ["Command Tower"] * 98,
+                            {"decklist": []}, REDUCER_METADATA, "Vivi Ornitier", ["U", "R"],
+                            "synthetic-ping")
         self.assertIn("Anthropological Mission", str(raised.exception))
 
 
@@ -21159,7 +21239,7 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
     TAP_COUNT = re.compile(r"\b(?:affinity for|convoke|improvise|delve|waterbend)\b", re.IGNORECASE)
 
     @classmethod
-    def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str) -> tuple:
+    def problems(cls, deck: dict, metadata: dict, config: dict, deck_id: str, made_up: bool = False) -> tuple:
         """(unread reducers, cards not in the deck, cards credited and listed,
         blank reasons, "never cast" cards the goldfish casts)."""
         in_deck = {deck["commander"]} | {card["name"] for card in deck["decklist"]}
@@ -21176,7 +21256,7 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
         if never:
             decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
             context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"],
-                                                      metadata[deck["commander"]]["colors"] or ["C"], deck_id)
+                                                      metadata[deck["commander"]]["colors"] or ["C"], deck_id, made_up)
             cast = sorted(name for name in never
                           if not exporter.goldfish_never_casts(name, context["profiles"][name], context))
         return (sorted(matched - credited - listed), sorted((credited | listed) - in_deck),
@@ -21201,7 +21281,7 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
                 deck = json.loads(path.read_text())
                 exporter.check_spell_cost_reducers(deck_id, config, deck["commander"])
                 self.assertEqual(self.problems(deck, metadata, config, deck_id), ([], [], [], [], []))
-        self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID),
+        self.assertEqual(self.problems(self.FIXTURE_DECK, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID, made_up=True),
                          ([], [], [], [], []))
 
     def test_the_guard_names_each_kind_of_problem(self):
@@ -21238,20 +21318,21 @@ class SpellCostReducerTableGuardTests(unittest.TestCase):
         }
         for label, (deck, config, expected) in cases.items():
             with self.subTest(label):
-                self.assertEqual(self.problems(deck, self.GUARD_METADATA, config, self.FIXTURE_ID), expected)
+                self.assertEqual(self.problems(deck, self.GUARD_METADATA, config, self.FIXTURE_ID, made_up=True),
+                                 expected)
         # A singular wording, words between "cast" and "costs": Probe
         # Singular Reducer ("The first noncreature spell you cast each turn
         # costs {1} less to cast.") in the deck, neither credited nor listed.
         with_probe = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
             {"name": "Probe Singular Reducer"}])
         with self.subTest("a singular wording"):
-            self.assertEqual(self.problems(with_probe, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID),
+            self.assertEqual(self.problems(with_probe, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID, made_up=True),
                              (["Probe Singular Reducer"], [], [], [], []))
         # Step 1's wordings: no "you cast", and a coloured amount.
         with_step1 = dict(self.FIXTURE_DECK, decklist=self.FIXTURE_DECK["decklist"] + [
             {"name": "Probe Unowned Wording"}, {"name": "Probe Coloured Wording"}])
         with self.subTest("step 1's wordings"):
-            self.assertEqual(self.problems(with_step1, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID),
+            self.assertEqual(self.problems(with_step1, REDUCER_METADATA, REDUCERS, self.FIXTURE_ID, made_up=True),
                              (["Probe Coloured Wording", "Probe Unowned Wording"], [], [], [], []))
 
 
@@ -21423,7 +21504,7 @@ class SpellCostReducerMethodologyTests(unittest.TestCase):
             entries = {deck_id: config} if config else {}
             with patch.dict(exporter.SPELL_COST_REDUCERS, entries), \
                     patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-                goldfish, _ = exporter.compute_goldfish_section(
+                goldfish, _ = made_up_section(
                     decklist=decklist, deck_data={"decklist": []}, metadata=REDUCER_METADATA,
                     commander_name="Vivi Ornitier", commander_colors=["U", "R"], deck_id=deck_id)
             texts[deck_id] = goldfish["methodology"]
@@ -21449,8 +21530,8 @@ class SpellCostReducerCandidateTests(SpellCostReducerGoldfishTests):
         library = ["Probe Huge"] * 34
         decklist = hand + library
         with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: REDUCERS}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
-                                                      "Vivi Ornitier", ["U", "R"], self.DECK_ID)
+            context = made_up_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                      "Vivi Ornitier", ["U", "R"], self.DECK_ID)
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -21483,8 +21564,8 @@ class SpellCostReducerXAndFinisherTests(unittest.TestCase):
         decklist = hand + library
         with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: reducers} if reducers else {}), \
                 patch.dict(exporter.COMMANDER_PING_ENGINE, {deck_id: ping} if ping else {}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, REDUCER_METADATA,
-                                                      "Vivi Ornitier", ["U", "R"], deck_id)
+            context = made_up_context(decklist, {"decklist": []}, REDUCER_METADATA,
+                                      "Vivi Ornitier", ["U", "R"], deck_id)
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -21613,8 +21694,8 @@ def fleet_context(names, reducers, commander="Probe Dragon Commander", every_typ
         config["allCreatureTypes"] = tuple(every_type)
     decklist = list(names) + ["Command Tower"] * (99 - len(names))
     with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}):
-        context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA, commander,
-                                                  ["W", "U", "B", "R", "G"], deck_id)
+        context = made_up_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA, commander,
+                                  ["W", "U", "B", "R", "G"], deck_id)
     return context, config
 
 
@@ -21793,8 +21874,8 @@ class FleetReducerStep1CastTests(unittest.TestCase):
         decklist = hand + library
         config = {"reducers": {name: STEP1[name] for name in reducers}, "notModeled": ()}
         with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
-                                                      "Probe Dragon Commander", ["R"], self.DECK_ID)
+            context = made_up_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
+                                      "Probe Dragon Commander", ["R"], self.DECK_ID)
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -21825,8 +21906,8 @@ class FleetReducerStep1CastTests(unittest.TestCase):
         decklist = hand + library
         config = {"reducers": {"Eye of Ugin": STEP1["Eye of Ugin"]}, "notModeled": ()}
         with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
-                                                      "Probe Dragon Commander", ["R"], self.DECK_ID)
+            context = made_up_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
+                                      "Probe Dragon Commander", ["R"], self.DECK_ID)
         paid = []
         spends = []
         original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
@@ -21852,8 +21933,8 @@ class FleetReducerStep1CastTests(unittest.TestCase):
         decklist = hand + library
         metadata = {**FLEET_REDUCER_METADATA, "Probe Huge": REDUCER_METADATA["Probe Huge"]}
         with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config} if config else {}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, metadata, commander, colours,
-                                                      self.DECK_ID)
+            context = made_up_context(decklist, {"decklist": []}, metadata, commander, colours,
+                                      self.DECK_ID)
         casts = defaultdict(list)
         spends = []
         original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
@@ -21937,8 +22018,8 @@ class FleetReducerStep1CastTests(unittest.TestCase):
         library = ["Plains"] * 40
         casts = self._opening(hand, library, "Probe Dwarf Commander", ["W"], None)
         decklist = ["Herald's Horn"] + ["Plains"] * 98
-        context = exporter.build_goldfish_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
-                                                  "Probe Dwarf Commander", ["W"], self.DECK_ID)
+        context = made_up_context(decklist, {"decklist": []}, FLEET_REDUCER_METADATA,
+                                  "Probe Dwarf Commander", ["W"], self.DECK_ID)
         order = sorted(["Herald's Horn", "Probe Dwarf Commander"], key=lambda name: exporter.proactive_cast_priority(
             name, context["profiles"][name], "Probe Dwarf Commander", False, context["lineMembers"],
             context["earlyCasts"]))
@@ -22146,8 +22227,8 @@ def step2_context(names, reducers, commander="Probe Dragon Commander", colours=(
     config = {"reducers": {name: STEP2[name] for name in reducers}, "notModeled": ()}
     decklist = list(names) + ["Forest"] * (99 - len(names))
     with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}):
-        context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA, commander,
-                                                  list(colours), deck_id)
+        context = made_up_context(decklist, {"decklist": []}, STEP2_METADATA, commander,
+                                  list(colours), deck_id)
     return context, config
 
 
@@ -22363,8 +22444,8 @@ class FleetReducerStep2OrderTests(unittest.TestCase):
             config = {"reducers": {"Probe Artifact 3": entry}, "notModeled": ()}
             decklist = ["Probe Artifact 3"] + ["Forest"] * 98
             with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-step2": config}):
-                context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA,
-                                                          "Probe Dragon Commander", ["G"], "synthetic-step2")
+                context = made_up_context(decklist, {"decklist": []}, STEP2_METADATA,
+                                          "Probe Dragon Commander", ["G"], "synthetic-step2")
             moved.append(context["earlyMoved"])
         self.assertEqual(moved, [(), ("Probe Artifact 3",)])
 
@@ -22379,8 +22460,8 @@ class FleetReducerStep2CastTests(unittest.TestCase):
         decklist = hand + library
         config = {"reducers": {name: STEP2[name] for name in reducers}, "notModeled": ()}
         with patch.dict(exporter.SPELL_COST_REDUCERS, {self.DECK_ID: config}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA, commander,
-                                                      list(colours), self.DECK_ID)
+            context = made_up_context(decklist, {"decklist": []}, STEP2_METADATA, commander,
+                                      list(colours), self.DECK_ID)
         casts = defaultdict(list)
         spends = []
         original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
@@ -22507,8 +22588,8 @@ class FleetReducerStep2CastTests(unittest.TestCase):
         reducers = {"reducers": {"The Great Henge": STEP2["The Great Henge"]}, "notModeled": ()}
         with patch.dict(exporter.TOKEN_MAKER_ENGINE, {deck_id: tokens}), \
                 patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: reducers}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA,
-                                                      "Probe Dragon Commander", ["G", "W"], deck_id)
+            context = made_up_context(decklist, {"decklist": []}, STEP2_METADATA,
+                                      "Probe Dragon Commander", ["G", "W"], deck_id)
         paid = []
         spends = []
         original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
@@ -22554,8 +22635,8 @@ class FleetReducerStep2CastTests(unittest.TestCase):
         config = {"reducers": {"Darksteel Monolith": STEP2["Darksteel Monolith"]}, "notModeled": ()}
         with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}), \
                 patch.dict(exporter.COMMANDER_CASCADE, {deck_id: exporter.COMMANDER_CASCADE["titan-convergence"]}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA,
-                                                      "Probe Colourless Commander", ["C"], deck_id)
+            context = made_up_context(decklist, {"decklist": []}, STEP2_METADATA,
+                                      "Probe Colourless Commander", ["C"], deck_id)
         casts = defaultdict(list)
         original_resolve = exporter.resolve_cast_effects
 
@@ -22646,8 +22727,8 @@ class FleetReducerStep2CheckTests(unittest.TestCase):
             decklist = [modal] + ["Forest"] * 98
             with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-step2": config}), \
                     self.assertRaises(ValueError) as raised:
-                exporter.build_goldfish_context(decklist, {"decklist": []}, STEP2_METADATA, "Probe Dragon Commander",
-                                                ["G"], "synthetic-step2")
+                made_up_context(decklist, {"decklist": []}, STEP2_METADATA, "Probe Dragon Commander",
+                                ["G"], "synthetic-step2")
             found.append([word in str(raised.exception) for word in ("synthetic-step2", modal, "land face")])
         self.assertEqual(found, [[True, True, True], [True, True, True]])
 
@@ -22665,7 +22746,7 @@ class FleetReducerStep2GuardTests(unittest.TestCase):
                 + [{"name": "Island", "quantity": 94}]}
         metadata = {**REDUCER_METADATA, **{name: FLEET_METADATA[name] for name in STEP2_REAL}}
         guard = SpellCostReducerTableGuardTests
-        self.assertEqual(guard.problems(deck, metadata, {"reducers": {}, "notModeled": ()}, "synthetic-step2"),
+        self.assertEqual(guard.problems(deck, metadata, {"reducers": {}, "notModeled": ()}, "synthetic-step2", True),
                          (sorted(STEP2_REAL), [], [], [], []))
 
 
@@ -22824,8 +22905,8 @@ class FleetReducerStep3UnitTests(unittest.TestCase):
         config = {"reducers": {"Bennie Bracks, Zoologist": STEP3["Bennie Bracks, Zoologist"]}, "notModeled": ()}
         decklist = list(names) + ["Forest"] * (99 - len(names))
         with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-step3": config}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, STEP3_METADATA,
-                                                      "Probe Dragon Commander", ["G"], "synthetic-step3")
+            context = made_up_context(decklist, {"decklist": []}, STEP3_METADATA,
+                                      "Probe Dragon Commander", ["G"], "synthetic-step3")
         profiles = context["profiles"]
         permanents = []
         for name in ("Llanowar Elves", "Probe Wall"):
@@ -22851,8 +22932,8 @@ class FleetReducerStep3CastTests(unittest.TestCase):
         with patch.dict(exporter.SPELL_COST_REDUCERS, {deck_id: config}), \
                 patch.dict(exporter.COMMANDER_TOKEN_ENGINE, {deck_id: tokens_engine} if tokens_engine else {}), \
                 patch.dict(exporter.COMMANDER_HATCH_ENGINE, {deck_id: hatch_engine} if hatch_engine else {}):
-            context = exporter.build_goldfish_context(decklist, deck_data or {"decklist": []}, STEP3_METADATA,
-                                                      commander, list(colours), deck_id)
+            context = made_up_context(decklist, deck_data or {"decklist": []}, STEP3_METADATA,
+                                      commander, list(colours), deck_id)
         casts = defaultdict(list)
         spends = []
         original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
@@ -23199,7 +23280,7 @@ class FleetReducerStep3GuardTests(unittest.TestCase):
                 + [{"name": "Island", "quantity": 94}]}
         metadata = {**REDUCER_METADATA, **{name: FLEET_METADATA[name] for name in names}}
         guard = SpellCostReducerTableGuardTests
-        self.assertEqual(guard.problems(deck, metadata, {"reducers": {}, "notModeled": ()}, "synthetic-step3"),
+        self.assertEqual(guard.problems(deck, metadata, {"reducers": {}, "notModeled": ()}, "synthetic-step3", True),
                          (sorted(names), [], [], [], []))
 
 
@@ -23323,8 +23404,8 @@ class GreatHengeEntryTests(unittest.TestCase):
     def _game(self, hand, library, commander="Probe Dragon Commander", colours=("G",), context=None):
         decklist = hand + library
         if context is None:
-            context = exporter.build_goldfish_context(decklist, {"decklist": []}, HENGE_METADATA, commander,
-                                                      list(colours), "synthetic-henge")
+            context = made_up_context(decklist, {"decklist": []}, HENGE_METADATA, commander,
+                                      list(colours), "synthetic-henge")
         casts, draws, combat, spends = defaultdict(list), defaultdict(list), {}, []
         original_spend, original_resolve = exporter.spend_mana, exporter.resolve_cast_effects
         original_metrics = exporter.metrics_from_board
@@ -23436,10 +23517,10 @@ class GreatHengeEntryTests(unittest.TestCase):
         discount = {"amount": "greatestPower", "self": True}
         with patch.dict(exporter.SPELL_COST_REDUCERS, {"synthetic-henge": {
                 "reducers": {"The Great Henge": discount, "Twin Henge Probe": discount}, "notModeled": ()}}):
-            context = exporter.build_goldfish_context(decklist, {"decklist": []},
-                                                      {**HENGE_METADATA, "The Great Henge": henge,
-                                                       "Twin Henge Probe": twin},
-                                                      "Probe Dragon Commander", ["G"], "synthetic-henge")
+            context = made_up_context(decklist, {"decklist": []},
+                                      {**HENGE_METADATA, "The Great Henge": henge,
+                                       "Twin Henge Probe": twin},
+                                      "Probe Dragon Commander", ["G"], "synthetic-henge")
         casts, draws, combat = self._game(hand, library, context=context)
         self.assertEqual((casts.get(4), casts.get(5)),
                          ([("The Great Henge", "{2}{G}{G}"), ("Probe Henge Big", "{G}")],
@@ -23579,7 +23660,7 @@ class GreatHengeFleetSentencesTests(unittest.TestCase):
             + ["Command Tower"] * 95
         metadata = {name: CARDS.get(name) or FLEET_METADATA[name] for name in set(decklist) | {"Kwia Vigorbloom"}}
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-            goldfish, _ = exporter.compute_goldfish_section(
+            goldfish, _ = made_up_section(
                 decklist=decklist, deck_data={"decklist": []}, metadata=metadata,
                 commander_name="Kwia Vigorbloom", commander_colors=["G", "W"], deck_id=deck_id)
         return goldfish["methodology"]
@@ -23612,8 +23693,8 @@ class CreatureEntryTableTests(unittest.TestCase):
     def test_a_table_card_with_no_method_text_is_refused(self):
         with patch.dict(exporter.CREATURE_ENTRY_TRIGGERS, {"Probe Henge Bear": {"counters": 1, "draws": 1}}):
             with self.assertRaisesRegex(ValueError, r"CREATURE_ENTRY_TRIGGERS Probe Henge Bear: no method text"):
-                exporter.build_goldfish_context(["Forest", "Probe Henge Bear"], {"decklist": []}, HENGE_METADATA,
-                                                "Probe Dragon Commander", ["G"], "synthetic-henge")
+                made_up_context(["Forest", "Probe Henge Bear"], {"decklist": []}, HENGE_METADATA,
+                                "Probe Dragon Commander", ["G"], "synthetic-henge")
 
 
 def small_export(export, metadata=FLEET_METADATA) -> dict:

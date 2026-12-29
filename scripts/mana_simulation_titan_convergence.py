@@ -24,7 +24,23 @@ mana pays for a source: a hand of the Ruins, the Eye, a Wastes and Thran Dynamo
 is kept on the last two. The Ruins, the Eye and one more land with no source to
 cast go back, though the Ruins would make four mana on turn 3 (low). Gemstone
 Caverns is read as played from the hand, {C}, though it may begin the game on
-the battlefield.
+the battlefield. The deck's goldfish plays the same rule on the same lands and
+sources, and reads some hands otherwise: there the Temple's second {C} pays for
+any source; the Labyrinth and the Workshop ask for what the cards ask for; the
+card the Labyrinth exiles can be Ugin, then no source (low where the mana is
+enough without the exile); the lands go in an order of its own, so either can
+cast Ugin where the other cannot; choosing the two lands the Ruins take, it
+counts the further mana of an Urza's land or Shrine of the Forsaken Gods also
+while the land makes one, so it can give up the Labyrinth or the Temple and keep
+that land (a known limit, low: 21 of the 1,683 times it played the Ruins in
+10,000 games gave up more mana than needed); and a paid mulligan bottoms by an
+order of its own, where this one bottoms the dearest card that is neither a land
+nor a source the hand can cast; with none, from five lands on the land its
+turn-1 land drop ranks lowest, else the dearest source. These are the
+differences that a sweep of 1,200,000 hands on 2026-12-29 found, not a proof
+that there is no other. A hand with Ugin, the Ruins, Planar Nexus, Urza's Tower,
+Urza's Mine and Mind Stone casts him here, on seven mana on turn 3; the goldfish
+plays the Tower and the Mine first and gives both up.
 
 Land and rock readings (mana-table fix, owner-approved 2026-11-30): every
 land of the deck has an entry in DECK read off its text, and a land with
@@ -277,7 +293,7 @@ class TitanCards(CardFacts):
         self.source_costs = {name: cost for name, cost in (
             *((name, card["cmc"]) for table in (self.rocks, self.fetchers, self.amplifiers)
               for name, card in table.items()), (UGIN, UGIN_COST))
-            if name in self.sources and name not in deck.never_counted}
+            if name in deck.counted_sources}
         self.land_mana = {name: len(land.makes.split()) for name, land in deck.lands.items()}   # each alone
         self.gives_up = {name: land.gives_up for name, land in deck.lands.items()}
         # "This land enters tapped.": on the battlefield, so counted as a land,

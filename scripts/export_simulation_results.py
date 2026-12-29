@@ -18,8 +18,10 @@ import statistics
 import sys
 import traceback
 from collections import Counter
+from collections.abc import Mapping, Set
 from datetime import date
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 # Add scripts dir to path for imports
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -46,14 +48,37 @@ import mana_simulation_chain_ignition as sim_chain_ignition
 import mana_simulation_scorched_orbit as sim_scorched_orbit
 import gate_tags_lib
 import mana_engine_lib
+from mana_engine_lib import Creature, Fetch, Land, ManaCreature, NeverPlayed, OnlyFor
 
-# The declaration of each deck whose turns the mana engine plays: what the
-# goldfish's mulligan takes from it by name (build_goldfish_context).
-# titan-convergence's (mana_engine_lib.OwnTurns) is not read here.
+
+@runtime_checkable
+class MulliganDeclaration(Protocol):
+    """What the goldfish's mulligan (build_goldfish_context) and its method text
+    (goldfish_mulligan_methodology) read of a deck's mana declaration, and all
+    they read, as mana_engine_lib.Declaration lists what a mana simulation
+    reads. ``mana_declaration`` refuses a declaration that lacks an answer."""
+    lands: Mapping[str, Land | Fetch | NeverPlayed]     # its lands, and the ones its games never play
+    creatures: Mapping[str, ManaCreature]   # some make mana for spells of a kind alone
+    never_counted: Mapping[str, str]        # the mana cards that no mulligan counts, each with the reason
+    counted_sources: Set[str]               # the cards beside its lands that its own mulligan counts
+
+
+# Each deck's mana declaration, by its id.
 MANA_DECKS = {module.DECK.deck_id: module.DECK for module in (
     sim_rakdos, sim_grixis, sim_golgari, sim_witherbloom, sim_mono_white, sim_mono_green, sim_wubg_poison,
     sim_hoard_and_bleed, sim_hidden_legion, sim_zada, sim_exponential_growth, sim_stampede_acres, sim_tidal_legion,
-    sim_broodfire_hatchery, sim_anvil_chorus, sim_perpetual_bloom, sim_chain_ignition, sim_scorched_orbit)}
+    sim_broodfire_hatchery, sim_anvil_chorus, sim_perpetual_bloom, sim_chain_ignition, sim_scorched_orbit, sim_titan)}
+
+
+def mana_declaration(deck_id: str) -> MulliganDeclaration:
+    """The deck's mana declaration. A deck without one, or whose declaration
+    lacks an answer, is refused: its mulligan would count every land."""
+    if deck_id not in MANA_DECKS:
+        raise ValueError(f"{deck_id!r} has no mana declaration: list its mana simulation's DECK in MANA_DECKS")
+    if not isinstance(MANA_DECKS[deck_id], MulliganDeclaration):
+        raise TypeError(f"{deck_id}: its mana declaration lacks an answer that MulliganDeclaration lists")
+    return MANA_DECKS[deck_id]
+
 
 PROJECT_ROOT = SCRIPTS_DIR.parent
 METADATA_FILE = PROJECT_ROOT / "data" / "card-metadata.json"
@@ -6424,8 +6449,11 @@ def held_for_combo_checks(name: str, profile: dict, hand_only: frozenset, substi
 
 def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
                            commander_name: str, commander_colors: list[str],
-                           deck_id: str = "") -> dict:
-    """Precompute per-card profiles for goldfish simulation."""
+                           deck_id: str = "", made_up: bool = False) -> dict:
+    """Precompute per-card profiles for goldfish simulation. ``made_up``: a
+    test's deck, with no mana declaration, whatever tables its id reads: every
+    land the goldfish plays is a source, and every mana card counts. Any other
+    deck is refused without one (mana_declaration)."""
     # Every card CREATURE_ENTRY_TRIGGERS credits must have its method text:
     # creature_entry_methodology, asked for a deck holding that card alone,
     # writes a paragraph for it.
@@ -6644,9 +6672,9 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # goldfish plays, and the permanents it casts that make mana of their own
     # (an "extra" term adds to another card's) or fetch a land; less the
     # names the deck's mana declaration never plays and never counts.
-    declared = MANA_DECKS.get(deck_id)
+    declared = None if made_up else mana_declaration(deck_id)
     never_a_land = () if declared is None else {name for name, land in declared.lands.items()
-                                                if isinstance(land, mana_engine_lib.NeverPlayed)}
+                                                if isinstance(land, NeverPlayed)}
     no_sources = () if declared is None else {name for name, land in declared.lands.items()
                                               if not mana_engine_lib.is_source(land)}
     never_counted = () if declared is None else declared.never_counted
@@ -6665,10 +6693,14 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     if declared is not None:
         kinds = mana_engine_lib.CardFacts(metadata, set())
         for card, made in {**declared.lands, **declared.creatures}.items():
-            only = getattr(made, "only_for", None)
-            kind = only.kind if only else getattr(made, "spent_on", "")
-            left = [frozenset(mana) for mana in made.makes.split()] if only else []
-            for source in mulligan_sources if kind else ():
+            match made:
+                case Land(only_for=OnlyFor(kind=kind)) | Creature(only_for=OnlyFor(kind=kind)):
+                    left = [frozenset(mana) for mana in made.makes.split()]
+                case Creature(spent_on=kind) if kind:
+                    left = []
+                case _:
+                    continue
+            for source in mulligan_sources:
                 if not all(kinds.is_a(source, word) for word in kind.split()):
                     mulligan_shut.setdefault(source, {})[card] = left
     early_moved = tuple(sorted(
@@ -6681,9 +6713,9 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "mulliganLands": mulligan_lands,
         "mulliganSources": mulligan_sources,
         "mulliganShut": mulligan_shut,
-        # Those of the lands that count as mana sources; None where the hand's own play-out says it
-        # (goldfish_source_lands).
-        "mulliganSourceLands": None if declared is None else mulligan_lands.difference(no_sources),
+        # Those of the lands that count as mana sources
+        "mulliganSourceLands": mulligan_lands.difference(no_sources),
+        "manaDeclaration": declared,
         "commanderName": commander_name,
         "commanderColors": commander_colors,
         "comboLines": combo_lines,
@@ -6771,7 +6803,6 @@ class OpeningLine:
         self.lands: list[dict] = []
         self.floating: list = []                      # the turn's mana made before its pool is
         self.dropped = False                          # a land, this turn
-        self.land: dict | None = None                 # its record, or that of the land it found
         self.pool: "GoldfishManaPool | None" = None   # what a turn's casts left
 
     def copy(self) -> "OpeningLine":
@@ -6803,8 +6834,8 @@ class OpeningLine:
         for face, find in itertools.product(faces, finds):
             line = start.copy()
             played = dict(profiles, **{name: dict(profiles[name], landFaces=[face])}) if face else profiles
-            line.land = drop_land(name, line.turn, [find] if find else [], line.hand, line.permanents, line.lands,
-                                  played, context, False, set(), line.floating)
+            drop_land(name, line.turn, [find] if find else [], line.hand, line.permanents, line.lands, played,
+                      context, False, set(), line.floating)
             if find:
                 line.library.remove(find)
             lines.append(line)
@@ -6881,7 +6912,8 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     only adds to the mana of others is no source; a source that the mana
     simulation does not play counts here alone; and a fetch land is the card,
     any one land it can find, where a mana simulation may declare it as a land
-    of its own; and Chrome Mox needs a card in the hand to exile.
+    of its own; Chrome Mox needs a card in the hand to exile; and the lands go
+    in the goldfish's order (choose_land_to_play), not the mana simulation's.
     A cost is reduced as the goldfish's games reduce it (spell_cost_reduction)
     by what the line has: the spell's own reduction (The Great Henge's, read
     off the sources already cast), a card in the command zone (The Ur-Dragon)
@@ -6916,33 +6948,21 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     return found
 
 
-def goldfish_source_lands(hand: list[str], library: list[str], context: dict) -> int:
-    """How many lands of an opening ``hand`` the mulligan counts as mana
-    sources. In a deck on ``MANA_DECKS``, those its mana simulation
-    counts: every one in ``mulliganLands`` but a land that needs two others to
-    make mana (mana_engine_lib.is_source: Lotus Field in
-    the-white-forge, Cabal Coffers in eternal-agony). In a deck that is not
-    (titan-convergence), those that the hand can play and that make mana as
-    they enter, one land drop a turn: not Eye of Ugin, and Scorched Ruins only
-    with two other lands for it to take."""
-    if context["mulliganSourceLands"] is not None:
-        return sum(name in context["mulliganSourceLands"] for name in hand)
-    line, count = OpeningLine(hand, library, context).next_turn()[0], 0
-    while line.dropped:
-        count += line.land is not None and bool(record_atoms(line.land, line.permanents, context["profiles"], line.turn))
-        line = line.next_turn()[0]
-    return count
-
-
 def should_goldfish_mulligan(hand: list[str], library: list[str], context: dict) -> bool:
     """Whether the goldfish sends a hand of seven back: the rule of the mana
     simulations (mana_engine_lib.goes_back) on the goldfish's own reading of
-    the hand (goldfish_source_lands, goldfish_castable_sources). Every card in
-    ``mulliganLands`` (build_goldfish_context) that is a land on its front
-    face counts toward the most lands a kept hand holds, a source or not."""
+    the hand (goldfish_castable_sources). The lands that are mana sources
+    (``mulliganSourceLands``, build_goldfish_context) are those its mana
+    simulation counts: every one in ``mulliganLands`` but one that makes no
+    mana or needs two others to (mana_engine_lib.is_source: Eye of Ugin and
+    Scorched Ruins in titan-convergence, Lotus Field in the-white-forge, Cabal
+    Coffers in eternal-agony). Every card in ``mulliganLands`` that is a land
+    on its front face counts toward the most lands a kept hand holds, a source
+    or not."""
     lands = [name for name in hand if name in context["mulliganLands"]]
     return mana_engine_lib.goes_back(
-        goldfish_source_lands(hand, library, context), sum(context["profiles"][name]["libraryLand"] for name in lands),
+        sum(name in context["mulliganSourceLands"] for name in lands),
+        sum(context["profiles"][name]["libraryLand"] for name in lands),
         lambda: len(goldfish_castable_sources(hand, library, context)))
 
 
@@ -11478,9 +11498,24 @@ MULLIGAN_READINGS = {
                        "such mana to pay for its ability, as in the mana simulation, where the card makes {C} (reads "
                        "high).",
     "tidal-legion": "Hydro-Channeler's mana, for instants and sorceries alone, pays for any source (reads high).",
-    "titan-convergence": "Eye of Ugin, which makes no mana, is no source, and Scorched Ruins, which takes two other lands, "
-                         "is one only beside two others. Eldrazi Temple's second {C}, for colorless Eldrazi alone, pays "
-                         "for any source (reads high).",
+    "titan-convergence": "Beside Eye of Ugin and one other land Scorched Ruins makes four mana on turn 3, and is "
+                         "still no source (reads low, as in the mana simulation). Eldrazi Temple's second {C}, for "
+                         "colorless Eldrazi alone, pays for any source here (reads high) and for none in the mana "
+                         "simulation (low beside its games). Ugin's Labyrinth makes {C}{C} here only where the hand "
+                         "has a card it can exile, and Urza's Workshop one {C} for each Urza's land only with three "
+                         "artifacts out, as the cards do; the mana simulation asks for neither (it reads high). The "
+                         "card the Labyrinth exiles here can be Ugin, Eye of the Storms, who is then no source "
+                         "(reads low where the mana is enough without the exile). Each plays the hand's lands in an "
+                         "order of its own, so either can cast Ugin where the other cannot. A known limit here, in "
+                         "the games too: choosing the two lands Scorched Ruins takes, the goldfish counts the "
+                         "further mana of an Urza's land or Shrine of the Forsaken Gods also while the land makes "
+                         "one, so it can give up Ugin's Labyrinth or Eldrazi Temple and keep that land (reads low; "
+                         "21 of the 1,683 times it played the Ruins in 10,000 games gave up more mana than needed). "
+                         "A paid mulligan bottoms by an order of its own here (above); the mana simulation bottoms "
+                         "the dearest card that is neither a land nor a source the hand can cast; with none, from "
+                         "five lands on the land its turn-1 land drop ranks lowest, else the dearest source. These "
+                         "are the differences that a sweep of 1,200,000 hands on 2026-12-29 found, not a proof that "
+                         "there is no other.",
     "verdant-tide": "Nykthos, Shrine to Nyx makes {C} alone before the deck has the devotion, as the card does, and "
                     "{G} in the mana simulation (reads low beside it).",
 }
@@ -11491,17 +11526,15 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
     numbers (mana_engine_lib), then this deck's own cards: what its mana
     declaration takes out and where the goldfish reads a hand otherwise than
     its mana simulation does (goldfish_castable_sources)."""
-    profiles, declared = context["profiles"], MANA_DECKS.get(deck_id)
+    profiles, declared = context["profiles"], context["manaDeclaration"]
     lands, sources = context["mulliganLands"], context["mulliganSources"]
     own = [MULLIGAN_READINGS[deck_id]] if deck_id in MULLIGAN_READINGS else []
-    if declared is None:
-        own.append("The deck's mana simulation plays the same rule, where Scorched Ruins is never a source and that "
-                   "second {C} pays for none (reads low).")
-    else:
+    no_sources = lands - context["mulliganSourceLands"]
+    if declared is not None:
         def named(text, names):
             if names:
                 own.append(text.format(", ".join(sorted(names))))
-        in_play = {*declared.rocks, *declared.creatures, *declared.deployed_mana} & profiles.keys()
+        there = declared.counted_sources & profiles.keys()
         takes = {name: profiles[name]["landEntryCost"] for name in lands if profiles[name]["landEntryCost"]}
         made = {card: atoms for shut in context["mulliganShut"].values() for card, atoms in shut.items()
                 if card in profiles}
@@ -11517,17 +11550,21 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
         named("No land for the mulligan, though the goldfish plays it: {}.",
               [name for name, profile in profiles.items() if profile["isLand"] and not profile["neverPlayed"]
                and name not in context["handOnlyPieces"] and name not in lands])
+        no_mana = {name for name in no_sources if not declared.lands[name].makes}
+        named("A land that is no source, as in the mana simulation, since it makes no mana: {}.", no_mana)
+        # Where another land is no source either, two others are not always two sources without this one.
         named("A land that is no source, as in the mana simulation, since beside one other land it makes no mana of "
-              "its own, and two others are two sources without it: {}.", lands - context["mulliganSourceLands"])
+              "its own, " + ("though its mana pays for a source once two others are there" if no_mana else
+                             "and two others are two sources without it") + ": {}.", no_sources - no_mana)
         named("Makes no mana as the only land, since it returns itself, where the mana simulation counts its mana (the "
               "mana simulation reads high): {}.",
               [name for name, cost in takes.items() if cost["toHand"]])
-        named("A source here alone, since the mana simulation does not count it as one: {}.", sources - in_play)
+        named("A source here alone, since the mana simulation does not count it as one: {}.", sources - there)
         named("Counts here only with a card in the hand that it can exile, where the mana simulation asks for none "
               "(the mana simulation reads high): {}.",
               [name for name in sources if profiles[name]["imprint"] and profiles[name]["imprint"]["atoms"] is None])
         named("A source in the mana simulation alone, since it only adds to the mana of others: {}.",
-              in_play - sources - declared.never_counted.keys())
+              there - sources)
         reducers = context["spellCostReducers"]["reducers"]
         named("Costs less by its own ability, read off the sources already cast alone, no other creature (reads "
               "low): {}.", [name for name in sources if reducers.get(name, {}).get("self")])
@@ -11535,7 +11572,7 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
               "simulation: {}.", [name for name in sources for entry in reducers.values()
                                   if entry.get("commandZone") and spell_matches_reducer(entry, profiles[name])])
         standing = [name for name in lands if profiles[name]["landCrack"]
-                    and not isinstance(declared.lands.get(name), mana_engine_lib.Fetch)]
+                    and not isinstance(declared.lands.get(name), Fetch)]
         named("Any one land it can find here, as the card has it, and in the mana simulation a land that is never "
               "cracked: {}.", standing)
         # Read otherwise there: a source of two colours, off a land that makes
@@ -11566,11 +11603,9 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
         f"second hand of seven is kept with {mana_engine_lib.LEAST_SOURCES} mana sources or more that it can cast, "
         f"{mana_engine_lib.LEAST_LANDS} or more of them a land, and with {mana_engine_lib.MOST_LANDS} lands at most; "
         "the third is kept whatever it holds. The sources are the lands the goldfish plays ("
-        + ("each counts" + ", but for the one named below" * bool(
-            declared is not None and lands - context["mulliganSourceLands"])
-           + ", whether or not it makes mana beside the rest of the hand, as in the mana simulation"
-           if declared is not None else "where the hand can play them and they make mana once out")
-        + "; a modal card with a "
+        "each counts" + ("" if not no_sources else ", but for the one named below" if len(no_sources) == 1
+                         else ", but for those named below")
+        + ", whether or not it makes mana beside the rest of the hand, as in the mana simulation; a modal card with a "
         "spell front and a land back is one, and never counts toward the most lands) and, where the hand can cast "
         "them with no card drawn, the permanents it casts that make mana of their own, one-shot mana included, or "
         "fetch a land. Each is judged alone, on the line of play best for it: a land a turn, as the goldfish plays "
@@ -12173,14 +12208,15 @@ def no_credit_exception_text(deck_data: dict) -> str:
 
 def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dict,
                              commander_name: str, commander_colors: list[str],
-                             deck_id: str = "") -> tuple[dict, dict]:
-    """Compute solitaire goldfish metrics + tutor-aware combo assembly for a deck.
+                             deck_id: str = "", made_up: bool = False) -> tuple[dict, dict]:
+    """Compute solitaire goldfish metrics + tutor-aware combo assembly for a deck
+    (``made_up``: build_goldfish_context).
 
     Returns ``(goldfish_section, combo_assembly)``; the assembly curves are
     derived from the same Monte-Carlo run (DEC-363), not a separate closed form.
     """
     context = build_goldfish_context(decklist, deck_data, metadata, commander_name,
-                                     commander_colors, deck_id)
+                                     commander_colors, deck_id, made_up)
     meaningful_threshold = max(
         GOLDFISH_MEANINGFUL_PRESSURE_FLOOR,
         int(round(compute_avg_cmc(decklist, metadata) * 2)),
@@ -13432,9 +13468,10 @@ def compute_deck_health_score(result: dict, threat_density: dict, draw_reliabili
 
 def enrich_result(result: dict, deck_id: str, deck_data: dict, decklist: list[str],
                   metadata: dict, commander_name: str, colors: list[str],
-                  mana_counts: dict[int, Counter]) -> dict:
+                  mana_counts: dict[int, Counter], made_up: bool = False) -> dict:
     """Attach enhanced reliability metrics and deck health score.
-    `mana_counts`: the mana simulation's games by mana total, each turn."""
+    `mana_counts`: the mana simulation's games by mana total, each turn.
+    `made_up`: build_goldfish_context."""
     functional = classify_functional_cards(decklist, deck_data, metadata)
     threat_density = compute_threat_density(functional["threats"], metadata, mana_counts)
     draw_reliability = compute_reliability_curve(functional["draw"], "Card draw")
@@ -13450,6 +13487,7 @@ def enrich_result(result: dict, deck_id: str, deck_data: dict, decklist: list[st
         commander_name=commander_name,
         commander_colors=commander_colors,
         deck_id=deck_id,
+        made_up=made_up,
     )
     commander_dependency = compute_commander_dependency(
         deck_data=deck_data,
