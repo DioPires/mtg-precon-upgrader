@@ -1017,7 +1017,10 @@ class DeckGuard:
             if me is not None and not me.get("used"):
                 online = spec.get("from") == "now" or t > me["since"]
                 perm = {"name": card, "offline": not online}
-                if spec.get("once") and t == me["since"] and spec.get("from") == "now":
+                # One-shot mana waits, unspent, on a source that stays (Mana
+                # Vault); one sacrificed for it (Lotus Petal) is read on its
+                # cast turn only.
+                if spec.get("once") and (t == me["since"] or not spec["leaves"]) and spec.get("from") == "now":
                     perm["once"] = [self.reader.resolve(a) for a in spec["once"]]
                 if spec.get("imprint"):
                     colours = set(self.metadata[filler].get("colors") or ())
@@ -1330,11 +1333,6 @@ NOT_PROBED = {
         "{R} for each spell cast; no guard board casts a spell after it and the module does not model it"),
     ("zada-hedron-grinder", "Birgi, God of Storytelling // Harnfel, Horn of Bounty"): (
         "{R} for each spell cast; no guard board casts a spell after it and the module does not model it"),
-    ("titan-convergence", "Basalt Monolith"): (
-        "on its cast probe (Wastes only) its {C}{C}{C} on the turn it is cast repays its {3} exactly, and it does "
-        "not untap ({3}: untap) on later turns, so no point of a turn on that board holds more mana with it than "
-        "without; beside other mana sources it can (with Forsaken Monument out the module nets one more), which "
-        "no guard board shows"),
 }
 
 # Kept readings that no probe can tell from the table's: the guard checks
@@ -1582,7 +1580,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # (before the cast). Turn 2: two Mountains and {C}{C}: 4, {R} 2.
         # Mana Vault ({1}; doesn't untap; {T}: Add {C}{C}{C}), titan-
         # convergence, from Wastes: turn 1, {C}{C}{C} after the Wastes pays
-        # {1}: 3. Turn 2: two Wastes, the Vault still tapped: 2.
+        # {1}: 3. Turn 2: two Wastes and the Vault, not yet tapped: 5.
         # Thran Dynamo ({4}; {T}: Add {C}{C}{C}): turn 4, four Wastes before
         # it (3 after it): 4. Turn 5: five Wastes and {C}{C}{C}: 8.
         # Rakdos Signet ({2}; {1}, {T}: Add {B}{R}), eternal-agony, paid by
@@ -1598,7 +1596,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # {R} 2. The cast turn's {B} 1 is neither point 0's nor the next
         # turn's.
         cases = {("zada-hedron-grinder", "Sol Ring"): (2, 4, 1, 2),
-                 ("titan-convergence", "Mana Vault"): (3, 2),
+                 ("titan-convergence", "Mana Vault"): (3, 5),
                  ("titan-convergence", "Thran Dynamo"): (4, 8),
                  ("eternal-agony", "Rakdos Signet"): (2, 4, 1, 1, 2, 3),
                  ("gathering-shadow", "Arcane Signet"): (2, 4, 1, 1, 1, 2, 2, 2)}

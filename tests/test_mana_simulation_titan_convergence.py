@@ -33,6 +33,14 @@ ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 MONOLITH = "Darksteel Monolith"
 FILLER = "Not of This World"   # an instant: never a land drop or a mana card here
+DECKLIST = sim.build_decklist(json.loads(
+    (ROOT / "data" / "commanders" / "titan-convergence" / "deck.json").read_text()))
+
+
+def set_up_the_deck():
+    """The module's own set-up from the deck's list, with no game played: for
+    a test that plays one turn on a board of its own."""
+    sim.run_simulation(DECKLIST, METADATA, 0)
 
 
 def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
@@ -61,19 +69,19 @@ class DarksteelMonolithTests(unittest.TestCase):
     def test_the_mulligan_does_not_count_it_as_a_source(self):
         # One Wastes and the Monolith: one mana source, so the hand is
         # mulliganed; one Wastes and Sol Ring: two, so it is kept.
-        with patch.object(sim, "_land_set", {"Wastes"}):
-            found = [sim.should_mulligan(["Wastes", card] + [FILLER] * 5) for card in (MONOLITH, "Sol Ring")]
+        set_up_the_deck()
+        found = [sim.should_mulligan(["Wastes", card] + [FILLER] * 5) for card in (MONOLITH, "Sol Ring")]
         self.assertEqual(found, [True, False])
 
     def test_a_turn_never_casts_it_as_a_rock(self):
         # Eight Wastes on the battlefield and the Monolith in the hand: the turn
         # casts no rock, and the Monolith stays in the hand.
-        with patch.object(sim, "_land_set", {"Wastes"}):
-            state = sim.GameState([FILLER] * 10)
-            state.library = [FILLER] * 10
-            state.hand = [MONOLITH]
-            state.battlefield_lands = ["Wastes"] * 8
-            state.play_turn()
+        set_up_the_deck()
+        state = sim.GameState([FILLER] * 10)
+        state.library = [FILLER] * 10
+        state.hand = [MONOLITH]
+        state.battlefield_lands = ["Wastes"] * 8
+        state.play_turn()
         self.assertEqual((state.battlefield_rocks, MONOLITH in state.hand), ([], True))
 
 
@@ -156,8 +164,7 @@ class SpendableManaTests(unittest.TestCase):
     them. The module has no colours, so no colour figure. Card texts:
     Wastes "{T}: Add {C}."; Thran Dynamo {4}, "{T}: Add {C}{C}{C}."; Sol
     Ring {1}, "{T}: Add {C}{C}."; Mana Vault {1}, "doesn't untap during your
-    untap step", "{T}: Add {C}{C}{C}." (the module counts it the turn it is
-    cast only); Worn Powerstone {3}, "This artifact enters tapped." and
+    untap step", "{T}: Add {C}{C}{C}." (HeldManaTests); Worn Powerstone {3}, "This artifact enters tapped." and
     "{T}: Add {C}{C}."; Mind Stone {2}, "{T}: Add {C}."; Thought Vessel {2},
     "{T}: Add {C}."; Lightning Greaves {2}; Titan's Presence {3}; Emrakul,
     the Promised End {13}."""
@@ -190,11 +197,12 @@ class SpendableManaTests(unittest.TestCase):
                             rest=[COSTLY] * 7 + ["Sol Ring", COSTLY, COSTLY, COSTLY, COSTLY])
         self.assertEqual((mana(stats, 6)[4:], milestones(stats)), ([6, 7], ([5], [6])))
 
-    def test_mana_vault_counts_the_turn_it_is_cast_only(self):
+    def test_mana_vault_spent_on_the_turn_it_is_cast_is_gone_on_the_next(self):
         # The kept seven: five Wastes and two Emrakuls; turn 5 draws Mana
         # Vault. Turn 5: five Wastes (point 0); one pays the Vault, which
-        # adds {C}{C}{C}: 7, Zhulodok and cascade readiness. Turn 6 (no land
-        # drop): the Vault does not untap: 5.
+        # adds {C}{C}{C}: 7, Zhulodok and cascade readiness. That is the first
+        # turn with Zhulodok's six, so the Vault's mana is spent. Turn 6 (no
+        # land drop): it does not untap: 5.
         stats = pinned_game(["Wastes"] * 5 + [COSTLY] * 2,
                             rest=[COSTLY] * 7 + ["Mana Vault", COSTLY, COSTLY, COSTLY, COSTLY])
         self.assertEqual((mana(stats, 6)[4:], milestones(stats)), ([7, 5], ([5], [5])))
@@ -298,12 +306,12 @@ class WayfarersBaubleTests(unittest.TestCase):
         # land) and a filler the library, the filler drawn. The Bauble stays
         # on the battlefield and the one point is the three Wastes' 3 mana,
         # none of it spent.
-        with patch.object(sim, "_land_set", {"Wastes", "Blast Zone"}):
-            state = sim.GameState([FILLER])
-            state.library = ["Blast Zone", FILLER]
-            state.battlefield_lands = ["Wastes"] * 3
-            state.battlefield_baubles = ["Wayfarer's Bauble"]
-            state.play_turn()
+        set_up_the_deck()
+        state = sim.GameState([FILLER])
+        state.library = ["Blast Zone", FILLER]
+        state.battlefield_lands = ["Wastes"] * 3
+        state.battlefield_baubles = ["Wayfarer's Bauble"]
+        state.play_turn()
         self.assertEqual((state.battlefield_baubles, [available for available, _ in state.points]),
                          (["Wayfarer's Bauble"], [3]))
 
@@ -323,6 +331,241 @@ class WayfarersBaubleTests(unittest.TestCase):
         stats = pinned_game(["Wastes"] * 2 + ["Wayfarer's Bauble"] + [FILLER] * 4,
                             rest=["Wastes"] + [FILLER] * 7 + ["Wastes"] + [FILLER] * 3)
         self.assertEqual(mana(stats, 5), [1, 2, 3, 4, 4])
+
+
+class HeldManaTests(unittest.TestCase):
+    """Mana Vault {1} "This artifact doesn't untap during your untap step. ...
+    {T}: Add {C}{C}{C}." and Basalt Monolith {3}, the same with "{3}: Untap
+    this artifact.": neither has to be tapped on the turn it is cast. Owner
+    decisions 2026-12-29: the three mana are kept until used, and counted
+    once, as spent on the first turn the deck has six mana (Zhulodok, Void
+    Gorger's cost). A cost is paid with the other sources first, and a rock
+    tapped for a part of a cost keeps nothing. Mind Stone {2} {C}; Sol Ring
+    {1} {C}{C}. No land is drawn: the lands are the opening hand's Wastes."""
+
+    def game(self, seven, draws=()):
+        return pinned_game(seven, rest=[COSTLY] * (12 - len(draws)) + list(reversed(draws)))
+
+    def test_an_unused_vault_is_kept_until_the_turn_with_six_mana(self):
+        # Turn 1: a Wastes pays the Vault, 3. Turn 2: two Wastes and the
+        # Vault, 5. Turn 3: three and the Vault, 6: Zhulodok, and the Vault is
+        # spent. Turn 4: three Wastes.
+        stats = self.game(["Wastes"] * 3 + ["Mana Vault"] + [COSTLY] * 3)
+        self.assertEqual((mana(stats, 5), milestones(stats)), ([3, 5, 6, 3, 3], ([3], [])))
+
+    def test_an_unused_monolith_is_kept_until_the_turn_with_six_mana(self):
+        # Turn 3: three Wastes pay the Monolith, 3. Turn 4: four Wastes and
+        # the Monolith, 7: both milestones, and it is spent. Turn 5: four.
+        stats = self.game(["Wastes"] * 4 + ["Basalt Monolith"] + [COSTLY] * 2)
+        self.assertEqual((mana(stats, 6), milestones(stats)), ([1, 2, 3, 7, 4, 4], ([4], [4])))
+
+    def test_a_vault_tapped_for_a_rock_is_not_kept(self):
+        # Turn 1: the Wastes pays the Vault, 3; the Vault pays Sol Ring's {1}
+        # and its two left with the Ring's two make 4. Turn 2: two Wastes and
+        # the Ring, 4; turn 3: 5.
+        stats = self.game(["Wastes"] * 3 + ["Mana Vault", "Sol Ring"] + [COSTLY] * 2)
+        self.assertEqual(mana(stats, 4), [4, 4, 5, 5])
+
+    def test_the_other_sources_pay_first(self):
+        # Turn 2: two Wastes pay the Mind Stone just drawn, and the Vault is
+        # kept: 5 before it, 4 after. Turn 3: three Wastes, the Stone and the
+        # Vault, 7: spent. Turn 4: 4.
+        stats = self.game(["Wastes"] * 3 + ["Mana Vault"] + [COSTLY] * 3, [COSTLY, "Mind Stone"])
+        self.assertEqual(mana(stats, 4), [3, 5, 7, 4])
+
+    def test_a_vault_cast_after_the_deck_has_had_six_mana_is_spent_that_turn(self):
+        # Turn 6: six Wastes, 6. Turn 7 draws the Vault: 6 - 1 + 3 = 8, a turn
+        # with six mana. Turn 8: 6.
+        stats = self.game(["Wastes"] * 6 + [COSTLY], [COSTLY] * 6 + ["Mana Vault"])
+        self.assertEqual(mana(stats, 8), [1, 2, 3, 4, 5, 6, 8, 6])
+
+    def test_a_vault_and_a_monolith_held_together_are_spent_together(self):
+        # Turn 1: Ancient Tomb ({C}{C}) pays the Vault: 1 and 3. Turn 2: the
+        # Tomb, a Wastes and the Vault, 6, and the Monolith just drawn, paid
+        # by the two lands, leaves the Vault and itself: 6. Turn 3: 4.
+        stats = self.game(["Ancient Tomb"] + ["Wastes"] * 2 + ["Mana Vault"] + [COSTLY] * 3,
+                          [COSTLY, "Basalt Monolith"])
+        self.assertEqual(mana(stats, 3), [4, 6, 4])
+
+
+MONOLITH_AND_MONUMENT = ["Basalt Monolith", "Forsaken Monument"]
+
+
+class MonolithLoopTests(unittest.TestCase):
+    """Basalt Monolith {3} "This artifact doesn't untap during your untap
+    step. / {T}: Add {C}{C}{C}. / {3}: Untap this artifact."; Forsaken
+    Monument {5} "Whenever you tap a permanent for {C}, add an additional
+    {C}." With both out the Monolith makes four for three, without limit: any
+    amount, once it is untapped or three mana are there to untap it; a land or
+    rock not yet tapped when the Monument enters makes its extra {C} that
+    turn. Owner decision 2026-12-29: every card in the hand and the commander
+    (Zhulodok, Void Gorger, 6) are then payable, and the turn's mana is what
+    pays for them, each cost counted once, or the board's own mana where that
+    is more. The commander is cast on the first turn he is payable and not
+    paid for again. A spell paid for goes on counting as castable, as every
+    spell the module does not play does. In the games that cast the Monolith
+    on turn 3, turn 4 has its three mana and four lands', 7, which pay for the
+    commander if nothing else (HeldManaTests).
+
+    Every land below but Ancient Tomb ({C}{C}) is a Wastes ({C}; {C}{C} with
+    the Monument out), and each game has a land for every turn it reads."""
+
+    def game(self, seven, draws):
+        """One pinned game: ``draws`` are the draws of turns 1, 2, ..., then
+        Wastes to the library's bottom."""
+        return pinned_game(seven, rest=["Wastes"] * (12 - len(draws)) + list(reversed(draws)))
+
+    def castable(self, stats, turns):
+        return [stats["castable_spell_by_turn"][t] for t in range(1, turns + 1)]
+
+    def test_the_pair_casts_the_hand_and_the_commander_once(self):
+        # Titan's Presence ({3}) and Not of This World ({7}) are drawn on
+        # turns 1 and 2. Turn 3 casts the Monolith. Turn 4: it and two of the
+        # four Wastes pay the Monument; the other two, not yet tapped, make
+        # two each and untap it: the Monument, the two spells and the
+        # commander, 5 + 3 + 7 + 6 = 21. Turns 5 and 6, with nothing new to
+        # pay for: five Wastes, 10, and the Monolith's one tap, 4; then 12 and
+        # 4. Turn 7 draws Emrakul, 13 (more than 18 with the spells of turn 4
+        # or the commander counted again): 14 and 4, 18. Turn 8: 16 and 4.
+        stats = self.game(["Wastes"] * 5 + MONOLITH_AND_MONUMENT,
+                          ["Titan's Presence", FILLER] + ["Wastes"] * 4 + [COSTLY])
+        self.assertEqual(mana(stats, 8), [1, 2, 3, 21, 14, 16, 18, 20])
+
+    def test_a_spell_the_board_cannot_pay_for_is_payable_and_stays_so(self):
+        # Emrakul ({13}) is drawn on turn 1. Turn 4: the board makes 7; the
+        # loop pays the Monument's 5, 13 and the commander's 6, 24. Turns 5 to
+        # 7: Emrakul still counts as castable and is not paid for again: five,
+        # six and seven Wastes at two each and the Monolith's 4.
+        stats = self.game(["Wastes"] * 5 + MONOLITH_AND_MONUMENT, [COSTLY])
+        self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
+                         ([1, 2, 3, 24, 14, 16, 18], [0, 0, 0, 1, 1, 1, 1]))
+
+    def test_the_commander_payable_on_an_earlier_turn_is_not_paid_for_again(self):
+        # Turn 4's 7 cast the commander and tap the Monolith. Turn 8: eight
+        # Wastes, 8, pay the Monument just drawn, and the three left untap the
+        # Monolith: the loop has the Monument's 5 alone to pay (with the
+        # commander, 11). Turn 9: nine Wastes, 18, and the Monolith's 4: 22.
+        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], ["Wastes"] * 7 + ["Forsaken Monument"])
+        self.assertEqual(mana(stats, 9), [1, 2, 3, 7, 5, 6, 7, 8, 22])
+
+    def test_two_wastes_left_untapped_by_the_monument_start_the_loop(self):
+        # Turn 7: five of seven Wastes pay the Monument just drawn; the two
+        # others make two each, 4, and untap the Monolith, tapped since turn
+        # 4. Turn 8: eight Wastes, 16, and the Monolith's 4 (16 had the loop
+        # not run on turn 7).
+        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], ["Wastes"] * 6 + ["Forsaken Monument"])
+        self.assertEqual(mana(stats, 9), [1, 2, 3, 7, 5, 6, 7, 20, 22])
+
+    def test_one_wastes_left_untapped_by_the_monument_does_not(self):
+        # Turn 6: one of six Wastes is left and makes two, short of the {3}.
+        # Turn 7: seven Wastes, 14, untap the Monolith, which made nothing
+        # before that. Turn 8: 16 and 4.
+        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], ["Wastes"] * 5 + ["Forsaken Monument"])
+        self.assertEqual(mana(stats, 8), [1, 2, 3, 7, 5, 6, 14, 20])
+
+    def test_two_mana_left_over_by_tapped_sources_do_not(self):
+        # Turn 3: Scorched Ruins ({C}{C}{C}{C}), for the two Wastes, casts the
+        # Monolith, and one and the Monolith's three cast Thran Dynamo ({4},
+        # {C}{C}{C}): 4. Turn 4 draws the Monument: the Ruins and the Dynamo,
+        # 7, must both be tapped for its 5, and the two left are no source's:
+        # no loop, and Emrakul is not payable. Turn 5: 5 and 4 untap the
+        # Monolith: the six copies of Emrakul in the hand, 78.
+        stats = pinned_game(["Wastes"] * 2 + ["Scorched Ruins", "Basalt Monolith", "Thran Dynamo", COSTLY, COSTLY],
+                            rest=[COSTLY] * 8 + ["Forsaken Monument"] + [COSTLY] * 3)
+        self.assertEqual((mana(stats, 5), self.castable(stats, 5)), ([1, 2, 4, 7, 78], [0, 0, 0, 0, 1]))
+
+    def test_what_makes_an_extra_mana_on_the_monuments_cast_turn(self):
+        # Non-e2e: a game's record holds each turn's highest point, which is
+        # before the Monument is paid for. One turn each, the points before
+        # and after it. The land and rocks already out make 7 or 8: 2 or 3 are
+        # left, and each source that could still be untapped makes one more.
+        ruins, dynamo = "Scorched Ruins", "Thran Dynamo"
+        cases = (
+            # Two of seven Wastes.
+            ("untapped", ["Wastes"] * 7, [], [], False, [7, 4]),
+            # Ancient Tomb ({C}{C}) makes one more, not two.
+            ("one tap for two", ["Ancient Tomb", ruins], ["Mind Stone"], [], False, [7, 3]),
+            # The Ruins and the Dynamo were both tapped.
+            ("tapped", [ruins], [dynamo], [], False, [7, 2]),
+            # Eye of Ugin has no mana ability.
+            ("no mana", [ruins, "Eye of Ugin"], [dynamo], [], False, [7, 2]),
+            # Mirrorpool is this turn's land: "This land enters tapped."
+            ("entered tapped", [ruins], [dynamo], ["Mirrorpool"], False, [7, 2]),
+            # Gemstone Caverns with its luck counter makes a colour, not {C}.
+            ("a colour", ["Gemstone Caverns"], [dynamo, dynamo], [], True, [7, 2]),
+            # The same Caverns without the counter makes {C}: one more.
+            ("{C}", ["Gemstone Caverns"], [dynamo, dynamo], [], False, [7, 3]),
+            # Mana Vault, tapped on an earlier turn, does not untap.
+            ("a spent rock", [ruins, ruins], ["Mana Vault"], [], False, [8, 3]),
+        )
+        set_up_the_deck()
+        for label, lands, rocks, hand, lucky, points in cases:
+            with self.subTest(label):
+                state = sim.GameState([FILLER])
+                state.battlefield_lands, state.battlefield_rocks = list(lands), list(rocks)
+                state.hand, state.caverns_lucky = ["Forsaken Monument", *hand], lucky
+                state.play_turn()
+                self.assertEqual([available for available, _ in state.points], points)
+
+    def test_an_unspent_monolith_starts_the_loop_with_one_other_mana(self):
+        # Turn 1: a Wastes casts Sol Ring, 2. Turn 2: two Wastes and the Ring
+        # cast the Monolith: 1 and its 3. Turn 3: the Wastes, Ancient Tomb
+        # and the Ring, 6, pay the Monument; a Wastes is left, now two, and
+        # the Monolith, not yet tapped, makes four: the Monument's 5,
+        # Emrakul's 13, Not of This World's 7 and the commander's 6, 31. Turn
+        # 4: the Tomb 3, three Wastes 6, the Ring 3 and the Monolith 4: 16.
+        stats = self.game(["Wastes"] * 2 + ["Sol Ring", COSTLY, FILLER] + MONOLITH_AND_MONUMENT,
+                          ["Wastes", "Wastes", "Ancient Tomb"])
+        self.assertEqual(mana(stats, 4), [2, 4, 31, 16])
+
+    def test_the_monolith_cast_beside_the_monument_starts_the_loop_at_once(self):
+        # Turn 5 casts the Monument and draws Emrakul. Turn 6: six Wastes,
+        # 12, cast the Monolith just drawn, which enters untapped: its 3,
+        # Emrakul's 13 and the commander's 6, 22. Turn 7: seven Wastes, 14,
+        # and the Monolith's 4: 18.
+        stats = self.game(["Wastes"] * 6 + ["Forsaken Monument"],
+                          ["Wastes"] * 4 + [COSTLY, "Basalt Monolith"])
+        self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
+                         ([1, 2, 3, 4, 5, 22, 18], [0, 0, 0, 0, 0, 1, 1]))
+
+    def test_ugin_paid_for_by_the_loop_makes_his_mana_from_the_next_turn(self):
+        # The game above with Ugin ({7}; his 0 makes {C}{C}{C}) in place of
+        # both spells. Turn 3: the board has the last Wastes' 2 and the
+        # Monolith's 4 left, 6, short of his {7}: the loop pays 5 + 7 + 6 = 18.
+        # Turn 4: 16 and his three, 19; paid for, he goes on counting as
+        # castable.
+        stats = self.game(["Wastes"] * 3 + ["Sol Ring", "Ugin, Eye of the Storms"] + MONOLITH_AND_MONUMENT,
+                          ["Wastes", "Wastes", "Ancient Tomb"])
+        self.assertEqual((mana(stats, 4), self.castable(stats, 4)), ([2, 4, 18, 19], [0, 0, 1, 1]))
+
+    def test_ugin_drawn_on_a_loop_turn_is_paid_for_by_the_loop_too(self):
+        # The loop runs from turn 4: 5 and the commander's 6. Turn 5 draws
+        # Ugin: five Wastes and the Monolith, 14, could pay for him. Turn 6:
+        # 12, 4 and his three, 19, and he still counts as castable.
+        stats = self.game(["Wastes"] * 5 + MONOLITH_AND_MONUMENT, ["Wastes"] * 4 + ["Ugin, Eye of the Storms"])
+        self.assertEqual((mana(stats, 6), self.castable(stats, 6)), ([1, 2, 3, 11, 14, 19], [0, 0, 0, 0, 1, 1]))
+
+    def test_a_bauble_is_cast_and_cracked_on_a_loop_turn(self):
+        # Turn 4: the Monument's 5 and the commander's 6. Turn 5: five Wastes,
+        # 10, and the Monolith's 4. Turn 6 draws the Bauble: its {1} and {2}
+        # are less than 12 and 4. Turn 7: seven Wastes and the one found, 16,
+        # and the Monolith's 4: 20.
+        stats = self.game(["Wastes"] * 5 + MONOLITH_AND_MONUMENT, ["Wastes"] * 5 + ["Wayfarer's Bauble"])
+        self.assertEqual(mana(stats, 7), [1, 2, 3, 11, 14, 16, 20])
+
+    def test_the_monolith_alone_runs_no_loop(self):
+        # Turn 3 casts it, turn 4 spends its three. It is not untapped later
+        # for its {3} (the module's notes: a floor), and Emrakul ({13}) is
+        # never castable.
+        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], [COSTLY])
+        self.assertEqual((mana(stats, 8), self.castable(stats, 8)), ([1, 2, 3, 7, 5, 6, 7, 8], [0] * 8))
+
+    def test_the_monument_alone_pays_for_no_more_than_the_board_makes(self):
+        # Turn 5 casts it. Turn 6: six Wastes, 12, short of Emrakul's 13;
+        # turn 7: 14.
+        stats = self.game(["Wastes"] * 6 + ["Forsaken Monument"], [COSTLY])
+        self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
+                         ([1, 2, 3, 4, 5, 12, 14], [0, 0, 0, 0, 0, 0, 1]))
 
 
 class LandTableTests(unittest.TestCase):

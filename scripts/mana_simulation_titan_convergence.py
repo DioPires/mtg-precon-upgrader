@@ -18,8 +18,8 @@ count him as a mana source. Eldrazi Temple's second {C} pays only for
 colourless Eldrazi spells and the abilities of colourless Eldrazi. Kept (reads
 high): only Ugin is refused it, his cast and the castable-spell figure's check
 of him (can_pay_ugin); it pays in full for every other card, the rocks, the
-amplifiers and Wayfarer's Bauble (its cast and its crack) included, which are
-no Eldrazi.
+amplifiers, Wayfarer's Bauble (its cast and its crack) and Basalt Monolith's
+untap included, which are no Eldrazi.
 Gemstone Caverns that began the game on the battlefield has a luck counter and
 is tapped for a colour, not for {C}: Forsaken Monument adds nothing to it. One
 played from the hand has none and makes {C}, to which the Monument adds. The
@@ -32,6 +32,36 @@ same; with none in the library it is not cracked. The library is not shuffled
 afterwards. By the card it is, with one land fewer in it: a later draw here is
 a land slightly too often and any other card slightly too seldom (lands read
 high, rocks low; the net effect on the mana is not measured).
+Mana Vault and Basalt Monolith ("doesn't untap during your untap step") need
+not be tapped on the turn they are cast (owner decisions 2026-12-29): each is
+kept untapped, its {C}{C}{C} counted at every point, until a cost needs it. The
+other sources pay first, and what a tapped one has left over is gone at the
+turn's end; one is tapped for Wayfarer's Bauble too where the others fall short
+(reads low). Zhulodok counts as cast on the first turn a point reaches his six
+mana, theirs included, and that turn spends the kept ones. Later turns with six
+mana spend them too, on whatever is cast then. Two kept together always make
+six, so both are spent. Until then the same three mana count in every turn's
+total and for every castable spell, though a spell would have used them up
+(both read high). The Vault's upkeep ({4}: untap it) and the Monolith's {3}
+without Forsaken Monument are not paid (a floor), and the Vault's damage is not
+read.
+Basalt Monolith beside Forsaken Monument makes four for three, any amount of
+{C} (owner decision 2026-12-29). The loop starts at the first point of a turn
+at which both are out and three mana are there, an untapped Monolith's own
+four included: with no other mana when the Monolith is untapped (just cast, or
+kept), else with three to untap it. It leaves the Monolith untapped, so it runs
+on every later turn. Such a turn pays for every nonland card in the hand at its
+printed mana value, held interaction included, and for cracking the Bauble,
+each once in the game, and for Zhulodok unless an earlier turn could; no cost
+of the deck needs a colour. The pair makes any amount; the record counts what
+was spent, a floor for what it could make: the turn's mana is the sum of the
+costs paid that turn, or the board's own highest point, the Monolith tapped
+once, where that is more, as on a turn with nothing new to pay for. The
+commander and cascade milestones and a castable spell read any amount. A spell
+paid for, Ugin too, goes on counting as castable on later turns, as every spell
+the module does not play does. What it would draw or cascade into is not
+modelled (a floor). A cost reduction is not either, so the record counts a card
+that costs less at its printed cost (Metalwork Colossus at 11; reads high).
 Kept stand-ins (read high): Ugin's Labyrinth always makes {C}{C}; Urza's
 Workshop scales with Urza's lands without counting artifacts. Darksteel
 Monolith makes no mana and is not a rock here (its {0} cast is not modelled,
@@ -39,18 +69,23 @@ a floor).
 
 The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
 at its points, after the land drop and after each card or crack paid for, each
-the mana left plus what entered this turn makes (Mana Vault and Basalt
-Monolith that turn; Worn Powerstone from the next). The turn Forsaken
-Monument or Extraplanar Lens is cast, the extra mana it would give the lands
-and rocks already on the battlefield and not yet spent is not added, a floor;
-a rock cast after Forsaken Monument that turn makes its mana with the
-Monument's extra {C}. The total, the Zhulodok (6) and cascade (7) milestones
-and a castable spell read the turn's highest point.
+the mana left plus what entered this turn makes (Worn Powerstone from the
+next). When Forsaken Monument is cast, each land and rock tapped for {C} that
+its cost and the turn's earlier ones can leave untapped, the smallest first,
+makes its extra {C} that turn; one that entered tapped, a spent Mana Vault or
+Basalt Monolith and Gemstone Caverns with its luck counter do not, and one still
+kept makes four. When Extraplanar Lens is cast, the extra mana it would give
+Wastes not yet tapped is not added (a floor; it can start the loop above a turn
+late). The total, the Zhulodok (6) and cascade (7) milestones and a castable
+spell read the turn's highest point; on a turn with the loop the total is the
+costs paid where that is more, and the milestones and a castable spell read any
+amount.
 """
 
 import argparse
 import itertools
 import json
+import math
 import multiprocessing
 import os
 import random
@@ -130,7 +165,7 @@ URZA_LANDS = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower", "Urza's Cave"
 
 # --- Rock definitions ---
 # (name, cmc, mana_per_turn, is_burst)
-# is_burst: produces mana on cast turn only (Mana Vault, Basalt Monolith)
+# is_burst: does not untap, so its mana is there once (Mana Vault, Basalt Monolith)
 # tapped: enters tapped, so no mana the turn it is cast (Worn Powerstone)
 
 ROCK_DEFS = {
@@ -159,6 +194,15 @@ AMPLIFIER_DEFS = {
 UGIN = "Ugin, Eye of the Storms"
 UGIN_COST = 7
 UGIN_MANA = 3
+
+# --- Basalt Monolith beside Forsaken Monument: {T}: four {C}; {3}: untap it ---
+MONOLITH = "Basalt Monolith"
+MONOLITH_UNTAP_COST = 3
+
+COMMANDER_COST = 6  # Zhulodok, Void Gorger {5}{C}
+
+# The nonland cards the module plays
+MANA_CARDS = {*ROCK_DEFS, *LAND_FETCH_DEFS, *AMPLIFIER_DEFS, UGIN}
 
 
 def can_pay_ugin(available: int, battlefield_lands: list[str]) -> bool:
@@ -306,14 +350,17 @@ class GameState:
         self.has_forsaken = False
         self.has_lens = False
         self.ugin_out = False
+        self.loop = False  # Basalt Monolith and Forsaken Monument make any amount of mana this turn
+        self.paid_by_loop: list[str] = []  # the spells it has paid for: castable, their cost counted
+        self.spent = 0  # the costs paid this turn
+        self.pool = 0  # the turn's mana from every source but the held rocks
+        self.held: list[str] = []  # Mana Vault and Basalt Monolith while untapped
         self.caverns_lucky = False  # Gemstone Caverns began on the battlefield, with a luck counter
-        self.burst_rocks_active: dict[str, bool] = {}  # name -> was cast this turn
         self.battlefield_baubles: list[str] = []  # land-fetch artifacts waiting to crack
         self.pending_lands: list[str] = []  # lands a Bauble put onto the battlefield tapped (counted from next turn)
-        # Lands and rocks that entered tapped this turn (ENTERS_TAPPED, a
-        # rock with "tapped"): on the battlefield, no mana until next turn.
+        # Lands that entered tapped this turn (ENTERS_TAPPED): on the
+        # battlefield, no mana until next turn.
         self.lands_entered_tapped: list[str] = []
-        self.rocks_entered_tapped: list[str] = []
         # Each turn's points: (the mana spendable then, the hand then).
         self.mana_per_turn: list[list[tuple[int, tuple[str, ...]]]] = []
         self.points: list[tuple[int, tuple[str, ...]]] = []
@@ -372,29 +419,88 @@ class GameState:
         """The mana a land on the battlefield makes on this board."""
         return land_base_mana(name, self.battlefield_lands, self.has_forsaken, self.has_lens, self.caverns_lucky)
 
-    def _point(self, available: int):
-        """Record a point of the turn: the mana spendable now and the hand."""
+    def available(self) -> int:
+        """The mana spendable now, the held rocks' included."""
+        return self.pool + sum(rock_mana(name, self.has_forsaken) for name in self.held)
+
+    def _point(self):
+        """Record a point of the turn: the mana spendable now and the hand.
+        With Basalt Monolith and Forsaken Monument out, a point that can pay to
+        untap the Monolith starts their loop; an untapped Monolith counts its
+        own mana toward that."""
+        available = self.available()
         self.points.append((available, tuple(self.hand)))
+        if self.has_forsaken and MONOLITH in self.battlefield_rocks and available >= MONOLITH_UNTAP_COST:
+            self.loop = True
+
+    def _pay(self, cost: int):
+        """Pay ``cost`` out of the pool, tapping a held rock into it only
+        when the pool is short."""
+        self.spent += cost
+        while self.pool < cost:
+            self.pool += rock_mana(self.held.pop(), self.has_forsaken)
+        self.pool -= cost
+
+    def _untapped_for_c(self) -> int:
+        """How many lands and rocks can still be untapped with the pool's mana
+        unspent, among those tapped for {C}: the ones that make least, as many
+        as the pool covers. The costs paid this turn tapped the others."""
+        makes = [rock_mana(name, self.has_forsaken) for name in self.battlefield_rocks
+                 if not ROCK_DEFS[name]["burst"]]  # a Worn Powerstone cast this turn comes after the Monument
+        makes += [self._land_mana(name) for name in self.battlefield_lands
+                  if name not in ZERO_MANA_LANDS and name not in self.lands_entered_tapped
+                  and not (name == "Gemstone Caverns" and self.caverns_lucky)]
+        return sum(total <= self.pool for total in itertools.accumulate(sorted(makes)))
+
+    def enter(self, name: str):
+        """Put a mana card just cast onto the battlefield, with the mana it
+        makes at once."""
+        if name == "Forsaken Monument":
+            self.pool += self._untapped_for_c()
+            self.has_forsaken = True
+        elif name == "Extraplanar Lens":
+            # Imprint: exile a Wastes, if one is on the battlefield. Only then
+            # does each other Wastes make one more mana; with none, the Lens
+            # adds nothing.
+            if "Wastes" in self.battlefield_lands:
+                self.battlefield_lands.remove("Wastes")
+                self.has_lens = True
+        elif name == UGIN:
+            self.ugin_out = True
+            self.pool += UGIN_MANA
+        elif name in LAND_FETCH_DEFS:
+            self.battlefield_baubles.append(name)
+        else:
+            self.battlefield_rocks.append(name)
+            if ROCK_DEFS[name]["burst"]:
+                self.held.append(name)
+            elif not ROCK_DEFS[name].get("tapped"):  # tapped: no mana until next turn
+                self.pool += rock_mana(name, self.has_forsaken)
+
+    def crack(self, name: str):
+        """Sacrifice a Bauble: the Wastes nearest the library's bottom, index
+        0, goes onto the battlefield tapped (no mana this turn)."""
+        self.library.remove(LAND_FETCH_DEFS[name]["fetches"])
+        self.battlefield_baubles.remove(name)
+        self.pending_lands.append(LAND_FETCH_DEFS[name]["fetches"])
 
     def play_turn(self):
         """Simulate one turn: untap, draw, play land, cast rocks/amplifiers,
-        record the turn's points."""
+        record the turn's points. What the loop pays for beyond the board's
+        own mana is left to pay_with_the_loop."""
         self.points = []
+        self.loop = False
+        self.spent = 0
         # Move pending lands (entered tapped last turn) to battlefield
         self.battlefield_lands.extend(self.pending_lands)
         self.pending_lands = []
-        # Untap step: what entered tapped last turn makes mana from now on.
+        # Untap step: a land that entered tapped last turn makes mana from now on.
         self.lands_entered_tapped = []
-        self.rocks_entered_tapped = []
 
         # Draw step, turn 1 included: the simulation models a four-player
         # free-for-all Commander game, in which no player skips the draw step
         # of their first turn (CR 103.8c).
         self.draw(1)
-
-        # Mark burst rocks as no longer active
-        for name in list(self.burst_rocks_active.keys()):
-            self.burst_rocks_active[name] = False
 
         # Play best land from hand
         hand_lands = [(self._land_priority(c), c) for c in self.hand if self._is_land(c)]
@@ -418,78 +524,58 @@ class GameState:
             break
 
         # Point 0: the mana available before casting
-        available = self._total_mana()
-        self._point(available)
+        self.pool = self._total_mana()
+        self._point()
 
         # Try to cast rocks/amplifiers, highest value first
-        castable = self._get_castable_from_hand(available)
+        castable = self._get_castable_from_hand(self.available())
         while castable:
             name, cmc = castable[0]
-            available -= cmc
+            self._pay(cmc)
             self.hand.remove(name)
-            if name in AMPLIFIER_DEFS:
-                if name == "Forsaken Monument":
-                    self.has_forsaken = True
-                elif name == "Extraplanar Lens":
-                    # Imprint: exile a Wastes, if one is on the battlefield.
-                    # Only then does each other Wastes make one more mana; with
-                    # none, the Lens adds nothing.
-                    if "Wastes" in self.battlefield_lands:
-                        self.battlefield_lands.remove("Wastes")
-                        self.has_lens = True
-            elif name in ROCK_DEFS:
-                self.battlefield_rocks.append(name)
-                rock = ROCK_DEFS[name]
-                if rock["burst"]:
-                    self.burst_rocks_active[name] = True
-                    # Burst rock produces mana immediately
-                    available += rock_mana(name, self.has_forsaken)
-                elif rock.get("tapped"):
-                    # Enters tapped: no mana until next turn
-                    self.rocks_entered_tapped.append(name)
-                else:
-                    # Non-burst rock can be tapped immediately
-                    available += rock_mana(name, self.has_forsaken)
-            self._point(available)
-            castable = self._get_castable_from_hand(available)
+            self.enter(name)
+            self._point()
+            castable = self._get_castable_from_hand(self.available())
 
-        # Then Ugin, whose {C}{C}{C} counts at once
-        if UGIN in self.hand and can_pay_ugin(available, self.battlefield_lands):
-            available += UGIN_MANA - UGIN_COST
+        # Then Ugin, whose {C}{C}{C} counts at once (on a turn with the loop,
+        # which pays for him, from the next)
+        if UGIN in self.hand and not self.loop and can_pay_ugin(self.available(), self.battlefield_lands):
+            self._pay(UGIN_COST)
             self.hand.remove(UGIN)
-            self.ugin_out = True
-            self._point(available)
+            self.enter(UGIN)
+            self._point()
 
-        # Crack baubles on battlefield (costs 2, moves a Wastes from the library
-        # onto the battlefield tapped, no mana this turn; with none there to
-        # find, it is not cracked). list.remove takes the one nearest the
-        # library's bottom, index 0.
+        # Crack baubles on battlefield (costs 2); with no Wastes in the library
+        # to find, one is not cracked
         for bname in list(self.battlefield_baubles):
             fetch = LAND_FETCH_DEFS[bname]
-            if available >= fetch["crack_cost"] and fetch["fetches"] in self.library:
-                available -= fetch["crack_cost"]
-                self.library.remove(fetch["fetches"])
-                self.battlefield_baubles.remove(bname)
-                self.pending_lands.append(fetch["fetches"])
-                self._point(available)
+            if self.available() >= fetch["crack_cost"] and fetch["fetches"] in self.library:
+                self._pay(fetch["crack_cost"])
+                self.crack(bname)
+                self._point()
 
         # Deploy baubles from hand (costs 1, no immediate mana — investment)
         for card in list(self.hand):
             if card in LAND_FETCH_DEFS:
                 fetch = LAND_FETCH_DEFS[card]
-                if available >= fetch["cmc"]:
-                    available -= fetch["cmc"]
+                if self.available() >= fetch["cmc"]:
+                    self._pay(fetch["cmc"])
                     self.hand.remove(card)
-                    self.battlefield_baubles.append(card)
-                    self._point(available)
+                    self.enter(card)
+                    self._point()
+
+        # A turn with the commander's six mana spends the held rocks
+        if max(available for available, _ in self.points) >= COMMANDER_COST:
+            self.held = []
 
         # The turn's record: its points
         self.mana_per_turn.append(self.points)
 
     def _total_mana(self) -> int:
-        """Calculate total mana from all sources. A land or rock that entered
-        tapped this turn is on the battlefield (a land counts toward the
-        land-count conditions) but makes no mana."""
+        """Calculate the turn's mana from all sources but the held rocks, read
+        after the land drop. A land that entered tapped this turn is on the
+        battlefield (it counts toward the land-count conditions) but makes no
+        mana."""
         total = UGIN_MANA if self.ugin_out else 0
         tapped_lands = Counter(self.lands_entered_tapped)
         for land in self.battlefield_lands:
@@ -498,20 +584,8 @@ class GameState:
                 continue
             total += self._land_mana(land)
 
-        tapped_rocks = Counter(self.rocks_entered_tapped)
         for rock_name in self.battlefield_rocks:
-            rock = ROCK_DEFS[rock_name]
-            if tapped_rocks[rock_name]:
-                tapped_rocks[rock_name] -= 1
-                continue
-            if rock["burst"]:
-                # Only produces mana on cast turn
-                if self.burst_rocks_active.get(rock_name, False):
-                    total += rock_mana(rock_name, self.has_forsaken)
-                # Basalt Monolith with Forsaken Monument: net +1/turn
-                elif rock_name == "Basalt Monolith" and self.has_forsaken:
-                    total += 1
-            else:
+            if not ROCK_DEFS[rock_name]["burst"]:
                 total += rock_mana(rock_name, self.has_forsaken)
 
         return total
@@ -559,6 +633,30 @@ def can_cast_from_hand(state: "GameState", available_mana: int, metadata: dict, 
         if payable:
             castable.append(card)
     return castable
+
+
+def pay_with_the_loop(state: "GameState", metadata: dict, commander_cost: int) -> int:
+    """On a turn with the loop (Basalt Monolith and Forsaken Monument), after
+    play_turn has spent the board's own mana: a point with any amount of mana,
+    at which the spells the loop has paid for still count as in the hand; then
+    pay for every nonland card in the hand, for cracking the Bauble and
+    ``commander_cost``, 0 once the commander has been payable on an earlier
+    turn. Returns the sum of the costs paid this turn, play_turn's included."""
+    state.points.append((math.inf, (*state.hand, *state.paid_by_loop)))
+    for card in [c for c in state.hand if c not in _land_set]:
+        state.spent += int(metadata[card]["cmc"])
+        state.hand.remove(card)
+        if card in MANA_CARDS:
+            state.enter(card)
+        if card not in MANA_CARDS or card == UGIN:
+            state.paid_by_loop.append(card)
+    for name in list(state.battlefield_baubles):
+        if LAND_FETCH_DEFS[name]["fetches"] in state.library:
+            state.spent += LAND_FETCH_DEFS[name]["crack_cost"]
+            state.crack(name)
+    state.spent += commander_cost
+    state.held = [MONOLITH]  # the loop leaves it untapped
+    return state.spent
 
 
 def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAMES) -> dict:
@@ -650,12 +748,18 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
         for t in range(1, NUM_TURNS + 1):
             state.play_turn()
             # The turn's points: the total is the highest; each milestone and
-            # a castable spell is met when one point reaches it.
+            # a castable spell is met when one point reaches it. On a turn with
+            # the loop one point has any amount, and the total is what was
+            # spent where that is more than the board's own highest point.
             points = state.mana_per_turn[-1]
+            total = max(available for available, _ in points)
+            if state.loop:
+                commander_cost = COMMANDER_COST if zhulodok_turn is None else 0
+                total = max(total, pay_with_the_loop(state, metadata, commander_cost))
+            mana_by_turn[t].append(total)
             best = max(available for available, _ in points)
-            mana_by_turn[t].append(best)
 
-            if zhulodok_turn is None and best >= 6:
+            if zhulodok_turn is None and best >= COMMANDER_COST:
                 zhulodok_turn = t
             if cascade_turn is None and best >= 7:
                 cascade_turn = t
