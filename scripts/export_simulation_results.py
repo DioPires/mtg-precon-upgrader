@@ -11495,7 +11495,8 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
     lands, sources = context["mulliganLands"], context["mulliganSources"]
     own = [MULLIGAN_READINGS[deck_id]] if deck_id in MULLIGAN_READINGS else []
     if declared is None:
-        own.append("The deck's mana simulation keeps a mulligan of its own, not this rule.")
+        own.append("The deck's mana simulation plays the same rule, where Scorched Ruins is never a source and that "
+                   "second {C} pays for none (reads low).")
     else:
         def named(text, names):
             if names:

@@ -4,10 +4,27 @@
 Simulates 100,000 games measuring mana production turns 1-10 with the
 decklist (commander in command zone).
 
-The deck plays its own turns (owner decision 2026-12-29); the deal, the card a
-paid mulligan bottoms, the record's form and the command line are the shared
-ones (Simulation in mana_engine_lib.py). Its mulligan is still its own
-(TitanSimulation.should_mulligan).
+The deck plays its own turns (owner decision 2026-12-29); the deal, the
+mulligan and the card a paid one bottoms, the record's form and the command line
+are the shared ones (Simulation in mana_engine_lib.py).
+
+The mulligan is the rule of every deck (Simulation.should_mulligan). What this
+module answers is which sources the hand can cast with no card drawn
+(OpeningHand): its lands played one a turn in the order below, and its rocks,
+Wayfarer's Bauble (owner decision 2026-12-27) and Ugin, Eye of the Storms cast
+in every order, each judged on the line best for it; Mana Vault and Basalt
+Monolith pay once. Eldrazi Temple's second {C}, for colourless Eldrazi, pays for
+none of them: low beside the games below, which let it pay for all but Ugin.
+Ugin's Labyrinth makes {C}{C} with no card in the hand to exile, and Urza's
+Workshop {C} for each Urza's land with no artifact out, as in the games (high).
+Forsaken Monument and Extraplanar Lens are never sources (never_counted), nor
+are two lands: Eye of Ugin, which makes no mana, and Scorched Ruins, which takes
+two others (owner decision 2026-12-29). Where the hand plays the Ruins their
+mana pays for a source: a hand of the Ruins, the Eye, a Wastes and Thran Dynamo
+is kept on the last two. The Ruins, the Eye and one more land with no source to
+cast go back, though the Ruins would make four mana on turn 3 (low). Gemstone
+Caverns is read as played from the hand, {C}, though it may begin the game on
+the battlefield.
 
 Land and rock readings (mana-table fix, owner-approved 2026-11-30): every
 land of the deck has an entry in DECK read off its text, and a land with
@@ -18,13 +35,12 @@ no mana until the next turn. Extraplanar Lens adds mana only once it has exiled 
 Ugin, Eye of the Storms ({7}, "0: Add {C}{C}{C}.") is cast after every rock and
 amplifier and makes {C}{C}{C} that turn and every later one, with no Forsaken
 Monument bonus (a loyalty ability taps nothing); he stays once cast (reads
-high), his other abilities are not read (a floor), and a mulligan does not
-count him as a mana source. Eldrazi Temple's second {C} pays only for
-colourless Eldrazi spells and the abilities of colourless Eldrazi. Kept (reads
-high): only Ugin is refused it, his cast and the castable-spell figure's check
-of him (can_pay_ugin); it pays in full for every other card, the rocks, the
-amplifiers, Wayfarer's Bauble (its cast and its crack) and Basalt Monolith's
-untap included, which are no Eldrazi.
+high), and his other abilities are not read (a floor). Eldrazi Temple's second
+{C} pays only for colourless Eldrazi spells and the abilities of colourless
+Eldrazi. Kept in the games (reads high): only Ugin is refused it, his cast and
+the castable-spell figure's check of him (can_pay_ugin); it pays in full for
+every other card, the rocks, the amplifiers, Wayfarer's Bauble (its cast and its
+crack) and Basalt Monolith's untap included, which are no Eldrazi.
 Gemstone Caverns that began the game on the battlefield has a luck counter and
 is tapped for a colour, not for {C}: Forsaken Monument adds nothing to it. One
 played from the hand has none and makes {C}, to which the Monument adds. The
@@ -126,6 +142,7 @@ amount.
 import itertools
 import math
 import sys
+from copy import copy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -239,8 +256,6 @@ DECK = OwnTurns(
     commander="Zhulodok, Void Gorger",
     lands=LANDS,
     sources={Category.ROCKS: (*ROCK_DEFS, *LAND_FETCH_DEFS), Category.SPELLS: (*AMPLIFIER_DEFS, UGIN)},
-    # Read by no game yet, nor is ENGINE.source_lands: both take effect with the
-    # owner's mulligan rule, which replaces TitanSimulation.should_mulligan next.
     never_counted={
         "Forsaken Monument": "it makes no mana, and adds to what other permanents make",
         "Extraplanar Lens": "it makes no mana, and adds to what a land makes",
@@ -258,6 +273,11 @@ class TitanCards(CardFacts):
         self.rocks, self.fetchers, self.amplifiers = (
             {name: card for name, card in table.items() if name in self.sources}
             for table in (ROCK_DEFS, LAND_FETCH_DEFS, AMPLIFIER_DEFS))
+        # What the mulligan's play-out casts (OpeningHand), at its cost
+        self.source_costs = {name: cost for name, cost in (
+            *((name, card["cmc"]) for table in (self.rocks, self.fetchers, self.amplifiers)
+              for name, card in table.items()), (UGIN, UGIN_COST))
+            if name in self.sources and name not in deck.never_counted}
         self.land_mana = {name: len(land.makes.split()) for name, land in deck.lands.items()}   # each alone
         self.gives_up = {name: land.gives_up for name, land in deck.lands.items()}
         # "This land enters tapped.": on the battlefield, so counted as a land,
@@ -270,9 +290,7 @@ def can_pay_ugin(state: "GameState", available: int) -> bool:
     {C} of each untapped Eldrazi Temple is held back from him. Only he is
     refused it: the rocks and amplifiers cast before him are paid out of the
     whole of ``available`` (kept, reads high)."""
-    held_back = sum(max(0, state.cards.land_mana[name] - 1) for name in state.untapped_lands()
-                    if name == "Eldrazi Temple")
-    return available - held_back >= UGIN_COST
+    return available - state.for_eldrazi_alone() >= UGIN_COST
 
 
 def land_base_mana(name: str, base: int, battlefield_lands: list[str], has_forsaken: bool, has_lens: bool,
@@ -403,6 +421,24 @@ class GameState:
             lands.remove(name)
         return lands
 
+    def for_eldrazi_alone(self) -> int:
+        """The turn's mana from Eldrazi Temple that pays for colourless
+        Eldrazi and nothing else: all but the first {C} of each."""
+        return sum(max(0, self.cards.land_mana[name] - 1) for name in self.untapped_lands()
+                   if name == "Eldrazi Temple")
+
+    def drop_land(self) -> bool:
+        """Play the best land of the hand, if one can be played."""
+        priority, name = max(((self._land_priority(c), c) for c in self.hand if self._is_land(c)),
+                             default=((-1, -1), ""))
+        if priority[0] < 0:
+            return False  # no land, or none playable (e.g. Scorched Ruins with <2 lands)
+        self.hand.remove(name)
+        self.battlefield_lands = self._lands_with(name)
+        if name in self.cards.enter_tapped:
+            self.lands_entered_tapped.append(name)
+        return True
+
     def _land_mana(self, name: str, lands: list[str]) -> int:
         """The mana a land makes beside ``lands``, itself among them."""
         return land_base_mana(name, self.cards.land_mana[name], lands, self.has_forsaken, self.lens_doubles,
@@ -492,18 +528,7 @@ class GameState:
         # of their first turn (CR 103.8c).
         self.draw(1)
 
-        # Play best land from hand
-        hand_lands = [(self._land_priority(c), c) for c in self.hand if self._is_land(c)]
-        hand_lands.sort(reverse=True)
-
-        for priority, land_name in hand_lands:
-            if priority[0] < 0:
-                continue  # can't play (e.g. Scorched Ruins with <2 lands)
-            self.hand.remove(land_name)
-            self.battlefield_lands = self._lands_with(land_name)
-            if land_name in self.cards.enter_tapped:
-                self.lands_entered_tapped.append(land_name)
-            break
+        self.drop_land()
 
         # Point 0: the mana available before casting
         self.pool = self._total_mana()
@@ -594,6 +619,60 @@ class GameState:
         return [(name, cmc) for name, cmc, _ in castable]
 
 
+class OpeningHand(GameState):
+    """An opening hand played out for its mulligan with no card drawn, off
+    copies: the game it is of does not move. One object is one line of play;
+    ``castable`` plays them all. The module's notes say what it reads."""
+
+    def __init__(self, game: GameState):
+        super().__init__([], game.cards)
+        self.hand = list(game.hand)
+
+    def castable(self) -> set[str]:
+        """The hand's sources beside its lands, each of which some line of play
+        casts. A turn drops its land, then casts any of them that its mana pays
+        for, or none. A turn with no land to drop that casts nothing new on any
+        line is the last."""
+        costs = {name: self.cards.source_costs[name] for name in self.hand if name in self.cards.source_costs}
+        found: set[str] = set()
+        lines = [self]
+        while len(found) < len(costs):
+            begun, dropped = {line.board() for line in lines}, False
+            for line in lines:
+                line.lands_entered_tapped = []
+                dropped |= line.drop_land()
+                line.pool = line._total_mana() - line.for_eldrazi_alone()
+            turn, after, seen = list(lines), {}, set()
+            for line in turn:                # it grows as cards are cast
+                after.setdefault(line.board(), line)
+                for name, cost in costs.items():
+                    if name not in line.hand or line.available() < cost:
+                        continue
+                    found.add(name)
+                    then = line.copy()
+                    then._pay(cost)
+                    then.hand.remove(name)
+                    then.enter(name)
+                    if (one := (then.board(), then.pool)) not in seen:
+                        seen.add(one)
+                        turn.append(then)
+            if not dropped and after.keys() == begun:
+                break
+            lines = list(after.values())
+        return found
+
+    def board(self) -> tuple:
+        """The lands out, the cards left in the hand and the rocks still held:
+        what else is out follows from them."""
+        return tuple(sorted(self.battlefield_lands)), tuple(self.hand), tuple(sorted(self.held))
+
+    def copy(self) -> "OpeningHand":
+        """This line of play, to go on another way."""
+        other = copy(self)
+        vars(other).update({name: value.copy() for name, value in vars(self).items() if isinstance(value, list)})
+        return other
+
+
 def can_cast_from_hand(state: "GameState", available_mana: int, hand) -> list[str]:
     """Return list of castable non-rock, non-amplifier spells from ``hand``."""
     castable, cards = [], state.cards
@@ -637,7 +716,7 @@ def pay_with_the_loop(state: "GameState", commander_cost: int) -> int:
 
 
 class TitanSimulation(Simulation):
-    """The deck's own turns and its mulligan, on what every deck shares."""
+    """The deck's own turns, on what every deck shares."""
 
     def __init__(self, deck: OwnTurns):
         super().__init__(deck)
@@ -661,14 +740,8 @@ class TitanSimulation(Simulation):
     def new_game(self, library: list[str], cards: TitanCards) -> GameState:
         return GameState(library, cards)
 
-    def should_mulligan(self, game: GameState) -> bool:
-        """Mulligan if 0-1 mana sources (lands + rocks + land-fetchers)."""
-        sources = self.castable_sources(game)
-        return sum(game._is_land(card) or card in sources for card in game.hand) <= 1
-
     def castable_sources(self, game: GameState) -> set[str]:
-        """The rocks and land-fetchers the mulligan counts, castable or not."""
-        return {card for card in game.hand if card in game.cards.rocks or card in game.cards.fetchers}
+        return OpeningHand(game).castable()
 
     def land_rank(self, game: GameState, name: str) -> tuple:
         """The land drop's, ties broken by name as there. On an opening hand's

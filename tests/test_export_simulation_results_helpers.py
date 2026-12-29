@@ -13319,7 +13319,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             with self.subTest(deck_id):
                 self.assertIn("kept with 2 mana sources or more that it can cast, 1 or more of them a land, and with 5 "
                               "lands at most; the third is kept whatever it holds.", text)
-        titan = "The deck's mana simulation keeps a mulligan of its own, not this rule."
+        titan = ("The deck's mana simulation plays the same rule, where Scorched Ruins is never a source and that second "
+                 "{C} pays for none (reads low).")
         self.assertEqual([deck_id for deck_id, text in texts.items() if titan in text], ["titan-convergence"])
         cases = {
             "chain-ignition": ["Never counted: Mox Amber (it makes no mana before a legendary creature is out).",

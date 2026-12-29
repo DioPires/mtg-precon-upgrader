@@ -182,8 +182,7 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # Reflecting Pool's boards), creature cards the probe does not supply, and
 # mana a spell cast after the card makes (Birgi), nor the cast turn of a card
 # a module casts for less than its printed cost (the probe reads the turn of
-# the printed mana value, a later turn than the module's) or, though it casts
-# it in other games, never casts on the probe's game (CAST_TURN_NOT_OBSERVED
+# the printed mana value, a later turn than the module's; CAST_TURN_NOT_OBSERVED
 # names each; the turns the probe reads are compared). A cast probe supplies the
 # creature it casts (an Elf, Llanowar Elves among them, or a legendary
 # creature such as Dionus, Elvish Archdruid); a land probe supplies no
@@ -904,7 +903,7 @@ class DeckGuard:
         if spec.get("landfallIf"):
             lands[turn] = next((b for b in self.basics if spec["landfallIf"] in self.reader.types(b, [])),
                                lands[turn])
-        in_hand = lands[:max(turn, 2)][:6]
+        in_hand = lands[:max(turn, 2)][:5]   # a hand of more lands goes back (goes_back)
         drawn = {t: lands[t - 1] for t in range(len(in_hand) + 1, turn + 2)}
         searches = spec.get("ramp") or spec.get("fetch")
         finds = self.search_targets(searches) if searches else []
@@ -1352,18 +1351,17 @@ NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary crea
              "enters on any probe), so the two agree on every probe")
 # Cast probes whose cast turn the guard does not observe (review round 2): the
 # module casts the card before the turn of its printed mana value, which is
-# the turn the probe reads as the cast turn, or never casts it on the probe's
-# game. The guard does not model these costs; the turns it reads are still
-# compared. Each was checked by running its probe (2026-12-21).
+# the turn the probe reads as the cast turn. The guard does not model these
+# costs; the turns it reads are still compared. Each was checked by running its
+# probe: the first three on 2026-12-21, Morophon on 2026-12-29, when the probe's
+# hand came down to the five lands a mulligan keeps.
 EMINENCE = ("hidden-legion's module casts it a turn early for {1} less (The Ur-Dragon's eminence: \"other Dragon "
             "spells you cast cost {1} less\", a changeling is a Dragon)")
 CAST_TURN_NOT_OBSERVED = {
     ("hidden-legion", "Three Tree Mascot"): EMINENCE + ": on turn 1, not the probe's turn 2",
     ("hidden-legion", "Firdoch Core"): EMINENCE + ": on turn 2, not the probe's turn 3",
     ("hidden-legion", "Mutable Explorer"): EMINENCE + ": on turn 2, not the probe's turn 3",
-    ("hidden-legion", "Morophon, the Boundless"): (
-        "its probe's hand (Morophon and six basics) is mulliganed twice (the module mulligans six or more lands) "
-        "and the paid mulligan bottoms Morophon, so the module never casts it on that game"),
+    ("hidden-legion", "Morophon, the Boundless"): EMINENCE + ": on turn 6, not the probe's turn 7",
 }
 
 KEPT_NOT_PROBED = {

@@ -782,16 +782,16 @@ class UginTests(unittest.TestCase):
 
     def test_he_makes_three_each_turn_once_cast(self):
         # T7: seven Wastes pay him. T8 and T9: 7 and 3.
-        stats = self.game(["Wastes"] * 6 + [UGIN], ["Wastes"])
+        stats = self.game(["Wastes"] * 5 + [UGIN], ["Wastes"] * 2)
         self.assertEqual(mana(stats, 9), [1, 2, 3, 4, 5, 6, 7, 10, 10])
 
     def test_he_is_not_cast_with_six(self):
-        self.assertEqual(mana(self.game(["Wastes"] * 6 + [UGIN]), 8), [1, 2, 3, 4, 5, 6, 6, 6])
+        self.assertEqual(mana(self.game(["Wastes"] * 5 + [UGIN], ["Wastes"]), 8), [1, 2, 3, 4, 5, 6, 6, 6])
 
     def test_his_mana_counts_the_turn_he_is_cast(self):
         # T7: seven Wastes pay him; his {C}{C}{C} pays {1} for the Bauble just
         # drawn and {2} to crack it for a tapped Wastes. T8 and T9: 11.
-        stats = self.game(["Wastes"] * 6 + [UGIN], ["Wastes"] + [FILLER] * 5 + ["Wayfarer's Bauble"], ["Wastes"])
+        stats = self.game(["Wastes"] * 5 + [UGIN], ["Wastes"] * 2 + [FILLER] * 4 + ["Wayfarer's Bauble"], ["Wastes"])
         self.assertEqual(mana(stats, 9), [1, 2, 3, 4, 5, 6, 7, 11, 11])
 
     def test_forsaken_monument_adds_nothing_to_his_mana(self):
@@ -802,14 +802,14 @@ class UginTests(unittest.TestCase):
 
     def test_a_rock_is_cast_before_him(self):
         # T7: seven Wastes pay the Archive just drawn. T8: 9 pay Ugin. T9: 12.
-        stats = self.game(["Wastes"] * 7, [FILLER] * 5 + [UGIN, "Hedron Archive"])
+        stats = self.game(["Wastes"] * 5, ["Wastes"] * 2 + [FILLER] * 3 + [UGIN, "Hedron Archive"])
         self.assertEqual(mana(stats, 9), [1, 2, 3, 4, 5, 6, 7, 9, 12])
 
     def test_eldrazi_temples_second_mana_does_not_pay_for_him(self):
         # T1: the Temple, 2. T6: the Temple and five Wastes make 7, of which 6
         # may pay for Ugin, who is no Eldrazi: neither cast nor castable. T7:
         # a sixth Wastes, 8, of which 7: castable and cast. T8: 8 and 3.
-        stats = self.game(["Eldrazi Temple"] + ["Wastes"] * 5 + [UGIN], [FILLER] * 6 + ["Wastes"])
+        stats = self.game(["Eldrazi Temple"] + ["Wastes"] * 4 + [UGIN], ["Wastes"] + [FILLER] * 5 + ["Wastes"])
         self.assertEqual((mana(stats, 8), count(stats, 8, "castable_spell_by_turn")),
                          ([2, 3, 4, 5, 6, 7, 8, 11], [0, 0, 0, 0, 0, 0, 1, 0]))
 

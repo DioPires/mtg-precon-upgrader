@@ -46,10 +46,8 @@ EARLY_LANDS = 2            # the early lands of a choice (ScarcestColour) are lo
 
 
 def goes_back(lands: int, front_lands: int, castable) -> bool:
-    """Whether a first or second hand of seven is mulliganed, in the mana
-    simulations of the decks on this engine and in every deck's goldfish
-    (titan-convergence's mana simulation has a rule of its own);
-    ``Simulation.should_mulligan`` states the rule and its decisions.
+    """Whether a first or second hand of seven is mulliganed, in every deck's
+    mana simulation and goldfish; ``Simulation.should_mulligan`` states the rule and its decisions.
     ``lands``: the hand's lands that are mana sources; ``front_lands``: its
     cards that are lands on their front face; ``castable()``: how many other
     mana sources the hand can cast, asked for only where it decides."""
@@ -2163,8 +2161,8 @@ class Simulation(ABC):
     # Mulligan
 
     def should_mulligan(self, game) -> bool:
-        """Whether a hand of seven goes back; one rule for every deck on the
-        engine, and for every deck's goldfish too (``goes_back``;
+        """Whether a hand of seven goes back; one rule for every deck's mana
+        simulation, and for every deck's goldfish too (``goes_back``;
         ``goldfish_castable_sources`` in the exporter says what the goldfish
         reads otherwise).
 
@@ -2172,14 +2170,16 @@ class Simulation(ABC):
         mana sources or more that it can cast, and with MOST_LANDS lands at
         most; the third hand is kept whatever it holds (``_deal``). The sources
         are the lands (a spell // land card that the deck plays as a land is
-        one) and, where the hand can cast them, the deck's rocks and mana
-        creatures. The limit counts the cards that are lands on their front
-        face alone. The hand can cast a card when it can pay the cost, by
-        number and by colour, with no card drawn: from its lands, played one a
-        turn as the deck plays them, and from the mana of its other sources
-        cast this way. A land that enters tapped pays from the turn after, and
-        a fetch land declared ``Fetch`` is one land it can find. Mana for
-        spells of a kind pays for no other. A rock that is used up pays once.
+        one) and, where the hand can cast them, its declared mana cards: rocks,
+        mana creatures, and in titan-convergence Ugin, Eye of the Storms and
+        Wayfarer's Bauble, which only fetches a land. The limit counts the
+        cards that are lands on their front face alone. The hand can cast a
+        card when it can pay the cost, by number and by colour, with no card
+        drawn: from its lands, played one a turn as the deck plays them, and
+        from the mana of its other sources cast this way. A land that enters
+        tapped pays from the turn after, and a fetch land declared ``Fetch`` is
+        one land it can find. Mana for spells of a kind pays for no other. A
+        rock that is used up pays once.
 
         Known limit: a fetch land that a deck declares as a standing ``Land``
         is read as that declaration, as in the deck's games, not as the card.
@@ -2199,11 +2199,10 @@ class Simulation(ABC):
           (``never_counted``, which holds each card's reason).
         - A land that is never played is no land (NeverPlayed; the deck's games
           turn with it).
-        - A land that needs two others to make mana is no source
-          (``is_source``): beside one other land it makes none, and a
-          hand with two others has its two sources without it. It is one of
-          the MOST_LANDS all the same, and a land where a paid mulligan
-          bottoms one (``bottom_cards``).
+        - A land that makes no mana is no source, nor is one that needs two
+          others to (``is_source``): beside one other land it makes none. Its
+          mana still pays for a source once the others are out. Both are among
+          the MOST_LANDS, and lands where a paid mulligan bottoms one.
 
         Assumed, stated to the owner and theirs to reverse:
         - A deployed card that makes mana (``ManaDeck.deployed_mana``) is a
@@ -2214,8 +2213,8 @@ class Simulation(ABC):
         Any turn will do, and a land of two faces is either.
 
         Not seen, each a floor: a card drawn, the mana of a card
-        ``never_counted``, a land search in the hand, what a reducer or the
-        commander out would take off or add, and a creature whose mana grows
+        ``never_counted``, the land a cast card would find, what a reducer or
+        the commander out would take off or add, and a creature whose mana grows
         waited for with nothing else to cast. Not seen either: opponents."""
         lands = [card for card in game.hand if card in game.cards.land_set]
 

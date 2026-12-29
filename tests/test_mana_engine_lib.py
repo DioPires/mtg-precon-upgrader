@@ -792,7 +792,8 @@ class RecordTests(unittest.TestCase):
     def test_a_merged_run_keeps_the_figures_of_titans_own(self):
         # Seven mana on turn 7 off a Wastes a turn; on turn 5 with Sol Ring's
         # two; never off three Wastes.
-        chunks = [game(TITAN, hand) for hand in (["Wastes"] * 7, ["Wastes"] * 5 + ["Sol Ring"], ["Wastes"] * 3)]
+        chunks = [game(TITAN, hand, draws) for hand, draws in (
+            (["Wastes"] * 5, ["Wastes"] * 2), (["Wastes"] * 5 + ["Sol Ring"], []), (["Wastes"] * 3, []))]
         self.assertEqual(deck_module(TITAN).merge_stats(chunks)["cascade_ready_turns"], [7, 5])
 
     def test_merging_leaves_its_records_as_they_were(self):
@@ -860,7 +861,6 @@ class SwitchTests(unittest.TestCase):
     def test_each_deck_names_the_mana_cards_no_mulligan_counts(self):
         # Read off the declarations: the decks' games show each of these left
         # out, not that every other rock and mana creature is counted.
-        # titan-convergence's mulligan does not read its own yet.
         self.assertEqual({deck_id: sorted(cards) for deck_id in EVERY_DECK
                           if (cards := deck_module(deck_id).DECK.never_counted)}, {
             "chain-ignition": ["Mox Amber"], "exponential-growth": ["Kami of Whispered Hopes"],

@@ -20,9 +20,11 @@ of the Storms is refused its second {C}, tests/test_mana_simulation_mana_cards.p
 and Ugin's Labyrinth's {C}{C} are read in full, as the module's notes state.
 """
 
+import copy
 import dataclasses
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,6 +57,119 @@ def mana(stats, turns):
     return [stats["mana_by_turn"][t][0] for t in range(1, turns + 1)]
 
 
+class MulliganTests(unittest.TestCase):
+    """The mulligan of every deck (Simulation.should_mulligan) with what this
+    deck's hands can cast (OpeningHand). Each hand is played through the run.
+    Costs and mana: Sol Ring {1} {C}{C}; Mind Stone {2} {C}; Extraplanar Lens
+    {3}; Thran Dynamo {4} {C}{C}{C}; Forsaken Monument {5}; Ugin, Eye of the
+    Storms {7} {C}{C}{C}; Mana Vault {1} and Basalt Monolith {3}, {C}{C}{C}
+    once; Titan's Presence {3}, no source. Eldrazi Temple's second {C} is for
+    colourless Eldrazi; Eye of Ugin makes no mana; Scorched Ruins, "sacrifice
+    two untapped lands", {C}{C}{C}{C}. The Bauble and Darksteel Monolith have
+    their hands in their own classes."""
+
+    def taken(self, hand):
+        """The mulligans of one game whose every deal is ``hand``: 0 where it
+        is kept, 2 where it goes back. The library is all Wastes, none of
+        which the hand may count on."""
+        (attempt,) = pinned_game([*hand, *[FILLER] * (7 - len(hand))], rest=["Wastes"] * 12)["mulligan_attempts"]
+        return attempt
+
+    def test_a_hand_is_kept_on_two_sources_it_can_cast_and_five_lands(self):
+        ring, dynamo, ruins, eye = "Sol Ring", "Thran Dynamo", "Scorched Ruins", "Eye of Ugin"
+        for hand, taken in (
+                # No land, whatever else is there. One land and its rocks.
+                ([ring, "Mana Vault", "Mind Stone"], 2), (["Wastes"], 2), (["Wastes", ring], 0),
+                (["Wastes", dynamo], 2), (["Wastes", ring, dynamo], 0), (["Wastes"] * 2, 0),
+                (["Ancient Tomb", ring, "Mana Vault", "Basalt Monolith", "Mind Stone", dynamo, sim.UGIN], 0),
+                # By number: {2} off one land that makes two, not off one.
+                (["Wastes", "Mind Stone"], 2), (["Ancient Tomb", "Mind Stone"], 0),
+                # A land that enters tapped pays from the turn after.
+                (["Mirrorpool", ring], 0), (["Gemstone Caverns", ring], 0),
+                # Eldrazi Temple's second {C} pays for no source; its first does.
+                (["Eldrazi Temple", "Mind Stone"], 2), (["Eldrazi Temple", ring], 0),
+                # Ugin's Labyrinth makes {C}{C} with none of mana value 7 to
+                # exile, as in the games (high): the goldfish sends this back.
+                (["Ugin's Labyrinth", "Mind Stone", "Titan's Presence", "Warping Wail", "Lightning Greaves",
+                  "Darksteel Plate", "Champion's Helm"], 0),
+                # Six lands are too many, whatever they are.
+                (["Wastes"] * 5 + [ring], 0), (["Wastes"] * 6, 2), (["Wastes"] * 5 + [eye], 2),
+                (["Wastes"] * 5 + [ruins], 2),
+                # Eye of Ugin and Scorched Ruins are no sources, apart or both.
+                (["Wastes", eye], 2), (["Wastes", eye, ring], 0), (["Wastes", ruins], 2),
+                (["Wastes", ruins, ring], 0), (["Wastes", ruins, eye], 2), (["Wastes"] * 2 + [ruins, eye], 0),
+                # Played for the two others on turn 3, the Ruins pay {4}; the
+                # Lens is paid for and never counts.
+                (["Wastes", ruins, eye, dynamo], 0), (["Wastes", ruins, eye, "Extraplanar Lens"], 2)):
+            with self.subTest(hand=hand):
+                self.assertEqual(self.taken(hand), taken)
+
+    def third_hand(self, seven):
+        """The mana of turn 10 in a game that draws a Wastes each turn, kept
+        on ``seven`` with one card bottomed after two hands of fillers."""
+        wastes, blanks = ["Wastes"] * 10, [FILLER] * 7
+        back, third = [*seven, *wastes, *blanks], [*blanks, *wastes, *seven]
+        deals = iter([back, back, third])
+        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+            stats = sim.run_simulation(list(back), METADATA, 1)
+        self.assertEqual(stats["mulligan_attempts"], {2: 1})
+        return stats["mana_by_turn"][10][0]
+
+    def test_the_third_hand_is_kept_whatever_it_holds(self):
+        # A Wastes a turn, ten on turn 10, and nothing else to cast.
+        self.assertEqual(self.third_hand([FILLER] * 7), 10)
+
+    def test_a_paid_mulligan_bottoms_a_source_the_hand_cannot_cast_like_any_other_card(self):
+        # The dearest card that is no castable source goes to the bottom: that
+        # source, or Titan's Presence. On turn 10 ten Wastes make 10 and each
+        # rock that went on untapping its mana; the Vault and the Monolith
+        # are long spent.
+        presence = ["Titan's Presence"]
+        vault, monolith, dynamo, ugin = "Mana Vault", "Basalt Monolith", "Thran Dynamo", sim.UGIN
+        for why, seven, made in (
+                ("one Wastes never pays the Dynamo: it goes", ["Wastes", dynamo] + presence * 5, 10),
+                # On turn 2 a Wastes and the Vault pay the Dynamo, where the
+                # Vault did not go into Mind Stone. 10, 1 and 3.
+                ("the line best for each source", ["Wastes", vault, "Mind Stone", dynamo] + presence * 3, 14),
+                # The two rocks and a Wastes, 7, were they to untap.
+                ("the Vault and the Monolith pay once: Ugin goes",
+                 ["Wastes", vault, monolith, ugin] + presence * 3, 10),
+                # Turn 1: the Tomb casts the Ring, which casts the Vault. Turn
+                # 2: 4 cast the Monolith, and the 1 left and the two rocks pay
+                # Ugin. Turn 10: the Tomb and nine Wastes 11, the Ring 2 and 3.
+                ("Ugin is a source it can cast",
+                 ["Ancient Tomb", "Sol Ring", vault, monolith, ugin] + presence * 2, 16),
+                # Three Wastes cast the Monolith on turn 3; on turn 4 they and
+                # its {C}{C}{C}, 6, cast the Dynamo, and the 2 left and its 3
+                # do not pay Ugin. From then on the Wastes and the Dynamo make
+                # 6, or 9 were the Monolith to untap. Ugin goes: 10 and 3.
+                ("the Monolith is spent on the Dynamo: Ugin goes",
+                 ["Wastes"] * 3 + [monolith, dynamo, ugin, "Voltaic Key"], 13),
+                # The same mana pays for the Monument, which never counts.
+                ("the Monument goes", ["Ancient Tomb", "Sol Ring", vault, "Forsaken Monument"] + presence * 3, 13)):
+            with self.subTest(why):
+                self.assertEqual(self.third_hand(seven), made)
+
+    def test_a_paid_mulligan_of_six_lands_bottoms_the_worst(self):
+        # No draw. Turn 1: a Wastes casts Sol Ring, 2; then a Wastes a turn,
+        # five on turn 5: 7. Were a Wastes bottomed, the fifth land would be
+        # the Eye (6) or the Ruins, for two of the others (4 or 6).
+        for land in ("Eye of Ugin", "Scorched Ruins"):
+            with self.subTest(land):
+                stats = pinned_game(["Wastes"] * 5 + [land, "Sol Ring"])
+                self.assertEqual((dict(stats["mulligan_attempts"]), mana(stats, 6)), ({2: 1}, [2, 4, 5, 6, 7, 7]))
+
+    def test_asking_what_a_hand_can_cast_moves_nothing(self):
+        # Non-e2e: in the run the games that follow a changed random state are
+        # as likely as any other.
+        game = game_on_a_board(["Wastes"] * 3)
+        game.hand = ["Gemstone Caverns", "Wastes", "Mana Vault", "Basalt Monolith", "Wayfarer's Bauble", sim.UGIN]
+        before, state = copy.deepcopy(vars(game)), random.getstate()
+        before["cards"] = game.cards            # what the run knows of its cards: no copy equals it
+        self.assertEqual(sim.ENGINE.castable_sources(game), {"Mana Vault", "Basalt Monolith", "Wayfarer's Bauble"})
+        self.assertEqual((vars(game), random.getstate()), (before, state))
+
+
 class DarksteelMonolithTests(unittest.TestCase):
     """Darksteel Monolith is a mana value 8 spell to this module, never a
     mana source: the mulligan does not count it, the classification puts it
@@ -78,7 +193,7 @@ class DarksteelMonolithTests(unittest.TestCase):
         # start; each other card is Emrakul ({13}). From turn 8 on eight mana
         # pay for it, and it is in the hand, castable, turn after turn; as a
         # rock it would leave the hand and be no castable spell.
-        stats = pinned_game(["Wastes"] * 6 + [MONOLITH], rest=[COSTLY] * 10 + ["Wastes"] * 2)
+        stats = pinned_game(["Wastes"] * 5 + [MONOLITH, COSTLY], rest=[COSTLY] * 9 + ["Wastes"] * 3)
         self.assertEqual((mana(stats, 10), [stats["castable_spell_by_turn"][t] for t in range(1, 11)]),
                          ([1, 2, 3, 4, 5, 6, 7, 8, 8, 8], [0] * 7 + [1] * 3))
 
@@ -98,18 +213,19 @@ class LandAndRockReadingTests(unittest.TestCase):
         self.assertEqual(mana(stats, 3), [2, 3, 3])
 
     def test_mirrorpool_makes_no_mana_the_turn_it_enters(self):
-        # The kept seven: Mirrorpool, Eye of Ugin (no mana ability) and five
-        # fillers. Turn 1: Mirrorpool, which enters tapped: 0. Turn 2: Eye of
+        # The third hand, after two that go back (one source): Mirrorpool, Eye
+        # of Ugin (no mana ability) and four fillers. Turn 1: Mirrorpool, which enters tapped: 0. Turn 2: Eye of
         # Ugin; Mirrorpool's {C}: 1.
         stats = pinned_game(["Mirrorpool", "Eye of Ugin"] + [FILLER] * 5)
         self.assertEqual((mana(stats, 3), stats["tapped_land_turns"]), ([0, 1, 1], {1: 1, 2: 0}))
 
     def test_mirrorpool_counts_as_a_land_the_turn_it_enters(self):
-        # The kept seven: five Wastes, Shrine of the Forsaken Gods and
+        # Five Wastes, two of them drawn, Shrine of the Forsaken Gods and
         # Mirrorpool, played in that order (one a turn). Turn 7: Mirrorpool
         # enters tapped and is the seventh land, so Shrine makes {C}{C}: five
         # Wastes and the Shrine's two, 7. Turn 8: Mirrorpool's {C} too, 8.
-        stats = pinned_game(["Wastes"] * 5 + ["Shrine of the Forsaken Gods", "Mirrorpool"])
+        stats = pinned_game(["Wastes"] * 3 + ["Shrine of the Forsaken Gods", "Mirrorpool"] + [FILLER] * 2,
+                            rest=[FILLER] * 10 + ["Wastes"] * 2)
         self.assertEqual(mana(stats, 8), [1, 2, 3, 4, 5, 6, 7, 8])
 
     def test_worn_powerstone_makes_no_mana_the_turn_it_is_cast(self):
@@ -388,9 +504,9 @@ class HeldManaTests(unittest.TestCase):
         self.assertEqual(mana(stats, 4), [3, 5, 7, 4])
 
     def test_a_vault_cast_after_the_deck_has_had_six_mana_is_spent_that_turn(self):
-        # Turn 6: six Wastes, 6. Turn 7 draws the Vault: 6 - 1 + 3 = 8, a turn
+        # Turn 1 draws the sixth Wastes. Turn 6: 6. Turn 7 draws the Vault: 6 - 1 + 3 = 8, a turn
         # with six mana. Turn 8: 6.
-        stats = self.game(["Wastes"] * 6 + [COSTLY], [COSTLY] * 6 + ["Mana Vault"])
+        stats = self.game(["Wastes"] * 5 + [COSTLY] * 2, ["Wastes"] + [COSTLY] * 5 + ["Mana Vault"])
         self.assertEqual(mana(stats, 8), [1, 2, 3, 4, 5, 6, 8, 6])
 
     def test_a_vault_and_a_monolith_held_together_are_spent_together(self):
@@ -459,24 +575,24 @@ class MonolithLoopTests(unittest.TestCase):
     def test_the_commander_payable_on_an_earlier_turn_is_not_paid_for_again(self):
         # Turn 4's 7 cast the commander and tap the Monolith. Turn 8: eight
         # Wastes, 8, pay the Monument just drawn, and the three left untap the
-        # Monolith: the loop has the Monument's 5 alone to pay (with the
-        # commander, 11). Turn 9: nine Wastes, 18, and the Monolith's 4: 22.
-        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], ["Wastes"] * 7 + ["Forsaken Monument"])
-        self.assertEqual(mana(stats, 9), [1, 2, 3, 7, 5, 6, 7, 8, 22])
+        # Monolith: the loop pays the Monument's 5 and Emrakul's 13, 18 (with
+        # the commander, 24). Turn 9: nine Wastes, 18, and the Monolith's 4: 22.
+        stats = self.game(["Wastes"] * 5 + ["Basalt Monolith", COSTLY], ["Wastes"] * 7 + ["Forsaken Monument"])
+        self.assertEqual(mana(stats, 9), [1, 2, 3, 7, 5, 6, 7, 18, 22])
 
     def test_two_wastes_left_untapped_by_the_monument_start_the_loop(self):
         # Turn 7: five of seven Wastes pay the Monument just drawn; the two
         # others make two each, 4, and untap the Monolith, tapped since turn
-        # 4. Turn 8: eight Wastes, 16, and the Monolith's 4 (16 had the loop
-        # not run on turn 7).
-        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], ["Wastes"] * 6 + ["Forsaken Monument"])
-        self.assertEqual(mana(stats, 9), [1, 2, 3, 7, 5, 6, 7, 20, 22])
+        # 4: the Monument's 5 and Emrakul's 13. Turn 8: eight Wastes, 16, and
+        # the Monolith's 4 (16 had the loop not run on turn 7).
+        stats = self.game(["Wastes"] * 5 + ["Basalt Monolith", COSTLY], ["Wastes"] * 6 + ["Forsaken Monument"])
+        self.assertEqual(mana(stats, 9), [1, 2, 3, 7, 5, 6, 18, 20, 22])
 
     def test_one_wastes_left_untapped_by_the_monument_does_not(self):
         # Turn 6: one of six Wastes is left and makes two, short of the {3}.
         # Turn 7: seven Wastes, 14, untap the Monolith, which made nothing
         # before that. Turn 8: 16 and 4.
-        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], ["Wastes"] * 5 + ["Forsaken Monument"])
+        stats = self.game(["Wastes"] * 5 + ["Basalt Monolith", COSTLY], ["Wastes"] * 5 + ["Forsaken Monument"])
         self.assertEqual(mana(stats, 8), [1, 2, 3, 7, 5, 6, 14, 20])
 
     def test_two_mana_left_over_by_tapped_sources_do_not(self):
@@ -534,12 +650,12 @@ class MonolithLoopTests(unittest.TestCase):
         self.assertEqual(mana(stats, 4), [2, 4, 31, 16])
 
     def test_the_monolith_cast_beside_the_monument_starts_the_loop_at_once(self):
-        # Turn 5 casts the Monument and draws Emrakul. Turn 6: six Wastes,
+        # Turn 5 casts the Monument; Emrakul is in the hand. Turn 6: six Wastes,
         # 12, cast the Monolith just drawn, which enters untapped: its 3,
         # Emrakul's 13 and the commander's 6, 22. Turn 7: seven Wastes, 14,
         # and the Monolith's 4: 18.
-        stats = self.game(["Wastes"] * 6 + ["Forsaken Monument"],
-                          ["Wastes"] * 4 + [COSTLY, "Basalt Monolith"])
+        stats = self.game(["Wastes"] * 5 + ["Forsaken Monument", COSTLY],
+                          ["Wastes"] * 5 + ["Basalt Monolith"])
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
                          ([1, 2, 3, 4, 5, 22, 18], [0, 0, 0, 0, 0, 1, 1]))
 
@@ -585,13 +701,13 @@ class MonolithLoopTests(unittest.TestCase):
         # Turn 3 casts it, turn 4 spends its three. It is not untapped later
         # for its {3} (the module's notes: a floor), and Emrakul ({13}) is
         # never castable.
-        stats = self.game(["Wastes"] * 6 + ["Basalt Monolith"], [COSTLY])
+        stats = self.game(["Wastes"] * 5 + ["Basalt Monolith", COSTLY], [])
         self.assertEqual((mana(stats, 8), self.castable(stats, 8)), ([1, 2, 3, 7, 5, 6, 7, 8], [0] * 8))
 
     def test_the_monument_alone_pays_for_no_more_than_the_board_makes(self):
         # Turn 5 casts it. Turn 6: six Wastes, 12, short of Emrakul's 13;
         # turn 7: 14.
-        stats = self.game(["Wastes"] * 6 + ["Forsaken Monument"], [COSTLY])
+        stats = self.game(["Wastes"] * 5 + ["Forsaken Monument", COSTLY], [])
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
                          ([1, 2, 3, 4, 5, 12, 14], [0, 0, 0, 0, 0, 0, 1]))
 
@@ -755,11 +871,13 @@ class OrderOfPlayTests(unittest.TestCase):
         self.assertEqual(mana(stats, 5), [3, 5, 6, 7, 7])
 
     def test_gemstone_caverns_exiles_a_land_from_a_hand_of_lands(self):
-        # Six Wastes beside the Caverns: one is exiled. Turns 1 to 5: the
-        # Caverns and a Wastes each, 6 on turn 5, and no sixth Wastes.
+        # A hand of seven lands is kept only as the third, and Eye of Ugin,
+        # which makes no mana, goes to the bottom. Five Wastes beside the
+        # Caverns: one is exiled. Turns 1 to 4: the Caverns and a Wastes each,
+        # 5 on turn 4, and no fifth Wastes.
         with patch.object(sim.random, "random", return_value=0.0):
-            stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 6)
-        self.assertEqual(mana(stats, 7), [2, 3, 4, 5, 6, 6, 6])
+            stats = self.game(["Gemstone Caverns", "Eye of Ugin"] + ["Wastes"] * 5)
+        self.assertEqual(mana(stats, 6), [2, 3, 4, 5, 5, 5])
 
     def test_a_rock_that_pays_for_a_doubler_too_is_cast_before_it(self):
         # Turn 3 draws Sol Ring beside Extraplanar Lens: one of three Wastes
@@ -827,7 +945,7 @@ class DeclarationTests(unittest.TestCase):
         # on turn 3, and Ugin, paid for on turn 7, makes three.
         three, seven = [1, 2, 3, 3, 3, 3, 3, 3], [1, 2, 3, 4, 5, 6, 7, 7]
         for card, wastes, draws, made in (("Sol Ring", 3, [], three), ("Wayfarer's Bauble", 3, [], three),
-                                          (sim.UGIN, 6, ["Wastes"], seven)):
+                                          (sim.UGIN, 5, ["Wastes"] * 2, seven)):
             with self.subTest(card):
                 sources = {kind: tuple(name for name in names if name != card)
                            for kind, names in sim.DECK.sources.items()}
@@ -924,8 +1042,8 @@ class DeclaredLandGuardTests(unittest.TestCase):
     def figures(self, deck, name, field):
         other = "Ancient Tomb" if field == self.GIVES and sim.DECK.lands[name].makes == "C" else "Wastes"
         small = self.game(deck, [name] + [other] * (2 if name == "Scorched Ruins" else 1))
-        beside = ["Wastes" if land == name else land for land in sorted(sim.TRON_PIECES)] + ["Wastes"] * 3
-        large = self.game(deck, [*beside, "Forsaken Monument"], [FILLER] * 6 + [name])
+        beside = ["Wastes"] * 3 + ["Wastes" if land == name else land for land in sorted(sim.TRON_PIECES)]
+        large = self.game(deck, [*beside[1:], "Forsaken Monument"], [beside[0], *[FILLER] * 5, name])
         return mana(small, 4), [small["tapped_land_turns"][t] for t in (1, 2)], mana(large, 8)[6:]
 
     def test_every_declared_value_is_played_or_refused(self):
@@ -964,10 +1082,10 @@ class DeclaredLandGuardTests(unittest.TestCase):
         for name, field, hand, draws, starts, made in (
                 ("Wastes", self.MORE, wastes * 4 + ["Extraplanar Lens"], [], False, [2, 4, 6, 9]),
                 ("Wastes", self.ENTRY, wastes * 4 + ["Extraplanar Lens"], [], False, [0, 1, 2, 3, 6]),
-                ("Wastes", self.ENTRY, wastes * 6 + ["Thran Dynamo"],
-                 [*wastes * 3, *[FILLER] * 5, "Forsaken Monument"], False, [0, 1, 2, 3, 4, 8, 9, 10, 12]),
-                (temple, self.MORE, [temple, *wastes * 5, sim.UGIN], wastes, False, [3, 4, 5, 6, 7, 8, 9, 12]),
-                (temple, self.ENTRY, wastes * 7, [temple, *[FILLER] * 6, sim.UGIN], False,
+                ("Wastes", self.ENTRY, wastes * 5 + ["Thran Dynamo"],
+                 [*wastes * 4, *[FILLER] * 4, "Forsaken Monument"], False, [0, 1, 2, 3, 4, 8, 9, 10, 12]),
+                (temple, self.MORE, [temple, *wastes * 4, sim.UGIN], wastes * 2, False, [3, 4, 5, 6, 7, 8, 9, 12]),
+                (temple, self.ENTRY, wastes * 5, [temple, *wastes * 2, *[FILLER] * 4, sim.UGIN], False,
                  [1, 2, 3, 4, 5, 6, 7, 7, 12]),
                 ("Gemstone Caverns", self.MORE, ["Gemstone Caverns", *wastes], [], True, [3, 3]),
                 ("Reliquary Tower", self.MORE, ["Planar Nexus", "Urza's Mine"],
