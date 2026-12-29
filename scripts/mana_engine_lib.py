@@ -233,10 +233,16 @@ class Land:
     a land out ``grants`` it. ``placed_as`` could not say so: a search and a
     fetch land would not count that colour either, and here they do for this
     land out, and in the library where they have no ``choice``.
-    ``turns``: how many turns it is out, the one it comes out on the first of
-    them, for a land that leaves by itself ("Sacrifice after III."); by default
-    it stays. It leaves on the turn after them, once the card is drawn and
-    before the land drop, and from then on nothing counts it.
+    ``turns``: on which of its turns it leaves by itself, the one it comes out
+    on the first: 3 for a Saga of three chapters ("Sacrifice after III."). By
+    default it stays. As that turn begins it is tapped beside the lands out (a
+    Saga, while its last chapter waits to resolve), and gone before the land
+    drop: its mana is there for that turn's casts, and nothing counts the land
+    from then on. It makes mana on each turn until then too, but for the first
+    where it enters tapped or is a creature. Lands that leave on
+    one turn are all tapped before one goes. What the lands that stay make on
+    that turn is read once it is gone, less where that turns on it: a floor for
+    those already out, which could be tapped while it is there.
     ``stands_as``: the land types it has besides ``types`` while it is out (a
     fetch land that is kept, for the lands it could find), where a condition
     (``NeedsLand``, ``EnteredOrLand``), a ``PerType``, an ``AddsToLands`` or a
@@ -677,9 +683,9 @@ class ManaDeck:
                 raise self.refusal(f"{name}: placed_ungranted=True is not read: another land of the deck grants a "
                                    "colour that this one does not make, and it has no richer, copied or counted "
                                    "mana, no placed_as and no other face")
-            if land.turns is not None and not (is_count(land.turns) and land.turns < NUM_TURNS):
-                raise self.refusal(f"{name}: turns={land.turns!r} is not read: it is a whole number of turns, 1 or "
-                                   f"more and fewer than the {NUM_TURNS} of a game")
+            if land.turns is not None and not (is_count(land.turns) and 1 < land.turns <= NUM_TURNS):
+                raise self.refusal(f"{name}: turns={land.turns!r} is not read: it is a whole number of turns, 2 or "
+                                   f"more and at most the {NUM_TURNS} of a game")
             if isinstance(land.makes, Copies) and any(isinstance(other.makes, PerType) or other.back
                                                       for other in self.lands.values()):
                 raise self.refusal(f"{name}: {land.makes} is not read beside a land of two faces or one that makes a "
@@ -801,8 +807,8 @@ class ManaDeck:
                                    "type, makes a mana for each land of a type or has richer mana")
             if land.given_up_as is not None and not self.reads_given_up_as(land):
                 raise self.refusal(f"{name}: given_up_as={land.given_up_as!r} is not read: it is a whole number of "
-                                   "mana, 1 or more and not what the land always makes, on a land that is out for "
-                                   "more than one turn, in a deck where a land gives up others")
+                                   "mana, 1 or more and not what the land always makes, on a land that is still "
+                                   "out at a later land drop, in a deck where a land gives up others")
 
     def __reduce__(self):
         """How a worker process gets it: a read-only table cannot be sent, so
@@ -879,7 +885,7 @@ class ManaDeck:
         """A number that says something: of a land that can be given up, and
         not the one its mana always is."""
         always = len(land.makes.split()) if isinstance(land.makes, str) else None
-        return (is_count(land.given_up_as) and land.given_up_as != always and land.turns != 1
+        return (is_count(land.given_up_as) and land.given_up_as != always and land.turns != 2
                 and any(other.gives_up for other in self.lands.values()))
 
     def reads_adds_to_taps(self, rock: AddsToTaps) -> bool:
@@ -1392,7 +1398,7 @@ class Game:
         self.tapped: set[int] = set()        # indices into lands
         self.sick: set[int] = set()          # those of the lands that are creatures and entered this turn
         self.came_out: list[int] = []        # the turn each of the lands did
-        self.floating: Pool = ()             # the mana of the lands given up this turn
+        self.floating: Pool = ()             # the mana of the lands that left this turn
         self.rocks: list[str] = []
         self.tapped_rocks: set[int] = set()  # indices into rocks
         self.extra: Pool = ()                # what a tap for {C} makes besides (AddsToTaps)
@@ -1504,19 +1510,24 @@ class Game:
         elif land.back:
             self.faces[name] = self.choose_face(name)
         if land.gives_up:
-            self.floating = self.give_up(land.gives_up)
+            self.floating += self.give_up(land.gives_up)
         self.land_drop = len(self.lands)
         return self.put_land(name, tapped)
 
     def give_up(self, count: int) -> Pool:
-        """Sacrifice ``count`` lands (``gives_up``); returns the mana they were
-        tapped for. Run for a turn's land drop, while no index into ``lands``
-        is kept: none is tapped or sick."""
+        """Sacrifice ``count`` lands (``gives_up``) for a turn's land drop;
+        returns the mana they were tapped for."""
         def worth(i):
             name = self.lands[i]
             counted = self.deck.lands[name].given_up_as
             return len(self.land_makes(name, entered=False)) if counted is None else counted, name
-        gone = sorted(range(len(self.lands)), key=worth)[:count]
+        return self.sacrifice(sorted(range(len(self.lands)), key=worth)[:count])
+
+    def sacrifice(self, gone: list[int]) -> Pool:
+        """Take the lands ``gone``, indices into ``lands``, off the
+        battlefield; returns the mana they were tapped for, each before one of
+        them goes. Run while no other index into ``lands`` is kept: none is
+        tapped, sick or this turn's land drop."""
         made = tuple(mana for i in gone for mana in self.land_taps(self.lands[i], entered=False))
         stay = [i for i in range(len(self.lands)) if i not in gone]
         self.lands, self.came_out = [self.lands[i] for i in stay], [self.came_out[i] for i in stay]
@@ -1639,11 +1650,10 @@ class Game:
                 self.point(left)
 
     def lands_leave(self):
-        """The lands whose ``turns`` are over leave. Run while no index into
-        ``lands`` is kept: none is tapped, sick or this turn's land drop."""
-        stay = [i for i, name in enumerate(self.lands)
-                if name not in self.engine.leaves or self.turn - self.came_out[i] < self.engine.leaves[name]]
-        self.lands, self.came_out = [self.lands[i] for i in stay], [self.came_out[i] for i in stay]
+        """The lands on the last of their ``turns`` are tapped and leave."""
+        self.floating = self.sacrifice([
+            i for i, name in enumerate(self.lands)
+            if name in self.engine.leaves and self.turn - self.came_out[i] == self.engine.leaves[name] - 1])
 
     def mana_cards(self) -> Iterable[str]:
         """The deck's rocks, searches and mana creatures, in the order a turn

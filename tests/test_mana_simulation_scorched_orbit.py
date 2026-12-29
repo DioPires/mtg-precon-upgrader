@@ -3,7 +3,7 @@
 Expected values are read off the card texts (data/card-metadata.json,
 2026-12-09) and, for the cards this module reads as floors, off its stated
 readings (its docstring): the enters-tapped conditions of the lands, Yavimaya,
-Cradle of Growth's Forest grant, Urza's Saga's two turns of {C}, the land
+Cradle of Growth's Forest grant, Urza's Saga's three turns of {C}, the land
 searches, Harrow read net of its sacrifice, the fetch lands kept on the
 battlefield, the lands never played, the mana creatures whose mana is not read,
 and a hybrid cost (Deathrite Shaman's {B/G}, a card the deck held until swap
@@ -147,8 +147,8 @@ class LandReadingTests(unittest.TestCase):
         # "Each land is a Forest in addition to its other land types.": {G}
         # beside its own colours, and {G} alone for a land of {C}, which no
         # cost of the deck asks for. The land on turn 1, Yavimaya, drawn on
-        # turn 2, then: both out on turn 3, untapped. Urza's Saga is gone by
-        # then (UrzasSagaTests).
+        # turn 2, then: both out on turn 3, untapped. Urza's Saga is no land
+        # out by then, though its last mana is in that point (UrzasSagaTests).
         beside = {"B": "BG", "R": "RG", "G": "G", "RG": "RG", "BG": "BG", "BR": "BRG", "BRG": "BRG", "C": "G"}
         for name, made in {**self.READINGS, **self.TAPPED}.items():
             if name in (YAVIMAYA, SAGA):
@@ -307,46 +307,65 @@ class LandDropTests(unittest.TestCase):
 
 class UrzasSagaTests(unittest.TestCase):
     """Urza's Saga: "As this Saga enters and after your draw step, add a lore
-    counter. Sacrifice after III." and, chapter I, "{T}: Add {C}.". Kept, and
-    low: it is gone on its third turn, before the land drop. The card can still
-    tap for {C} then, while chapter III waits to resolve."""
+    counter. Sacrifice after III." and, chapter I, "{T}: Add {C}.". On its third
+    turn it is tapped while chapter III waits to resolve, and sacrificed before
+    a land can be played; that {C} is there for the turn."""
 
-    def test_urzas_saga_makes_colourless_on_two_turns_then_leaves(self):
+    def test_urzas_saga_makes_colourless_on_three_turns_then_is_gone(self):
         # The kept seven hold a Forest and Urza's Saga. Turn 1: the Forest
         # (12: untapped, one colour; the Saga 10): 1. Turn 2: the Saga, chapter
         # I's "{T}: Add {C}.": 2. Turn 3: chapter II, the Saga still taps for
-        # {C}: 2. Turn 4: its third turn, and it is gone: the Forest alone, 1.
-        # (Read as a land that stays, or that taps on its third turn: 2.)
+        # {C}: 2. Turn 4: chapter III; tapped once more, then sacrificed: 2.
+        # Turn 5: the Forest alone, 1.
         stats = drawn_game(["Forest", "Urza's Saga"])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4)], [1, 2, 2, 1])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4, 5)], [1, 2, 2, 2, 1])
 
     def test_the_saga_gone_is_no_land_for_fabled_passage(self):
         # Turn 1: the Saga, whose {C} pays for Sol Ring: {C}{C}. Turn 2: the
-        # Swamp drawn: 4. Turn 3: the Saga is gone; the Mountain: 4. Turn 4:
-        # Fabled Passage beside two lands, tapped: 4. (With the Saga still
-        # counted it is the fourth land, untapped: 5.) Turn 5: 5.
+        # Swamp drawn: 4. Turn 3: the Saga's {C} once more, and it is gone; the
+        # Mountain: 5. Turn 4: Fabled Passage beside two lands, tapped: 4.
+        # (With the Saga still counted it is the fourth land, untapped: 5.)
+        # Turn 5: 5.
         stats = drawn_game([SAGA, "Sol Ring"], [COLOSSUS, "Swamp", "Mountain", PASSAGE])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4, 5)], [2, 4, 4, 4, 5])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4, 5)], [2, 4, 5, 4, 5])
 
     def test_it_leaves_before_the_land_drop_of_its_third_turn(self):
         # The Swamp (12), then the Saga (10) on turn 2, the Mountain drawn on
-        # turn 3. Turn 4, the Saga's third, draws Fabled Passage: beside the
-        # Swamp and the Mountain alone, tapped. (Beside the Saga too, untapped.)
+        # turn 3. Turn 4, the Saga's third: its {C}; then Fabled Passage, drawn
+        # that turn, beside the Swamp and the Mountain alone, tapped. (Beside
+        # the Saga too, untapped.)
         game = kept(["Swamp", SAGA], [COLOSSUS] * 2 + ["Mountain", PASSAGE], last=4)
-        self.assertEqual((lands(game), points(game)), (["Swamp", "Mountain", f"{PASSAGE} (tapped)"], [["B", "R"]]))
+        self.assertEqual((lands(game), points(game)), (["Swamp", "Mountain", f"{PASSAGE} (tapped)"], [["B", "C", "R"]]))
 
     def test_each_of_two_counts_its_own_turns(self):
-        # Turn 1: one Saga, 1. Turn 2: both, 2. Turn 3: the first is gone, 1.
-        # Turn 4: none.
+        # Turn 1: one Saga, 1. Turn 2: both, 2. Turn 3: both tapped, the first
+        # for the last time, 2. Turn 4: the second, 1. Turn 5: none.
         stats = drawn_game([SAGA, SAGA])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4)], [1, 2, 1, 0])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4, 5)], [1, 2, 2, 1, 0])
 
-    def test_beside_yavimaya_it_makes_green_for_its_two_turns(self):
+    def test_beside_yavimaya_it_makes_green_for_its_three_turns(self):
         # Yavimaya (12) on turn 1, the Saga (10, and 2 for her green) on turn
-        # 2: {G}{G} on turns 2 and 3, {G} on turn 4.
+        # 2: {G}{G} on turns 2, 3 and 4, {G} on turn 5.
         stats = drawn_game([SAGA, YAVIMAYA])
-        self.assertEqual([[stats[key][t][0] for t in (1, 2, 3, 4)] for key in ("mana_by_turn", "g_by_turn")],
-                         [[1, 2, 2, 1]] * 2)
+        self.assertEqual([[stats[key][t][0] for t in (1, 2, 3, 4, 5)] for key in ("mana_by_turn", "g_by_turn")],
+                         [[1, 2, 2, 2, 1]] * 2)
+
+    def test_its_last_mana_is_made_before_the_land_drop(self):
+        # Turn 3, the Saga's third, draws Yavimaya: she is played once it is
+        # gone, so it made {C}, not {G}.
+        game = kept([SAGA], [COLOSSUS, COLOSSUS, YAVIMAYA], last=3)
+        self.assertEqual((lands(game), points(game)), ([YAVIMAYA], [["C", "G"]]))
+
+    def test_its_last_mana_pays_that_turn(self):
+        # The Forest, then the Saga on turn 2. Turn 4, its third, draws Nature's
+        # Lore ({1}{G}): {C} and {G} pay, and a Forest comes out untapped. Turn
+        # 4 of another game: the Swamp, the Mountain and the Forest drawn then
+        # and the {C} pay for Hearthhull ({1}{B}{R}{G}), as no later turn's
+        # three lands would.
+        game = kept(["Forest", SAGA], [COLOSSUS] * 3 + [LORE], ["Forest"], last=4)
+        stats = drawn_game(["Swamp", SAGA], [COLOSSUS] * 2 + ["Mountain", "Forest"])
+        self.assertEqual((lands(game), points(game), stats["commander_castable_turn"]),
+                         (["Forest", "Forest"], [["C", "G"], ["G"]], [4]))
 
     def test_the_mulligan_counts_it_as_a_land(self):
         # The Saga and a Forest: two sources, kept. The Saga alone: one.

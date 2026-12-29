@@ -11,7 +11,7 @@ _gathering_shadow.py, _hidden_legion.py, _hoard_and_bleed.py,
 _perpetual_bloom.py, _scorched_orbit.py, _stampede_acres.py,
 _the_white_forge.py, _tidal_legion.py, _verdant_tide.py,
 _witherbloom_the_balancer.py, _zada_hedron_grinder.py, _mana_cards.py and
-_tables.py); fifty-one things no deck's cards show whole (what a land that
+_tables.py); fifty-two things no deck's cards show whole (what a land that
 copies takes of a land whose richer mana is not there, and of one that could
 make more beside it, which mana a land waits for, a land placed as mana it does
 not make then where lands are played, counted or found, which cards out are an
@@ -45,7 +45,8 @@ leaves by itself, stands as other types or is never played, or a rule that
 counts lands, which land is given up, what is added to a tap for {C} of each
 kind of card, a land that transforms among the modal ones the
 console counts, a land that leaves which a search found, which grants a type or
-beside which a creature enters, the types a land stands as for a count of lands
+beside which a creature enters, what it is tapped for on its last turn and what
+the lands that stay make then, where that turns on the lands out, the types a land stands as for a count of lands
 and for what does not read the lands out, a search's or a fetch land's choice
 by missing colours in each of its forms, two copies of a search in the order
 the hand holds them, a land never played that a caller counts or that is a
@@ -1948,45 +1949,49 @@ class SearchesAsHeldTests(unittest.TestCase):
 class LeavingLandTests(unittest.TestCase):
     """A land that leaves (Land.turns), where scorched-orbit's Urza's Saga (its
     games: UrzasSagaTests in tests/test_mana_simulation_scorched_orbit.py)
-    shows less: out for one turn or three, beside one out for longer, put out
-    by a search, tapped, one that grants a type, and beside a land that is a
-    creature. Made up: the Tale, {G}; the Map costs {0}."""
+    shows less: out for other numbers of turns, beside one out for longer, put
+    out by a search, tapped, one that grants a type, beside a land that is a
+    creature, and where what it or another land makes turns on the lands out.
+    Made up: the Tale, {G}, tapped on the last of its turns and gone before that
+    turn's land drop; the Map and the Druid cost {0}."""
 
-    def played(self, lands, hand, draws=(), bottom=(), goes=engine.Goes.BATTLEFIELD, turns=(1, 2, 3, 4, 5)):
+    def played(self, lands, hand, draws=(), bottom=(), goes=engine.Goes.BATTLEFIELD, turns=(1, 2, 3, 4, 5),
+               creatures=None):
         """One game's (mana, white, green) of ``turns``."""
         deck = engine.ManaDeck(
-            "probe-deck", "WG", "{9}", engine.Rules(7, 1, False), rocks={},
+            "probe-deck", "WG", "{9}", engine.Rules(7, 1, False), rocks={}, commander="Queen",
             lands={"Field": engine.Land("W", 5, types="Meadow"), "Bog": engine.Land("C", 0, types="Marsh"), **lands},
-            searches={"Map": engine.LandSearch("Marsh", (goes,))})
+            searches={"Map": engine.LandSearch("Marsh", (goes,))}, creatures=creatures or {})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
-                    "Bait": BAIT, "Map": {"type_line": "Sorcery", "mana_cost": "{0}", "cmc": 0}}
+                    "Bait": BAIT, "Map": {"type_line": "Sorcery", "mana_cost": "{0}", "cmc": 0},
+                    "Druid": {"type_line": "Creature", "mana_cost": "{0}", "cmc": 0},
+                    "Queen": {"type_line": "Legendary Creature — Elf"}}
         return figures(made_up_game(deck, dealt(hand, draws, bottom), metadata), turns, "WG")
 
-    def test_it_is_out_for_as_many_turns_as_it_says(self):
+    def test_it_is_tapped_on_as_many_turns_as_it_says(self):
         # T1 the Field, T2 the Tale: {G} on as many turns as it says, from T2.
-        for turns, out in ((1, 1), (3, 3), (None, 4)):
+        for turns, out in ((2, 2), (3, 3), (None, 4)):
             with self.subTest(turns=turns):
                 self.assertEqual(self.played({"Tale": engine.Land("G", 0, turns=turns)}, ["Field", "Tale"]),
                                  [(1, 1, 0), *[(2, 1, 1)] * out, *[(1, 1, 0)] * (4 - out)])
 
     def test_one_that_comes_after_another_has_left_has_its_own_turns(self):
-        # T1 the Tale, T2 the Field, T3 the Bog, {C}, as the Tale is gone; T4 a
-        # second Tale: {G} on T4 and T5, not on T6.
+        # T1 the Tale, whose {G} is there on T2 too, beside the Field; T3 the
+        # Bog, {C}; T4 a second Tale: {G} on T4 and T5, not on T6.
         self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=2)}, ["Tale", "Field", "Bog"],
                                      ["Blank"] * 3 + ["Tale"], turns=range(1, 7)),
                          [(1, 0, 1), (2, 1, 1), (2, 1, 0), (3, 1, 1), (3, 1, 1), (2, 1, 0)])
 
-    def test_two_out_at_once_leave_each_after_its_own_turns(self):
-        # T1 the Tale {G}, out for two turns; T2 the Epic {W}, out for three.
-        # T3 the Tale is gone; the Epic makes {W} on T3 and T4, its last. T5
-        # nothing.
+    def test_two_leave_each_on_its_own_last_turn(self):
+        # T1 the Tale {G}, for two turns; T2, its last, the Epic {W}, for three:
+        # {W} on T3 and T4, its last. T5 nothing.
         self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=2), "Epic": engine.Land("W", 7, turns=3)},
                                      ["Tale", "Epic"]),
                          [(1, 0, 1), (2, 1, 1), (1, 1, 0), (1, 1, 0), (0, 0, 0)])
 
     def test_the_other_lands_stay_however_long_they_are_out(self):
         # T1 the Field, T6 the Tale for two turns: the Field's {W} from T5 to
-        # T9, the Tale's {G} on T6 and T7.
+        # T9, the Tale's {G} on T6 and T7 alone.
         self.assertEqual(self.played({"Tale": engine.Land("G", 0, turns=2)}, ["Field", "Bait"],
                                      ["Blank"] * 5 + ["Tale"], turns=range(5, 10)),
                          [(1, 1, 0), (2, 1, 1), (2, 1, 1), (1, 1, 0), (1, 1, 0)])
@@ -2001,24 +2006,93 @@ class LeavingLandTests(unittest.TestCase):
                                              ["Blank", "Map"], ["Tale"], goes, (2, 3, 4)), want)
 
     def test_a_land_that_comes_as_it_leaves_is_tapped_in_its_own_place(self):
-        # T1 the Tale, T2 the Field, T3: the Tale is gone; the Mire, tapped,
-        # and the Dryad, a creature, whose mana waits, take its place: the
-        # Field's {W} alone, not theirs.
+        # T1 the Tale, T2 the Field. T3, the Tale's last: its {G}; the Mire,
+        # tapped, or the Dryad, a creature, whose mana waits, comes out once it
+        # is gone: the Field's {W} besides, not theirs. T4 theirs.
         for name, land in (("Mire", engine.Land("G", 0, engine.Tapped())),
                            ("Dryad", engine.Land("G", 0, creature=True))):
             with self.subTest(land=name):
-                self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=2), name: land}, ["Tale", "Field"],
+                self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=3), name: land}, ["Tale", "Field"],
                                              ["Blank", "Blank", name], turns=(1, 2, 3, 4)),
-                                 [(1, 0, 1), (2, 1, 1), (1, 1, 0), (2, 1, 1)])
+                                 [(1, 0, 1), (2, 1, 1), (2, 1, 1), (2, 1, 1)])
 
     def test_what_it_grants_goes_with_it(self):
         # T1 the Tale, whose land type each land has, with its {G}; T2 the
-        # Field: {W} or {G}. T3: gone, {W} alone; the Snarl, drawn then, finds
-        # no Marsh out and enters tapped.
-        lands = {"Tale": engine.Land("G", 9, types="Marsh", grants=("Marsh", "G"), turns=2),
+        # Field: {W} or {G}. T3, its last: its {G}, and gone, the Field's {W}
+        # alone (low: the Field could be tapped for {G} while it is there); the
+        # Snarl, drawn then, finds no Marsh out and enters tapped.
+        lands = {"Tale": engine.Land("G", 9, types="Marsh", grants=("Marsh", "G"), turns=3),
                  "Snarl": engine.Land("G", 0, engine.NeedsLand("Marsh"))}
         self.assertEqual(self.played(lands, ["Tale", "Field"], ["Blank", "Blank", "Snarl"], turns=(1, 2, 3, 4)),
-                         [(1, 0, 1), (2, 1, 2), (1, 1, 0), (2, 1, 1)])
+                         [(1, 0, 1), (2, 1, 2), (2, 1, 1), (2, 1, 1)])
+
+    def test_its_last_tap_is_beside_the_lands_out(self):
+        # The Tale for three turns, T1 or, beside the Field, T2; what it is
+        # tapped for on its last is what it makes with every land still out,
+        # itself among them, and nothing a turn later. A {G} for each Marsh,
+        # itself and the Bog: two. {W} or {G} while a Marsh is out, itself.
+        # {W} or {G} beside the Field's {W}. The {G} the Druid of T1 adds to its
+        # tap. As a creature it is not summoning sick. The face it was played
+        # as, {G}, beside the Field. {G} for Elf spells alone, counted as that.
+        other = ("WG", engine.NeedsOtherMana("W"))
+        for label, tale, hand, want in (
+                ("a mana for each land", engine.Land(engine.PerType("G", "Marsh"), 9, types="Marsh", turns=3),
+                 ["Tale", "Bog"], [(1, 0, 1), (3, 0, 2), (3, 0, 2), (1, 0, 0)]),
+                ("richer beside a land", engine.Land(
+                    "C", 9, types="Marsh", richer=("WG", engine.NeedsLand("Marsh")), turns=3),
+                 ["Tale"], [(1, 1, 1), (1, 1, 1), (1, 1, 1), (0, 0, 0)]),
+                ("richer beside other mana", engine.Land("C", 0, richer=other, turns=3),
+                 ["Field", "Tale"], [(1, 1, 0), (2, 2, 1), (2, 2, 1), (2, 2, 1)]),
+                ("what a creature adds", engine.Land("C", 9, types="Marsh", turns=3),
+                 ["Tale", "Druid"], [(1, 0, 0), (2, 0, 1), (2, 0, 1), (0, 0, 0)]),
+                ("a creature", engine.Land("G", 9, creature=True, turns=3),
+                 ["Tale"], [(0, 0, 0), (1, 0, 1), (1, 0, 1), (0, 0, 0)]),
+                ("a land of two faces", engine.Land("W", 0, back="G", turns=3),
+                 ["Field", "Tale"], [(1, 1, 0), (2, 1, 1), (2, 1, 1), (2, 1, 1)]),
+                ("mana for a kind alone", engine.Land(
+                    "C", 9, only_for=engine.OnlyFor("G", "Elf", counted=True), turns=3),
+                 ["Tale"], [(1, 0, 1), (1, 0, 1), (1, 0, 1), (0, 0, 0)])):
+            with self.subTest(label):
+                self.assertEqual(self.played({"Tale": tale}, hand, turns=(1, 2, 3, 4), creatures={
+                    "Druid": engine.AddsToLands("G", "Marsh")}), want)
+
+    def test_two_on_their_last_turn_are_tapped_beside_each_other(self):
+        # T1 the Tale, for three turns; T2 the Pool, for two, which copies its
+        # {G}. T3 is the last of both: {G}{G}. T4 nothing.
+        self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=3), "Pool": engine.Land(
+            engine.Copies(), 0, turns=2)}, ["Tale", "Pool"], turns=(1, 2, 3, 4)),
+            [(1, 0, 1), (2, 0, 2), (2, 0, 2), (0, 0, 0)])
+
+    def test_a_land_that_stays_is_read_without_it_on_its_last_turn(self):
+        # T1 the Tale, a Marsh for three turns; T2 the Mirror, which copies its
+        # {G}, or the Shrine, a {G} for each Marsh. T3: the Tale's {G} alone
+        # (low: tapped while it is there they make {G}).
+        for name, makes in (("Mirror", engine.Copies()), ("Shrine", engine.PerType("G", "Marsh"))):
+            with self.subTest(land=name):
+                self.assertEqual(self.played({"Tale": engine.Land("G", 9, types="Marsh", turns=3),
+                                              name: engine.Land(makes, 0)}, ["Tale", name], turns=(1, 2, 3, 4)),
+                                 [(1, 0, 1), (2, 0, 2), (1, 0, 1), (0, 0, 0)])
+        # The Sieve, {W} or {G} while another permanent makes {G}, {C} without:
+        # on T3 the Tale's {G} and {C} (low likewise).
+        self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=3), "Sieve": engine.Land(
+            "C", 0, richer=("WG", engine.NeedsOtherMana("G")))}, ["Tale", "Sieve"], turns=(1, 2, 3, 4)),
+            [(1, 0, 1), (2, 1, 2), (2, 0, 1), (1, 0, 0)])
+
+    def test_a_search_on_its_last_turn_does_not_see_it(self):
+        # T1 the Tale, T2 the Field, T3, its last, the Map: no land out makes
+        # {G}, so the Glade is found, not the Dune {W} nearer to the bottom.
+        self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=3), "Glade": engine.Land(
+            "G", 0, types="Marsh"), "Dune": engine.Land("W", 0, types="Marsh")}, ["Tale", "Field"],
+            ["Blank", "Blank", "Map"], ["Dune", "Glade"], turns=(1, 2, 3, 4)),
+            [(1, 0, 1), (2, 1, 1), (3, 1, 2), (2, 1, 1)])
+
+    def test_a_fetch_land_on_its_last_turn_does_not_count_it(self):
+        # T1 the Tale, T2 the Field, T3, its last, the Road, whose Glade is
+        # untapped with three lands out: two are.
+        self.assertEqual(self.played({"Tale": engine.Land("G", 9, turns=3), "Glade": engine.Land(
+            "G", 0, types="Marsh"), "Road": engine.Fetch("Marsh", 0, untapped_from=3)}, ["Tale", "Field"],
+            ["Blank", "Blank", "Road"], ["Glade"], turns=(1, 2, 3, 4)),
+            [(1, 0, 1), (2, 1, 1), (2, 1, 1), (2, 1, 1)])
 
 
 class StandsAsTests(unittest.TestCase):
@@ -2439,24 +2513,28 @@ class BesideTheOtherPartsTests(unittest.TestCase):
 
     def test_a_land_that_asks_beside_a_land_of_another_part(self):
         # T1 the Gate, as it enters {W} or {G}; T2 the Fen, a land of the type
-        # it asks for: out for two turns, {C} again on T4; one that stands as
-        # it; one never played, so T2 the Bog, and {C} from then on; one of
-        # three mana. And the Gate itself out for two turns beside a Fen that
-        # stays.
+        # it asks for: one for two turns, whose {W} on T3 is beside a Gate of
+        # {C} again (low: the Gate could be tapped while it is there); one that
+        # stands as it; one never played, so T2 the Bog, and {C} from then on;
+        # one of three mana. And the Gate itself beside a Fen that stays: for
+        # three turns, on T3, its last, {W} or {G} still; for two, {C} on T2,
+        # tapped before the Fen comes.
         meadow = engine.EnteredOrLand("Meadow")
         gate, fen = engine.Land("C", 9, richer=("WG", meadow)), engine.Land("W", 0, types="Meadow")
         bog = engine.Land("W", -99)
         for label, lands, want in (
                 ("leaves", {"Gate": gate, "Fen": engine.Land("W", 0, types="Meadow", turns=2)},
-                 [(1, 1, 1), (2, 2, 1), (2, 2, 1), (1, 0, 0)]),
+                 [(1, 1, 1), (2, 2, 1), (2, 1, 0), (1, 0, 0)]),
                 ("stands as it", {"Gate": gate, "Fen": engine.Land("W", 0, stands_as="Meadow"), "Other": fen},
                  [(1, 1, 1), (2, 2, 1), (2, 2, 1), (2, 2, 1)]),
                 ("is never played", {"Gate": gate, "Fen": engine.NeverPlayed(), "Other": fen, "Bog": bog},
                  [(1, 1, 1), (2, 1, 0), (2, 1, 0), (2, 1, 0)]),
                 ("makes three mana", {"Gate": gate, "Fen": engine.Land("W W W", 0, types="Meadow")},
                  [(1, 1, 1), (4, 4, 1), (4, 4, 1), (4, 4, 1)]),
-                ("stays, the Gate does not", {"Gate": engine.Land("C", 9, richer=("WG", meadow), turns=2), "Fen": fen},
-                 [(1, 1, 1), (2, 2, 1), (1, 1, 0), (1, 1, 0)])):
+                ("comes as the Gate leaves", {"Gate": engine.Land("C", 9, richer=("WG", meadow), turns=2), "Fen": fen},
+                 [(1, 1, 1), (2, 1, 0), (1, 1, 0), (1, 1, 0)]),
+                ("stays, the Gate does not", {"Gate": engine.Land("C", 9, richer=("WG", meadow), turns=3), "Fen": fen},
+                 [(1, 1, 1), (2, 2, 1), (2, 2, 1), (1, 1, 0)])):
             with self.subTest(fen=label):
                 self.assertEqual(figures(self.played(
                     ["Gate", "Fen", *(["Bog"] if "Bog" in lands else [])], lands), [1, 2, 3, 4], "WG"), want)
@@ -2547,7 +2625,7 @@ class BesideTheOtherPartsTests(unittest.TestCase):
         # T2 the Monk is paid, {W}{G} from T3 on for Elf spells alone. (Turns 1
         # to 5: mana, white, green.) The Queen, {8}, is payable with the Monk's
         # two where she is an Elf, without them where she is not.
-        # leaves: the Odd {C} on T2 and T3. never played: the Bog on T2. gives up: the Lotus takes the
+        # leaves: the Odd {C} on T2 and T3, its last. never played: the Bog on T2. gives up: the Lotus takes the
         # Field on T2, {W}{W}{W} from T3 on. as a number: the Field counts as
         # three, so the Hill of T2 goes on T3, the Lotus there from T4 on.
         # no limit: two Bogs {C} and both creatures on T1.
@@ -2712,25 +2790,26 @@ class LandsGivenUpTests(unittest.TestCase):
         return figures(made_up_game(deck, dealt(hand, draws), metadata), range(1, 6), "WG")
 
     def test_a_land_that_leaves_counts_its_turns_past_another_given_up(self):
-        # T1 the Field, T2 the Saga {C}, out for three turns. T3 the Lotus: the
-        # Field goes, its {W} beside the Saga's {C}: 2. T4 the Saga, on its
-        # third turn, and {W}{W}{W}: 4. T5: 3. (By the Field's turn: gone on T4.)
+        # T1 the Field, T2 the Saga {C}, for three turns. T3 the Lotus: the
+        # Field goes, its {W} beside the Saga's {C}: 2. T4 the Saga's last, and
+        # {W}{W}{W}: 4. T5: 3. (By the Field's turn: gone on T3.)
         self.assertEqual(self.played(["Field", "Saga", "Lotus"], {
             "Saga": engine.Land("C", 6, turns=3), "Lotus": engine.Land("W W W", 0, engine.Tapped(), gives_up=1)}),
             [(1, 1, 0), (2, 1, 0), (2, 1, 0), (4, 3, 0), (3, 3, 0)])
 
     def test_a_land_that_leaves_is_not_there_to_give_up(self):
-        # T1 the Saga {C}, out for two turns, T2 the Field. T3 the Saga is gone
-        # and one land is out, too few for the Lotus: {W}. T4 the Hill; T5 the
-        # Lotus takes both, {W}{G}. (By the lands of T2: played on T3.)
+        # T1 the Saga {C}, for three turns, T2 the Field. T3 the Saga is tapped
+        # and gone, and one land is out, too few for the Lotus: {C}{W}. T4 the
+        # Hill; T5 the Lotus takes both, {W}{G}. (By the lands of T2: played on
+        # T3.)
         self.assertEqual(self.played(["Saga", "Field", "Lotus"], {
-            "Saga": engine.Land("C", 12, turns=2), "Lotus": engine.Land("W W W", 0, engine.Tapped(), gives_up=2)},
+            "Saga": engine.Land("C", 12, turns=3), "Lotus": engine.Land("W W W", 0, engine.Tapped(), gives_up=2)},
             draws=["Blank"] * 3 + ["Hill"]),
-            [(1, 0, 0), (2, 1, 0), (1, 1, 0), (2, 1, 1), (2, 1, 1)])
+            [(1, 0, 0), (2, 1, 0), (2, 1, 0), (2, 1, 1), (2, 1, 1)])
 
     def test_a_land_that_gives_up_others_leaves_too(self):
-        # T1 and T2 a Field each. T3 the Lotus, out for two turns, takes one:
-        # {W}{W}. T4 {W}{W}{W} beside the other: 4. T5 that alone.
+        # T1 and T2 a Field each. T3 the Lotus, for two turns, takes one:
+        # {W}{W}. T4, its last, {W}{W}{W} beside the other: 4. T5 that alone.
         self.assertEqual(self.played(["Field", "Field", "Lotus"], {
             "Lotus": engine.Land("W W W", 0, engine.Tapped(), gives_up=1, turns=2)}),
             [(1, 1, 0), (2, 2, 0), (2, 2, 0), (4, 4, 0), (1, 1, 0)])
@@ -3179,16 +3258,15 @@ class CardDataTests(unittest.TestCase):
 
     def test_a_land_that_leaves_is_a_saga(self):
         # Both ways: a land with the type Saga, "Sacrifice after III." The
-        # turns declared, and the chapters of the card: it could tap for mana
-        # on the turn of the last too, a kept reading, which each
-        # deck's docstring says.
+        # turns declared, and the chapters of the card: it is tapped on the turn
+        # of the last too.
         found = {}
         for deck_id in DECKS:
             for name, land in deck_module(deck_id).DECK.lands.items():
                 if "Saga" in self.land_types(name) or land.turns is not None:
                     said = re.search(r"Sacrifice after (I+)\.", METADATA[name]["oracle_text"])
                     found[deck_id, name] = land.turns, said and len(said[1])
-        self.assertEqual(found, {("scorched-orbit", "Urza's Saga"): (2, 3), ("the-white-forge", "Urza's Saga"): (2, 3)})
+        self.assertEqual(found, {("scorched-orbit", "Urza's Saga"): (3, 3), ("the-white-forge", "Urza's Saga"): (3, 3)})
 
     def test_a_land_that_takes_lands_as_it_enters_gives_them_up_or_is_never_played(self):
         # Both ways: "When this land enters, sacrifice a land." or "two lands".
@@ -3895,15 +3973,15 @@ class DeclarationTests(unittest.TestCase):
               for later in ("Meadow", None, *(engine.Land("W", 1, richer=richer) for richer in ("WG", ("WG", None))))),
             *((f"a land given up as {number!r}", beside({**givers, "Lotus": lotus}, "C", 1, given_up_as=number),
                f"Odd Land: given_up_as={number!r} is not read: it is a whole number of mana, 1 or more and not what "
-               "the land always makes, on a land that is out for more than one turn, in a deck where a land gives up "
-               "others")
+               "the land always makes, on a land that is still out at a later land drop, in a deck where a land gives "
+               "up others")
               for number in (0, -1, 2.0, "2", True, False, (2,), 1)),
             *((f"a land of {makes!r} given up as the mana it makes", beside(
                 {**givers, "Lotus": lotus}, makes, 1, given_up_as=number),
                f"Odd Land: given_up_as={number} is not read")
               for makes, number in (("W G", 2), ("C C C", 3))),
             ("a land given up as a number, gone before another land drop", beside(
-                {**givers, "Lotus": lotus}, "C", 1, turns=1, given_up_as=2), "Odd Land: given_up_as=2 is not read"),
+                {**givers, "Lotus": lotus}, "C", 1, turns=2, given_up_as=2), "Odd Land: given_up_as=2 is not read"),
             ("a land given up as a number, its mana counted, before one that gives up others", {"lands": {
                 **givers, "Odd Land": engine.Land(engine.PerType("W", "Meadow"), 1, given_up_as=1), "Lotus": lotus}},
              "Lotus: gives_up=2 is not read"),
@@ -4094,8 +4172,8 @@ class DeclarationTests(unittest.TestCase):
                   *((engine.MissingColours(**{field: mark}), (engine.Goes.BATTLEFIELD,))
                     for field in ("untapped", "by_name") for mark in (1, 0, "yes", None)))),
             *((f"a land out for {turns!r} turns", land("W", 1, turns=turns), f"Odd Land: turns={turns!r} is not read: "
-               "it is a whole number of turns, 1 or more and fewer than the 10 of a game")
-              for turns in (0, -1, 10, 11, 2.0, "2", True, False, (2,))),
+               "it is a whole number of turns, 2 or more and at most the 10 of a game")
+              for turns in (0, -1, 1, 11, 2.0, "2", True, False, (2,))),
             *((f"a land that stands as {types!r}", land("W", 1, types="Meadow", stands_as=types),
                f"Odd Land: stands_as={types!r} is not read: it is land types that the deck asks for of the lands out, "
                "none of them the land's own, each once and one blank between them")
@@ -4374,8 +4452,8 @@ class DeclarationTests(unittest.TestCase):
                            "Crater": engine.Land("C", 1, engine.NeedsOtherLands(2), castable=True, gives_up=1,
                                                  could="W", turns=3, stands_as="Meadow"),
                            "Fen": engine.Land("G", 1, engine.NeedsLand("Meadow")), "Page": engine.NeverPlayed(),
-                           "Saga": engine.Land("C", 1, types="Marsh", turns=2, given_up_as=2),
-                           "Delta": engine.Land("W G", 1, turns=9, given_up_as=1)}}
+                           "Saga": engine.Land("C", 1, types="Marsh", turns=3, given_up_as=2),
+                           "Delta": engine.Land("W G", 1, turns=10, given_up_as=1)}}
         adds = {"lands": givers,
                 "rocks": {**self.GOOD["rocks"], "Monument": engine.AddsToTaps("{5}", "C", keeps=False),
                           "Obelisk": engine.AddsToTaps("{0}", "C", published=engine.Category.SPELLS)}}
@@ -4403,13 +4481,14 @@ class DeclarationTests(unittest.TestCase):
             "Atlas": engine.LandSearch("Marsh", (engine.Goes.TAPPED,), engine.MissingColours(by_name=True))},
             "searches_as_held": True, "lands": {
                 **self.GOOD["lands"], "Road": engine.Fetch("Meadow", 5, choice=engine.MissingColours(by_name=True))}}
-        # A land out for a turn or for nine, whatever else it is, and lands
+        # A land that leaves on its second turn or its tenth, whatever else it
+        # is, and lands
         # never played; and beside them, or a land that gives up others, or a
         # card that adds to a tap, or lands of three mana, what is read of an
         # Aura, a creature that grows, mana for a kind alone and a land that
         # asks how it stands.
-        leaving = {"lands": {**self.GOOD["lands"], "Tale": engine.Land("W", 1, turns=1),
-                             "Epic": engine.Land("C", 1, types="Marsh", grants=("Marsh", "G"), turns=9),
+        leaving = {"lands": {**self.GOOD["lands"], "Tale": engine.Land("W", 1, turns=2),
+                             "Epic": engine.Land("C", 1, types="Marsh", grants=("Marsh", "G"), turns=10),
                              "Verse": engine.Land("W", 1, richer=("WG", engine.NeedsLand("Meadow")), turns=2),
                              "Pool": engine.Land(engine.Copies(), 1, turns=3),
                              "Page": engine.NeverPlayed(), "Leaf": engine.NeverPlayed()}}
@@ -4739,21 +4818,22 @@ class CommandLineTests(unittest.TestCase):
         # {1}{B}{R}{G}. More than five lands are mulliganed. T1 the Tower
         # pays Sol Ring, {C}{C} left; T2, 4 mana, the Tower's of one colour. T4:
         # the Saga (10), after three Towers of {B}, {R} and {G} (payable from
-        # T3): 6; T5 the Saga still: 6. T6 it is gone: 5.
+        # T3): 6; T5 the Saga still, and T6, its last turn: 6. T7: 5.
         "scorched-orbit": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 4,
                             []),
                            ({"Command Tower": 3, "Urza's Saga": 1, "Glacial Chasm": 1, "Sol Ring": 1, "Zuran Orb": 1},
-                            "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 5, 6, 6, 5, 5, 5, 5, 5], True, 3,
+                            "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 5, 6, 6, 6, 5, 5, 5, 5], True, 3,
                             [])],
         # {3}{W}{W}. Seven lands are kept. T1 a Plains pays Sol Ring, {C}{C}
         # left. T3 three Plains and {C}{C} pay Forsaken Monument {5}, one of the
         # spells. T4 the Saga and Sol Ring, one more for the tap of each: three,
         # two and three. T5 Lotus Field takes two of the Plains, whose {W}{W}
-        # is there that turn. T6 the Saga is gone: a Plains, {W}{W}{W} and three.
+        # is there that turn. T6, the Saga's last: a Plains, {W}{W}{W}, three and its
+        # two. T7: 7.
         "the-white-forge": [
             ({"Plains": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, True, 5, []),
             ({"Plains": 3, "Urza's Saga": 1, "Lotus Field": 1, "Sol Ring": 1, "Forsaken Monument": 1},
-             "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 5, 8, 8, 7, 7, 7, 7, 7], True, 3, [])],
+             "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 5, 8, 8, 9, 7, 7, 7, 7], True, 3, [])],
         # {1}{U}{U}. T2 the Pilgrimage {1}{U}, T3 Namor, T4 the Mentor
         # {1}{U}{U}, the second payoff.
         "tidal-legion": [({"Island": 5, "Deeproot Pilgrimage": 1, "Lullmage Mentor": 1},

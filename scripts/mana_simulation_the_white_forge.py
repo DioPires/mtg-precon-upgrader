@@ -13,10 +13,13 @@ Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - Minas Tirith ("enters tapped unless you control a legendary creature") always
   enters untapped: no creature is tracked. Reads high until one would be out.
-- Urza's Saga makes {C} on the turn it is played and on the next, then is gone.
-  By the card it can be tapped once more, on its third turn, in response to its
-  last chapter: reads low. Its Construct tokens and its search (an artifact card
-  of mana cost {0} or {1}: Sol Ring) are not read: low.
+- Urza's Saga makes {C} on three turns: the one it is played on, the next, and
+  its third, when it is tapped in response to its last chapter ("Sacrifice after
+  III.") and gone before a land can be played, so no land for that turn's drop
+  or for Lotus Field. Its {C} is there for the turn's casts, all of them in that
+  main phase. Its search (an artifact card of mana cost {0} or {1}: Sol Ring) is
+  not read: low. Nor is a Construct token, which is no mana and would cost {2}
+  and the Saga's tap: high on a turn that made one.
 - Nykthos, Shrine to Nyx makes {C} alone; its devotion ability is not read:
   low.
 - Lotus Field is played as the goldfish plays it: held until two other lands
@@ -29,7 +32,8 @@ these):
   before a Plains): the total reads low, the {W} does not. It goes after one of
   an earlier name (Reliquary Tower, Scavenger Grounds, Tyrite Sanctum, Urza's
   Saga and War Room after a Plains), as its two mana would have it. Nor does the
-  Saga go first on its last turn: reads low.
+  Saga go first on its second turn, the last on which the Field can take it,
+  though it would make {C} once more and a land that stays every turn: low.
 - Elesh Norn, Mother of Machines would have Lotus Field's trigger happen twice
   as it enters: with four other lands out or more, four given up, not two; with
   two or three, all of them and the Field itself. She is never cast, so two are
@@ -124,7 +128,7 @@ DECK = ManaDeck(
         "Monumental Henge": Land("W", 2, NeedsLand("Plains")),
         "Emeria, the Sky Ruin": Land("W", 1, Tapped()),
         "Lotus Field": Land("W W W", 1, Tapped(), gives_up=2),
-        "Urza's Saga": Land("C", 4, types="Urza's Saga", turns=2),
+        "Urza's Saga": Land("C", 4, types="Urza's Saga", turns=3),
         "Nykthos, Shrine to Nyx": Land("C", 3, given_up_as=2),
         "Buried Ruin": Land("C", 2),
         "Inventors' Fair": Land("C", 2),

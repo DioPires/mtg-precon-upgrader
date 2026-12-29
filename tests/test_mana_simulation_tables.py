@@ -1242,8 +1242,6 @@ ACCEPTED_DIFFERENCES = {
     ("scorched-orbit", "Riveteers Overlook"): {
         "reads": {"mana": ["BRG"], "entry": "tapped"}, "why": STANDING_FETCH + ", tapped"},
     ("scorched-orbit", "Lotus Field"): {"reads": {"neverPlayed": True}, "why": "kept: never played (a floor)"},
-    ("scorched-orbit", "Urza's Saga"): {
-        "reads": {"mana": ["C"], "turns": 2}, "why": "kept: {C} for two turns, chapter III's search not read"},
     ("scorched-orbit", "Lotus Cobra"): {"reads": {}, "why": "kept: no landfall mana"},
     ("scorched-orbit", "Nissa, Resurgent Animist"): {"reads": {}, "why": "kept: no landfall mana"},
     ("scorched-orbit", "Koth, the Geomancer"): {"reads": {}, "why": "kept: no landfall mana"},
@@ -1252,7 +1250,6 @@ ACCEPTED_DIFFERENCES = {
     ("stampede-acres", "Prismatic Vista"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("stampede-acres", "Windswept Heath"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH + " (G/W only)"},
     ("the-white-forge", "Minas Tirith"): {"reads": {"mana": ["W"]}, "why": "kept: always untapped"},
-    ("the-white-forge", "Urza's Saga"): {"reads": {"mana": ["C"], "turns": 2}, "why": "kept: {C} for two turns"},
     ("tidal-legion", "Hydro-Channeler"): {"reads": {}, "why": "parked: restricted mana (simulator plan)"},
     ("tidal-legion", "Rivendell"): {
         # Untapped once the commander is out: Namor the Sub-Mariner ({1}{U}{U})

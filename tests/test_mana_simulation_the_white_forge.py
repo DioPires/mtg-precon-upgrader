@@ -308,10 +308,11 @@ class LandRowTests(unittest.TestCase):
         # three fillers. Turns 1-3: Plains, Ancient Den, Urza's Saga. Turn 4:
         # Lotus Field takes Ancient Den and the Plains (by name, before the
         # Saga), tapped first: {W}{W} and the Saga's {C}, 3. Turn 5: the
-        # Saga's chapter III; it is sacrificed: Lotus Field's {W}{W}{W}, 3.
+        # Saga's chapter III; it is tapped and sacrificed: {C} beside Lotus
+        # Field's {W}{W}{W}, 4. Turn 6: 3.
         stats = pinned_game(["Plains", "Ancient Den", "Urza's Saga", "Lotus Field"] + [FILLER] * 3)
         self.assertEqual((turns(stats, "mana_by_turn", 6), turns(stats, "w_by_turn", 6)),
-                         ([1, 2, 3, 3, 3, 3], [1, 2, 2, 2, 3, 3]))
+                         ([1, 2, 3, 3, 4, 3], [1, 2, 2, 2, 3, 3]))
 
 
 # A card of the deck ({9}) that is neither a land nor a rock, and that no
@@ -571,24 +572,39 @@ class ForsakenMonumentTests(unittest.TestCase):
 
 
 class UrzasSagaTests(unittest.TestCase):
-    """Urza's Saga makes {C} for two turns, then is gone (a floor: by the card
-    it can be tapped on its third turn, in response to its last chapter)."""
+    """Urza's Saga ("As this Saga enters and after your draw step, add a lore
+    counter. Sacrifice after III."; chapter I, "{T}: Add {C}.") makes {C} on
+    three turns: on the third it is tapped in response to its last chapter, and
+    sacrificed before a land can be played."""
 
-    def test_two_turns_and_then_gone_from_the_lands_out(self):
-        for turn, want in ((1, ([SAGA], [(0, 1)])), (2, ([SAGA], [(0, 1)])), (3, ([], [(0, 0)]))):
+    def test_three_turns_on_the_last_of_which_it_is_no_land_out(self):
+        for turn, want in ((1, ([SAGA], [(0, 1)])), (2, ([SAGA], [(0, 1)])), (3, ([], [(0, 1)])),
+                           (4, ([], [(0, 0)]))):
             with self.subTest(turn=turn):
                 game = kept([SAGA], last=turn)
                 self.assertEqual((game.lands, points(game)), want)
 
     def test_its_turns_count_from_the_one_it_was_played(self):
         # Turn 1: a Plains; turn 2: the Saga; turn 3: the Ruin, 3; turn 4: the
-        # Saga is gone, 2.
-        self.assertEqual(mana(4, [SAGA, P, RUIN]), [1, 2, 3, 2])
+        # Saga's third, 3; turn 5: 2.
+        self.assertEqual(mana(5, [SAGA, P, RUIN]), [1, 2, 3, 3, 2])
 
     def test_it_leaves_before_the_land_drop(self):
-        # Turn 3: the Saga of turn 1 is gone and one Plains is out, so Lotus
-        # Field waits: 1, and 1 on turn 4.
-        self.assertEqual(mana(4, [SAGA, FIELD], [BLANK, P]), [1, 2, 1, 1])
+        # Turn 3: the Saga of turn 1 makes its {C} and is gone; one Plains is
+        # out, so Lotus Field waits: 2, and 1 on turn 4.
+        self.assertEqual(mana(4, [SAGA, FIELD], [BLANK, P]), [1, 2, 2, 1])
+
+    def test_lotus_field_comes_as_it_leaves(self):
+        # Turns 1 to 3: a Plains, the Saga, a Plains. Turn 4, the Saga's third:
+        # its {C}; then the Field takes the two Plains, {W}{W}: 3 in all.
+        game = kept([P, SAGA], [BLANK] * 2 + [P, FIELD], last=4)
+        self.assertEqual((game.lands, points(game)), ([FIELD], [(2, 1)]))
+
+    def test_forsaken_monument_adds_to_its_last_tap(self):
+        # Turn 1: a Plains pays Sol Ring. Turn 3: two Plains, the Saga and the
+        # Ring's {C}{C} pay the Monument {5}. Turns 4 and 5: {W}{W}, the Ring's
+        # three and the Saga's two, 7, its last; turn 6: 5.
+        self.assertEqual(mana(6, [P, P, SAGA, RING, MONUMENT]), [2, 4, 5, 7, 7, 5])
 
     def test_lotus_field_takes_it_in_its_second_turn(self):
         # Turn 3: the Field takes the Plains and the Saga, {W}{C}. Turn 4: the
@@ -597,8 +613,9 @@ class UrzasSagaTests(unittest.TestCase):
                          ([1, 2, 2, 3], [1, 1, 1, 3]))
 
     def test_each_of_two_has_its_own_turns(self):
-        # A deck with two: played on turns 1 and 2, gone on turns 3 and 4.
-        self.assertEqual(mana(4, [SAGA, SAGA]), [1, 2, 1, 0])
+        # A deck with two: played on turns 1 and 2, tapped last on turns 3 and
+        # 4.
+        self.assertEqual(mana(5, [SAGA, SAGA]), [1, 2, 2, 1, 0])
 
 
 class NykthosTests(unittest.TestCase):

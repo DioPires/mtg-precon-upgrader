@@ -9,12 +9,15 @@ or not, and so are the other spells in the hand.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Urza's Saga makes {C} the turn it is played and the next, and is gone on its
-  third turn, before the land drop. The card can tap for {C} on that turn too,
-  while chapter III waits to resolve ("Sacrifice after III."): reads low, by
-  that mana. No land can be played before it resolves, so the Saga is rightly
-  no land for that turn's drop. The Constructs of chapter II and the search of
-  chapter III (Sol Ring among its finds) are not read.
+- Urza's Saga makes {C} on three turns: the one it is played on, the next, and
+  its third, when it is tapped while chapter III waits to resolve ("Sacrifice
+  after III."). No land can be played before that, nor any land search played
+  here be cast but Harrow, the one instant among them, so the Saga is no land
+  for that turn's drop, nor for its searches (Harrow: below) and Fabled Passage;
+  its {C} is there for the turn's casts, all of them in that main phase. The
+  search of chapter III (Sol Ring among its finds) is not read: low. Nor is a
+  Construct of chapter II, which is no mana and would cost {2} and the Saga's
+  tap: high on a turn that made one.
 - Glacial Chasm ("When this land enters, sacrifice a land.", no mana) and Lotus
   Field ("sacrifice two lands", three mana of one color) are never played: the
   module gives up no land. Neither counts as a land for the mulligan or in the
@@ -44,7 +47,9 @@ these):
   to one mana the turn it is cast (the card can give up a land already tapped
   for it, and both basics enter untapped). High with one basic left in the
   library, when the card trades a land for a land, and when the land given up
-  would be one of more colours than the basic.
+  would be one of more colours than the basic. Low by a land once Urza's Saga
+  is gone, when the card could have taken the Saga, which leaves anyway, and
+  found two basics.
 - A search takes the land that enters untapped, but for Farseek and Genesis
   Device, which tap it anyway; then the one of most colours that no land out
   makes, its own colours, not the {G} it would have beside Yavimaya; then of
@@ -179,7 +184,7 @@ DECK = ManaDeck(
         "Field of the Dead": Land("C", 0, Tapped()),
         "Strip Mine": Land("C", 0),
         "Command Beacon": Land("C", 0),
-        "Urza's Saga": Land("C", 0, types="Urza's Saga", turns=2),
+        "Urza's Saga": Land("C", 0, types="Urza's Saga", turns=3),
         "Glacial Chasm": NeverPlayed(),
         "Lotus Field": NeverPlayed(),
     },
