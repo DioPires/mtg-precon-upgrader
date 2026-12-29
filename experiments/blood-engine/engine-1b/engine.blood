@@ -268,16 +268,17 @@ pub fn ManaEngine.enters_tapped(engine: ManaEngine, tables: Tables, land: mana.i
 
 /// Whether the lands out are enough of its types.
 priv fn ManaEngine.meets(engine: ManaEngine, types: mana.ids.Table<bool>, count: u64, lands: Vec<mana.ids.CardId>) -> bool {
-    engine.of_type(types, lands).len() >= count
+    engine.of_type(types, lands) >= count
 }
 
-/// The lands out of one of `types`.
-priv fn ManaEngine.of_type(engine: ManaEngine, types: mana.ids.Table<bool>, lands: Vec<mana.ids.CardId>) -> Vec<mana.ids.CardId> {
+/// How many of the lands out are of one of `types`; Python lists them, and
+/// nothing in this port reads more of the list than its length.
+priv fn ManaEngine.of_type(engine: ManaEngine, types: mana.ids.Table<bool>, lands: Vec<mana.ids.CardId>) -> u64 {
     assert engine.grants.is_empty()
-    let found: Vec<mana.ids.CardId> = []
+    let found: u64 = 0
     for land in lands {
         if types.at(land) {
-            found.push(land)
+            found += 1
         }
     }
     found
@@ -307,52 +308,57 @@ pub fn count_lands(tables: Tables, hand: Vec<mana.ids.CardId>) -> u64 {
     lands
 }
 
-/// The cards a paid mulligan bottoms: the ones that are no mana source, highest
-/// mana value first. Only when those run out are the rest ranked: a hand of five
-/// or more lands gives up its lands next, the land drop's lowest first, then its
-/// other sources, highest mana value first; any other hand those before its
-/// lands. Lands of one rank go by name, which is the ids' order.
-priv fn ManaEngine.bottom_cards(engine: ManaEngine, tables: Tables, game: Game, count: u64) -> Vec<mana.ids.CardId> {
-    let spells: Vec<mana.ids.CardId> = []
+/// Fills `scratch.bottom` with the cards a paid mulligan bottoms: the ones that
+/// are no mana source, highest mana value first. Only when those run out are the
+/// rest ranked: a hand of five or more lands gives up its lands next, the land
+/// drop's lowest first, then its other sources, highest mana value first; any
+/// other hand those before its lands. Lands of one rank go by name, which is the
+/// ids' order.
+priv fn ManaEngine.bottom_cards(engine: ManaEngine, tables: Tables, game: Game, count: u64, mut scratch: Scratch) {
+    scratch.bottom.clear()
     for card in game.hand {
         if !tables.land_set.at(card) && !tables.mulligan_sources.at(card) {
-            spells.push(card)
+            scratch.bottom.push(card)
         }
     }
-    let bottom = by_value(tables, spells)
-    if bottom.len() < count {
-        let ranked: Vec<(i64, mana.ids.CardId)> = []
-        let sources: Vec<mana.ids.CardId> = []
+    by_value(tables, mut scratch.bottom, mut scratch.keyed)
+    if scratch.bottom.len() < count {
+        scratch.ranked.clear()
+        scratch.others.clear()
         for card in game.hand {
             if tables.land_set.at(card) {
-                ranked.push((game.land_rank(engine, tables, card), card))
+                scratch.ranked.push((game.land_rank(engine, tables, card), card))
             } else if tables.mulligan_sources.at(card) {
-                sources.push(card)
+                scratch.others.push(card)
             }
         }
-        ranked.sort()
-        let lands = [card for (_, card) in ranked]
-        let others = by_value(tables, sources)
-        if lands.len() >= 5 {
-            bottom.append_move(lands)
-            bottom.append_move(others)
-        } else {
-            bottom.append_move(others)
-            bottom.append_move(lands)
+        scratch.ranked.sort()
+        by_value(tables, mut scratch.others, mut scratch.keyed)
+        let lands_first = scratch.ranked.len() >= 5
+        if !lands_first {
+            scratch.bottom.append_copy(scratch.others)
+        }
+        for (_, card) in scratch.ranked {
+            scratch.bottom.push(card)
+        }
+        if lands_first {
+            scratch.bottom.append_copy(scratch.others)
         }
     }
-    bottom.truncate(count)
-    bottom
+    scratch.bottom.truncate(count)
 }
 
-/// Highest mana value first, equal ones as they stood.
-priv fn by_value(tables: Tables, cards: Vec<mana.ids.CardId>) -> Vec<mana.ids.CardId> {
-    let keyed: Vec<(f64, mana.ids.CardId)> = []
+/// Sorts `cards`: highest mana value first, equal ones as they stood.
+priv fn by_value(tables: Tables, mut cards: Vec<mana.ids.CardId>, mut keyed: Vec<(f64, mana.ids.CardId)>) {
+    keyed.clear()
     for card in cards {
         keyed.push((tables.cmc.at(card).to_owned(), card))
     }
     keyed.sort_by { a, b => b.0.cmp(a.0) }
-    [card for (_, card) in keyed]
+    cards.clear()
+    for (_, card) in keyed {
+        cards.push(card)
+    }
 }
 
 /// Every card has an entry in the card data with its type lines.
@@ -381,19 +387,21 @@ priv fn ManaEngine.tables_of(engine: ManaEngine, decklist: Vec<str>, metadata: M
     Tables.new(engine, metadata, land_set, move names)
 }
 
-/// Commander mulligan: the first is free, then London.
-priv fn ManaEngine.deal(engine: ManaEngine, decklist: Vec<mana.ids.CardId>, tables: Tables, mut dealer: Dealer) -> Game fails { Refusal } {
-    let game = Game.new(decklist, mut dealer)?
+/// Commander mulligan: the first is free, then London. The game is played in the
+/// storage of the one `before`.
+priv fn ManaEngine.deal(engine: ManaEngine, move before: Game, decklist: Vec<mana.ids.CardId>, tables: Tables, mut dealer: Dealer, mut scratch: Scratch) -> Game fails { Refusal } {
+    let game = Game.new(move before, decklist, mut dealer)?
     game.draw(7)
     let attempt: u64 = 0
     while engine.should_mulligan(tables, game.hand) && attempt < MAX_MULLIGANS {
         attempt += 1
-        game = Game.new(decklist, mut dealer)?
+        game = Game.new(move game, decklist, mut dealer)?
         game.draw(7)
     }
     game.mulligan_attempt = attempt
     if attempt > 1 {
-        for card in engine.bottom_cards(tables, game, attempt - 1) {
+        engine.bottom_cards(tables, game, attempt - 1, mut scratch)
+        for card in scratch.bottom {
             remove(mut game.hand, card)
             // Place 0 is there in any library.
             game.library.insert(0, card) ?? ()
@@ -408,7 +416,7 @@ priv fn ManaEngine.deal(engine: ManaEngine, decklist: Vec<mana.ids.CardId>, tabl
 /// that hand is read, so one that is not priced is refused beside a payable one;
 /// a card with no cost is passed over.
 priv fn castable(engine: ManaEngine, tables: Tables, game: Game, mut cards: Cards) -> bool fails { Refusal } {
-    for point in game.points {
+    for point in game.points.now() {
         let costs: Vec<Cost> = []
         for card in point.hand {
             if cards.spell(engine.deck, tables, card)? is .Some(cost) {
@@ -443,22 +451,24 @@ pub fn ManaEngine.run_simulation(engine: ManaEngine, decklist: Vec<str>, metadat
     let numbered = tables.names.numbered(decklist)
     let cards = Cards.new(tables.names)
     let record = Record.new(engine.deck)
+    let game = Game.empty()
+    let scratch = Scratch.new()
     for _ in 0..num_games {
-        let game = engine.deal(numbered, tables, mut dealer)?
+        game = engine.deal(move game, numbered, tables, mut dealer, mut scratch)?
         count(mut record.mulligan_attempts, game.mulligan_attempt)
         count(mut record.hand_land_counts, count_lands(tables, game.hand))
         let commander_turn: Option<u64> = .None
         let curve_out = true
         for t in 1..=NUM_TURNS {
-            game.play_turn(engine, tables, mut cards)?
+            game.play_turn(engine, tables, mut cards, mut scratch)?
             let highest: u64 = 0
-            for point in game.points {
+            for point in game.points.now() {
                 highest = std.num.max(highest, point.pool.len())
             }
             record.mana_by_turn.push_entry(t, highest)
             for colour in mut record.colours {
                 let most: u64 = 0
-                for point in game.points {
+                for point in game.points.now() {
                     let of_colour: u64 = 0
                     for mana in point.pool {
                         if mana & colour.bit != 0 {
@@ -473,7 +483,7 @@ pub fn ManaEngine.run_simulation(engine: ManaEngine, decklist: Vec<str>, metadat
             // The points that pay for the commander, read while none has.
             let paying: u64 = 0
             if commander_turn is .None {
-                for point in game.points {
+                for point in game.points.now() {
                     if engine.pay(point.pool, point.commander).is_some() {
                         paying += 1
                     }

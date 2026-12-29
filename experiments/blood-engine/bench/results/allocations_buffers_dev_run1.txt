@@ -1,0 +1,41 @@
+Command, zsh, from the repository root: zsh allocations_dev.sh EMPTY_FOLDER
+Instrumented builds of engine-1b/ (binary 6ce3437c) with --dev, --release and neither: std.perf's counters printed in place of the loop time; the sum of the 16 chunks a deck. EMPTY_FOLDER/counters.diff is the part of that name in allocations_stage1_lto_run1.txt, unchanged.
+--- allocations_dev.sh
+# Run from the repository root with an empty folder as $1 (an absolute path), into
+# which the counters.diff part of allocations_stage1_lto_run1.txt has been saved.
+set -e
+work=$1 results=experiments/blood-engine/bench/results
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+mkdir -p "$work/buffers" "$work/bin"
+cp experiments/blood-engine/engine-1b/*.blood "$work/buffers/"
+uv run python "$results/stage1_profile_2026-12-29/scripts/requests.py" . "$work"      # DECK.json: 100,000 games as 16 seeded chunks
+for source in buffers; do
+    patch -s "$work/$source/main.blood" "$work/counters.diff"
+    for flags in "--dev" "--release" ""; do
+        (cd "$work/$source" && ~/.blood/bin/blood build ${=flags} -o "$work/bin/counted" > /dev/null 2>&1)
+        echo "== $source, flags [$flags], instrumented binary sha1 $(shasum "$work/bin/counted" | cut -c1-40)"
+        for deck in anvil-chorus zada-hedron-grinder broodfire-hatchery; do
+            "$work/bin/counted" < "$work/$deck.json" > "$work/answer.json" 2> "$work/counts.txt"
+            experiments/blood-engine/engine/mana-engine < "$work/$deck.json" 2> /dev/null | cmp - "$work/answer.json"
+            awk -v deck=$deck '{g += $4; a += $6; b += $8; c += $10} END {printf "%s games %d heap_allocs %.0f (%.1f a game) heap_bytes %.0f (%.0f a game) buffer_copies %.0f (%.1f a game); the answer is stage 1'"'"'s, byte for byte\n", deck, g, a, a/g, b, b/g, c, c/g}' "$work/counts.txt"
+        done
+    done
+done
+--- output
+Tue Dec 29 13:01:03 UTC 2026
+13:01  up 12 days,  4:01, 14 users, load averages: 31.06 35.66 36.47
+== buffers, flags [--dev], instrumented binary sha1 1e62ecb7addae62d901201cee99a707b2d451a79
+anvil-chorus games 100000 heap_allocs 11809768 (118.1 a game) heap_bytes 1784873296 (17849 a game) buffer_copies 1126445 (11.3 a game); the answer is stage 1's, byte for byte
+zada-hedron-grinder games 100000 heap_allocs 12665406 (126.7 a game) heap_bytes 1890015824 (18900 a game) buffer_copies 1271275 (12.7 a game); the answer is stage 1's, byte for byte
+broodfire-hatchery games 100000 heap_allocs 13653919 (136.5 a game) heap_bytes 1998397760 (19984 a game) buffer_copies 1370090 (13.7 a game); the answer is stage 1's, byte for byte
+== buffers, flags [--release], instrumented binary sha1 80b57dee65527c50b23f3bc39afeb996f8273a8f
+anvil-chorus games 100000 heap_allocs 10683611 (106.8 a game) heap_bytes 1717708400 (17177 a game) buffer_copies 288 (0.0 a game); the answer is stage 1's, byte for byte
+zada-hedron-grinder games 100000 heap_allocs 11394339 (113.9 a game) heap_bytes 1820432664 (18204 a game) buffer_copies 208 (0.0 a game); the answer is stage 1's, byte for byte
+broodfire-hatchery games 100000 heap_allocs 12405017 (124.1 a game) heap_bytes 1924201568 (19242 a game) buffer_copies 121188 (1.2 a game); the answer is stage 1's, byte for byte
+== buffers, flags [], instrumented binary sha1 80b57dee65527c50b23f3bc39afeb996f8273a8f
+anvil-chorus games 100000 heap_allocs 10683611 (106.8 a game) heap_bytes 1717708400 (17177 a game) buffer_copies 288 (0.0 a game); the answer is stage 1's, byte for byte
+zada-hedron-grinder games 100000 heap_allocs 11394339 (113.9 a game) heap_bytes 1820432664 (18204 a game) buffer_copies 208 (0.0 a game); the answer is stage 1's, byte for byte
+broodfire-hatchery games 100000 heap_allocs 12405017 (124.1 a game) heap_bytes 1924201568 (19242 a game) buffer_copies 121188 (1.2 a game); the answer is stage 1's, byte for byte
+exit 0
+Tue Dec 29 13:01:40 UTC 2026
+13:01  up 12 days,  4:02, 14 users, load averages: 28.92 34.59 36.05

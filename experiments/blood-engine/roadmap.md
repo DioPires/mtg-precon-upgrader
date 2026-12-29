@@ -42,13 +42,13 @@ Every stage reports wall time, CPU time and peak memory against the stage before
    - 0: the harness: labelled binaries, a benchmark of Blood against Blood with a control, the same-records check, the refusal cases. No speed change. **Done 2026-12-29** (`results.md`, Change 0).
    - 1: flags only: stage 1's source built with `--lto thin`. **Done 2026-12-29, kept**: 7 to 8% fewer cycles on each deck (`results.md`, Change 1).
    - 2: integer card ids: zones hold ids, and every table and cost memo is read by id. Costs stay lazy: a card is priced when a game first reads it, by the same two readers and in the same order as in Python, so no refusal moves. **Done 2026-12-29, kept**: 53 to 58% fewer cycles on each deck than change 1 (`results.md`, Change 2).
-   - 3: buffers reused across turns and games.
+   - 3: buffers reused across turns and games. **Done 2026-12-29, kept**: 8.7 to 12.5% fewer cycles than change 2 and 8.7 to 11.2% less CPU, a deck, 36 to 40% fewer allocations (`results.md`, Change 3).
    - 4: payment without building lists.
    - 5: records kept in arrays.
    - 6: threads: one process plays the 16 chunks on a pool.
 
    The answer's format stays version 1, JSON; it is chosen anew in stage 3. Python is timed again once, at the end, together with stage 1 and every change that passed its checks.
 3. **Stage 2: the goldfish for the three decks.** The largest share. First step is a profile of which parts of the exporter's goldfish these three decks reach, then the smallest first (anvil-chorus, about 28 CPU-s). Same correctness method: identical records on the same library orders.
-4. **Stage 3: the export path.** Process start, JSON across the boundary and the merge, once the two simulations are in Blood; then what the tests gain from it. An unmeasured expectation: at full size the mana simulation alone takes about half a second of CPU in Blood today (change 2: 0.44 to 0.63 s); the goldfish is not ported and takes 28 to 53 CPU-seconds in Python on these decks, so no figure exists yet for a whole export. If stage 2 brings the goldfish down likewise, full-size coverage could be restored for the ported decks.
+4. **Stage 3: the export path.** Process start, JSON across the boundary and the merge, once the two simulations are in Blood; then what the tests gain from it. An unmeasured expectation: at full size the mana simulation alone takes about half a second of CPU in Blood today (change 3: 0.35 to 0.60 s); the goldfish is not ported and takes 28 to 53 CPU-seconds in Python on these decks, so no figure exists yet for a whole export. If stage 2 brings the goldfish down likewise, full-size coverage could be restored for the ported decks.
 
 Stop when a stage's gain is small against its cost; record why.

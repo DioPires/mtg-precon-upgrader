@@ -1,0 +1,102 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate2.py .
+Settings: each mutant is a copy of engine-1b/ (the source of 6ce3437c) with the change that the script lists, listed under a label of its own in the test process alone; one named test, every case of it (no -x). In run 1 the first, the hand's half of the second, and held, found, bottom, keyed, ranked and others ended in the program's stop, before any record was compared.
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["buffers"]
+run.STAGES.clear()
+run.STAGES["stage1"] = run.Stage(commit="f7ee7534", folder=Path(os.environ["MUT_EXP"]) / "engine", flags=(),
+                                 binary=Path(os.environ["MUT_EXP"]) / "engine" / "mana-engine", sha1="0914dc2b4ec2a3483313b11c9c8d7ba7c621e138")
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate2.py
+"""python mutate2.py REPO: each mutation in a scratch copy of engine-1b/, against one named test, every case of
+it run (no -x). For each case that fails: whether the assertion on the records failed, or the program had stopped."""
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+STO = "experiments/blood-engine/tests/test_storage_between_games.py"
+MULL, OWN = STO+"::test_a_mulligan_bottoms_a_card_of_its_own_seven", STO+"::test_long_games_and_short_ones_in_turn"
+# A card that is not there is passed over, not stopped on: then a list that was not cleared shows in the record.
+PASS_OVER = ("game.blood", "    assert place < cards.len()\n    let _ = cards.try_remove(place)\n", "    let _ = cards.try_remove(place)\n")
+M = {
+ # As in run 1, where the program stopped first; the mulliganed seven's first card alone stays, so that the next seven is kept.
+ "mulliganed-hand-leaves-a-card": ([("game.blood", "        hand: emptied(move before.hand),\n", "        hand: all_but_the_first_gone(move before.hand),\n"), ("game.blood", "pub fn Game.draw(", "priv fn all_but_the_first_gone(move hand: Vec<mana.ids.CardId>) -> Vec<mana.ids.CardId> {\n    hand.truncate(1)\n    hand\n}\n\npub fn Game.draw(")], STO+"::test_a_mulliganed_seven_does_not_stay_in_the_hand"),
+ # The hand of the game before, added once the opening hand is settled and counted, so that both engines take as many deals.
+ "hand-of-the-game-before:own-games": ([("engine.blood", "        game = engine.deal(move game,", "        let left = game.hand.clone()\n        game = engine.deal(move game,"), ("engine.blood", "        let commander_turn: Option<u64> = .None\n", "        game.hand.append_copy(left)\n        let commander_turn: Option<u64> = .None\n")], OWN),
+ "lands-not-emptied:own-games": ([("game.blood", "        lands: emptied(move before.lands),\n", "        lands: move before.lands,\n")], OWN),
+ "held-not-cleared": ([PASS_OVER, ("game.blood", "    scratch.held.clear()\n", "")], STO+"::test_a_payoff_is_cast_from_the_hand_of_its_own_game"),
+ "found-not-cleared": ([PASS_OVER, ("game.blood", "    found.clear()\n", "")], STO+"::test_a_search_finds_a_land_of_its_own_library"),
+ "bottom-not-cleared": ([PASS_OVER, ("engine.blood", "    scratch.bottom.clear()\n", "")], MULL),
+ "keyed-not-cleared": ([PASS_OVER, ("engine.blood", "    keyed.clear()\n", "")], MULL),
+ "ranked-not-cleared": ([PASS_OVER, ("engine.blood", "        scratch.ranked.clear()\n", "")], MULL),
+ "others-not-cleared": ([PASS_OVER, ("engine.blood", "        scratch.others.clear()\n", "")], MULL),
+ # New: the second land's mana in place of the first's, not beside it; the first's alone.
+ "made-cleared-at-each-land": ([("game.blood", "    for goes in search.goes {\n", "    for goes in search.goes {\n        scratch.made.clear()\n")], STO+"::test_a_search_adds_the_mana_of_each_land_it_puts_out"),
+ "made-of-the-first-land-alone": ([("game.blood", "            game.put_land(engine, tables, found, tapped, mut scratch.made)\n", "            let first = scratch.made.clone()\n            game.put_land(engine, tables, found, tapped, mut scratch.made)\n            if !first.is_empty() {\n                scratch.made.clear()\n                scratch.made.append_copy(first)\n            }\n")], STO+"::test_a_search_adds_the_mana_of_each_land_it_puts_out"),
+ # The passing over alone: it changes nothing while every list is cleared, so what fails above is the list.
+ "control:pass-over-alone": ([PASS_OVER], STO),
+}
+for name in sys.argv[2:] or list(M):
+    edits, test = M[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run(["zsh", str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "COLUMNS": "300"}
+    r = subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-rf", "-k", "mutant", "-p", "mutplug", "-p", "no:cacheprovider", test], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+    lines = r.stdout.splitlines()
+    print(f"{name}: {lines[-1] if lines else r.stderr[-200:]}")
+    for line in lines:
+        if line.startswith("FAILED"):
+            case, _, why = line.partition(" - ")
+            how = "the records differ" if why.startswith("AssertionError: assert not {") else "THE PROGRAM STOPPED" if "BloodError" in why else "OTHER"
+            print(f"    {how}: {case.split('::')[1]} | {why[:190]}", flush=True)
+--- output
+Tue Dec 29 12:59:19 UTC 2026
+12:59  up 12 days, 4 hrs, 14 users, load averages: 42.53 36.62 36.77
+mulliganed-hand-leaves-a-card: 1 failed, 1 deselected in 0.09s
+    the records differ: test_a_mulliganed_seven_does_not_stay_in_the_hand[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [2], 4: [2], ...}, {1: [1], 2: [2], 3: [3], 4: [3], ...}), 'g_by_turn': ({1: [1]..., 3: [2], 4: [2], .....
+hand-of-the-game-before:own-games: 3 failed, 3 deselected in 1.19s
+    the records differ: test_long_games_and_short_ones_in_turn[mutant-anvil-chorus] | AssertionError: assert not {'mana_by_turn': ({1: [2, 1, 2, 1, 2, 1, ...], 2: [5, 2, 4, 2, 5, 2, ...], 3: [7, 2, 5, 2, 6, 2, ...], 4: [8, 2, 7, 2,..., 2, 10, 2, 9, ......
+    the records differ: test_long_games_and_short_ones_in_turn[mutant-zada-hedron-grinder] | AssertionError: assert not {'mana_by_turn': ({1: [2, 0, 2, 1, 2, 1, ...], 2: [4, 1, 4, 2, 4, 2, ...], 3: [5, 2, 5, 2, 5, 2, ...], 4: [6, 2, 6, 2,..., 2, 2, 10,...
+    the records differ: test_long_games_and_short_ones_in_turn[mutant-broodfire-hatchery] | AssertionError: assert not {'mana_by_turn': ({1: [2, 1, 2, 1, 1, 1, ...], 2: [6, 2, 6, 1, 3, 2, ...], 3: [7, 2, 7, 1, 6, 2, ...], 4: [7, 2, 8, 1,...1, 0, 1, 1, ...
+lands-not-emptied:own-games: 3 failed, 3 deselected in 1.54s
+    the records differ: test_long_games_and_short_ones_in_turn[mutant-anvil-chorus] | AssertionError: assert not {'mana_by_turn': ({1: [2, 1, 2, 1, 2, 1, ...], 2: [5, 2, 4, 2, 5, 2, ...], 3: [7, 2, 5, 2, 6, 2, ...], 4: [8, 2, 7, 2,..., {1: 0, 2: 0, 3: ...
+    the records differ: test_long_games_and_short_ones_in_turn[mutant-zada-hedron-grinder] | AssertionError: assert not {'mana_by_turn': ({1: [2, 0, 2, 1, 2, 1, ...], 2: [4, 1, 4, 2, 4, 2, ...], 3: [5, 2, 5, 2, 5, 2, ...], 4: [6, 2, 6, 2,...}, {1: 0, 2...
+    the records differ: test_long_games_and_short_ones_in_turn[mutant-broodfire-hatchery] | AssertionError: assert not {'mana_by_turn': ({1: [2, 1, 2, 1, 1, 1, ...], 2: [6, 2, 6, 1, 3, 2, ...], 3: [7, 2, 7, 1, 6, 2, ...], 4: [7, 2, 8, 1,...0, 0, 0, 0, ...
+held-not-cleared: 1 failed, 1 deselected in 0.08s
+    the records differ: test_a_payoff_is_cast_from_the_hand_of_its_own_game[mutant] | AssertionError: assert not {'engine_ready_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 0, 2: 1, 3: 1, 4: 1, ...})}
+found-not-cleared: 1 failed, 1 deselected in 0.08s
+    the records differ: test_a_search_finds_a_land_of_its_own_library[mutant] | AssertionError: assert not {'r_by_turn': ({1: [0, 1], 2: [1, 1], 3: [1, 1], 4: [1, 1], ...}, {1: [0, 1], 2: [1, 1], 3: [1, 2], 4: [1, 2], ...})}
+bottom-not-cleared: 4 failed, 4 deselected in 0.13s
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-spells] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands] | AssertionError: assert not {'mana_by_turn': ({1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [4, 4], ...}, {1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [4, 4], ...}), 'hand_land_count...
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands-before-a-rock] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}, {1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}... 2...
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-other-sources] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [5, 5], 3: [7, 7], 4: [8, 8], ...}, {1: [2, 2], 2: [5, 5], 3: [7, 8], 4: [8, 10], ...}), 'castab...
+keyed-not-cleared: 3 failed, 1 passed, 4 deselected in 0.13s
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-spells] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands-before-a-rock] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}, {1: [2, 1], 2: [4, 2], 3: [5, 3], 4: [6, 4], ...}..._c...
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-other-sources] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [5, 5], 3: [7, 7], 4: [8, 8], ...}, {1: [2, 2], 2: [5, 5], 3: [7, 8], 4: [8, 10], ...}), 'castab...
+ranked-not-cleared: 3 failed, 1 passed, 4 deselected in 0.14s
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands] | AssertionError: assert not {'mana_by_turn': ({1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [4, 4], ...}, {1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [4, 4], ...}), 'hand_land_count...
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands-before-a-rock] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}, {1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}... 2...
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-other-sources] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [5, 5], 3: [7, 7], 4: [8, 8], ...}, {1: [2, 2], 2: [5, 5], 3: [7, 8], 4: [8, 9], ...}... 2}), Co...
+others-not-cleared: 1 failed, 3 passed, 4 deselected in 0.10s
+    the records differ: test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-other-sources] | AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [5, 5], 3: [7, 7], 4: [8, 8], ...}, {1: [2, 2], 2: [5, 5], 3: [7, 8], 4: [8, 10], ...}), 'castab...
+made-cleared-at-each-land: 1 failed, 1 deselected in 0.09s
+    the records differ: test_a_search_adds_the_mana_of_each_land_it_puts_out[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [1], 2: [4], 3: [4], 4: [4], ...}), 'w_by_turn': ({1: [1]...: [1], 2: [4], 3:...
+made-of-the-first-land-alone: 1 failed, 1 deselected in 0.08s
+    the records differ: test_a_search_adds_the_mana_of_each_land_it_puts_out[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [1], 2: [4], 3: [4], 4: [4], ...}), 'r_by_turn': ({1: [1]...: [1], 2: [4], 3:...
+control:pass-over-alone: 22 passed, 22 deselected in 0.71s
+exit 0
+Tue Dec 29 12:59:56 UTC 2026
+12:59  up 12 days, 4 hrs, 14 users, load averages: 44.42 37.87 37.23

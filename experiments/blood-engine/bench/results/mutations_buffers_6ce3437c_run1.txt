@@ -1,0 +1,142 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate.py .
+Settings: each mutant is a copy of engine-1b/ (the source of 6ce3437c) with the change that the script lists, listed under a label of its own in the test process alone, beside stage1, with which test_same_records.py compares it; one named test, -x, parity and same records at 320 games a deck (BLOOD_PARITY_GAMES=320). The last five are changes that no test is expected to tell: each runs every test that plays a binary.
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["buffers"]
+run.STAGES.clear()
+run.STAGES["stage1"] = run.Stage(commit="f7ee7534", folder=Path(os.environ["MUT_EXP"]) / "engine", flags=(),
+                                 binary=Path(os.environ["MUT_EXP"]) / "engine" / "mana-engine", sha1="0914dc2b4ec2a3483313b11c9c8d7ba7c621e138")
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate.py
+"""python mutate.py REPO [name...]: each mutation in a scratch copy of engine-1b/, against one named test,
+or against every test of the quick suite that runs the mutant (ALL) where none is expected to tell."""
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"
+STO, PAR, SAME, ALL = T+"test_storage_between_games.py", T+"test_parity.py::test_blood_plays_the_same_games", T+"test_same_records.py", T
+ZONES, MULL = STO+"::test_the_lands_rocks_and_hand_of_a_game_do_not_stay", STO+"::test_a_mulligan_bottoms_a_card_of_its_own_seven"
+OWN = STO+"::test_long_games_and_short_ones_in_turn"
+def zone(name, how="emptied"): return ("game.blood", f"        {name}: {how}(move before.{name}),\n", f"        {name}: move before.{name},\n")
+NO_ASSERT = ("deals.blood", "    assert library.is_empty()\n", "")
+M = {
+ # --- from one game to the next (Game.new, Dealer.deal) ---
+ "library-not-emptied": ([NO_ASSERT, ("game.blood", "emptied(move before.library)", "move before.library")], STO+"::test_a_search_finds_nothing_in_the_library_of_the_game_before"),
+ "library-not-emptied-seeded": ([NO_ASSERT, ("game.blood", "emptied(move before.library)", "move before.library")], SAME),
+ "hand-not-emptied": ([zone("hand")], ZONES),
+ "hand-not-emptied:mulligan": ([zone("hand")], STO+"::test_a_mulliganed_seven_does_not_stay_in_the_hand"),
+ "hand-not-emptied:own-games": ([zone("hand")], OWN),
+ "lands-not-emptied": ([zone("lands")], ZONES),
+ "lands-not-emptied:own-games": ([zone("lands")], OWN),
+ "rocks-not-emptied": ([zone("rocks")], ZONES),
+ "creatures-not-emptied": ([zone("creatures")], STO+"::test_the_mana_creatures_of_a_game_do_not_stay"),
+ "payoffs-not-emptied": ([zone("payoffs")], STO+"::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay"),
+ "commander-stays-out": ([("game.blood", "        offs: emptied(move before.offs),\n        commander_out: false,\n", "        offs: emptied(move before.offs),\n        commander_out: before.commander_out,\n")], STO+"::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay"),
+ # --- from one turn to the next (play_turn, Points) ---
+ "points-not-cleared": ([("game.blood", "    game.points.clear()\n", "")], STO+"::test_a_turn_is_read_at_its_own_points"),
+ "points-now-reads-every-slot": ([("scratch.blood", "all[..points.used]", "all[..]")], ZONES),
+ "points-last-reads-the-last-slot": ([("scratch.blood", "points.all[points.used - 1]", "points.all[points.all.len() - 1]")], STO+"::test_a_turn_pays_from_its_own_last_point"),
+ "point-pool-not-cleared": ([("scratch.blood", "    points.all[place].pool.clear()\n", "")], STO+"::test_a_turn_is_read_at_its_own_points"),
+ "point-hand-not-cleared": ([("scratch.blood", "    points.all[place].hand.clear()\n", "")], STO+"::test_a_turn_is_read_at_its_own_points"),
+ "point-commander-not-written": ([("scratch.blood", "    points.all[place].commander = commander\n", "    let _ = commander\n")], PAR),
+ "tapped-not-cleared": ([("game.blood", "    game.tapped.clear()\n", "")], PAR),
+ # --- from one step to the next (Scratch) ---
+ "in-hand-not-cleared": ([("game.blood", "    in_hand.clear()\n", "")], STO+"::test_the_land_drop_is_a_land_still_in_the_hand"),
+ "held-not-cleared": ([("game.blood", "    scratch.held.clear()\n", "")], STO+"::test_a_payoff_is_cast_from_the_hand_of_its_own_game"),
+ "found-not-cleared": ([("game.blood", "    found.clear()\n", "")], STO+"::test_a_search_finds_a_land_of_its_own_library"),
+ "out-not-cleared": ([("game.blood", "    out.clear()\n", "")], STO+"::test_a_search_weighs_the_lands_out_in_its_own_game"),
+ "made-not-cleared:pool": ([("game.blood", "    made.clear()\n    for i in 0..game.lands.len() {\n", "    for i in 0..game.lands.len() {\n")], STO+"::test_a_turn_is_read_at_its_own_points"),
+ "made-not-cleared:search": ([("game.blood", "    scratch.made.clear()\n    for goes in", "    for goes in")], STO+"::test_a_search_adds_its_own_lands_mana_alone"),
+ "made-not-cleared:rock": ([("game.blood", "    made.clear()\n    made.append_copy(game.rock_makes", "    made.append_copy(game.rock_makes")], ZONES),
+ "made-left-out-of-the-point": ([("scratch.blood", "    points.all[place].pool.append_copy(made)\n", "")], ZONES),
+ "bottom-not-cleared": ([("engine.blood", "    scratch.bottom.clear()\n", "")], MULL),
+ "keyed-not-cleared": ([("engine.blood", "    keyed.clear()\n", "")], MULL),
+ "ranked-not-cleared": ([("engine.blood", "        scratch.ranked.clear()\n", "")], MULL),
+ "others-not-cleared": ([("engine.blood", "        scratch.others.clear()\n", "")], MULL),
+ "by-value-appends-to-its-cards": ([("engine.blood", "    cards.clear()\n", "")], PAR),
+ # --- the code rewritten for it ---
+ "lands-first-never": ([("engine.blood", "scratch.ranked.len() >= 5", "false")], MULL),
+ "lands-first-always": ([("engine.blood", "scratch.ranked.len() >= 5", "true")], MULL),
+ "made-before-left": ([("scratch.blood", "    points.all[place].pool.append_copy(left)\n    points.all[place].pool.append_copy(made)\n", "    points.all[place].pool.append_copy(made)\n    points.all[place].pool.append_copy(left)\n")], STO+"::test_a_point_holds_what_is_left_and_then_what_was_made"),
+ "of-type-counts-every-land": ([("engine.blood", "        if types.at(land) {\n            found += 1\n        }\n", "        found += 1\n")], PAR),
+ "tapped-land-makes-mana": ([("game.blood", "    if !tapped {\n        made.append_copy", "    if tapped || !tapped {\n        made.append_copy")], STO+"::test_a_land_found_tapped_adds_no_mana_that_turn"),
+}
+# No game puts a thing there, or what is left is never read before it is written again.
+NONE_CAN_TELL = {
+ "creatures-list-not-cleared": [("game.blood", "    keyed.clear()\n", "")],
+ "tapped-kept-at-a-new-game": [zone("tapped", "emptied_set")],
+ "sick-tapped-rocks-faces-others-offs-kept": [zone("sick", "emptied_set"), zone("tapped_rocks", "emptied_set"), zone("faces", "emptied_map"), zone("others"), zone("offs")],
+ "points-kept-at-a-new-game": [("game.blood", "emptied_points(move before.points)", "move before.points")],
+ "point-offs-not-cleared": [("scratch.blood", "    points.all[place].offs.clear()\n", "")],
+}
+for name, edits in NONE_CAN_TELL.items(): M[name] = (edits, ALL)
+for name in sys.argv[2:] or list(M):
+    edits, test = M[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run([str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "BLOOD_PARITY_GAMES": "320"}
+    r = subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-x", "-k", "mutant", "-p", "mutplug", "-p", "no:cacheprovider", test], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+    lines = r.stdout.splitlines()
+    err = [l for l in lines if l.startswith("E ")][:2]
+    told = "every test survived" if test == ALL and r.returncode == 0 else "SURVIVED" if r.returncode == 0 else "caught" if r.returncode == 1 else f"PYTEST {r.returncode}"
+    which = next((l.split("::")[1].split(" ")[0] for l in lines if l.startswith("FAILED")), "")
+    print(f"{name:42} {told} {test.rsplit('/',1)[1] or 'every test'} {which} | {lines[-1] if lines else r.stderr[-200:]} | {' / '.join(' '.join(e.split())[:130] for e in err)}", flush=True)
+--- output
+Tue Dec 29 12:22:58 UTC 2026
+12:22  up 12 days,  3:23, 14 users, load averages: 37.54 56.30 52.63
+library-not-emptied                        caught test_storage_between_games.py::test_a_search_finds_nothing_in_the_library_of_the_game_before test_a_search_finds_nothing_in_the_library_of_the_game_before[mutant] | 1 failed, 1 deselected in 0.18s | E AssertionError: assert not {'mana_by_turn': ({1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [3, 4], ...}, {1: [1, 1], 2: [2, 2], 3: [3, 4] / E + where {'mana_by_turn': ({1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [3, 4], ...}, {1: [1, 1], 2: [2, 2], 3: [3, 4], 4: [3, 5], ...}..
+library-not-emptied-seeded                 caught test_same_records.py test_a_binary_gives_stage_1_s_records[mutant-anvil-chorus] | 1 failed, 3 deselected in 0.08s | E AssertionError: one request, request 0, chunk 0 / E assert not {'mana_by_turn': ({1: [1, 1, 1, 1, 1, 1, ...], 2: [2, 2, 2, 2, 2, 2, ...], 3: [3, 3, 4, 3, 3, 3, ...], 4: [4, 4, 5, 3
+hand-not-emptied                           caught test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay test_the_lands_rocks_and_hand_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.25s | E AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 2, 2: 2, 3: 2, 4: 2, ...}), 'curve_out / E + where {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 2, 2: 2, 3: 2, 4: 2, ...}), 'curve_out_games': (1, 2)} = 
+hand-not-emptied:mulligan                  caught test_storage_between_games.py::test_a_mulliganed_seven_does_not_stay_in_the_hand test_a_mulliganed_seven_does_not_stay_in_the_hand[mutant] | 1 failed, 1 deselected in 0.09s | E run.BloodError: exit 2: no deal is left for a game: 2 are given
+hand-not-emptied:own-games                 caught test_storage_between_games.py::test_long_games_and_short_ones_in_turn test_long_games_and_short_ones_in_turn[mutant-anvil-chorus] | 1 failed, 3 deselected in 0.30s | E run.BloodError: exit 2: no deal is left for a game: 457 are given
+lands-not-emptied                          caught test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay test_the_lands_rocks_and_hand_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.20s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [2, 8], 2: [5, 9], 3: [6, 9] / E + where {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [2, 8], 2: [5, 9], 3: [6, 9], 4: [7, 9], ...}..
+lands-not-emptied:own-games                caught test_storage_between_games.py::test_long_games_and_short_ones_in_turn test_long_games_and_short_ones_in_turn[mutant-anvil-chorus] | 1 failed, 3 deselected in 0.55s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 1, 2, 1, 2, 1, ...], 2: [5, 2, 4, 2, 5, 2, ...], 3: [7, 2, 5, 2, 6, 2, ...] / E + where {'mana_by_turn': ({1: [2, 1, 2, 1, 2, 1, ...], 2: [5, 2, 4, 2, 5, 2, ...], 3: [7, 2, 5, 2, 6, 2, ...], 4: [8, 2, 7, 2,..
+rocks-not-emptied                          caught test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay test_the_lands_rocks_and_hand_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.20s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [2, 4], 2: [5, 5], 3: [6, 5] / E + where {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [2, 4], 2: [5, 5], 3: [6, 5], 4: [7, 5], ...}..
+creatures-not-emptied                      caught test_storage_between_games.py::test_the_mana_creatures_of_a_game_do_not_stay test_the_mana_creatures_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [1, 1], 2: [3, 2], 3: [4, 2], 4: [4, 2], ...}, {1: [1, 3], 2: [3, 4], 3: [4, 4] / E + where {'mana_by_turn': ({1: [1, 1], 2: [3, 2], 3: [4, 2], 4: [4, 2], ...}, {1: [1, 3], 2: [3, 4], 3: [4, 4], 4: [4, 4], ...}..
+payoffs-not-emptied                        caught test_storage_between_games.py::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.20s | E AssertionError: assert not {'castable_spell_by_turn': ({1: 2, 2: 2, 3: 0, 4: 1, ...}, {1: 2, 2: 2, 3: 1, 4: 1, ...}), 'curve_out / E + where {'castable_spell_by_turn': ({1: 2, 2: 2, 3: 0, 4: 1, ...}, {1: 2, 2: 2, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1), 'e
+commander-stays-out                        caught test_storage_between_games.py::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.22s | E AssertionError: assert not {'castable_spell_by_turn': ({1: 2, 2: 2, 3: 0, 4: 1, ...}, {1: 2, 2: 2, 3: 0, 4: 1, ...}), 'engine_re / E + where {'castable_spell_by_turn': ({1: 2, 2: 2, 3: 0, 4: 1, ...}, {1: 2, 2: 2, 3: 0, 4: 1, ...}), 'engine_ready_by_turn': ({1: 
+points-not-cleared                         caught test_storage_between_games.py::test_a_turn_is_read_at_its_own_points test_a_turn_is_read_at_its_own_points[mutant] | 1 failed, 1 deselected in 0.22s | E AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out / E + where {'castable_spell_by_turn': ({1: 1, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)} = 
+points-now-reads-every-slot                caught test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay test_the_lands_rocks_and_hand_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.18s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [2, 2], 2: [5, 2], 3: [6, 2] / E + where {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [2, 2], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}),
+points-last-reads-the-last-slot            caught test_storage_between_games.py::test_a_turn_pays_from_its_own_last_point test_a_turn_pays_from_its_own_last_point[mutant] | 1 failed, 1 deselected in 0.21s | E AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [5], 3: [6], 4: [7], ...}, {1: [2], 2: [5], 3: [5], 4: [5], ...}), 'w_b / E + where {'mana_by_turn': ({1: [2], 2: [5], 3: [6], 4: [7], ...}, {1: [2], 2: [5], 3: [5], 4: [5], ...}), 'w_by_turn': ({1: [1], 
+point-pool-not-cleared                     caught test_storage_between_games.py::test_a_turn_is_read_at_its_own_points test_a_turn_is_read_at_its_own_points[mutant] | 1 failed, 1 deselected in 0.20s | E AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [3], 4: [3], ...}, {1: [1], 2: [3], 3: [6], 4: [9], ...}), 'r_b / E + where {'mana_by_turn': ({1: [1], 2: [2], 3: [3], 4: [3], ...}, {1: [1], 2: [3], 3: [6], 4: [9], ...}), 'r_by_turn': ({1: [1]..
+point-hand-not-cleared                     caught test_storage_between_games.py::test_a_turn_is_read_at_its_own_points test_a_turn_is_read_at_its_own_points[mutant] | 1 failed, 1 deselected in 0.18s | E AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out / E + where {'castable_spell_by_turn': ({1: 1, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)} = 
+point-commander-not-written                caught test_parity.py::test_blood_plays_the_same_games test_blood_plays_the_same_games[anvil-chorus-mutant] | 1 failed, 3 deselected in 0.21s | E AssertionError: seed 233574677, game 0 / E assert not {'commander_castable_turn': ([4], [1]), 'commander_by_turn': ({1: 0, 2: 0, 3: 0, 4: 1, ...}, {1: 1, 2: 1, 3: 1, 4: 1,
+tapped-not-cleared                         caught test_parity.py::test_blood_plays_the_same_games test_blood_plays_the_same_games[anvil-chorus-mutant] | 1 failed, 3 deselected in 0.19s | E AssertionError: seed 233574677, game 0 / E assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [3], 4: [4], ...}, {1: [1], 2: [2], 3: [3], 4: [4], ...}), 'w_by_turn': ({1: [1
+in-hand-not-cleared                        caught test_storage_between_games.py::test_the_land_drop_is_a_land_still_in_the_hand test_the_land_drop_is_a_land_still_in_the_hand[mutant] | 1 failed, 1 deselected in 0.20s | E AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [2], 4: [2], ...}, {1: [1], 2: [1], 3: [1], 4: [1], ...})} / E + where {'mana_by_turn': ({1: [1], 2: [2], 3: [2], 4: [2], ...}, {1: [1], 2: [1], 3: [1], 4: [1], ...})} = differences({'mana_by
+held-not-cleared                           caught test_storage_between_games.py::test_a_payoff_is_cast_from_the_hand_of_its_own_game test_a_payoff_is_cast_from_the_hand_of_its_own_game[mutant] | 1 failed, 1 deselected in 0.20s | E run.BloodError: exit 101: blood trap: assertion_failed in mana-engine:mana.remove at game.blood:452 / E backtrace:
+found-not-cleared                          caught test_storage_between_games.py::test_a_search_finds_a_land_of_its_own_library test_a_search_finds_a_land_of_its_own_library[mutant] | 1 failed, 1 deselected in 0.18s | E run.BloodError: exit 101: blood trap: assertion_failed in mana-engine:mana.remove at game.blood:452 / E backtrace:
+out-not-cleared                            caught test_storage_between_games.py::test_a_search_weighs_the_lands_out_in_its_own_game test_a_search_weighs_the_lands_out_in_its_own_game[mutant] | 1 failed, 1 deselected in 0.18s | E AssertionError: assert not {'w_by_turn': ({1: [1, 0], 2: [1, 1], 3: [1, 1], 4: [1, 1], ...}, {1: [1, 0], 2: [1, 0], 3: [1, 0], 4 / E + where {'w_by_turn': ({1: [1, 0], 2: [1, 1], 3: [1, 1], 4: [1, 1], ...}, {1: [1, 0], 2: [1, 0], 3: [1, 0], 4: [1, 0], ...}), ..
+made-not-cleared:pool                      caught test_storage_between_games.py::test_a_turn_is_read_at_its_own_points test_a_turn_is_read_at_its_own_points[mutant] | 1 failed, 1 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [3], 4: [3], ...}, {1: [2], 2: [5], 3: [9], 4: [12], ...}), 'r_ / E + where {'mana_by_turn': ({1: [1], 2: [2], 3: [3], 4: [3], ...}, {1: [2], 2: [5], 3: [9], 4: [12], ...}), 'r_by_turn': ({1: [1..
+made-not-cleared:search                    caught test_storage_between_games.py::test_a_search_adds_its_own_lands_mana_alone test_a_search_adds_its_own_lands_mana_alone[mutant] | 1 failed, 1 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [5], 4: [6], ...}, {1: [2], 2: [5], 3: [5], 4: [6], ...}), 'w_b / E + where {'mana_by_turn': ({1: [2], 2: [4], 3: [5], 4: [6], ...}, {1: [2], 2: [5], 3: [5], 4: [6], ...}), 'w_by_turn': ({1: [1], 
+made-not-cleared:rock                      caught test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay test_the_lands_rocks_and_hand_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [5, 1], 2: [5, 2], 3: [6, 2] / E + where {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [5, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}..
+made-left-out-of-the-point                 caught test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay test_the_lands_rocks_and_hand_of_a_game_do_not_stay[mutant] | 1 failed, 1 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [1, 1], 2: [4, 2], 3: [6, 2] / E + where {'mana_by_turn': ({1: [2, 1], 2: [5, 2], 3: [6, 2], 4: [7, 2], ...}, {1: [1, 1], 2: [4, 2], 3: [6, 2], 4: [7, 2], ...}),
+bottom-not-cleared                         caught test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-spells] | 1 failed, 4 deselected in 0.19s | E run.BloodError: exit 101: blood trap: assertion_failed in mana-engine:mana.remove at game.blood:453 / E backtrace:
+keyed-not-cleared                          caught test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-spells] | 1 failed, 4 deselected in 0.19s | E run.BloodError: exit 101: blood trap: assertion_failed in mana-engine:mana.remove at game.blood:453 / E backtrace:
+ranked-not-cleared                         caught test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands] | 1 failed, 1 passed, 4 deselected in 0.20s | E run.BloodError: exit 101: blood trap: assertion_failed in mana-engine:mana.remove at game.blood:453 / E backtrace:
+others-not-cleared                         caught test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-other-sources] | 1 failed, 3 passed, 4 deselected in 0.21s | E run.BloodError: exit 101: blood trap: assertion_failed in mana-engine:mana.remove at game.blood:453 / E backtrace:
+by-value-appends-to-its-cards              caught test_parity.py::test_blood_plays_the_same_games test_blood_plays_the_same_games[zada-hedron-grinder-mutant] | 1 failed, 1 passed, 3 deselected in 0.69s | E AssertionError: seed 233574684, game 9 / E assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (1, 0)}
+lands-first-never                          caught test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-lands-before-a-rock] | 1 failed, 2 passed, 4 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}, {1: [1, 1], 2: [2, 2], 3: [3, 3] / E + where {'mana_by_turn': ({1: [2, 2], 2: [4, 4], 3: [5, 5], 4: [6, 6], ...}, {1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [4, 4], ...}..
+lands-first-always                         caught test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven test_a_mulligan_bottoms_a_card_of_its_own_seven[mutant-other-sources] | 1 failed, 3 passed, 4 deselected in 0.21s | E AssertionError: assert not {'mana_by_turn': ({1: [2, 2], 2: [5, 5], 3: [7, 7], 4: [8, 8], ...}, {1: [2, 2], 2: [6, 5], 3: [8, 8] / E + where {'mana_by_turn': ({1: [2, 2], 2: [5, 5], 3: [7, 7], 4: [8, 8], ...}, {1: [2, 2], 2: [6, 5], 3: [8, 8], 4: [8, 9], ...}..
+made-before-left                           caught test_storage_between_games.py::test_a_point_holds_what_is_left_and_then_what_was_made test_a_point_holds_what_is_left_and_then_what_was_made[mutant] | 1 failed, 1 deselected in 0.18s | E AssertionError: assert not {'w_by_turn': ({1: [0], 2: [2], 3: [3], 4: [3], ...}, {1: [0], 2: [1], 3: [3], 4: [3], ...}), 'castab / E + where {'w_by_turn': ({1: [0], 2: [2], 3: [3], 4: [3], ...}, {1: [0], 2: [1], 3: [3], 4: [3], ...}), 'castable_spell_by_turn': 
+of-type-counts-every-land                  caught test_parity.py::test_blood_plays_the_same_games test_blood_plays_the_same_games[anvil-chorus-mutant] | 1 failed, 3 deselected in 0.37s | E AssertionError: seed 233574690, game 12 / E assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [3], 4: [4], ...}, {1: [1], 2: [2], 3: [4], 4: [4], ...}), 'w_by_turn': ({1: [0
+tapped-land-makes-mana                     caught test_storage_between_games.py::test_a_land_found_tapped_adds_no_mana_that_turn test_a_land_found_tapped_adds_no_mana_that_turn[mutant] | 1 failed, 1 deselected in 0.19s | E AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [3], 3: [3], 4: [3], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...}), 'w_b / E + where {'mana_by_turn': ({1: [1], 2: [3], 3: [3], 4: [3], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...}), 'w_by_turn': ({1: [1], 
+creatures-list-not-cleared                 every test survived every test  | 95 passed, 259 deselected in 4.05s | 
+tapped-kept-at-a-new-game                  every test survived every test  | 95 passed, 259 deselected in 5.14s | 
+sick-tapped-rocks-faces-others-offs-kept   every test survived every test  | 95 passed, 259 deselected in 4.08s | 
+points-kept-at-a-new-game                  every test survived every test  | 95 passed, 259 deselected in 4.12s | 
+point-offs-not-cleared                     every test survived every test  | 95 passed, 259 deselected in 4.42s | 
+exit 0
+Tue Dec 29 12:25:05 UTC 2026
+12:25  up 12 days,  3:25, 14 users, load averages: 37.93 50.59 50.86

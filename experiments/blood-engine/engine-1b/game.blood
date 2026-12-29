@@ -47,14 +47,14 @@ pub struct Game {
     /// The land the turn's drop put out, an index into `lands`.
     pub land_drop: Option<u64>
     /// This turn's.
-    pub points: Vec<Point>
+    pub points: Points
     pub mulligan_attempt: u64
 }
 
-pub fn Game.new(decklist: Vec<mana.ids.CardId>, mut dealer: Dealer) -> Game fails { Refusal } {
-    let library = dealer.deal(decklist)?
+/// A game with no library yet: the first game of a run takes over its zones.
+pub fn Game.empty() -> Game {
     Game {
-        library,
+        library: [],
         hand: [],
         lands: [],
         tapped: Set.new(),
@@ -69,7 +69,32 @@ pub fn Game.new(decklist: Vec<mana.ids.CardId>, mut dealer: Dealer) -> Game fail
         payoffs: [],
         land_played: false,
         land_drop: .None,
-        points: [],
+        points: Points.new(),
+        mulligan_attempt: 0,
+    }
+}
+
+/// The next game, or the next seven of a mulligan, in the storage of the one
+/// before. It names every field, so one added without a default does not compile
+/// until it says here what becomes of it.
+pub fn Game.new(move before: Game, decklist: Vec<mana.ids.CardId>, mut dealer: Dealer) -> Game fails { Refusal } {
+    Game {
+        library: dealer.deal(decklist, emptied(move before.library))?,
+        hand: emptied(move before.hand),
+        lands: emptied(move before.lands),
+        tapped: emptied_set(move before.tapped),
+        sick: emptied_set(move before.sick),
+        rocks: emptied(move before.rocks),
+        tapped_rocks: emptied_set(move before.tapped_rocks),
+        faces: emptied_map(move before.faces),
+        creatures: emptied(move before.creatures),
+        others: emptied(move before.others),
+        offs: emptied(move before.offs),
+        commander_out: false,
+        payoffs: emptied(move before.payoffs),
+        land_played: false,
+        land_drop: .None,
+        points: emptied_points(move before.points),
         mulligan_attempt: 0,
     }
 }
@@ -116,26 +141,28 @@ pub fn Game.land_rank(game: Game, engine: ManaEngine, tables: Tables, card: mana
     (if game.enters_tapped(engine, tables, card) { 0 } else { 10 }) + rank
 }
 
-/// Returns the mana the land adds to the turn's.
-priv fn Game.put_land(mut game: Game, engine: ManaEngine, tables: Tables, land: mana.ids.CardId, tapped: bool) -> Vec<u64> {
+/// Adds the mana that the land adds to the turn's to `made`.
+priv fn Game.put_land(mut game: Game, engine: ManaEngine, tables: Tables, land: mana.ids.CardId, tapped: bool, mut made: Vec<u64>) {
     let place = game.lands.len()
     game.lands.push(land)
     if tapped {
         game.tapped.insert(place)
     }
     assert !tables.lands.row(land).creature
-    if tapped { [] } else { game.land_makes(engine, tables, land).to_owned() }
+    if !tapped {
+        made.append_copy(game.land_makes(engine, tables, land))
+    }
 }
 
-/// The turn's land drop.
-priv fn Game.play_land(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId) -> Vec<u64> {
+/// The turn's land drop; its mana as in `put_land`.
+priv fn Game.play_land(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId, mut made: Vec<u64>) {
     game.land_played = true
     let land = tables.lands.row(card)
     let tapped = game.enters_tapped(engine, tables, card)
     assert !land.is_fetch
     assert land.back.is_empty()
     game.land_drop = .Some(game.lands.len())
-    game.put_land(engine, tables, card, tapped)
+    game.put_land(engine, tables, card, tapped, mut made)
 }
 
 /// The mana of a creature beside the cards out.
@@ -156,10 +183,10 @@ priv fn Game.rock_makes(game: Game, tables: Tables, rock: mana.ids.CardId) -> vi
     tables.makes.row(rock)
 }
 
-/// The mana the battlefield makes before the turn's cards are cast; without
-/// `waiting`, less that of the lands that wait for other mana.
-priv fn Game.pool(game: Game, engine: ManaEngine, tables: Tables, waiting: bool) -> Vec<u64> {
-    let made: Vec<u64> = []
+/// Fills `made` with the mana the battlefield makes before the turn's cards are
+/// cast; without `waiting`, less that of the lands that wait for other mana.
+priv fn Game.pool(game: Game, engine: ManaEngine, tables: Tables, waiting: bool, mut made: Vec<u64>) {
+    made.clear()
     for i in 0..game.lands.len() {
         if !game.tapped.contains(i) && !game.sick.contains(i) && (waiting || engine.waiting.is_empty()) {
             let makes = game.land_makes(engine, tables, game.lands[i])
@@ -181,57 +208,60 @@ priv fn Game.pool(game: Game, engine: ManaEngine, tables: Tables, waiting: bool)
             made.append_copy(makes)
         }
     }
-    made
 }
 
-pub fn Game.play_turn(mut game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards) fails { Refusal } {
+pub fn Game.play_turn(mut game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards, mut scratch: Scratch) fails { Refusal } {
     // Turn 1 draws too: in a four-player free-for-all no player skips the
     // draw step of their first turn (CR 103.8c).
     game.draw(1)
     game.tapped.clear()
     game.sick.clear()
     game.tapped_rocks.clear()
-    game.points = []
+    game.points.clear()
     game.land_played = false
     game.land_drop = .None
-    if game.best_land(engine, tables) is .Some(place) {
+    if game.best_land(engine, tables, mut scratch.in_hand) is .Some(place) {
         if game.hand.try_remove(place) is .Some(land) {
-            let _ = game.play_land(engine, tables, land)
+            // Counted with the rest of the battlefield, below.
+            game.play_land(engine, tables, land, mut scratch.made)
         }
     }
-    let made = game.pool(engine, tables, true)
-    game.point(engine, move made)
+    game.pool(engine, tables, true, mut scratch.made)
+    game.point(engine, scratch.made, [])
 
     let searched: u64 = 0
     assert engine.deck.cast_order.is_empty()
     for card in tables.rock_order {
-        game.cast_mana_card(engine, tables, mut cards, card, mut searched)?
+        game.cast_mana_card(engine, tables, mut cards, card, mut searched, mut scratch)?
     }
     for card in tables.search_order {
-        game.cast_mana_card(engine, tables, mut cards, card, mut searched)?
+        game.cast_mana_card(engine, tables, mut cards, card, mut searched, mut scratch)?
     }
-    for (_, card) in game.mana_creatures(engine, tables, mut cards)? {
-        game.cast_mana_card(engine, tables, mut cards, card, mut searched)?
+    game.mana_creatures(engine, tables, mut cards, mut scratch.creatures)?
+    for i in 0..scratch.creatures.len() {
+        let (_, card) = scratch.creatures[i]
+        game.cast_mana_card(engine, tables, mut cards, card, mut searched, mut scratch)?
     }
 
     assert engine.reducers.is_empty()
     if engine.deck.casts_commander && !game.commander_out {
-        let last = game.points.len() - 1
-        if engine.pay(game.points[last].pool, game.points[last].commander) is .Some(left) {
+        if engine.pay(game.points.last().pool, game.points.last().commander) is .Some(left) {
             game.commander_out = true
             for rock in game.rocks {
                 assert !tables.rocks.row(rock).needs_commander
             }
-            game.point(engine, move left)
+            game.point(engine, left, [])
         }
     }
     assert engine.deck.deploys.is_empty()
-    for card in game.hand.clone() {
+    scratch.held.clear()
+    scratch.held.append_copy(game.hand)
+    for card in scratch.held {
         if tables.payoffs.at(card) && !game.payoffs.contains(card) {
             let cost = cards.printed_cost(engine.deck, tables, card)?
             if game.cast(engine, card, cost) is .Some(left) {
                 game.payoffs.push(card)
-                game.point(engine, move left)
+                game.point(engine, left, [])
             }
         }
     }
@@ -239,8 +269,8 @@ pub fn Game.play_turn(mut game: Game, engine: ManaEngine, tables: Tables, mut ca
 
 /// The place in the hand of the land the turn plays: the first of the highest
 /// `land_rank`, ties broken by name, which is the ids' order.
-priv fn Game.best_land(game: Game, engine: ManaEngine, tables: Tables) -> Option<u64> {
-    let in_hand: Vec<mana.ids.CardId> = []
+priv fn Game.best_land(game: Game, engine: ManaEngine, tables: Tables, mut in_hand: Vec<mana.ids.CardId>) -> Option<u64> {
+    in_hand.clear()
     for card in game.hand {
         if tables.land_set.at(card) {
             in_hand.push(card)
@@ -261,50 +291,49 @@ priv fn Game.best_land(game: Game, engine: ManaEngine, tables: Tables) -> Option
     .Some(game.hand.index_of(land) ?? game.hand.len())
 }
 
-/// Every copy of a mana creature in the hand, the cheapest first, ties broken
-/// by name, which is the ids' order: the last part of Python's `mana_cards`,
-/// read once the rocks and searches are cast.
-priv fn Game.mana_creatures(game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards) -> Vec<(u64, mana.ids.CardId)> fails { Refusal } {
-    let keyed: Vec<(u64, mana.ids.CardId)> = []
+/// Fills `keyed` with every copy of a mana creature in the hand, the cheapest
+/// first, ties broken by name, which is the ids' order: the last part of
+/// Python's `mana_cards`, read once the rocks and searches are cast.
+priv fn Game.mana_creatures(game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards, mut keyed: Vec<(u64, mana.ids.CardId)>) fails { Refusal } {
+    keyed.clear()
     for card in game.hand {
         if tables.creatures.at(card).is_some() {
             keyed.push((cards.printed_cost(engine.deck, tables, card)?.total(), card))
         }
     }
     keyed.sort()
-    keyed
 }
 
 /// One turn's step for a card that Python's `mana_cards` yields.
-priv fn Game.cast_mana_card(mut game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards, card: mana.ids.CardId, mut searched: u64) fails { Refusal } {
+priv fn Game.cast_mana_card(mut game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards, card: mana.ids.CardId, mut searched: u64, mut scratch: Scratch) fails { Refusal } {
     if !game.hand.contains(card) {
         return
     }
     if tables.rocks.at(card).is_some() {
-        game.cast_rock(engine, tables, card)
+        game.cast_rock(engine, tables, card, mut scratch.made)
     } else if tables.searches.at(card).is_some() {
-        if searched < engine.deck.rules.searches_a_turn && game.cast_search(engine, tables, mut cards, card)? {
+        if searched < engine.deck.rules.searches_a_turn && game.cast_search(engine, tables, mut cards, card, mut scratch)? {
             searched += 1
         }
     } else {
         let cost = cards.printed_cost(engine.deck, tables, card)?
         if game.cast(engine, card, cost) is .Some(left) {
             game.creatures.push(card)
-            game.point(engine, move left)
+            game.point(engine, left, [])
         }
     }
 }
 
-priv fn Game.cast_rock(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId) {
+priv fn Game.cast_rock(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId, mut made: Vec<u64>) {
     let .Some(left) = game.cast(engine, card, tables.rock_costs.row(card)) else { return }
     let rock = tables.rocks.row(card)
     assert !rock.once
     game.rocks.push(card)
     assert !rock.tapped
     assert !rock.is_signet
-    let pool = left
-    pool.append_copy(game.rock_makes(tables, card))
-    game.point(engine, move pool)
+    made.clear()
+    made.append_copy(game.rock_makes(tables, card))
+    game.point(engine, left, made)
 }
 
 /// What the commander costs beside the cards out now.
@@ -313,17 +342,19 @@ priv fn Game.commander_cost(game: Game, engine: ManaEngine) -> Cost {
     engine.commander.less(game.offs)
 }
 
-priv fn Game.point(mut game: Game, engine: ManaEngine, move pool: Vec<u64>) {
+/// The turn's next point: the mana `left` once a card is paid for, then what the
+/// card `made`.
+priv fn Game.point(mut game: Game, engine: ManaEngine, left: Vec<u64>, made: Vec<u64>) {
     assert engine.deck.deploys.is_empty()
     let commander = game.commander_cost(engine)
-    game.points.push(Point { pool, hand: game.hand.clone(), offs: game.offs.clone(), kind_out: 0, commander })
+    game.points.add(left, made, game.hand, game.offs, move commander)
 }
 
 /// Pay for a card in the hand from the turn's last point; what is left, or
 /// `.None` when it stays in the hand.
 priv fn Game.cast(mut game: Game, engine: ManaEngine, card: mana.ids.CardId, cost: Cost) -> Option<Vec<u64>> {
     let price = price(engine.deck, card, cost, game.offs)
-    let left = engine.pay(game.points[game.points.len() - 1].pool, price)
+    let left = engine.pay(game.points.last().pool, price)
     if left.is_some() {
         remove(mut game.hand, card)
     }
@@ -331,46 +362,45 @@ priv fn Game.cast(mut game: Game, engine: ManaEngine, card: mana.ids.CardId, cos
 }
 
 /// Whether it was cast: one with nothing to find stays in the hand.
-priv fn Game.cast_search(mut game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards, card: mana.ids.CardId) -> bool fails { Refusal } {
+priv fn Game.cast_search(mut game: Game, engine: ManaEngine, tables: Tables, mut cards: Cards, card: mana.ids.CardId, mut scratch: Scratch) -> bool fails { Refusal } {
     let cost = cards.printed_cost(engine.deck, tables, card)?
     if !holds_any(game.library, tables.finds.at(card)) {
         return false
     }
     let .Some(left) = game.cast(engine, card, cost) else { return false }
-    let pool = left
-    pool.append_move(game.search(engine, tables, card))
-    game.point(engine, move pool)
+    game.search(engine, tables, card, mut scratch)
+    game.point(engine, left, scratch.made)
     true
 }
 
-/// Resolve a land search; returns the mana of the lands it lets us play now.
-priv fn Game.search(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId) -> Vec<u64> {
+/// Resolve a land search; fills `scratch.made` with the mana of the lands it lets
+/// us play now.
+priv fn Game.search(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId, mut scratch: Scratch) {
     let search = tables.searches.row(card)
-    let made: Vec<u64> = []
+    scratch.made.clear()
     for goes in search.goes {
         assert !search.has_choice
-        let .Some(found) = game.find(engine, tables, tables.finds.at(card)) else { break }
+        let .Some(found) = game.find(engine, tables, tables.finds.at(card), mut scratch.found, mut scratch.out) else { break }
         if goes is .Tapped {
-            made.append_move(game.put_land(engine, tables, found, true))
+            game.put_land(engine, tables, found, true, mut scratch.made)
         } else if goes is .Battlefield {
             let tapped = game.enters_tapped(engine, tables, found)
-            made.append_move(game.put_land(engine, tables, found, tapped))
+            game.put_land(engine, tables, found, tapped, mut scratch.made)
         } else if goes is .Hand && !game.land_played {
-            made.append_move(game.play_land(engine, tables, found))
+            game.play_land(engine, tables, found, mut scratch.made)
         } else {
             game.hand.push(found)
         }
     }
-    made
 }
 
 /// Take a land of `types` out of the library: one that would enter untapped
 /// before one that would not, then the most colours the lands and rocks out do
 /// not make, then the most colours, then the nearest to the bottom. The library
 /// is not shuffled afterwards.
-priv fn Game.find(mut game: Game, engine: ManaEngine, tables: Tables, types: mana.ids.Table<bool>) -> Option<mana.ids.CardId> {
+priv fn Game.find(mut game: Game, engine: ManaEngine, tables: Tables, types: mana.ids.Table<bool>, mut found: Vec<mana.ids.CardId>, mut mana_out: Vec<u64>) -> Option<mana.ids.CardId> {
+    found.clear()
     // Each card once, where its first copy stands: Python's `dict.fromkeys`.
-    let found: Vec<mana.ids.CardId> = []
     for card in game.library {
         if types.at(card) && !found.contains(card) {
             found.push(card)
@@ -380,7 +410,8 @@ priv fn Game.find(mut game: Game, engine: ManaEngine, tables: Tables, types: man
         return .None
     }
     let out: u64 = 0
-    for mana in game.mana_out(engine, tables) {
+    game.mana_out(engine, tables, mut mana_out)
+    for mana in mana_out {
         out |= mana
     }
     let best = found[0]
@@ -403,16 +434,16 @@ priv fn Game.worth(game: Game, engine: ManaEngine, tables: Tables, land: mana.id
     (untapped, (colours & ~out).popcount(), colours.popcount())
 }
 
-/// The mana of the lands and rocks out, tapped or not, a land's as it counts.
-priv fn Game.mana_out(game: Game, engine: ManaEngine, tables: Tables) -> Vec<u64> {
-    let out: Vec<u64> = []
+/// Fills `out` with the mana of the lands and rocks out, tapped or not, a land's
+/// as it counts.
+priv fn Game.mana_out(game: Game, engine: ManaEngine, tables: Tables, mut out: Vec<u64>) {
+    out.clear()
     for land in game.lands {
         out.append_copy(game.land_counts(engine, tables, land))
     }
     for rock in game.rocks {
         out.append_copy(game.rock_makes(tables, rock))
     }
-    out
 }
 
 /// Takes the first copy of this card out: Python's `list.remove`, which stops

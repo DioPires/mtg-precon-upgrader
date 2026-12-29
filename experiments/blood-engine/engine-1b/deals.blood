@@ -22,8 +22,10 @@ pub fn Dealer.new(deals: mana.wire.Deals) -> Dealer {
     Dealer { deals: source, dealt: 0 }
 }
 
-/// The next library: `Game.__init__`'s copy of the decklist, shuffled.
-pub fn Dealer.deal(mut dealer: Dealer, decklist: Vec<mana.ids.CardId>) -> Vec<mana.ids.CardId> fails { Refusal } {
+/// The next library, in the empty list `library`: `Game.__init__`'s copy of the
+/// decklist, shuffled.
+pub fn Dealer.deal(mut dealer: Dealer, decklist: Vec<mana.ids.CardId>, move library: Vec<mana.ids.CardId>) -> Vec<mana.ids.CardId> fails { Refusal } {
+    assert library.is_empty()
     let next = dealer.dealt
     dealer.dealt += 1
     if dealer.deals is .Given(orders) {
@@ -31,9 +33,12 @@ pub fn Dealer.deal(mut dealer: Dealer, decklist: Vec<mana.ids.CardId>) -> Vec<ma
             fail Refusal { message: "no deal is left for a game: ${orders.len()} are given" }
         }
         check_order(order, next, decklist.len())?
-        return [decklist[position] for position in order]
+        for position in order {
+            library.push(decklist[position])
+        }
+        return library
     }
-    let library = decklist.clone()
+    library.append_copy(decklist)
     if dealer.deals is .Seeded(seeded) {
         let rng = seeded.clone()
         rng.shuffle(mut library)

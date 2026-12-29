@@ -235,6 +235,7 @@ One row a change, each against its predecessor only: the last change kept before
 | 0, the harness | `stage1`, `stage1` | none: it measures the noise | | | | | | in place |
 | 1, `--lto thin` | `stage1`, `lto` | -7.6% | -7.9% | -6.7% | -7.5% | -8.0% | -6.8% | kept |
 | 2, cards by number | `lto`, `ids` | -58.3% | -57.9% | -52.7% | -58.1% | -57.7% | -52.7% | kept |
+| 3, lists kept from game to game (run 2) | `ids`, `buffers` | -12.5% | -11.1% | -8.7% | -10.5% | -11.2% | -8.7% | kept |
 
 ### Change 0, the harness: stage 1 against itself
 
@@ -451,6 +452,173 @@ n = 1 each, 2026-12-29, the binary `05f511b1`. Each raw file starts with its com
 |---|---|
 | 1,000 reads of a row through `Table.row`, in a small program, `std.perf.heap_allocs` before and after, n = 1 | 0 allocations |
 | Trial profiles of `ids` at 100,000 games, 2 runs a deck, once of a build with LTO and once without, load 41 to 46 | dropped: of the 6 runs without LTO, 2 held samples (512 of zada-hedron-grinder, 218 of broodfire-hatchery); those with LTO held 134, 373 and 792 a deck. The kept profile plays 400,000 |
+
+### Change 3, lists kept from turn to turn and game to game: `buffers`
+
+**Kept**: a gain in cycles on all three decks in both runs, a loss on none. Change 4 is built on `buffers` and compared with it.
+
+`engine-1b/`: the source of `ids` with the lists that a game, a turn or a step made anew taken from storage that a run owns and its games share (`scratch.blood`; `README.md`, Labelled binaries). In the mode "chunk", which the benchmark times, a chunk is one run; in "per_game" each game is one, so its storage is new. `ids` (binary `05f511b1`) before, `buffers` (binary `6ce3437c`) now, both `--lto thin`. Raw: `compare_stages_ids_buffers_run1.json` and `_run2.json`, in which `buffers` has no commit yet ("PENDING"): the sha1 ties it to its source. 2026-12-29, 100,000 games a deck in 16 chunks, one process on one core, n = 30 pairs of each kind a deck and run, after a warm-up. Each ratio is the median of the paired ratios with its 95% interval.
+
+The figures are run 2's, 12:41 to 12:47. The first run was to start at a load under 25 and did not (below), so the limit was raised to 35 before the second, which started at 34.9.
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.8754 (0.8538 to 0.9047) | 0.9757 (0.9597 to 0.9965) | gain | 0.8949 (0.8748 to 0.9150) | 1.0099 (0.9907 to 1.0276) | gain | 31 to 35, median 34 |
+| zada-hedron-grinder | 0.8891 (0.8646 to 0.8989) | 1.0217 (1.0001 to 1.0266) | gain | 0.8876 (0.8626 to 0.8986) | 1.0188 (0.9990 to 1.0267) | gain | 19 to 34, median 24 |
+| broodfire-hatchery | 0.9125 (0.9019 to 0.9217) | 0.9974 (0.9908 to 1.0129) | gain | 0.9132 (0.9027 to 0.9217) | 0.9991 (0.9895 to 1.0108) | gain | 16 to 40, median 33 |
+
+The other figures, before and now: medians of the 30 samples of each side.
+
+| Deck | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1.94 and 1.69 | 0.48 and 0.43 s | 0.57 and 0.50 s | 0.8781 (0.8340 to 0.9127) | 0.9437 (0.9155 to 1.0084) | 20.8 and 21.0 MiB | 1.0059 (0.9989 to 1.0183) | 9.17 and 7.65 | 0.8351 (0.8348 to 0.8353) |
+| zada-hedron-grinder | 1.66 and 1.47 | 0.40 and 0.35 s | 0.42 and 0.37 s | 0.8906 (0.8708 to 0.9143) | 1.0246 (1.0114 to 1.0749) | 19.4 and 19.4 MiB | 1.0119 (0.9799 to 1.0660) | 8.78 and 7.37 | 0.8393 (0.8390 to 0.8396) |
+| broodfire-hatchery | 2.71 and 2.50 | 0.64 and 0.59 s | 0.75 and 0.77 s | 0.9020 (0.8736 to 0.9724) | 0.9499 (0.8349 to 1.0348) | 51.5 and 50.3 MiB | 0.9802 (0.9522 to 1.0347) | 10.50 and 9.07 | 0.8639 (0.8635 to 0.8642) |
+
+**Run 1, apart: it broke the rule on load.** 12:35 to 12:41: after 5 min of waiting for a load under 25 it started all the same, at 62. Its verdicts are the same.
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.8804 (0.8695 to 0.8930) | 1.0054 (0.9917 to 1.0175) | gain | 0.8796 (0.8643 to 0.8931) | 1.0099 (0.9965 to 1.0292) | gain | 41 to 63, median 48 |
+| zada-hedron-grinder | 0.8626 (0.8505 to 0.8699) | 0.9913 (0.9812 to 1.0136) | gain | 0.8678 (0.8466 to 0.8794) | 1.0122 (0.9916 to 1.0274) | gain | 37 to 48, median 43 |
+| broodfire-hatchery | 0.9157 (0.9057 to 0.9206) | 1.0021 (0.9904 to 1.0078) | gain | 0.9113 (0.9077 to 0.9217) | 0.9859 (0.9696 to 0.9999) | gain | 37 to 56, median 44 |
+
+| Deck | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1.96 and 1.74 | 0.50 and 0.44 s | 0.66 and 0.56 s | 0.8461 (0.7953 to 0.9119) | 1.0040 (0.9340 to 1.0788) | 20.7 and 21.1 MiB | 1.0043 (0.9985 to 1.0215) | 9.17 and 7.65 | 0.8351 (0.8349 to 0.8353) |
+| zada-hedron-grinder | 1.73 and 1.49 | 0.46 and 0.40 s | 0.58 and 0.46 s | 0.8338 (0.7804 to 0.8776) | 1.0139 (0.9715 to 1.0670) | 20.6 and 19.9 MiB | 0.9989 (0.9704 to 1.0032) | 8.77 and 7.36 | 0.8392 (0.8392 to 0.8394) |
+| broodfire-hatchery | 2.57 and 2.37 | 0.65 and 0.60 s | 0.98 and 0.86 s | 0.9980 (0.8540 to 1.0235) | 0.8755 (0.8419 to 0.9937) | 52.8 and 54.3 MiB | 1.0016 (0.9986 to 1.0213) | 10.50 and 9.06 | 0.8636 (0.8634 to 0.8639) |
+
+- Cycles and CPU time agree on every deck. Every answer has stage 1's bytes.
+- Three controls of cycles and CPU time leave out 1, though both sides are one binary: cycles of anvil-chorus (0.9757) and of zada-hedron-grinder (1.0217) in run 2, and CPU time of broodfire-hatchery (0.9859) in run 1. So do two of wall time, broodfire-hatchery's in run 1 (0.8755) and zada-hedron-grinder's in run 2 (1.0246), and one of instructions, anvil-chorus's in run 2 (0.9997 (0.9996 to 0.99997)). So the noise in cycles reaches about 2%; the smallest gain, broodfire-hatchery's, is 8.7%.
+- Wall time shows nothing on broodfire-hatchery in either run. Run 2: medians of 0.75 and 0.77 s, and a change, 0.9020 (0.8736 to 0.9724), inside the control's interval, 0.8349 to 1.0348. Run 1: the change's interval holds 1 and lies across the control's.
+- Peak memory: no difference that these runs can tell. The storage of a run is some short lists; the peak is the answer's text and the records.
+- **Against the plan's estimate**, 5 to 15% for this change: 8.7 to 12.5% off the cycles of the change before. In stage 1's CPU, the unit of change 2's estimate, about 4 to 5%, from the medians of three changes' runs (this one's run 2) and not measured in one.
+- **What the gain is of**: the lists reused, and one small simplification, not measured apart. `of_type` counts the lands of a type where Python lists them: nothing in this port reads more of that list than its length. The figures include it.
+- No new time profile of `buffers` was taken: the plan has one after change 4.
+
+Allocations a game, from an instrumented build and not from the two binaries timed: the same method, request and counters as change 2's, n = 1 (counts), 12:25, load 36. It gave stage 1's answer byte for byte. Raw, with the script: `allocations_buffers_6ce3437c_run1.txt`; before: `allocations_ids_05f511b1_run1.txt`.
+
+| Deck | Allocations, before and now | Bytes, before and now | Buffer copies, before and now |
+|---|---|---|---|
+| anvil-chorus | 179.2 and 106.8 (-40%) | 27,539 and 17,177 (-38%) | 29.0 and 0.0 |
+| zada-hedron-grinder | 182.8 and 113.9 (-38%) | 28,322 and 18,204 (-36%) | 28.9 and 0.0 |
+| broodfire-hatchery | 194.5 and 124.1 (-36%) | 29,522 and 19,242 (-35%) | 30.1 and 1.2 |
+
+What is left is payment's (change 4) and the records' (change 5). The 1.2 copies of broodfire-hatchery are the hybrid symbols of the costs that `castable` lists.
+
+**Where a game allocates**, a game: count and bytes, over 100,000 games a deck, from `blood profile --alloc`, whose counts are those of an unoptimised build (below the table), n = 1 (counts), 12:25 to 12:26, load 35 at the start. The counts are the whole process's, so sites that a chunk or the process passes once are left out here. Raw, with the script: `allocation_sites_ids_buffers_run1.txt`. Lines are those of `ids`.
+
+| Site in `ids` | anvil-chorus | zada-hedron-grinder | broodfire-hatchery | With `buffers` |
+|---|---|---|---|---|
+| `game.blood:319`, the list of a turn's points | 10.0, 7,761 B | 10.0, 7,761 B | 10.0, 7,761 B | gone |
+| `game.blood:162`, the battlefield's mana (`pool`), as it grows | 18.6, 992 B | 16.9, 815 B | 18.7, 993 B | gone |
+| `game.blood:319`, the hand in each point | 10.9, 347 B | 12.0, 384 B | 11.0, 353 B | gone |
+| `game.blood:229`, the hand walked for payoffs | 10.0, 320 B | 10.0, 320 B | 10.0, 320 B | gone |
+| `game.blood:243`, the lands in the hand (`best_land`) | 7.3, 234 B | 6.2, 199 B | 6.6, 211 B | gone |
+| `game.blood:127`, a land's mana (`put_land`) | 7.0, 224 B | 5.7, 183 B | 6.7, 215 B | gone |
+| `deals.blood:36`, the library | 1.1, 156 B | 1.3, 172 B | 1.2, 163 B | gone |
+| `game.blood:80`, the hand | 1.1, 37 B | 1.3, 41 B | 1.2, 38 B | gone |
+| `game.blood:122`, the lands out | 1.0, 33 B | 1.0, 33 B | 1.0, 33 B | gone |
+| `game.blood:124`, the set of tapped lands, five allocations each | 2.1, about 130 B | 2.2, about 135 B | 1.1, about 65 B | gone |
+| `game.blood:408`, the mana out (`mana_out`) | 1.2, 63 B | none | 0.5, 24 B | gone |
+| `game.blood:373`, the lands a search can take (`find`) | 0.7, 21 B | none | 0.3, 11 B | gone |
+| `engine.blood:277`, the lands of a type (`of_type`) | 0.6, 21 B | 1.2, 38 B | 0.7, 21 B | not made: counted |
+| `game.blood:302` and `:305`, the rocks out, and the pool a rock adds to | 0.6, 23 B | 0.3, 12 B | 0.6, 22 B | gone |
+| `game.blood:268` and `:292`, the mana creatures in the hand, and those out | none | none | 0.8, 43 B | gone |
+| `game.blood:233`, the payoffs cast | none | 0.6, 19 B | none | gone |
+| `engine.blood:316` to `:355`, what a mulligan bottoms (with a little of what a search adds) | 0.1, 4 B | 0.2, 10 B | 0.1, 9 B | gone |
+| `engine.blood:415`, the costs that `castable` lists | 17.3, 9,895 B | 18.4, 11,006 B | 19.0, 10,402 B | left: change 4 |
+| `pay.blood`, seven lists and copies | 100.6, 7,468 B | 108.0, 7,407 B | 117.2, 8,254 B | left: change 4 |
+| the records, as they grow | 0.04, 419 B | 0.04, 419 B | 0.1, 1,259 B | left: change 5 |
+
+What this table leaves with `buffers` is more than the counters gave above: 117.9, 126.4 and 136.3 allocations a game, with the few of a chunk or the process 118.1, 126.7 and 136.5, against 106.8, 113.9 and 124.1. The difference is one site, `pay.blood:57`, the copy of the pool at the start of `pay_symbols`: 11.3, 12.7 and 12.5 a game, each a buffer copy, which only the unoptimised build makes. Counted with the same counters, three builds of `buffers`: `--dev` 118.1, 126.7 and 136.5 allocations and 11.3, 12.7 and 13.7 copies, the profile's figures; `--release`, and no flag, which is the same binary, 106.8, 113.9 and 124.1 and 0.0, 0.0 and 1.2. `--lto thin` changes no count, in `ids` or in `buffers`. n = 1 (counts), 12:59 to 13:01, load 44 at the start. Raw, with the scripts: `allocations_buffers_dev_run1.txt`, `allocations_ids_buffers_no_lto_run1.txt`.
+
+**What could be carried over.** Every place where a list used again, or a value beside it, could take something from one game, turn or step to the next. Python makes each of these lists anew, but the ones cleared at a turn's start. "Emptied" is `clear()`, which keeps the buffer. Lines are those of `engine-1b/`. The last column: the change, and the test that catches it (raw, `mutations_buffers_6ce3437c_run1.txt` and `_run2.txt`); tests with no file named are those of `test_storage_between_games.py`. Where run 1's change stopped the program, or left it without a deal, before any record was compared, run 2 has one that plays to the end and fails on the records: rows marked *. Run 3 has one-line changes alone, with every check of the engine as it is.
+
+| Site | `buffers` | A change that its test catches |
+|---|---|---|
+| `game.blood:82`, the library | emptied for each deal; `Dealer.deal` asserts that it is, then fills it | not emptied, without the assert: a search finds a land of the game before; same records |
+| * `game.blood:83`, the hand | emptied for each deal, a mulligan's too | not emptied: the lands, rocks and hand. One card of the seven before left: the mulliganed seven. The hand of the game before added once the opening hand is counted: the decks' own games, each of the three |
+| `game.blood:84`, the lands out | emptied for each game | not emptied: the lands, rocks and hand; the decks' own games, each of the three |
+| `game.blood:87`, the rocks out | the same | the same: the lands, rocks and hand |
+| `game.blood:90`, the creatures out | the same | the same: the mana creatures |
+| `game.blood:94`, the payoffs cast | the same | the same: the payoffs and the commander |
+| `game.blood:93`, whether the commander is out | false for each game | kept from the game before: the payoffs and the commander |
+| `game.blood:217`, the tapped lands | emptied at each turn, as in Python | not emptied: parity |
+| `game.blood:85`, the same at a new game | emptied | none can tell: the first turn empties them before they are read |
+| `game.blood:86`, `:88`, `:89`, `:91`, `:92`: lands that cannot attack yet, tapped rocks, faces, other cards out, cost reductions | emptied | none can tell: no card of these decks puts anything there |
+| `game.blood:95`, `:96`, `:98`: the turn's land drop, its place, the mulligans | written for each game | not tried: each is written again before it is read, by the turn or by the deal |
+| `game.blood:220`, the points of the turn before | `used` set to 0; the slots stay | left as it was: the turn's own points |
+| `game.blood:97`, the same at a new game | the same | none can tell: the first turn does it again |
+| `scratch.blood:53`, `Points.now` | a slice of the first `used` slots | every slot: the lands, rocks and hand |
+| `scratch.blood:59`, `Points.last` | the last of the first `used` slots | the last slot of all: its own last point |
+| `scratch.blood:70`, a slot's mana | emptied, then filled | not emptied: the turn's own points |
+| `scratch.blood:73`, a slot's hand | the same | the same |
+| `scratch.blood:75`, a slot's cost reductions | the same | none can tell: there are none in these decks |
+| `scratch.blood:78`, a slot's commander cost | written | not written: parity |
+| `scratch.blood:77`, a slot's cards of a kind | written, always 0 in these decks | not tried |
+| `game.blood:273`, the lands in the hand | emptied, then filled | not emptied: the land drop |
+| `game.blood:298`, the mana creatures in the hand | the same | not emptied, no test here can tell, and none could with a declaration that Python plays: an entry left over is passed over once its card is gone, and tried again in vain while it is there. That rests on a card being declared once: Python refuses one that stands in two tables, a creature that is also a payoff for one (`mana_engine_lib.py`, `ManaDeck`), and Blood checks each table alone (`ManaDeck.of`, `engine.blood:70`). And the list would grow from turn to turn and game to game, and with it the work and the storage |
+| * `game.blood:257`, the hand walked for payoffs | the same | not emptied: a payoff of its own game |
+| * `game.blood:402`, the lands a search can take | the same | the same: a land of its own library |
+| `game.blood:440`, the mana out | the same | the same: the lands out in its own game |
+| `game.blood:189`, the turn's mana | the same; it drops what the land drop put there, which is counted with the battlefield | the same: the turn's own points |
+| `game.blood:380`, a search's mana | the same, once a search and not once a land it finds | the same: its own lands' mana alone. Emptied at each land, or the first land's kept alone: the mana of each land a search puts out |
+| `game.blood:334`, a rock's mana | the same | the same: the lands, rocks and hand |
+| * `engine.blood:318`, what a mulligan bottoms | the same | the same: a mulligan's own seven |
+| * `engine.blood:326`, `:327`, `:353`: the lands ranked, the other sources, the mana values | the same | the same, each |
+| `engine.blood:358`, the list that `by_value` sorts | emptied once its cards stand in the list of mana values, then filled from that | not emptied, so that the sorted cards follow the unsorted: parity |
+| Paths that hang on what a list has held: `scratch.blood:66`, a new slot or a used one | both write every field | the slots' rows above |
+| Views kept while a list is changed: `Points.now`, `Points.last` | the compiler refuses a change of the game while one is held | none: it does not build |
+| A refusal in mid-game | ends the request, as in stage 1; the storage goes with its run | `test_refusals.py`, the second chunk |
+
+Besides these: a mulligan's lands always first or never (a mulligan's own seven), what is made put before what is left (a point holds what is left), or left out (the lands, rocks and hand), the mana of a land found tapped counted (its own test) and every land counted by `of_type` (parity).
+
+Every game has ten turns, so "games that differ in length" are here games that differ in how much they put out: for each deck, 400 of its seeded games in one chunk, the richest in mana and the poorest in turn (`test_long_games_and_short_ones_in_turn`).
+
+The builds, 12:25, load 38 before, 36 after, each from a copy of the source in a folder of its own; raw, with the script and the sha1 of each source file: `builds_buffers_6ce3437c_run1.txt`. Those of `game.blood` and `scratch.blood` are from before a comment in each was changed; the source as it is now builds to the same binary (below, Rebuild after two comments of the source changed). `--lto thin`, output name `mana-engine`: `6ce3437c`, 648,344 bytes, twice with the usual build cache and once with one empty at the start.
+
+### Correctness runs of change 3
+
+n = 1 each, 2026-12-29, the binary `6ce3437c`. Each raw file starts with its command.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `-k buffers test_same_records.py`, 100,000 games a deck, 12:26 | 3 passed; every answer the same bytes | 14.02 s | 32 before, 32 after | `same_records_6ce3437c_run1.txt` |
+| Refusal cases, cards by number, storage between games, shadow run, seeded, wire and the table of the binaries, `-k buffers`, the tests' own few games, 12:26 | 88 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 2.25 s | 32 before, 31 after | `refusals_buffers_storage_shadow_seeded_wire_6ce3437c_run1.txt` |
+| Full parity 1, `-k buffers test_parity.py`, 100,000 games a deck, 12:26 to 12:30 | 4 passed, every test of the file that runs a binary | 222.78 s | 31 before, 40 after | `parity_867d9008_6ce3437c_run1.txt` |
+| Mutations of `engine-1b/`, each run against one named test, 12:22 to 12:25: 36 runs of 32 distinct edits; and 5 edits that no test is expected to tell, each against every test that plays a binary | the 36 all caught; the 5 told by none, for the reasons in the table above. 8 of the 36 were caught by the program's stop, not by a comparison of records; and of the decks' own games anvil-chorus's alone were played, since `-x` ends at the first failure | 127 s | 38 before, 38 after | `mutations_buffers_6ce3437c_run1.txt` |
+| An earlier set of the same script, by 12:18 | four edits passed the test they were given: every slot read, the last slot taken for the last point, what is made put before what is left, a tapped land's mana. One was then given another test of the file, three a new one. A fifth edit, a library shuffled again and not filled again, was dropped: no game reaches it, since a library dealt from has lost at least seven cards | not timed | 63 after | raw output not kept |
+| Which tests `-k LABEL` picks, `--collect-only`, 12:47 | 95 of 544 for each of the four labels | | | `collected_by_label_run2.txt` |
+| Quick, every test file, all four binaries, parity and same records at 320 games a deck, 12:47 to 12:49 | 544 passed | 90.20 s | 29 before, 22 after | raw output not kept |
+| Mutations 2, 12:59, after the first review: 11 edits, one for each of those 8 (the hand's two, the lists of the payoffs, of the lands found and of the mulligans), the lands out again, and two for a new case, one search that puts two lands out untapped; every case of the named test, no `-x`; and a control | the 11 all caught, every failing case by the comparison of the records, all three decks of the decks' own games; the control, passing over a card that is not there and nothing else, passes all 22 | 37 s | 43 before, 44 after | `mutations_buffers_6ce3437c_run2.txt` |
+| Trials of that script, 12:57 to 12:59 | the hand of the game before, added before the opening hand was counted, was refused for anvil-chorus by the adapter's check of the answer (more than seven lands), so it is now added after; six edits and the control did not build and were rewritten | not timed | 33 before | raw output not kept |
+| Mutations 3, 13:10, after the second review: 13 one-line edits, every check of the engine left as it is, for the strengthened payoff test and each test that had in run 2 only an edit of several lines, or one for its lists; every case of the named test, no `-x` | all 13 caught; how, in the table below | 20 s | 10 before, 10 after | `mutations_buffers_6ce3437c_run3.txt` |
+| Rebuild after two comments of the source changed, by 12:57, `--lto thin`, from a copy in a scratch folder | sha1 `6ce3437c47b6f49b2d1526b7f54f66cced41bdda`, the one measured | not timed | 33 | raw output not kept |
+| Which tests `-k LABEL` picks, 13:01 | 96 of 548 for each of the four labels | | | `collected_by_label_run3.txt` |
+| Quick 2, the same as Quick, after the first review (tests and comments alone changed), 13:01 to 13:03 | 548 passed | 80.15 s | 30 before, 26 after | raw output not kept |
+
+How the one-line edits of run 3 fail their test. Each of the five tests has one that its comparison of the records catches. Leaving out the `clear` of the payoffs' hand, of the lands found, of what a mulligan bottoms or of its other sources never gets that far in these tests' games: the card left over is not where `remove` looks for it, and its assertion stops the program first (a game in which the card left over is also in the zone searched would go on with the wrong card; by reading, not run). For those four, run 2's edit with that assertion left out shows that the comparison would catch the list otherwise.
+
+| Test | Caught by the comparison of the records | Caught by the program's stop |
+|---|---|---|
+| A payoff is cast from the hand of its own game | the hand not emptied for the next game | the payoffs' hand not cleared (`remove`) |
+| A mulliganed seven does not stay in the hand | the hand emptied but for one card | the hand not emptied (no deal is left) |
+| A search finds a land of its own library | the lands out not emptied | the lands found not cleared (`remove`) |
+| A mulligan bottoms a card of its own seven | the bottomed card left in the hand, all four cases; the mana values not cleared, lands before a rock; the ranked lands not cleared, other sources | what is bottomed not cleared, all four cases; the mana values, spells and other sources; the ranked lands, lands and lands before a rock; the other sources, their own case (`remove`, each) |
+| Long games and short ones in turn | the lands out not emptied, all three decks | the hand not emptied, all three decks (deals run out, or are left over) |
+
+No coverage run: of the Python measured, only a new entry of the table in `adapter/run.py` changed.
+
+### One-off measurements of change 3
+
+2026-12-29, raw output not kept; no figure of a table above rests on them.
+
+| What | Result |
+|---|---|
+| A trial build of the source, before its last edits, against `ids`, 100,000 games a deck, n = 1, 12:11, load 81 | the same bytes; cycles 1.95 to 1.75, 1.76 to 1.59 and 2.59 to 2.29 billion (anvil-chorus, zada-hedron-grinder, broodfire-hatchery) |
+| `play_turn`'s loop over the mana creatures written over the list and not by index | it builds, to another sha1 of the same size; not timed |
 
 ## Gains so far
 
