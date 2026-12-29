@@ -1,0 +1,40 @@
+Command, zsh, from the repository root: zsh builds.sh EMPTY_FOLDER
+--- builds.sh
+# Run from the repository root with an empty folder as $1.
+set -e
+work=$1 commit=f7ee7534
+export BLOOD_TOOLCHAIN_AUTO=0
+built() {    # OUTPUT_NAME CACHE FLAGS...: the source from git into a new folder, the binary into another
+    name=$1 cache=$2; shift 2
+    source=$(mktemp -d "$work/source.XXXXXX") out=$(mktemp -d "$work/out.XXXXXX")
+    git archive "$commit" experiments/blood-engine/engine | tar -x -C "$source"
+    (cd "$source/experiments/blood-engine/engine" &&
+     BLOOD_CACHE_DIR=$cache ~/.blood/bin/blood build "$@" -o "$out/$name" > /dev/null 2>&1)
+    echo "flags [$*] output name $name cache $([ "$cache" = "$HOME/.blood/cache" ] && echo usual || echo empty at the start):" \
+         "sha1 $(shasum "$out/$name" | cut -c1-40), $(stat -f %z "$out/$name") bytes"
+}
+built mana-engine "$HOME/.blood/cache" --lto thin
+built mana-engine "$HOME/.blood/cache" --lto thin
+built mana-engine "$(mktemp -d "$work/cache.XXXXXX")" --lto thin
+built mana-engine "$HOME/.blood/cache"
+built mana-engine "$(mktemp -d "$work/cache.XXXXXX")"
+built thin "$HOME/.blood/cache" --lto thin
+for listed in engine engine-1b/build/lto; do
+    echo "listed $listed/mana-engine:" \
+         "sha1 $(shasum "experiments/blood-engine/$listed/mana-engine" | cut -c1-40)," \
+         "$(stat -f %z "experiments/blood-engine/$listed/mana-engine") bytes"
+done
+--- output
+Tue Dec 29 10:45:55 UTC 2026
+10:45  up 12 days,  1:46, 15 users, load averages: 44.97 39.79 37.41
+flags [--lto thin] output name mana-engine cache usual: sha1 24d00a1dc191b97505a92a9b7b5bf6ea796c1c33, 648296 bytes
+flags [--lto thin] output name mana-engine cache usual: sha1 24d00a1dc191b97505a92a9b7b5bf6ea796c1c33, 648296 bytes
+flags [--lto thin] output name mana-engine cache empty at the start: sha1 24d00a1dc191b97505a92a9b7b5bf6ea796c1c33, 648296 bytes
+flags [] output name mana-engine cache usual: sha1 0914dc2b4ec2a3483313b11c9c8d7ba7c621e138, 650392 bytes
+flags [] output name mana-engine cache empty at the start: sha1 0914dc2b4ec2a3483313b11c9c8d7ba7c621e138, 650392 bytes
+flags [--lto thin] output name thin cache usual: sha1 b8e26af0444416092a2a821ccabd021b7ebab27f, 648289 bytes
+listed engine/mana-engine: sha1 0914dc2b4ec2a3483313b11c9c8d7ba7c621e138, 650392 bytes
+listed engine-1b/build/lto/mana-engine: sha1 24d00a1dc191b97505a92a9b7b5bf6ea796c1c33, 648296 bytes
+exit 0
+Tue Dec 29 10:46:08 UTC 2026
+10:46  up 12 days,  1:46, 15 users, load averages: 46.16 40.30 37.63

@@ -38,8 +38,8 @@ Every stage reports wall time, CPU time and peak memory against the stage before
 
 1. **Stage 1 (done): the mana core, line for line.** String names as keys, same structure as Python: the closest figure to a language-only comparison. Python takes 10.3 (anvil-chorus), 12.1 (zada-hedron-grinder) and 11.2 (broodfire-hatchery) times Blood's CPU for the engine alone on one core, medians of 7 pairs (`README.md`, Results). Ceiling: the mana share above.
 2. **Stage 1b (approved 2026-12-29, in progress): the same core written for Blood**, for the same three decks, in `engine-1b/`; stage 1's `engine/` is frozen. Seven changes, one commit each, each measured against the one before (`README.md`, One change against another), so the gain from design is separate from the gain from the language and the ledger shows what each change bought. A change that gains on no deck or loses on one is taken out again, but one within the noise may stay if it makes the code no harder to read.
-   - 0: the harness: labelled binaries, a benchmark of Blood against Blood with a control, the same-records check, the refusal cases. No speed change.
-   - 1: flags only: stage 1's source built with `--lto thin`.
+   - 0: the harness: labelled binaries, a benchmark of Blood against Blood with a control, the same-records check, the refusal cases. No speed change. **Done 2026-12-29** (`results.md`, Change 0).
+   - 1: flags only: stage 1's source built with `--lto thin`. **Done 2026-12-29, kept**: 7 to 8% fewer cycles on each deck (`results.md`, Change 1).
    - 2: integer card ids: zones hold ids, and every table and cost memo is read by id. Costs stay lazy: a card is priced when a game first reads it, by the same two readers and in the same order as in Python, so no refusal moves.
    - 3: buffers reused across turns and games.
    - 4: payment without building lists.

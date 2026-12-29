@@ -200,6 +200,8 @@ Taken 2026-12-29 on commit `f7ee7534`, binary `0914dc2b`, to decide what stage 1
 | Share in the shuffle | 2.0% (0.0 to 4.7) | 2.9% (1.4 to 5.5) | 1.9% (1.2 to 6.0) | the same | the same |
 | Allocations a game | 221.6, 40.7 kB | 219.3, 41.9 kB | 225.5, 42.3 kB | 1 | `heap_counts.txt` |
 | `--lto thin`, change in cycles | -6.5% (-8.4 to -6.4) | -7.6% (-9.8 to -7.5) | -6.9% (-7.2 to -5.2) | 5, 52 to 97 | `build_flags_run1.jsonl` |
+| `--lto full`, change in cycles | -8.1% (-10.3 to -7.0) | -9.2% (-11.3 to -7.0) | -7.3% (-7.7 to -6.1) | the same | the same; `recomputed_run1.txt` |
+| `--lto full` against `--lto thin`, change in cycles, run by run. No reason was recorded when thin was chosen for stage 1b; judged on 2026-12-29, after change 1: full's further gain is under 1% and two of its three ranges hold 0, and it executes more instructions than thin on two decks (+1.6, -0.5 and +0.8%) | -0.9% (-4.1 to -0.2) | -0.7% (-2.2 to +0.5) | -0.4% (-2.7 to +1.1) | the same | `build_flags_run1.jsonl` |
 | `--opt 2`, change in cycles | +1.1% (-1.5 to +3.9) | -0.5% (-1.4 to +1.2) | +0.8% (+0.2 to +1.5) | the same | the same |
 | `BLOOD_CPU=native`, change in cycles | +1.5% (-0.3 to +1.9) | -1.1% (-3.9 to +1.7) | -0.8% (-1.1 to +0.1) | the same | the same |
 | PGO with thin LTO against thin LTO alone, change in cycles | -2.6% (-5.8 to -1.9) | -4.3% (-5.1 to -1.9) | -1.1% (-3.5 to -0.3) | the same | the same |
@@ -222,7 +224,16 @@ This section's earlier version had 41% for broodfire-hatchery's name lookup and 
 
 ## Stage 1b
 
-Each change against the one before it, never against Python: that is timed once, at the end. How a verdict is reached: `README.md`, One change against another.
+Each change against the last one kept before it (a rejected change is skipped), never against Python: that is timed once, at the end. How a verdict is reached: `README.md`, One change against another.
+
+### Stage 1b so far
+
+One row a change, each against its predecessor only: the last change kept before it, which for the first change is stage 1. No row is against Python. Change in cycles, which decide, and in CPU time: medians of the paired ratios.
+
+| Change | Before, now | Cycles: anvil-chorus | zada-hedron-grinder | broodfire-hatchery | CPU: anvil-chorus | zada-hedron-grinder | broodfire-hatchery | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| 0, the harness | `stage1`, `stage1` | none: it measures the noise | | | | | | in place |
+| 1, `--lto thin` | `stage1`, `lto` | -7.6% | -7.9% | -6.7% | -7.5% | -8.0% | -6.8% | kept |
 
 ### Change 0, the harness: stage 1 against itself
 
@@ -280,6 +291,64 @@ The binary `0914dc2b`, n = 1 each, 2026-12-29. Inside: pytest's wall time.
 | Quick, under `coverage`, 10:04 to 10:05, the same | 216 passed; the same 858 statements, 0 missed, 100% each file; 15 data files unread, as before | 91.18 s | 35 before, 29 after | raw output not kept |
 | Quick 10, 10:11 to 10:12, after the fourth review's fixes to the tests | 218 passed | 56.21 s | 8 before, 16 after | raw output not kept |
 | Quick, under `coverage`, 10:12 to 10:14, the same | 218 passed; the same 858 statements, 0 missed, 100% each file; 11 data files unread, as before | 99.88 s | 16 before, 34 after | raw output not kept |
+
+### Change 1, flags only: `--lto thin`
+
+**Kept**: a gain in cycles on all three decks, a loss on none. The changes after it are built with `--lto thin`. Each is built on the last one kept and compared with it, today `lto`; a rejected change is skipped.
+
+Stage 1's source, unchanged (commit `f7ee7534`): `stage1` (binary `0914dc2b`, no flags) before, `lto` (binary `24d00a1d`, `--lto thin`) now. Raw: `compare_stages_stage1_lto_run1.json`. 2026-12-29, 10:25 to 10:39, 100,000 games a deck in 16 chunks, one process on one core, n = 30 pairs of each kind a deck after a warm-up (30 and not 20: under this machine's load 20 can miss an effect under 5%). Load: 20 at the start, after a wait of 2 min for it to fall from 35; it rose again during the run. Each ratio is the median of the paired ratios with its 95% interval.
+
+| Deck | Run | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1 | 0.9235 (0.9138 to 0.9328) | 0.9972 (0.9862 to 1.0013) | gain | 0.9253 (0.9195 to 0.9324) | 1.0012 (0.9943 to 1.0131) | gain | 12 to 55, median 15 |
+| zada-hedron-grinder | 1 | 0.9208 (0.9137 to 0.9299) | 0.9930 (0.9837 to 1.0008) | gain | 0.9197 (0.9136 to 0.9321) | 0.9934 (0.9852 to 1.0029) | gain | 16 to 57, median 31 |
+| broodfire-hatchery | 1 | 0.9325 (0.9234 to 0.9379) | 1.0040 (0.9928 to 1.0066) | gain | 0.9325 (0.9259 to 0.9348) | 0.9968 (0.9890 to 1.0036) | gain | 11 to 63, median 44 |
+
+The other figures, before and now: medians of the 30 samples of each side.
+
+| Deck | Run | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1 | 4.85 and 4.41 | 1.14 and 1.04 s | 1.19 and 1.08 s | 0.9265 (0.9076 to 0.9445) | 1.0006 (0.9894 to 1.0193) | 19.8 and 20.4 MiB | 1.0040 (0.9977 to 1.0374) | 21.17 and 19.36 | 0.9145 (0.9144 to 0.9146) |
+| zada-hedron-grinder | 1 | 4.07 and 3.69 | 0.97 and 0.88 s | 0.99 and 0.90 s | 0.9208 (0.9114 to 0.9331) | 0.9886 (0.9719 to 0.9988) | 19.3 and 19.4 MiB | 1.0164 (0.9891 to 1.0451) | 18.60 and 17.10 | 0.9194 (0.9194 to 0.9196) |
+| broodfire-hatchery | 1 | 6.09 and 5.70 | 1.45 and 1.36 s | 2.70 and 2.74 s | 0.9288 (0.8813 to 0.9956) | 1.0056 (0.9053 to 1.0644) | 54.2 and 52.3 MiB | 0.9968 (0.9800 to 1.0010) | 21.94 and 20.12 | 0.9169 (0.9167 to 0.9171) |
+
+- Cycles and CPU time agree on every deck. Every answer has stage 1's bytes.
+- The earlier trial of thin LTO alone (`build_flags_run1.jsonl`, n = 5) had cycles at -6.5% (-8.4 to -6.4), -7.6% (-9.8 to -7.5) and -6.9% (-7.2 to -5.2), in the decks' order above: median and range. This run's medians, -7.6, -7.9 and -6.7%, lie in those ranges, so the two agree. The trial's binary has another sha1 (`b8e26af0`) because its file was named `thin`: the same build under that name gives it again (The builds, below).
+- broodfire-hatchery's wall time is no guide here: its load was the highest, its wall medians are about twice its CPU time and go the other way from the paired ratio, whose interval is 11% wide.
+- Peak memory: no difference that this run can tell; each deck's interval holds 1.
+- Allocations: thin LTO removes none. The counts below are the same with and without it, chunk by chunk.
+
+Allocations a game, from an instrumented build and not from the two binaries timed (to run the kept script again, give it the folder as an absolute path and first save the file's `counters.diff` part into that folder): stage 1's source with `std.perf`'s `heap_allocs`, `heap_bytes` and `buffer_copies` printed in place of the loop time, built with each set of flags. The counters are the calling thread's, and the engine has one; they are read around each chunk's loop, so reading the request, checking the declaration and writing the answer are not in them. The benchmark's request, 100,000 games a deck, n = 1 (counts), 10:46, load 46 before, 43 after. Both builds gave stage 1's answer byte for byte. Raw, with the script and the edit: `allocations_stage1_lto_run1.txt`. Stage 1's counts are those of `heap_counts.txt` again.
+
+| Deck | Allocations, no flags and `--lto thin` | Bytes, no flags and `--lto thin` | Buffer copies, no flags and `--lto thin` |
+|---|---|---|---|
+| anvil-chorus | 221.6 and 221.6 | 40,697 and 40,697 | 29.0 and 29.0 |
+| zada-hedron-grinder | 219.3 and 219.3 | 41,892 and 41,892 | 28.9 and 28.9 |
+| broodfire-hatchery | 225.5 and 225.5 | 42,290 and 42,290 | 30.1 and 30.1 |
+
+The builds, all of `f7ee7534`, each from a source folder of its own, 10:45 to 10:46, load 45 before, 46 after. Raw, with the script: `builds_f7ee7534_run1.txt`.
+
+| Flags | Output name | Build cache | sha1 | Size |
+|---|---|---|---|---|
+| `--lto thin` | `mana-engine` | usual, twice | `24d00a1d` both times, the listed `lto` | 648,296 bytes |
+| `--lto thin` | `mana-engine` | empty at the start | `24d00a1d` | 648,296 bytes |
+| none | `mana-engine` | usual | `0914dc2b`, the listed `stage1` | 650,392 bytes |
+| none | `mana-engine` | empty at the start | `0914dc2b` | 650,392 bytes |
+| `--lto thin` | `thin` | usual | `b8e26af0`, the earlier trial's | 648,289 bytes |
+
+Earlier builds, 10:16 to 10:18, gave the same three sha1s (raw output not kept).
+
+### Correctness runs of change 1
+
+n = 1 each, 2026-12-29. Each row names its command (pytest's arguments, files under `tests/`) and its games. Inside: pytest's wall time.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `-k lto test_same_records.py`, 100,000 games a deck, 10:18 to 10:19 | 3 passed; every answer the same bytes | 31.85 s | 56 before, 54 after | `same_records_24d00a1d_run1.txt` |
+| Refusal cases, shadow run, seeded, wire and the table of the binaries, `-k lto` on `test_refusals.py`, `test_shadow.py`, `test_seeded.py`, `test_wire.py` and `test_stages.py`, the tests' own few games, 10:19 | 47 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 2.28 s | 54 before, 53 after | `refusals_shadow_seeded_wire_24d00a1d_run1.txt` |
+| Full parity 1, `-k lto test_parity.py`, 100,000 games a deck, 10:19 to 10:23 | 4 passed, every test of the file that runs a binary. The file itself shows neither the label nor the games: its name, with the binary's sha1, and its 261 s are what tie it to `lto` at full size | 260.91 s | 53 before, 34 after | `parity_867d9008_24d00a1d_run1.txt` |
+| Quick, every test file, `stage1` and `lto` both played (no `-k`), parity and same records at 320 games a deck, 10:16 to 10:18 | 272 passed | 77.94 s | 59 before, 55 after | raw output not kept |
+| Quick, under `coverage`, 10:40 to 10:42, the same | 272 passed; 858 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 228, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 13 data files unread, as before | 102.38 s | 42 before, 37 after | raw output not kept |
 
 ## Gains so far
 

@@ -43,6 +43,10 @@ STAGE_1 = "stage1"
 STAGES = {
     STAGE_1: Stage("f7ee7534", EXPERIMENT / "engine", (), EXPERIMENT / "engine" / "mana-engine",
                    "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"),
+    # Stage 1's source, linked with thin LTO.
+    "lto": Stage("f7ee7534", EXPERIMENT / "engine", ("--lto", "thin"),
+                 EXPERIMENT / "engine-1b" / "build" / "lto" / "mana-engine",
+                 "24d00a1dc191b97505a92a9b7b5bf6ea796c1c33"),
 }
 
 
