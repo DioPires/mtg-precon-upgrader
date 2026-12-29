@@ -1,61 +1,111 @@
 /// What a run returns: `new_record` of mana_engine_lib.py, the one contract
 /// that the exporter and the tests read, with the response that carries it.
+///
+/// Where Python's record is dictionaries by turn, by colour and by number, this
+/// one is arrays, and the key is the place: turn `t` stands at `t - 1`, a colour
+/// at its place among the deck's, a number of lands or mulligans at itself.
+/// Blood takes no constant for an array's length, so `Record.new` holds the
+/// lengths against the constants that they stand for.
 namespace mana
 
-/// One of the deck's colours: the turn's highest count of it, one a game, and
-/// the games with none of it that turn.
-pub struct ColourRecord {
+/// The games that a record makes room for at once: more than a chunk of the
+/// benchmark has. A run of more is played too, and the list grows.
+priv const ROOM: u64 = 10_000
+/// The most mana that a row holds.
+priv const MOST_MANA: u64 = 65_535
+
+/// What a game puts into the record's lists.
+pub struct Row {
+    /// By turn, the highest total.
+    pub mana: [u16; 10]
+    /// By colour and turn, the highest count of it; 0 past the deck's colours.
+    pub of_colours: [[u16; 10]; 5]
+    /// The first turn that pays for the commander, 0 where none does.
+    pub commander_turn: u16
+}
+
+pub fn Row.new() -> Row {
+    Row { mana: [0; 10], of_colours: [[0; 10]; 5], commander_turn: 0 }
+}
+
+/// One of the deck's colours.
+pub struct Colour {
     pub bit: u64
     /// Its small letter, which its two keys hold.
     priv letter: str
-    pub by_turn: Map<u64, Vec<u64>>
-    pub without: Map<u64, u64>
 }
 
-/// By turn (1 to NUM_TURNS): lists hold one figure a game, integers count games.
+/// One of the deck's own figures: the games that by a turn have cast at least so
+/// many payoffs.
+pub struct Figure {
+    priv key: str
+    pub least: u64
+    pub by_turn: [u64; 10]
+}
+
+/// Games by a number from 0 to HAND: Python's `Counter`.
+pub struct Counter {
+    priv games: [u64; 8]
+    /// The numbers counted, as each came first: the order Python's keys stand in,
+    /// and those of the answer.
+    priv met: [u64; 8]
+    priv distinct: u64
+}
+
+/// By turn, integers count games.
 pub struct Record {
-    /// The turn's highest total.
-    pub mana_by_turn: Map<u64, Vec<u64>>
-    pub colours: Vec<ColourRecord>
+    /// A row a game, as played.
+    pub rows: Vec<Row>
+    /// In the deck's order, which a row's `of_colours` and `without` have too.
+    pub colours: Vec<Colour>
+    /// By colour and turn, the games with none of it.
+    pub without: [[u64; 10]; 5]
     /// Lands in the kept hand -> games.
-    pub hand_land_counts: Map<u64, u64>
+    pub hand_land_counts: Counter
     /// Mulligans taken -> games.
-    pub mulligan_attempts: Map<u64, u64>
-    /// Its first payable turn, games with one only.
-    pub commander_castable_turn: Vec<u64>
+    pub mulligan_attempts: Counter
     /// Payable by that turn.
-    pub commander_by_turn: Map<u64, u64>
+    pub commander_by_turn: [u64; 10]
     /// A spell in the hand payable that turn.
-    pub castable_spell_by_turn: Map<u64, u64>
+    pub castable_spell_by_turn: [u64; 10]
     /// A castable spell on each of turns 1-4.
     pub curve_out_games: u64
-    /// The land drop entered tapped.
-    pub tapped_land_turns: Map<u64, u64>
-    /// The deck's own figures, by key.
-    pub figures: Map<str, Map<u64, u64>>
+    /// The land drop entered tapped, on turns 1 and 2.
+    pub tapped_land_turns: [u64; 2]
+    /// The deck's own, as declared.
+    pub figures: Vec<Figure>
 }
 
-pub fn Record.new(deck: ManaDeck) -> Record {
-    let colours: Vec<ColourRecord> = []
+/// The record of a run of `num_games` games before its first. No turn has more
+/// mana than all the cards of the decklist make, `most_mana`: a turn counts each
+/// card's mana once at most.
+pub fn Record.new(deck: ManaDeck, most_mana: u64, num_games: u64) -> Record fails { Refusal } {
+    if most_mana > MOST_MANA {
+        fail Refusal { message: "the decklist's cards make $most_mana mana: this engine counts $MOST_MANA a turn at most" }
+    }
+    let colours: Vec<Colour> = []
     for place in 0..deck.colours.len() {
-        colours.push(ColourRecord { bit: bit(deck.colours.byte(place)), letter: small_letter(deck.colours, place), by_turn: lists(), without: counts(NUM_TURNS) })
+        colours.push(Colour { bit: bit(deck.colours.byte(place)), letter: small_letter(deck.colours, place) })
     }
-    let figures: Map<str, Map<u64, u64>> = Map.new()
-    for key in deck.figures.keys_view() {
-        figures.insert(key.clone(), counts(NUM_TURNS))
-    }
-    Record {
-        mana_by_turn: lists(),
+    let figures: Vec<Figure> = []
+    deck.figures.for_each { key, least => figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] }) }
+    let record = Record {
+        rows: Vec.with_capacity(std.num.min(num_games, ROOM)),
         colours,
-        hand_land_counts: Map.new(),
-        mulligan_attempts: Map.new(),
-        commander_castable_turn: [],
-        commander_by_turn: counts(NUM_TURNS),
-        castable_spell_by_turn: counts(NUM_TURNS),
+        without: [[0; 10]; 5],
+        hand_land_counts: Counter.new(),
+        mulligan_attempts: Counter.new(),
+        commander_by_turn: [0; 10],
+        castable_spell_by_turn: [0; 10],
         curve_out_games: 0,
-        tapped_land_turns: counts(2),
+        tapped_land_turns: [0; 2],
         figures,
     }
+    assert record.commander_by_turn.len() == NUM_TURNS
+    // `ManaDeck.of` let through a list of WUBRG's colours and no more.
+    assert record.colours.len() <= record.without.len()
+    assert record.hand_land_counts.games.len() == HAND + 1 && MAX_MULLIGANS <= HAND
+    record
 }
 
 /// Whether the record of every deck of `colours` has `key`: Python's `standard_record`.
@@ -75,62 +125,84 @@ priv fn small_letter(colours: str, place: u64) -> str {
     std.text.from_scalar(std.text.ascii_lower(colours.byte(place)).to_u32())
 }
 
-priv fn lists() -> Map<u64, Vec<u64>> {
-    let by_turn: Map<u64, Vec<u64>> = Map.new()
-    for t in 1..=NUM_TURNS {
-        by_turn.insert(t, [])
+priv fn Counter.new() -> Counter {
+    Counter { games: [0; 8], met: [0; 8], distinct: 0 }
+}
+
+/// One more game under `number`.
+pub fn Counter.count(mut counter: Counter, number: u64) {
+    if counter.games[number] == 0 {
+        counter.met[counter.distinct] = number
+        counter.distinct += 1
     }
-    by_turn
+    counter.games[number] += 1
 }
 
-priv fn counts(turns: u64) -> Map<u64, u64> {
-    let by_turn: Map<u64, u64> = Map.new()
-    for t in 1..=turns {
-        by_turn.insert(t, 0)
-    }
-    by_turn
-}
-
-/// One more game under `number`: Python's `Counter`.
-pub fn count(mut counter: Map<u64, u64>, number: u64) {
-    let _ = counter.update_or_insert(number, { => 1 }, { mut games => games += 1 })
-}
-
-/// One more game on turn `t` where `held`.
-pub fn add(mut by_turn: Map<u64, u64>, t: u64, held: bool) {
-    let _ = by_turn.modify(t) { mut games => games += if held { 1 } else { 0 } }
+/// A game where `held`, to add to a count of games.
+pub fn one_if(held: bool) -> u64 {
+    if held { 1 } else { 0 }
 }
 
 pub fn Record.write(record: Record, mut out: std.json.Writer) {
+    // For one list of the answer after another.
+    let list: Vec<u64> = Vec.with_capacity(record.rows.len())
     out.begin_object()
-    write_lists(mut out, "mana_by_turn", record.mana_by_turn)
-    for colour in record.colours {
-        write_lists(mut out, "${colour.letter}_by_turn", colour.by_turn)
-        write_counts(mut out, "zero_${colour.letter}_by_turn", colour.without)
+    write_lists(mut out, "mana_by_turn", record.rows, mut list, { row, turn => row.mana[turn] })
+    for place in 0..record.colours.len() {
+        let letter: view str = record.colours[place].letter
+        write_lists(mut out, "${letter}_by_turn", record.rows, mut list, { row, turn => row.of_colours[place][turn] })
+        write_counts(mut out, "zero_${letter}_by_turn", record.without[place])
     }
-    write_counts(mut out, "hand_land_counts", record.hand_land_counts)
-    write_counts(mut out, "mulligan_attempts", record.mulligan_attempts)
-    out.field("commander_castable_turn", record.commander_castable_turn)
+    record.hand_land_counts.write(mut out, "hand_land_counts")
+    record.mulligan_attempts.write(mut out, "mulligan_attempts")
+    list.clear()
+    for row in record.rows {
+        if row.commander_turn != 0 {
+            list.push(row.commander_turn.to_u64())
+        }
+    }
+    out.field("commander_castable_turn", list)
     write_counts(mut out, "commander_by_turn", record.commander_by_turn)
     write_counts(mut out, "castable_spell_by_turn", record.castable_spell_by_turn)
     out.field_u64("curve_out_games", record.curve_out_games)
     write_counts(mut out, "tapped_land_turns", record.tapped_land_turns)
-    for key in record.figures.keys_view() {
-        write_counts(mut out, key, at(record.figures, key))
+    for figure in record.figures {
+        write_counts(mut out, figure.key, figure.by_turn)
     }
     out.end_object()
 }
 
-priv fn write_lists(mut out: std.json.Writer, key: str, by_turn: Map<u64, Vec<u64>>) {
+/// Turn by turn, the `figure` of every row, gathered in `list`: the writer takes a
+/// list whole faster than number by number.
+@inline(always)
+priv fn write_lists(mut out: std.json.Writer, key: str, rows: Vec<Row>, mut list: Vec<u64>, figure: (Row, u64) -> u16) {
     out.key(key)
     out.begin_object()
-    by_turn.for_each { t, figures => out.field("$t", figures) }
+    for turn in 0..NUM_TURNS {
+        list.clear()
+        for row in rows {
+            list.push(figure(row, turn).to_u64())
+        }
+        out.field("${turn + 1}", list)
+    }
     out.end_object()
 }
 
-priv fn write_counts(mut out: std.json.Writer, key: str, counted: Map<u64, u64>) {
+priv fn write_counts(mut out: std.json.Writer, key: str, by_turn: [u64]) {
     out.key(key)
     out.begin_object()
-    counted.for_each { number, games => out.field_u64("$number", games) }
+    for turn in 0..by_turn.len() {
+        out.field_u64("${turn + 1}", by_turn[turn])
+    }
+    out.end_object()
+}
+
+priv fn Counter.write(counter: Counter, mut out: std.json.Writer, key: str) {
+    out.key(key)
+    out.begin_object()
+    for place in 0..counter.distinct {
+        let number = counter.met[place]
+        out.field_u64("$number", counter.games[number])
+    }
     out.end_object()
 }

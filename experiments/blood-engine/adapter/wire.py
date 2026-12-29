@@ -41,8 +41,17 @@ The binary's side
   positions (one out of range or twice, a length that differs), a game that
   finds no deal left, and deals left once a chunk's games are played.
 - Refused by a binary that holds cards as numbers (``engine-1b/``; Python and
-  stage 1 play it): a decklist of more than 256 different names, before the
-  chunk's first game and after every fault below that is found there.
+  stage 1 play it): a decklist of more than 256 different names.
+- Refused since ``records`` (Python and the binaries listed before it play it):
+  a decklist whose cards make more than 65,535 mana together, every copy
+  counted.
+- Both are checked at the start of each run of the simulation, before its first
+  game: one run a chunk in the mode "chunk", of no games too, and one a game in
+  "per_game". So the timer lines of chunks of no games in "per_game" that stand
+  before the first game come first, and a request in "per_game" that plays no
+  game is not refused. Of several faults found there the first in this order is
+  named: a land with no entry, a card with no type line (both below), too many
+  names, too much mana.
 - Refused since ``payment`` (the binaries listed before it play it), as Python's
   declaration refuses it, or the adapter, before anything is played: ``colours`` that
   are none, twice there or not in the order WUBRG; a ``makes`` that holds no

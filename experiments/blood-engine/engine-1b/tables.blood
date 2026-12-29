@@ -66,6 +66,17 @@ pub fn Tables.new(engine: ManaEngine, metadata: Map<str, mana.wire.Card>, land_s
     }
 }
 
+/// The mana that all the cards of the decklist make, every copy.
+pub fn Tables.most_mana(tables: Tables, numbered: Vec<mana.ids.CardId>) -> u64 {
+    let most: u64 = 0
+    for card in numbered {
+        if tables.makes.at(card) is .Some(makes) {
+            most += makes.len()
+        }
+    }
+    most
+}
+
 /// The cards of `named` that the decklist holds, in the order named.
 priv fn in_decklist(named: [str], names: mana.ids.Names) -> Vec<mana.ids.CardId> {
     let cards: Vec<mana.ids.CardId> = []

@@ -1,0 +1,128 @@
+Command, zsh, from the repository root: zsh by_game.sh EMPTY_FOLDER
+An instrumented build: std.perf's heap_allocs read around each game, each write to the record and each first pricing of a card.
+--- by_game.sh
+# Run from the repository root with an empty folder as $1 (an absolute path) that holds by_game.py.
+set -e
+work=$1
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+mkdir -p "$work/source" "$work/bin"
+cp experiments/blood-engine/engine-1b/*.blood "$work/source/"
+uv run python "$work/by_game.py" "$work/source"
+uv run python experiments/blood-engine/bench/results/stage1_profile_2026-12-29/scripts/requests.py . "$work"      # DECK.json: 100,000 games as 16 seeded chunks
+(cd "$work/source" && ~/.blood/bin/blood build --lto thin -o "$work/bin/counted" > /dev/null 2>&1)
+echo "== flags [--lto thin], instrumented binary sha1 $(shasum "$work/bin/counted" | cut -c1-40)"
+for deck in anvil-chorus zada-hedron-grinder broodfire-hatchery; do
+    "$work/bin/counted" < "$work/$deck.json" > "$work/answer.json" 2> "$work/counts.txt"
+    experiments/blood-engine/engine/mana-engine < "$work/$deck.json" 2> /dev/null | cmp - "$work/answer.json"
+    awk -v deck=$deck '{g += $4; a += $6; f += $8; r += $10; c += $12; x += $14; gr += $16; gc += $18; gx += $20; if ($22 > last) last = $22}
+        END {printf "%s: %d games in %d chunks, %d allocations: %d in the 16 first games; in the %d later ones %d (record %d in %d games, costs read %d in %d, rest %d in %d, none after game %d of its chunk); %d before and after the games; the answer is stage 1'"'"'s, byte for byte\n", deck, g, NR, a, f, g - NR, r + c + x, r, gr, c, gc, x, gx, last, a - f - r - c - x}' "$work/counts.txt"
+    cat "$work/counts.txt"
+done
+--- by_game.py
+"""python by_game.py SOURCE: edits a copy of engine-1b/ so that each run of the simulation counts the allocations of its
+first game and of the later ones, and of the later ones apart: those of the record as it grows, those of a cost read off
+the card data for the first time, and the rest, with the number of later games that made each. main.blood prints them."""
+import sys
+from pathlib import Path
+S = Path(sys.argv[1])
+def sub(file, *pairs):
+    text = (S / file).read_text()
+    for old, new in pairs:
+        assert text.count(old) == 1, (file, old, text.count(old)); text = text.replace(old, new)
+    (S / file).write_text(text)
+sub("record.blood", ("    pub figures: Vec<Figure>\n}", "    pub figures: Vec<Figure>\n    pub tally: Vec<u64>\n}"),
+    ("        figures,\n    }", "        figures,\n        tally: Vec.filled(8, 0),\n    }"))
+sub("cards.blood", ("    priv printed: mana.ids", "    pub read: u64\n    priv printed: mana.ids"), ("    Cards { printed:", "    Cards { read: 0, printed:"),
+    ("    if cards.printed.at(card).is_none() {\n", "    if cards.printed.at(card).is_none() {\n        let before = std.perf.heap_allocs()\n"),
+    ("        cards.printed.set(card, .Some(cost))\n", "        cards.printed.set(card, .Some(cost))\n        cards.read += std.perf.heap_allocs() - before\n"),
+    ("    if cards.spells.at(card).is_none() {\n", "    if cards.spells.at(card).is_none() {\n        let before = std.perf.heap_allocs()\n"),
+    ("        cards.spells.set(card, .Some(spell))\n", "        cards.spells.set(card, .Some(spell))\n        cards.read += std.perf.heap_allocs() - before\n"))
+def of_record(line): return (line, "grew = std.perf.heap_allocs()\n" + line + "grown += std.perf.heap_allocs() - grew\n")
+sub("engine.blood", ("    let scratch = Scratch.new()\n    for _ in 0..num_games {\n", """    let scratch = Scratch.new()
+    let grew: u64 = 0
+    for number in 0..num_games {
+        let at_start = std.perf.heap_allocs()
+        let read_before = cards.read
+        let grown: u64 = 0
+"""),
+    *map(of_record, ("        record.mulligan_attempts.count(game.mulligan_attempt)\n", "        record.hand_land_counts.count(count_lands(tables, game.hand))\n",
+                     "        let row = Row.new()\n")),
+    ("        record.rows.push(row)\n", """        grew = std.perf.heap_allocs()
+        record.rows.push(row)
+        grown += std.perf.heap_allocs() - grew
+        let made = std.perf.heap_allocs() - at_start
+        let read = cards.read - read_before
+        if number == 0 {
+            record.tally[0] = made
+        } else {
+            let rest = made - grown - read
+            record.tally[1] += grown
+            record.tally[2] += read
+            record.tally[3] += rest
+            record.tally[4] += if grown > 0 { 1 } else { 0 }
+            record.tally[5] += if read > 0 { 1 } else { 0 }
+            record.tally[6] += if rest > 0 { 1 } else { 0 }
+            if rest > 0 { record.tally[7] = number + 1 }
+        }
+"""))
+sub("main.blood", ('        std.sys.Stdio.eprintln("chunk $index loop_ns $loop_ns")\n', """        let tally: view Vec<u64> = records[0].tally
+        std.sys.Stdio.eprintln("chunk $index games ${chunk.games} heap_allocs ${std.perf.heap_allocs() - allocs} first ${tally[0]} record ${tally[1]} costs ${tally[2]} rest ${tally[3]} games_record ${tally[4]} games_costs ${tally[5]} games_rest ${tally[6]} last_rest ${tally[7]} loop $loop_ns")
+"""), ("        let start = std.perf.now_ns()\n", "        let start = std.perf.now_ns()\n        let allocs = std.perf.heap_allocs()\n"))
+--- output
+Tue Dec 29 15:34:40 UTC 2026
+15:34  up 12 days,  6:35, 14 users, load averages: 29.48 18.37 18.32
+== flags [--lto thin], instrumented binary sha1 c563f4e3df6dd331c7809c3a7cf0ccaa63d3d215
+anvil-chorus: 100000 games in 16 chunks, 19575 allocations: 1218 in the 16 first games; in the 99984 later ones 4917 (record 0 in 0 games, costs read 4662 in 247, rest 255 in 112, none after game 6070 of its chunk); 13440 before and after the games; the answer is stage 1's, byte for byte
+chunk 0 games 6250 heap_allocs 1225 first 80 record 0 costs 294 rest 11 games_record 0 games_costs 16 games_rest 9 last_rest 6070 loop 16062167
+chunk 1 games 6250 heap_allocs 1223 first 86 record 0 costs 288 rest 9 games_record 0 games_costs 15 games_rest 5 last_rest 43 loop 19127125
+chunk 2 games 6250 heap_allocs 1224 first 89 record 0 costs 276 rest 19 games_record 0 games_costs 16 games_rest 8 last_rest 5092 loop 18850041
+chunk 3 games 6250 heap_allocs 1223 first 76 record 0 costs 288 rest 19 games_record 0 games_costs 16 games_rest 7 last_rest 349 loop 18755583
+chunk 4 games 6250 heap_allocs 1223 first 80 record 0 costs 288 rest 15 games_record 0 games_costs 19 games_rest 6 last_rest 22 loop 18829583
+chunk 5 games 6250 heap_allocs 1223 first 73 record 0 costs 300 rest 10 games_record 0 games_costs 12 games_rest 6 last_rest 319 loop 18738917
+chunk 6 games 6250 heap_allocs 1223 first 73 record 0 costs 288 rest 22 games_record 0 games_costs 18 games_rest 9 last_rest 216 loop 19232667
+chunk 7 games 6250 heap_allocs 1223 first 79 record 0 costs 282 rest 22 games_record 0 games_costs 12 games_rest 7 last_rest 69 loop 18936250
+chunk 8 games 6250 heap_allocs 1223 first 75 record 0 costs 294 rest 14 games_record 0 games_costs 16 games_rest 6 last_rest 134 loop 16090334
+chunk 9 games 6250 heap_allocs 1226 first 70 record 0 costs 300 rest 16 games_record 0 games_costs 17 games_rest 8 last_rest 1885 loop 19474375
+chunk 10 games 6250 heap_allocs 1223 first 90 record 0 costs 276 rest 17 games_record 0 games_costs 18 games_rest 7 last_rest 40 loop 18982458
+chunk 11 games 6250 heap_allocs 1224 first 51 record 0 costs 312 rest 21 games_record 0 games_costs 13 games_rest 7 last_rest 1783 loop 19009542
+chunk 12 games 6250 heap_allocs 1223 first 79 record 0 costs 288 rest 16 games_record 0 games_costs 16 games_rest 6 last_rest 103 loop 18819209
+chunk 13 games 6250 heap_allocs 1223 first 81 record 0 costs 288 rest 14 games_record 0 games_costs 16 games_rest 8 last_rest 166 loop 18870375
+chunk 14 games 6250 heap_allocs 1223 first 46 record 0 costs 318 rest 19 games_record 0 games_costs 13 games_rest 6 last_rest 71 loop 18858917
+chunk 15 games 6250 heap_allocs 1223 first 90 record 0 costs 282 rest 11 games_record 0 games_costs 14 games_rest 7 last_rest 309 loop 18996000
+zada-hedron-grinder: 100000 games in 16 chunks, 20722 allocations: 1401 in the 16 first games; in the 99984 later ones 5865 (record 0 in 0 games, costs read 5616 in 254, rest 249 in 123, none after game 6099 of its chunk); 13456 before and after the games; the answer is stage 1's, byte for byte
+chunk 0 games 6250 heap_allocs 1294 first 82 record 0 costs 354 rest 17 games_record 0 games_costs 17 games_rest 7 last_rest 5743 loop 12193709
+chunk 1 games 6250 heap_allocs 1295 first 86 record 0 costs 348 rest 20 games_record 0 games_costs 12 games_rest 8 last_rest 1865 loop 11937583
+chunk 2 games 6250 heap_allocs 1294 first 102 record 0 costs 330 rest 21 games_record 0 games_costs 18 games_rest 9 last_rest 174 loop 11675708
+chunk 3 games 6250 heap_allocs 1294 first 112 record 0 costs 330 rest 11 games_record 0 games_costs 16 games_rest 6 last_rest 381 loop 11877125
+chunk 4 games 6250 heap_allocs 1294 first 85 record 0 costs 354 rest 14 games_record 0 games_costs 18 games_rest 8 last_rest 6099 loop 11576167
+chunk 5 games 6250 heap_allocs 1296 first 78 record 0 costs 366 rest 11 games_record 0 games_costs 13 games_rest 7 last_rest 3207 loop 11062000
+chunk 6 games 6250 heap_allocs 1296 first 79 record 0 costs 360 rest 16 games_record 0 games_costs 17 games_rest 10 last_rest 2800 loop 10915208
+chunk 7 games 6250 heap_allocs 1296 first 106 record 0 costs 330 rest 19 games_record 0 games_costs 15 games_rest 8 last_rest 5805 loop 11144458
+chunk 8 games 6250 heap_allocs 1293 first 88 record 0 costs 354 rest 10 games_record 0 games_costs 16 games_rest 6 last_rest 96 loop 11205958
+chunk 9 games 6250 heap_allocs 1294 first 87 record 0 costs 354 rest 12 games_record 0 games_costs 16 games_rest 7 last_rest 2073 loop 11459041
+chunk 10 games 6250 heap_allocs 1298 first 86 record 0 costs 348 rest 23 games_record 0 games_costs 19 games_rest 10 last_rest 5202 loop 11411042
+chunk 11 games 6250 heap_allocs 1295 first 67 record 0 costs 372 rest 15 games_record 0 games_costs 15 games_rest 7 last_rest 1642 loop 11242958
+chunk 12 games 6250 heap_allocs 1296 first 98 record 0 costs 342 rest 15 games_record 0 games_costs 16 games_rest 10 last_rest 3231 loop 11254083
+chunk 13 games 6250 heap_allocs 1296 first 82 record 0 costs 360 rest 13 games_record 0 games_costs 15 games_rest 6 last_rest 4120 loop 11219791
+chunk 14 games 6250 heap_allocs 1296 first 77 record 0 costs 366 rest 12 games_record 0 games_costs 14 games_rest 7 last_rest 3747 loop 11215750
+chunk 15 games 6250 heap_allocs 1295 first 86 record 0 costs 348 rest 20 games_record 0 games_costs 17 games_rest 7 last_rest 4877 loop 11233166
+broodfire-hatchery: 100000 games in 16 chunks, 22087 allocations: 1316 in the 16 first games; in the 99984 later ones 5699 (record 0 in 0 games, costs read 5347 in 245, rest 352 in 168, none after game 5980 of its chunk); 15072 before and after the games; the answer is stage 1's, byte for byte
+chunk 0 games 6250 heap_allocs 1380 first 107 record 0 costs 308 rest 23 games_record 0 games_costs 15 games_rest 15 last_rest 4906 loop 19703250
+chunk 1 games 6250 heap_allocs 1380 first 67 record 0 costs 350 rest 21 games_record 0 games_costs 13 games_rest 12 last_rest 2020 loop 20820916
+chunk 2 games 6250 heap_allocs 1383 first 70 record 0 costs 344 rest 27 games_record 0 games_costs 19 games_rest 11 last_rest 4523 loop 20014917
+chunk 3 games 6250 heap_allocs 1380 first 74 record 0 costs 337 rest 27 games_record 0 games_costs 17 games_rest 11 last_rest 2219 loop 18526333
+chunk 4 games 6250 heap_allocs 1381 first 94 record 0 costs 326 rest 19 games_record 0 games_costs 17 games_rest 14 last_rest 1264 loop 20777833
+chunk 5 games 6250 heap_allocs 1379 first 97 record 0 costs 320 rest 20 games_record 0 games_costs 12 games_rest 8 last_rest 2973 loop 20607000
+chunk 6 games 6250 heap_allocs 1380 first 87 record 0 costs 332 rest 19 games_record 0 games_costs 15 games_rest 7 last_rest 2056 loop 20733500
+chunk 7 games 6250 heap_allocs 1381 first 101 record 0 costs 319 rest 19 games_record 0 games_costs 12 games_rest 12 last_rest 5367 loop 20631750
+chunk 8 games 6250 heap_allocs 1380 first 81 record 0 costs 337 rest 20 games_record 0 games_costs 19 games_rest 9 last_rest 204 loop 20625500
+chunk 9 games 6250 heap_allocs 1380 first 73 record 0 costs 349 rest 16 games_record 0 games_costs 16 games_rest 10 last_rest 2475 loop 20594167
+chunk 10 games 6250 heap_allocs 1380 first 83 record 0 costs 331 rest 24 games_record 0 games_costs 18 games_rest 9 last_rest 3151 loop 20924666
+chunk 11 games 6250 heap_allocs 1380 first 74 record 0 costs 337 rest 27 games_record 0 games_costs 15 games_rest 10 last_rest 1193 loop 19362042
+chunk 12 games 6250 heap_allocs 1380 first 75 record 0 costs 344 rest 19 games_record 0 games_costs 15 games_rest 8 last_rest 1775 loop 20708083
+chunk 13 games 6250 heap_allocs 1380 first 82 record 0 costs 332 rest 24 games_record 0 games_costs 14 games_rest 10 last_rest 2694 loop 18249792
+chunk 14 games 6250 heap_allocs 1381 first 65 record 0 costs 349 rest 25 games_record 0 games_costs 14 games_rest 13 last_rest 4041 loop 20925667
+chunk 15 games 6250 heap_allocs 1382 first 86 record 0 costs 332 rest 22 games_record 0 games_costs 14 games_rest 9 last_rest 5980 loop 20784916
+exit 0
+Tue Dec 29 15:34:47 UTC 2026
+15:34  up 12 days,  6:35, 14 users, load averages: 30.09 18.87 18.50

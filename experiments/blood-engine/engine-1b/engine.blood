@@ -3,6 +3,8 @@
 namespace mana
 
 pub const NUM_TURNS: u64 = 10
+/// The cards of an opening hand.
+pub const HAND: u64 = 7
 /// The first is free, the second bottoms one card.
 pub const MAX_MULLIGANS: u64 = 2
 
@@ -401,12 +403,12 @@ priv fn ManaEngine.tables_of(engine: ManaEngine, decklist: Vec<str>, metadata: M
 /// storage of the one `before`.
 priv fn ManaEngine.deal(engine: ManaEngine, move before: Game, decklist: Vec<mana.ids.CardId>, tables: Tables, mut dealer: Dealer, mut scratch: Scratch) -> Game fails { Refusal } {
     let game = Game.new(move before, decklist, mut dealer)?
-    game.draw(7)
+    game.draw(HAND)
     let attempt: u64 = 0
     while engine.should_mulligan(tables, game.hand) && attempt < MAX_MULLIGANS {
         attempt += 1
         game = Game.new(move game, decklist, mut dealer)?
-        game.draw(7)
+        game.draw(HAND)
     }
     game.mulligan_attempt = attempt
     if attempt > 1 {
@@ -457,67 +459,65 @@ pub fn ManaEngine.run_simulation(engine: ManaEngine, decklist: Vec<str>, metadat
     let tables = engine.tables_of(decklist, metadata, land_set)?
     let numbered = tables.names.numbered(decklist)
     let cards = Cards.new(tables.names)
-    let record = Record.new(engine.deck)
+    let record = Record.new(engine.deck, tables.most_mana(numbered), num_games)?
     let game = Game.empty()
     let scratch = Scratch.new()
     for _ in 0..num_games {
         game = engine.deal(move game, numbered, tables, mut dealer, mut scratch)?
-        count(mut record.mulligan_attempts, game.mulligan_attempt)
-        count(mut record.hand_land_counts, count_lands(tables, game.hand))
-        let commander_turn: Option<u64> = .None
+        record.mulligan_attempts.count(game.mulligan_attempt)
+        record.hand_land_counts.count(count_lands(tables, game.hand))
+        let row = Row.new()
         let curve_out = true
         for t in 1..=NUM_TURNS {
+            // Its place in the record's arrays.
+            let turn = t - 1
             game.play_turn(engine, tables, mut cards, mut scratch)?
             let highest: u64 = 0
             for point in game.points.now() {
                 highest = std.num.max(highest, point.pool.len())
             }
-            record.mana_by_turn.push_entry(t, highest)
-            for colour in mut record.colours {
+            row.mana[turn] = highest.to_u16()
+            for place in 0..record.colours.len() {
+                let bit = record.colours[place].bit
                 let most: u64 = 0
                 for point in game.points.now() {
                     let of_colour: u64 = 0
                     for mana in point.pool {
-                        if mana & colour.bit != 0 {
+                        if mana & bit != 0 {
                             of_colour += 1
                         }
                     }
                     most = std.num.max(most, of_colour)
                 }
-                colour.by_turn.push_entry(t, most)
-                add(mut colour.without, t, most == 0)
+                row.of_colours[place][turn] = most.to_u16()
+                record.without[place][turn] += one_if(most == 0)
             }
             // The points that pay for the commander, read while none has.
             let paying: u64 = 0
-            if commander_turn is .None {
+            if row.commander_turn == 0 {
                 for point in game.points.now() {
                     if engine.payable(point.pool, point.commander, mut scratch.left) {
                         paying += 1
                     }
                 }
             }
-            if commander_turn is .None && paying > 0 {
-                commander_turn = .Some(t)
+            if paying > 0 {
+                row.commander_turn = t.to_u16()
             }
-            add(mut record.commander_by_turn, t, commander_turn.is_some())
+            record.commander_by_turn[turn] += one_if(row.commander_turn != 0)
             let castable = castable(engine, tables, game, mut cards, mut scratch.left)?
-            add(mut record.castable_spell_by_turn, t, castable)
+            record.castable_spell_by_turn[turn] += one_if(castable)
             curve_out = curve_out && (castable || t > 4)
-            if record.tapped_land_turns.contains(t) {
+            if turn < record.tapped_land_turns.len() {
                 let tapped = game.land_drop is .Some(place) && game.tapped.contains(place)
-                add(mut record.tapped_land_turns, t, tapped)
+                record.tapped_land_turns[turn] += one_if(tapped)
             }
-            engine.deck.figures.for_each { key, least =>
-                let held = game.payoffs.len() >= least
-                let _ = record.figures.modify(key) { mut by_turn => add(mut by_turn, t, held) }
+            for figure in mut record.figures {
+                figure.by_turn[turn] += one_if(game.payoffs.len() >= figure.least)
             }
         }
-        if commander_turn is .Some(t) {
-            record.commander_castable_turn.push(t)
-        }
-        if curve_out {
-            record.curve_out_games += 1
-        }
+        record.curve_out_games += one_if(curve_out)
+        record.rows.push(row)
     }
     record
 }

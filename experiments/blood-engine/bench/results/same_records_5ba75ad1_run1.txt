@@ -1,0 +1,21 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest --no-header -v -s -k '[records' experiments/blood-engine/tests/test_same_records.py
+Settings: BLOOD_PARITY_GAMES is not set (100,000 games a deck); binary records sha1 5ba75ad1986f2f221e198b71cdb1a279a6668eba
+Tue Dec 29 15:34:50 UTC 2026
+15:34  up 12 days,  6:35, 14 users, load averages: 30.09 18.87 18.50
+============================= test session starts ==============================
+collecting ... collected 18 items / 15 deselected / 3 selected
+
+experiments/blood-engine/tests/test_same_records.py::test_a_binary_gives_stage_1_s_records[records-anvil-chorus] 
+records and stage1, anvil-chorus, 100000 games: the same records; answers of the same bytes: one request 1 of 1, a request a chunk 16 of 16
+PASSED
+experiments/blood-engine/tests/test_same_records.py::test_a_binary_gives_stage_1_s_records[records-zada-hedron-grinder] 
+records and stage1, zada-hedron-grinder, 100000 games: the same records; answers of the same bytes: one request 1 of 1, a request a chunk 16 of 16
+PASSED
+experiments/blood-engine/tests/test_same_records.py::test_a_binary_gives_stage_1_s_records[records-broodfire-hatchery] 
+records and stage1, broodfire-hatchery, 100000 games: the same records; answers of the same bytes: one request 1 of 1, a request a chunk 16 of 16
+PASSED
+
+====================== 3 passed, 15 deselected in 14.03s =======================
+exit 0
+Tue Dec 29 15:35:04 UTC 2026
+15:35  up 12 days,  6:35, 14 users, load averages: 33.00 20.04 18.92
