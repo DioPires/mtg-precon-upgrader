@@ -1,16 +1,16 @@
 """Every deck's mana simulation that has a cost parser prices each symbol of a
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
-one mana that either of its colours pays in perpetual-bloom, scorched-orbit
-and the fifteen modules on the shared engine; a Phyrexian symbol is paid with
-2 life, so it adds no mana; any other symbol ({C}, a colour outside the
+one mana that either of its colours pays in perpetual-bloom and the sixteen
+modules on the shared engine; a Phyrexian symbol is paid with 2 life, so it
+adds no mana; any other symbol ({C}, a colour outside the
 parser's colours, a two-colour hybrid symbol in the one module other than
 those seventeen, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow
 symbol) stops the module. The mana simulations do not import gate_tags_lib: of
-the 18 with a cost parser, 3 have their own, and anvil-chorus,
+the 18 with a cost parser, 2 have their own, and anvil-chorus,
 broodfire-hatchery, chain-ignition, creeping-corruption, eternal-agony,
 eternal-harvest, exponential-growth, gathering-shadow, hidden-legion,
-hoard-and-bleed, stampede-acres, tidal-legion, verdant-tide,
+hoard-and-bleed, scorched-orbit, stampede-acres, tidal-legion, verdant-tide,
 witherbloom-the-balancer and zada-hedron-grinder share the one in
 scripts/mana_engine_lib.py, the engine they run on (it reads hybrid symbols for
 every deck on it: owner decision of 2026-12-27). titan-convergence's module has
@@ -33,7 +33,7 @@ MODULE_COLOURS = {
     "verdant_tide": "G", "witherbloom_the_balancer": "BG", "zada_hedron_grinder": "R",
     "gathering_shadow": "UBR", "broodfire_hatchery": "WUBRG", "eternal_harvest": "BG",
     "creeping_corruption": "WUBG", "perpetual_bloom": "WUBRG", "chain_ignition": "UR",
-    "scorched_orbit": "BRG",
+    "scorched_orbit": "WUBRG",
 }
 # The modules that price a two-colour hybrid symbol.
 HYBRID = {"anvil_chorus", "broodfire_hatchery", "hidden_legion", "stampede_acres", "tidal_legion", "zada_hedron_grinder",
