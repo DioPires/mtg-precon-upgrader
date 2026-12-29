@@ -66,7 +66,7 @@ STAGES = {
                      EXPERIMENT / "engine-1b" / "build" / "records" / "mana-engine",
                      "5ba75ad1986f2f221e198b71cdb1a279a6668eba"),
     # A request's chunks on several threads, where it is asked for them.
-    "threads": Stage("PENDING", EXPERIMENT / "engine-1b", ("--lto", "thin"),
+    "threads": Stage("ed02aa8d", EXPERIMENT / "engine-1b", ("--lto", "thin"),
                      EXPERIMENT / "engine-1b" / "build" / "threads" / "mana-engine",
                      "acf305fbaf1ecb2bbe4be869d3309106bda5c057", threaded=True),
 }
