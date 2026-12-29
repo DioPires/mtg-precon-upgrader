@@ -22,8 +22,9 @@ once, with a rock's or a fetched untapped land's mana added to that pool as it
 resolves (the template refilled the pool before each group, so one mana could
 pay for several cards, until it took this one pool on 2026-12-21).
 
-Generic takes {C}; then the Sage's mana, for a creature spell; then mana of
-one colour, in the order W, U, B, R, G; then wider mana, the fewest colours
+Generic takes {C}; then the mana that is for some spells only (Plaza of
+Heroes', Delighted Halfling's, and the Sage's for a creature spell); then mana
+of one colour, in the order W, U, B, R, G; then wider mana, the fewest colours
 first, among equals as they stand. Known limit: what a payment leaves stands
 in that order, so a hybrid symbol paid later takes the first mana that fits in
 it; no payment looks ahead to the next cost.
@@ -53,8 +54,8 @@ Manabase model (34 lands; oracle text from the local Scryfall mirror):
   four-player pod), Mana Confluence and Forbidden Orchard (any color), Wooded
   Bastion (a filter: counted as one G/W mana, as in stampede-acres; it needs
   another G/W mana for its {G/W}).
-- Plaza of Heroes: {C}, or any color for a legendary spell: counted as G/W,
-  since Kwia is legendary (the fleet's restricted-mana rule).
+- Plaza of Heroes: {C}, or any color for a legendary spell (Kwia is one): {G}
+  or {W} for such a spell, {C} for any other.
 - Enters-tapped rules from the oracle text: Overgrown Farmland (unless two or
   more other lands), Razorverge Thicket (unless two or fewer other lands),
   Sunpetal Grove (unless a Forest or a Plains), Castle Ardenvale (unless a
@@ -104,7 +105,7 @@ Ramp model:
   game by turn 4 in 20,000).
 - Mana creatures, mana from the turn after they enter: Birds of Paradise (G/W),
   Avacyn's Pilgrim ({W}), Llanowar Elves, Elvish Mystic and Fyndhorn Elves
-  ({G}), Delighted Halfling (G/W: any color for a legendary spell),
+  ({G}), Delighted Halfling ({G} or {W} for a legendary spell, else {C}),
   Transdimensional Bovine (two mana of any one color), Somberwald Sage (three
   mana of any one color, for creature spells only: Kwia is a creature). Bloom
   Tender and Faeburrow Elder make one mana of each color among the permanents
@@ -113,6 +114,18 @@ Ramp model:
 - Jadzia Dax, Living Legacy ({1}{G}): at the beginning of each first main phase
   after the turn she is cast, a +1/+1 counter, then {G} for each counter: 1 the
   next turn, 2 the turn after, and so on.
+
+The land drop ranks Plaza of Heroes as a land of {C}: after every untapped land
+of a colour, before every land that enters tapped; the two spell // land cards
+alone rank below them all, tapped or not (an untapped Witch-Blessed Meadow is
+played after Plaza). Reads low where its colour is the one a legendary spell
+needs: from Plaza, Forest and Liliana the Faultless ({W}, the deck's one
+legendary one-drop) turn 1 plays the Forest and has no castable spell. A paid
+mulligan that puts a land on the bottom goes by the same order: those two cards
+first, and Plaza before any other untapped land of a colour.
+
+A mulligan counts lands and rocks as mana sources: Plaza of Heroes is one;
+Delighted Halfling, as every mana creature, is not.
 
 Not modeled (the numbers read low for these):
 - Kwia's Lotus tokens, life gain and every +1/+1 counter but Jadzia's own.
@@ -123,13 +136,18 @@ Not modeled (the numbers read low for these):
 - White permanents that are not mana cards (Soul Warden and the like): Bloom
   Tender's {W} counts only Faeburrow Elder.
 - The Great Henge's "{T}: Add {G}{G}": it is never cast here.
+- Plaza of Heroes' "{T}: Add one mana of any color among legendary permanents
+  you control": Jadzia, the one the sim casts, would give {G} for any spell.
 - Radagast of Rhosgobel's {2} off the first creature spell each turn (Kwia
   included, at {1}{G}{W}{W}): he is not a mana card and is never cast here.
 
 Reads high:
 - Delighted Halfling's and Plaza of Heroes' mana, a colour only for a
-  legendary spell, pays for any spell as {G} or {W}, and counts toward the
-  colour figures and the spell-castability curve so, not only toward Kwia.
+  legendary spell, counts toward the colour figures as {G} or {W}, and
+  Plaza's toward the colours the lands make when Three Visits ranks what it
+  finds (which changes no choice between this deck's Forest cards).
+- Utopia Sprawl in the hand counts as a castable spell wherever {G} is
+  payable, with no Forest out for it too.
 - Somberwald Sage's mana, for creature spells only, pays for nothing else but
   counts toward the mana totals and the colour figures.
 - Fetchlands stay on the battlefield as a land that can stand, on every
@@ -152,6 +170,7 @@ import random
 import re
 import statistics
 from collections import Counter
+from collections.abc import Collection
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -202,8 +221,11 @@ SYMBOLS = frozenset("WUBRGC")
 
 # A mana is the set of the colours it may be. Beside them the set can hold the
 # name of a card whose mana of a turn is all of one colour, while that colour
-# is open (ONE_COLOUR), and CREATURES_ONLY, on mana for creature spells only.
+# is open (ONE_COLOUR); CREATURES_ONLY, on mana for creature spells only; and
+# LEGENDS_ONLY, on mana that is {C} for any spell but a legendary one.
 CREATURES_ONLY = "creature spells only"
+LEGENDS_ONLY = "a colour for legendary spells only"
+RESTRICTED = frozenset({CREATURES_ONLY, LEGENDS_ONLY})
 ONE_COLOUR = ["Transdimensional Bovine", "Somberwald Sage"]
 
 # --- Rock definitions ---
@@ -234,8 +256,8 @@ DORK_DEFS = {
     "Llanowar Elves":          [frozenset({"G"})],
     "Elvish Mystic":           [frozenset({"G"})],
     "Fyndhorn Elves":          [frozenset({"G"})],
-    # {C}, or one mana of any color for a legendary spell (Kwia is legendary).
-    "Delighted Halfling":      [GW],
+    # {C}, or one mana of any color for a legendary spell.
+    "Delighted Halfling":      [GW | {LEGENDS_ONLY}],
     # Two mana of any one color.
     "Transdimensional Bovine": [GW | {"Transdimensional Bovine"}] * 2,
     # Three mana of any one color, for creature spells only (Kwia is a creature).
@@ -336,7 +358,7 @@ LAND_COLORS: dict[str, frozenset] = {
     "Command Tower":     GW,
     "Mana Confluence":   GW,
     "Forbidden Orchard": GW,
-    "Plaza of Heroes":   GW,     # any color for a legendary spell (Kwia)
+    "Plaza of Heroes":   GW | {LEGENDS_ONLY},   # {C}, or any color for a legendary spell
 
     # Fetches: the union of what each finds in G/W (see FETCH_BASICS)
     "Windswept Heath":   GW,
@@ -420,8 +442,9 @@ class ManaPool:
     def count_color(self, color: str) -> int:
         return sum(1 for s in self.sources if color in s)
 
-    def _allocate(self, pips: dict, creature: bool = False) -> tuple[bool, list[frozenset] | None]:
-        """``creature``: whether the cost is a creature spell's.
+    def _allocate(self, pips: dict, types: Collection[str] = ()) -> tuple[bool, list[frozenset] | None]:
+        """``types``: the words of the spell's type line, "Creature" and
+        "Legendary" read here.
 
         Mana all of one colour pays no symbol where the rest pays them all,
         and its colour stays open (generic that leaves one of it leaves plain
@@ -429,7 +452,8 @@ class ManaPool:
         Bovine's, and what is left of it is of that colour."""
         generic = pips.get("generic", 0)
         total_needed = sum(pips.get(c, 0) for c in "WUBRG") + generic + len(pips.get("hybrid", []))
-        spendable = [s for s in self.sources if creature or CREATURES_ONLY not in s]
+        spendable = [COLORLESS | {LEGENDS_ONLY} if LEGENDS_ONLY in s and "Legendary" not in types else s
+                     for s in self.sources if CREATURES_ONLY not in s or "Creature" in types]
         if len(spendable) < total_needed:
             return False, None
         cards = [name for name in ONE_COLOUR if any(name in s for s in spendable)]
@@ -447,17 +471,17 @@ class ManaPool:
             available = [s if s & SYMBOLS else s | GW for s in available]
             # Generic mana, in the module docstring's order.
             available.sort(key=self._generic_order)
-            available = available[generic:]
+            available = [(s | GW) - COLORLESS if LEGENDS_ONLY in s else s for s in available[generic:]]
             for name in cards:
                 if sum(1 for s in available if name in s) == 1:
                     available = [s - {name} for s in available]
-            return True, available + [s for s in self.sources if not creature and CREATURES_ONLY in s]
+            return True, available + [s for s in self.sources if CREATURES_ONLY in s and "Creature" not in types]
         return False, None
 
     @staticmethod
     def _generic_order(source: frozenset) -> tuple:
         colours = source & SYMBOLS
-        if CREATURES_ONLY in source:
+        if source & RESTRICTED:
             return 1, 0, 0
         if colours == COLORLESS:
             return 0, 0, 0
@@ -470,7 +494,7 @@ class ManaPool:
         available = list(sources)
 
         def width(source):
-            return len(source & SYMBOLS), CREATURES_ONLY in source
+            return len(source & SYMBOLS), bool(source & RESTRICTED)
 
         for _ in range(sum(needed.values())):
             best_color = None
@@ -516,12 +540,12 @@ class ManaPool:
             available.pop(min(fits, key=lambda i: width(available[i])))
         return available
 
-    def can_cast(self, pips: dict, creature: bool = False) -> bool:
-        ok, _ = self._allocate(pips, creature)
+    def can_cast(self, pips: dict, types: Collection[str] = ()) -> bool:
+        ok, _ = self._allocate(pips, types)
         return ok
 
-    def after_spending(self, pips: dict, creature: bool = False) -> "ManaPool":
-        ok, remaining = self._allocate(pips, creature)
+    def after_spending(self, pips: dict, types: Collection[str] = ()) -> "ManaPool":
+        ok, remaining = self._allocate(pips, types)
         return ManaPool(remaining if ok else [])
 
 
@@ -535,9 +559,14 @@ def build_decklist(deck_data: dict) -> list[str]:
     return cards
 
 
+def front_types(meta: dict) -> list[str]:
+    """The words of the type line of a card's FRONT face."""
+    return meta.get("type_line", "").split("//")[0].split()
+
+
 def is_land_card(meta: dict) -> bool:
     """A land by its FRONT face: a spell // land card is a spell here."""
-    return "Land" in meta.get("type_line", "").split("//")[0]
+    return "Land" in front_types(meta)
 
 
 def classify_cards(decklist: list[str], metadata: dict) -> dict:
@@ -640,7 +669,8 @@ class GameState:
         base = 0 if tapped else 10
         sources = compute_land_sources(name, self.battlefield_lands, entered_this_turn=True)
         if sources:
-            n_colors = sum(1 for c in "WUBRG" if c in sources[0])
+            # Plaza of Heroes counts as {C} here (its colour is for legendary spells only).
+            n_colors = 0 if LEGENDS_ONLY in sources[0] else sum(1 for c in "WUBRG" if c in sources[0])
             base += n_colors * 2
         if name in {"Command Tower"}:
             base += 3
@@ -784,8 +814,9 @@ class GameState:
             candidates.append((pips["total"], DORK_ORDER.index(name), name, pips))
         candidates.sort()
         for _, _, name, pips in candidates:
-            if pool.can_cast(pips, creature=True):
-                pool = pool.after_spending(pips, creature=True)
+            types = front_types(self.metadata.get(name, {}))
+            if pool.can_cast(pips, types):
+                pool = pool.after_spending(pips, types)
                 self.hand.remove(name)
                 self.battlefield_dorks.append({"name": name, "ready_turn": turn + 1})
                 self._point(pool)
@@ -848,7 +879,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
         # Known limit: a cost of Phyrexian symbols only (paid with life) reads as 0 and is skipped here.
         if pips["total"] == 0 and not pips["X"]:
             continue
-        if pool.can_cast(pips, "Creature" in meta.get("type_line", "").split("//")[0]):
+        if pool.can_cast(pips, front_types(meta)):
             castable.append(card)
     return castable
 
@@ -857,6 +888,7 @@ def can_cast_from_hand(state: GameState, pool: ManaPool) -> list[str]:
 
 # Kwia Vigorbloom: {3}{G}{W}{W} = 6 mana, one green and two white.
 KWIA_PIPS = {"generic": 3, "W": 2, "U": 0, "B": 0, "R": 0, "G": 1, "total": 6, "X": False}
+KWIA_TYPES = ("Legendary", "Creature")
 
 
 def run_simulation(decklist: list[str], metadata: dict,
@@ -930,7 +962,7 @@ def run_simulation(decklist: list[str], metadata: dict,
                 zero_g_by_turn[t] += 1
 
             # Commander cast tracking: first turn Kwia Vigorbloom is castable.
-            if cmd_cast_turn is None and any(pool.can_cast(KWIA_PIPS, creature=True) for pool in pools):
+            if cmd_cast_turn is None and any(pool.can_cast(KWIA_PIPS, KWIA_TYPES) for pool in pools):
                 cmd_cast_turn = t
                 commander_by_turn[t] += 1
 

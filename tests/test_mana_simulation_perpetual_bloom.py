@@ -389,12 +389,86 @@ class ManaOfOneColourTests(unittest.TestCase):
         self.assertEqual(got, cases)
 
 
+class LegendaryManaTests(unittest.TestCase):
+    """Plaza of Heroes: "{T}: Add {C}." and "{T}: Add one mana of any color.
+    Spend this mana only to cast a legendary spell." Delighted Halfling ({G}):
+    the same two abilities. A colour, {G} or {W} here, for a legendary spell;
+    {C} for any other."""
+
+    def test_a_colour_for_a_legendary_spell_alone(self):
+        # Turn 2: the Forest's {G} and the card's mana. Ajani Resolute
+        # ({1}{W}, a Legendary Planeswalker): its {W}. Ajani's Pridemate
+        # ({1}{W}, not legendary): {G}{C}, no {W}. (Turn 1's castable spell is
+        # the Halfling itself.) The colour figures count a mana of either
+        # colour all the same: {W} 1, {G} 2.
+        cases = {("Delighted Halfling", "Ajani Resolute"): [1, 1], ("Delighted Halfling", "Ajani's Pridemate"): [1, 0],
+                 ("Plaza of Heroes", "Ajani Resolute"): [0, 1], ("Plaza of Heroes", "Ajani's Pridemate"): [0, 0]}
+        for (card, spell), castable in cases.items():
+            with self.subTest(card=card, spell=spell):
+                stats = drawn_game(["Forest", card, spell])
+                self.assertEqual(([stats["castable_spell_by_turn"][t] for t in (1, 2)], stats["w_by_turn"][2],
+                                  stats["g_by_turn"][2]), (castable, [1], [2]))
+
+    def test_the_mana_cards_plaza_of_heroes_pays_for(self):
+        # The other land and the Plaza, one a turn. The Forest comes first (the
+        # land drop reads the Plaza as {C}) and pays Llanowar Elves ({G}) on
+        # turn 1: 1, then two lands and the Elves, 3 (the Plaza first: 1, 2, 3).
+        # Winding Canyons ({C}) first: Jadzia Dax ({1}{G}, legendary) is cast
+        # on turn 2, Bloom Tender ({1}{G}) never; Arcane Signet ({2}) on turn 2;
+        # Three Visits ({1}{G}, a sorcery) never (Temple Garden would make 3 on
+        # turn 3). Canopy Vista, a Forest, enters tapped after the Plaza: Utopia
+        # Sprawl ({G}, an enchantment) waits for its {G}, on turn 3 (cast on
+        # turn 2 it would add {W} on turn 3: 3).
+        cases = [("Forest", "Llanowar Elves", [1, 3, 3]), ("Winding Canyons", "Jadzia Dax, Living Legacy", [1, 2, 3]),
+                 ("Winding Canyons", "Bloom Tender", [1, 2, 2]), ("Winding Canyons", "Arcane Signet", [1, 2, 3]),
+                 ("Winding Canyons", "Three Visits", [1, 2, 2]), ("Canopy Vista", "Utopia Sprawl", [1, 1, 2])]
+        for land, card, want in cases:
+            with self.subTest(card=card):
+                stats = drawn_game(["Plaza of Heroes", land, card], bottom=["Temple Garden"])
+                self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], want)
+
+    def test_plaza_of_heroes_is_played_as_a_land_of_no_colour(self):
+        # Turns 1 to 3's mana and castable spells beside Liliana the Faultless
+        # ({W}, legendary, never cast by the module). Overgrown Farmland enters
+        # tapped with fewer than two other lands out: the Plaza first, and its
+        # {W} pays; turn 2 the Farmland, tapped; turn 3 both. A Forest is
+        # played before the Plaza: no {W} until turn 2 (a floor: the Plaza
+        # first would pay on turn 1).
+        cases = {"Overgrown Farmland": ([1, 1, 2], [1, 1, 1]), "Forest": ([1, 2, 2], [0, 1, 1])}
+        for land, want in cases.items():
+            with self.subTest(land=land):
+                stats = drawn_game([land, "Plaza of Heroes", "Liliana the Faultless"])
+                self.assertEqual(([stats["mana_by_turn"][t][0] for t in (1, 2, 3)],
+                                  [stats["castable_spell_by_turn"][t] for t in (1, 2, 3)]), want)
+
+    def test_it_pays_generic_before_a_colour(self):
+        # Turn 1: the Forest pays Llanowar Elves. Turn 2: the Plaza, the Forest
+        # and the Elves; Sol Ring, drawn then, takes the Plaza's {C} for its
+        # {1}, so two {G} pay Elvish Mystic and Fyndhorn Elves ({G} each): 4 at
+        # most, {G}{G}{C}{C}. Turn 3: two lands, {C}{C} and three creatures, 7
+        # (6, had a {G} paid for the Ring).
+        stats = drawn_game(["Plaza of Heroes", "Forest", "Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves"],
+                           draws=[HERD, "Sol Ring"])
+        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 4, 7])
+
+    def test_it_pays_for_kwia(self):
+        # Kwia Vigorbloom ({3}{G}{W}{W}) is legendary. Six lands on turn 6, one
+        # Plains and the Plaza for {W}{W}, the Forest for {G}. A made-up
+        # creature of the same cost, not legendary, has one {W}: not castable.
+        lands = ["Plaza of Heroes", "Plains", "Forest", "Winding Canyons", "Gavony Township"]
+        metadata = {**METADATA, "Probe": {"type_line": "Creature", "mana_cost": "{3}{G}{W}{W}", "colors": ["W", "G"]}}
+        stats = drawn_game(lands + ["Probe"], draws=[HERD] * 5 + ["Forest"], metadata=metadata)
+        self.assertEqual((stats["commander_castable_turn"], stats["castable_spell_by_turn"][6]), ([6], 0))
+
+
 class LandEntryTests(unittest.TestCase):
     """Every land has an entry; a land with no entry stops the run. Card
     texts: Winding Canyons and Gavony Township "{T}: Add {C}."; Plains adds
     {W}, Forest {G}. How the module ranks the land drop (its choice): an
     untapped land before a tapped one, then two points for each colour it
-    makes; equal ranks go by name, last name first."""
+    makes (Plaza of Heroes: none) and three for Command Tower; the two spell //
+    land cards after every other land, tapped or not; equal ranks go by name,
+    last name first."""
 
     def test_a_colourless_land_still_makes_colourless(self):
         # Plains, Forest, then the colourless land on turn 3: three mana, one
