@@ -1055,6 +1055,19 @@ class MulliganTests(unittest.TestCase):
             with self.subTest(hand=hand):
                 self.assertEqual(self.hands(hand, ["Swamp"] * 2)["mulligan_attempts"], {1: 1})
 
+    def test_cabal_coffers_is_no_source_and_one_of_the_five_lands(self):
+        # "{2}, {T}: Add {B} for each Swamp you control": beside one land it
+        # nets nothing, and Sol Ring ({1}) is the second source there. Known
+        # limit, low: beside Urborg ("Each land is a Swamp") it nets nothing
+        # either; it makes {B} as a Swamp, which pays for a rock, and is
+        # still no source. Two Swamps are two sources without it. It is the sixth land beside five.
+        for hand, taken in ((["Swamp", COFFERS], 1), (["Mountain", COFFERS], 1), ([URBORG, COFFERS], 1),
+                            ([MIRE, COFFERS], 1), ([COFFERS, SOL_RING], 1), (["Swamp", COFFERS, SIGNET], 1),
+                            (["Swamp", COFFERS, SOL_RING], 0), (["Swamp", "Swamp", COFFERS], 0),
+                            (["Swamp"] * 4 + [COFFERS], 0), (["Swamp"] * 5 + [COFFERS], 1)):
+            with self.subTest(hand=hand):
+                self.assertEqual(self.hands(hand, *[["Swamp"] * 2] * taken)["mulligan_attempts"], {taken: 1})
+
     def test_the_first_is_free(self):
         # The second seven, kept whole: five Swamps, one a turn, Sol Ring and
         # the Talisman. T5: 5, {C}{C} and one of either colour. (One card on

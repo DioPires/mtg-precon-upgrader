@@ -732,11 +732,22 @@ class MulliganTests(unittest.TestCase):
 
     def test_which_cards_keep_a_hand_with_one_land(self):
         # The same seven is dealt each time. A Plains casts none of the rocks
-        # but Sol Ring.
-        for card, taken in ((RING, 0), (SIGNET, 2), (STONE, 2), (AURACITE, 2), (P, 0), (FIELD, 0), (SAGA, 0),
+        # but Sol Ring. Lotus Field takes two lands: beside one it stays in
+        # the hand.
+        for card, taken in ((RING, 0), (SIGNET, 2), (STONE, 2), (AURACITE, 2), (P, 0), (FIELD, 2), (SAGA, 0),
                             (NYKTHOS, 0), (MAP, 2), (SOLEMN, 2), (MONUMENT, 2), ("Walking Ballista", 2)):
             with self.subTest(card=card):
                 self.assertEqual(dict(record([P, card])["mulligan_attempts"]), {taken: 1})
+
+    def test_lotus_field_is_no_source_and_one_of_the_five_lands(self):
+        # Beside one land it is held, and the land and Sol Ring ({1}) are the
+        # two sources; beside Sol Ring alone nothing is cast. Two other lands
+        # are the two. It is the sixth land beside five.
+        for hand, taken in (([FIELD], 2), ([FIELD, RING], 2), ([FIELD, SAGA], 2), ([FIELD, P, SIGNET], 2),
+                            ([FIELD, P, RING], 0), ([FIELD, P, P], 0), ([FIELD, P, SAGA], 0),
+                            ([FIELD] + [P] * 4, 0), ([FIELD] + [P] * 5, 2)):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(record(hand)["mulligan_attempts"]), {taken: 1})
 
     def test_a_hand_of_more_than_five_lands_goes_back(self):
         for lands, taken in ((2, 0), (5, 0), (6, 2), (7, 2)):

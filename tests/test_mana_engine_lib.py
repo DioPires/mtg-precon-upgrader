@@ -834,6 +834,27 @@ class MulliganTests(unittest.TestCase):
             with self.subTest(hand=hand):
                 self.assertEqual(self.kept([hand]).mulligan_attempt, taken)
 
+    def test_a_land_that_needs_two_others_is_no_source(self):
+        # The Lotus takes two lands; the Coffers make {G} for each Forest less
+        # two. Beside one Wood neither makes mana, and the Elf, cast off the
+        # Wood, is the second source. The Lake takes one land, so beside a
+        # Wood it is played on turn 2; the Grove, a Forest itself, makes {G}
+        # for each Forest less one: beside a Wood, one. None pays for the Elf
+        # as the only land. All are lands for the limit of five.
+        lotus, coffers, lake, grove = ({"Lotus": engine.Land("G", 0, gives_up=2)},
+                                       {"Coffers": engine.Land(engine.PerType("G", "Forest", less=2), 0)},
+                                       {"Lake": engine.Land("G", 0, gives_up=1)},
+                                       {"Grove": engine.Land(engine.PerType("G", "Forest", less=1), 0, types="Forest")})
+        wood = {"Wood": self.LANDS["Wood"]}
+        for land, beside_one in ((lotus, 2), (coffers, 2), (lake, 0), (grove, 0)):
+            (name,) = land
+            for hand, taken in ((["Wood", name], beside_one), ([name, "Elf"], 2),
+                                (["Wood", name, "Elf"], 0), (["Wood", "Wood", name], 0), (["Wood"] * 5 + [name], 2)):
+                with self.subTest(hand=hand), patch.object(
+                        MulliganTests, "METADATA", {**self.METADATA, name: {"type_line": "Land"}}):
+                    self.assertEqual(self.kept([hand], lands={**wood, **land}, creatures={"Elf": self.CREATURES["Elf"]},
+                                               searches={}, never_counted={}).mulligan_attempt, taken)
+
     def test_the_third_hand_is_kept_whatever_it_holds(self):
         # Two hands go back; the first is free, the second costs a card.
         for third, left in (([], 6), (["Wood"] * 7, 6)):

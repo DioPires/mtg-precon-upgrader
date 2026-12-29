@@ -27,6 +27,11 @@ these):
   many {B} less two, and none below three Swamps. Which mana pays its {2} is
   not taken out of the colours of the other lands: red can read high, and
   black low where a mana that is not black could pay it.
+- No mulligan counts Cabal Coffers as a mana source (owner decision
+  2026-12-29): beside one other land it nets nothing, and a hand with two others
+  has its two sources without it. Beside Urborg alone, where it makes one {B} as
+  a Swamp, it is still no source (reads low), though its {B} pays for a rock. It
+  is one of the five lands a kept hand may hold.
 - Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
   land types."): every land out makes {B} beside its own mana from the turn
   Urborg enters, one that makes only {C} makes {B} alone (no cost here asks for

@@ -54,6 +54,16 @@ def goes_back(lands: int, front_lands: int, castable) -> bool:
     return lands < LEAST_SOURCES and lands + castable() < LEAST_SOURCES
 
 
+def needs_two_others(land: "Land | Fetch | NeverPlayed") -> bool:
+    """Whether a declared land makes no mana of its own beside one other land,
+    whichever that is: it has us sacrifice two lands or more as it enters
+    (``gives_up``), or its mana for each land of a type is less two or more
+    (``PerType``). No mulligan counts it as a source, in either simulator
+    (``ManaEngine.should_mulligan``)."""
+    return (land.gives_up >= LEAST_SOURCES
+            or isinstance(land.makes, PerType) and land.makes.less >= LEAST_SOURCES)
+
+
 # --- The deck declaration ---
 
 # Two notations, each a text of words. Mana: one word a mana, holding the
@@ -2009,7 +2019,8 @@ class ManaEngine:
                 self.spent_on[mark] = tuple(kind.split())
         self.reducers = {name: cost_of(deck.parse_mana_cost(off)) for name, off in deck.reducers.items()}
         self.rock_costs = {name: cost_of(deck.parse_mana_cost(rock.cost)) for name, rock in deck.rocks.items()}
-        # The cards beside the lands that a mulligan counts where the hand can cast them.
+        # The lands that a mulligan counts, and beside them the cards it counts where the hand can cast them.
+        self.source_lands = {name for name, land in deck.lands.items() if not needs_two_others(land)}
         self.sources = {*deck.rocks, *deck.creatures, *deck.deployed_mana} - {*deck.never_counted}
         # A land's richer mana and its condition; the mana it is placed as; a type granted and the bit of its colour.
         self.richer = {name: (pool_of(land.richer[0]), land.richer[1])
@@ -2165,6 +2176,11 @@ class ManaEngine:
           (``never_counted``, which holds each card's reason).
         - A land that is never played is no land (NeverPlayed; the deck's games
           turn with it).
+        - A land that needs two others to make mana is no source
+          (``needs_two_others``): beside one other land it makes none, and a
+          hand with two others has its two sources without it. It is one of
+          the MOST_LANDS all the same, and a land where a paid mulligan
+          bottoms one (``bottom_cards``).
 
         Assumed, stated to the owner and theirs to reverse:
         - A deployed card that makes mana (``ManaDeck.deployed_mana``) is a
@@ -2183,17 +2199,19 @@ class ManaEngine:
         def castable():
             sources = self.castable_sources(game)
             return sum(card in sources for card in game.hand)
-        return goes_back(len(lands), sum(game.cards.is_a(card, "Land") for card in lands), castable)
+        return goes_back(sum(card in self.source_lands for card in lands),
+                         sum(game.cards.is_a(card, "Land") for card in lands), castable)
 
     def castable_sources(self, game: Game) -> set[str]:
         """The hand's sources beside its lands (``should_mulligan``)."""
         return set() if self.sources.isdisjoint(game.hand) else OpeningHand(game).castable()
 
     def bottom_cards(self, game: Game, count: int) -> list[str]:
-        """The cards a paid mulligan bottoms: the ones that are no mana source
-        as ``should_mulligan`` counts them, a rock that the hand cannot cast
-        among them, highest mana value first. Only when those run out are the
-        rest ranked: a hand of five or more lands gives up its lands next, the
+        """The cards a paid mulligan bottoms: the ones that are neither a land
+        nor a mana source as ``should_mulligan`` counts them, a rock that the
+        hand cannot cast among them, highest mana value first. Only when those
+        run out are the rest ranked, every land among the lands: a hand of
+        five or more gives up its lands next, the
         land drop's lowest first, then its other sources, highest mana value
         first; any other hand those before its lands."""
         land_set, castable = game.cards.land_set, self.castable_sources(game)

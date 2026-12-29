@@ -6594,6 +6594,8 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     declared = MANA_DECKS.get(deck_id)
     never_a_land = () if declared is None else {name for name, land in declared.lands.items()
                                                 if isinstance(land, mana_engine_lib.NeverPlayed)}
+    needs_others = () if declared is None else {name for name, land in declared.lands.items()
+                                                if mana_engine_lib.needs_two_others(land)}
     never_counted = () if declared is None else declared.never_counted
     mulligan_lands = frozenset(name for name in decklist if profiles[name]["isLand"]
                                and not profiles[name].get("neverPlayed") and name not in hand_only_pieces
@@ -6626,7 +6628,9 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "mulliganLands": mulligan_lands,
         "mulliganSources": mulligan_sources,
         "mulliganShut": mulligan_shut,
-        "manaDeclared": declared is not None,
+        # Those of the lands that count as mana sources; None where the hand's own play-out says it
+        # (goldfish_source_lands).
+        "mulliganSourceLands": None if declared is None else mulligan_lands.difference(needs_others),
         "commanderName": commander_name,
         "commanderColors": commander_colors,
         "comboLines": combo_lines,
@@ -6861,13 +6865,15 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
 
 def goldfish_source_lands(hand: list[str], library: list[str], context: dict) -> int:
     """How many lands of an opening ``hand`` the mulligan counts as mana
-    sources. In a deck with a mana declaration, every one in
-    ``mulliganLands``, as its mana simulation counts them. In a deck with none
+    sources. In a deck with a mana declaration, those its mana simulation
+    counts: every one in ``mulliganLands`` but a land that needs two others to
+    make mana (mana_engine_lib.needs_two_others: Lotus Field in
+    the-white-forge, Cabal Coffers in eternal-agony). In a deck with none
     (titan-convergence), those that the hand can play and that make mana as
     they enter, one land drop a turn: not Eye of Ugin, and Scorched Ruins only
     with two other lands for it to take."""
-    if context["manaDeclared"]:
-        return sum(name in context["mulliganLands"] for name in hand)
+    if context["mulliganSourceLands"] is not None:
+        return sum(name in context["mulliganSourceLands"] for name in hand)
     line, count = OpeningLine(hand, library, context).next_turn()[0], 0
     while line.dropped:
         count += line.land is not None and bool(record_atoms(line.land, line.permanents, context["profiles"], line.turn))
@@ -11400,8 +11406,8 @@ MULLIGAN_READINGS = {
                       "their ability, as in the mana simulation, where the cards make {C} (read high).",
     "witherbloom-the-balancer": "Twilight Mire makes {B} or {G} with no such mana to pay for its ability, as in the "
                                 "mana simulation, where the card makes {C} (reads high).",
-    "eternal-agony": "Cabal Coffers counts as a land, as in the mana simulation, though it nets no mana before three "
-                     "Swamps (reads high).",
+    "eternal-agony": "Beside Urborg, Tomb of Yawgmoth alone Cabal Coffers makes {B} as a Swamp: it is still no source "
+                     "there (reads low, as in the mana simulation), though its {B} pays for a rock.",
     "hoard-and-bleed": "Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land, and none in the mana "
                        "simulation (reads high).",
     "perpetual-bloom": "Gathering Place makes {C} without a basic land, also on the turn it enters, when the card and "
@@ -11447,8 +11453,8 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
         named("No land for the mulligan, though the goldfish plays it: {}.",
               [name for name, profile in profiles.items() if profile["isLand"] and not profile["neverPlayed"]
                and name not in context["handOnlyPieces"] and name not in lands])
-        named("Counted as a land, as in the mana simulation, also where the hand has too few others for it to take "
-              "(reads high): {}.", [name for name, cost in takes.items() if not cost["toHand"]])
+        named("A land that is no source, as in the mana simulation, since beside one other land it makes no mana of "
+              "its own, and two others are two sources without it: {}.", lands - context["mulliganSourceLands"])
         named("Makes no mana as the only land, since it returns itself, where the mana simulation counts its mana (the "
               "mana simulation reads high): {}.",
               [name for name, cost in takes.items() if cost["toHand"]])
@@ -11496,7 +11502,9 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
         f"second hand of seven is kept with {mana_engine_lib.LEAST_SOURCES} mana sources or more that it can cast, "
         f"{mana_engine_lib.LEAST_LANDS} or more of them a land, and with {mana_engine_lib.MOST_LANDS} lands at most; "
         "the third is kept whatever it holds. The sources are the lands the goldfish plays ("
-        + ("each counts, whether or not it makes mana beside the rest of the hand, as in the mana simulation"
+        + ("each counts" + ", but for the one named below" * bool(
+            declared is not None and lands - context["mulliganSourceLands"])
+           + ", whether or not it makes mana beside the rest of the hand, as in the mana simulation"
            if declared is not None else "where the hand can play them and they make mana once out")
         + "; a modal card with a "
         "spell front and a land back is one, and never counts toward the most lands) and, where the hand can cast "

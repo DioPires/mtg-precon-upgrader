@@ -13004,9 +13004,24 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             ("titan-convergence", ["Eye of Ugin", "Wastes", "Sol Ring"], kept),
             ("titan-convergence", ["Eye of Ugin", "Sol Ring"], back),
             ("titan-convergence", ["Eye of Ugin", *["Wastes"] * 5], back),
-            # Known limit, as in the mana simulation: Lotus Field, which takes
-            # two other lands, counts beside one.
-            ("the-white-forge", ["Lotus Field", "Plains"], kept),
+            # 2026-12-29, as in the mana simulation: neither Lotus Field, which
+            # takes two other lands, nor Cabal Coffers, which nets nothing
+            # before three Swamps, is a source beside one; Sol Ring ({1}) is. Two others
+            # are two without it, and beside five it is the sixth land. Known
+            # limit, low: beside Urborg Coffers makes {B} as a Swamp, and is
+            # still no source, though its {B} pays for a rock.
+            ("the-white-forge", ["Lotus Field", "Plains"], back),
+            ("the-white-forge", ["Lotus Field", "Sol Ring"], back),
+            ("the-white-forge", ["Lotus Field", "Plains", "Sol Ring"], kept),
+            ("the-white-forge", ["Lotus Field", "Plains", "Plains"], kept),
+            ("the-white-forge", ["Lotus Field", *["Plains"] * 4], kept),
+            ("the-white-forge", ["Lotus Field", *["Plains"] * 5], back),
+            ("eternal-agony", ["Cabal Coffers", "Swamp"], back),
+            ("eternal-agony", ["Cabal Coffers", "Mountain"], back),
+            ("eternal-agony", ["Cabal Coffers", "Urborg, Tomb of Yawgmoth"], back),
+            ("eternal-agony", ["Cabal Coffers", "Swamp", "Sol Ring"], kept),
+            ("eternal-agony", ["Cabal Coffers", "Swamp", "Swamp"], kept),
+            ("eternal-agony", ["Cabal Coffers", *["Swamp"] * 5], back),
         ]
         blanks = {deck_id: [name for name in names] for deck_id, names in self.FILLERS.items()}
         anvil = SubstituteFleetTests().deck_context("anvil-chorus")[0]
@@ -13182,15 +13197,18 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             "hoard-and-bleed": ["Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land"],
             "scorched-orbit": ["No land for the mulligan, though the goldfish plays it: Lotus Field.",
                                "No source counts in one simulator alone through them."],
-            "the-white-forge": ["too few others for it to take (reads high): Lotus Field."],
+            "the-white-forge": ["(each counts, but for the one named below, whether or not it makes mana",
+                                "and two others are two sources without it: Lotus Field."],
             "exponential-growth": ["since it returns itself, where the mana simulation counts its mana (the mana "
                                    "simulation reads high): Simic Growth Chamber.",
                                    "Overflowing Basin, whose mana costs {1}, makes one mana as the only land",
+                                   "(each counts, whether or not it makes mana",
                                    "no other creature (reads low): The Great Henge."],
             "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core."],
             "verdant-tide": ["(reads low beside it)", "never cracked: Elven Passage, Fabled Passage. No source counts "
                              "in one simulator alone through them."],
-            "eternal-agony": ["Cabal Coffers counts as a land", "does not count it as one: Mana Vault.",
+            "eternal-agony": ["and two others are two sources without it: Cabal Coffers.",
+                              "Cabal Coffers makes {B} as a Swamp: it is still no source there (reads low", "does not count it as one: Mana Vault.",
                               "it only adds to the mana of others: Crypt Ghast."],
             # Faeburrow Elder costs {1}{G}{W}. Prismatic Vista finds a Forest or a Plains; the other three find
             # Temple Garden, which makes either colour. Flooded Strand stands as a Plains, the others as a Forest.

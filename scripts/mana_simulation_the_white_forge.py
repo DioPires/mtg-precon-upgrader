@@ -59,6 +59,9 @@ these):
   low.
 - No mulligan counts Forsaken Monument as a mana source (``never_counted``): it
   makes no mana itself, and adds to the taps of others.
+- Nor does one count Lotus Field as a source (owner decision 2026-12-29): beside
+  one other land it is held and makes nothing, and a hand with two others has
+  its two sources without it. It is one of the five lands a kept hand may hold.
 - The land drop and the cast have one order each, whatever colour or untapped
   mana the turn needs: read low. A land that would enter untapped goes before
   one that would not. Among the untapped, Plains, Ancient Den, Urza's Saga,
