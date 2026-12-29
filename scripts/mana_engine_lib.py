@@ -226,9 +226,6 @@ class Land:
     ``rank``: what the deck adds to its place in the land drop, which is 2 for
     each colour it makes and 10 when it would enter untapped; the highest is
     played. ``types``: the land types a rule or a search can name.
-    ``published``: where the composition counts it, among the lands or, a
-    spell // land card, which is played as the land alone, among the spells; a
-    game does not read it.
 
     ``richer``: the one mana it taps for in place of ``makes`` while a
     condition holds: every colour of ``makes`` and more, {C} being below any
@@ -297,7 +294,6 @@ class Land:
     rank: int
     entry: Entry = Untapped()
     types: str = ""
-    published: Category = Category.LANDS
     richer: tuple[str, NeedsLand | NeedsOtherMana | NeedsArtifact | EnteredOrLand] | None = None
     placed_as: str | None = None
     could: str = ""
@@ -317,9 +313,9 @@ class NeverPlayed:
     """A card with a land face that the deck never plays, as a land or as a
     spell: it stays in the hand, where it counts as no land (for a mulligan,
     for the card a paid one bottoms, in the kept hand's count of lands), and no
-    search or fetch land finds it. The composition counts it among the lands."""
+    search or fetch land finds it."""
     # What a Land says, none of it read in a game.
-    makes, rank, entry, types, published, creature = "", 0, Untapped(), "", Category.LANDS, False
+    makes, rank, entry, types, creature = "", 0, Untapped(), "", False
     richer, placed_as, could, grants, only_for, back, placed_ungranted = None, None, "", None, None, "", False
     turns, stands_as, gives_up, given_up_as = None, "", 0, None
 
@@ -368,7 +364,7 @@ class Fetch:
     untapped_from: int = 1
     choice: ScarcestColour | MissingColours | None = None
     # Itself it makes nothing, enters untapped, has no type and is no creature.
-    makes, entry, types, published, creature = "", Untapped(), "", Category.LANDS, False
+    makes, entry, types, creature = "", Untapped(), "", False
     richer, placed_as, could, grants, only_for, back, placed_ungranted = None, None, "", None, None, "", False
     turns, stands_as, gives_up, given_up_as = None, "", 0, None
 
@@ -419,12 +415,8 @@ class AddsToTaps(Rock):
     more."""
 
 
-@dataclass(frozen=True, kw_only=True)
 class ManaCreature:
-    """What a creature that makes mana, or an Aura that does (``LandAura``), is
-    counted as, whatever it makes. ``published``: where the composition counts
-    it, among the rocks or the spells; a game does not read it."""
-    published: Category = Category.SPELLS
+    """A creature that makes mana, or an Aura that does (``LandAura``)."""
 
 
 @dataclass(frozen=True)
@@ -649,8 +641,7 @@ class ManaDeck:
                 or isinstance(land.makes, PerType))
             if not (makes_one and type(land.rank) is int and isinstance(land.types, str)
                     and type(land.creature) is bool
-                    and type(land.placed_ungranted) is bool and isinstance(land.stands_as, str)
-                    and land.published in (Category.LANDS, Category.SPELLS)):
+                    and type(land.placed_ungranted) is bool and isinstance(land.stands_as, str)):
                 raise self.refusal(f"{name}: {land} is not read")
         for name, land in self.lands.items():
             if isinstance(land, Fetch) and not (self.reads_types(land.finds) and is_count(land.untapped_from)):
@@ -733,13 +724,12 @@ class ManaDeck:
                                    "finds, each once, and says whether the rocks count, or it is MissingColours, its "
                                    "untapped for a search that puts each land out by its own entry rule")
         for name, creature in self.creatures.items():
-            if not ((isinstance(creature, CreatureColours | AddsToLands | LandAura) or isinstance(creature, Creature)
-                     and self.reads_mana(creature.makes) and is_kind(creature.per)
-                     and type(creature.one_colour) is bool and type(creature.grows) is bool
-                     and not (creature.grows and creature.per)
-                     and (is_spaced(creature.makes) or not (creature.grows or creature.spent_on))
-                     and isinstance(creature.spent_on, str) and is_spaced(creature.spent_on))
-                    and creature.published in (Category.ROCKS, Category.SPELLS)):
+            if not (isinstance(creature, CreatureColours | AddsToLands | LandAura) or isinstance(creature, Creature)
+                    and self.reads_mana(creature.makes) and is_kind(creature.per)
+                    and type(creature.one_colour) is bool and type(creature.grows) is bool
+                    and not (creature.grows and creature.per)
+                    and (is_spaced(creature.makes) or not (creature.grows or creature.spent_on))
+                    and isinstance(creature.spent_on, str) and is_spaced(creature.spent_on)):
                 raise self.refusal(f"{name}: {creature} is not read")
             if isinstance(creature, AddsToLands) and not (self.reads_mana(creature.makes) and is_spaced(creature.makes)
                                                           and self.reads_types(creature.types)
@@ -838,9 +828,8 @@ class ManaDeck:
 
     @property
     def published(self) -> dict[str, Category]:
-        """Where the composition counts each card declared with a place."""
-        return {name: card.published for table in (self.lands, self.rocks, self.creatures)
-                for name, card in table.items()}
+        """Where the composition counts each rock."""
+        return {name: rock.published for name, rock in self.rocks.items()}
 
     @property
     def counted_sources(self) -> set[str]:
@@ -927,8 +916,7 @@ class ManaDeck:
                             for card in (*self.lands.values(), *self.creatures.values())))
 
     def reads_back(self, land: Land) -> bool:
-        if (land.types or land.published is not Category.LANDS or land.richer or land.placed_as
-                or land.could or land.grants or land.only_for):
+        if land.types or land.richer or land.placed_as or land.could or land.grants or land.only_for:
             return False
         return (isinstance(land.makes, str) and land.makes.split() == [land.makes]
                 and self.reads_mana(land.back) and land.back.split() == [land.back]
@@ -2150,7 +2138,8 @@ class Simulation(ABC):
 
     def classify_cards(self, decklist: list[str], metadata: dict) -> dict:
         """The composition the exporter publishes: a card counts where it is
-        declared ``published``; any other is a land (``is_land``) or a spell."""
+        declared ``published``; any other is a land (``is_land``: a spell //
+        land card too) or a spell, as a mana creature is."""
         classified = {category.value: [] for category in Category}
         published = self.deck.published
         for name in decklist:

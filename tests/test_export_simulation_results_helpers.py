@@ -24013,9 +24013,9 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
                          (18, True))
 
 
-class SpellLandCardCompositionExportTests(unittest.TestCase):
-    """The published composition of the two decks whose mana simulation came to
-    play its spell // land cards as lands (owner-approved 2026-12-22)."""
+class CompositionExportTests(unittest.TestCase):
+    """The published composition: a spell // land card is a land (owner-approved
+    2026-12-22, for every deck since 2026-12-29), a mana creature a spell."""
 
     def composition(self, export) -> tuple:
         composition = small_export(export)["deckComposition"]
@@ -24030,6 +24030,18 @@ class SpellLandCardCompositionExportTests(unittest.TestCase):
         # Counted by hand from the 99: 33 land cards and Valakut Awakening;
         # Sol Ring; 64 others.
         self.assertEqual(self.composition(exporter.export_zada), (34, 64, 1))
+
+    def test_perpetual_bloom_publishes_its_two_spell_land_cards_as_lands(self):
+        # Counted by hand from the 99: 34 land cards, Witch Enchanter and Bala
+        # Ged Recovery; Sol Ring and Arcane Signet; 61 others, the mana
+        # creatures and Utopia Sprawl among them.
+        self.assertEqual(self.composition(exporter.export_perpetual_bloom), (36, 61, 2))
+
+    def test_verdant_tide_publishes_its_mana_creatures_as_spells(self):
+        # Counted by hand from the 99: 34 land cards and Disciple of Freyalise;
+        # Sol Ring and Necklace of Girion; 62 others, the nine mana
+        # creatures among them.
+        self.assertEqual(self.composition(exporter.export_verdant_tide), (35, 62, 2))
 
 
 class TransformFrontManaSourceTests(unittest.TestCase):

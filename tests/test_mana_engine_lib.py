@@ -210,10 +210,12 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(sim.NUM_TURNS, 10)
         self.assertIs(sim.random, random)
 
-    def test_a_spell_land_card_is_published_among_the_lands_unless_declared_otherwise(self):
+    def test_a_spell_land_card_is_published_among_the_lands_and_a_mana_creature_among_the_spells(self):
         # The exporter's composition is not read off a game.
         for deck_id, name, kind in (("zada-hedron-grinder", "Valakut Awakening // Valakut Stoneforge", "lands"),
-                                    ("tidal-legion", "Sink into Stupor // Soporific Springs", "spells")):
+                                    ("tidal-legion", "Sink into Stupor // Soporific Springs", "lands"),
+                                    ("eternal-harvest", "Birds of Paradise", "spells"),
+                                    ("verdant-tide", "Llanowar Elves", "spells")):
             with self.subTest(deck=deck_id, card=name):
                 self.assertEqual(deck_module(deck_id).classify_cards([name, "Sol Ring"], METADATA),
                                  {"lands": [], "rocks": ["Sol Ring"], "spells": [], kind: [name]})
@@ -334,7 +336,6 @@ class OwnTurnsTests(unittest.TestCase):
                 ("one for each Bog", engine.Land(engine.PerType("C", "Bog"), 0)),
                 ("a rank", engine.Land("C", 1)), ("tapped until turn 4", engine.Land("C", 0, engine.FromTurn(4))),
                 ("types", engine.Land("C", 0, types="Bog")),
-                ("a spell", engine.Land("C", 0, published=engine.Category.SPELLS)),
                 ("richer mana", engine.Land("", 0, richer=("C", engine.NeedsArtifact()))),
                 ("placed as another", engine.Land("C", 0, placed_as="B")),
                 ("what it could make", engine.Land("C", 0, could="B")),
@@ -509,16 +510,16 @@ class LandRuleTests(unittest.TestCase):
         # With a type line that names its spell half alone, a declared spell //
         # land card is still a land of the kept hand (a hand of one source
         # would be mulliganed) and the turn-2 land drop: Soporific Springs
-        # untapped, Valakut Stoneforge tapped. It is published where it is
-        # declared to be, with its type line lost too, which no run plays.
-        for deck_id, basic, name, kind, second in (
-                ("tidal-legion", "Island", "Sink into Stupor // Soporific Springs", "spells", 2),
-                ("zada-hedron-grinder", "Mountain", "Valakut Awakening // Valakut Stoneforge", "lands", 1)):
+        # untapped, Valakut Stoneforge tapped. It is published as a land,
+        # with its type line lost too, which no run plays.
+        for deck_id, basic, name, second in (
+                ("tidal-legion", "Island", "Sink into Stupor // Soporific Springs", 2),
+                ("zada-hedron-grinder", "Mountain", "Valakut Awakening // Valakut Stoneforge", 1)):
             for damage in ("", None, "Instant"):
                 with self.subTest(deck=deck_id, card=name, type_line=damage):
                     sim, metadata = deck_module(deck_id), {**METADATA, name: {**METADATA[name], "type_line": damage}}
-                    self.assertEqual(sim.classify_cards([name], metadata), {"lands": [], "rocks": [], "spells": [],
-                                                                           kind: [name]})
+                    self.assertEqual(sim.classify_cards([name], metadata),
+                                     {"lands": [name], "rocks": [], "spells": []})
                     if not damage:
                         with self.assertRaisesRegex(ValueError, f"^{name}: no type line in the card data$"):
                             sim.run_simulation([basic, name], metadata, 1)
@@ -3970,14 +3971,6 @@ class CardDataTests(unittest.TestCase):
         self.assertEqual(found, {("eternal-agony", "Rakdos Signet"): "BR",
                                  ("exponential-growth", "Simic Signet"): "UG"})
 
-    def test_a_land_published_as_a_spell_has_a_spell_half(self):
-        # No game reads where the composition counts a card.
-        for deck_id in DECKS:
-            for name, land in deck_module(deck_id).DECK.lands.items():
-                if land.published is not engine.Category.LANDS:
-                    with self.subTest(deck=deck_id, card=name):
-                        self.assertNotIn("Land", METADATA[name]["type_line"].split(" // ")[0].split())
-
     def test_a_modal_card_with_a_land_back_is_a_land_or_a_spell_half_with_a_cost(self):
         # Its front half: a land, with no cost, or no land, with the cost it
         # is castable at. One with no cost would never count, without a word.
@@ -4175,7 +4168,7 @@ class DeclarationTests(unittest.TestCase):
                   "Slow Field": engine.Land("C", 0, engine.Tapped()), "Mirror": engine.Land(engine.Copies(), 0),
                   "Glass": engine.Land(engine.Copies(), 0, placed_as="WG"),
                   "Grove": engine.Fetch("Meadow", 5, untapped_from=3),
-                  "Ruse // Ruins": engine.Land("G", -1, published=engine.Category.SPELLS),
+                  "Ruse // Ruins": engine.Land("G", -1),
                   "Hall": engine.Land("G", 0, engine.NeedsCommander()),
                   "Verge": engine.Land("W", 0, richer=("WG", engine.NeedsLand("Meadow Marsh", 2)), placed_as="W"),
                   "Sieve": engine.Land("C", 0, richer=("WG", engine.NeedsOtherMana("WG C")), placed_as="WG"),
@@ -4282,8 +4275,7 @@ class DeclarationTests(unittest.TestCase):
             ("a commander cost of two halves", {"commander_cost": "{W//U}"}, "the commander"),
             ("a commander cost with {X}", {"commander_cost": "{X}{W}"}, "the commander"),
             ("a land that is no Land", {"lands": {**self.GOOD["lands"], "Odd Land": SimpleNamespace(
-                makes="W", rank=1, entry=engine.Untapped(), types="",
-                published=engine.Category.LANDS)}}, "Odd Land"),
+                makes="W", rank=1, entry=engine.Untapped(), types="")}}, "Odd Land"),
             ("a land of either of two colours, one another deck's", land("WU", 1), "Odd Land"),
             ("a land of another colour", land("U", 1), "Odd Land"),
             ("a land of two mana beside one that grants a type", land("W G", 1),
@@ -4320,8 +4312,6 @@ class DeclarationTests(unittest.TestCase):
             ("a rank that is a text", land("W", "1"), "Odd Land"),
             ("no rank", land("W", None), "Odd Land"),
             ("land types that are no text", land("W", 1, engine.Tapped(), ("Meadow",)), "Odd Land"),
-            *((f"a land published among {where!r}", land("W", 1, engine.Tapped(), "", where), "Odd Land")
-              for where in ("lands", "spells", engine.Category.ROCKS, engine.Category, True, None)),
             ("an entry rule it does not know", land("W", 1, "tapped"), "Odd Land"),
             ("a land that needs a commander never cast", {"casts_commander": False}, "Hall"),
             ("a land that needs the commander, not filled in", land("W", 1, engine.NeedsCommander), "Odd Land"),
@@ -4372,7 +4362,7 @@ class DeclarationTests(unittest.TestCase):
                "whose front makes one mana, both with no blanks") for front in ("W ", " W")),
             *((f"another face on a land with {field}", beside(no_copies, "W", 1, back="G", **{field: value}),
                "Odd Land: back=") for field, value in (
-                ("types", "Meadow"), ("published", engine.Category.SPELLS),
+                ("types", "Meadow"),
                 ("richer", ("WG", meadow)), ("placed_as", "C"),
                 ("could", "G"), ("grants", ("Marsh", "G")))),
             ("another face on a land that makes nothing until its condition holds", beside(
@@ -4734,14 +4724,6 @@ class DeclarationTests(unittest.TestCase):
               for number in ("4", 0, True, None)),
             *((f"a creature that counts {kind!r}", creature("G", kind), "Odd Druid")
               for kind in ("Elf Druid", " Elf", " ", None, ("Elf",))),
-            *((f"{made} whose {field} is {mark!r}", {"creatures": {"Odd Druid": kind(**{field: mark})}}, "Odd Druid")
-              for made, kind in (("a creature", lambda **facts: engine.Creature("G", **facts)),
-                                 ("a creature of colours", engine.CreatureColours),
-                                 ("a creature that adds to lands", lambda **facts: engine.AddsToLands(
-                                     "G", "Meadow", **facts)),
-                                 ("an Aura", lambda **facts: engine.LandAura("G", "Meadow", **facts)))
-              for field, marks in (("published", ("rocks", engine.Category.LANDS, engine.Category, True, None)),)
-              for mark in marks),
             ("facts of a creature that makes no mana", {"creatures": {"Odd Druid": engine.ManaCreature()}},
              "Odd Druid"),
             *((f"an order of casts that is {order!r}", {"cast_order": order}, "cast_order=")
@@ -4930,8 +4912,8 @@ class DeclarationTests(unittest.TestCase):
         # count what a land grants, or a search with a choice.
         dryads = {**no_deploys, "creatures": {name: ghast["creatures"][name] for name in ("Druid", "Ghast")},
                   "lands": {**self.GOOD["lands"], "Dryad": engine.Land("G", 1, types="Meadow", creature=True),
-                            "Nymph": engine.Land("WG", 1, engine.Tapped(), "Marsh", engine.Category.SPELLS,
-                                                 grants=("Marsh", "G"), creature=True),
+                            "Nymph": engine.Land("WG", 1, engine.Tapped(), "Marsh", grants=("Marsh", "G"),
+                                                 creature=True),
                             "Imp": engine.Land("C", 1, could="WG", creature=True),
                             "Elf": engine.Land("W", 1, creature=True, placed_ungranted=True),
                             "Den": engine.Land("C", 1, placed_ungranted=True)}}
@@ -5164,13 +5146,13 @@ class CommandLineTests(unittest.TestCase):
                "chain-ignition": ("Chain Ignition", "Vivi Ornitier",
                                   r"Lands: 33 \(incl\. 5 MDFCs\), rocks: 5, spells: 61"),
                "creeping-corruption": ("Creeping Corruption", "Atraxa, Praetors' Voice",
-                                       r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 8, spells: 54"),
+                                       r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 3, spells: 59"),
                "eternal-agony": ("Eternal Agony", "Valgavoth, Harrower of Souls",
                                  r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 4, spells: 58"),
                "eternal-harvest": ("Eternal Harvest", "Meren of Clan Nel Toth",
-                                   r"Lands: 37 \(incl\. 3 MDFCs\), rocks: 4, spells: 58"),
+                                   r"Lands: 37 \(incl\. 3 MDFCs\), rocks: 2, spells: 60"),
                "exponential-growth": ("Exponential Growth", "Zimone, Infinite Analyst",
-                                      r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 6, spells: 56"),
+                                      r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 3, spells: 59"),
                "gathering-shadow": ("Gathering Shadow", "Sauron, the Dark Lord",
                                     r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 7, spells: 53"),
                "hidden-legion": ("Hidden Legion", "The Ur-Dragon",
@@ -5178,7 +5160,7 @@ class CommandLineTests(unittest.TestCase):
                "hoard-and-bleed": ("Hoard and Bleed", "Smaug, Wicked Worm",
                                    r"Lands: 40 \(incl\. 2 MDFCs\), rocks: 5, spells: 54"),
                "perpetual-bloom": ("Perpetual Bloom", "Kwia Vigorbloom",
-                                   r"Lands: 34 \(incl\. 0 MDFCs\), rocks: 2, spells: 63"),
+                                   r"Lands: 36 \(incl\. 2 MDFCs\), rocks: 2, spells: 61"),
                "scorched-orbit": ("Scorched Orbit", "Hearthhull, the Worldseed",
                                   r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 1, spells: 59"),
                "stampede-acres": ("Field of Blades", "Baylen, the Haymaker",
@@ -5186,13 +5168,13 @@ class CommandLineTests(unittest.TestCase):
                "the-white-forge": ("The White Forge", "Gandalf the White",
                                    r"Lands: 36 \(incl\. 0 MDFCs\), rocks: 4, spells: 59"),
                "tidal-legion": ("Tidal Legion", "Namor the Sub-Mariner",
-                                r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 5, spells: 57"),
+                                r"Lands: 38 \(incl\. 1 MDFCs\), rocks: 5, spells: 56"),
                TITAN: ("Titan Convergence", "Zhulodok, Void Gorger",
                        r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 10, spells: 50"),
                "verdant-tide": ("Verdant Tide", "Eladamri, Korvecdal",
-                                r"Lands: 35 \(incl\. 1 MDFCs\), rocks: 11, spells: 53"),
+                                r"Lands: 35 \(incl\. 1 MDFCs\), rocks: 2, spells: 62"),
                "witherbloom-the-balancer": ("Witherbloom Balance", "Witherbloom, the Balancer",
-                                            r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 8, spells: 54"),
+                                            r"Lands: 37 \(incl\. 1 MDFCs\), rocks: 2, spells: 60"),
                "zada-hedron-grinder": ("Hedron Storm", "Zada, Hedron Grinder",
                                        r"Lands: 34 \(incl\. 1 MDFCs\), rocks: 1, spells: 64")}
     MEDIANS = ", ".join(rf"T{turn} \d+(\.5)?" for turn in TURNS)
@@ -5237,21 +5219,21 @@ class CommandLineTests(unittest.TestCase):
                            True, 2, [])],
         # {2}{B}{G}. T1 the Tower, of both colours before
         # Dryad Arbor, pays Llanowar Elves; T2 The Soul Stone {1}{B}, of 3
-        # mana. T3 three Towers and the two, which are published among the
-        # rocks: 5. T5 the Arbor, whose mana comes on T6.
+        # mana. T3 three Towers and the two: 5. T5 the Arbor, whose mana comes
+        # on T6.
         "eternal-harvest": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 4,
                              []),
                             ({"Command Tower": 4, "Dryad Arbor": 1, "Llanowar Elves": 1, "The Soul Stone": 1},
-                             "Lands: 5 (incl. 0 MDFCs), rocks: 2, spells: 0", [1, 3, 5, 6, 6, 7, 7, 7, 7, 7], True, 3,
+                             "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [1, 3, 5, 6, 6, 7, 7, 7, 7, 7], True, 3,
                              [])],
-        # {1}{G}{U}. T1 the Tower pays Birds of Paradise,
-        # among the rocks. T2 two Towers and the bird, 3 mana: she is payable,
-        # and two of it pay the Signet, whose {1} the third becomes {G}{U}: 2,
-        # below the 3. T3 three Towers, the bird and the Signet.
+        # {1}{G}{U}. T1 the Tower pays Birds of Paradise. T2 two Towers and the
+        # bird, 3 mana: she is payable, and two of it pay the Signet, whose {1}
+        # the third becomes {G}{U}: 2, below the 3. T3 three Towers, the bird
+        # and the Signet.
         "exponential-growth": [
             ({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 3, []),
             ({"Command Tower": 5, "Birds of Paradise": 1, "Simic Signet": 1},
-             "Lands: 5 (incl. 0 MDFCs), rocks: 2, spells: 0", [1, 3, 5, 6, 7, 7, 7, 7, 7, 7], True, 2, [])],
+             "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [1, 3, 5, 6, 7, 7, 7, 7, 7, 7], True, 2, [])],
         # {3}{U}{B}{R}.
         "gathering-shadow": [({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False,
                               6, [])],
@@ -5321,10 +5303,9 @@ class CommandLineTests(unittest.TestCase):
             # {4}{B}{G}.
             ({"Command Tower": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 6, []),
             # T1 the Tower pays Llanowar Elves; T2, 3 mana, the Birds. T3: 5
-            # mana, the two and one assumed: {3}{B}{G}. Both creatures are
-            # published among the rocks.
+            # mana, the two and one assumed: {3}{B}{G}.
             ({"Command Tower": 5, "Llanowar Elves": 1, "Birds of Paradise": 1},
-             "Lands: 5 (incl. 0 MDFCs), rocks: 2, spells: 0", [1, 3, 5, 6, 7, 7, 7, 7, 7, 7], True, 3, [])],
+             "Lands: 5 (incl. 0 MDFCs), rocks: 0, spells: 2", [1, 3, 5, 6, 7, 7, 7, 7, 7, 7], True, 3, [])],
         # {3}{R}. The three payoffs cost {R} each: one on T1, two on T2.
         "zada-hedron-grinder": [({"Mountain": 4, "Expedite": 1, "Crimson Wisps": 1, "Ancestral Anger": 1},
                                  "Lands: 4 (incl. 0 MDFCs), rocks: 0, spells: 3", [1, 2, 3, 4, 4, 4, 4, 4, 4, 4],
@@ -5463,19 +5444,18 @@ class CommandLineTests(unittest.TestCase):
         # creature, as none of the decks on the engine runs; one with no other
         # face; a card played as either of its two lands and a spell with a
         # land back, named by its front face alone, which are the four
-        # counted; and one more such spell, published among the spells.
+        # counted; and an enchantment that transforms into a land, a spell.
         repo = copied_repo(self, "hoard-and-bleed")
         (repo / module_file("probe-deck").relative_to(ROOT)).write_text(
-            "from mana_engine_lib import Category, Land, ManaDeck, ManaEngine\n"
+            "from mana_engine_lib import Land, ManaDeck, ManaEngine\n"
             "LANDS = {name: Land('B', 0) for name in ('Abbey', 'Bog', 'Path // Road', 'Rite')}\n"
-            "LANDS['Hex // Mire'] = Land('B', 0, published=Category.SPELLS)\n"
             "if __name__ == '__main__':\n"
             "    ManaEngine(ManaDeck('probe-deck', 'B', '{B}', LANDS, {}, {})).main('Probe', 'It')\n")
         folder = repo / deck_file("probe-deck").parent.relative_to(ROOT)
         folder.mkdir()
         cards = {"Abbey": ("Land // Legendary Creature — Demon", "transform"), "Bog": ("Land", None),
                  "Path // Road": ("Land // Land", "modal_dfc"), "Rite": ("Instant // Land", "modal_dfc"),
-                 "Hex // Mire": ("Sorcery // Land", "modal_dfc")}
+                 "Oath // Hall": ("Enchantment // Land", "transform")}
         (folder / "deck.json").write_text(json.dumps({"decklist": [{"name": name, "quantity": 2} for name in cards]}))
         (repo / METADATA_FILE.relative_to(ROOT)).write_text(json.dumps(
             {name: {"type_line": types, **({"layout": layout} if layout else {})}

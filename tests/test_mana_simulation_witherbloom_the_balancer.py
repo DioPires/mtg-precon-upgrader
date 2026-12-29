@@ -540,14 +540,13 @@ class CastableTests(unittest.TestCase):
 class CompositionTests(unittest.TestCase):
     def test_the_deck_as_published(self):
         # data/commanders/witherbloom-the-balancer/deck.json: 37 lands (16
-        # basic), the two rocks and the six mana creatures among the rocks,
-        # Three Visits among the 54 spells. No game reads where a card is
-        # counted.
+        # basic), two rocks and 60 spells, the six mana creatures and Three
+        # Visits among them. No game reads where a card is counted.
         deck = json.loads((ROOT / "data" / "commanders" / "witherbloom-the-balancer" / "deck.json").read_text())
         found = sim.classify_cards(sim.build_decklist(deck), METADATA)
-        self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 8, "spells": 54})
-        self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET, LLANOWAR, DEEP_SHADOW, BIRDS, CUB, TENDER,
-                                                         VITALITY]))
+        self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 2, "spells": 60})
+        self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET]))
+        self.assertLessEqual({LLANOWAR, DEEP_SHADOW, BIRDS, CUB, TENDER, VITALITY}, {*found["spells"]})
         self.assertEqual((found["lands"].count("Swamp"), found["lands"].count("Forest"), HAGRA in found["lands"],
                           VISITS in found["spells"]), (10, 6, True, True))
 

@@ -20,7 +20,7 @@ these):
   land drop made and the first land a paid mulligan bottoms. Its 3 life is
   paid while at most five other lands are out, else it enters tapped (the
   card: "you may pay 3 life"): reads low. In the hand it is a castable spell,
-  at {1}{U}{U}, and the published composition counts it as a spell.
+  at {1}{U}{U}.
 - Life is not tracked: neither those 3 nor Cephalid Coliseum's damage (reads
   high, slightly).
 - What the lands do beside making one mana is not read (floors): Three Tree
@@ -51,7 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsLand, PayoffsCast, Rock, Tapped)
+    AtMostOtherLands, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsLand, PayoffsCast, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="tidal-legion",
@@ -73,7 +73,7 @@ DECK = ManaDeck(
         # Real lands first: this is a spell too. The rank puts it, untapped,
         # after a land of {U} that enters tapped.
         "Sink into Stupor // Soporific Springs": Land(
-            "U", -11, AtMostOtherLands(5), published=Category.SPELLS),
+            "U", -11, AtMostOtherLands(5)),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

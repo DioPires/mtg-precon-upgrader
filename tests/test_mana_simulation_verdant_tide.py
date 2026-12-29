@@ -870,16 +870,14 @@ class DeckTests(unittest.TestCase):
     def test_the_decklist_and_its_composition(self):
         # Counted by hand in deck.json, 2026-12-28: 25 Snow-Covered Forests,
         # nine other lands and Disciple of Freyalise, played as its land; two
-        # rocks and nine mana creatures, published as rocks; 53 other cards. A
-        # swap that moves these counts updates them by hand. No run shows them
-        # all: the console prints the numbers, not which cards are the rocks.
+        # rocks; 62 other cards, the nine mana creatures among them. A swap that
+        # moves these counts updates them by hand. No run shows them all: the
+        # console prints the numbers, not which cards are the rocks.
         cards = sim.build_decklist(DECK)
         kinds = sim.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count(FOREST), {kind: len(names) for kind, names in kinds.items()},
                           sorted(kinds["rocks"])),
-                         (99, 25, {"lands": 35, "rocks": 11, "spells": 53},
-                          [CUB, DRUID, HALFLING, ARCHDRUID, MYSTIC, LLANOWAR, TRIBE, MARWYN, NECKLACE, PRIEST,
-                           SOL_RING]))
+                         (99, 25, {"lands": 35, "rocks": 2, "spells": 62}, [NECKLACE, SOL_RING]))
 
 
 if __name__ == "__main__":

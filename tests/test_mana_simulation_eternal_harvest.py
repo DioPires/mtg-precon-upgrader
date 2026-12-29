@@ -1326,13 +1326,13 @@ class CostTests(unittest.TestCase):
             with self.subTest(card=card):
                 self.assertEqual(payable(played(["Swamp"] * swamps + [card]), swamps - 1, swamps), [0, 1])
 
-    def test_the_composition_counts_the_mana_creatures_among_the_rocks(self):
+    def test_the_composition_counts_the_mana_creatures_among_the_spells(self):
         # No game shows it: the groups are what simulation.json's deckComposition
         # and the console count, and a game plays a card the same in either.
         counted = sim.classify_cards(
             [PATHWAY, CATACOMBS, ARBOR, AGADEEM, HAGRA, SOL_RING, STONE, ELVES, BIRDS, ELDER, SHAPER], METADATA)
         self.assertEqual(counted, {"lands": [PATHWAY, CATACOMBS, ARBOR, AGADEEM, HAGRA],
-                                   "rocks": [SOL_RING, STONE, ELVES, BIRDS], "spells": [ELDER, SHAPER]})
+                                   "rocks": [SOL_RING, STONE], "spells": [ELVES, BIRDS, ELDER, SHAPER]})
 
 
 if __name__ == "__main__":

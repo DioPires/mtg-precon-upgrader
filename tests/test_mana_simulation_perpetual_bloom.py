@@ -312,14 +312,15 @@ class LandRuleTests(unittest.TestCase):
         self.assertEqual(turns(drawn_game([TOWER, GARDEN, SPRAWL]), MANA, 3), [1, 2, 3])
 
     def test_the_published_composition(self):
-        # 34 lands by their front face; the two rocks; the rest spells, the
-        # two spell // land cards, Utopia Sprawl and Three Visits among them.
+        # 34 lands by their front face and the two spell // land cards; the two
+        # rocks; the rest spells, Utopia Sprawl and Three Visits among them.
         deck = json.loads((ROOT / "data" / "commanders" / "perpetual-bloom" / "deck.json").read_text())
         classified = sim.classify_cards(sim.build_decklist(deck), METADATA)
         self.assertEqual({key: len(cards) for key, cards in classified.items()},
-                         {"lands": 34, "rocks": 2, "spells": 63})
+                         {"lands": 36, "rocks": 2, "spells": 61})
         self.assertEqual(sorted(classified["rocks"]), ["Arcane Signet", "Sol Ring"])
-        self.assertLessEqual({WITCH, BALA, SPRAWL, VISITS, SAGE}, set(classified["spells"]))
+        self.assertLessEqual({WITCH, BALA}, set(classified["lands"]))
+        self.assertLessEqual({SPRAWL, VISITS, SAGE}, set(classified["spells"]))
 
 
 class ThreeVisitsTests(unittest.TestCase):

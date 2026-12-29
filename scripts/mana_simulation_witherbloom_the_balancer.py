@@ -60,8 +60,7 @@ these):
   would make one {G} more that same turn, and the land, a creature, would come
   off Witherbloom's cost: none of that is read. Reads low.
 - No mulligan counts three of the six mana creatures as a mana source
-  (``never_counted``; owner decision 2026-12-22): reads low. All six are
-  published among the rocks.
+  (``never_counted``; owner decision 2026-12-22): reads low.
 - No other card is cast, so what the rest would add is not read (floors): the
   mana of Cryptolith Rite, Springleaf Parade, Ashnod's Altar, Pitiless
   Plunderer, Pawn of Ulamog and Black Market Connections; the affinity for
@@ -86,7 +85,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Creature, CreatureColours, Fetch, Goes, Land, LandSearch, LessPerCreature, ManaDeck,
+    AtMostOtherLands, Creature, CreatureColours, Fetch, Goes, Land, LandSearch, LessPerCreature, ManaDeck,
     ManaEngine, NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
@@ -125,13 +124,13 @@ DECK = ManaDeck(
     rocks={"Sol Ring": Rock("{1}", "C C"), "Arcane Signet": Rock("{2}", "BG")},
     searches={"Three Visits": LandSearch("Forest", (Goes.BATTLEFIELD,))},
     creatures={
-        "Llanowar Elves": Creature("G", published=Category.ROCKS),
-        "Elves of Deep Shadow": Creature("B", published=Category.ROCKS),
-        "Birds of Paradise": Creature("BG", published=Category.ROCKS),
+        "Llanowar Elves": Creature("G"),
+        "Elves of Deep Shadow": Creature("B"),
+        "Birds of Paradise": Creature("BG"),
         # One for its land and one for each creature out but itself.
-        "Badgermole Cub": Creature("G", per="Creature", published=Category.ROCKS),
-        "Bloom Tender": CreatureColours(published=Category.ROCKS),
-        "Enduring Vitality": Creature("BG", published=Category.ROCKS),
+        "Badgermole Cub": Creature("G", per="Creature"),
+        "Bloom Tender": CreatureColours(),
+        "Enduring Vitality": Creature("BG"),
     },
     cast_order=("Sol Ring", "Arcane Signet", "Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise",
                 "Three Visits", "Badgermole Cub", "Bloom Tender", "Enduring Vitality"),

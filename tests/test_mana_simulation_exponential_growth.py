@@ -1310,17 +1310,16 @@ class CastableSpellTests(unittest.TestCase):
 class DeckTests(unittest.TestCase):
     def test_the_decklist_and_its_composition(self):
         # Counted by hand in deck.json, 2026-12-28: twelve Forests, four
-        # Islands and 21 other lands; three rocks and three mana creatures,
-        # published as rocks; 56 other cards, the three searches among them. A
-        # swap that moves these counts updates them by hand. No run shows them
-        # all: the console prints the numbers, not which cards are the rocks.
+        # Islands and 21 other lands; three rocks; 59 other cards, the three
+        # mana creatures and the three searches among them. A swap that moves
+        # these counts updates them by hand. No run shows them all: the console
+        # prints the numbers, not which cards are the rocks.
         cards = sim.build_decklist(DECK)
         kinds = sim.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count("Forest"), cards.count("Island"),
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
-                         (99, 12, 4, {"lands": 37, "rocks": 6, "spells": 56},
-                          ["Arcane Signet", "Birds of Paradise", "Kami of Whispered Hopes", "Llanowar Elves",
-                           "Simic Signet", "Sol Ring"]))
+                         (99, 12, 4, {"lands": 37, "rocks": 3, "spells": 59},
+                          ["Arcane Signet", "Simic Signet", "Sol Ring"]))
 
 
 if __name__ == "__main__":

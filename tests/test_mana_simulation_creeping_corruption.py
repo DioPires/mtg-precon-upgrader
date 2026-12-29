@@ -897,13 +897,13 @@ class CastableTests(unittest.TestCase):
 class CompositionTests(unittest.TestCase):
     def test_the_deck_as_published(self):
         # data/commanders/creeping-corruption/deck.json: 37 lands (Agadeem's
-        # Awakening among them), the three rocks and the five mana creatures
-        # among the rocks, 54 spells. No game reads where a card is counted.
+        # Awakening among them), three rocks and 59 spells, the five mana
+        # creatures among them. No game reads where a card is counted.
         deck = json.loads((ROOT / "data" / "commanders" / "creeping-corruption" / "deck.json").read_text())
         found = sim.classify_cards(sim.build_decklist(deck), METADATA)
-        self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 8, "spells": 54})
-        self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET, SPHERE, LLANOWAR, DEEP_SHADOW, HIERARCH,
-                                                         BIRDS, TENDER]))
+        self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 3, "spells": 59})
+        self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET, SPHERE]))
+        self.assertLessEqual({LLANOWAR, DEEP_SHADOW, HIERARCH, BIRDS, TENDER}, {*found["spells"]})
         self.assertIn(AGADEEM, found["lands"])
 
 

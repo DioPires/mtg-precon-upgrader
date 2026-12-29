@@ -78,8 +78,7 @@ these):
   land creature and one for each other mana creature, always tapped for mana.
   Reads low.
 - No mulligan counts four of the nine mana creatures as a mana source
-  (``never_counted``; owner decision 2026-12-22): reads low. All nine are
-  published among the rocks.
+  (``never_counted``; owner decision 2026-12-22): reads low.
 - A castable spell is read by the printed mana cost of its front half alone,
   {X} as 0, whether or not it has a target or its other costs can be paid. High:
   Champions of the Perfect, with no Elf to behold and exile; Finale of
@@ -126,7 +125,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    Category, Creature, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor, Rock, Tapped)
+    Creature, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="verdant-tide",
@@ -157,17 +156,16 @@ DECK = ManaDeck(
         "Skyshroud Claim": LandSearch("Forest", (Goes.BATTLEFIELD, Goes.BATTLEFIELD)),
     },
     creatures={
-        "Llanowar Elves": Creature("G", published=Category.ROCKS),
-        "Elvish Mystic": Creature("G", published=Category.ROCKS),
-        "Delighted Halfling": Creature("C", only_for=OnlyFor("G", "Legendary", counted=True),
-                                       published=Category.ROCKS),
-        "Priest of Titania": Creature("G G", published=Category.ROCKS),
-        "Elvish Archdruid": Creature("G G", published=Category.ROCKS),
+        "Llanowar Elves": Creature("G"),
+        "Elvish Mystic": Creature("G"),
+        "Delighted Halfling": Creature("C", only_for=OnlyFor("G", "Legendary", counted=True)),
+        "Priest of Titania": Creature("G G"),
+        "Elvish Archdruid": Creature("G G"),
         # The count holds the Cub itself, which stands for its land creature.
-        "Badgermole Cub": Creature("G", per="Creature", published=Category.ROCKS),
-        "Llanowar Tribe": Creature("G G G", published=Category.ROCKS),
-        "Circle of Dreams Druid": Creature("G", per="Creature", published=Category.ROCKS),
-        "Marwyn, the Nurturer": Creature("G", published=Category.ROCKS),
+        "Badgermole Cub": Creature("G", per="Creature"),
+        "Llanowar Tribe": Creature("G G G"),
+        "Circle of Dreams Druid": Creature("G", per="Creature"),
+        "Marwyn, the Nurturer": Creature("G"),
     },
     cast_order=("Sol Ring", "Llanowar Elves", "Elvish Mystic", "Delighted Halfling", "Nature's Lore", "Three Visits",
                 "Badgermole Cub", "Priest of Titania", "Elvish Archdruid", "Llanowar Tribe", "Circle of Dreams Druid",

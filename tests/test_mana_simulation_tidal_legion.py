@@ -394,19 +394,18 @@ class LandOrderTests(unittest.TestCase):
 
 class DeckTests(unittest.TestCase):
     def test_the_decklist_and_its_composition(self):
-        # Counted by hand in deck.json, 2026-12-28: 27 Islands and ten other
-        # lands, five rocks, 57 other cards, Sink into Stupor // Soporific
-        # Springs among them: published as a spell, though it is played as a
-        # land (kept reading; owner, 2026-12-27). A swap that moves these
-        # counts updates them by hand. No run shows them all: the console
-        # prints the lands, rocks and spells, not which card is counted where.
+        # Counted by hand in deck.json, 2026-12-28: 27 Islands, ten other lands
+        # and Sink into Stupor // Soporific Springs, played as its land; five
+        # rocks, 56 other cards. A swap that moves these counts updates them by
+        # hand. No run shows them all: the console prints the lands, rocks and
+        # spells, not which card is counted where.
         cards = sim.build_decklist(DECK)
         kinds = sim.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count("Island"), {kind: len(names) for kind, names in kinds.items()}),
-                         (99, 27, {"lands": 37, "rocks": 5, "spells": 57}))
+                         (99, 27, {"lands": 38, "rocks": 5, "spells": 56}))
         self.assertEqual((sorted(kinds["rocks"]), [kind for kind, names in kinds.items() if SINK in names]),
                          (["Arcane Signet", "Commander's Sphere", "Patchwork Banner", "Sol Ring", "Thought Vessel"],
-                          ["spells"]))
+                          ["lands"]))
 
 
 class OnePoolTests(unittest.TestCase):

@@ -110,7 +110,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsInHand, NeedsLand,
+    AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsInHand, NeedsLand,
     NeedsOtherLands, Rock, ScarcestColour, Signet, Tapped)
 
 SCARCER = ScarcestColour(early=())
@@ -158,9 +158,9 @@ DECK = ManaDeck(
         "Kodama's Reach": LandSearch("Basic", (Goes.TAPPED, Goes.HAND), choice=SCARCER),
     },
     creatures={
-        "Birds of Paradise": Creature("UG", published=Category.ROCKS),
-        "Llanowar Elves": Creature("G", published=Category.ROCKS),
-        "Kami of Whispered Hopes": Creature("UG", published=Category.ROCKS),
+        "Birds of Paradise": Creature("UG"),
+        "Llanowar Elves": Creature("G"),
+        "Kami of Whispered Hopes": Creature("UG"),
     },
     cast_order=("Sol Ring", "Birds of Paradise", "Llanowar Elves", "Arcane Signet", "Simic Signet", "Three Visits",
                 "Nature's Lore", "Kodama's Reach", "Kami of Whispered Hopes"),

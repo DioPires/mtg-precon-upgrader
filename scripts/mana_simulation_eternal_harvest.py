@@ -120,7 +120,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand,
+    AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand,
     NeedsOtherLands, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
@@ -170,8 +170,8 @@ DECK = ManaDeck(
         "Simulacrum Shaper": LandSearch("Basic", (Goes.TAPPED,), choice=ScarcestColour(early=(), rocks=False)),
     },
     creatures={
-        "Llanowar Elves": Creature("G", published=Category.ROCKS),
-        "Birds of Paradise": Creature("BG", published=Category.ROCKS),
+        "Llanowar Elves": Creature("G"),
+        "Birds of Paradise": Creature("BG"),
     },
     cast_order=("Sol Ring", "The Soul Stone", "Llanowar Elves", "Birds of Paradise", "Sakura-Tribe Elder",
                 "Simulacrum Shaper"),

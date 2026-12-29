@@ -46,7 +46,6 @@ these):
 - Bloom Tender makes one mana of each colour among the mana creatures out, all
   green: {G}. A white, blue or black permanent the deck would have out,
   Atraxa among them, adds none. Reads low.
-- The three rocks and the five mana creatures are published among the rocks.
 - Glistening Sphere makes one mana for good: its corrupted ability (three mana
   of one colour) needs an opponent with three poison counters, which are not
   tracked. Reads low. Its proliferate as it enters, which adds to the counters
@@ -72,7 +71,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Copies, Creature, CreatureColours, Fetch, Land, ManaDeck, ManaEngine, MissingColours,
+    AtMostOtherLands, Copies, Creature, CreatureColours, Fetch, Land, ManaDeck, ManaEngine, MissingColours,
     NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
@@ -127,11 +126,11 @@ DECK = ManaDeck(
     },
     searches={},
     creatures={
-        "Llanowar Elves": Creature("G", published=Category.ROCKS),
-        "Elves of Deep Shadow": Creature("B", published=Category.ROCKS),
-        "Noble Hierarch": Creature("WUG", published=Category.ROCKS),
-        "Birds of Paradise": Creature("WUBG", published=Category.ROCKS),
-        "Bloom Tender": CreatureColours(published=Category.ROCKS),
+        "Llanowar Elves": Creature("G"),
+        "Elves of Deep Shadow": Creature("B"),
+        "Noble Hierarch": Creature("WUG"),
+        "Birds of Paradise": Creature("WUBG"),
+        "Bloom Tender": CreatureColours(),
     },
     cast_order=("Sol Ring", "Arcane Signet", "Llanowar Elves", "Elves of Deep Shadow", "Noble Hierarch",
                 "Birds of Paradise", "Bloom Tender", "Glistening Sphere"),

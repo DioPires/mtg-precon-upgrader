@@ -75,10 +75,9 @@ these):
 - Witch Enchanter // Witch-Blessed Meadow and Bala Ged Recovery // Bala Ged
   Sanctuary are mana sources for a mulligan, not among its five lands, and,
   with no other land in the hand, lands for the land drop, the Meadow first; in
-  the hand they are castable spells, and the composition counts them among the
-  spells. The Meadow pays its 3 life, and
-  enters untapped, while five or fewer other lands are out, and enters tapped
-  as a later land: reads low.
+  the hand they are castable spells. The Meadow pays its 3 life, and enters
+  untapped, while five or fewer other lands are out, and enters tapped as a
+  later land: reads low.
 - The land drop has one order for the other lands, whatever colour or untapped
   mana the turn needs: a land that would enter untapped before one that would
   not; then one of both colours, Command Tower first among those, one of one
@@ -144,7 +143,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Creature, CreatureColours, EnteredOrLand, Goes, Land, LandAura, LandSearch, ManaDeck,
+    AtMostOtherLands, Creature, CreatureColours, EnteredOrLand, Goes, Land, LandAura, LandSearch, ManaDeck,
     ManaEngine, MissingColours, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 ANY_COLOUR_FOR_A_LEGEND = OnlyFor("GW", "Legendary", counted=True)
@@ -186,8 +185,8 @@ DECK = ManaDeck(
         "Winding Canyons": Land("C", 0),
         "Gavony Township": Land("C", 0),
         "Witch Enchanter // Witch-Blessed Meadow": Land(
-            "W", -13, AtMostOtherLands(5), published=Category.SPELLS),
-        "Bala Ged Recovery // Bala Ged Sanctuary": Land("G", -14, Tapped(), published=Category.SPELLS),
+            "W", -13, AtMostOtherLands(5)),
+        "Bala Ged Recovery // Bala Ged Sanctuary": Land("G", -14, Tapped()),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),
