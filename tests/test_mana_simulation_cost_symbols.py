@@ -1,17 +1,15 @@
 """Every deck's mana simulation that has a cost parser prices each symbol of a
 cost's front half or stops on it (owner decisions of 2026-11-30): a number,
 {X} and the colours its parser reads are read; a two-colour hybrid symbol is
-one mana that either of its colours pays in perpetual-bloom and the sixteen
-modules on the shared engine; a Phyrexian symbol is paid with 2 life, so it
-adds no mana; any other symbol ({C}, a colour outside the
-parser's colours, a two-colour hybrid symbol in the one module other than
-those seventeen, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow
-symbol) stops the module. The mana simulations do not import gate_tags_lib: of
-the 18 with a cost parser, 2 have their own, and anvil-chorus,
+one mana that either of its colours pays; a Phyrexian symbol is paid with 2
+life, so it adds no mana; any other symbol ({C}, a colour outside the parser's
+colours, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow symbol)
+stops the module. The mana simulations do not import gate_tags_lib: of the 18
+with a cost parser, 1 has its own, perpetual-bloom, and anvil-chorus,
 broodfire-hatchery, chain-ignition, creeping-corruption, eternal-agony,
 eternal-harvest, exponential-growth, gathering-shadow, hidden-legion,
-hoard-and-bleed, scorched-orbit, stampede-acres, tidal-legion, verdant-tide,
-witherbloom-the-balancer and zada-hedron-grinder share the one in
+hoard-and-bleed, scorched-orbit, stampede-acres, the-white-forge, tidal-legion,
+verdant-tide, witherbloom-the-balancer and zada-hedron-grinder share the one in
 scripts/mana_engine_lib.py, the engine they run on (it reads hybrid symbols for
 every deck on it: owner decision of 2026-12-27). titan-convergence's module has
 no cost parser: it prices a spell by its mana value.
@@ -35,11 +33,6 @@ MODULE_COLOURS = {
     "creeping_corruption": "WUBG", "perpetual_bloom": "WUBRG", "chain_ignition": "UR",
     "scorched_orbit": "WUBRG",
 }
-# The modules that price a two-colour hybrid symbol.
-HYBRID = {"anvil_chorus", "broodfire_hatchery", "hidden_legion", "stampede_acres", "tidal_legion", "zada_hedron_grinder",
-          "chain_ignition", "gathering_shadow", "eternal_agony", "eternal_harvest", "exponential_growth",
-          "creeping_corruption", "perpetual_bloom", "scorched_orbit", "witherbloom_the_balancer", "hoard_and_bleed",
-          "verdant_tide"}
 NO_PARSER = "titan_convergence"
 
 
@@ -49,11 +42,10 @@ def module(name):
 
 def expected(name, **pips):
     """The literal pips of a cost for module ``name``: every colour it reads,
-    generic, total and X, with ``pips`` set and the rest 0 (False for X)."""
+    generic, total and X, with ``pips`` set and the rest 0 (False for X, none for
+    the hybrid symbols)."""
     result = {colour: 0 for colour in MODULE_COLOURS[name]}
-    result.update(generic=0, total=0, X=False)
-    if name in HYBRID:
-        result["hybrid"] = []
+    result.update(generic=0, total=0, X=False, hybrid=[])
     result.update(pips)
     return result
 
@@ -86,11 +78,11 @@ class SymbolTableTests(unittest.TestCase):
             with self.subTest(module=name, cost=cost):
                 self.assertEqual(self.read(name, cost), expected(name, generic=1, total=2, **{colour: 1}))
 
-    def test_a_hybrid_symbol_is_one_mana_where_a_module_prices_it(self):
+    def test_a_hybrid_symbol_is_one_mana(self):
         # A pair written the other way round and one colour twice are read too
         # (cards print neither), and each symbol of a cost, in its order, a
         # pair printed twice counted twice.
-        for name in HYBRID:
+        for name in MODULE_COLOURS:
             for cost, pairs, total in (("{1}{G/W}", ["GW"], 2), ("{1}{W/G}", ["GW"], 2), ("{1}{W/W}", ["W"], 2),
                                        ("{1}{B/G}{U/R}{G/W}", ["BG", "UR", "GW"], 4),
                                        ("{1}{B/G}{U/R}{B/G}", ["BG", "UR", "BG"], 4)):
@@ -110,10 +102,7 @@ class SymbolTableTests(unittest.TestCase):
     def test_a_symbol_a_module_does_not_price_stops_it(self):
         for name, colours in MODULE_COLOURS.items():
             others = [f"{{1}}{{{colour}}}" for colour in "WUBRG" if colour not in colours]
-            refused = ["{3}{C}", "{1}{2/W}", "{1}{C/W}", "{1}{G/W/P}", "{1}{S}", *others]
-            if name not in HYBRID:
-                refused.append("{1}{G/W}")
-            for cost in refused:
+            for cost in ("{3}{C}", "{1}{2/W}", "{1}{C/W}", "{1}{G/W/P}", "{1}{S}", *others):
                 symbol = re.findall(r"\{[^}]+\}", cost)[-1]
                 with self.subTest(module=name, cost=cost):
                     with self.assertRaises(ValueError) as raised:
@@ -121,8 +110,6 @@ class SymbolTableTests(unittest.TestCase):
                     message = str(raised.exception)
                     self.assertIn(f"mana_simulation_{name}", message)
                     self.assertIn(symbol, message)
-                    if name not in HYBRID:
-                        self.assertIn("mana_simulation_perpetual_bloom.py", message)
 
 
 class FleetCostTests(unittest.TestCase):
@@ -205,17 +192,17 @@ class FleetCostTests(unittest.TestCase):
 
     def test_each_deck_is_read_by_its_own_parser(self):
         # Control, through the fleet loop: one the-white-forge card given
-        # {G/W}{G/W} stops the-white-forge's parser, naming the deck and the
-        # card; perpetual-bloom's parser would price it (two mana).
+        # {U}{U} stops the-white-forge's parser, of {W} alone, naming the deck
+        # and the card; perpetual-bloom's parser would price it (two mana).
         fleet = self.fleet_costs()
         card = next(iter(fleet["the-white-forge"]))
-        fleet["the-white-forge"] = dict(fleet["the-white-forge"], **{card: ("{G/W}{G/W}", 2)})
+        fleet["the-white-forge"] = dict(fleet["the-white-forge"], **{card: ("{U}{U}", 2)})
         with self.assertRaises(AssertionError) as raised:
             self.check_fleet(fleet)
-        # The refusal itself, from the-white-forge's own module, naming the symbol.
-        self.assertIn(f"the-white-forge: {card} ({{G/W}}{{G/W}}): mana_simulation_the_white_forge: {{G/W}} in "
-                      "{G/W}{G/W} is not priced here", str(raised.exception))
-        self.assertEqual(module("perpetual_bloom").parse_mana_cost("{G/W}{G/W}")["total"], 2)
+        # The refusal itself, for the-white-forge's own declaration, naming the symbol.
+        self.assertIn(f"the-white-forge: {card} ({{U}}{{U}}): mana_simulation_the_white_forge: {{U}} in "
+                      "{U}{U} is not priced here", str(raised.exception))
+        self.assertEqual(module("perpetual_bloom").parse_mana_cost("{U}{U}")["total"], 2)
 
 
 if __name__ == "__main__":

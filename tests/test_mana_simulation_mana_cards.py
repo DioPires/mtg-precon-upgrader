@@ -964,7 +964,7 @@ class BlankManaCostTests(unittest.TestCase):
 
     def test_a_mana_card_with_no_cost_stops_the_run(self):
         cases = (("anvil-chorus", "Plains", (MAP, "Solemn Simulacrum", "Stoic Farmer")),
-                 ("the-white-forge", "Plains", (MAP, "Solemn Simulacrum", MONUMENT)),
+                 ("the-white-forge", "Plains", (MAP, "Solemn Simulacrum")),
                  ("witherbloom-the-balancer", "Forest", ("Three Visits", "Bloom Tender", "Llanowar Elves")),
                  ("exponential-growth", "Forest", ("Nature's Lore", "Kodama's Reach", "Birds of Paradise",
                                                     "Kami of Whispered Hopes")),

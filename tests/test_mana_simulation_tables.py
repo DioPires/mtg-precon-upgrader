@@ -5,11 +5,12 @@ Each ``scripts/mana_simulation_{deck}.py`` keeps tables keyed by card name
 payoffs) and code that tests a card name; anvil-chorus's, broodfire-hatchery's,
 chain-ignition's, creeping-corruption's, eternal-agony's, eternal-harvest's,
 exponential-growth's, gathering-shadow's, hidden-legion's, hoard-and-bleed's,
-scorched-orbit's, stampede-acres's, tidal-legion's, verdant-tide's,
-witherbloom-the-balancer's and zada-hedron-grinder's each hold one, the
-``DECK`` declaration, played by ``scripts/mana_engine_lib.py``, which names no
-card (tests/test_mana_engine_lib.py). An entry for a card the deck no longer
-runs is dead: nothing reads it, and it reads as if the card were still modeled.
+scorched-orbit's, stampede-acres's, the-white-forge's, tidal-legion's,
+verdant-tide's, witherbloom-the-balancer's and zada-hedron-grinder's each
+hold one, the ``DECK`` declaration, played by ``scripts/mana_engine_lib.py``,
+which names no card (tests/test_mana_engine_lib.py). An entry for a card the
+deck no longer runs is dead: nothing reads it, and it reads as if the card were
+still modeled.
 This guard reads every string constant in a module's code that is a card name
 and fails, naming the module, the table (the top-level assignment or function
 holding it) and the card, when that card is not in the deck: neither its
@@ -1504,7 +1505,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         self.assertLessEqual({"anvil-chorus", "broodfire-hatchery", "chain-ignition", "creeping-corruption",
                               "eternal-agony", "eternal-harvest", "exponential-growth", "gathering-shadow",
                               "hidden-legion", "hoard-and-bleed", "scorched-orbit", "stampede-acres",
-                              "tidal-legion", "verdant-tide", "witherbloom-the-balancer",
+                              "the-white-forge", "tidal-legion", "verdant-tide", "witherbloom-the-balancer",
                               "zada-hedron-grinder"}, set(decks))
         self.assertEqual([problem for deck in decks.values() for problem in one_colour_misreadings(deck, self.table)],
                          [])
