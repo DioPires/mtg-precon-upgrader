@@ -5095,7 +5095,11 @@ class GoldfishManaPool:
         return 1.5 if getattr(atom, "reserve", False) else 1
 
     def can_cast(self, pips: dict) -> bool:
-        return self._allocate(pips) is not None
+        """Whether some payment of ``pips`` exists, whichever ``pay`` prefers."""
+        colours = coloured_pips(pips)
+        need = len(colours) + pips.get("generic", 0)
+        return need == 0 or (self.total >= need
+                             and self._match(colours, need, list(range(len(self.sources)))) is not None)
 
     def pay(self, pips: dict, keep=()) -> "GoldfishManaPool | None":
         """The pool a payment of ``pips`` leaves, or None when none can pay.
@@ -13655,8 +13659,9 @@ def export_titan(metadata: dict) -> dict:
 
 def _export_colored(sim_module, deck_id: str, deck_name: str,
                     commander_name: str, commander_cmc: int,
-                    colors: list[str], metadata: dict) -> dict:
-    """Export a colored (Rakdos/Grixis) simulation."""
+                    colors: list[str], metadata: dict, stats: dict | None = None) -> dict:
+    """Export a colored (Rakdos/Grixis) simulation, off the deck's mana
+    simulation ``stats`` where the caller has run it."""
     deck_file = PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json"
     with open(deck_file) as f:
         deck_data = json.load(f)
@@ -13666,9 +13671,10 @@ def _export_colored(sim_module, deck_id: str, deck_name: str,
     classified = sim_module.classify_cards(decklist, metadata)
     avg_cmc = compute_avg_cmc(decklist, metadata)
 
-    print(f"  Running {NUM_GAMES:,} games for {deck_name}...")
-    stats = run_parallel(sim_module._run_chunk, sim_module.merge_stats,
-                         decklist, metadata, NUM_GAMES)
+    if stats is None:
+        print(f"  Running {NUM_GAMES:,} games for {deck_name}...")
+        stats = run_parallel(sim_module._run_chunk, sim_module.merge_stats,
+                             decklist, metadata, NUM_GAMES)
     total = NUM_GAMES
 
     # manaByTurn
@@ -13859,6 +13865,14 @@ def export_mono_white(metadata: dict) -> dict:
 
 def export_hidden_legion(metadata: dict) -> dict:
     """Export Hidden Legion (5-color Ur-Dragon changeling tribal) simulation."""
+    deck_file = PROJECT_ROOT / "data" / "commanders" / "hidden-legion" / "deck.json"
+    with open(deck_file) as f:
+        deck_data = json.load(f)
+    decklist = sim_hidden_legion.build_decklist(deck_data)
+
+    print(f"  Running {NUM_GAMES:,} games for Hidden Legion...")
+    stats = run_parallel(sim_hidden_legion._run_chunk, sim_hidden_legion.merge_stats,
+                         decklist, metadata, NUM_GAMES)
     result = _export_colored(
         sim_module=sim_hidden_legion,
         deck_id="hidden-legion",
@@ -13867,17 +13881,10 @@ def export_hidden_legion(metadata: dict) -> dict:
         commander_cmc=9,
         colors=["W", "U", "B", "R", "G"],
         metadata=metadata,
+        stats=stats,
     )
 
     # Add Ur-Dragon-specific metrics: engine readiness, changelings curve, Ur castability
-    deck_file = PROJECT_ROOT / "data" / "commanders" / "hidden-legion" / "deck.json"
-    with open(deck_file) as f:
-        deck_data = json.load(f)
-    decklist = sim_hidden_legion.build_decklist(deck_data)
-
-    print(f"  Running {NUM_GAMES:,} games for Hidden Legion engine metrics...")
-    stats = run_parallel(sim_hidden_legion._run_chunk, sim_hidden_legion.merge_stats,
-                         decklist, metadata, NUM_GAMES)
     total = NUM_GAMES
 
     engine_ready = {}
@@ -14061,6 +14068,14 @@ def export_wubg_poison(metadata: dict) -> dict:
 
 def export_verdant_tide(metadata: dict) -> dict:
     """Export Verdant Tide (mono-green Eladamri) simulation."""
+    deck_file = PROJECT_ROOT / "data" / "commanders" / "verdant-tide" / "deck.json"
+    with open(deck_file) as f:
+        deck_data = json.load(f)
+    decklist = sim_mono_green.build_decklist(deck_data)
+
+    print(f"  Running {NUM_GAMES:,} games for Verdant Tide...")
+    stats = run_parallel(sim_mono_green._run_chunk, sim_mono_green.merge_stats,
+                         decklist, metadata, NUM_GAMES)
     result = _export_colored(
         sim_module=sim_mono_green,
         deck_id="verdant-tide",
@@ -14069,17 +14084,10 @@ def export_verdant_tide(metadata: dict) -> dict:
         commander_cmc=3,
         colors=["G"],
         metadata=metadata,
+        stats=stats,
     )
 
     # Add Eladamri-specific: creature topcast probability
-    deck_file = PROJECT_ROOT / "data" / "commanders" / "verdant-tide" / "deck.json"
-    with open(deck_file) as f:
-        deck_data = json.load(f)
-    decklist = sim_mono_green.build_decklist(deck_data)
-
-    print(f"  Running {NUM_GAMES:,} games for Eladamri-specific metrics...")
-    stats = run_parallel(sim_mono_green._run_chunk, sim_mono_green.merge_stats,
-                         decklist, metadata, NUM_GAMES)
     total = NUM_GAMES
 
     creature_on_top = {}

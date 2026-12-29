@@ -24,7 +24,7 @@ from collections.abc import Iterable, Mapping
 from copy import copy
 from dataclasses import dataclass, field, fields
 from enum import Enum
-from functools import reduce
+from functools import lru_cache, reduce
 from itertools import product
 from operator import or_
 from pathlib import Path
@@ -1162,6 +1162,8 @@ class Cost(NamedTuple):
     def less(self, offs: "tuple[Cost, ...]") -> "Cost":
         """With each of ``offs`` taken off, never below nothing; its hybrid
         symbols stay."""
+        if not offs:
+            return self
         generic, pips = self.generic, self.pips
         for off in offs:
             generic = max(0, generic - off.generic)
@@ -1183,6 +1185,7 @@ def symbol_order(mana: int) -> tuple[int, bool]:
     return (mana & (COLOURED | COLOURLESS)).bit_count(), mana >= RESTRICTED
 
 
+@lru_cache(maxsize=1 << 14)          # few pools and costs, and the same ones game after game
 def pay(pool: Pool, cost: Cost) -> Pool | None:
     """What is left after ``cost``, or None when this rule cannot pay it. The
     coloured and hybrid symbols first (``pay_symbols``), then generic. Generic
@@ -2309,9 +2312,10 @@ class ManaEngine:
             commander_turn, curve_out = None, True
             for t in range(1, NUM_TURNS + 1):
                 game.play_turn(t)
-                record["mana_by_turn"][t].append(max(len(point.pool) for point in game.points))
+                pools = {point.pool for point in game.points}
+                record["mana_by_turn"][t].append(max(map(len, pools)))
                 for bit, by_turn, without in colours:
-                    most = max(sum(1 for mana in point.pool if mana & bit) for point in game.points)
+                    most = max([len([mana for mana in pool if mana & bit]) for pool in pools])
                     by_turn[t].append(most)
                     without[t] += most == 0
                 # The points that pay for the commander, read while a figure turns on them.
