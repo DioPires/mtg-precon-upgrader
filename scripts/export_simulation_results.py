@@ -47,9 +47,9 @@ import mana_simulation_scorched_orbit as sim_scorched_orbit
 import gate_tags_lib
 import mana_engine_lib
 
-# Each deck's declaration on the mana engine: what the goldfish's mulligan
-# takes from it by name (build_goldfish_context). titan-convergence's mana
-# module declares none.
+# The declaration of each deck whose turns the mana engine plays: what the
+# goldfish's mulligan takes from it by name (build_goldfish_context).
+# titan-convergence's (mana_engine_lib.OwnTurns) is not read here.
 MANA_DECKS = {module.DECK.deck_id: module.DECK for module in (
     sim_rakdos, sim_grixis, sim_golgari, sim_witherbloom, sim_mono_white, sim_mono_green, sim_wubg_poison,
     sim_hoard_and_bleed, sim_hidden_legion, sim_zada, sim_exponential_growth, sim_stampede_acres, sim_tidal_legion,
@@ -6918,10 +6918,10 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
 
 def goldfish_source_lands(hand: list[str], library: list[str], context: dict) -> int:
     """How many lands of an opening ``hand`` the mulligan counts as mana
-    sources. In a deck with a mana declaration, those its mana simulation
+    sources. In a deck on ``MANA_DECKS``, those its mana simulation
     counts: every one in ``mulliganLands`` but a land that needs two others to
     make mana (mana_engine_lib.is_source: Lotus Field in
-    the-white-forge, Cabal Coffers in eternal-agony). In a deck with none
+    the-white-forge, Cabal Coffers in eternal-agony). In a deck that is not
     (titan-convergence), those that the hand can play and that make mana as
     they enter, one land drop a turn: not Eye of Ugin, and Scorched Ruins only
     with two other lands for it to take."""
@@ -13693,7 +13693,7 @@ def export_titan(metadata: dict) -> dict:
             "totalCards": len(decklist),
             "lands": len(classified["lands"]),
             "rocks": len(classified["rocks"]),
-            "spells": len(classified["spells"]) + len(classified.get("amplifiers", [])),
+            "spells": len(classified["spells"]),
             "avgCmc": r1(avg_cmc),
         },
         "manaByTurn": mana_by_turn,

@@ -83,6 +83,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.test_mana_simulation_mana_cards import FILLER, count, game, mana, paid_mulligan, run
 from tests.test_mana_simulation_tables import BASICS, card_names
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,6 +99,10 @@ DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "chain-ignition": "
          "hidden-legion": "WUBRG", "hoard-and-bleed": "BR", "perpetual-bloom": "WUBRG", "scorched-orbit": "WUBRG",
          "stampede-acres": "WUBRG", "the-white-forge": "W", "tidal-legion": "U", "verdant-tide": "G",
          "witherbloom-the-balancer": "BG", "zada-hedron-grinder": "R"}
+# titan-convergence plays its own turns on what every deck shares
+# (engine.Simulation), and its record reports no colour.
+TITAN = "titan-convergence"
+EVERY_DECK = {**DECKS, TITAN: ""}
 TURNS = list(range(1, 11))
 
 
@@ -216,10 +221,10 @@ class ModuleContractTests(unittest.TestCase):
 
 
 # The figures a deck reports beyond every deck's, and whether each holds one
-# number a game or counts games.
+# number a game or counts games, by turn, or lists a turn a game at most.
 FIGURES = {"hidden-legion": {"changelings_by_turn": "lists", "ur_castable_by_turn": "counts",
                              "engine_ready_by_turn": "counts"},
-           "tidal-legion": {"engine_ready_by_turn": "counts"},
+           "tidal-legion": {"engine_ready_by_turn": "counts"}, TITAN: {"cascade_ready_turns": "turns"},
            "verdant-tide": {"creature_on_top_by_turn": "counts"},
            "zada-hedron-grinder": {"engine_ready_by_turn": "counts"}}
 
@@ -229,12 +234,12 @@ def misfits(record, games, colours, figures):
     from a run of ``games`` games of a deck reporting ``colours`` and
     ``figures``: whole numbers (no bool, float or text), one a game in a list,
     a count of games elsewhere, by turn or by number."""
-    def figure(value, most):
+    def figure(value, most=float("inf")):
         return type(value) is int and 0 <= value <= most
 
     def lists(values):
         return list(values) == TURNS and all(
-            type(row) is list and len(row) == games and all(figure(value, 99) for value in row)
+            type(row) is list and len(row) == games and all(figure(value) for value in row)
             for row in values.values())
 
     def counts(values, turns=TURNS):
@@ -244,17 +249,19 @@ def misfits(record, games, colours, figures):
         return (type(values) is Counter and all(figure(key, most) for key in values)
                 and all(figure(value, games) for value in values.values()) and sum(values.values()) == games)
 
+    def turns(values):
+        return type(values) is list and len(values) <= games and all(figure(turn, 10) and turn for turn in values)
+
     shape = {
         "mana_by_turn": lists, **{f"{colour.lower()}_by_turn": lists for colour in colours},
         **{f"zero_{colour.lower()}_by_turn": counts for colour in colours},
         "commander_by_turn": counts, "castable_spell_by_turn": counts,
         "hand_land_counts": lambda values: shares(values, 7),
         "mulligan_attempts": lambda values: shares(values, 2),
-        "commander_castable_turn": lambda values: (type(values) is list and len(values) <= games
-                                                   and all(figure(turn, 10) and turn for turn in values)),
+        "commander_castable_turn": turns,
         "curve_out_games": lambda value: figure(value, games),
         "tapped_land_turns": lambda values: counts(values, [1, 2]),
-        **{key: {"lists": lists, "counts": counts}[kind] for key, kind in figures.items()},
+        **{key: {"lists": lists, "counts": counts, "turns": turns}[kind] for key, kind in figures.items()},
     }
     return sorted(set(record) ^ set(shape)) + [key for key in shape if key in record and not shape[key](record[key])]
 
@@ -265,7 +272,7 @@ class SimulationTests(unittest.TestCase):
     missing answer: it is refused as the simulation is made, before any."""
 
     ANSWERS = ("cards_of", "new_game", "castable_sources", "land_rank", "play")
-    DECLARED = {"deck_id", "commander", "lands", "published", "colours", "figures", "refusal"}
+    DECLARED = {"deck_id", "commander", "lands", "published", "colours", "figures", "own_record", "refusal"}
 
     def test_a_class_that_lacks_an_answer_is_refused(self):
         deck = engine.ManaDeck("probe-deck", "B", "{B}", engine.Rules(1, False), {"Bog": engine.Land("B", 0)}, {}, {})
@@ -292,6 +299,182 @@ class SimulationTests(unittest.TestCase):
                   if getattr(node, "name", "") in ("Simulation", "new_record")]
         self.assertEqual({node.attr for part in shared for node in ast.walk(part) if isinstance(node, ast.Attribute)
                           and ast.unparse(node.value) in ("deck", "self.deck")}, self.DECLARED)
+
+
+class OwnTurnsTests(unittest.TestCase):
+    """What the declaration of a deck that plays its own turns refuses
+    (engine.OwnTurns). No game shows it: the declaration is refused as it is
+    made, before any."""
+
+    LANDS = {"Bog": engine.Land("C", 0), "Vale": engine.Land("C C", 0, engine.Tapped(), gives_up=2),
+             "Eye": engine.Land("", 0)}
+    SOURCES = {engine.Category.ROCKS: ("Stone",), engine.Category.SPELLS: ("Lens",)}
+
+    def declared(self, lands=(), sources=(), never_counted=(), first_turns=()):
+        return engine.OwnTurns("probe-deck", "Chief", {**self.LANDS, **dict(lands)}, {**self.SOURCES, **dict(sources)},
+                               dict(never_counted), first_turns)
+
+    def refused(self, why, **tables):
+        with self.assertRaises(ValueError) as refused:
+            self.declared(**tables)
+        self.assertEqual(str(refused.exception).partition(" is not read")[0], f"mana_simulation_probe_deck: {why}")
+
+    def test_a_declaration_with_what_the_turns_read_is_taken(self):
+        deck = self.declared(never_counted={"Lens": "it adds to a land's mana"})
+        self.assertEqual((dict(deck.lands), dict(deck.sources), dict(deck.never_counted)),
+                         (self.LANDS, self.SOURCES, {"Lens": "it adds to a land's mana"}))
+        self.assertEqual(deck.published, {"Stone": engine.Category.ROCKS, "Lens": engine.Category.SPELLS})
+        with self.assertRaises(TypeError):
+            deck.lands["Mire"] = engine.Land("C", 0)
+
+    def test_a_land_that_says_what_the_turns_ignore_is_refused(self):
+        for label, land in (
+                ("a colour", engine.Land("B", 0)), ("a colour beside {C}", engine.Land("C B", 0)),
+                ("no blank", engine.Land("CC", 0)),
+                ("two blanks", engine.Land("C  C", 0)), ("a copy", engine.Land(engine.Copies(), 0)),
+                ("one for each Bog", engine.Land(engine.PerType("C", "Bog"), 0)),
+                ("a rank", engine.Land("C", 1)), ("tapped until turn 4", engine.Land("C", 0, engine.FromTurn(4))),
+                ("types", engine.Land("C", 0, types="Bog")), ("a spell too", engine.Land("C", 0, castable=True)),
+                ("a spell", engine.Land("C", 0, published=engine.Category.SPELLS)),
+                ("richer mana", engine.Land("", 0, richer=("C", engine.NeedsArtifact()))),
+                ("placed as another", engine.Land("C", 0, placed_as="B")),
+                ("what it could make", engine.Land("C", 0, could="B")),
+                ("a type granted", engine.Land("C", 0, grants=("Bog", "B"))),
+                ("mana for a kind", engine.Land("C", 0, only_for=engine.OnlyFor("B", "Elf"))),
+                ("a second face", engine.Land("C", 0, back="B")), ("a creature", engine.Land("C", 0, creature=True)),
+                ("not placed as granted", engine.Land("C", 0, placed_ungranted=True)),
+                ("a last turn", engine.Land("C", 0, turns=3)), ("standing types", engine.Land("C", 0, stands_as="Bog")),
+                ("a place among those given up", engine.Land("C", 0, given_up_as=2)),
+                ("fewer than none given up", engine.Land("C", 0, gives_up=-1)),
+                ("half a land given up", engine.Land("C", 0, gives_up=1.5)),
+                ("a fetch land", engine.Fetch("Bog", 0)), ("a land never played", engine.NeverPlayed())):
+            with self.subTest(label):
+                self.refused(f"Mire: {land}", lands={"Mire": land})
+
+    def test_a_card_named_twice_is_refused(self):
+        rocks = engine.Category.ROCKS
+        for name, tables in (("Bog", {"sources": {rocks: ("Bog",)}}), ("Chief", {"sources": {rocks: ("Chief",)}}),
+                             ("Lens", {"sources": {rocks: ("Lens",)}}),
+                             ("Stone", {"sources": {rocks: ("Stone", "Stone")}}),
+                             ("Chief", {"lands": {"Chief": engine.Land("C", 0)}})):
+            with self.subTest(name=name, tables=tables):
+                self.refused(f"{name} is declared more than once", **tables)
+
+    def test_a_never_counted_card_that_is_no_source_is_refused(self):
+        for name in ("Bog", "Rite"):
+            with self.subTest(name):
+                self.refused(f"never_counted: {name}: 'a reason' is no source of the deck with its reason",
+                             never_counted={name: "a reason"})
+
+    def test_a_never_counted_card_with_no_reason_is_refused(self):
+        for reason in ("", " ", None):
+            with self.subTest(reason=reason):
+                self.refused(f"never_counted: Lens: {reason!r} is no source of the deck with its reason",
+                             never_counted={"Lens": reason})
+
+    def test_sources_published_as_no_rock_and_no_spell_are_refused(self):
+        for category, names in ((engine.Category.LANDS, ("Gem",)), ("rocks", ("Gem",)),
+                                (engine.Category.ROCKS, "Gem")):
+            with self.subTest(category=category, names=names):
+                self.refused(f"sources: {category!r}: {names!r} is no tuple of ROCKS or SPELLS",
+                             sources={category: names})
+
+    def test_a_key_of_its_own_that_every_record_has_is_refused(self):
+        for key in ("mana_by_turn", "curve_out_games"):
+            with self.subTest(key):
+                self.refused(f"first_turns: {key!r} is a key of every deck's record", first_turns=("own_turns", key))
+
+
+class BothLoopsTests(unittest.TestCase):
+    """The counting of a game into the record is written twice, in the
+    engine's loop and in titan-convergence's: the same rules, asked of both.
+    hoard-and-bleed: Command Tower, a mana of {B} or {R} a turn; Lotus Petal
+    {0}, one mana once; Lightning Greaves {2}; Smaug, Wicked Worm {3}{B}{R}.
+    titan-convergence: Wastes {C}; Mana Vault {1}, {C}{C}{C} once, kept until a
+    cost needs it; Mind Stone {2}, {C}; Titan's Presence {3}; Zhulodok, Void
+    Gorger {5}{C}. Each other card is a filler that is never castable."""
+
+    LAND = {"hoard-and-bleed": "Command Tower", TITAN: "Wastes"}
+    ONE_SHOT = {"hoard-and-bleed": "Lotus Petal", TITAN: "Mana Vault"}
+
+    def test_the_commander_counts_from_its_first_payable_turn_on(self):
+        # Four lands, a turn each. Turn 4 draws the rock used up once: Smaug's
+        # five (four lands and the Petal), Zhulodok's six (four lands, less
+        # one for the Vault, and three). Turn 5 makes four again, and he counts
+        # as payable by then all the same. Without the rock, never.
+        for deck_id, land in self.LAND.items():
+            for draws, turns, by_turn in (([FILLER] * 3 + [self.ONE_SHOT[deck_id]], [4], [0] * 3 + [1] * 7),
+                                          ([], [], [0] * 10)):
+                with self.subTest(deck=deck_id, draws=draws):
+                    stats = game(deck_id, [land] * 4, draws)
+                    self.assertEqual(mana(stats, 5)[4], 4)
+                    self.assertEqual((stats["commander_castable_turn"], count(stats, 10, "commander_by_turn")),
+                                     (turns, by_turn))
+
+    def test_the_kept_hand_and_its_lands_are_counted_as_the_game_starts(self):
+        # Three lands: kept. Six fillers and a land go back; two lands are kept
+        # on the free mulligan. Dealt twice, then a third time, they lose a
+        # filler. What the turns draw (a land each) is no land of the hand.
+        for deck_id, land in self.LAND.items():
+            poor, two = [land] + [FILLER] * 6, [land] * 2 + [FILLER] * 5
+            rest = [land] * 2 + [FILLER] * 11 + [land]
+            deals = iter([rest + poor, rest[1:] + [FILLER] + two])
+            for label, stats, expected in (
+                    ("first", game(deck_id, [land] * 3, [land] * 4), ({0: 1}, {3: 1})),
+                    ("free", run(deck_id, rest + poor, lambda cards: cards.__setitem__(slice(None), next(deals))),
+                     ({1: 1}, {2: 1})),
+                    ("paid", paid_mulligan(deck_id, poor), ({2: 1}, {1: 1}))):
+                with self.subTest(label, deck=deck_id):
+                    self.assertEqual((dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"])), expected)
+
+    def test_a_land_that_leaves_the_kept_hand_before_turn_1_is_counted_in_it(self):
+        # titan-convergence alone: Gemstone Caverns begins the game on the
+        # battlefield, a card exiled for it. Two lands in the hand; two mana on
+        # turn 1, the Caverns' and a Wastes'.
+        with patch.object(random, "random", return_value=0.0):
+            stats = game(TITAN, ["Gemstone Caverns", "Wastes"])
+        self.assertEqual((dict(stats["hand_land_counts"]), mana(stats, 2)), ({2: 1}, [2, 2]))
+
+    def test_a_game_curves_out_on_a_castable_spell_each_of_turns_1_to_4(self):
+        # One land. hoard-and-bleed: a Petal a turn, from the hand and then the
+        # draws, casts the Greaves until they run out. titan-convergence: the
+        # Wastes casts the Vault on turn 1, 3 mana, and the two make 4 until
+        # Mind Stone is drawn: the Vault, tapped for it, is spent, and the next
+        # turn makes 2, too few for the Presence.
+        def played(deck_id, last):
+            if deck_id == TITAN:
+                return game(TITAN, ["Wastes", "Mana Vault", "Titan's Presence"], [FILLER] * (last - 1) + ["Mind Stone"])
+            return game(deck_id, ["Command Tower", "Lotus Petal", "Lightning Greaves"],
+                        [FILLER] + ["Lotus Petal"] * (last - 1))
+        for deck_id in self.LAND:
+            for last, castable, curved in ((3, [1, 1, 1, 0, 0], 0), (4, [1, 1, 1, 1, 0], 1)):
+                with self.subTest(deck=deck_id, last=last):
+                    stats = played(deck_id, last)
+                    self.assertEqual((count(stats, 5, "castable_spell_by_turn"), stats["curve_out_games"]),
+                                     (castable, curved))
+
+    def test_a_curve_broken_on_turn_2_alone_is_no_curve(self):
+        # One land. hoard-and-bleed: a Petal on turns 1, 3 and 4 casts the
+        # Greaves. titan-convergence: turn 1 makes 3 with the Vault, the
+        # Presence's cost, then spends it on Mind Stone; turn 2 makes 2; turn
+        # 3's second Wastes makes 3 again.
+        for deck_id, stats in (
+                ("hoard-and-bleed", game("hoard-and-bleed", ["Command Tower", "Lotus Petal", "Lightning Greaves"],
+                                         [FILLER] * 2 + ["Lotus Petal"] * 2)),
+                (TITAN, game(TITAN, ["Wastes", "Mana Vault", "Titan's Presence", "Mind Stone"],
+                             [FILLER] * 2 + ["Wastes"]))):
+            with self.subTest(deck=deck_id):
+                self.assertEqual((count(stats, 4, "castable_spell_by_turn"), stats["curve_out_games"]),
+                                 ([1, 0, 1, 1], 0))
+
+    def test_a_curve_broken_on_turn_1_stays_broken(self):
+        # Two lands and nothing to cast until turn 2 draws Lightning Greaves
+        # {2}, castable from then on.
+        for deck_id, land in self.LAND.items():
+            with self.subTest(deck=deck_id):
+                stats = game(deck_id, [land] * 2, [FILLER, "Lightning Greaves"])
+                self.assertEqual((count(stats, 4, "castable_spell_by_turn"), stats["curve_out_games"]),
+                                 ([0, 1, 1, 1], 0))
 
 
 class LandRuleTests(unittest.TestCase):
@@ -562,22 +745,23 @@ class RecordTests(unittest.TestCase):
                    "the-white-forge": {"w_by_turn", "zero_w_by_turn"},
                    "tidal-legion": {"u_by_turn", "zero_u_by_turn"}, "verdant-tide": {"g_by_turn", "zero_g_by_turn"},
                    "witherbloom-the-balancer": {"b_by_turn", "g_by_turn", "zero_b_by_turn", "zero_g_by_turn"},
+                   TITAN: set(),
                    "zada-hedron-grinder": {"r_by_turn", "zero_r_by_turn"}}
 
     def test_the_record_holds_exactly_the_decks_keys(self):
         # Read off the empty record: a run on one with a key missing, or with
         # a figure of its own begun as the other kind, stops before it
         # returns any.
-        for deck_id in DECKS:
+        for deck_id in EVERY_DECK:
             with self.subTest(deck=deck_id):
                 record, own = engine.new_record(deck_module(deck_id).DECK), FIGURES.get(deck_id, {})
                 self.assertEqual(set(record), self.SHARED_KEYS | self.COLOUR_KEYS[deck_id] | set(own))
                 self.assertEqual({key: record[key] for key in own},
-                                 {key: {turn: {"lists": [], "counts": 0}[kind] for turn in TURNS}
-                                  for key, kind in own.items()})
+                                 {key: [] if kind == "turns" else {turn: {"lists": [], "counts": 0}[kind]
+                                                                   for turn in TURNS} for key, kind in own.items()})
 
     def test_a_run_and_a_merged_run_return_the_decks_keys_and_whole_numbers(self):
-        for deck_id, colours in DECKS.items():
+        for deck_id, colours in EVERY_DECK.items():
             sim = deck_module(deck_id)
             cards = sim.build_decklist(deck_data(deck_id))
             first, second = sim.run_simulation(cards, METADATA, 20), sim.run_simulation(cards, METADATA, 30)
@@ -589,12 +773,30 @@ class RecordTests(unittest.TestCase):
                                        "creeping-corruption": 16, "eternal-agony": 12, "eternal-harvest": 12,
                                        "exponential-growth": 12, "gathering-shadow": 14, "hidden-legion": 21,
                                        "hoard-and-bleed": 12, "perpetual-bloom": 18, "scorched-orbit": 18,
-                                       "stampede-acres": 18, "the-white-forge": 10, "tidal-legion": 11,
+                                       "stampede-acres": 18, "the-white-forge": 10, "tidal-legion": 11, TITAN: 9,
                                        "verdant-tide": 11, "witherbloom-the-balancer": 12,
                                        "zada-hedron-grinder": 11}[deck_id], []))
 
+    def test_a_turn_of_more_than_a_hundred_mana_is_a_record_as_any_other(self):
+        # titan-convergence: five Wastes, Forsaken Monument (turn 5) and the
+        # deck's ten dearest spells, of mana value 13, 12 three times, 11 and 10
+        # five times: 110. Turn 10 draws Basalt Monolith: 3, and the pair pays
+        # for them all. Zhulodok was payable on turn 6, off ten mana.
+        dearest = ["Emrakul, the Promised End", "Rise of the Eldrazi", "Emrakul, the World Anew",
+                   "Blightsteel Colossus", "Metalwork Colossus", "Ulamog, the Defiler", "Ulamog, the Ceaseless Hunger",
+                   "Kozilek, the Great Distortion", "Kozilek, Butcher of Truth", "Emrakul, the Exigent Doom"]
+        stats = game(TITAN, ["Wastes"] * 5 + ["Forsaken Monument", dearest[0]], [*dearest[1:], "Basalt Monolith"])
+        self.assertEqual((mana(stats, 10), misfits(stats, 1, "", FIGURES[TITAN])),
+                         ([1, 2, 3, 4, 5, 10, 10, 10, 10, 113], []))
+
+    def test_a_merged_run_keeps_the_figures_of_titans_own(self):
+        # Seven mana on turn 7 off a Wastes a turn; on turn 5 with Sol Ring's
+        # two; never off three Wastes.
+        chunks = [game(TITAN, hand) for hand in (["Wastes"] * 7, ["Wastes"] * 5 + ["Sol Ring"], ["Wastes"] * 3)]
+        self.assertEqual(deck_module(TITAN).merge_stats(chunks)["cascade_ready_turns"], [7, 5])
+
     def test_merging_leaves_its_records_as_they_were(self):
-        for deck_id in DECKS:
+        for deck_id in EVERY_DECK:
             with self.subTest(deck=deck_id):
                 sim = deck_module(deck_id)
                 cards = sim.build_decklist(deck_data(deck_id))
@@ -658,10 +860,12 @@ class SwitchTests(unittest.TestCase):
     def test_each_deck_names_the_mana_cards_no_mulligan_counts(self):
         # Read off the declarations: the decks' games show each of these left
         # out, not that every other rock and mana creature is counted.
-        self.assertEqual({deck_id: sorted(cards) for deck_id in DECKS
+        # titan-convergence's mulligan does not read its own yet.
+        self.assertEqual({deck_id: sorted(cards) for deck_id in EVERY_DECK
                           if (cards := deck_module(deck_id).DECK.never_counted)}, {
             "chain-ignition": ["Mox Amber"], "exponential-growth": ["Kami of Whispered Hopes"],
             "hidden-legion": ["Three Tree Mascot"], "the-white-forge": ["Forsaken Monument"],
+            TITAN: ["Extraplanar Lens", "Forsaken Monument"],
             "verdant-tide": ["Badgermole Cub", "Circle of Dreams Druid", "Llanowar Tribe", "Marwyn, the Nurturer"],
             "witherbloom-the-balancer": ["Badgermole Cub", "Bloom Tender", "Enduring Vitality"]})
 
@@ -4932,7 +5136,7 @@ class IndependenceTests(unittest.TestCase):
         self.assertEqual([text for text in code_strings(ENGINE_FILE) if text in names], [])
 
     def test_no_code_of_the_engine_or_a_deck_module_refers_to_the_table(self):
-        self.assertEqual([(path.name, text) for path in (ENGINE_FILE, *map(module_file, DECKS))
+        self.assertEqual([(path.name, text) for path in (ENGINE_FILE, *map(module_file, EVERY_DECK))
                           for text in code_strings(path)
                           if "goldfish_mana" in text or "fixtures" in text], [])
 
@@ -4942,7 +5146,7 @@ class IndependenceTests(unittest.TestCase):
         # seen: a fact copied by hand from the table. Run without cached
         # bytecode, then with it (Python then opens no .py file), in a cache
         # folder of its own.
-        for deck_id in DECKS:
+        for deck_id in EVERY_DECK:
             with tempfile.TemporaryDirectory() as cache:
                 environment = {**os.environ, "PYTHONPYCACHEPREFIX": cache}
                 environment.pop("PYTHONDONTWRITEBYTECODE", None)
@@ -5015,6 +5219,8 @@ class CommandLineTests(unittest.TestCase):
                                    r"Lands: 36 \(incl\. 0 MDFCs\), rocks: 4, spells: 59"),
                "tidal-legion": ("Tidal Legion", "Namor the Sub-Mariner",
                                 r"Lands: 37 \(incl\. 0 MDFCs\), rocks: 5, spells: 57"),
+               TITAN: ("Titan Convergence", "Zhulodok, Void Gorger",
+                       r"Lands: 39 \(incl\. 0 MDFCs\), rocks: 10, spells: 50"),
                "verdant-tide": ("Verdant Tide", "Eladamri, Korvecdal",
                                 r"Lands: 35 \(incl\. 1 MDFCs\), rocks: 11, spells: 53"),
                "witherbloom-the-balancer": ("Witherbloom Balance", "Witherbloom, the Balancer",
@@ -5129,6 +5335,11 @@ class CommandLineTests(unittest.TestCase):
         "tidal-legion": [({"Island": 5, "Deeproot Pilgrimage": 1, "Lullmage Mentor": 1},
                           "Lands: 5 (incl. 0 MDFCs), rocks: 0, spells: 2", [1, 2, 3, 4, 5, 5, 5, 5, 5, 5], True, 3,
                           [("engine_ready_by_turn", 4)])],
+        # {5}{C}. T1 a Wastes pays Sol Ring, {C}{C}. T4 four Wastes and {C}{C}.
+        # T5, 7 mana, pays Ugin, one of the spells, who makes three from then
+        # on: T6 five Wastes, {C}{C} and his three.
+        TITAN: [({"Wastes": 5, "Sol Ring": 1, "Ugin, Eye of the Storms": 1},
+                 "Lands: 5 (incl. 0 MDFCs), rocks: 1, spells: 1", [2, 4, 5, 6, 7, 10, 10, 10, 10, 10], True, 4, [])],
         "verdant-tide": [
             # {1}{G}{G}. The top card is a Forest.
             ({"Snow-Covered Forest": 99}, "Lands: 99 (incl. 0 MDFCs), rocks: 0, spells: 0", TURNS, False, 3,
@@ -5158,7 +5369,7 @@ class CommandLineTests(unittest.TestCase):
         def shares(first):
             return ", ".join(f"T{turn} {'100.0' if first and turn >= first else '0.0'}%" for turn in TURNS)
 
-        self.assertEqual(set(self.CERTAIN), set(DECKS))
+        self.assertEqual(set(self.CERTAIN), set(EVERY_DECK))
         for deck_id, cases in self.CERTAIN.items():
             for cards, counts, mana, kept, payable, figures in cases:
                 with self.subTest(deck=deck_id, cards=cards):
@@ -5202,6 +5413,7 @@ class CommandLineTests(unittest.TestCase):
                                    ("scorched-orbit", "Hearthhull, the Worldseed"),
                                    ("the-white-forge", "Gandalf the White"),
                                    ("tidal-legion", "Namor the Sub-Mariner"),
+                                   (TITAN, "Zhulodok, Void Gorger"),
                                    ("verdant-tide", "Eladamri, Korvecdal"),
                                    ("witherbloom-the-balancer", "Witherbloom, the Balancer"),
                                    ("zada-hedron-grinder", "Zada, Hedron Grinder")):
@@ -5252,7 +5464,9 @@ class CommandLineTests(unittest.TestCase):
                         self.assertIn(f"argument --games: {number!r} is no whole number of 1 or more", done.stderr)
 
     def test_the_console_mode_prints_the_deck_and_its_figures(self):
-        # Turn 1 pays for no deck's commander: one land and the rocks make at
+        # Turn 1 pays for no deck's commander but titan-convergence's, in a game
+        # in thousands (Gemstone Caverns, Ancient Tomb, Mana Vault and Sol Ring
+        # make six): one land and the rocks make at
         # most two mana, or, with Sol Ring and Chrome Mox or Lotus Petal,
         # three (Sauron, the Dark Lord costs six; Vivi Ornitier needs {U} and
         # {R}, and two of the three are Sol Ring's {C}{C}). The median line is printed only when a game
@@ -5272,7 +5486,7 @@ class CommandLineTests(unittest.TestCase):
                     rf"\n--- Results \({games} games\) ---\n",
                     r"  Median mana: ", self.MEDIANS, r"\n",
                     r"  Kept first hand: \d+\.\d%\n",
-                    r"  Commander payable by turn: T1 0\.0%, ",
+                    r"  Commander payable by turn: T1 ", r"\d+\.\d" if deck_id == TITAN else r"0\.0", "%, ",
                     ", ".join(rf"T{turn} \d+\.\d%" for turn in TURNS[1:]), r"\n",
                     r"(  Commander median turn: \d+(\.5)?\n)?", self.FIGURE_LINES.get(deck_id, ""), r"\Z")))
 

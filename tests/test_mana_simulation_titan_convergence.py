@@ -20,9 +20,8 @@ of the Storms is refused its second {C}, tests/test_mana_simulation_mana_cards.p
 and Ugin's Labyrinth's {C}{C} are read in full, as the module's notes state.
 """
 
-import contextlib
+import dataclasses
 import importlib
-import io
 import json
 import unittest
 from pathlib import Path
@@ -37,10 +36,10 @@ DECKLIST = sim.build_decklist(json.loads(
     (ROOT / "data" / "commanders" / "titan-convergence" / "deck.json").read_text()))
 
 
-def set_up_the_deck():
-    """The module's own set-up from the deck's list, with no game played: for
-    a test that plays one turn on a board of its own."""
-    sim.run_simulation(DECKLIST, METADATA, 0)
+def game_on_a_board(library=(FILLER,)):
+    """A game of the deck with no hand dealt, for a test that plays one turn
+    on a board of its own."""
+    return sim.GameState(list(library), sim.ENGINE.cards_of(DECKLIST, METADATA, set(sim.DECK.lands)))
 
 
 def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
@@ -68,21 +67,20 @@ class DarksteelMonolithTests(unittest.TestCase):
 
     def test_the_mulligan_does_not_count_it_as_a_source(self):
         # One Wastes and the Monolith: one mana source, so the hand is
-        # mulliganed; one Wastes and Sol Ring: two, so it is kept.
-        set_up_the_deck()
-        found = [sim.should_mulligan(["Wastes", card] + [FILLER] * 5) for card in (MONOLITH, "Sol Ring")]
-        self.assertEqual(found, [True, False])
+        # mulliganed, twice, as each deal is the same; one Wastes and Sol
+        # Ring: two, so it is kept.
+        found = [dict(pinned_game(["Wastes", card] + [FILLER] * 5)["mulligan_attempts"])
+                 for card in (MONOLITH, "Sol Ring")]
+        self.assertEqual(found, [{2: 1}, {0: 1}])
 
     def test_a_turn_never_casts_it_as_a_rock(self):
-        # Eight Wastes on the battlefield and the Monolith in the hand: the turn
-        # casts no rock, and the Monolith stays in the hand.
-        set_up_the_deck()
-        state = sim.GameState([FILLER] * 10)
-        state.library = [FILLER] * 10
-        state.hand = [MONOLITH]
-        state.battlefield_lands = ["Wastes"] * 8
-        state.play_turn()
-        self.assertEqual((state.battlefield_rocks, MONOLITH in state.hand), ([], True))
+        # Eight Wastes, one a turn, and the Monolith ({8}) in the hand from the
+        # start; each other card is Emrakul ({13}). From turn 8 on eight mana
+        # pay for it, and it is in the hand, castable, turn after turn; as a
+        # rock it would leave the hand and be no castable spell.
+        stats = pinned_game(["Wastes"] * 6 + [MONOLITH], rest=[COSTLY] * 10 + ["Wastes"] * 2)
+        self.assertEqual((mana(stats, 10), [stats["castable_spell_by_turn"][t] for t in range(1, 11)]),
+                         ([1, 2, 3, 4, 5, 6, 7, 8, 8, 8], [0] * 7 + [1] * 3))
 
 
 class LandAndRockReadingTests(unittest.TestCase):
@@ -309,9 +307,7 @@ class WayfarersBaubleTests(unittest.TestCase):
         # land) and a filler the library, the filler drawn. The Bauble stays
         # on the battlefield and the one point is the three Wastes' 3 mana,
         # none of it spent.
-        set_up_the_deck()
-        state = sim.GameState([FILLER])
-        state.library = ["Blast Zone", FILLER]
+        state = game_on_a_board(["Blast Zone", FILLER])
         state.battlefield_lands = ["Wastes"] * 3
         state.battlefield_baubles = ["Wayfarer's Bauble"]
         state.play_turn()
@@ -518,10 +514,9 @@ class MonolithLoopTests(unittest.TestCase):
             # Mana Vault, tapped on an earlier turn, does not untap.
             ("a spent rock", [ruins, ruins], ["Mana Vault"], [], False, [8, 3]),
         )
-        set_up_the_deck()
         for label, lands, rocks, hand, lucky, points in cases:
             with self.subTest(label):
-                state = sim.GameState([FILLER])
+                state = game_on_a_board()
                 state.battlefield_lands, state.battlefield_rocks = list(lands), list(rocks)
                 state.hand, state.caverns_lucky = ["Forsaken Monument", *hand], lucky
                 state.play_turn()
@@ -792,10 +787,9 @@ class OrderOfPlayTests(unittest.TestCase):
             # and enters tapped.
             ("Worn Powerstone", 8, [8, 6, 3]),
         )
-        set_up_the_deck()
         for rock, wastes, points in cases:
             with self.subTest(rock):
-                state = sim.GameState([FILLER])
+                state = game_on_a_board()
                 state.battlefield_lands, state.hand = ["Wastes"] * wastes, [rock, "Forsaken Monument"]
                 state.play_turn()
                 self.assertEqual([available for available, _ in state.points], points)
@@ -818,23 +812,185 @@ class OrderOfPlayTests(unittest.TestCase):
         self.assertEqual(mana(stats, 5), [2, 3, 4, 4, 6])
 
 
-class CurveOutTests(unittest.TestCase):
-    """A game curves out when a spell in the hand is castable on each of turns
-    1 to 4. Titan's Presence {3} is the one spell; a Wastes casts Mana Vault on
-    turn 1, 3 mana, and the two make 4 until Mind Stone ({2}, {C}) is drawn:
-    the Vault, tapped for it, is spent, and the next turn makes 2."""
+class DeclarationTests(unittest.TestCase):
+    """The turns play the declaration they are given: games on one that says
+    something else of a card than DECK does."""
 
-    def game(self, stone_on):
-        draws = [COSTLY] * (stone_on - 1) + ["Mind Stone"]
-        stats = pinned_game(["Wastes", "Mana Vault", "Titan's Presence"] + [COSTLY] * 4,
-                            rest=[COSTLY] * (12 - len(draws)) + list(reversed(draws)))
-        return [stats["castable_spell_by_turn"][t] for t in range(1, 6)], stats["curve_out_games"]
+    def game(self, hand, rest=(FILLER,) * 12, **changes):
+        run = sim.TitanSimulation(dataclasses.replace(sim.DECK, **changes)).run_simulation
+        with patch.object(sim, "run_simulation", run):
+            return pinned_game(hand, rest)
 
-    def test_a_turn_4_with_nothing_castable_breaks_the_curve(self):
-        self.assertEqual(self.game(stone_on=3), ([1, 1, 1, 0, 0], 0))
+    def test_a_card_that_is_declared_no_source_is_no_mana_card(self):
+        # It stays in the hand, and only the Wastes make mana. As a source Sol
+        # Ring makes two from turn 1 on, the Bauble finds the library's Wastes
+        # on turn 3, and Ugin, paid for on turn 7, makes three.
+        three, seven = [1, 2, 3, 3, 3, 3, 3, 3], [1, 2, 3, 4, 5, 6, 7, 7]
+        for card, wastes, draws, made in (("Sol Ring", 3, [], three), ("Wayfarer's Bauble", 3, [], three),
+                                          (sim.UGIN, 6, ["Wastes"], seven)):
+            with self.subTest(card):
+                sources = {kind: tuple(name for name in names if name != card)
+                           for kind, names in sim.DECK.sources.items()}
+                hand = ["Wastes"] * wastes + [card] + [COSTLY] * (6 - wastes)
+                self.assertEqual(mana(self.game(hand, ["Wastes"] + [COSTLY] * 11 + draws, sources=sources), 8), made)
 
-    def test_a_turn_5_with_nothing_castable_does_not(self):
-        self.assertEqual(self.game(stone_on=4), ([1, 1, 1, 1, 0], 1))
+    def test_a_source_the_turns_do_not_play_is_refused(self):
+        # No game shows it: the class is refused as it is made.
+        rocks = sim.Category.ROCKS
+        sources = {**sim.DECK.sources, rocks: (*sim.DECK.sources[rocks], "Arcane Signet")}
+        with self.assertRaisesRegex(ValueError, "Arcane Signet: a source that these turns do not play"):
+            sim.TitanSimulation(dataclasses.replace(sim.DECK, sources=sources))
+
+
+class DeclaredLandGuardTests(unittest.TestCase):
+    """Every land of DECK, on a declaration that says another value in each of
+    the fields the turns read (OwnTurns refuses every other field): one {C}
+    more, tapped for untapped or the reverse, one land given up. The run shows
+    the value or the simulation is refused. A land added to DECK is played
+    here with no entry of its own, by what it is declared to make; one declared
+    as none is today fails until its figures are written. Every land can be
+    placed in these games.
+
+    The games: ``small``, the land and a Wastes in the opening hand (two Wastes
+    for Scorched Ruins; for a land of one {C} that gives one up Ancient Tomb,
+    since one for a Wastes' one reads as a land never played): the mana of
+    turns 1 to 4 and the lands that entered tapped on turns 1 and 2. ``large``, the land drawn on turn 7 as the seventh
+    land, beside the Urza's Mine, Power Plant and Tower, three Wastes and
+    Forsaken Monument (a fourth Wastes for one of the three itself): the mana
+    of turns 7 and 8. Without the land they make 2 + 2 + 3 + 3, and 6 for the
+    Monument: 16; without one of the three, 6 + 6: 12. The figures are worked
+    from the values below and the cards' text; a land given up in the large
+    game is a Wastes, which makes least."""
+
+    LAND = sim.mana_engine_lib.Land
+    MORE, ENTRY, GIVES = "makes", "entry", "gives_up"
+    ONE = {MORE: ([2, 3, 3, 3], [0, 0], [19, 19]),        # {C}{C}, and one for the Monument
+           ENTRY: ([1, 1, 2, 2], [0, 1], [16, 18]),
+           GIVES: ([2, 1, 1, 1], [0, 0], [16, 16])}
+    BY_DECLARATION = {
+        LAND("C", 0): ONE,
+        LAND("C C", 0): {MORE: ([3, 4, 4, 4], [0, 0], [20, 20]),
+                         ENTRY: ([1, 1, 3, 3], [0, 1], [16, 19]),
+                         GIVES: ([1, 2, 2, 2], [0, 0], [17, 17])},
+        # Eye of Ugin: with no mana ability the Monument adds nothing to it
+        LAND("", 0): {MORE: ([1, 2, 2, 2], [0, 0], [18, 18]),
+                      ENTRY: ([1, 1, 1, 1], [0, 1], [16, 16]),
+                      GIVES: ([1, 0, 0, 0], [0, 0], [14, 14])},
+        # Mirrorpool
+        LAND("C", 0, sim.Tapped()): {MORE: ([1, 1, 3, 3], [0, 1], [16, 19]),
+                                     ENTRY: ([1, 2, 2, 2], [0, 0], [18, 18]),
+                                     GIVES: ([2, 0, 1, 1], [0, 1], [14, 16])},
+        # Scorched Ruins, for two Wastes; the large game keeps the third
+        LAND("C C C C", 0, gives_up=2): {MORE: ([1, 2, 5, 5], [0, 0], [18, 18]),
+                                         ENTRY: ([1, 2, 0, 4], [0, 0], [12, 17]),
+                                         GIVES: ([1, 4, 5, 5], [0, 0], [19, 19])}}
+    # A piece of the three completes them on turn 7, in play tapped or not:
+    # the others make 3 and 3 or 4, four Wastes 8, itself 3 or 4.
+    MINE = {**ONE, ENTRY: ([1, 1, 2, 2], [0, 1], [15, 18])}
+    REFUSED = None
+    BY_NAME = {
+        "Urza's Mine": MINE,
+        "Urza's Power Plant": MINE,
+        "Urza's Tower": {**ONE, ENTRY: ([1, 1, 2, 2], [0, 1], [14, 18])},
+        # One more {C} with seven lands out, six where it gave one up
+        "Shrine of the Forsaken Gods": {MORE: ([2, 3, 3, 3], [0, 0], [20, 20]),
+                                        ENTRY: ([1, 1, 2, 2], [0, 1], [16, 19]),
+                                        GIVES: ([2, 1, 1, 1], [0, 0], [16, 16])},
+        # Four Urza's lands in the large game: 4, and one for the Monument
+        "Urza's Workshop": {MORE: REFUSED,
+                            ENTRY: ([1, 1, 2, 2], [0, 1], [16, 21]),
+                            GIVES: ([2, 1, 1, 1], [0, 0], [19, 19])},
+        # Every Wastes of the game is another: two, then four
+        "Wastes": {MORE: ([2, 4, 4, 4], [0, 0], [22, 22]),
+                   ENTRY: ([0, 1, 2, 2], [1, 1], [16, 18]),
+                   GIVES: REFUSED},
+        "Gemstone Caverns": {**ONE, GIVES: REFUSED}}
+
+    def substituted(self, name, field):
+        land = sim.DECK.lands[name]
+        value = {self.MORE: f"{land.makes} C".strip(), self.GIVES: 1,
+                 self.ENTRY: sim.mana_engine_lib.Untapped() if land.entry == sim.Tapped() else sim.Tapped()}[field]
+        land = dataclasses.replace(land, **{field: value})
+        return dataclasses.replace(sim.DECK, lands={**sim.DECK.lands, name: land})
+
+    def game(self, deck, hand, draws=(), starts=False):
+        """One game; ``draws`` from turn 1 on; ``starts``: Gemstone Caverns
+        begins on the battlefield."""
+        run = sim.TitanSimulation(deck).run_simulation
+        hand = [*hand, *[FILLER] * (7 - len(hand))]
+        with patch.object(sim, "run_simulation", run), patch.object(sim.random, "random", lambda: 0.9 * (not starts)):
+            return pinned_game(hand, [FILLER] * (12 - len(draws)) + [*reversed(draws)])
+
+    def figures(self, deck, name, field):
+        other = "Ancient Tomb" if field == self.GIVES and sim.DECK.lands[name].makes == "C" else "Wastes"
+        small = self.game(deck, [name] + [other] * (2 if name == "Scorched Ruins" else 1))
+        beside = ["Wastes" if land == name else land for land in sorted(sim.TRON_PIECES)] + ["Wastes"] * 3
+        large = self.game(deck, [*beside, "Forsaken Monument"], [FILLER] * 6 + [name])
+        return mana(small, 4), [small["tapped_land_turns"][t] for t in (1, 2)], mana(large, 8)[6:]
+
+    def test_every_declared_value_is_played_or_refused(self):
+        for name, land in sim.DECK.lands.items():
+            expected = self.BY_NAME.get(name) or self.BY_DECLARATION.get(land, {})
+            with self.subTest(land=name):
+                self.assertEqual([*expected], [self.MORE, self.ENTRY, self.GIVES], f"no figures for {land}")
+            for field, figures in expected.items():
+                with self.subTest(land=name, field=field):
+                    deck = self.substituted(name, field)
+                    if figures is self.REFUSED:
+                        with self.assertRaisesRegex(ValueError, f"{name}: .* is not read"):
+                            sim.TitanSimulation(deck)
+                        continue
+                    self.assertEqual(self.figures(deck, name, field), figures)
+                    self.assertNotEqual(self.figures(sim.DECK, name, field), figures,
+                                        "the games do not show the value")
+
+    def test_a_declared_value_is_played_where_one_card_reads_it(self):
+        # Extraplanar Lens, off {C}{C} Wastes: cast on turn 2, one exiled, and
+        # each of the others makes three. Off tapped ones: cast on turn 4.
+        # Forsaken Monument beside tapped Wastes, one a turn, and Thran Dynamo,
+        # cast on turn 5 off four: turn 9 has eight Wastes and the Dynamo's
+        # three, 11. The Monument takes five, and the six left are six Wastes
+        # still untapped, one more each: 12.
+        # Ugin is refused all but the first {C} of Eldrazi Temple: off
+        # {C}{C}{C} two, so he waits for nine mana, turn 7. Tapped, it is
+        # played on turn 8 after seven Wastes, whose seven pay for him: three
+        # more on turn 9, and the Temple's two. Gemstone Caverns with its luck
+        # counter makes what it is declared to beside a Wastes, from turn 1.
+        # Reliquary Tower at {C}{C} takes a two-mana land's place: beside Planar
+        # Nexus it goes before an Urza's Mine that adds two as well, and Urza's
+        # Workshop counts two on turn 3, not three. With a land to give up it
+        # takes Scorched Ruins' place, after Eye of Ugin, which it then takes.
+        wastes, temple = ["Wastes"], "Eldrazi Temple"
+        for name, field, hand, draws, starts, made in (
+                ("Wastes", self.MORE, wastes * 4 + ["Extraplanar Lens"], [], False, [2, 4, 6, 9]),
+                ("Wastes", self.ENTRY, wastes * 4 + ["Extraplanar Lens"], [], False, [0, 1, 2, 3, 6]),
+                ("Wastes", self.ENTRY, wastes * 6 + ["Thran Dynamo"],
+                 [*wastes * 3, *[FILLER] * 5, "Forsaken Monument"], False, [0, 1, 2, 3, 4, 8, 9, 10, 12]),
+                (temple, self.MORE, [temple, *wastes * 5, sim.UGIN], wastes, False, [3, 4, 5, 6, 7, 8, 9, 12]),
+                (temple, self.ENTRY, wastes * 7, [temple, *[FILLER] * 6, sim.UGIN], False,
+                 [1, 2, 3, 4, 5, 6, 7, 7, 12]),
+                ("Gemstone Caverns", self.MORE, ["Gemstone Caverns", *wastes], [], True, [3, 3]),
+                ("Reliquary Tower", self.MORE, ["Planar Nexus", "Urza's Mine"],
+                 [FILLER, "Reliquary Tower", "Urza's Workshop"], False, [1, 3, 5, 8]),
+                ("Reliquary Tower", self.GIVES, ["Reliquary Tower", "Eye of Ugin", *wastes], [], False, [1, 1, 2])):
+            with self.subTest(land=name, field=field):
+                stats = self.game(self.substituted(name, field), hand, draws, starts)
+                self.assertEqual(mana(stats, len(made)), made)
+
+
+class ManaValueTests(unittest.TestCase):
+    def test_a_card_with_no_mana_value_stops_the_run_before_the_first_shuffle(self):
+        # Paid for at 0, the loop's turn would record 11 for 24.
+        order = [FILLER] * 11 + [COSTLY] + ["Wastes"] * 5 + MONOLITH_AND_MONUMENT
+        entry = {key: value for key, value in METADATA[COSTLY].items() if key != "cmc"}
+        for label, broken in (("none", entry), ("null", {**entry, "cmc": None}), ("text", {**entry, "cmc": "13"}),
+                              ("a truth", {**entry, "cmc": True})):
+            with self.subTest(label), patch.object(sim.random, "shuffle") as shuffle:
+                with self.assertRaises(Exception) as stopped:
+                    sim.run_simulation(order, {**METADATA, COSTLY: broken}, 1)
+                self.assertEqual((type(stopped.exception), str(stopped.exception)),
+                                 (ValueError, f"{COSTLY}: no mana value in the card data"))
+                self.assertFalse(shuffle.called)
 
 
 class LandTableTests(unittest.TestCase):
@@ -850,20 +1006,3 @@ class LandTableTests(unittest.TestCase):
         metadata = dict(METADATA, **{made_up: {"type_line": "Land", "cmc": 0, "mana_cost": ""}})
         with self.assertRaisesRegex(ValueError, f"mana_simulation_titan_convergence.*{made_up}"):
             pinned_game(["Wastes"] * 3 + [FILLER] * 4, rest=[made_up] + [FILLER] * 13, metadata=metadata)
-
-
-class PrintedInventoryTests(unittest.TestCase):
-    def test_the_printed_inventory_lists_ancient_tomb_with_the_two_mana_lands(self):
-        # The static analysis the module's CLI prints (print_static_analysis,
-        # called by main) on the deck's 99. Ancient Tomb: "{T}: Add {C}{C}.
-        # Ancient Tomb deals 2 damage to you." It is listed under "2+ mana
-        # lands", not under "1-mana lands".
-        deck = json.loads((ROOT / "data" / "commanders" / "titan-convergence" / "deck.json").read_text())
-        decklist = sim.build_decklist(deck)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            sim.print_static_analysis(decklist, METADATA, sim.classify_cards(decklist, METADATA))
-        text = out.getvalue()
-        two = text.split("  2+ mana lands")[1].split("  Conditional/scaling lands")[0]
-        one = text.split("  1-mana lands")[1].split("--- ")[0]
-        self.assertEqual(("    Ancient Tomb\n" in two, "    Ancient Tomb\n" in one), (True, False))

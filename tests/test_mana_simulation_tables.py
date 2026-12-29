@@ -1451,7 +1451,8 @@ EXTRA_BOARD_READINGS = {
 
 
 def one_colour_misreadings(deck, table: dict) -> list:
-    """The mana cards of a ManaDeck that make several mana, of which the
+    """The mana cards of a ManaDeck (not of titan-convergence's OwnTurns, whose
+    lands make {C} alone or nothing) that make several mana, of which the
     table says "of any one color" and the declaration does not, though its
     mana can be of different colours, or the other way round. A card declared
     with one mana (Nykthos's {C}) cannot differ."""
@@ -1497,8 +1498,8 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Read off the declaration: a probe casts a card beside basics and
         # reads counts, the same for both readings.
         decks = {deck_id: sim.DECK for deck_id in self.colours
-                 if hasattr(sim := self.guard(deck_id).sim, "ENGINE")}
-        self.assertLessEqual({"anvil-chorus", "broodfire-hatchery", "chain-ignition", "creeping-corruption",
+                 if isinstance((sim := self.guard(deck_id).sim).DECK, sim.mana_engine_lib.ManaDeck)}
+        self.assertEqual({"anvil-chorus", "broodfire-hatchery", "chain-ignition", "creeping-corruption",
                               "eternal-agony", "eternal-harvest", "exponential-growth", "gathering-shadow",
                               "hidden-legion", "hoard-and-bleed", "perpetual-bloom", "scorched-orbit",
                               "stampede-acres", "the-white-forge", "tidal-legion", "verdant-tide",
@@ -1552,6 +1553,16 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         for probe in ("hidden-legion: Ketria Triome: drop:", "hidden-legion: Flooded Strand: fetch:Ketria Triome:"):
             with self.subTest(probe):
                 self.assertIn(probe, "\n".join(problems))
+
+    def test_the_guard_names_a_land_misread_by_a_deck_with_its_own_turns(self):
+        # Mirrorpool: "This land enters tapped."
+        guard = self.guard("titan-convergence")
+        engine, deck = guard.sim.mana_engine_lib, guard.sim.DECK
+        misread = dataclasses.replace(deck, lands={**deck.lands, "Mirrorpool": engine.Land("C", 0)})
+        with patch.object(guard.sim, "_run_chunk", guard.sim.TitanSimulation(misread).run_chunk):
+            problems = guard.problems(ACCEPTED_DIFFERENCES)
+        self.assertTrue(problems, "the guard saw nothing")
+        self.assertEqual([p for p in problems if "titan-convergence: Mirrorpool: " not in p], [])
 
     def test_the_table_reads_the_extra_boards_as_the_cards_say(self):
         got = {}

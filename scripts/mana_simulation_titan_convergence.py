@@ -4,8 +4,13 @@
 Simulates 100,000 games measuring mana production turns 1-10 with the
 decklist (commander in command zone).
 
+The deck plays its own turns (owner decision 2026-12-29); the deal, the card a
+paid mulligan bottoms, the record's form and the command line are the shared
+ones (Simulation in mana_engine_lib.py). Its mulligan is still its own
+(TitanSimulation.should_mulligan).
+
 Land and rock readings (mana-table fix, owner-approved 2026-11-30): every
-land of the deck has a LAND_MANA entry read off its text, and a land with
+land of the deck has an entry in DECK read off its text, and a land with
 none stops the run, checked for every land of the decklist before the first
 shuffle, whether or not a game draws it. Mirrorpool and Worn Powerstone enter
 tapped: on the battlefield the turn they enter (Mirrorpool counts as a land),
@@ -118,84 +123,74 @@ costs paid where that is more, and the milestones and a castable spell read any
 amount.
 """
 
-import argparse
 import itertools
-import json
 import math
-import multiprocessing
-import os
-import random
-import statistics
-from collections import Counter
+import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DECK_FILE = PROJECT_ROOT / "data" / "commanders" / "titan-convergence" / "deck.json"
-METADATA_FILE = PROJECT_ROOT / "data" / "card-metadata.json"
-JSON_OUTPUT = PROJECT_ROOT / "data" / "commanders" / "titan-convergence" / "simulation.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mana_engine_lib
+from mana_engine_lib import NUM_TURNS, CardFacts, Category, Land, OwnTurns, Simulation, Tapped
 
-NUM_GAMES = 100_000
-NUM_TURNS = 10
+# --- The lands ---
 
-# --- Land mana production rules ---
-
-# Every land of the deck has an entry: the {C} it makes alone, read off its
-# text. A land with no entry stops the run (land_base_mana raises; owner
-# decision 2026-11-30), so a land added to the deck is read here first.
-# Board-dependent amounts are read in land_base_mana:
-# - Eldrazi Temple: 2 (its second {C} is only for colourless Eldrazi; read in
-#   full for every card but Ugin, rocks included, which reads high:
+# Every land of the deck has an entry: the {C} it makes alone, whether it
+# enters tapped and the lands it takes, read off its text. A land with no entry
+# stops the run (owner decision 2026-11-30), so a land added to the deck is
+# read here first. One rule: the turns play each of these values as declared,
+# and what a board makes of a land adds to its declared {C} (land_base_mana),
+# or TitanSimulation refuses the declaration. It refuses two: lands given up for
+# a land that can enter without being played (Gemstone Caverns, and the Wastes
+# that Wayfarer's Bauble finds), and an Urza's Workshop declared to make other
+# than {C}, since what it makes is counted off the board, that {C} for each
+# Urza's land.
+# - Eldrazi Temple: 2 (all but its first {C} is only for colourless Eldrazi;
+#   read in full for every card but Ugin, rocks included, which reads high:
 #   can_pay_ugin)
 # - Gemstone Caverns: 1, {C}, or one mana of a colour with its luck counter
 # - Ugin's Labyrinth: 2, as if it always exiled a card (a stand-in that reads
 #   high when the hand holds no colourless card of mana value 7 or more)
 # - Ancient Tomb: 2 ({C}{C}); ranked with the two-mana lands
 # - Scorched Ruins: 4 (it enters only by sacrificing two lands)
-# - Shrine of the Forsaken Gods: 1 until 7 lands, then 2
-# - Urza's Mine/Power Plant/Tower: Tron-dependent
+# - Shrine of the Forsaken Gods: 1, and one more from 7 lands on
+# - Urza's Mine/Power Plant/Tower: 1; with all three, one more, the Tower two
 # - Planar Nexus: 1, enables Tron
 # - Urza's Workshop: scales with Urza land count; its metalcraft (three or
 #   more artifacts) is not counted, a stand-in that reads high below three
-# - Wastes: 2 once Extraplanar Lens has exiled a Wastes
-LAND_MANA = {
-    "Ancient Tomb": 2,
-    "Blast Zone": 1,
-    "Bonders' Enclave": 1,
-    "Buried Ruin": 1,
-    "Cavern of Souls": 1,
-    "Eldrazi Temple": 2,
-    "Emergence Zone": 1,
-    "Eye of Ugin": 0,
-    "Gemstone Caverns": 1,
-    "Hall of Echoes": 1,
-    "Inventors' Fair": 1,
-    "Mirrorpool": 1,
-    "Planar Nexus": 1,
-    "Reliquary Tower": 1,
-    "Sanctum of Ugin": 1,
-    "Scavenger Grounds": 1,
-    "Scorched Ruins": 4,
-    "Shrine of the Forsaken Gods": 1,
-    "Strip Mine": 1,
-    "Thespian's Stage": 1,
-    "Ugin's Labyrinth": 2,
-    "Urza's Cave": 1,
-    "Urza's Mine": 1,
-    "Urza's Power Plant": 1,
-    "Urza's Tower": 1,
-    "Urza's Workshop": 1,
-    "War Room": 1,
-    "Wastes": 1,
+# - Wastes: 1, and one more once Extraplanar Lens has exiled a Wastes
+LANDS = {
+    "Ancient Tomb": Land("C C", 0),
+    "Blast Zone": Land("C", 0),
+    "Bonders' Enclave": Land("C", 0),
+    "Buried Ruin": Land("C", 0),
+    "Cavern of Souls": Land("C", 0),
+    "Eldrazi Temple": Land("C C", 0),
+    "Emergence Zone": Land("C", 0),
+    "Eye of Ugin": Land("", 0),
+    "Gemstone Caverns": Land("C", 0),
+    "Hall of Echoes": Land("C", 0),
+    "Inventors' Fair": Land("C", 0),
+    "Mirrorpool": Land("C", 0, Tapped()),
+    "Planar Nexus": Land("C", 0),
+    "Reliquary Tower": Land("C", 0),
+    "Sanctum of Ugin": Land("C", 0),
+    "Scavenger Grounds": Land("C", 0),
+    "Scorched Ruins": Land("C C C C", 0, gives_up=2),
+    "Shrine of the Forsaken Gods": Land("C", 0),
+    "Strip Mine": Land("C", 0),
+    "Thespian's Stage": Land("C", 0),
+    "Ugin's Labyrinth": Land("C C", 0),
+    "Urza's Cave": Land("C", 0),
+    "Urza's Mine": Land("C", 0),
+    "Urza's Power Plant": Land("C", 0),
+    "Urza's Tower": Land("C", 0),
+    "Urza's Workshop": Land("C", 0),
+    "War Room": Land("C", 0),
+    "Wastes": Land("C", 0),
 }
 
-# Lands that always produce 0 mana
-ZERO_MANA_LANDS = {name for name, amount in LAND_MANA.items() if amount == 0}
-
-# Lands that enter tapped ("This land enters tapped."): on the battlefield, so
-# counted as a land, the turn they enter, with no mana that turn. Every other
-# land of LAND_MANA enters untapped.
-ENTERS_TAPPED = {"Mirrorpool"}
-
+CAVERNS = "Gemstone Caverns"
+WORKSHOP = "Urza's Workshop"
 TRON_PIECES = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower"}
 URZA_LANDS = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower", "Urza's Cave", "Urza's Workshop", "Planar Nexus"}
 
@@ -239,102 +234,60 @@ LENS_WASTES = 2  # Extraplanar Lens: one Wastes to exile, one that then makes tw
 
 COMMANDER_COST = 6  # Zhulodok, Void Gorger {5}{C}
 
-# The nonland cards the module plays
-MANA_CARDS = {*ROCK_DEFS, *LAND_FETCH_DEFS, *AMPLIFIER_DEFS, UGIN}
+DECK = OwnTurns(
+    deck_id="titan-convergence",
+    commander="Zhulodok, Void Gorger",
+    lands=LANDS,
+    sources={Category.ROCKS: (*ROCK_DEFS, *LAND_FETCH_DEFS), Category.SPELLS: (*AMPLIFIER_DEFS, UGIN)},
+    # Read by no game yet, nor is ENGINE.source_lands: both take effect with the
+    # owner's mulligan rule, which replaces TitanSimulation.should_mulligan next.
+    never_counted={
+        "Forsaken Monument": "it makes no mana, and adds to what other permanents make",
+        "Extraplanar Lens": "it makes no mana, and adds to what a land makes",
+    },
+    first_turns=("cascade_ready_turns",),       # the first turn with seven mana: Zhulodok's spells cascade
+)
 
 
-def can_pay_ugin(available: int, battlefield_lands: list[str]) -> bool:
-    """Whether ``available`` mana pays for Ugin, no Eldrazi: one mana for each
-    Eldrazi Temple, its second {C}, is held back from him. Only he is refused
-    it: the rocks and amplifiers cast before him are paid out of the whole of
-    ``available`` (kept, reads high)."""
-    return available - battlefield_lands.count("Eldrazi Temple") >= UGIN_COST
+class TitanCards(CardFacts):
+    """A run's cards, with what the deck's turns read of its declaration."""
+
+    def __init__(self, deck: OwnTurns, metadata: dict, land_set: set[str]):
+        super().__init__(metadata, land_set)
+        self.sources = {*deck.published}
+        self.rocks, self.fetchers, self.amplifiers = (
+            {name: card for name, card in table.items() if name in self.sources}
+            for table in (ROCK_DEFS, LAND_FETCH_DEFS, AMPLIFIER_DEFS))
+        self.land_mana = {name: len(land.makes.split()) for name, land in deck.lands.items()}   # each alone
+        self.gives_up = {name: land.gives_up for name, land in deck.lands.items()}
+        # "This land enters tapped.": on the battlefield, so counted as a land,
+        # the turn it enters, with no mana that turn.
+        self.enter_tapped = {name for name, land in deck.lands.items() if land.entry == Tapped()}
 
 
-# --- Mulligan rules (Commander London mulligan) ---
-MAX_MULLIGANS = 2  # attempt 0 = initial, 1 = free, 2 = paid (bottom 1)
+def can_pay_ugin(state: "GameState", available: int) -> bool:
+    """Whether ``available`` mana pays for Ugin, no Eldrazi: all but the first
+    {C} of each untapped Eldrazi Temple is held back from him. Only he is
+    refused it: the rocks and amplifiers cast before him are paid out of the
+    whole of ``available`` (kept, reads high)."""
+    held_back = sum(max(0, state.cards.land_mana[name] - 1) for name in state.untapped_lands()
+                    if name == "Eldrazi Temple")
+    return available - held_back >= UGIN_COST
 
 
-def should_mulligan(hand: list[str]) -> bool:
-    """Mulligan if 0-1 mana sources (lands + rocks + land-fetchers)."""
-    sources = sum(1 for c in hand if c in _land_set or c in ROCK_DEFS or c in LAND_FETCH_DEFS)
-    return sources <= 1
-
-
-def choose_bottom_cards(hand: list[str], count: int, metadata: dict,
-                        land_rank) -> list[str]:
-    """Choose the `count` cards a paid mulligan puts on the bottom (London
-    mulligan). First the cards that are neither lands nor the mana sources
-    the mulligan counts, highest mana value first. When those run out, a
-    hand of five or more lands bottoms its lands next, lowest `land_rank`
-    first, then its mana sources, highest mana value first; any other hand
-    bottoms its mana sources before its lands. `land_rank` is the land
-    drop's turn-1 ranking on an empty battlefield, as in the goldfish's
-    rule, so a land that ranks higher once other lands are down (such as
-    Scorched Ruins) is still ranked by its turn-1 score.
-    """
-    candidates = [c for c in hand if c not in _land_set and c not in ROCK_DEFS and c not in LAND_FETCH_DEFS]
-    candidates.sort(key=lambda c: metadata.get(c, {}).get("cmc", 0), reverse=True)
-    if len(candidates) < count:
-        lands = sorted((c for c in hand if c in _land_set), key=land_rank)
-        sources = [c for c in hand if c not in _land_set and c not in candidates]
-        sources.sort(key=lambda c: metadata.get(c, {}).get("cmc", 0), reverse=True)
-        candidates += (lands + sources) if len(lands) >= 5 else (sources + lands)
-    return candidates[:count]
-
-
-def build_decklist(deck_data: dict) -> list[str]:
-    """Build the 99-card decklist for Titan Convergence.
-
-    Reads the flat decklist array directly. Each entry has {name, type} with
-    optional quantity field. Commander is in the command zone (not in decklist).
-    """
-    cards = []
-    for card in deck_data["decklist"]:
-        qty = card.get("quantity", 1)
-        cards.extend([card["name"]] * qty)
-    return cards
-
-
-def classify_cards(decklist: list[str], metadata: dict) -> dict:
-    """Classify each card as land, rock, amplifier, or spell."""
-    classified = {"lands": [], "rocks": [], "amplifiers": [], "spells": []}
-
-    for name in decklist:
-        if name in ROCK_DEFS or name in LAND_FETCH_DEFS:
-            classified["rocks"].append(name)
-        elif name in AMPLIFIER_DEFS:
-            classified["amplifiers"].append(name)
-        else:
-            meta = metadata.get(name, {})
-            type_line = meta.get("type_line", "")
-            if "Land" in type_line:
-                classified["lands"].append(name)
-            else:
-                classified["spells"].append(name)
-
-    return classified
-
-
-def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, has_lens: bool,
+def land_base_mana(name: str, base: int, battlefield_lands: list[str], has_forsaken: bool, has_lens: bool,
                    caverns_lucky: bool) -> int:
     """Calculate mana a land produces given current board state.
 
+    `base` is the {C} it is declared to make alone, to which the board adds.
     `has_lens` is true only once Extraplanar Lens has exiled a Wastes.
-    `caverns_lucky` is true when Gemstone Caverns has its luck counter. A land
-    with no LAND_MANA entry stops the run.
+    `caverns_lucky` is true when Gemstone Caverns has its luck counter.
     """
-    if name not in LAND_MANA:
-        raise ValueError(
-            f"mana_simulation_titan_convergence: {name} has no entry in LAND_MANA; "
-            "read its mana off its text and add it")
-    base = LAND_MANA[name]
     if base == 0:
         return 0
 
     if name == "Shrine of the Forsaken Gods":
-        total_lands = len(battlefield_lands)
-        base = 2 if total_lands >= 7 else 1
+        base += len(battlefield_lands) >= 7
     elif name in TRON_PIECES:
         # Check if Tron is assembled (all 3 types present, Planar Nexus counts as all)
         has_nexus = "Planar Nexus" in battlefield_lands
@@ -345,21 +298,16 @@ def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, 
         tron_complete = (len(types_present) >= 3) or (has_nexus and len(types_present) >= 1)
 
         if tron_complete:
-            if name == "Urza's Tower":
-                base = 3
-            else:
-                base = 2
-        else:
-            base = 1
-    elif name == "Urza's Workshop":
-        # One for each Urza's land out, itself among them, its metalcraft not checked
+            base += 2 if name == "Urza's Tower" else 1
+    elif name == WORKSHOP:
+        # Its {C} for each Urza's land out, itself among them, its metalcraft not checked
         base = sum(1 for l in battlefield_lands if l in URZA_LANDS)
     elif name == "Wastes" and has_lens:
-        base = 2
+        base += 1
 
     # Forsaken Monument: one more {C} from a land tapped for {C}, which Gemstone
     # Caverns with its luck counter (one mana of a colour instead) is not
-    if has_forsaken and not (name == "Gemstone Caverns" and caverns_lucky):
+    if has_forsaken and not (name == CAVERNS and caverns_lucky):
         base += 1
 
     return base
@@ -375,10 +323,12 @@ def rock_mana(name: str, has_forsaken: bool) -> int:
 
 
 class GameState:
-    def __init__(self, decklist: list[str]):
-        self.library = list(decklist)
-        random.shuffle(self.library)
+    """A game about to draw its hand from ``library``, a shuffled one."""
+
+    def __init__(self, library: list[str], cards: TitanCards):
+        self.library, self.cards = library, cards
         self.hand: list[str] = []
+        self.mulligan_attempt = 0
         self.battlefield_lands: list[str] = []
         self.battlefield_rocks: list[str] = []
         self.has_forsaken = False
@@ -393,7 +343,7 @@ class GameState:
         self.caverns_lucky = False  # Gemstone Caverns began on the battlefield, with a luck counter
         self.battlefield_baubles: list[str] = []  # land-fetch artifacts waiting to crack
         self.pending_lands: list[str] = []  # lands a Bauble put onto the battlefield tapped (counted from next turn)
-        # Lands that entered tapped this turn (ENTERS_TAPPED): on the
+        # Lands that entered tapped this turn (TitanCards.enter_tapped): on the
         # battlefield, no mana until next turn.
         self.lands_entered_tapped: list[str] = []
         # This turn's points: (the mana spendable then, the hand then).
@@ -405,51 +355,58 @@ class GameState:
                 self.hand.append(self.library.pop())
 
     def _is_land(self, name: str) -> bool:
-        return name in _land_set
+        return name in self.cards.land_set
 
     def _lands_with(self, name: str) -> list[str]:
         """The lands out once ``name`` is played: Scorched Ruins takes the
-        place of the two that make least."""
+        place of the two that make least, as many as it is declared to."""
         lands = list(self.battlefield_lands)
-        if name == "Scorched Ruins":
-            for _ in range(2):
-                lands.remove(min(lands, key=lambda land: self._land_mana(land, lands)))
+        for _ in range(self.cards.gives_up[name]):
+            lands.remove(min(lands, key=lambda land: self._land_mana(land, lands)))
         return [*lands, name]
 
     def _land_priority(self, name: str) -> tuple[int, int]:
         """Higher = play first: the mana all the lands then make this turn,
         then a place among the lands that make the same."""
-        # Scorched Ruins needs 2+ lands to sac
-        if name == "Scorched Ruins" and len(self.battlefield_lands) < 2:
+        # Not playable: Scorched Ruins needs 2+ lands to sac
+        if len(self.battlefield_lands) < self.cards.gives_up[name]:
             return -1, -1
 
         lands = self._lands_with(name)
         mana = sum(self._land_mana(land, lands) for land in lands)
-        if name in ENTERS_TAPPED:
+        if name in self.cards.enter_tapped:
             mana -= self._land_mana(name, lands)
 
+        # Scorched Ruins waits: next turn the other land is there to sacrifice
+        if self.cards.gives_up[name]:
+            place = -1
         # 2-mana lands
-        if name in ("Ancient Tomb", "Eldrazi Temple", "Ugin's Labyrinth"):
+        elif self.cards.land_mana[name] >= 2:
             place = 8
         # Planar Nexus (enables Tron with 1 piece)
         elif name == "Planar Nexus":
             place = 7 if any(land in TRON_PIECES for land in self.battlefield_lands) else 4
         # Urza's Workshop scales with Urza lands
-        elif name == "Urza's Workshop":
+        elif name == WORKSHOP:
             place = 6
-        # Scorched Ruins wait: next turn the other land is there to sacrifice
-        elif name == "Scorched Ruins":
-            place = -1
-        # 0-mana utility lands are the lowest but for them
-        elif name in ZERO_MANA_LANDS:
+        # 0-mana utility lands are the lowest but for Scorched Ruins
+        elif self.cards.land_mana[name] == 0:
             place = 0
         else:
             place = 3  # default 1-mana land
         return mana, place
 
+    def untapped_lands(self) -> list[str]:
+        """The lands out but those that entered tapped this turn."""
+        lands = list(self.battlefield_lands)
+        for name in self.lands_entered_tapped:
+            lands.remove(name)
+        return lands
+
     def _land_mana(self, name: str, lands: list[str]) -> int:
         """The mana a land makes beside ``lands``, itself among them."""
-        return land_base_mana(name, lands, self.has_forsaken, self.lens_doubles, self.caverns_lucky)
+        return land_base_mana(name, self.cards.land_mana[name], lands, self.has_forsaken, self.lens_doubles,
+                              self.caverns_lucky)
 
     def available(self) -> int:
         """The mana spendable now, the held rocks' included."""
@@ -479,9 +436,9 @@ class GameState:
         as the pool covers. The costs paid this turn tapped the others."""
         makes = [rock_mana(name, self.has_forsaken) for name in self.battlefield_rocks
                  if not ROCK_DEFS[name]["burst"]]  # a Worn Powerstone cast this turn comes after the Monument
-        makes += [self._land_mana(name, self.battlefield_lands) for name in self.battlefield_lands
-                  if name not in ZERO_MANA_LANDS and name not in self.lands_entered_tapped
-                  and not (name == "Gemstone Caverns" and self.caverns_lucky)]
+        makes += [self._land_mana(name, self.battlefield_lands) for name in self.untapped_lands()
+                  if self.cards.land_mana[name]
+                  and not (name == CAVERNS and self.caverns_lucky)]
         return sum(total <= self.pool for total in itertools.accumulate(sorted(makes)))
 
     def enter(self, name: str):
@@ -499,7 +456,7 @@ class GameState:
         elif name == UGIN:
             self.ugin_out = True
             self.pool += UGIN_MANA
-        elif name in LAND_FETCH_DEFS:
+        elif name in self.cards.fetchers:
             self.battlefield_baubles.append(name)
         else:
             self.battlefield_rocks.append(name)
@@ -540,11 +497,11 @@ class GameState:
         hand_lands.sort(reverse=True)
 
         for priority, land_name in hand_lands:
-            if priority < (0, 0):
+            if priority[0] < 0:
                 continue  # can't play (e.g. Scorched Ruins with <2 lands)
             self.hand.remove(land_name)
             self.battlefield_lands = self._lands_with(land_name)
-            if land_name in ENTERS_TAPPED:
+            if land_name in self.cards.enter_tapped:
                 self.lands_entered_tapped.append(land_name)
             break
 
@@ -564,7 +521,8 @@ class GameState:
 
         # Then Ugin, whose {C}{C}{C} counts at once (on a turn with the loop,
         # which pays for him, from the next)
-        if UGIN in self.hand and not self.loop and can_pay_ugin(self.available(), self.battlefield_lands):
+        if (UGIN in self.hand and UGIN in self.cards.sources and not self.loop
+                and can_pay_ugin(self, self.available())):
             self._pay(UGIN_COST)
             self.hand.remove(UGIN)
             self.enter(UGIN)
@@ -572,7 +530,7 @@ class GameState:
 
         # Deploy baubles from hand (costs 1), never by tapping a held rock
         for card in list(self.hand):
-            if card in LAND_FETCH_DEFS:
+            if card in self.cards.fetchers:
                 fetch = LAND_FETCH_DEFS[card]
                 if self.pool >= fetch["cmc"]:
                     self._pay(fetch["cmc"])
@@ -599,11 +557,7 @@ class GameState:
         battlefield (it counts toward the land-count conditions) but makes no
         mana."""
         total = UGIN_MANA if self.ugin_out else 0
-        tapped_lands = Counter(self.lands_entered_tapped)
-        for land in self.battlefield_lands:
-            if tapped_lands[land]:
-                tapped_lands[land] -= 1
-                continue
+        for land in self.untapped_lands():
             total += self._land_mana(land, self.battlefield_lands)
 
         for rock_name in self.battlefield_rocks:
@@ -620,14 +574,15 @@ class GameState:
         and it makes more than it costs (Sol Ring, Mana Vault), or if only its
         own mana pays for both. For that second case a held rock (its one tap
         would go to the amplifier) and one that enters tapped count for none."""
-        amplifiers = {card: AMPLIFIER_DEFS[card]["cmc"] for card in self.hand if card in AMPLIFIER_DEFS}
+        cards = self.cards
+        amplifiers = {card: cards.amplifiers[card]["cmc"] for card in self.hand if card in cards.amplifiers}
         if self.battlefield_lands.count("Wastes") < LENS_WASTES:
             amplifiers.pop("Extraplanar Lens", None)
         castable = [(card, cmc, 10.0) for card, cmc in amplifiers.items() if cmc <= available_mana]
         dearest = max((cmc for _, cmc, _ in castable), default=math.inf)
         for card in self.hand:
-            if card in ROCK_DEFS and ROCK_DEFS[card]["cmc"] <= available_mana:
-                rock = ROCK_DEFS[card]
+            rock = cards.rocks.get(card)
+            if rock and rock["cmc"] <= available_mana:
                 rank = rock["mana"] / rock["cmc"]
                 at_once = 0 if rock["burst"] or rock.get("tapped") else rock_mana(card, self.has_forsaken)
                 left = available_mana - rock["cmc"]
@@ -639,22 +594,17 @@ class GameState:
         return [(name, cmc) for name, cmc, _ in castable]
 
 
-# The decklist's lands, for fast lookups (filled by run_simulation)
-_land_set: set[str] = set()
-
-
-def can_cast_from_hand(state: "GameState", available_mana: int, metadata: dict, hand) -> list[str]:
+def can_cast_from_hand(state: "GameState", available_mana: int, hand) -> list[str]:
     """Return list of castable non-rock, non-amplifier spells from ``hand``."""
-    castable = []
+    castable, cards = [], state.cards
     for card in hand:
-        if card in ROCK_DEFS or card in LAND_FETCH_DEFS or card in AMPLIFIER_DEFS or card in _land_set:
+        if card in cards.rocks or card in cards.fetchers or card in cards.amplifiers or state._is_land(card):
             continue
-        meta = metadata.get(card, {})
-        cmc = meta.get("cmc", 0)
-        if not isinstance(cmc, (int, float)) or cmc == 0:
+        cmc = cards.mana_value(card)
+        if cmc == 0:
             continue
         if card == UGIN:
-            payable = can_pay_ugin(available_mana, state.battlefield_lands)
+            payable = can_pay_ugin(state, available_mana)
         else:
             payable = available_mana >= cmc
         if payable:
@@ -662,7 +612,7 @@ def can_cast_from_hand(state: "GameState", available_mana: int, metadata: dict, 
     return castable
 
 
-def pay_with_the_loop(state: "GameState", metadata: dict, commander_cost: int) -> int:
+def pay_with_the_loop(state: "GameState", commander_cost: int) -> int:
     """On a turn with the loop (Basalt Monolith and Forsaken Monument), after
     play_turn has spent the board's own mana: a point with any amount of mana,
     at which the spells the loop has paid for still count as in the hand; then
@@ -670,12 +620,12 @@ def pay_with_the_loop(state: "GameState", metadata: dict, commander_cost: int) -
     ``commander_cost``, 0 once the commander has been payable on an earlier
     turn. Returns the sum of the costs paid this turn, play_turn's included."""
     state.points.append((math.inf, (*state.hand, *state.paid_by_loop)))
-    for card in [c for c in state.hand if c not in _land_set]:
-        state.spent += int(metadata[card]["cmc"])
+    for card in [c for c in state.hand if not state._is_land(c)]:
+        state.spent += int(state.cards.mana_value(card))
         state.hand.remove(card)
-        if card in MANA_CARDS:
+        if card in state.cards.sources:
             state.enter(card)
-        if card not in MANA_CARDS or card == UGIN:
+        if card not in state.cards.sources or card == UGIN:
             state.paid_by_loop.append(card)
     for name in list(state.battlefield_baubles):
         if LAND_FETCH_DEFS[name]["fetches"] in state.library:
@@ -686,428 +636,109 @@ def pay_with_the_loop(state: "GameState", metadata: dict, commander_cost: int) -
     return state.spent
 
 
-def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAMES) -> dict:
-    """Run num_games simulations and collect stats."""
-    global _land_set
+class TitanSimulation(Simulation):
+    """The deck's own turns and its mulligan, on what every deck shares."""
 
-    # Build land set from metadata
-    _land_set = set()
-    for name in set(decklist):
-        meta = metadata.get(name, {})
-        if "Land" in meta.get("type_line", ""):
-            _land_set.add(name)
-    # Every land has an entry in LAND_MANA: one with none stops the run,
-    # before the first shuffle, whether or not a game draws it.
-    for name in sorted(_land_set):
-        land_base_mana(name, [name], False, False, False)
+    def __init__(self, deck: OwnTurns):
+        super().__init__(deck)
+        if unplayed := {*deck.published} - {*ROCK_DEFS, *LAND_FETCH_DEFS, *AMPLIFIER_DEFS, UGIN}:
+            raise deck.refusal(f"{', '.join(sorted(unplayed))}: a source that these turns do not play")
+        enter_unplayed = {CAVERNS, *(fetch["fetches"] for fetch in LAND_FETCH_DEFS.values())}
+        for name, land in deck.lands.items():
+            if name == WORKSHOP and land.makes != "C" or name in enter_unplayed and land.gives_up:
+                raise deck.refusal(f"{name}: {land} is not read: the rule at LANDS says what these turns refuse")
 
-    # Stats collectors, named and shaped as the shared engine's record
-    # (mana_engine_lib.standard_record); cascade readiness is this deck's own.
-    mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
-    hand_land_counts = Counter()
-    mulligan_attempts = Counter()
-    commander_castable_turn = []
-    commander_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
-    cascade_ready_turns = []
-    tapped_land_turns = {1: 0, 2: 0}
+    def check_card_data(self, decklist: list[str], metadata: dict) -> None:
+        """Each card has a mana value too: what a turn pays for it."""
+        super().check_card_data(decklist, metadata)
+        for name in dict.fromkeys(decklist):
+            if type(metadata[name].get("cmc")) not in (int, float):
+                raise ValueError(f"{name}: no mana value in the card data")
 
-    # Castable spell tracking
-    castable_spell_by_turn = {t: 0 for t in range(1, NUM_TURNS + 1)}
-    curve_out_games = 0
+    def cards_of(self, decklist: list[str], metadata: dict, land_set: set[str]) -> TitanCards:
+        return TitanCards(self.deck, metadata, land_set)
 
-    for _ in range(num_games):
-        # Mulligan phase (Commander London mulligan)
-        attempt = 0
-        while True:
-            state = GameState(decklist)
-            state.draw(7)
-            if should_mulligan(state.hand) and attempt < MAX_MULLIGANS:
-                attempt += 1
-                continue
-            break
+    def new_game(self, library: list[str], cards: TitanCards) -> GameState:
+        return GameState(library, cards)
 
-        # London mulligan: bottom cards if paid mulligan (attempt >= 2)
-        # attempt 0 = kept first hand (7 cards)
-        # attempt 1 = free mulligan (7 cards, no penalty)
-        # attempt 2 = paid mulligan (bottom 1 → 6 cards)
-        if attempt >= 2:
-            # land_rank: the land drop's turn-1 ranking on this empty battlefield (ties
-            # broken by name, as there), which keeps a land that ranks higher once lands
-            # are down at its turn-1 score.
-            bottom = choose_bottom_cards(state.hand, attempt - 1, metadata,
-                                         lambda name: (state._land_priority(name), name))
-            for card in bottom:
-                state.hand.remove(card)
-                # Draws pop the library's end, so its bottom is index 0. The simulation
-                # does not shuffle after a search.
-                state.library.insert(0, card)
+    def should_mulligan(self, game: GameState) -> bool:
+        """Mulligan if 0-1 mana sources (lands + rocks + land-fetchers)."""
+        sources = self.castable_sources(game)
+        return sum(game._is_land(card) or card in sources for card in game.hand) <= 1
 
-        mulligan_attempts[attempt] += 1
+    def castable_sources(self, game: GameState) -> set[str]:
+        """The rocks and land-fetchers the mulligan counts, castable or not."""
+        return {card for card in game.hand if card in game.cards.rocks or card in game.cards.fetchers}
 
-        # Lands in the kept hand
-        hand_land_counts[sum(1 for c in state.hand if state._is_land(c))] += 1
+    def land_rank(self, game: GameState, name: str) -> tuple:
+        """The land drop's, ties broken by name as there. On an opening hand's
+        empty battlefield a land that ranks higher once others are down
+        (Scorched Ruins) is still ranked by its turn-1 score."""
+        return game._land_priority(name), name
 
+    def play(self, game: GameState, record: dict) -> None:
         # Gemstone Caverns in the opening hand: a player who is not the starting
         # player "may" begin the game with it on the battlefield with a luck
         # counter, exiling a card from the hand. The simulation always takes
         # that option. It models a four-player free-for-all Commander game, in
         # which a player is not the starting player in three seats of four:
         # probability 0.75.
-        if "Gemstone Caverns" in state.hand:
-            if random.random() < 0.75:  # not the starting player
-                state.hand.remove("Gemstone Caverns")
-                state.battlefield_lands.append("Gemstone Caverns")
-                state.caverns_lucky = True
-                # Exile the dearest nonland card, a mana card only if no other is there; of a hand of lands, the last
-                non_lands = [c for c in state.hand if not state._is_land(c)]
-                if non_lands:
-                    dearest = max(non_lands, key=lambda c: (c not in MANA_CARDS, metadata.get(c, {}).get("cmc", 0)))
-                    state.hand.remove(dearest)
-                else:
-                    state.hand.pop()
+        if CAVERNS in game.hand and random.random() < 0.75:  # not the starting player
+            game.hand.remove(CAVERNS)
+            game.battlefield_lands.append(CAVERNS)
+            game.caverns_lucky = True
+            # Exile the dearest nonland card, a mana card only if no other is there; of a hand of lands, the last
+            non_lands = [c for c in game.hand if not game._is_land(c)]
+            if non_lands:
+                game.hand.remove(max(non_lands, key=lambda c: (c not in game.cards.sources, game.cards.mana_value(c))))
+            else:
+                game.hand.pop()
 
-        # Simulate turns
         zhulodok_turn = None
         cascade_turn = None
         cast_every_turn = True
         for t in range(1, NUM_TURNS + 1):
-            state.play_turn()
+            game.play_turn()
             # The turn's points: the total is the highest; each milestone and
             # a castable spell is met when one point reaches it. On a turn with
             # the loop one point has any amount, and the total is what was
             # spent where that is more than the board's own highest point.
-            points = state.points
+            points = game.points
             total = max(available for available, _ in points)
-            if state.loop:
-                commander_cost = COMMANDER_COST if zhulodok_turn is None else 0
-                total = max(total, pay_with_the_loop(state, metadata, commander_cost))
-            mana_by_turn[t].append(total)
+            if game.loop:
+                total = max(total, pay_with_the_loop(game, COMMANDER_COST if zhulodok_turn is None else 0))
+            record["mana_by_turn"][t].append(total)
             best = max(available for available, _ in points)
 
             if zhulodok_turn is None and best >= COMMANDER_COST:
                 zhulodok_turn = t
-            commander_by_turn[t] += zhulodok_turn is not None
-            if t in tapped_land_turns:
-                tapped_land_turns[t] += len(state.lands_entered_tapped)
+            record["commander_by_turn"][t] += zhulodok_turn is not None
+            if t in record["tapped_land_turns"]:
+                record["tapped_land_turns"][t] += len(game.lands_entered_tapped)
             if cascade_turn is None and best >= 7:
                 cascade_turn = t
 
-            castable = any(can_cast_from_hand(state, available, metadata, hand) for available, hand in points)
-            if castable:
-                castable_spell_by_turn[t] += 1
-            elif t <= 4:
-                cast_every_turn = False
+            castable = any(can_cast_from_hand(game, available, hand) for available, hand in points)
+            record["castable_spell_by_turn"][t] += castable
+            cast_every_turn = cast_every_turn and (castable or t > 4)
 
         if zhulodok_turn is not None:
-            commander_castable_turn.append(zhulodok_turn)
+            record["commander_castable_turn"].append(zhulodok_turn)
         if cascade_turn is not None:
-            cascade_ready_turns.append(cascade_turn)
-        if cast_every_turn:
-            curve_out_games += 1
-
-    return {
-        "mana_by_turn": mana_by_turn,
-        "hand_land_counts": hand_land_counts,
-        "mulligan_attempts": mulligan_attempts,
-        "commander_castable_turn": commander_castable_turn,
-        "commander_by_turn": commander_by_turn,
-        "castable_spell_by_turn": castable_spell_by_turn,
-        "curve_out_games": curve_out_games,
-        "tapped_land_turns": tapped_land_turns,
-        "cascade_ready_turns": cascade_ready_turns,
-    }
+            record["cascade_ready_turns"].append(cascade_turn)
+        record["curve_out_games"] += cast_every_turn
 
 
-
-def print_static_analysis(decklist: list[str], metadata: dict, classified: dict) -> float:
-    """Print pre-simulation static analysis. Returns avg CMC."""
-    print("=" * 60)
-    print("STATIC ANALYSIS — TITAN CONVERGENCE")
-    print("=" * 60)
-
-    # Deck composition
-    print(f"\n--- Deck Composition ---")
-    print(f"Total cards (excl. commander): {len(decklist)}")
-    print(f"Lands: {len(classified['lands'])}")
-    print(f"Mana rocks: {len(classified['rocks'])}")
-    print(f"Amplifiers: {len(classified['amplifiers'])}")
-    print(f"Spells/creatures: {len(classified['spells'])}")
-
-    # CMC histogram
-    cmcs = []
-    for name in decklist:
-        meta = metadata.get(name, {})
-        if "Land" not in meta.get("type_line", ""):
-            cmc = meta.get("cmc", 0)
-            if isinstance(cmc, (int, float)):
-                cmcs.append(int(cmc))
-
-    avg_cmc = statistics.mean(cmcs) if cmcs else 0
-    print(f"\nAverage CMC (non-land): {avg_cmc:.2f}")
-
-    cmc_hist = Counter(cmcs)
-    print(f"\n  CMC histogram:")
-    max_cmc = max(cmc_hist.keys()) if cmc_hist else 0
-    for cmc_val in range(0, max_cmc + 1):
-        count = cmc_hist.get(cmc_val, 0)
-        if count > 0:
-            bar = "#" * count
-            print(f"    {cmc_val:>2} CMC: {count:>2} {bar}")
-
-    # Mana source inventory
-    lands = classified["lands"]
-    land_counts = Counter(lands)
-
-    two_plus_lands = []
-    one_mana_lands = []
-    zero_mana_lands = []
-    special_lands = []
-
-    for name in sorted(set(lands)):
-        count = land_counts[name]
-        suffix = f" x{count}" if count > 1 else ""
-        if name in ZERO_MANA_LANDS:
-            zero_mana_lands.append(f"    {name}{suffix}")
-        elif name in ("Ancient Tomb", "Eldrazi Temple", "Ugin's Labyrinth", "Scorched Ruins") or name in TRON_PIECES:
-            two_plus_lands.append(f"    {name}{suffix}")
-        elif name in ("Planar Nexus", "Urza's Workshop", "Shrine of the Forsaken Gods", "Urza's Cave"):
-            special_lands.append(f"    {name}{suffix}")
-        else:
-            one_mana_lands.append(f"    {name}{suffix}")
-
-    print(f"\n--- Mana Source Inventory ---")
-    print(f"  2+ mana lands ({len(two_plus_lands)}):")
-    for line in two_plus_lands:
-        print(line)
-    print(f"  Conditional/scaling lands ({len(special_lands)}):")
-    for line in special_lands:
-        print(line)
-    print(f"  1-mana lands ({len(one_mana_lands)}):")
-    for line in one_mana_lands:
-        print(line)
-    if zero_mana_lands:
-        print(f"  0-mana lands ({len(zero_mana_lands)}):")
-        for line in zero_mana_lands:
-            print(line)
-
-    # Rock inventory
-    rocks = classified["rocks"]
-    rock_counts = Counter(rocks)
-    print(f"\n  Mana rocks/fetchers ({len(rocks)}):")
-    for name in sorted(set(rocks)):
-        count = rock_counts[name]
-        suffix = f" x{count}" if count > 1 else ""
-        if name in ROCK_DEFS:
-            r = ROCK_DEFS[name]
-            tag = f"(CMC {r['cmc']}, +{r['mana']}{'⚡' if r['burst'] else ''})"
-        elif name in LAND_FETCH_DEFS:
-            f = LAND_FETCH_DEFS[name]
-            tag = f"(CMC {f['cmc']}, crack {f['crack_cost']} → {f['fetches']})"
-        else:
-            tag = ""
-        print(f"    {name}{suffix} {tag}")
-
-    # Amplifiers
-    if classified["amplifiers"]:
-        print(f"\n  Amplifiers ({len(classified['amplifiers'])}):")
-        for name in classified["amplifiers"]:
-            print(f"    {name} (CMC {AMPLIFIER_DEFS[name]['cmc']})")
-
-    # Land count heuristic (Frank Karsten adapted for Commander)
-    # Count total mana sources: lands + rocks + fetchers
-    rocks = classified["rocks"]
-    total_sources = len(lands) + len(rocks)
-    recommended = round(36 + (avg_cmc - 3.0) * 2)
-    print(f"\n--- Mana Source Heuristic ---")
-    print(f"  Avg CMC: {avg_cmc:.2f}")
-    print(f"  Lands: {len(lands)}, Rocks/fetchers: {len(rocks)}, Total sources: {total_sources}")
-    print(f"  Heuristic recommendation: ~{recommended} mana sources")
-    if total_sources >= recommended:
-        print(f"  Status: adequate ({total_sources} >= {recommended})")
-    else:
-        print(f"  Status: light ({total_sources} < {recommended}, delta = {recommended - total_sources})")
-
-    return avg_cmc
-
-
-def print_results(stats: dict, classified: dict, avg_cmc: float):
-    """Print simulation results."""
-    total = NUM_GAMES
-
-    print("\n" + "=" * 60)
-    print(f"MONTE CARLO SIMULATION — TITAN CONVERGENCE ({NUM_GAMES:,} games, {NUM_TURNS} turns)")
-    print("=" * 60)
-
-    # Dimension 1: Mana Base
-    print(f"\n--- Dimension 1: Mana Base Adequacy ---")
-    print(f"\n  Total mana available per turn:")
-    print(f"  {'Turn':<6} {'Median':>7} {'P25':>7} {'P75':>7} {'Mean':>7}")
-    print(f"  {'-'*34}")
-    for t in range(1, NUM_TURNS + 1):
-        data = stats["mana_by_turn"][t]
-        med = statistics.median(data)
-        p25 = statistics.quantiles(data, n=4)[0]
-        p75 = statistics.quantiles(data, n=4)[2]
-        mean = statistics.mean(data)
-        print(f"    T{t:<4} {med:>7.0f} {p25:>7.0f} {p75:>7.0f} {mean:>7.1f}")
-
-    mull = stats["mulligan_attempts"]
-    print(f"\n  Mulligan stats (Commander London):")
-    print(f"    Kept first hand:     {mull.get(0, 0)/total*100:>5.1f}%")
-    print(f"    Free mulligan used:  {mull.get(1, 0)/total*100:>5.1f}% (redraw 7, no penalty)")
-    print(f"    Paid mulligan (→6):  {mull.get(2, 0)/total*100:>5.1f}% (redraw 7, bottom 1)")
-
-    print(f"\n  Opening hand (post-mulligan):")
-    print(f"    Land count distribution:")
-    for lands in range(8):
-        count = stats["hand_land_counts"].get(lands, 0)
-        if count > 0:
-            bar = "#" * int(count / total * 50)
-            print(f"      {lands} lands: {count/total*100:>5.1f}% {bar}")
-
-    # Dimension 2: Commander & Cascade Timing
-    print(f"\n--- Dimension 2: Commander & Cascade Timing ---")
-
-    print(f"\n  Commander castable (Zhulodok = 6 MV):")
-    reached_z = len(stats["commander_castable_turn"])
-    never_z = total - reached_z
-    for t in range(2, NUM_TURNS + 1):
-        print(f"    By T{t}: {stats['commander_by_turn'][t]/total*100:.1f}%")
-    if reached_z:
-        print(f"    Median (among {reached_z/total*100:.0f}% that reached): T{statistics.median(stats['commander_castable_turn']):.0f}")
-    print(f"    Never by T{NUM_TURNS}: {never_z/total*100:.1f}%")
-
-    print(f"\n  Cascade readiness (7+ mana):")
-    for t in range(3, NUM_TURNS + 1):
-        count = sum(1 for ct in stats["cascade_ready_turns"] if ct <= t)
-        print(f"    By T{t}: {count/total*100:.1f}%")
-    reached = len(stats["cascade_ready_turns"])
-    never = total - reached
-    if reached:
-        print(f"    Median (among {reached/total*100:.0f}% that reached): T{statistics.median(stats['cascade_ready_turns']):.0f}")
-    print(f"    Never by T{NUM_TURNS}: {never/total*100:.1f}%")
-
-    # Dimension 3: Curve Efficiency
-    print(f"\n--- Dimension 3: Curve Efficiency ---")
-
-    print(f"\n  Castable spell from hand (non-rock/amplifier):")
-    for t in range(1, NUM_TURNS + 1):
-        pct = stats["castable_spell_by_turn"][t] / total * 100
-        print(f"    T{t}: {pct:.1f}%")
-
-    print(f"\n  Curve-out rate (cast something T1-T4): {stats['curve_out_games']/total*100:.1f}%")
-
-    # Assessment
-    print(f"\n--- Mana Base Assessment ---")
-    med_t1 = statistics.median(stats["mana_by_turn"][1])
-    med_t3 = statistics.median(stats["mana_by_turn"][3])
-    med_t5 = statistics.median(stats["mana_by_turn"][5])
-    med_last = statistics.median(stats["mana_by_turn"][NUM_TURNS])
-    paid_mull_rate = mull.get(2, 0) / total * 100
-
-    print(f"\n  Median mana: T1={med_t1:.0f}, T3={med_t3:.0f}, T5={med_t5:.0f}, T{NUM_TURNS}={med_last:.0f}")
-
-    # Mana sources vs heuristic
-    total_sources = len(classified["lands"]) + len(classified["rocks"])
-    recommended = round(36 + (avg_cmc - 3.0) * 2)
-    if total_sources >= recommended:
-        print(f"  Mana sources: {total_sources} (adequate for avg CMC {avg_cmc:.2f})")
-    else:
-        print(f"  Mana sources: {total_sources} (light for avg CMC {avg_cmc:.2f}, heuristic suggests ~{recommended})")
-
-    if paid_mull_rate < 5:
-        print(f"  Paid mulligan rate: {paid_mull_rate:.1f}% — acceptable")
-    else:
-        print(f"  Paid mulligan rate: {paid_mull_rate:.1f}% — consider adding lands/rocks")
-
-    t3_zhulodok_pct = stats["commander_by_turn"][3] / total * 100
-    if t3_zhulodok_pct > 50:
-        print(f"  T3 Zhulodok: {t3_zhulodok_pct:.0f}% — strong acceleration")
-    else:
-        print(f"  T3 Zhulodok: {t3_zhulodok_pct:.0f}% — may want more fast mana")
-
-
-def _run_chunk(args):
-    """Worker function for multiprocessing."""
-    decklist, metadata, num_games = args
-    return run_simulation(decklist, metadata, num_games)
-
-
-def merge_stats(chunks: list[dict]) -> dict:
-    """Merge stats dicts from parallel simulation chunks."""
-    merged = {}
-    first = chunks[0]
-    for key in first:
-        vals = [c[key] for c in chunks]
-        sample = vals[0]
-        if isinstance(sample, int):
-            merged[key] = sum(vals)
-        elif isinstance(sample, list):
-            merged[key] = list(itertools.chain.from_iterable(vals))
-        elif isinstance(sample, Counter):
-            merged[key] = sum(vals, Counter())
-        elif isinstance(sample, dict):
-            sub_sample = next(iter(sample.values()), None)
-            if isinstance(sub_sample, list):
-                merged[key] = {k: list(itertools.chain.from_iterable(v[k] for v in vals))
-                               for k in sample}
-            else:
-                merged[key] = {k: sum(v[k] for v in vals) for k in sample}
-    return merged
-
-
-def export_enhanced_json(metadata: dict) -> dict:
-    """Reuse bulk exporter path so standalone JSON stays schema-compatible."""
-    import export_simulation_results as exporter
-
-    result = exporter.export_titan(metadata)
-    if not exporter.validate_output(result, "titan-convergence"):
-        raise ValueError("export_titan produced invalid simulation output")
-    return result
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Monte Carlo mana base simulation for Titan Convergence (Zhulodok)")
-    parser.add_argument("--json", action="store_true",
-                        help="Write simulation.json instead of console output")
-    args = parser.parse_args()
-
-    with open(DECK_FILE) as f:
-        deck_data = json.load(f)
-
-    with open(METADATA_FILE) as f:
-        metadata = json.load(f)
-
-    print("Building Titan Convergence decklist...")
-    decklist = build_decklist(deck_data)
-    print(f"Decklist: {len(decklist)} cards")
-
-    classified = classify_cards(decklist, metadata)
-    if args.json:
-        result = export_enhanced_json(metadata)
-        JSON_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        with open(JSON_OUTPUT, "w") as f:
-            json.dump(result, f, indent=2)
-        print(f"Written: {JSON_OUTPUT}")
-        print(f"Size: {JSON_OUTPUT.stat().st_size / 1024:.1f} KB")
-        return
-
-    avg_cmc = print_static_analysis(decklist, metadata, classified)
-
-    n_workers = os.cpu_count() or 4
-    chunk_size = NUM_GAMES // n_workers
-    remainder = NUM_GAMES % n_workers
-    chunks = [chunk_size + (1 if i < remainder else 0) for i in range(n_workers)]
-
-    print(f"\nRunning {NUM_GAMES:,} game simulations ({n_workers} workers)...")
-    with multiprocessing.Pool(n_workers) as pool:
-        results = pool.map(_run_chunk, [(decklist, metadata, n) for n in chunks])
-    stats = merge_stats(results)
-
-    print_results(stats, classified, avg_cmc)
-    print("\n" + "=" * 60)
-
+# What the exporter and the tests call on every deck's mana module (the tests
+# pin the shuffle through ``random``).
+ENGINE = TitanSimulation(DECK)
+random = mana_engine_lib.random
+build_decklist = ENGINE.build_decklist
+classify_cards = ENGINE.classify_cards
+commander_mulligan = ENGINE.commander_mulligan
+run_simulation = ENGINE.run_simulation
+_run_chunk = ENGINE.run_chunk
+merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
-    main()
+    ENGINE.main("Titan Convergence", "Zhulodok, Void Gorger")

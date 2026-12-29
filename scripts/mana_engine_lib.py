@@ -8,9 +8,11 @@ zada-hedron-grinder).
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
 to it. The engine owns the turn, the payment, the mulligan and the
 statistics, and names no card. ``Simulation``, which it is built on, is what
-does not turn on how a turn is played. The hand-read mana table
-(tests/fixtures/goldfish_mana.json) checks a deck's declaration from outside:
-nothing here or in a deck module may read it.
+does not turn on how a turn is played: titan-convergence, which plays turns of
+its own, builds its module's class on it and declares its facts as an
+``OwnTurns``; another deck takes that way with the owner's yes alone. The
+hand-read mana table (tests/fixtures/goldfish_mana.json) checks a deck's
+declaration from outside: nothing here or in a deck module may read it.
 """
 
 import argparse
@@ -212,7 +214,11 @@ class Category(Enum):
 
 @dataclass(frozen=True)
 class Land:
-    """``makes``: the one mana it taps for, or two or three, each a word:
+    """A land as a ``ManaDeck`` declares it and the engine plays it, its limits
+    included. An ``OwnTurns`` states ``makes`` (any number of {C}, or none),
+    ``entry`` and ``gives_up`` alone, and its deck's turns say what they do.
+
+    ``makes``: the one mana it taps for, or two or three, each a word:
     "{T}: Add {G}{U}" is "G U", and "Add three mana of any one color" is
     "W W W" in a deck of that colour alone; for a deck of more colours there is
     no form that keeps them of one. A land of two mana or three has no
@@ -848,8 +854,12 @@ class ManaDeck:
     def __reduce__(self):
         """How a worker process gets it: a read-only table cannot be sent, so
         its cards are, and the declaration is checked again there."""
-        return ManaDeck, tuple(dict(value) if isinstance(value, MappingProxyType) else value
+        return type(self), tuple(dict(value) if isinstance(value, MappingProxyType) else value
                                for value in (getattr(self, each.name) for each in fields(self)))
+
+    def own_record(self) -> dict:
+        """The record's keys beyond every deck's."""
+        return {key: lists() if figure is Figure.KIND_OUT else counts() for key, figure in self.figures.items()}
 
     @property
     def published(self) -> dict[str, Category]:
@@ -1097,6 +1107,57 @@ class ManaDeck:
         return result
 
 
+@dataclass(frozen=True)
+class OwnTurns:
+    """The facts of a deck that plays its own turns, as ``Simulation`` reads
+    them. A land says what it makes, colourless mana or none, whether it enters
+    tapped and how many others it takes (``gives_up``); what more it does, the
+    deck's turns say. ``sources``: its other mana cards, by where the
+    composition counts them, among the rocks or the spells. ``never_counted``:
+    those of them that no mulligan counts as a mana source, each with the
+    reason. ``first_turns``: the record's keys beyond every deck's, each a list
+    of turns, one for a game that has one. It has no colours. What the deck's
+    turns would ignore is refused here, and the tables are read-only copies."""
+    deck_id: str
+    commander: str
+    lands: Mapping[str, Land]
+    sources: Mapping[Category, tuple[str, ...]]
+    never_counted: Mapping[str, str]
+    first_turns: tuple[str, ...]
+    colours, figures = "", MappingProxyType({})
+    module, refusal, __reduce__ = ManaDeck.module, ManaDeck.refusal, ManaDeck.__reduce__
+
+    def __post_init__(self):
+        for table in ("lands", "sources", "never_counted"):
+            object.__setattr__(self, table, MappingProxyType(dict(getattr(self, table))))
+        for category, names in self.sources.items():
+            if category not in (Category.ROCKS, Category.SPELLS) or not isinstance(names, tuple):
+                raise self.refusal(f"sources: {category!r}: {names!r} is no tuple of ROCKS or SPELLS")
+        named = [name for names in self.sources.values() for name in names]
+        for name, times in Counter([*self.lands, *named, self.commander]).items():
+            if times > 1:
+                raise self.refusal(f"{name} is declared more than once")
+        for name, land in self.lands.items():
+            if not (isinstance(land, Land) and isinstance(land.makes, str) and set(land.makes.split()) <= {"C"}
+                    and is_spaced(land.makes) and land.entry in (Untapped(), Tapped())
+                    and (land.gives_up == 0 or is_count(land.gives_up))
+                    and land == Land(land.makes, 0, land.entry, gives_up=land.gives_up)):
+                raise self.refusal(f"{name}: {land} is not read: Land says what an OwnTurns states")
+        for name, reason in self.never_counted.items():
+            if name not in named or not (isinstance(reason, str) and reason and reason == reason.strip()):
+                raise self.refusal(f"never_counted: {name}: {reason!r} is no source of the deck with its reason")
+        for key in self.first_turns:
+            if key in standard_record(self.colours):
+                raise self.refusal(f"first_turns: {key!r} is a key of every deck's record")
+
+    def own_record(self) -> dict:
+        return {key: [] for key in self.first_turns}
+
+    @property
+    def published(self) -> dict[str, Category]:
+        return {name: category for category, names in self.sources.items() for name in names}
+
+
 # --- The record ---
 
 
@@ -1112,8 +1173,7 @@ def new_record(deck: "Declaration") -> dict:
     """What a run returns: the one contract the exporter and the tests read.
     By turn (1 to NUM_TURNS): lists hold one figure a game, integers count
     games. The deck's own figures come last."""
-    return {**standard_record(deck.colours),
-            **{key: lists() if figure is Figure.KIND_OUT else counts() for key, figure in deck.figures.items()}}
+    return {**standard_record(deck.colours), **deck.own_record()}
 
 
 def standard_record(colours: str) -> dict:
@@ -2007,7 +2067,9 @@ class Declaration(Protocol):
     lands: Mapping[str, Land | Fetch | NeverPlayed]
     published: Mapping[str, Category]       # the cards declared with a place in the composition
     colours: str                            # those of the record, in the order WUBRG
-    figures: Mapping[str, Figure | PayoffsCast]     # by turn: record, merge and console
+    figures: Mapping[str, Figure | PayoffsCast]     # the console's own lines
+
+    def own_record(self) -> dict: ...       # the record's keys beyond every deck's, empty
 
     def refusal(self, why: str) -> ValueError: ...
 
@@ -2016,8 +2078,8 @@ class Simulation(ABC):
     """A deck's mana simulation, but for how a turn is played. Its bound
     methods are the functions the exporter and the tests call on a deck module.
     ``deck`` answers what ``Declaration`` lists, and one that lacks an answer
-    is refused; the class of a kind of deck answers the rest, the abstract methods below, and Python refuses to
-    make one that lacks an answer."""
+    is refused; the class of a kind of deck answers the rest, the abstract
+    methods below, and Python refuses to make one that lacks an answer."""
 
     def __init__(self, deck: Declaration):
         if not isinstance(deck, Declaration):
@@ -2049,13 +2111,10 @@ class Simulation(ABC):
 
     @abstractmethod
     def play(self, game, record: dict) -> None:
-        """The ten turns of a game with its hand kept, into every key of the
-        record (``new_record``) but ``mulligan_attempts`` and
-        ``hand_land_counts``, which are counted by then. By turn:
-        ``mana_by_turn``, ``commander_by_turn``, ``castable_spell_by_turn``,
-        ``tapped_land_turns`` (turns 1 and 2) and, for each colour, how much of
-        it (``w_by_turn``) and whether none (``zero_w_by_turn``). By game:
-        ``commander_castable_turn``, ``curve_out_games``. And the deck's own."""
+        """The ten turns of a game with its hand kept, into the record's
+        ``mana_by_turn``, ``commander_castable_turn``, ``commander_by_turn``,
+        ``castable_spell_by_turn``, ``curve_out_games``, ``tapped_land_turns``,
+        two keys for each colour (``standard_record``) and the deck's own."""
 
     # Facts
 

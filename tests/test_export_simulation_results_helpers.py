@@ -2624,8 +2624,6 @@ class TurnOneDrawTests(unittest.TestCase):
                     decklist = ([self.FILLER] * 19 + [under, top] + [self.FILLER] * 5
                                 + [rock] * 2)
                     args = (decklist, metadata)
-                    if deck_id == "titan-convergence":  # run_simulation rebinds it
-                        self.addCleanup(setattr, module, "_land_set", module._land_set)
                     with patch("random.shuffle"):
                         stats = module.run_simulation(*args, num_games=1)
                     turn_one[top] = stats["mana_by_turn"][1]
@@ -2680,8 +2678,6 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
                 metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD,
                             self.NINE: self.NINE_CARD, **commander_of(deck_id)}
                 args = ([land] * 9 + [self.NINE] + [self.BLANK] * 6, metadata)
-                if deck_id == "titan-convergence":  # run_simulation rebinds it
-                    self.addCleanup(setattr, module, "_land_set", module._land_set)
                 with patch("random.shuffle"):
                     stats = module.run_simulation(*args, num_games=1)
                 self.assertEqual(
@@ -2728,11 +2724,9 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         return shuffle
 
     def _titan_run(self, module, decklist, metadata, deals):
-        """titan-convergence's run_simulation (its mulligan is inside it), one
-        game; the module-level _land_set it rebinds is restored afterwards."""
-        self.addCleanup(setattr, module, "_land_set", module._land_set)
+        """titan-convergence's run_simulation, one game."""
         with patch("random.shuffle", deals):
-            return module.run_simulation(decklist, metadata, num_games=1)
+            return module.run_simulation(decklist, {**metadata, **commander_of("titan-convergence")}, num_games=1)
 
     @staticmethod
     def _bad(decklist, blanks):
@@ -2769,8 +2763,6 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                 deals = self._deals((blanks, [land] * 7 + [self.BLANK] * 2),
                                     (blanks, [land] * 7 + [self.BLANK] * 2),
                                     ([land] * 7, [self.BLANK] * 9))
-                if deck_id == "titan-convergence":
-                    self.addCleanup(setattr, module, "_land_set", module._land_set)
                 with patch("random.shuffle", deals):
                     stats = module.run_simulation([land] * 7 + [self.BLANK] * 9, metadata,
                                                   num_games=1)
@@ -2790,8 +2782,6 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         # reach last.
         self.assertTrue(exporter.DECKS)
         for deck_id, _name, _export in exporter.DECKS:
-            if deck_id == "titan-convergence":
-                continue  # its mulligan is inside run_simulation: the next test
             for label, shape, bottomed in (("sources", (0, 7), "rock"),
                                            ("one land", (1, 6), "rock"),
                                            ("four lands", (4, 3), "rock"),
@@ -2813,9 +2803,9 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                         (2, sorted(kept), card, 10))
 
     def test_titan_convergence_bottoms_from_a_seven_of_lands_and_sources(self):
-        # titan-convergence mulligans inside run_simulation, so its kept
-        # hand's lands, the game's mana and the first turn with Zhulodok's six
-        # are the observable. Wastes (one mana) and Sol Ring ({1}: "{T}: Add
+        # Through a whole game of titan-convergence, which plays its own turns:
+        # its kept hand's lands, the game's mana and the first turn with
+        # Zhulodok's six. Wastes (one mana) and Sol Ring ({1}: "{T}: Add
         # {C}{C}", cast as soon as one mana is free, its mana usable at once);
         # the rest of the deck Probe Blanks. The bottomed card is the library's last card, drawn on turn
         # 10. A turn's mana is the most spendable at one point of it: each
@@ -3027,9 +3017,8 @@ class ManaSimGemstoneCavernsTests(unittest.TestCase):
         # would be castable from turn 1; exiling a Blank instead would leave
         # it castable too.
         module = importlib.import_module("mana_simulation_titan_convergence")
-        self.addCleanup(setattr, module, "_land_set", module._land_set)  # run_simulation rebinds it
         metadata = {"Gemstone Caverns": self.GEMSTONE_CAVERNS, "Wastes": CARDS["Wastes"],
-                    "Probe Two": CARDS["Probe Two"], self.BLANK: self.BLANK_CARD}
+                    "Probe Two": CARDS["Probe Two"], self.BLANK: self.BLANK_CARD, **commander_of("titan-convergence")}
         with_caverns = ["Gemstone Caverns", "Wastes", "Probe Two"] + [self.BLANK] * 4
         without = ["Wastes", "Wastes", "Probe Two"] + [self.BLANK] * 4
         blanks = [self.BLANK] * 10
@@ -13292,8 +13281,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
 
     def test_the_goldfish_counts_the_cards_its_mana_simulation_counts(self):
         """The case no game shows: which cards the two simulators count, deck
-        by deck. Every deck but titan-convergence has a declaration, whose
-        ``never_counted`` names are no source here either; each other
+        by deck. Every deck but titan-convergence is on ``MANA_DECKS``, and what
+        its declaration names in ``never_counted`` is no source here either; each other
         difference is listed, read by hand off what each simulator plays. Only
         the goldfish plays The Great Henge, eternal-agony's Mana Vault and
         Hydro-Channeler as mana; Sakura-Tribe Elder is a land search there.
@@ -23974,7 +23963,7 @@ class TransformFrontManaSourceTests(unittest.TestCase):
 
 class TitanLandExportTests(unittest.TestCase):
     """titan-convergence's lands at its export, which goes through the module's
-    own land tables (LAND_MANA and the land drop's ranking), not the
+    own land table (its declaration and the land drop's ranking), not the
     goldfish's. One mana-simulation game of the deck's own 99, its shuffle
     pinned: every nonland card of the hand and the draws has mana value 7 or
     more and makes no mana."""
