@@ -56,7 +56,7 @@ STAGES = {
                      EXPERIMENT / "engine-1b" / "build" / "buffers" / "mana-engine",
                      "6ce3437c47b6f49b2d1526b7f54f66cced41bdda"),
     # Payment in a kept list, not in new ones.
-    "payment": Stage("PENDING", EXPERIMENT / "engine-1b", ("--lto", "thin"),
+    "payment": Stage("dbb479e9", EXPERIMENT / "engine-1b", ("--lto", "thin"),
                      EXPERIMENT / "engine-1b" / "build" / "payment" / "mana-engine",
                      "11f21cb3ce792afd88d6a0232e973dc9929c50f3"),
 }
