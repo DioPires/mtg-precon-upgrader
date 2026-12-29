@@ -240,6 +240,91 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual(found, {"Lightning Greaves": ([2], 1), "Titan's Presence": ([2], 0)})
 
 
+class GemstoneCavernsMonumentTests(unittest.TestCase):
+    """Gemstone Caverns "If this card is in your opening hand and you're not
+    the starting player, you may begin the game with Gemstone Caverns on the
+    battlefield with a luck counter on it. If you do, exile a card from your
+    hand. / {T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead
+    add one mana of any color."; Forsaken Monument {5} "Whenever you tap a
+    permanent for {C}, add an additional {C}." With its luck counter the
+    Caverns is tapped for a colour, never for {C}, so the Monument adds
+    nothing to it. (Corrected 2026-12-29: the module added one.)"""
+
+    SEVEN = ["Gemstone Caverns", COSTLY] + ["Wastes"] * 4 + ["Forsaken Monument"]
+
+    def test_the_monument_adds_nothing_to_a_caverns_with_its_luck_counter(self):
+        # Not the starting player: the Caverns begins on the battlefield and
+        # Emrakul is exiled. Turns 1 to 4: a Wastes each beside it, 2, 3, 4
+        # and 5; turn 4's five pay the Monument. Turn 5: four Wastes, {C}{C}
+        # each, and the Caverns' one mana of a colour: 9.
+        with patch.object(sim.random, "random", return_value=0.0):
+            stats = pinned_game(self.SEVEN)
+        self.assertEqual(mana(stats, 6), [2, 3, 4, 5, 9, 9])
+
+    def test_the_monument_adds_one_to_a_caverns_played_from_the_hand(self):
+        # The starting player: the Caverns stays in the hand, is played as a
+        # land and has no luck counter, so it taps for {C}. Turn 5: five
+        # lands pay the Monument. Turn 6: five lands, {C}{C} each: 10.
+        with patch.object(sim.random, "random", return_value=0.99):
+            stats = pinned_game(self.SEVEN)
+        self.assertEqual(mana(stats, 6), [1, 2, 3, 4, 5, 10])
+
+
+class WayfarersBaubleTests(unittest.TestCase):
+    """Wayfarer's Bauble {1} "{2}, {T}, Sacrifice this artifact: Search your
+    library for a basic land card, put that card onto the battlefield tapped,
+    then shuffle." The Wastes it puts onto the battlefield comes out of the
+    library: with none there, nothing does. (Corrected 2026-12-29: the module
+    added a Wastes without looking at the library.) It is cast on turn 1 and
+    cracked on turn 2, and the Wastes makes mana from turn 3."""
+
+    def test_the_wastes_it_finds_makes_mana_from_the_next_turn(self):
+        # The kept seven: three Wastes, the Bauble, three fillers; a Wastes at
+        # the library's bottom. Turn 3: three Wastes and the one found, 4.
+        stats = pinned_game(["Wastes"] * 3 + ["Wayfarer's Bauble"] + [FILLER] * 3, rest=["Wastes"] + [FILLER] * 11)
+        self.assertEqual(mana(stats, 4), [1, 2, 4, 4])
+
+    def test_it_finds_nothing_in_a_library_with_no_basic_land(self):
+        # The same hand over a library whose one land, Blast Zone (no basic
+        # land), is at its bottom: the three lands of the hand and no more.
+        stats = pinned_game(["Wastes"] * 3 + ["Wayfarer's Bauble"] + [FILLER] * 3,
+                            rest=["Blast Zone"] + [FILLER] * 11)
+        self.assertEqual(mana(stats, 4), [1, 2, 3, 3])
+
+    def test_with_no_basic_land_to_find_it_is_not_cracked(self):
+        # Non-e2e: a game's record holds each turn's highest point, which is
+        # before the crack, so no game shows a Bauble cracked for nothing.
+        # One turn: three Wastes and the Bauble out, Blast Zone (no basic
+        # land) and a filler the library, the filler drawn. The Bauble stays
+        # on the battlefield and the one point is the three Wastes' 3 mana,
+        # none of it spent.
+        with patch.object(sim, "_land_set", {"Wastes", "Blast Zone"}):
+            state = sim.GameState([FILLER])
+            state.library = ["Blast Zone", FILLER]
+            state.battlefield_lands = ["Wastes"] * 3
+            state.battlefield_baubles = ["Wayfarer's Bauble"]
+            state.play_turn()
+        self.assertEqual((state.battlefield_baubles, [available for available, _ in state.points]),
+                         (["Wayfarer's Bauble"], [3]))
+
+    def test_the_wastes_it_finds_is_not_drawn_later(self):
+        # The kept seven: two Wastes, the Bauble, four fillers; the library's
+        # one Wastes is turn 4's draw. Turn 2 finds it: turn 3 makes 3, and
+        # turn 4 draws a filler, not a fourth land.
+        stats = pinned_game(["Wastes"] * 2 + ["Wayfarer's Bauble"] + [FILLER] * 4,
+                            rest=[FILLER] * 8 + ["Wastes"] + [FILLER] * 3)
+        self.assertEqual(mana(stats, 5), [1, 2, 3, 3, 3])
+
+    def test_it_takes_the_wastes_nearest_the_librarys_bottom(self):
+        # The library is not shuffled after a search (the module's notes), so
+        # which Wastes is taken is a choice: the last one the game would
+        # draw. The same hand, a Wastes at the bottom and one as turn 4's
+        # draw: turn 3 makes 3 and turn 4, which still draws a land, 4.
+        stats = pinned_game(["Wastes"] * 2 + ["Wayfarer's Bauble"] + [FILLER] * 4,
+                            rest=["Wastes"] + [FILLER] * 7 + ["Wastes"] + [FILLER] * 3)
+        self.assertEqual(mana(stats, 5), [1, 2, 3, 4, 4])
+
+
 class LandTableTests(unittest.TestCase):
     """A land with no entry stops the run (owner decision 2, 2026-11-30).
     Every land of the deck is played through the run by the mana-table guard

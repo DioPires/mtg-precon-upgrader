@@ -14,9 +14,24 @@ Ugin, Eye of the Storms ({7}, "0: Add {C}{C}{C}.") is cast after every rock and
 amplifier and makes {C}{C}{C} that turn and every later one, with no Forsaken
 Monument bonus (a loyalty ability taps nothing); he stays once cast (reads
 high), his other abilities are not read (a floor), and a mulligan does not
-count him as a mana source. Eldrazi Temple's second {C} is only for Eldrazi:
-it pays neither for him nor for the castable-spell figure's check of him
-(can_pay_ugin); every other cast and spell reads it in full.
+count him as a mana source. Eldrazi Temple's second {C} pays only for
+colourless Eldrazi spells and the abilities of colourless Eldrazi. Kept (reads
+high): only Ugin is refused it, his cast and the castable-spell figure's check
+of him (can_pay_ugin); it pays in full for every other card, the rocks, the
+amplifiers and Wayfarer's Bauble (its cast and its crack) included, which are
+no Eldrazi.
+Gemstone Caverns that began the game on the battlefield has a luck counter and
+is tapped for a colour, not for {C}: Forsaken Monument adds nothing to it. One
+played from the hand has none and makes {C}, to which the Monument adds. The
+one mana of a colour is pooled with the {C} and pays any cost: every printed
+mana cost of the deck and its commander with {C} in it has a generic part too,
+which that mana can pay.
+Wayfarer's Bauble moves a Wastes from the library onto the battlefield, the
+one nearest the library's bottom, so that the cards drawn before it stay the
+same; with none in the library it is not cracked. The library is not shuffled
+afterwards. By the card it is, with one land fewer in it: a later draw here is
+a land slightly too often and any other card slightly too seldom (lands read
+high, rocks low; the net effect on the mana is not measured).
 Kept stand-ins (read high): Ugin's Labyrinth always makes {C}{C}; Urza's
 Workshop scales with Urza's lands without counting artifacts. Darksteel
 Monolith makes no mana and is not a rock here (its {0} cast is not modelled,
@@ -57,8 +72,10 @@ NUM_TURNS = 10
 # text. A land with no entry stops the run (land_base_mana raises; owner
 # decision 2026-11-30), so a land added to the deck is read here first.
 # Board-dependent amounts are read in land_base_mana:
-# - Eldrazi Temple: 2 (its {C}{C} is only for Eldrazi; read in full, most
-#   spells are Eldrazi, except for Ugin: can_pay_ugin)
+# - Eldrazi Temple: 2 (its second {C} is only for colourless Eldrazi; read in
+#   full for every card but Ugin, rocks included, which reads high:
+#   can_pay_ugin)
+# - Gemstone Caverns: 1, {C}, or one mana of a colour with its luck counter
 # - Ugin's Labyrinth: 2 (imprint trivial; a stand-in that reads high when the
 #   hand holds no colourless card of mana value 7 or more)
 # - Ancient Tomb: 2 ({C}{C}); ranked with the two-mana lands
@@ -145,9 +162,10 @@ UGIN_MANA = 3
 
 
 def can_pay_ugin(available: int, battlefield_lands: list[str]) -> bool:
-    """Whether ``available`` mana pays for Ugin, no Eldrazi: each Eldrazi
-    Temple's second {C} (which no rock can be paid with either, so it is still
-    unspent) does not."""
+    """Whether ``available`` mana pays for Ugin, no Eldrazi: one mana for each
+    Eldrazi Temple, its second {C}, is held back from him. Only he is refused
+    it: the rocks and amplifiers cast before him are paid out of the whole of
+    ``available`` (kept, reads high)."""
     return available - battlefield_lands.count("Eldrazi Temple") >= UGIN_COST
 
 
@@ -216,10 +234,12 @@ def classify_cards(decklist: list[str], metadata: dict) -> dict:
     return classified
 
 
-def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, has_lens: bool) -> int:
+def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, has_lens: bool,
+                   caverns_lucky: bool) -> int:
     """Calculate mana a land produces given current board state.
 
-    `has_lens` is true only once Extraplanar Lens has exiled a Wastes. A land
+    `has_lens` is true only once Extraplanar Lens has exiled a Wastes.
+    `caverns_lucky` is true when Gemstone Caverns has its luck counter. A land
     with no LAND_MANA entry stops the run.
     """
     if name not in LAND_MANA:
@@ -256,8 +276,9 @@ def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, 
     elif name == "Wastes" and has_lens:
         base = 2
 
-    # Forsaken Monument: +1 to each colorless mana produced
-    if has_forsaken and base > 0:
+    # Forsaken Monument: one more {C} from a land tapped for {C}, which Gemstone
+    # Caverns with its luck counter (one mana of a colour instead) is not
+    if has_forsaken and not (name == "Gemstone Caverns" and caverns_lucky):
         base += 1
 
     # Extraplanar Lens only affects Wastes (handled above with has_lens)
@@ -285,6 +306,7 @@ class GameState:
         self.has_forsaken = False
         self.has_lens = False
         self.ugin_out = False
+        self.caverns_lucky = False  # Gemstone Caverns began on the battlefield, with a luck counter
         self.burst_rocks_active: dict[str, bool] = {}  # name -> was cast this turn
         self.battlefield_baubles: list[str] = []  # land-fetch artifacts waiting to crack
         self.pending_lands: list[str] = []  # lands a Bauble put onto the battlefield tapped (counted from next turn)
@@ -346,6 +368,10 @@ class GameState:
 
         return 3  # default 1-mana land
 
+    def _land_mana(self, name: str) -> int:
+        """The mana a land on the battlefield makes on this board."""
+        return land_base_mana(name, self.battlefield_lands, self.has_forsaken, self.has_lens, self.caverns_lucky)
+
     def _point(self, available: int):
         """Record a point of the turn: the mana spendable now and the hand."""
         self.points.append((available, tuple(self.hand)))
@@ -384,8 +410,7 @@ class GameState:
                 for _ in range(sac_count):
                     if self.battlefield_lands:
                         # Sac lowest-value land
-                        worst = min(self.battlefield_lands,
-                                    key=lambda l: land_base_mana(l, self.battlefield_lands, self.has_forsaken, self.has_lens))
+                        worst = min(self.battlefield_lands, key=self._land_mana)
                         self.battlefield_lands.remove(worst)
             self.battlefield_lands.append(land_name)
             if land_name in ENTERS_TAPPED:
@@ -435,11 +460,15 @@ class GameState:
             self.ugin_out = True
             self._point(available)
 
-        # Crack baubles on battlefield (costs 2, adds Wastes tapped — no mana this turn)
+        # Crack baubles on battlefield (costs 2, moves a Wastes from the library
+        # onto the battlefield tapped, no mana this turn; with none there to
+        # find, it is not cracked). list.remove takes the one nearest the
+        # library's bottom, index 0.
         for bname in list(self.battlefield_baubles):
             fetch = LAND_FETCH_DEFS[bname]
-            if available >= fetch["crack_cost"]:
+            if available >= fetch["crack_cost"] and fetch["fetches"] in self.library:
                 available -= fetch["crack_cost"]
+                self.library.remove(fetch["fetches"])
                 self.battlefield_baubles.remove(bname)
                 self.pending_lands.append(fetch["fetches"])
                 self._point(available)
@@ -467,7 +496,7 @@ class GameState:
             if tapped_lands[land]:
                 tapped_lands[land] -= 1
                 continue
-            total += land_base_mana(land, self.battlefield_lands, self.has_forsaken, self.has_lens)
+            total += self._land_mana(land)
 
         tapped_rocks = Counter(self.rocks_entered_tapped)
         for rock_name in self.battlefield_rocks:
@@ -545,7 +574,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
     # Every land has an entry in LAND_MANA: one with none stops the run,
     # before the first shuffle, whether or not a game draws it.
     for name in sorted(_land_set):
-        land_base_mana(name, [name], False, False)
+        land_base_mana(name, [name], False, False, False)
 
     # Stats collectors
     mana_by_turn = {t: [] for t in range(1, NUM_TURNS + 1)}
@@ -604,6 +633,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             if random.random() < 0.75:  # not the starting player
                 state.hand.remove("Gemstone Caverns")
                 state.battlefield_lands.append("Gemstone Caverns")
+                state.caverns_lucky = True
                 # Exile worst card (highest CMC non-land)
                 if state.hand:
                     non_lands = [c for c in state.hand if not state._is_land(c)]
