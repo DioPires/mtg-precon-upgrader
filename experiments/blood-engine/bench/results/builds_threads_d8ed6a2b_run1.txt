@@ -1,0 +1,53 @@
+Command, zsh, from the repository root: zsh builds.sh EMPTY_FOLDER
+The source is engine-1b/ of the working tree, before its commit; its files' sha1s come first in the output.
+--- builds.sh
+# Run from the repository root with an empty folder as $1 (an absolute path).
+set -e
+work=$1
+export BLOOD_TOOLCHAIN_AUTO=0
+built() {    # OUTPUT_NAME CACHE FLAGS...: a copy of the source in a new folder, the binary in another
+    name=$1 cache=$2; shift 2
+    source=$(mktemp -d "$work/source.XXXXXX") out=$(mktemp -d "$work/out.XXXXXX")
+    cp experiments/blood-engine/engine-1b/*.blood "$source/"
+    (cd "$source" && BLOOD_CACHE_DIR=$cache ~/.blood/bin/blood build "$@" -o "$out/$name" > /dev/null 2>&1)
+    echo "flags [$*] output name $name cache $([ "$cache" = "$HOME/.blood/cache" ] && echo usual || echo empty at the start):" \
+         "sha1 $(shasum "$out/$name" | cut -c1-40), $(stat -f %z "$out/$name") bytes"
+}
+(cd experiments/blood-engine/engine-1b && shasum *.blood)
+built mana-engine "$HOME/.blood/cache" --lto thin
+built mana-engine "$HOME/.blood/cache" --lto thin
+built mana-engine "$(mktemp -d "$work/cache.XXXXXX")" --lto thin
+for listed in engine engine-1b/build/lto engine-1b/build/ids engine-1b/build/buffers engine-1b/build/payment engine-1b/build/records engine-1b/build/threads; do
+    echo "listed $listed/mana-engine:" \
+         "sha1 $(shasum "experiments/blood-engine/$listed/mana-engine" | cut -c1-40)," \
+         "$(stat -f %z "experiments/blood-engine/$listed/mana-engine") bytes"
+done
+--- output
+Tue Dec 29 16:52:18 UTC 2026
+16:52  up 12 days,  7:53, 15 users, load averages: 32.34 23.93 28.10
+458dcbf8b426726d284324b6eb35b6ef98bed9e1  cards.blood
+c9b9d3fc9620eb97711bd820097a31ba025f58ae  cost.blood
+11ef3fc86b9576a98c5a77ec739376ccf37825e1  deals.blood
+0f4f857e26a4483ae2e35df8ac0769f9e418c619  engine.blood
+6c2fd40d01ff64f1602aa999c7c502c685f01118  game.blood
+688cedbdb721e60b255f8a6172da286018e9e120  ids.blood
+e1f72413c779add53c70a1c82ed3fa887423beb1  main.blood
+12e29920c1f9de0b06cc8c535ea4c93d7df21669  package.blood
+2309825e50fb67ca43679615effb87dba5e2e35d  pay.blood
+27be936dbb7f7a546aad9df36b1af5baabbfe1e2  record.blood
+cf865cc09a68f6d085f5430c50039ad596146beb  scratch.blood
+de3a6b5bc4dccf854c0f9a7354aad5da63838270  tables.blood
+b340f90821a533b12324650280e8c0fb5580bc44  wire.blood
+flags [--lto thin] output name mana-engine cache usual: sha1 d8ed6a2b97144cb6b43c94b6dc2e1bd444c71066, 881368 bytes
+flags [--lto thin] output name mana-engine cache usual: sha1 d8ed6a2b97144cb6b43c94b6dc2e1bd444c71066, 881368 bytes
+flags [--lto thin] output name mana-engine cache empty at the start: sha1 d8ed6a2b97144cb6b43c94b6dc2e1bd444c71066, 881368 bytes
+listed engine/mana-engine: sha1 0914dc2b4ec2a3483313b11c9c8d7ba7c621e138, 650392 bytes
+listed engine-1b/build/lto/mana-engine: sha1 24d00a1dc191b97505a92a9b7b5bf6ea796c1c33, 648296 bytes
+listed engine-1b/build/ids/mana-engine: sha1 05f511b16b2d8556a92670f293950b9a38ccfde4, 648328 bytes
+listed engine-1b/build/buffers/mana-engine: sha1 6ce3437c47b6f49b2d1526b7f54f66cced41bdda, 648344 bytes
+listed engine-1b/build/payment/mana-engine: sha1 11f21cb3ce792afd88d6a0232e973dc9929c50f3, 648328 bytes
+listed engine-1b/build/records/mana-engine: sha1 5ba75ad1986f2f221e198b71cdb1a279a6668eba, 648280 bytes
+listed engine-1b/build/threads/mana-engine: sha1 d8ed6a2b97144cb6b43c94b6dc2e1bd444c71066, 881368 bytes
+exit 0
+Tue Dec 29 16:52:27 UTC 2026
+16:52  up 12 days,  7:53, 15 users, load averages: 29.84 23.68 27.97

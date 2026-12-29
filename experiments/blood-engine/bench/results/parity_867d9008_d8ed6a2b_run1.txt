@@ -1,0 +1,10 @@
+Command, from the repository root: uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_parity.py -k [threads or threads]
+Settings: 100,000 games a deck, the default; binary threads d8ed6a2b, before its commit, on 1 thread (a request here holds one chunk).
+--- output
+Tue Dec 29 16:58:04 UTC 2026
+load averages: 10.18 23.08 27.18
+....                                                                     [100%]
+4 passed, 32 deselected in 116.27s (0:01:56)
+exit 0
+Tue Dec 29 17:00:00 UTC 2026
+load averages: 7.08 17.85 24.57

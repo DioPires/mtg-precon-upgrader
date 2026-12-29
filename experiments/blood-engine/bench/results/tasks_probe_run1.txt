@@ -1,0 +1,45 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/carrier.sh zsh $WORK/carrier.sh $WORK/probe1
+Settings: Blood 0.0.26; a program of its own, outside engine-1b/ and STAGES. Personal paths stripped.
+--- output
+Tue Dec 29 18:12:36 UTC 2026
+load averages: 30.04 24.40 21.39
+--- carrier.sh
+# carrier.sh FOLDER: what the pool says of itself, and how many of 200 tasks stand at once when 200 are asked for: each adds one to a shared
+# count, tells the highest it saw, and sleeps 20 ms. Beside it the shipped library's own text (blood show). Outside the experiment's packages.
+set -e
+here=${0:A:h}; mkdir -p $1; cd $1; export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0; B=$HOME/.blood/bin/blood
+cp $here/probe_main.blood main.blood; cat main.blood; $B build main.blood -o probe 2>&1 | tail -5 | sed 's#-> .*#-> probe#'
+for t in unset 1 16 64 200 0 5000; do if [ $t = unset ]; then env -u BLOOD_THREADS ./probe; else BLOOD_THREADS=$t ./probe; fi | sed "s/^/BLOOD_THREADS $t: /"; done
+for name in PAR_MAX_RUNS par_bounded_workers; do echo "== blood show std.tasks.$name"; $B show std.tasks.$name; done
+for name in for_n_bounded all_n; do echo "== blood show std.tasks.$name, its first lines"; $B show std.tasks.$name | sed -n 1,26p; done
+echo "== all_n, where an Err is recorded"; $B show std.tasks.all_n | grep -n "compare_exchange\|atomic_cas\|cas_at\|first" | head
+echo "== blood show std.tasks.Tasks, carrier_limit and width"; $B show std.tasks.Tasks | sed -n '24,42p'
+--- run
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.tasks.PoolTasks } {
+        let now: std.sync.Atomic<u64> = std.sync.Atomic.new(0u64)
+        let highest = std.tasks.for_n_bounded(200, 200, { _ =>
+            let standing = now.fetch_add(1u64, .SeqCst) + 1u64
+            try std.tasks.sleep(std.time.Duration.from_millis(20))
+            let _ = now.fetch_sub(1u64, .SeqCst)
+            standing
+        })
+        let most: u64 = 0
+        for each in highest { most = std.num.max(most, each) }
+        std.sys.Stdio.println("width ${std.tasks.Tasks.width()}, carrier_limit ${std.tasks.Tasks.carrier_limit()}, for_n_bounded(200, 200): $most at once")
+    }
+    0
+}
+error: no Blood workspace or package found in $WORK/probe1 (no workspace.blood or package.blood); pass --db DIR to read a stored branch
+env: ./probe: No such file or directory
+$WORK/carrier.sh:6: no such file or directory: ./probe
+$WORK/carrier.sh:6: no such file or directory: ./probe
+$WORK/carrier.sh:6: no such file or directory: ./probe
+$WORK/carrier.sh:6: no such file or directory: ./probe
+$WORK/carrier.sh:6: no such file or directory: ./probe
+$WORK/carrier.sh:6: no such file or directory: ./probe
+== blood show std.tasks.PAR_MAX_RUNS
+error: no Blood workspace or package found in $WORK/probe1 (no workspace.blood or package.blood); pass --db DIR to read a stored branch
+exit 2
+Tue Dec 29 18:12:36 UTC 2026
+load averages: 30.04 24.40 21.39

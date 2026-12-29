@@ -48,3 +48,22 @@ def test_no_run_starts_another_binary_than_the_one_recorded(start, monkeypatch, 
     with pytest.raises(ValueError, match="has the sha1 [0-9a-f]{40}, not the one recorded, 0914dc2b"):
         start()
     assert not (tmp_path / "started").exists()
+
+
+def test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s(monkeypatch, tmp_path):
+    # Not told by the real binaries, whose answers are the same on any number of
+    # threads. The one here writes what it is told; the caller has a setting of its own.
+    path = tmp_path / "mana-engine"
+    path.write_text("#!/bin/sh\necho $BLOOD_THREADS\n")
+    path.chmod(0o755)
+    stage = run.STAGES[run.STAGE_1]._replace(binary=path, sha1=run.sha1(path.read_bytes()), threaded=True)
+    monkeypatch.setitem(run.STAGES, "other", stage)
+    monkeypatch.setenv("BLOOD_THREADS", "7")
+    assert run.answered(nothing_to_play(), "other").stdout == "1\n"
+    assert run.answered(nothing_to_play(), "other", threads=16).stdout == "16\n"
+
+
+def test_a_binary_of_one_thread_is_not_started_for_several():
+    # It would play on one, and its figures would stand as those of several.
+    with pytest.raises(ValueError, match="stage1 plays on one thread, not on 16"):
+        run.answered(nothing_to_play(), run.STAGE_1, 16)

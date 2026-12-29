@@ -25,6 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 import compare
+import compare_layouts
 import compare_stages
 import python_baseline
 import run
@@ -36,6 +37,7 @@ SECONDS = {"loop_one_core": ["wall_s"], "engine_one_core": ["cpu_s"], "end_to_en
            "parallel": ["wall_s", "cpu_s"]}
 MIB = 2 ** 20
 BOTH = list(run.STAGES)[:2]     # stage 1 and the next one listed, whatever its label
+THREADED = [label for label, stage in run.STAGES.items() if stage.threaded]
 
 
 def compared(monkeypatch, tmp_path, *options: str) -> tuple[dict, object]:
@@ -60,6 +62,8 @@ def test_the_command_line_reports_every_figure_of_every_deck(tmp_path):
     assert (report["games"], report["pairs"], report["cpu_count"] > 0) == (GAMES, 4, True)
     assert report["binaries"] == {"stage1": {"commit": "f7ee7534", "flags": [],
                                              "sha1": "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"}}
+    assert report["threads"] == {"one_core": 1, "parallel": 1}
+    assert sum(report["cores"].values()) == report["cpu_count"]
     assert report["blood"].startswith("blood 0.0.26")
     assert [each["deck"] for each in report["decks"]] == list(wire.DECK_IDS)
     for deck in report["decks"]:
@@ -120,8 +124,12 @@ def test_every_listed_binary_is_timed_on_the_same_records(tmp_path):
     assert (list(report["binaries"]), report["pairs"]) == (labels, 2 * len(sides))
     assert deck.keys() == {"deck", "fingerprints", "void_samples", "positions", "figures", "against_first", "samples"}
     assert deck["void_samples"] == 0
-    assert deck["positions"] == {layout: {side: [2] * len(sides) for side in sides}
-                                 for layout in ("one_core", "parallel")}
+    # In one process on several threads only the binaries that play so, and Python.
+    several = ["python", *THREADED]
+    assert deck["positions"] == {
+        **{layout: {side: [2] * len(sides) for side in sides} for layout in ("one_core", "parallel")},
+        "one_process": {side: [2 * len(sides) // len(several)] * len(several) for side in several}}
+    assert report["threads"] == {"one_core": 1, "parallel": 1, "one_process": min(16, os.cpu_count())}
     # Each label's records are stage 1's, played here without compare.py's sides.
     engine, decklist, metadata = run.load("anvil-chorus")
     request = run.wire.build_request(engine, decklist, metadata, compare.blood_chunks(run, 32), "chunk")
@@ -133,6 +141,12 @@ def test_every_listed_binary_is_timed_on_the_same_records(tmp_path):
     assert (list(deck["figures"]), list(deck["against_first"])) == (labels, labels[1:])
     for figures in (*deck["figures"].values(), *deck["against_first"].values()):
         assert {name: list(figures[name]) for name in SECONDS} == SECONDS
+    assert [label for label, figures in deck["figures"].items() if "one_process" in figures] == THREADED
+    assert {each["side"] for each in deck["samples"][2 * len(sides) * (2 * len(sides) + 1):]} == {
+        "python_parallel", "blood_one_process"}
+    for label in THREADED:
+        assert list(deck["figures"][label]["one_process"]) == ["wall_s", "cpu_s"]
+        assert f"\n  {label}: one_process wall_s: python median " in done.stdout
     for beside in deck["against_first"].values():
         assert {len(ratio["samples"]) for figure in beside.values() for ratio in figure.values()} == {2 * len(sides)}
 
@@ -318,7 +332,9 @@ def test_the_figures_come_from_the_samples_they_name():
                 (side(39, loop_s=24, loop_cpu_s=28), side(9, (6, 7, 800), loop_s=3)),
                 (side(159, loop_s=60, loop_cpu_s=80), side(79, (11, 8, 1600), loop_s=2))]
     parallel = [(side(29), side(4, (1, 1, 1), (1, 1, 1)))]
-    found = compare.figures_of(one_core, parallel)
+    one_process = [(side(299), side(9, (1, 1, 1)))]
+    found = compare.figures_of(one_core, parallel, one_process)
+    assert {"parallel", "one_process"} <= found.keys()
 
     def samples(name, key):
         return [found[name][key][each]["samples"] for each in ("python", "blood", "python_over_blood")]
@@ -329,6 +345,8 @@ def test_the_figures_come_from_the_samples_they_name():
         [101, 41, 161], [21, 11, 81], [pytest.approx(4.809524), pytest.approx(3.727273), pytest.approx(1.987654)]]
     assert samples("parallel", "wall_s") == [[30], [5], [6.0]]
     assert samples("parallel", "cpu_s") == [[31], [6], [pytest.approx(5.166667)]]
+    assert samples("one_process", "wall_s") == [[300], [10], [30.0]]
+    assert samples("one_process", "cpu_s") == [[301], [11], [pytest.approx(27.363636)]]
     assert found["loop_one_core"]["wall_s"]["python_over_blood"] == {
         "median": 8.0, "min": 2.5, "max": 30.0, "samples": [2.5, 8.0, 30.0]}
     assert [found["loop_one_core"]["wall_s"][each]["median"] for each in ("python", "blood")] == [24, 3]
@@ -341,7 +359,9 @@ def test_the_figures_come_from_the_samples_they_name():
         "one_core": {"python": dict(zip(keys, ([102, 42, 162], [103, 43, 163], [104, 44, 164], [105, 45, 165]))),
                      "blood": dict(zip(keys, ([22, 12, 82], [23, 13, 83], [24, 14, 84], [25, 15, 85])))},
         "parallel": {"python": dict(zip(keys, ([32], [33], [34], [35]))),
-                     "blood": dict(zip(keys, ([7], [8], [9], [10])))}}
+                     "blood": dict(zip(keys, ([7], [8], [9], [10])))},
+        "one_process": {"python": dict(zip(keys, ([302], [303], [304], [305]))),
+                        "blood": dict(zip(keys, ([12], [13], [14], [15])))}}
 
 
 def test_a_label_is_set_against_the_first_by_the_samples_of_one_group():
@@ -442,19 +462,23 @@ def side_alone(monkeypatch, capsys, side: str, label: str) -> dict:
     return json.loads(capsys.readouterr().out)
 
 
-@pytest.mark.parametrize("side, processes, peaks", [("blood_one_core", 1, 3), ("blood_parallel", 16, 63)])
-def test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks(side, processes, peaks, monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("side, processes, threads, peaks", [
+    ("blood_one_core", 1, 1, 3), ("blood_parallel", 16, 1, 63), ("blood_one_process", 1, min(16, os.cpu_count()), 3)])
+def test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks(side, processes, threads, peaks, monkeypatch,
+                                                                 tmp_path, capsys):
     # Not told with the real binaries, whose answers are the same and whose peaks
     # are not known beforehand. The other label's is a shell script that leaves a
-    # line and plays stage 1.
+    # line, the threads it is told to play on, and plays stage 1. The caller's own
+    # setting is not the side's.
     # The kernel's figures are put in its place: a peak of 3 for the first
     # process to end and 4 for each of the others, 3 + 15 * 4 = 63; and a quarter
     # of a second of user time and half a second of system time for each.
     script, played = tmp_path / "mana-engine", tmp_path / "played"
-    script.write_text(f"#!/bin/sh\necho >> '{played}'\nexec '{run.binary_of(run.STAGE_1)}'\n")
+    script.write_text(f"#!/bin/sh\necho $BLOOD_THREADS >> '{played}'\nexec '{run.binary_of(run.STAGE_1)}'\n")
     script.chmod(0o755)
-    other = run.STAGES["stage1"]._replace(binary=script, sha1=run.sha1(script.read_bytes()))
+    other = run.STAGES["stage1"]._replace(binary=script, sha1=run.sha1(script.read_bytes()), threaded=True)
     monkeypatch.setitem(run.STAGES, "other", other)
+    monkeypatch.setenv("BLOOD_THREADS", "7")
     wait4, peak = os.wait4, itertools.chain([3], itertools.repeat(4))
 
     def waited(pid, options):
@@ -462,9 +486,15 @@ def test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks(side, processes
         return pid, status, SimpleNamespace(ru_utime=0.25, ru_stime=0.5, ru_maxrss=next(peak))
     monkeypatch.setattr(os, "wait4", waited)
     found = side_alone(monkeypatch, capsys, side, "other")
-    assert (len(found["binaries"]), len(played.read_text())) == (processes, processes)
+    assert (len(found["binaries"]), played.read_text()) == (processes, f"{threads}\n" * processes)
+    assert ("loop_s" in found) == (side == "blood_one_core")
     assert found["children_peak_sum_bytes"] == peaks
     assert {each["cpu_s"] for each in found["binaries"]} == {0.75}
+
+
+def test_a_side_of_several_threads_takes_no_binary_of_one(monkeypatch, tmp_path, capsys):
+    with pytest.raises(ValueError, match=f"stage1 plays on one thread, not on {min(16, os.cpu_count())}"):
+        side_alone(monkeypatch, capsys, "blood_one_process", run.STAGE_1)
 
 
 def test_the_label_reaches_the_side_s_process(monkeypatch, tmp_path, capfd):
@@ -538,13 +568,16 @@ def test_too_few_games_are_refused(games):
     pytest.param(["--labels", *BOTH, "--labels", "stage1"], "argument --labels: a label is there twice",
                  id="twice-in-two-options"),
     pytest.param(["--labels", BOTH[0], "--labels", BOTH[1], "--pairs", "4"],
-                 "argument --pairs: must be a multiple of 6, twice the number of sides", id="two-options-add-up"),
+                 "argument --pairs: must be a multiple of 6, the least that is a multiple of twice the sides of each layout", id="two-options-add-up"),
     pytest.param(["--side", "blood_one_core", "--labels", *BOTH], "argument --side: one label, not more",
                  id="a-side-of-two"),
     # Three sides: 4 is twice two, 3 and 9 are multiples of the sides alone.
     *(pytest.param(["--labels", *BOTH, "--pairs", pairs],
-                   "argument --pairs: must be a multiple of 6, twice the number of sides", id=f"{pairs}-groups")
-      for pairs in ("1", "3", "4", "9"))])
+                   "argument --pairs: must be a multiple of 6, the least that is a multiple of twice the sides of each layout", id=f"{pairs}-groups")
+      for pairs in ("1", "3", "4", "9")),
+    # Three sides, and two in the layout of one process: 6 is no multiple of 4.
+    pytest.param(["--labels", BOTH[0], THREADED[0], "--pairs", "6"],
+                 "argument --pairs: must be a multiple of 12, the least that is a multiple of twice the sides of each layout", id="in-every-layout")])
 def test_labels_and_groups_that_do_not_fit_are_refused(options, told):
     done = subprocess.run([sys.executable, compare.__file__, "--decks", "anvil-chorus", "--games", "32", *options],
                           capture_output=True, text=True)
@@ -597,7 +630,7 @@ def test_nothing_runs_without_the_recorded_binary(label, monkeypatch, tmp_path):
         "0000000000000000000000000000000000000000"))
 
 
-@pytest.mark.parametrize("script", [compare, compare_stages, shuffle_share, python_baseline])
+@pytest.mark.parametrize("script", [compare, compare_stages, compare_layouts, shuffle_share, python_baseline])
 def test_a_results_file_is_never_overwritten(script, tmp_path):
     out = tmp_path / "run1.json"
     out.write_text("an earlier run")
@@ -608,6 +641,7 @@ def test_a_results_file_is_never_overwritten(script, tmp_path):
 
 SHORTEST = {compare: ["--decks", "anvil-chorus"],
             compare_stages: ["--before", "stage1", "--now", "stage1", "--decks", "anvil-chorus", "--pairs", "1"],
+            compare_layouts: ["--before", "stage1", "--now", THREADED[0], "--decks", "anvil-chorus", "--pairs", "1"],
             shuffle_share: ["--decks", "anvil-chorus", "--reps", "1"],
             python_baseline: ["--deck", "anvil-chorus", "--reps", "1"]}
 
@@ -704,8 +738,8 @@ def test_a_write_that_fails_partway_keeps_the_report_before_it(monkeypatch, tmp_
     assert list(out.parent.iterdir()) == [out]
 
 
-@pytest.mark.parametrize("script, last", [(compare, 40), (compare_stages, 16), (shuffle_share, 1),
-                                          (python_baseline, 2)])
+@pytest.mark.parametrize("script, last", [(compare, 40), (compare_stages, 16), (compare_layouts, 16),
+                                          (shuffle_share, 1), (python_baseline, 2)])
 def test_a_first_write_that_fails_partway_leaves_no_file(script, last, monkeypatch, tmp_path, capsys):
     # ``last``: the last time each script asks for the load, with one deck.
     monkeypatch.setattr(sys, "argv", [script.__name__, *options(script, tmp_path / "run1.json")])

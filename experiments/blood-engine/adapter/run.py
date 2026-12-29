@@ -4,6 +4,7 @@ for one."""
 import hashlib
 import importlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,6 +35,7 @@ class Stage(NamedTuple):
     flags: tuple[str, ...]      # of ``blood build``, beside -o
     binary: Path
     sha1: str
+    threaded: bool = False      # whether it plays a request's chunks on several threads
 
 
 # Every binary by its label (README.md, Labelled binaries: how one is built and
@@ -63,6 +65,10 @@ STAGES = {
     "records": Stage("f0bda3a8", EXPERIMENT / "engine-1b", ("--lto", "thin"),
                      EXPERIMENT / "engine-1b" / "build" / "records" / "mana-engine",
                      "5ba75ad1986f2f221e198b71cdb1a279a6668eba"),
+    # A request's chunks on several threads, where it is asked for them.
+    "threads": Stage("PENDING", EXPERIMENT / "engine-1b", ("--lto", "thin"),
+                     EXPERIMENT / "engine-1b" / "build" / "threads" / "mana-engine",
+                     "acf305fbaf1ecb2bbe4be869d3309106bda5c057", threaded=True),
 }
 
 
@@ -83,11 +89,13 @@ def fault(label: str) -> str | None:
 SEEN = set()        # the entries, each with its file's time and size, that this process has seen to hold
 
 
-def binary_of(label: str) -> Path:
-    """The path of the label's binary, for whatever starts it: refused unless it
-    is the one recorded. A file is hashed once a process, and again once its time
+def binary_of(label: str, threads: int = 1) -> Path:
+    """The path of the label's binary, for whatever starts it on so many threads:
+    refused unless it is the one recorded and can play on them. A file is hashed once a process, and again once its time
     or size is another, so that a caller can have it done before its clock starts."""
     stage = STAGES[label]
+    if threads > 1 and not stage.threaded:
+        raise ValueError(f"{label} plays on one thread, not on {threads}")
     file = stage.binary.stat() if stage.binary.exists() else None
     seen = file and (stage, file.st_mtime_ns, file.st_size)
     if seen not in SEEN:
@@ -110,13 +118,20 @@ class Result(NamedTuple):
     loop_ns: list[int]          # each chunk's loop wall time
 
 
-def answered(request: wire.Request, label: str = STAGE_1) -> subprocess.CompletedProcess:
+def on_threads(threads: int) -> dict[str, str]:
+    """The environment for a binary that is to play on so many threads: this
+    process's, whose own ``BLOOD_THREADS``, if any, is not passed on."""
+    return {**os.environ, "BLOOD_THREADS": str(threads)}
+
+
+def answered(request: wire.Request, label: str = STAGE_1, threads: int = 1) -> subprocess.CompletedProcess:
     """What the label's binary writes for ``request``, unread."""
-    return started(binary_of(label), request)
+    return started(binary_of(label, threads), request, threads)
 
 
-def started(binary: Path, request: wire.Request) -> subprocess.CompletedProcess:
-    return subprocess.run([binary], input=wire.encode(request), capture_output=True, encoding="utf-8")
+def started(binary: Path, request: wire.Request, threads: int) -> subprocess.CompletedProcess:
+    return subprocess.run([binary], input=wire.encode(request), capture_output=True, encoding="utf-8",
+                          env=on_threads(threads))
 
 
 def run_blood(request: wire.Request, label: str = STAGE_1) -> Result:
@@ -125,10 +140,10 @@ def run_blood(request: wire.Request, label: str = STAGE_1) -> Result:
     return played(binary_of(label), request)
 
 
-def played(binary: Path, request: wire.Request) -> Result:
-    """``run_blood`` for a caller with a clock running: ``binary`` is what
-    ``binary_of`` gave it before the clock started."""
-    done = started(binary, request)
+def played(binary: Path, request: wire.Request, threads: int = 1) -> Result:
+    """``run_blood``, on so many threads, for a caller with a clock running:
+    ``binary`` is what ``binary_of`` gave it before the clock started."""
+    done = started(binary, request, threads)
     return decoded(done.stdout, done.stderr, done.returncode, request)
 
 

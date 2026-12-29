@@ -1,0 +1,156 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/mutate_harness.py uv run python $WORK/mutate_harness.py . 19 57
+Settings: edits 19 and 57 of run 1 again: 19, whose text the code no longer had, in its new form; 57 against the test that asserts the number of cores (run 1 named another, which passed). The rest of the script is run 1's. Personal paths stripped.
+--- output
+Tue Dec 29 17:39:58 UTC 2026
+load averages: 14.29 21.01 19.88
+--- mutate_harness.py
+"""python mutate_harness.py REPO [NUMBER...]: each edit of one of the harness's files (bench/compare.py where none is named) in a scratch copy of
+the experiment, against the one test named (of tests/test_bench.py where no file is). "caught": pytest's exit code 1 and its "1 failed"; the first line of what failed beside it."""
+import shutil, subprocess, sys, tempfile
+from pathlib import Path
+REPO = Path(sys.argv[1]).resolve(); TOP = Path(tempfile.mkdtemp()).resolve(); COPY = TOP / "experiments" / "blood-engine"
+shutil.copytree(REPO / "experiments" / "blood-engine", COPY, ignore=shutil.ignore_patterns("results", "__pycache__"))
+(COPY / "bench" / "results").symlink_to(REPO / "experiments" / "blood-engine" / "bench" / "results")
+for name in ("scripts", "data", "tests"):
+    (TOP / name).symlink_to(REPO / name)
+WHOLE = {name: (COPY / name).read_text() for name in ("bench/compare.py", "bench/compare_stages.py", "bench/compare_layouts.py", "adapter/run.py")}
+E="test_each_label_s_samples_are_its_binary_s_at_every_position"; C="test_the_command_line_reports_every_figure_of_every_deck"
+V="test_a_sample_out_of_bounds_is_void_and_the_run_fails"; R="test_labels_and_groups_that_do_not_fit_are_refused"
+A="test_every_listed_binary_is_timed_on_the_same_records"; O="test_the_order_of_the_sides_is_a_williams_design"
+B="test_each_side_is_as_often_at_each_position_and_after_each_other"; G="test_one_void_sample_leaves_its_group_out_for_every_side"
+F="test_the_figures_come_from_the_samples_they_name"; U="test_a_label_is_set_against_the_first_by_the_samples_of_one_group"
+L="test_labels_of_other_records_are_not_compared"; X="test_what_the_process_before_is_across_the_groups"
+VOID='not any(each.get("void") for each in group.values())'
+M=[
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",O+"[PAB-order1]"),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",B+"[5]"),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row[::-1] if number // k % 2 else row",O+"[PABC-order2]"),
+("dict.fromkeys((step, k - step))","dict.fromkeys((k - step, step))",O+"[PABCD-order3]"),
+("first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]","first = list(range(k))",B+"[4]"),
+("first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]","first = list(range(k))",E),
+("sides[(each + number) % k]","sides[each % k]",A),
+("sides[(each + number) % k]","sides[(each - number) % k]",O+"[PABCD-order3]"),
+("sides[(each + number) % k]","sides[(each + 2 * number) % k]",X+"[5-others3-itself3]"),
+('["--labels", label]','["--labels", "stage1"]',"test_the_label_reaches_the_side_s_process"),
+('details.pop("chunks", record)','(details.pop("chunks", record), record)[1]',L+"[chunks-that-cancel]"),
+("expected[language] = expected[language] or played[\"fingerprint\"]\n                if played[\"fingerprint\"] != expected[language]:",
+ "expected[label] = expected.get(label) or played[\"fingerprint\"]\n                if played[\"fingerprint\"] != expected[label]:",L+"[other-deals]"),
+('"chunks": chunks}\n\n\ndef python_parallel','"chunks": [chunks]}\n\n\ndef python_parallel',A),
+('nargs="+", action="extend"','nargs="+"',R+"[twice-in-two-options]"),
+('nargs="+", action="extend"','nargs="+"',R+"[two-options-add-up]"),
+("if args.side and len(args.labels) > 1:","if False:",R+"[a-side-of-two]"),
+("if len(set(args.labels)) < len(args.labels):","if False:",R+"[twice]"),
+("if args.pairs % balanced:","if False:",R+"[1-groups]"),
+("math.lcm(*(2 * len(sides)","math.lcm(*(len(sides)",R+"[9-groups]"),
+(VOID,VOID.replace("any","all"),G),
+(VOID,'not group.get(labels[0], {}).get("void")',G),(VOID,'not group.get(labels[-1], {}).get("void")',G),
+("for group in played[1:] if","for group in played if",G),("for group in played[1:] if","for group in played if",E),
+(VOID,"True",V),
+('if not check["held"]]','if not check["held"] and blood is group[labels[0]]]',V),
+('["position"] == place for','["position"] <= place for',G),
+("beside(PYTHON, label, held))","beside(PYTHON, labels[0], held))",G),("beside(PYTHON, label, held))","beside(PYTHON, labels[0], held))",E),
+('beside(labels[0], label, (','beside(label, labels[0], (',G),('beside(labels[0], label, (','beside(label, labels[0], (',E),
+("for label in labels[1:]}}","for label in labels}}",A),
+("group[label] = played\n","group[label] = played if number != 3 else groups[layout][2][label]\n",E),
+('return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])',
+ 'return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs]) | {"median": statistics.fmean([read(first, key) / read(other, other_key) for first, other in pairs])}',U),
+('return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])',
+ 'return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs]) | {"median": statistics.fmean([read(first, key) / read(other, other_key) for first, other in pairs])}',F),
+('ratio(one_core, "loop_s", "loop_s")','ratio(one_core, "wall_s", "wall_s")',U),
+('ratio(one_core, "binary.cpu_s", "binary.cpu_s")','ratio(one_core, "cpu_s", "cpu_s")',U),
+('found["parallel"] = {key: ratio(parallel','found["parallel"] = {key: ratio(one_core',U),
+("{next(iter(result['figures']))} over","{label} over",E),
+("bench_decks(report, args.decks, args.labels,","bench_decks(report, args.decks, args.labels[:1],","test_a_binary_that_changes_during_the_run_writes_no_results[the-second]"),
+("binaries(args.labels)","binaries(args.labels[:1])","test_nothing_runs_without_the_recorded_binary[the-second]"),
+("args.pairs = args.pairs or balanced","args.pairs = args.pairs or 2 * balanced",C),
+# The records fingerprinted before the side's peak is read; the peak test takes the largest gap of three samples.
+*(((('    records = details.pop("chunks", record)\n', '    told = python_baseline.fingerprint(details.pop("chunks", record))\n'),
+    ('"fingerprint": python_baseline.fingerprint(records)', '"fingerprint": told')), None,
+   f"test_a_side_s_peak_leaves_out_its_fingerprint[{side}]") for side in ("python", "blood")),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",V),
+]
+OLD=len(M)
+P="test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks"; T="test_compare_layouts.py::"; S="test_stages.py::"; Q="test_compare_stages.py::"
+SIDE1,SIDE16,SIDEP=P+"[blood_one_core-1-1-3]",P+"[blood_parallel-16-1-63]",P+"[blood_one_process-1-16-3]"
+RUN,LAY,STG="adapter/run.py","bench/compare_layouts.py","bench/compare_stages.py"
+CLI=T+"test_the_command_line_reports_every_deck_with_its_control_and_curve"; TOLD=T+"test_each_process_is_told_its_threads"
+PEAK=T+"test_peaks_and_cpu_time_are_added_up_over_the_processes"; ONE=Q+"test_the_command_line_reports_every_deck_with_its_control"
+TELL=S+"test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s"; ALONE=S+"test_a_binary_of_one_thread_is_not_started_for_several"
+# Several threads (change 6).
+M+=[
+('"parallel": 1, "one_process": WORKERS}','"parallel": 1, "one_process": 1}',SIDEP),
+('    del details["loop_s"]       # its chunks overlap: their loops add up to no time that passed\n','',SIDEP),
+('                                  THREADS["parallel"])\n','                                  THREADS["one_process"])\n',SIDE16),
+('THREADS = {"one_core": 1,','THREADS = {"one_core": 2,',SIDE1),
+('stderr=subprocess.PIPE, env=env)','stderr=subprocess.PIPE)',SIDEP),
+('math.lcm(','max(',R+"[in-every-layout]"),
+('for layout, pairs in (("parallel", parallel), ("one_process", one_process)):','for layout, pairs in (("parallel", parallel),):',F),
+('("parallel", parallel), ("one_process", one_process)) if pairs}','("parallel", parallel)) if pairs}',F),
+('"one_process": ("python_parallel",','"one_process": ("python_one_core",',A),
+('"one_process": ("python_parallel", "blood_one_process")','"one_process": ("python_parallel", "blood_parallel")',A),
+('if THREADS[layout] == 1 or run.STAGES[label].threaded]','if THREADS[layout] == 1]',A),
+('for level in range(int(printed("sysctl", "-n", "hw.nperflevels")))]','for level in range(1)]',C),
+('"threads": {layout: THREADS[layout] for','"threads": {layout: 1 for',A),
+('run.binary_of(label, THREADS[side.removeprefix("blood_")])','run.binary_of(label)',"test_a_side_of_several_threads_takes_no_binary_of_one"),
+(RUN,'{**os.environ, "BLOOD_THREADS": str(threads)}','{"BLOOD_THREADS": str(threads), **os.environ}',TELL),
+(RUN,'if threads > 1 and not stage.threaded:','if False:',ALONE),
+(RUN,'return started(binary_of(label, threads), request, threads)','return started(binary_of(label, threads), request, 1)',TELL),
+(RUN,'                          env=on_threads(threads))','                          env=on_threads(1))',TELL),
+(STG,'encoding="utf-8", env=env)','encoding="utf-8")',Q+"test_a_binary_is_timed_on_one_thread_whatever_the_caller_s_setting"),
+(STG,'"threads": THREADS,','"threads": 16,',ONE),
+(STG,'        if measure in judged:','        if measure in JUDGED:',CLI),
+(LAY,'"peak_bytes": compare.peak_sum(took)','"peak_bytes": max(each["peak_bytes"] for each in took)',PEAK),
+(LAY,'"largest_peak_bytes": max(each["peak_bytes"] for each in took)','"largest_peak_bytes": compare.peak_sum(took)',PEAK),
+(LAY,'sum(each["cpu_s"] for each in took)','took[0]["cpu_s"]',PEAK),
+(LAY,'each_on = threads or compare.THREADS["parallel"]','each_on = threads or compare.THREADS["one_process"]',TOLD),
+(LAY,'now: compare.THREADS["one_process"]}\n','now: 1}\n',TOLD),
+(LAY,'"again": before}','"again": now}',TOLD),
+(LAY,'(place + number) % len(CURVE)','place',TOLD),
+(LAY,'for number in range(curve + 1 if curve else 0)','for number in range(curve)',TOLD),
+(LAY,'for played in rounds[1:] for each in played','for played in rounds for each in played',CLI),
+(LAY,'"whole_s": decoded - start','"whole_s": answered - start',CLI),
+(LAY,'"wall_s": answered - encoded','"wall_s": answered - start',CLI),
+(LAY,'([chunks] if threads else [[chunk] for chunk in chunks])','([[chunk] for chunk in chunks])',CLI),
+(LAY,'"now": compare.THREADS["one_process"]}, "method"','"now": 1}, "method"',CLI),
+(LAY,'"answer_sha1": run.sha1(text.encode())','"answer_sha1": run.sha1(texts[0])',CLI),
+(LAY,'    if other := {','    if False and {',T+"test_a_curve_of_other_answers_is_not_told"),
+(LAY,'    if args.before == args.now:','    if False:',T+"test_labels_that_do_not_fit_are_refused[one-binary-twice]"),
+(LAY,'choices=threaded,','choices=run.STAGES,',T+"test_labels_that_do_not_fit_are_refused[a-binary-of-one-thread]"),
+(STG,'                    if found != records:','                    if False:',T+"test_a_binary_of_other_records_is_not_compared"),
+]
+M=[each if len(each) == 4 else ("bench/compare.py", *each) for each in M]
+M = [M[int(each) - 1] for each in sys.argv[2:]] or M
+caught = 0; gone = []
+def played(test):
+    done = subprocess.run(["uv", "run", "--with", "pytest", "python", "-B", "-m", "pytest", "-q", "-x", "--no-header", "-p",
+                           "no:cacheprovider", str(COPY / "tests") + "/" + (test if "::" in test else "test_bench.py::" + test)], cwd=REPO, capture_output=True, text=True)
+    return done.returncode, done.stdout.splitlines()
+for test in dict.fromkeys(test for *_, test in M):
+    code, lines = played(test)
+    print("as it is:", test, "|", lines[-1], flush=True)
+    assert code == 0, lines
+for number, (name, old, new, test) in enumerate(M, 1):
+    path, whole = COPY / name, WHOLE[name]
+    edits = old if new is None else ((old, new),)
+    text = whole
+    if any(whole.count(a) != 1 for a, _ in edits):
+        gone.append(number); print(number, "ANCHOR GONE", edits, flush=True); continue
+    for a, b in edits:
+        text = text.replace(a, b)
+    path.write_text(text)
+    code, lines = played(test)
+    hit = code == 1 and lines[-1].startswith("1 failed"); path.write_text(whole)
+    caught += hit
+    why = next((line for line in lines if line.startswith("E ")), "-").replace(str(TOP), "COPY")
+    print(number, name, "caught" if hit else f"*** NOT CAUGHT, exit {code}", "|", test, "|", edits[-1][1][-70:].replace("\n", " "), "|", why[:130], flush=True)
+shutil.rmtree(TOP)
+print("caught", caught, "of", len(M), "; distinct edits", len({(str(old), new) for _, old, new, _ in M}), "; anchors gone", gone, flush=True)
+--- run
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[9-groups] | 1 passed in 0.11s
+as it is: test_the_command_line_reports_every_figure_of_every_deck | 1 passed in 7.23s
+1 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[9-groups] | math.lcm(*(len(sides) | E       AssertionError: assert (0, 'started:...9 max 0.99\n') == (2, '')
+2 bench/compare.py caught | test_the_command_line_reports_every_figure_of_every_deck | for level in range(1)] | E       AssertionError: assert 6 == 18
+caught 2 of 2 ; distinct edits 2 ; anchors gone []
+exit 0
+Tue Dec 29 17:40:19 UTC 2026
+load averages: 13.45 20.40 19.69

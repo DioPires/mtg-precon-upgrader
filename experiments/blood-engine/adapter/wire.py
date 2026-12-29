@@ -32,9 +32,27 @@ The binary's side
 - Exit 0: stdout holds one ``Response``. stderr holds one line a chunk, in
   order, and nothing else: ``chunk INDEX loop_ns NANOSECONDS`` (both decimal,
   INDEX from 0), the wall time of what Python's ``run_simulation`` does for the
-  chunk: the land and type line checks, the cost cache and the games.
+  chunk: the land and type line checks, the cost cache and the games. Since
+  ``threads`` those checks and the tables made from the card data are made once
+  for the request, before its first chunk, and are in no chunk's time.
 - Exit 2: the request is refused. stdout is empty and stderr's last line is the
-  message. Any other exit is a crash.
+  message; before it stand the lines of the chunks played before the refusal.
+  Any other exit is a crash, 101 a program that stopped itself (an index out of
+  bounds, a number too large): stdout is empty then too.
+- ``BLOOD_THREADS`` in the environment, since ``threads`` (a binary before it
+  does not read it): on how many threads the chunks are played, each chunk on
+  one: a whole number from 1 to 64 in decimal digits, no sign, blank or leading
+  zero; not set, 1. Any other value is refused (exit 2), once stdin is read and
+  before the request is.
+- On several threads stdout is, byte for byte, what it is on one, and so are the
+  chunks that have a line on stderr, their order, the message and the exit, but
+  for the last case below. Every chunk is played, and nothing is written before
+  the last has ended. Then come the lines, those of the chunks before the lowest
+  one that is refused and none after it, though it was played; and that chunk's
+  message, whichever was refused first. The chunks' times overlap: their sum is
+  no time that passed. A program that stops itself leaves no chunk's line, where
+  on one thread those of the chunks before stand; and it stops (101) even where
+  an earlier chunk is refused, where on one thread it is never reached (2).
 - Refused, beside what does not decode (the message names the field): a name
   twice in a table or in ``cards`` (the message holds the name); and, with
   "deal" in the message, a deal that is not a permutation of the decklist's
@@ -45,7 +63,7 @@ The binary's side
 - Refused since ``records`` (Python and the binaries listed before it play it):
   a decklist whose cards make more than 65,535 mana together, every copy
   counted.
-- Both are checked at the start of each run of the simulation, before its first
+- Both are told at the start of each run of the simulation, before its first
   game: one run a chunk in the mode "chunk", of no games too, and one a game in
   "per_game". So the timer lines of chunks of no games in "per_game" that stand
   before the first game come first, and a request in "per_game" that plays no

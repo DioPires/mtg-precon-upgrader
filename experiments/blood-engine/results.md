@@ -238,6 +238,9 @@ One row a change, each against its predecessor only: the last change kept before
 | 3, lists kept from game to game (run 2) | `ids`, `buffers` | -12.5% | -11.1% | -8.7% | -10.5% | -11.2% | -8.7% | kept |
 | 4, payment without building lists (run 4) | `buffers`, `payment` | -35.8% | -37.8% | -37.9% | -35.3% | -37.9% | -37.3% | kept |
 | 5, records in arrays | `payment`, `records` | -7.9% | -10.5% | -9.4% | -5.4% | -11.0% | -9.1% | kept |
+| 6, threads (run 2), on one thread | `records`, `threads` | -0.4% | -2.2% | -1.4% | -0.1% | -3.0% | -1.2% | within the noise on each; kept by the rule below |
+
+Change 6 is not judged by cycles but on the whole request, one process on 16 threads against 16 processes: 63, 64 and 67% less wall time (2.7, 2.8 and 3.0 times as fast). Memory: by resident size an estimated 22 and 24% less (the median pair; the weak ends of the intervals are 15 and 18%) than the 16 held at once on anvil-chorus and zada-hedron-grinder, under a condition that is observed and not guaranteed; everything else not decided; no loss shown. It holds 5.5 to 7.5 times as much as the largest of the 16, at 400,000 games 9.7 to 11.3 times (Change 6, threads).
 
 ### Change 0, the harness: stage 1 against itself
 
@@ -1077,9 +1080,302 @@ No coverage run: of the Python measured, only a new entry of the table in `adapt
 | `write_lists` as a function with a closure, not inlined and inlined, against the loops written out, n = 15 | 1.01, 1.02, 1.01; 1.00, 1.00, 0.98 |
 | 65,536 mana with the refusal left out (the mutant "width: not refused"), one game | every turn's total 0 |
 
+### Change 6, threads: `threads`
+
+**Kept.** The owner's rule for this change (2026-12-29, the plan's Decisions, item 3): it is judged on the whole request, and kept "if one process with 16 threads beats today's 16 processes on wall time or peak memory on at least one deck and loses on none, and the binary at one thread does not lose on cycles"; gain and loss are read as for every change, by the interval of the median paired ratio against the control's. Against it:
+
+- **Wall time: a gain on all three decks**, 63 to 67% less (2.7 to 3.0 times as fast).
+- **Memory: a conditional gain on two decks by resident size, everything else undecided**, on the benchmark's request. By resident size the one process holds an estimated 22 and 24% less (the median pair; the weak ends of the intervals are 15 and 18%) than the 16 held at once on anvil-chorus and zada-hedron-grinder. That is not guaranteed: what the 16 held is estimated from below, and the estimate is a lower bound only if no living process's size fell by more than 48 KiB between two of its readings. The upper bound is sound: against it the one process holds 50% less (48 to 53) and 53% less (48 to 59), medians with their intervals; the gain is that at most. On broodfire-hatchery, and on every deck by footprint, which leaves out the pages that processes share, nothing is decided. How that is known: Memory held at once, below.
+- **No loss shown on either**, on any deck. For memory that is less than "no loss": where it is not decided, the measurements leave room for one.
+- **On one thread** the binary is within the noise on cycles on all three decks.
+
+Read with the memory verdict:
+
+- Against the largest of the 16 processes alone, the one process takes 5.5 to 7.5 times as much at 100,000 games, and 9.7, 9.7 and 11.3 times at 400,000 (`compare_layouts_memory_400000_records_threads_run2.json`). No single process grew smaller; what fell, where a gain is shown, is the estimate of what the 16 held together, and that only under its condition: no living process's size falling by more than 48 KiB between two readings.
+- At 400,000 games nothing is decided, by either measure, on any deck.
+- Which measure answers "how much memory does the layout need": the footprint, with the shared pages, just under 1 MiB, added once on either layout. The resident sizes of 16 processes count them 16 times. So the conditional gain by resident size is in part a matter of how it counts.
+
+**Changed by the review of 2026-12-29.** The verdict on memory first rested on the sum of the 16 processes' peaks, called "at most what they held at once" and read as if it were what they held. It is an upper bound: a process that has ended holds nothing while another peaks. A figure below an upper bound proves no gain. Runs 1 and 2 of `compare_layouts` carry that reading in their text (`method`) and their `verdict` on `peak_bytes`; the files stay as they were written, and the script now gives no verdict on that figure.
+
+**Changed again by its second round, the same day.** The lower bound that took its place, "at least 40, 27 and 41% less", was not one, for two reasons, and is withdrawn. It counted processes that had ended, whose resident size macOS goes on telling until their parent asks for their end. And it took a process to have held, between two readings, the less of the two, which a size that dips between them breaks. Both were then looked at on this machine (Memory held at once). Run 1 of the two `compare_layouts_memory` files carries those figures in `held_least_bytes`, `sampled` and `memory_verdict`; their "at most" stands.
+
+**And its wording by the third round.** The figure that replaced it was called a lower bound without its condition. It is an estimate, and a lower bound only under that condition (Memory held at once). The figures are the same. Run 2 of the two `compare_layouts_memory` files still says "a lower bound", without the condition, in its text (`method`); the files stay as they were written.
+
+`engine-1b/`: the source of `records` with the request's chunks played on `BLOOD_THREADS` threads (`main.blood`, all of the schedule) and what a run reads of the decklist and the card data made once a request (`Board` in `engine.blood`). `records` (binary `5ba75ad1`) before, `threads` (binary `acf305fb`) now, both `--lto thin`; `threads` has no commit yet in the raw files ("PENDING"): the sha1 ties it to its source.
+
+**The schedule** (`main.blood`), in short; the contract is in `adapter/wire.py`, "The binary's side":
+
+- `BLOOD_THREADS`, 1 to 64, 1 where it is not set, anything else refused. One chunk is one task in both modes, so in "per_game" a chunk's games are played one after another by one thread.
+- On one thread: a plain loop, as in `records`, without a pool. On several: `std.tasks.for_n_bounded`, whose results come back in the chunks' order, whichever ended first.
+- A chunk's thread plays it, writes its records as text and drops them. What waits for the join is that text, a piece a chunk; the pieces are written to stdout one after another and never joined.
+- After the join the results are gone through from the lowest chunk: its timer line, its text; at the first refusal, the message, and nothing after it.
+- **`Board`, an abstraction that this change adds** and the plan's table of them does not name (`engine.blood`; made by `ManaEngine.board`): the tables that a run reads of the decklist and the card data. One is made a request, and every chunk reads it. Before, each run of the simulation made its own.
+- What the chunks share, they read (`Playing`). What a chunk changes (its dealer, its two memos of costs, its lists, its record, its writer) is made in `play` or in `run_simulation` for it alone.
+
+**One core**: `compare_stages_records_threads_run2.json`, 2026-12-29, 17:17 to 17:19, load 8 at the start; 100,000 games a deck in 16 chunks, one process on one thread each (`BLOOD_THREADS=1`), n = 30 pairs of each kind a deck, after a warm-up.
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.9955 (0.9853 to 1.0171) | 1.0064 (0.9940 to 1.0297) | within the noise | 0.9994 (0.9805 to 1.0073) | 1.0045 (0.9958 to 1.0224) | within the noise | 7 to 8, median 8 |
+| zada-hedron-grinder | 0.9778 (0.9379 to 0.9933) | 1.0046 (0.9742 to 1.0228) | within the noise | 0.9699 (0.9404 to 0.9920) | 1.0036 (0.9697 to 1.0261) | within the noise | 7 to 8, median 7 |
+| broodfire-hatchery | 0.9861 (0.9802 to 0.9990) | 0.9933 (0.9850 to 1.0083) | within the noise | 0.9881 (0.9748 to 0.9976) | 0.9924 (0.9813 to 1.0107) | within the noise | 7 to 9, median 8 |
+
+The other figures, before and now: medians of the 30 samples of each side.
+
+| Deck | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.98 and 0.98 | 0.24 and 0.24 s | 0.25 and 0.25 s | 0.9958 (0.9796 to 1.0113) | 1.0051 (0.9943 to 1.0337) | 15.5 and 9.3 MiB | 0.6037 (0.5769 to 0.6307) | 4.03 and 4.02 | 0.9973 (0.9967 to 0.9977) |
+| zada-hedron-grinder | 0.81 and 0.79 | 0.20 and 0.19 s | 0.21 and 0.20 s | 0.9649 (0.9249 to 0.9923) | 0.9974 (0.9646 to 1.0306) | 15.6 and 9.2 MiB | 0.5819 (0.5547 to 0.6225) | 3.50 and 3.49 | 0.9966 (0.9958 to 0.9974) |
+| broodfire-hatchery | 1.24 and 1.24 | 0.30 and 0.30 s | 0.32 and 0.32 s | 0.9822 (0.9719 to 0.9959) | 0.9896 (0.9709 to 1.0098) | 31.2 and 17.2 MiB | 0.5507 (0.5413 to 0.5635) | 4.61 and 4.59 | 0.9962 (0.9957 to 0.9967) |
+
+- Every answer has stage 1's bytes. Zada-hedron-grinder's cycles, 0.9778 (0.9379 to 0.9933), lie below 1 and overlap the control's: no gain is claimed.
+- Peak memory falls on one thread too, by 31 to 45% over two runs: 40, 42 and 45% here, 31, 38 and 44% in `memory_threads_acf305fb_run1.txt` (below). What changed there is that a chunk's text is a piece of its own, let go of only once it is written, where `records` adds every chunk to one buffer. That this is the cause is inferred.
+- **Not explained**: anvil-chorus on one thread peaks at 8.5, 9.3 and 10.7 MiB in the three tables of this section that hold it (the thread counts, this one, the chunks). The binary and the request are the same; the scripts that start it differ.
+
+**The timers' boundary moved: an accepted departure from the plan.** The plan has the tables built inside a chunk's timer. In `threads` the land checks and the tables (`Board`) are made once a request, before the first chunk's clock starts, and are in no chunk's `loop_ns`. The owner accepted it on 2026-12-29 (the plan's Decisions, item 4); nothing is rebuilt. Its size, once a request: 70, 66 and 82 microseconds (anvil-chorus, zada-hedron-grinder, broodfire-hatchery; medians of 200 processes, 57 to 198 at the ends, load 7: `memory_threads_acf305fb_run1.txt`, part 2). `records` makes them in each of the 16 chunks, inside the timers. So the 16 lines of `threads` leave out what is about 1.1, 1.1 and 1.3 ms of those of `records` (16 times the figure above, not timed in `records` itself), 0.5, 0.6 and 0.4% of a request on one thread.
+
+| Reads `loop_ns`, so leaves that work out for `threads` | Reads the whole process, so counts it |
+|---|---|
+| `compare.py`: "loop, one core" (`loop_one_core`), against Python and against the first label | `compare.py`: "engine, one core" CPU, which for Blood is that of its whole process; "end to end", wall and CPU; "parallel" and "one process", wall and CPU; every peak |
+| the timer lines on stderr themselves | `compare_stages.py`: cycles, instructions, CPU, wall, peak memory |
+| `tests/test_chunk_schedule.py`, whether chunks overlap | `compare_layouts.py`: wall, CPU, memory, the adapter's time, the whole |
+
+No time, memory figure or ratio in the tables of change 6 reads `loop_ns`; the count of chunks at once and one of the one-off measurements do. The final run's "loop, one core" will.
+
+**One process against 16**: `compare_layouts_records_threads_run2.json` (`bench/compare_layouts.py`), the same day, 17:19 to 17:21, load 6 to 7; the same request. Before: 16 processes of `records`, a chunk of 6,250 games each, started by 16 threads of one Python process, as `compare.py` plays Blood in parallel. (The exporter's own layout today is another: 16 Python processes of `multiprocessing`, 6,250 games each.) Now: one process of `threads` on 16 threads. n = 30 pairs a deck and as many of the control (before against before), alternating. Each ratio is the median of the paired ratios with its 95% interval.
+
+| What | Deck | 16 processes and one | Change | Control | Verdict |
+|---|---|---|---|---|---|
+| **Wall, the binaries** | anvil-chorus | 75 and 28 ms | 0.3716 (0.3511 to 0.4118) | 1.0061 (0.9608 to 1.0443) | gain |
+| **Wall, the binaries** | zada-hedron-grinder | 72 and 26 ms | 0.3585 (0.3409 to 0.3855) | 1.0110 (0.9741 to 1.0242) | gain |
+| **Wall, the binaries** | broodfire-hatchery | 126 and 41 ms | 0.3322 (0.3150 to 0.3502) | 0.9864 (0.9478 to 1.0581) | gain |
+| Peak memory: the sum of 16 (an upper bound of what they held at once), and the one | anvil-chorus | 60.4 and 21.2 MiB | 0.3512 (0.3469 to 0.3583) | 0.9992 (0.9985 to 1.0009) | none: an upper bound |
+| Peak memory: the sum of 16 (an upper bound of what they held at once), and the one | zada-hedron-grinder | 60.5 and 21.1 MiB | 0.3497 (0.3448 to 0.3541) | 0.9996 (0.9972 to 1.0012) | none: an upper bound |
+| Peak memory: the sum of 16 (an upper bound of what they held at once), and the one | broodfire-hatchery | 68.8 and 33.0 MiB | 0.4780 (0.4695 to 0.4868) | 1.0007 (0.9990 to 1.0026) | none: an upper bound |
+| Peak memory: the largest of 16, and the one | anvil-chorus | 3.9 and 21.2 MiB | 5.5172 (5.4280 to 5.6069) | 1.0000 (0.9939 to 1.0000) | not judged |
+| Peak memory: the largest of 16, and the one | zada-hedron-grinder | 3.9 and 21.1 MiB | 5.4990 (5.3923 to 5.5657) | 1.0000 (0.9959 to 1.0040) | not judged |
+| Peak memory: the largest of 16, and the one | broodfire-hatchery | 4.4 and 33.0 MiB | 7.5240 (7.4014 to 7.6607) | 1.0000 (1.0000 to 1.0036) | not judged |
+| CPU, the binaries, summed | anvil-chorus | 0.265 and 0.240 s | 0.9074 (0.8811 to 0.9147) | 1.0107 (0.9993 to 1.0246) | not judged |
+| CPU, the binaries, summed | zada-hedron-grinder | 0.222 and 0.198 s | 0.8857 (0.8737 to 0.8967) | 1.0092 (0.9864 to 1.0249) | not judged |
+| CPU, the binaries, summed | broodfire-hatchery | 0.329 and 0.305 s | 0.9200 (0.8973 to 0.9341) | 0.9945 (0.9741 to 1.0113) | not judged |
+| Adapter: requests built and encoded | anvil-chorus | 6.6 and 0.4 ms | 0.0562 (0.0544 to 0.0593) | 1.0047 (0.9901 to 1.0217) | not judged |
+| Adapter: requests built and encoded | zada-hedron-grinder | 6.4 and 0.4 ms | 0.0570 (0.0547 to 0.0577) | 0.9892 (0.9565 to 1.0226) | not judged |
+| Adapter: requests built and encoded | broodfire-hatchery | 15.2 and 0.5 ms | 0.0303 (0.0288 to 0.0316) | 1.0747 (0.9988 to 1.5564) | not judged |
+| Adapter: answers decoded, checked, merged | anvil-chorus | 70 and 68 ms | 0.9803 (0.9560 to 1.0012) | 0.9966 (0.9772 to 1.0071) | not judged |
+| Adapter: answers decoded, checked, merged | zada-hedron-grinder | 70 and 69 ms | 0.9909 (0.9521 to 1.0191) | 1.0098 (0.9707 to 1.0286) | not judged |
+| Adapter: answers decoded, checked, merged | broodfire-hatchery | 222 and 209 ms | 0.9459 (0.9141 to 0.9575) | 1.0092 (0.9787 to 1.0560) | not judged |
+| The whole, adapter included | anvil-chorus | 152 and 97 ms | 0.6351 (0.6196 to 0.6457) | 0.9970 (0.9626 to 1.0477) | not judged |
+| The whole, adapter included | zada-hedron-grinder | 150 and 96 ms | 0.6470 (0.6231 to 0.6527) | 1.0133 (0.9759 to 1.0261) | not judged |
+| The whole, adapter included | broodfire-hatchery | 364 and 249 ms | 0.6870 (0.6739 to 0.6932) | 1.0195 (0.9941 to 1.0592) | not judged |
+
+- **What the wall time holds**: from before Python makes its pool of threads (16, or one for the one process) until that pool is gone, on both sides: the pool made, each binary started, its request written, its answer read, its end waited for, the pool taken down. The adapter's two rows are its own time, before and after; the whole is all three.
+- The adapter reads and checks the answer after the clock of the binaries: 68, 69 and 209 ms, now two and a half to five times what the binary takes, and hardly changed (5% less on broodfire-hatchery). The request, built and encoded once and not 16 times, takes 0.4 to 0.5 ms and not 6 to 15.
+- Where the wall time went was not measured. Inferred: starting 16 processes and reading 16 pipes from one Python process.
+
+**Memory held at once**, between an upper bound and an estimate from below, by two measures. `compare_layouts.py --memory`, 2026-12-29, the same request and pairs, n = 30 pairs a deck and as many of the control, alternating.
+
+- **Resident size**: the pages a process has in memory. A page that several share, of the binary or of the system's libraries, counts in each.
+- **Footprint**, macOS's: a process's own pages, compressed ones and page tables too. Shared pages count in none. For one of the 16 it is 0.84 MiB less than the resident size (median of the highest of each), for the one process 0.84 to 0.95.
+- **At most**: each process is taken to hold its highest from before it is started until its end is known; the largest sum over processes that were there together.
+- **At least, an estimate**, a lower bound only under the condition below: a sampler, a process of its own, reads every process of the binary, over and over (`bench/held_memory.py`; macOS's `proc_pid_rusage`). Between two sweeps, each process that the later one finds alive counts with what the earlier one read, less 48 KiB. The most over all pairs of sweeps, or the highest of the largest process where that is more.
+- **One process**: its own highest, both measures exact: the system's count at its end.
+- **The rule**, that of every verdict here, one bound at a time. Less, under the same condition: the interval of the one process against "at least" lies wholly below 1 and below the control's. More: against "at most", wholly above both. Else: not decided by these measurements.
+
+**The condition**: no living process's size falls by more than 48 KiB between two of its readings. The 16 cannot be read at one instant, and what happens between two readings is not seen, so it is observed and cannot be shown. Two processes that hold 10 and 1 MiB in turn, 11 together at every moment, could both be read at 10, twice: 19.91 for a true 11. What speaks for it, on this machine:
+
+- **A process that has ended is told as if it held its memory.** One real child, not asked for yet: resident size as before, 110.5 MB, footprint 0, its exit time set (`ended_processes_threads_run1.txt`). In 10 rounds a deck beside a sampler 4 to 9% of the readings were of such processes (`_run2.txt`). They are left out now, by the exit time. (Both files are reruns of 19:54, after the memory runs below, with the scripts that they print. The first runs, before `bench/held_memory.py` was changed, are what led to the change; their output was not kept. The files' second line, "before bench/held_memory.py was changed", is true of those and not of the reruns. The sampler of the second, `watch.py`, is the script's own; the processes were played by `compare_layouts.py` as changed.)
+- **A living process's size does fall, by 48 KiB at most, but for its start and its end.** Each of the 16 chunks alone, 3 rounds, at 100,000 and 400,000 games: 288 processes, 10,306,508 readings, one every microsecond or so in the median, 3 to 18% of the time in gaps over 50 us (`size_falls_records_run1.txt`, the readings beside it; also made at 19:54, a rerun, through `held_memory.py` as changed; a first run before the change, with another limit for the start, was not kept). While a process is started it can fall by 608 KiB, before it has held 1 MiB; it counts from there on. In its last reading of all one fell by 1.5 MiB.
+- **At its end** the system takes the memory back before it says that the process has ended. The two runs below hold six such falls, 1.0 to 8.2 MiB, each in the last reading of its process alive (`size_falls_in_memory_runs_run1.txt`).
+- **Each sample's own readings are held against the condition.** Where they break it the sampler's figure is left out, and the largest process's highest stands alone: 6 of the 744 samples.
+- **A sweep that does not come can raise the estimate**, by hiding such a fall. Without sweep 454 of anvil-chorus's sample 45 at 100,000 games, the one that saw a process end, the resident estimate of that sample is 37.375 MiB and not 3.8125 (found by a reviewer, made again from the kept readings; samples and sweeps counted from 0).
+
+**Every figure can be made again**: each reading (time, process, both sizes, ended or not) is kept, a file a deck, `..._run2_sweeps_DECK.json.xz`, 8.6 MB in all. `bench/recompute_memory.py` makes the bounds, intervals and verdicts from them and stops at one that differs; none did (`recompute_memory_run1.txt`, `recompute_memory_400000_run1.txt`; both were made before the script printed the condition, so they say "at least" and "less" without it).
+
+The benchmark's request, 100,000 games, `compare_layouts_memory_records_threads_run2.json`, 19:43 to 19:45, load 18 to 33. MiB, medians; ratios one process over 16:
+
+| Deck | Measure | One process | 16, at least (estimate) | 16, at most | One against at least | Control | One against at most | Control | Reading |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | resident | 22.3 | 28.4 | 45.2 | 0.7845 (0.7243 to 0.8460) | 1.0547 (0.9839 to 1.1886) | 0.5036 (0.4670 to 0.5170) | 0.9996 (0.9379 to 1.0690) | less |
+| anvil-chorus | footprint | 21.3 | 21.3 | 35.1 | 0.9837 (0.9142 to 1.0932) | 1.0515 (0.9785 to 1.1796) | 0.6222 (0.5765 to 0.6383) | 0.9995 (0.9382 to 1.0692) | not decided by these measurements |
+| zada-hedron-grinder | resident | 21.7 | 28.9 | 47.2 | 0.7608 (0.6733 to 0.8207) | 0.9408 (0.8840 to 1.0090) | 0.4733 (0.4084 to 0.5213) | 1.0055 (0.9952 to 1.0854) | less |
+| zada-hedron-grinder | footprint | 20.8 | 21.8 | 36.6 | 0.9572 (0.8474 to 1.0349) | 0.9404 (0.8858 to 1.0064) | 0.5837 (0.5008 to 0.6415) | 1.0074 (0.9933 to 1.0823) | not decided by these measurements |
+| broodfire-hatchery | resident | 33.5 | 35.7 | 47.5 | 0.9323 (0.8712 to 1.0036) | 0.9594 (0.8820 to 1.0859) | 0.6745 (0.6373 to 0.7061) | 0.9637 (0.9054 to 1.0035) | not decided by these measurements |
+| broodfire-hatchery | footprint | 32.5 | 28.1 | 38.3 | 1.1545 (1.0920 to 1.2491) | 0.9623 (0.8796 to 1.0701) | 0.8133 (0.7697 to 0.8545) | 0.9625 (0.9056 to 1.0051) | not decided by these measurements |
+
+The same with 400,000 games, `compare_layouts_memory_400000_records_threads_run2.json`, 19:45 to 19:53, load 28 to 36:
+
+| Deck | Measure | One process | 16, at least (estimate) | 16, at most | One against at least | Control | One against at most | Control | Reading |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | resident | 95.8 | 99.0 | 143.1 | 0.9878 (0.9014 to 1.1032) | 1.0419 (0.9923 to 1.0768) | 0.6774 (0.6440 to 0.7320) | 1.0057 (0.9681 to 1.0493) | not decided by these measurements |
+| anvil-chorus | footprint | 94.9 | 87.7 | 130.4 | 1.1085 (1.0117 to 1.2404) | 1.0438 (0.9979 to 1.0839) | 0.7358 (0.6995 to 0.7950) | 1.0061 (0.9681 to 1.0503) | not decided by these measurements |
+| zada-hedron-grinder | resident | 96.0 | 99.1 | 145.0 | 0.9600 (0.9109 to 1.1157) | 0.9729 (0.8757 to 1.1429) | 0.6607 (0.6447 to 0.7331) | 0.9991 (0.9133 to 1.0780) | not decided by these measurements |
+| zada-hedron-grinder | footprint | 95.1 | 87.1 | 132.0 | 1.0798 (1.0169 to 1.2456) | 0.9660 (0.8714 to 1.1476) | 0.7191 (0.6998 to 0.7953) | 0.9990 (0.9138 to 1.0786) | not decided by these measurements |
+| broodfire-hatchery | resident | 156.1 | 158.5 | 213.4 | 1.0268 (0.9326 to 1.0833) | 0.9754 (0.9476 to 1.0733) | 0.7593 (0.7307 to 0.7817) | 1.0009 (0.9876 to 1.0086) | not decided by these measurements |
+| broodfire-hatchery | footprint | 155.3 | 145.0 | 199.9 | 1.1139 (1.0076 to 1.1853) | 0.9719 (0.9421 to 1.0795) | 0.8068 (0.7758 to 0.8302) | 1.0013 (0.9869 to 1.0093) | not decided by these measurements |
+
+- **Less by resident size on anvil-chorus and zada-hedron-grinder, under the condition**: an estimated 22 and 24% less (the median pair; the weak ends of the intervals are 15 and 18%). Not guaranteed. The other ten are not decided. No "more".
+- **How wide what is left open is, by footprint**: at 100,000 games the one process is 38, 42 and 19% below the most that the 16 can have held; against the estimate from below it is 2 and 4% below and 15% above. At 400,000, 26, 28 and 19% below the most and 11, 8 and 11% above the estimate.
+- **A closer upper bound, looked at after the runs** and no part of the rule: a process that the next sweep finds alive counts with that reading and 48 KiB more, and not with its highest. It rests on the same condition, and changes no reading. By footprint the 16 then held at most 25.3, 24.6 and 30.4 MiB, the one process against them 0.8727 (0.7982 to 0.9714), 0.8531 (0.7682 to 0.9286) and 1.0564 (1.0087 to 1.1523), about 6% more on broodfire-hatchery (-1.06x), within the noise: the control there is 0.9766 (0.8500 to 1.0679); at 400,000 games 1.0483, 1.0363 and 1.0788, each interval on both sides of 1. So on broodfire-hatchery the one process may well need a little more than the 16 held. `memory_closer_upper_bound_run1.txt`.
+- **One measure against the other**, as a reviewer set them: the one process's resident peak over the footprint seen of the 16. Off run 1 0.89, 1.12 and 0.83, and 1.19, 1.00 and 1.06 at 400,000 games, as they had it but for 1.20; off run 2 1.03, 1.00 and 1.19, and 1.12, 1.09 and 1.12. It charges the shared pages to the one process and to none of the 16, so it reads a little high for the one: by just under 1 MiB, 3 to 5% at 100,000 games and 1% at 400,000. The rows by footprint above are the like for like.
+- A sample of the 16 processes had 741, 650 and 1,166 sweeps that saw one or more (medians over all 93 samples of a deck, the three of the warm-up among them; 187 the fewest), a sweep every 0.09 to 0.12 ms; the longest gap of a sample was 2 to 4 ms in the median and 16 ms at the most. At 400,000 games 1,542, 1,548 and 2,677, 0.11 to 0.12 ms, 3 to 5 ms and 32 ms. A gap that misses a higher moment makes the estimate lower; one that misses a fall makes it higher (above).
+- The sampler takes a core of its own, and the wall time of these runs is not judged. Without it more processes overlapped (below).
+- A chunk of 25,000 games grows its rows past the 10,000 that they are given at the start (Where the memory goes, below), and the one process keeps 16 such texts until the join: what it holds more at 400,000 games.
+
+**Without the sampler**, `compare_layouts_records_threads_run3.json`, 18:04 to 18:06, load 12 to 23, the benchmark's request, n = 30 pairs a deck: the wall time again a gain on each, 119 to 37, 100 to 30 and 139 to 42 ms: 0.3089 (0.3002 to 0.3339), control 0.9934 (0.9610 to 1.0301); 0.2816 (0.2677 to 0.3103), control 1.0024 (0.9809 to 1.0362); 0.3058 (0.2922 to 0.3281), control 1.0210 (0.9572 to 1.0423). "At most" for the 16 was 53.1, 53.2 and 68.7 MiB, more than beside the sampler.
+
+**By the number of threads**, the same run as the table One process against 16 (run 2), one process of `threads`, 5 rounds a deck after a warm-up, medians with the least and the most; load 6 to 7. The machine has 18 cores of two kinds, 6 that macOS names "Super" and 12 "Performance". Which core a thread ran on was not looked at. On 16 threads five samples spread widely; the 30 of the pairs above have medians of 28, 26 and 41 ms.
+
+| Threads | Deck | Wall | Times as fast as one | CPU | Peak memory |
+|---|---|---|---|---|---|
+| 1 | anvil-chorus | 225 ms (224 to 227) | 1.0 | 0.218 s (0.217 to 0.220) | 8.5 MiB (8.5 to 8.5) |
+| 1 | zada-hedron-grinder | 189 ms (183 to 194) | 1.0 | 0.181 s (0.176 to 0.185) | 8.6 MiB (8.5 to 10.2) |
+| 1 | broodfire-hatchery | 305 ms (289 to 321) | 1.0 | 0.289 s (0.277 to 0.301) | 16.4 MiB (16.4 to 17.8) |
+| 2 | anvil-chorus | 118 ms (114 to 128) | 1.9 | 0.219 s (0.214 to 0.227) | 9.8 MiB (9.2 to 10.4) |
+| 2 | zada-hedron-grinder | 97 ms (95 to 101) | 1.9 | 0.176 s (0.175 to 0.180) | 9.9 MiB (9.2 to 11.0) |
+| 2 | broodfire-hatchery | 164 ms (157 to 168) | 1.9 | 0.289 s (0.282 to 0.292) | 17.9 MiB (17.9 to 19.3) |
+| 4 | anvil-chorus | 67 ms (65 to 74) | 3.4 | 0.221 s (0.219 to 0.232) | 13.0 MiB (12.4 to 14.7) |
+| 4 | zada-hedron-grinder | 60 ms (57 to 62) | 3.1 | 0.183 s (0.180 to 0.188) | 13.1 MiB (12.3 to 14.0) |
+| 4 | broodfire-hatchery | 93 ms (87 to 99) | 3.3 | 0.293 s (0.282 to 0.310) | 21.5 MiB (21.0 to 23.4) |
+| 8 | anvil-chorus | 39 ms (39 to 39) | 5.8 | 0.227 s (0.225 to 0.228) | 15.9 MiB (15.3 to 16.7) |
+| 8 | zada-hedron-grinder | 36 ms (33 to 38) | 5.3 | 0.191 s (0.184 to 0.199) | 16.7 MiB (15.6 to 17.6) |
+| 8 | broodfire-hatchery | 55 ms (53 to 57) | 5.6 | 0.292 s (0.288 to 0.298) | 26.9 MiB (25.0 to 27.1) |
+| 16 | anvil-chorus | 33 ms (28 to 35) | 6.8 | 0.241 s (0.238 to 0.244) | 21.1 MiB (19.6 to 22.1) |
+| 16 | zada-hedron-grinder | 28 ms (24 to 40) | 6.8 | 0.200 s (0.193 to 0.214) | 21.1 MiB (20.5 to 22.3) |
+| 16 | broodfire-hatchery | 45 ms (44 to 59) | 6.7 | 0.308 s (0.303 to 0.311) | 32.1 MiB (30.8 to 34.7) |
+
+- 1.9 times as fast on 2 threads, 3.1 to 3.4 on 4, 5.3 to 5.8 on 8 and 6.7 to 6.8 on 16. What holds it back past 4 was not measured. Candidates: the slower cores, which 16 threads need beside the 6 fast ones, and the parts that one thread does, before the first chunk and after the last.
+- CPU time rises by 7 to 10% from 1 thread to 16. Peak memory doubles or more (1.9 to 2.5 times): as many chunks' records as there are threads are held at once, where one thread holds one chunk's (inferred).
+
+**Run 1 of both**, 17:01 to 17:06, load 5 to 25, on the build before this one (`d8ed6a2b`): the same verdicts on wall time and cycles on every deck. On 16 threads against 16 processes: wall 0.3268 (0.3125 to 0.3729), 0.3087 (0.2788 to 0.3291) and 0.3249 (0.2967 to 0.3526); peak memory against the sum 0.3651, 0.3703 and 0.4905. On one thread cycles 1.0065, 1.0031 and 0.9807, each within the noise. That build copied the tables anew for every run of the simulation, once a chunk or once a game: `match playing.board { .Ok(board) => board, ... }` gives a copy, not a view, and no check says so. `blood profile --alloc` showed it; the match now calls the simulation in its arm, and everything above was measured again.
+
+**Allocations a game**, from an instrumented build and not from the binaries timed: change 5's counters and request, `--lto thin`, n = 1 (counts), 18:16, load 28 to 29. The counters are the calling thread's, so a chunk's are read in its own task, at its games' start and end; the writing of the answer is in neither side, as in change 5. The answer was stage 1's byte for byte on 1 and on 16 threads. Raw, with the script: `allocations_threads_acf305fb_run1.txt`; before: `allocations_records_5ba75ad1_run1.txt`.
+
+| Deck | Allocations, `records` and `threads` | Bytes, `records` and `threads` | Buffer copies |
+|---|---|---|---|
+| anvil-chorus | 0.20 and 0.07 | 167 and 136 | 0.0 and 0.0 |
+| zada-hedron-grinder | 0.21 and 0.08 | 168 and 137 | 0.0 and 0.0 |
+| broodfire-hatchery | 0.22 and 0.08 | 169 and 137 | 0.0 and 0.0 |
+
+- `threads` here is the games of the 16 chunks and the board, over 100,000 games; `records` makes the tables in each chunk, inside the same counters. The board alone: 823, 823 and 924 allocations and 0.20, 0.20 and 0.20 MiB, once.
+- A worker's own, a chunk of 6,250 games, without the board: 0.06, 0.08 and 0.07 allocations and 134, 135 and 135 bytes a game, the same for every chunk to 1%, and the same on 1 thread and on 16.
+
+**Where the memory goes**, 2026-12-29, 17:21 to 17:24, load 7 to 13, 100,000 games a deck. Raw, with the scripts: `memory_threads_acf305fb_run1.txt`, `allocation_sites_threads_run1.txt`.
+
+How bytes are counted when several threads play: `std.perf.heap_bytes` counts the calling thread's own, so an instrumented build reads it inside each chunk's task, at its start and end, and hands the difference back with the chunk's text; the chunks' and the main thread's are then added up. `blood profile --alloc` lists the sites of all threads together. Both give the same bytes on 1 thread and on 16, but for 480 bytes, spent on reading the setting.
+
+Bytes allocated in all, MiB, not what is held at once (n = 1, counts):
+
+| Step | anvil-chorus, 1, 4 and 16 chunks | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| The request read and decoded, the board | 0.3, 0.3, 0.3 | 0.3, 0.3, 0.3 | 0.3, 0.3, 0.3 |
+| The chunks dealt and played, records included | 29.8, 27.8, 12.8 | 29.8, 27.8, 12.8 | 29.8, 27.8, 12.8 |
+| of it, a record's rows made at its start; grown past 10,000 games | 1.2, 4.7, 11.6; 28.6, 22.9, 0 | the same | the same |
+| The chunks' text written | 16.5, 16.5, 16.5 | 16.5, 16.5, 16.5 | 32.5, 32.5, 32.5 |
+| Length of that text | 4.1, 4.1, 4.1 | 4.0, 4.0, 4.0 | 11.7, 11.7, 11.7 |
+
+- **The writer's buffer doubles** (measured: 96 calls of `std.bytes.Bytes.grow` for 16 chunks of anvil-chorus, six a chunk, 15.8 MiB in all). A chunk's text of 266,000 bytes is just past 256 KiB, so its last buffer is of 512, and the buffers before it add as much again: four times the text, and 2.8 times for broodfire-hatchery, whose texts of 766,000 bytes fill more of their last MiB.
+- **A chunk of more than 10,000 games grows its rows**: 23 to 29 MiB of the 28 to 30 at 1 and 4 chunks. The room made at the start is for 10,000 at most (change 5), since a request's number of games is not to be trusted with memory. The benchmark's and the exporter's chunks have 6,250.
+
+Peak resident size, MiB, medians of 5 fresh processes a cell, the binaries in turn; `records` on 1 thread, `threads` on 1 and on 16:
+
+| Chunks of 100,000 games | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| 1 | 32.6, 32.1, 32.1 | 31.8, 32.0, 32.8 | 48.2, 47.6, 48.4 |
+| 4 | 19.6, 13.8, 27.8 | 18.6, 13.9, 28.6 | 35.3, 22.9, 44.2 |
+| 16 | 15.5, 10.7, 21.0 | 16.2, 10.0, 21.3 | 31.4, 17.5, 32.8 |
+
+- Measured: with one chunk the two binaries peak alike. With 4 and 16, `threads` peaks lower than `records` on one thread, and on 16 threads higher than on one.
+- Inferred, of change 5's open question (why the peak rises with the chunks): `records` adds each chunk's text to one buffer that doubles, and with one chunk, where there is nothing to join, the difference is gone. That outgrown buffers stay resident was not shown.
+- **The second trial that change 5 names, the answer written into a buffer made to size, was not made.** It was to be made if the peak on several threads were a problem, and the line drawn for that was a loss against the 16 processes on any deck. No loss was shown, on any deck, so that line was not reached, and the trial was not run. That is not to say that there is none: broodfire-hatchery and every comparison by footprint are undecided, and less was shown on two decks by resident size alone, under a condition (Memory held at once). What the trial could save is at most the outgrown buffers and the half-empty last one, by the figures above.
+
+**What threads could break.** Lines are those of `main.blood` with this change unless another file is named. The last column: the changes that a test of `tests/test_chunk_schedule.py` catches, each of one place unless it says two, each at an assertion of the test's own. Raw: `mutations_threads_acf305fb_run1.txt`.
+
+| Hazard, site | What `threads` does | A change that its test catches |
+|---|---|---|
+| Two threads change one thing: `:94` | the closure can only read what it captures, by the compiler: a scratch, a dealer, a count or the answer's pieces, shared, are each refused (`worker_violation`; `shared_storage_refused_threads_run1.txt`, with a control that passes) | does not build. A chunk off another chunk's deals (`:117`): the records it has alone |
+| Answers in the order in which chunks end: `:94` to `:99` | results by the chunk's number | gathered as they end: order of the answers, in both modes; records of each deck |
+| Timer lines out of order, or written before the join: `:107` | written after the join, in order | two places: written by each chunk's thread as it ends |
+| The refusal of another chunk than the lowest: `:96`, `:97` | the first found from the lowest up | the first to end; the highest |
+| Timer lines before the refusal lost, or after it told: `:97` | those before it, none after | none told; a later one told |
+| Where a decklist's fault is told: `:83`, `:122`; too much mana: `record.blood:83` | held, and told by the first run of the simulation | told at once, either; told by a chunk of no games in "per_game"; the message or the refusal left out |
+| The refusals after a chunk's games: `:128` | in the chunk's own task | deals left over, not told |
+| A program that stops in one thread: any | exit 101 and an empty stdout on any number of threads | written to before the chunks are played; the overflow that the test provokes left out |
+| One thread no longer as before: `:87` to `:91` | a loop that stops at the first refusal, lines written as chunks end | the pool on one thread too: its lines come late, and a chunk past the refusal is played |
+| The setting: `:64` to `:72` | refused unless a number from 1 to 64 | 0; 65; 1 for whatever is no number; 16 where it is not set; one thread whatever it says |
+| The text of the pieces: `:86`, `:101`, `:108` | one comma between chunks, closed always | a comma missing; not closed without a chunk |
+| The modes: `:120` | "per_game": a run a game, in one task | one record for the chunk |
+| Counters a thread: timers, `std.perf` | `now_ns` is wall time, taken by the chunk's own thread | the loops together take longer than the process where several threads are asked for, so chunks overlap, and no longer where one is. It does not see how many overlap: below |
+| Memory held until the join: `:94` | the texts, no records | not tested: the figures above |
+
+- **The one difference between the numbers of threads**: a chunk that stops the program behind one that is refused. On one thread it is never reached, and the refusal is told (exit 2); on several it stops the process (101). **A request that the adapter builds and accepts does this**: the test's own. Chunk 0 reads the cost `{2/W}` and is refused; chunk 1 reads `{18446744073709551615}{1}`, which adds up to 2^64, and stops the program. Both costs stand in the card data, whose texts the adapter passes on unread (`README.md`, What the binary checks of a request). The three decks' own cards hold neither: their largest number in a cost is 10. The test holds both exits. (Until the review of 2026-12-29 this line said that no such request was known.)
+- **How often the wrong order would show.** In the test of several refusals the lowest refusing chunk plays 3,000 games and the next one a single game. A build that tells the first to end gave the later chunk's refusal in 4,800 of 4,800 runs: 200 for each of three cases, two modes and 2, 3, 16 and 64 threads. The binary as it is gave the lowest chunk's in as many. Each run was held against both messages whole and against exit 2 and an empty stdout; none told anything else. 18:14 to 18:16, load 32 before and 29 after, on `acf305fb`'s source and that binary: `refusal_order_threads_run3.txt`. So one run shows the fault; the test makes 20 a case, for a machine under more load than that. (Runs 1 and 2 were made with `d8ed6a2b` and counted any message but the lowest chunk's as the later one's.)
+- **How many chunks play at once.** The kept test sees that chunks overlap, not how many: two at once would pass it where 16 were asked for. Counted with an instrumented build, not in `STAGES`: a copy of `engine-1b/` whose timer lines also tell when each chunk starts, three edits, printed in the raw file. The most at once in each of 50 runs a cell, 18:12 to 18:14, load 30 to 32: with 16 chunks the number asked for, 1, 2, 3, 4 and 8, in every run, 16 of 16 in 49 of 50 (15 in the other), and with 64 asked for 16 in 49 (12 in the other). It was not counted at the load of 6 to 7 of the wall times above. With 100 chunks 16 in every run of 16; with 64 asked for 18 to 60, median 21.5, as these short chunks end before the pool has started all its threads (inferred). `chunks_at_once_threads_run1.txt`.
+- **At most 64 at once.** Measured with a program of its own: of 200 tasks with 200 allowed at once, 64 stood at once, at each setting of `BLOOD_THREADS`; `Tasks.carrier_limit()`, the pool's limit on its threads, was 286 on this machine. So the 64 is the library function's own (`PAR_MAX_RUNS`, in the source that `blood show` prints, kept in the raw file) and not the pool's. `tasks_probe_run2.txt`; run 1 did not build.
+- One edit more, expected to be told by none and told by none: 64 tasks asked for whatever the setting. Blood's pool reads the same variable for its width, so no more chunks play at once.
+
+The builds, 17:15, load 19 at the start; raw, with the script and the sha1 of each source file: `builds_threads_acf305fb_run1.txt`. `--lto thin`, output name `mana-engine`: `acf305fb`, 881,320 bytes, twice with the usual build cache and once with one empty at the start. `records` is 648,280 bytes: the rest is what the pool brings.
+
+No profile of `threads` by time was taken.
+
+### Correctness runs of change 6
+
+n = 1 each, 2026-12-29, the binary `acf305fb` unless a row says otherwise. Each raw file starts with its command.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `test_same_records.py`, 100,000 games a deck, 17:15, each request on 1 thread and on 16 | 3 passed; every answer the same bytes, on both, in one request and in a request a chunk | 11.81 s | 16 before, 13 after | `same_records_acf305fb_run1.txt` |
+| Full parity, `test_parity.py`, 100,000 games a deck, 17:15 to 17:17, on 1 thread: a request here holds one chunk | 4 passed, every test of the file that runs a binary | 112.01 s | 13 before, 8 after | `parity_867d9008_acf305fb_run1.txt` |
+| Mutations of the source, 17:24 to 17:26: 34 runs of 26 distinct edits, 25 of one place and 1 of two, and of one binary under an older label; and the one that no test is expected to tell | the 34 all caught, each at an assertion of the test's own; each of the file's 22 `assert`s is where a case stops under one of them (the list ends the file) | 111 s | 13 before, 16 after | `mutations_threads_acf305fb_run1.txt` |
+| Mutations of the harness, 17:26 to 17:40: 84 runs of 75 distinct edits of `bench/compare.py`, `compare_stages.py`, `compare_layouts.py` and `adapter/run.py`, each of one place unless the script says two, each against one named test: the 45 runs of `mutations_harness_55b5aea3_run1.txt` again, their texts adapted to the code as it is, and 39 new | all caught: 82 in run 1; run 2 has the other two, one whose text the code no longer had and one that run 1 set against a test that does not read the figure | 794 and 21 s | 17 before, 13 after | `mutations_harness_threads_run1.txt`, `_run2.txt` |
+| Every test of the label, `-k "[threads or threads]"`, parity and same records at 320 games a deck, 17:40 | 267 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 13.80 s | 11 before, 10 after | `refusals_acf305fb_run1.txt` |
+| Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 17:40 to 17:43 | 1,996 passed | 169.52 s | 10 before, 7 after | `quick_all_labels_acf305fb_run1.txt` |
+| Quick, under `coverage`, the same, 17:43 to 17:48 | 1,996 passed; 1,001 statements, 0 missed: `adapter/run.py` 160, `adapter/wire.py` 183, `bench/compare.py` 289, `bench/compare_layouts.py` 70, `bench/compare_stages.py` 124, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 17 data files unread, which can only hide lines: their names held a machine and a process number, as those of side processes do, and were taken out of the raw file; which processes wrote them can no longer be told | 311.47 s | 7 before, 22 after | `coverage_threads_acf305fb_run1.txt` |
+| Which tests a label picks, `--collect-only`, 17:40 | 252 of 1,996 for each label with `-k "[LABEL or LABEL]"`, 267 for `threads`; 313 with `-k records` | | | `collected_by_label_run11.txt` |
+| Quick again, by the session that directs this work, on the change as first staged, 17:52 to 17:56 | 1,996 passed | 258.08 s | 27 before, 15 after | raw output not kept |
+| **After the review of 2026-12-29**, the same binary; tests, `bench/` and documents changed: | | | | |
+| Same records as stage 1, 100,000 games a deck, 18:43 to 18:44, on 1 thread and on 16, now with the exit code, stderr and every record of both checked | 3 passed; the same bytes | 24.03 s | 62 before, 69 after | `same_records_acf305fb_run2.txt` |
+| Mutations against `test_same_records.py`, 320 games a deck, 18:17 to 18:18: 6 edits of the source, four of them on several threads alone, on three decks | all caught on each deck, at the exit code and stderr, the records, or the bytes | 20 s | 24 before, 21 after | `mutations_same_records_acf305fb_run1.txt` |
+| Mutations of the source against `test_chunk_schedule.py`, run 1's again, one test renamed, 18:40 to 18:43 | the same 34 of 34 caught, and the one that none is expected to tell | 170 s | 43 before, 62 after | `mutations_threads_acf305fb_run2.txt` |
+| Mutations of the harness, 18:26 to 18:40: 113 runs of 104 distinct edits, the 84 above and 29 new, of the memory's bounds, their verdict and the sampler. An edit counts as caught only where an assertion of the test, `assert` or `pytest.raises`, fails first; run 1 had also counted three that ended in another exception (its edits 52, 74 and 83), whose tests now assert | all caught | 884 s | 29 before, 42 after | `mutations_harness_threads_run4.txt` |
+| The same, first attempt, 18:18 to 18:22 | stopped before its first edit: a new test failed on the code as it is. It asked that the sampler see every sample, which it does not when it is off its core. The bound holds then too; the test now asks it of the best sample of each side | | 24 before, 29 after | `mutations_harness_threads_run3.txt` |
+| Which tests a label picks, `--collect-only`, 18:44 | 252 of 2,018 for each label with `-k "[LABEL or LABEL]"`, 267 for `threads`; 313 with `-k records` | | | `collected_by_label_run12.txt` |
+| Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 18:44 to 19:18 | 2,018 passed | 397.00 s by pytest's own count; the clock went on 34 min, inferred: the machine slept meanwhile | 75 before, 139 after | `quick_all_labels_acf305fb_run2.txt` |
+| Quick, under `coverage`, the same, 19:18 to 19:26 | 2,018 passed; 1,074 statements, 0 missed: `adapter/run.py` 160, `adapter/wire.py` 183, `bench/compare.py` 289, `bench/compare_layouts.py` 102, `bench/compare_stages.py` 124, `bench/held_memory.py` 41, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 19 of 2,550 data files unread, which can only hide lines: databases cut short, the twelve measured of 0 to 48 KiB in whole pages, so of processes that ended while they wrote (inferred) | 505.06 s | 139 before, 38 after | `coverage_threads_acf305fb_run2.txt` |
+| Quick again, by the session that directs this work, on that state, 19:29 to 19:33 | 2,018 passed | 229.30 s | 30 before, 18 after | raw output not kept |
+| **After the second round, 2026-12-29**, the same binary; the memory's instrument, its tests and documents changed: | | | | |
+| Mutations of the harness, 20:11 to 20:27: 152 runs of 139 distinct edits, the first 84 of run 4 and 68 new or written anew, of the sampler, the bounds, their verdicts and `recompute_memory.py`; an edit counts as caught as in run 4 | all caught | 923 s | 25 before, 35 after | `mutations_harness_threads_run5.txt` |
+| Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 20:27 to 20:34 | 1 failed, 2,032 passed. `test_compare_stages.py` takes its own process of 256 MiB for the largest child of the test run; the new test of the memory had run `compare_layouts.py` at 100,000 games, which held 568 MiB. That test now plays 32,000 | 442.41 s | 36 before, 155 after | `quick_all_labels_acf305fb_run3.txt` |
+| Quick, under `coverage`, the same state, 20:34 to 20:53 | the same failure; 1,160 statements, 1 missed: `bench/held_memory.py:102`, what is said when the system does not tell; it has a test now | 1127.13 s | 155 before, 34 after | `coverage_threads_acf305fb_run3.txt` |
+| Mutations again, those of the changed test, 20:53 to 20:55, and one of the new, 21:00 | 19 of 19 and 1 of 1 caught | 150 s and under 60 s | 34 before, 36 after; 30 after | `mutations_harness_threads_run6.txt`, `_run7.txt` |
+| Which tests a label picks, `--collect-only`, 21:00 | 252 of 2,034 for each label with `-k "[LABEL or LABEL]"`, 267 for `threads`; 313 with `-k records` | | | `collected_by_label_run14.txt` |
+| Quick, every test file, all seven binaries, the state as handed over then, parity and same records at 320 games a deck, 21:00 to 21:05 | 2,034 passed | 296.96 s | 30 before, 25 after | `quick_all_labels_acf305fb_run4.txt` |
+| Quick, under `coverage`, the same, 21:05 to 21:12 | 2,034 passed; 1,160 statements, 0 missed: `adapter/run.py` 160, `adapter/wire.py` 183, `bench/compare.py` 290, `bench/compare_layouts.py` 121, `bench/compare_stages.py` 124, `bench/held_memory.py` 65, `bench/python_baseline.py` 128, `bench/recompute_memory.py` 42 and `bench/shuffle_share.py` 47, 100% each; 19 of 2,438 data files unread, which can only hide lines (the raw file's "not read: 11" leaves some out, as in the run of the third round) | 436.94 s | 25 before, 26 after | `coverage_threads_acf305fb_run4.txt` |
+| Quick again, by the session that directs this work, on that state, 21:14 to 21:18 | 2,034 passed | 215.07 s | 13 before, 8 after | raw output not kept |
+| **After the third round, 2026-12-29**, the same binary; wording, `bench/compare_layouts.py`'s refusal of a deck named twice and its files made as new ones, and their tests: | | | | |
+| Mutations of those, 21:24, 5 edits: the refusal left out, or only with the sampler; the readings written over a file made meanwhile; the condition left out of what either script prints. The other 153 were not run again; their texts are all still in the code | all caught | 22 s | 8 before, 9 after | `mutations_harness_threads_run8.txt` |
+| Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 21:24 to 21:28 | 2,037 passed | 216.99 s | 9 before, 9 after | `quick_all_labels_acf305fb_run5.txt` |
+| Quick, under `coverage`, the same, 21:28 to 21:33 | 2,037 passed; 1,167 statements, 0 missed: as above but for `bench/compare_layouts.py` 125, `bench/held_memory.py` 66 and `bench/recompute_memory.py` 44, 100% each; 17 of 1,926 data files unread, which can only hide lines (coverage's own count; the line "not read: 10" of the raw file leaves out those told as "isn't a coverage data file") | 307.44 s | 9 before, 9 after | `coverage_threads_acf305fb_run5.txt` |
+| **After the fourth round, 2026-12-29**, wording alone: `test_compare_layouts.py`, 21:36. Four of its tests have new names, their assertions as they were, and so have two cases of the last (`...-the-lower-bound` is now `...-the-estimate`). The raw files of the runs above, the mutations' among them, have the old: `..._between_two_bounds_...` is now `..._between_a_conditional_estimate_and_an_upper_bound_...`, `test_what_was_held_at_once_at_least` `..._is_an_estimate_under_the_condition_on_falls`, `test_the_lower_bounds_of_a_sample` `test_the_estimates_from_below_of_a_sample_under_the_condition`, and `..._only_under_the_lower_bound_...` `..._only_under_the_conditional_estimate_...` | 48 passed | 12.24 s | 3 before, 4 after | `compare_layouts_tests_acf305fb_run1.txt` |
+| On `d8ed6a2b`, the build before: builds, same records, parity, 16:52 to 17:00 | the same results: three identical builds; 3 passed, the same bytes; 4 passed | 11.34 s and 116.27 s | 7 to 11 | `builds_threads_d8ed6a2b_run1.txt`, `same_records_d8ed6a2b_run1.txt`, `parity_867d9008_d8ed6a2b_run1.txt` |
+| On `d8ed6a2b`: the mutations, 17:06 to 17:11 | run 1, 27 runs: 26 caught. The one missed, 16 threads where the setting is not there, was played once, as the first run of a file just built, whose slow start hid that its chunks overlapped (inferred; run again by hand they overlapped each time). The test now plays three times. Run 2, with that and seven runs more: all 34 caught | | 8 to 21 | `mutations_threads_d8ed6a2b_run1.txt`, `_run2.txt` |
+
+In the raw files of this change `$WORK` is a scratch folder outside the repository; `show.sh` there prints the scripts named in quotes, then runs the rest of its line.
+
+### One-off measurements of change 6
+
+2026-12-29, raw output not kept; no figure above rests on them.
+
+| What | Result |
+|---|---|
+| The first build that worked against `records`, 100,000 games in 16 chunks, all three decks, on 1, 2, 16 and 64 threads, one run each, 16:48, load about 8 | the same bytes each time |
+| The mutation "16 threads where the setting is not there", three processes by hand, 17:07 | the 16 loops together 0.28 to 0.30 s in processes of 0.035 to 0.049 s: they overlap each time |
+| A request of one chunk of 6,000 given deals under `blood profile --alloc`, one thread, 17:14 | the deals are copied once, by a line that this change left as it was; the board's tables not at all. What a run still makes for itself is `Cards`, the costs it has read, since it fills them as it plays: once a chunk in "chunk" (25 MiB allocated in all), once a game in "per_game" (333 MiB in all, 251 of them for those tables) |
+
 ## The final-run harness
 
 `bench/compare.py` with several labels: Python and each binary in one run (`README.md`, Several binaries against Python: the schedule). The final run itself has not been made.
+
+Since change 6 a run that lists a label of several threads has a third layout, one process: Python's pool of 16 workers beside one process of that label on 16 threads. Every other Blood process is told to play on one, and the report says so (`threads`). With today's seven labels the least number of groups is 16. Its tests and mutations: Correctness runs of change 6.
 
 ### Correctness runs of the final run's harness
 

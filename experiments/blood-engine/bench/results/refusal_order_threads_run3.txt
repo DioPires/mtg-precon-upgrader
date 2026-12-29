@@ -1,0 +1,108 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/race2.py uv run --with pytest python $WORK/race2.py . $WORK/race1 200
+Settings: the source of threads, acf305fb, with one change, and that binary itself; 200 runs a cell. Personal paths stripped.
+--- output
+Tue Dec 29 18:14:23 UTC 2026
+load averages: 32.03 25.81 22.22
+--- race2.py
+"""python race2.py REPO FOLDER RUNS: which of two refusing chunks ends first? Off a build of engine-1b/ whose one change is that it tells
+the refusal of the chunk that ends first, and off the recorded binary, which must tell the lowest chunk's. The requests are those of
+test_of_several_refusals_the_lowest_chunk_s_is_told: chunk 1 refuses after 3,000 games, chunk 2 in its only game. Every run must exit 2 with an
+empty stdout and, after the timer lines, end in one of the two messages, written out in that test, to the letter; any other run is
+counted as "neither"."""
+import os, re, shutil, subprocess, sys
+from collections import Counter
+from pathlib import Path
+REPO, WORK, runs = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), int(sys.argv[3]); EXP = REPO / "experiments/blood-engine"
+sys.path[:0] = [str(EXP / name) for name in ("adapter", "bench", "tests")]
+import run, wire
+from test_chunk_schedule import LONG, ODD, PATH, SNOW, SWORDS, asked, chunk, dealt, last_game, not_priced
+GIVEN = "        let given = std.tasks.for_n_bounded(chunks, threads, { index => try play(playing, index) })\n"
+AS_THEY_END = """        let ended: std.sync.Mutex<Vec<Result<Played, Refusal>>> = std.sync.Mutex.new([])
+        std.tasks.for_n_unordered(chunks, threads, { index =>
+            let one = try play(playing, index)
+            ended.with { mut all => all.push(move one) }
+        })
+        let given = std.sync.Mutex.into_inner(move ended)
+"""
+shutil.copytree(EXP / "engine-1b", WORK, ignore=shutil.ignore_patterns("build"))
+source = (WORK / "main.blood").read_text(); assert source.count(GIVEN) == 1
+def build():
+    subprocess.run(["zsh", str(Path(__file__).parent / "b.sh"), "build", "--lto", "thin", "-o", str(WORK / "mana-engine")], cwd=WORK, check=True, capture_output=True)
+    return run.sha1((WORK / "mana-engine").read_bytes())
+print("the folder's source, unchanged, builds to", build(), "; recorded:", run.STAGES["threads"].sha1)
+(WORK / "main.blood").write_text(source.replace(GIVEN, AS_THEY_END)); print("with the change:", build())
+CASES = {"a cost its last game reads": (last_game(SWORDS), not_priced(ODD)),
+         "no deal for its last game": (chunk(*[dealt(3)] * LONG, games=LONG + 1), f"no deal is left for a game: {LONG} are given\n"),
+         "a deal left after its last game": (chunk(*[dealt(3)] * (LONG + 1), games=LONG), f"1 of {LONG + 1} deals are left once the games are played\n")}
+EARLY = not_priced(SNOW)
+for who, binary in (("told by the first to end", WORK / "mana-engine"), ("the recorded binary", run.binary_of("threads", 2))):
+    total = Counter()
+    for name, (lowest, late) in CASES.items():
+        for mode in ("chunk", "per_game"):
+            text = wire.encode(asked(chunk(dealt(2)), lowest, chunk(dealt(2, PATH)), chunk(dealt(4)), mode=mode))
+            for threads in (2, 3, 16, 64):
+                found = Counter()
+                for _ in range(runs):
+                    done = subprocess.run([binary], input=text, capture_output=True, text=True, env=run.on_threads(threads))
+                    said = re.sub(r"^(?:chunk [0-9]+ loop_ns [0-9]+\n)*", "", done.stderr)
+                    right = (done.returncode, done.stdout) == (2, "")
+                    found["chunk 1's" if right and said == late else "chunk 2's" if right and said == EARLY else "neither"] += 1
+                total += found
+                print(f"{who}: {name}, {mode}, {threads} threads: " + ", ".join(f"{each} {found[each]}" for each in ("chunk 1's", "chunk 2's", "neither")), flush=True)
+    print(f"{who}, all {sum(total.values())}: {dict(total)}", flush=True)
+--- run
+the folder's source, unchanged, builds to acf305fbaf1ecb2bbe4be869d3309106bda5c057 ; recorded: acf305fbaf1ecb2bbe4be869d3309106bda5c057
+with the change: 8462784b3055169856060cd6555d7bf8c7463e4b
+told by the first to end: a cost its last game reads, chunk, 2 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, chunk, 3 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, chunk, 16 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, chunk, 64 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, per_game, 2 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, per_game, 3 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, per_game, 16 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a cost its last game reads, per_game, 64 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, chunk, 2 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, chunk, 3 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, chunk, 16 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, chunk, 64 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, per_game, 2 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, per_game, 3 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, per_game, 16 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: no deal for its last game, per_game, 64 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, chunk, 2 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, chunk, 3 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, chunk, 16 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, chunk, 64 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, per_game, 2 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, per_game, 3 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, per_game, 16 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end: a deal left after its last game, per_game, 64 threads: chunk 1's 0, chunk 2's 200, neither 0
+told by the first to end, all 4800: {"chunk 2's": 4800}
+the recorded binary: a cost its last game reads, chunk, 2 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, chunk, 3 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, chunk, 16 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, chunk, 64 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, per_game, 2 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, per_game, 3 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, per_game, 16 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a cost its last game reads, per_game, 64 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, chunk, 2 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, chunk, 3 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, chunk, 16 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, chunk, 64 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, per_game, 2 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, per_game, 3 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, per_game, 16 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: no deal for its last game, per_game, 64 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, chunk, 2 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, chunk, 3 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, chunk, 16 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, chunk, 64 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, per_game, 2 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, per_game, 3 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, per_game, 16 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary: a deal left after its last game, per_game, 64 threads: chunk 1's 200, chunk 2's 0, neither 0
+the recorded binary, all 4800: {"chunk 1's": 4800}
+exit 0
+Tue Dec 29 18:16:35 UTC 2026
+load averages: 29.23 27.71 23.55

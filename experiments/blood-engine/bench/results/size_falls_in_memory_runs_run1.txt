@@ -1,0 +1,39 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/big_falls.py uv run python $WORK/big_falls.py experiments/blood-engine/bench/results/compare_layouts_memory_records_threads_run2.json experiments/blood-engine/bench/results/compare_layouts_memory_400000_records_threads_run2.json
+Every fall of more than 48 KiB in the kept sweeps of the two memory runs (run 2 of each).
+--- output
+Tue Dec 29 19:55:16 UTC 2026
+load averages: 24.16 27.93 30.77
+--- big_falls.py
+"""python big_falls.py RUN.json...: each fall of a living process of more than 48 KiB below an earlier size of 1 MiB or more, off the kept sweeps:
+the reading before it, every reading from there on, and how the process went on (ended: 1; 'gone': not found by the next sweep)."""
+import json, lzma, sys
+from pathlib import Path
+sys.path[:0] = [f"experiments/blood-engine/{n}" for n in ("adapter", "bench")]
+import compare_layouts, held_memory
+for name in sys.argv[1:]:
+    report = json.loads(Path(name).read_text())
+    for deck in report["decks"]:
+        for number, sweeps in enumerate(json.loads(lzma.decompress(compare_layouts.sweeps_file(Path(name), deck["deck"]).read_bytes()))):
+            seen = {}
+            for began, _, found in sweeps:
+                for pid, resident, footprint, ended in found: seen.setdefault(pid, []).append((began, resident, footprint, ended))
+            for pid, readings in seen.items():
+                top = 0
+                for at, (began, resident, footprint, ended) in enumerate(readings):
+                    if ended: break
+                    if top >= held_memory.LAUNCHED and top - resident > held_memory.FALL:
+                        rest = readings[at - 1:]
+                        print(f"{deck['deck']}, {report['games']} games, sample {number} ({deck['samples'][number]['side']}): the process's reading {at + 1} of {len(readings)}; [us from the one before the fall, resident, footprint, ended]:",
+                              [[r[0] - rest[0][0], *r[1:]] for r in rest[:6]], "and", max(0, len(rest) - 6), "more; the sweep after its last reading", "none" if readings[-1][0] == sweeps[-1][0] else "does not find it")
+                        break
+                    top = max(top, resident)
+--- run
+anvil-chorus, 100000 games, sample 45 (before): the process's reading 241 of 249; [us from the one before the fall, resident, footprint, ended]: [[0, 3948544, 3064144, 0], [500, 163840, 229448, 0], [2382, 3915776, 0, 1], [2931, 3915776, 0, 1], [3165, 3915776, 0, 1], [3274, 3915776, 0, 1]] and 4 more; the sweep after its last reading does not find it
+zada-hedron-grinder, 100000 games, sample 108 (again): the process's reading 208 of 211; [us from the one before the fall, resident, footprint, ended]: [[0, 3915776, 3031376, 0], [102, 2408448, 2048240, 0], [301, 3883008, 0, 1], [395, 3883008, 0, 1], [457, 3883008, 0, 1]] and 0 more; the sweep after its last reading does not find it
+anvil-chorus, 400000 games, sample 82 (before): the process's reading 442 of 444; [us from the one before the fall, resident, footprint, ended]: [[0, 10321920, 9437520, 0], [681, 8749056, 8388848, 0], [1108, 10289152, 0, 1], [1326, 10289152, 0, 1]] and 0 more; the sweep after its last reading does not find it
+anvil-chorus, 400000 games, sample 109 (before): the process's reading 657 of 657; [us from the one before the fall, resident, footprint, ended]: [[0, 10076160, 9191760, 0], [200, 9011200, 8716624, 0]] and 0 more; the sweep after its last reading does not find it
+zada-hedron-grinder, 400000 games, sample 0 (before): the process's reading 1299 of 1299; [us from the one before the fall, resident, footprint, ended]: [[0, 8585216, 7700816, 0], [1265, 0, 49200, 0]] and 0 more; the sweep after its last reading none
+zada-hedron-grinder, 400000 games, sample 91 (now): the process's reading 331 of 348; [us from the one before the fall, resident, footprint, ended]: [[0, 100728832, 99779112, 0], [80, 99385344, 99254824, 0], [291, 100696064, 0, 1], [405, 100696064, 0, 1], [520, 100696064, 0, 1], [616, 100696064, 0, 1]] and 13 more; the sweep after its last reading none
+exit 0
+Tue Dec 29 19:55:23 UTC 2026
+load averages: 26.54 28.32 30.87

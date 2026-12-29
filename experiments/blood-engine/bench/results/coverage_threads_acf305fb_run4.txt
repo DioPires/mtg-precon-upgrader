@@ -1,0 +1,86 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/coverage.sh zsh $WORK/coverage.sh
+The three lines under "Coverage of the adapter and the benchmark's Python" in README.md, in the script below: the first one's output cut to its last lines. Settings: BLOOD_PARITY_GAMES=320; the seven listed binaries. Personal paths stripped.
+--- output
+Tue Dec 29 21:05:35 UTC 2026
+load averages: 24.86 31.90 46.55
+--- coverage.sh
+export BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage
+uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests | tail -3
+uv run --with coverage python -m coverage combine --keep --rcfile=experiments/blood-engine/tests/coverage.ini > $(dirname $COVERAGE_FILE)/said 2>&1
+echo "data files: $(ls $COVERAGE_FILE.* | grep -c .), not read: $(grep -c "Couldn't use data file" $(dirname $COVERAGE_FILE)/said); why, and how many bytes each has:"
+grep "Couldn't use data file" $(dirname $COVERAGE_FILE)/said | sed "s/.*': *//" | sort | uniq -c
+grep -o "Couldn't use data file '[^']*'" $(dirname $COVERAGE_FILE)/said | cut -d"'" -f3 | xargs stat -f "%z bytes" | sort | uniq -c
+uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m 2>&1
+--- run
+........................................................................ [ 99%]
+..................                                                       [100%]
+2034 passed in 436.94s (0:07:16)
+data files: 2438, not read: 11; why, and how many bytes each has:
+  10 database disk image is malformed: (SQLITE_CORRUPT)
+   1 no such table: coverage_schema: (SQLITE_ERROR)
+   1 0 bytes
+   1 12288 bytes
+   1 16384 bytes
+   1 20480 bytes
+   1 24576 bytes
+   1 28672 bytes
+   1 36864 bytes
+   1 4096 bytes
+   1 40960 bytes
+   1 45056 bytes
+   1 8192 bytes
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid1035.XTuoveTx' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid1048.XlhVANCx' isn't a coverage data file: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid1048.XlhVANCx': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid1071.XsaulHGx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid10994.XMSQiGLx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11001.Xm1huc3x' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11605.XdybyX8x': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11612.X6q2bQSx' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11614.X421h1Ex' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11618.XBtNi6Qx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11619.XdiFYY6x' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11631.X0xTFdyx' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid11651.XXqZAXGx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid13253.Xl2yOVRx' isn't a coverage data file: 
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid13273.XvYdHoHx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid57003.XC8OlDKx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid72004.XeSmxUAx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid8371.Xkr8ytLx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid84990.XjowpFEx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+~/.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file 'TMP/tmp.8xlFKWDLuq/.coverage.HOST.pid87062.XbqtzY7x' isn't a coverage data file: 
+  data._warn(str(exc))
+Combined 157 files, skipped 2262, 19 files errored
+Name                                                 Stmts   Miss  Cover   Missing
+----------------------------------------------------------------------------------
+experiments/blood-engine/adapter/run.py                160      0   100%
+experiments/blood-engine/adapter/wire.py               183      0   100%
+experiments/blood-engine/bench/compare.py              290      0   100%
+experiments/blood-engine/bench/compare_layouts.py      121      0   100%
+experiments/blood-engine/bench/compare_stages.py       124      0   100%
+experiments/blood-engine/bench/held_memory.py           65      0   100%
+experiments/blood-engine/bench/python_baseline.py      128      0   100%
+experiments/blood-engine/bench/recompute_memory.py      42      0   100%
+experiments/blood-engine/bench/shuffle_share.py         47      0   100%
+----------------------------------------------------------------------------------
+TOTAL                                                 1160      0   100%
+exit 0
+Tue Dec 29 21:12:55 UTC 2026
+load averages: 25.54 26.03 37.55

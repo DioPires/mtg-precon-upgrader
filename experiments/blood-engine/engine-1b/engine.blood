@@ -267,7 +267,7 @@ pub fn ManaEngine.land(engine: ManaEngine, name: str) -> view Land from { engine
     at(engine.deck.lands, name)
 }
 
-/// A land of a run has an entry: `run_simulation` saw to it before the first game.
+/// A land of a run has an entry: `board` saw to it before the first game.
 pub fn ManaEngine.enters_tapped(engine: ManaEngine, tables: Tables, land: mana.ids.CardId, others: Vec<mana.ids.CardId>) -> bool {
     match tables.lands.row(land).entry {
         .Untapped => false,
@@ -386,6 +386,33 @@ priv fn check_type_lines(decklist: Vec<str>, metadata: Map<str, mana.wire.Card>)
     }
 }
 
+/// What every run of the simulation reads of the decklist and the card data, and
+/// none changes: read once for a request, whatever its runs and their threads.
+pub struct Board {
+    priv tables: Tables
+    /// The decklist by id.
+    priv decklist: Vec<mana.ids.CardId>
+}
+
+/// Refuses the decklist's lands first, then what `tables_of` does.
+pub fn ManaEngine.board(engine: ManaEngine, decklist: Vec<str>, metadata: Map<str, mana.wire.Card>) -> Board fails { Refusal } {
+    let land_set: Set<str> = Set.new()
+    for name in decklist {
+        if engine.is_land(name, metadata) {
+            land_set.insert(name.clone())
+        }
+    }
+    let sorted = land_set.items()
+    sorted.sort()
+    for name in sorted {
+        // Drawn or not.
+        let _ = engine.land(name)?
+    }
+    let tables = engine.tables_of(decklist, metadata, land_set)?
+    let numbered = tables.names.numbered(decklist)
+    Board { tables, decklist: numbered }
+}
+
 /// What `deal` takes beside a decklist. The cards are numbered once each check
 /// of stage 1 has passed, so a refusal of those comes first.
 priv fn ManaEngine.tables_of(engine: ManaEngine, decklist: Vec<str>, metadata: Map<str, mana.wire.Card>, land_set: Set<str>) -> Tables fails { Refusal } {
@@ -443,21 +470,9 @@ priv fn castable(engine: ManaEngine, tables: Tables, game: Game, mut cards: Card
 
 /// `num_games` games as one record. A turn is read at its points: the total and
 /// each colour at their own highest, a cost payable at one.
-pub fn ManaEngine.run_simulation(engine: ManaEngine, decklist: Vec<str>, metadata: Map<str, mana.wire.Card>, mut dealer: Dealer, num_games: u64) -> Record fails { Refusal } {
-    let land_set: Set<str> = Set.new()
-    for name in decklist {
-        if engine.is_land(name, metadata) {
-            land_set.insert(name.clone())
-        }
-    }
-    let sorted = land_set.items()
-    sorted.sort()
-    for name in sorted {
-        // Before the first shuffle, drawn or not.
-        let _ = engine.land(name)?
-    }
-    let tables = engine.tables_of(decklist, metadata, land_set)?
-    let numbered = tables.names.numbered(decklist)
+pub fn ManaEngine.run_simulation(engine: ManaEngine, board: Board, mut dealer: Dealer, num_games: u64) -> Record fails { Refusal } {
+    let tables: view Tables = board.tables
+    let numbered: view Vec<mana.ids.CardId> = board.decklist
     let cards = Cards.new(tables.names)
     let record = Record.new(engine.deck, tables.most_mana(numbered), num_games)?
     let game = Game.empty()

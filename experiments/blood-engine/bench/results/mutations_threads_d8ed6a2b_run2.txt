@@ -1,0 +1,657 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/b.sh $WORK/mutplug.py $WORK/mutate10.py uv run python $WORK/mutate10.py .
+Settings: each mutation in a scratch copy of engine-1b/, --lto thin; the scripts are below. Personal paths stripped. Run 1: before test_as_many_chunks_play_at_once_as_the_setting_says played three times (its one play let threads:sixteen-where-unset pass), and without seven of the edits.
+--- output
+Tue Dec 29 17:09:06 UTC 2026
+load averages: 8.29 13.12 19.35
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+one, src = run.STAGES["stage1"], run.STAGES["threads"]
+run.STAGES.clear()
+run.STAGES["stage1"] = one
+run.STAGES[os.environ["MUT_LABEL"]] = src._replace(commit="scratch", binary=b, sha1=hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate10.py
+"""python mutate10.py REPO [NAME...]: each mutation in a scratch copy of engine-1b/, built, listed as the label "mutant" (mutplug.py), and
+the test named run on it, every case (no -x). For each case that fails: the line at which it failed, that line's text and what it said.
+Last: for each `assert` of test_chunk_schedule.py, the mutations at which a case stops there."""
+import ast, os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"; MINE = T + "test_chunk_schedule.py"
+A, C = "main.blood", "cost.blood"
+ORDER, EMPTY, ALONE = "answers_and_timer_lines_stand_in_the_request_s_order", "an_answer_with_no_record_is_whole", "a_chunk_s_records_are_those_it_has_alone"
+ONCE, SETTING = "as_many_chunks_play_at_once_as_the_setting_says", "a_setting_that_is_no_number_of_threads_is_refused"
+LOWEST, FAULT = "of_several_refusals_the_lowest_chunk_s_is_told", "a_decklist_s_fault_is_told_where_the_first_game_would_be_played"
+STOPS, BESIDE = "a_chunk_that_stops_the_program_leaves_no_answer", "a_chunk_that_stops_the_program_beside_an_earlier_refusal"
+GIVEN = "        let given = std.tasks.for_n_bounded(chunks, threads, { index => try play(playing, index) })\n"
+AS_THEY_END = """        let ended: std.sync.Mutex<Vec<Result<Played, Refusal>>> = std.sync.Mutex.new([])
+        std.tasks.for_n_unordered(chunks, threads, { index =>
+            let one = try play(playing, index)
+            ended.with { mut all => all.push(move one) }
+        })
+        let given = std.sync.Mutex.into_inner(move ended)
+"""
+TOLD_FIRST = """        for each in given {
+            if each is .Err(refusal) { fail Refusal { message: refusal.message.clone() } }
+        }
+"""
+HIGHEST = """        for back in 0..chunks {
+            if given[chunks - 1 - back] is .Err(refusal) { fail Refusal { message: refusal.message.clone() } }
+        }
+"""
+AFTER = """        for place in 1..chunks {
+            if given[place - 1] is .Err(_) && given[place] is .Ok(played) { std.sys.Stdio.eprintln("chunk $place loop_ns ${played.loop_ns}") }
+        }
+"""
+TIMED = """        let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+            let one = try play(playing, index)
+            if one is .Ok(played) { std.sys.Stdio.eprintln("chunk $index loop_ns ${played.loop_ns}") }
+            one
+        })
+"""
+BOARD = "    let board = try engine.board(request.decklist, metadata)\n"
+SERIAL = "    if threads == 1 {\n"
+M = {
+ "order:as-the-chunks-end": ([(A, GIVEN, AS_THEY_END)], ORDER),
+ "order:as-the-chunks-end:records": ([(A, GIVEN, AS_THEY_END)], ALONE),
+ "refusal:the-first-to-end": ([(A, GIVEN, AS_THEY_END)], LOWEST),
+ "refusal:the-highest-chunk-s": ([(A, GIVEN, GIVEN + HIGHEST)], LOWEST),
+ "refusal:without-the-timer-lines-before-it": ([(A, GIVEN, GIVEN + TOLD_FIRST)], LOWEST),
+ "refusal:with-the-timer-line-of-a-later-chunk": ([(A, GIVEN, GIVEN + AFTER)], LOWEST),
+ "refusal:a-deal-left-not-told": ([(A, "    dealer.check_used()?\n", "")], LOWEST),
+ # Two places: the line that the join writes is taken out where the chunk's thread writes it.
+ "two-places:timer:written-as-the-chunks-end": ([(A, GIVEN, TIMED), (A, "    std.sys.Stdio.eprintln(\"chunk $index loop_ns ${played.loop_ns}\")\n", "    let _ = played.loop_ns\n")], ORDER),
+ "two-places:timer:written-as-the-chunks-end:before-a-stop": ([(A, GIVEN, TIMED), (A, "    std.sys.Stdio.eprintln(\"chunk $index loop_ns ${played.loop_ns}\")\n", "    let _ = played.loop_ns\n")], STOPS),
+ "mode:per_game-as-one-record": ([(A, "{ (chunk.games, 1u64) }", "{ (1u64, chunk.games) }")], ORDER),
+ "exit:3-once-played": ([(A, "        }\n        0\n", "        }\n        3\n")], ORDER),
+ "exit:3-once-played:unread": ([(A, "        }\n        0\n", "        }\n        3\n")], ONCE),
+ "text:no-comma-after-the-first-chunk": ([(A, "    if index > 0 {\n", "    if index > 1 {\n")], ALONE),
+ "text:not-closed-without-a-chunk": ([(A, "    pieces.push(\"]}\")\n", "    if chunks > 0 { pieces.push(\"]}\") }\n")], EMPTY),
+ "deals:the-first-chunk-s-for-all": ([(A, "Dealer.new(chunk.deals)", "Dealer.new(playing.request.chunks[0].deals)")], ALONE),
+ "threads:sixteen-where-unset": ([(A, "else { return 1 }", "else { return 16 }")], ONCE),
+ "threads:one-whatever-the-setting": ([(A, SERIAL, "    if threads < 100 {\n")], ONCE),
+ "threads:0-taken": ([(A, "    for threads in 1..=MOST_THREADS {\n", "    for threads in 0..=MOST_THREADS {\n")], SETTING),
+ "threads:65-taken": ([(A, "    for threads in 1..=MOST_THREADS {\n", "    for threads in 1..=MOST_THREADS + 1 {\n")], SETTING),
+ "threads:one-for-a-setting-that-is-none": ([(A, "    fail Refusal { message: \"BLOOD_THREADS is not a number from 1 to $MOST_THREADS\" }\n", "    1\n")], SETTING),
+ "fault:of-the-decklist-told-at-once": ([(A, BOARD, BOARD + "    if board is .Err(refusal) { fail Refusal { message: refusal.message.clone() } }\n")], FAULT),
+ "fault:too-much-mana-asked-at-once": ([(A, BOARD, BOARD + "    if board is .Ok(read) {\n        let none = Dealer.new(request.chunks[0].deals)\n        let _ = engine.run_simulation(read, mut none, 0)?\n    }\n")], FAULT),
+ "fault:told-by-a-chunk-of-no-games": ([(A, "    for _ in 0..runs {\n", "    for _ in 0..std.num.max(runs, 1) {\n")], FAULT),
+ "stop:one-thread-holds-its-timer-lines": ([(A, SERIAL, "    if threads == 0 {\n")], STOPS),
+ "stop:one-thread-plays-every-chunk": ([(A, SERIAL, "    if threads == 0 {\n")], BESIDE),
+ "stop:the-cost-is-played": ([(C, "            result.generic += number\n", "            result.generic = std.num.max(result.generic, number)\n")], STOPS),
+ "fault:too-much-mana-played": ([("record.blood", "    if most_mana > MOST_MANA {\n", "    if most_mana > 2 * MOST_MANA {\n")], FAULT),
+ "fault:without-the-timer-lines-before-it": ([(A, GIVEN, GIVEN + TOLD_FIRST)], FAULT),
+ "fault:another-message": ([(A, "        .Err(refusal) => fail Refusal { message: refusal.message.clone() },\n".replace("        .", "            .", 1), "            .Err(_) => fail Refusal { message: \"not played\" },\n")], FAULT),
+ "stop:the-answer-begun-before-the-chunks-are-played": ([(A, "        for piece in provide", "        std.sys.Stdio.write_out(\"{\")?\n        for piece in provide")], BESIDE),
+ "stop:a-line-written-before-the-chunks-end": ([(A, GIVEN, "        std.sys.Stdio.eprintln(\"playing\")\n" + GIVEN)], BESIDE),
+ "stop:the-cost-is-played:beside-a-refusal": ([(C, "            result.generic += number\n", "            result.generic = std.num.max(result.generic, number)\n")], BESIDE),
+}
+# Two asserts are not on what a binary of several threads does: 206 holds the binaries before `records` to playing what it refuses,
+# 115 that the request's chunks are told apart by their texts, which stage 1 writes. Here the mutant stands under those labels.
+AS = {"label-payment:refused-as-records-does": "payment", "label-stage1:the-seed-with-the-clock-in-it": "stage1"}
+M["label-payment:refused-as-records-does"] = ([], FAULT)
+M["label-stage1:the-seed-with-the-clock-in-it"] = ([("deals.blood", "std.rand.seeded(seed)", "std.rand.seeded(seed ^ std.perf.now_ns())")], ALONE)
+# Not told: the pool runs no more at once than its width, which Blood reads from the same variable, however many tasks are asked for.
+UNTOLD = {"threads:as-many-tasks-as-it-takes": ([(A, "for_n_bounded(chunks, threads,", "for_n_bounded(chunks, MOST_THREADS,")], None)}
+def pytest(env, *arguments):
+    return subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-rfp", "-k", env["MUT_LABEL"], "-p", "mutplug",
+                           "-p", "no:cacheprovider", *arguments], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+TESTS = (REPO / MINE).read_text(); LINES = TESTS.splitlines()
+def stops(out):
+    """Of each case that failed: its name, the lines, innermost last, at which pytest says it stood; and what it said."""
+    parts = re.split(r"^_{3,} (test_\S+) _{3,}$", out.partition("short test summary info")[0], flags=re.M)
+    for case, text in zip(parts[1::2], parts[2::2]):
+        yield case, re.findall(r"^(\S+\.py):(\d+): (\w*)", text, re.M), [l for l in text.splitlines() if l.startswith("E  ")]
+def text_at(file, line): return LINES[int(line) - 1].strip()[:110] if file.endswith("test_chunk_schedule.py") else ""
+asserts = {node.lineno: [] for node in ast.walk(ast.parse(TESTS)) if isinstance(node, ast.Assert)}
+caught = 0
+names = sys.argv[2:] or [*M, *UNTOLD]
+for name in names:
+    edits, test = {**M, **UNTOLD}[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run(["zsh", str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-1500:], b.stderr[-1500:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "COLUMNS": "300", "MUT_LABEL": AS.get(name, "mutant")}
+    r = pytest(env, MINE + ("::test_" + test if test else "")); lines = r.stdout.splitlines()
+    caught += r.returncode == 1
+    print(f"{name}: {test or 'every test of the file, expected: none fails'}: {lines[-1] if lines else r.stderr[-200:]}")
+    for case, at, said in stops(r.stdout):
+        file, line, _ = at[-1]
+        if file.endswith("test_chunk_schedule.py") and int(line) in asserts: asserts[int(line)].append(name)
+        print(f"    {case}: " + " < ".join(f"{Path(file).name}:{line} {text_at(file, line)}" for file, line, _ in reversed(at)))
+        print("\n".join("        " + line[:200] for line in said[:4]))
+    sys.stdout.flush()
+print(f"{caught} of {len(names)} caught; expected: {len([n for n in names if n in M])}")
+print("Each assert of test_chunk_schedule.py, and the mutations at which a case stops there")
+for line, by in sorted(asserts.items()): print(f"{line}: {LINES[line - 1].strip()[:110]}\n    " + (", ".join(dict.fromkeys(by)) or "none"))
+--- run
+order:as-the-chunks-end: answers_and_timer_lines_stand_in_the_request_s_order: 2 failed, 2 deselected in 0.20s
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-chunk]: test_chunk_schedule.py:90 assert re.findall(r'"hand_land_counts":{"(.)":([0-9]+)}', done.stdout) == [
+        E           AssertionError: 2
+        E           assert [('2', '1'), ...('3', '3000')] == [('3', '3000'...), ('2', '1')]
+        E             
+        E             At index 0 diff: ('2', '1') != ('3', '3000')
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-per_game]: test_chunk_schedule.py:90 assert re.findall(r'"hand_land_counts":{"(.)":([0-9]+)}', done.stdout) == [
+        E           AssertionError: 2
+        E           assert [('2', '1'), ...3', '1'), ...] == [('3', '1'), ...3', '1'), ...]
+        E             
+        E             At index 0 diff: ('2', '1') != ('3', '1')
+order:as-the-chunks-end:records: a_chunk_s_records_are_those_it_has_alone: 6 failed, 6 deselected in 0.81s
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-anvil-chorus-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 2
+        E           assert '{"chunks":[[...2,"2":10}}]]}' == '{"chunks":[[...2,"2":10}}]]}'
+        E             
+        E             Skipping 42 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-anvil-chorus-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 2
+        E           assert '{"chunks":[[...:0,"2":0}}]]}' == '{"chunks":[[...:0,"2":0}}]]}'
+        E             
+        E             Skipping 235382 identical trailing characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-zada-hedron-grinder-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 2
+        E           assert '{"chunks":[[...,"10":11}}]]}' == '{"chunks":[[...,"10":11}}]]}'
+        E             
+        E             Skipping 50 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-zada-hedron-grinder-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 2
+        E           assert '{"chunks":[[...0,"10":0}}]]}' == '{"chunks":[[...0,"10":0}}]]}'
+        E             
+        E             Skipping 40 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-broodfire-hatchery-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 2
+        E           assert '{"chunks":[[...:0,"2":5}}]]}' == '{"chunks":[[...:0,"2":5}}]]}'
+        E             
+        E             Skipping 34 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-broodfire-hatchery-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 2
+        E           assert '{"chunks":[[...:0,"2":0}}]]}' == '{"chunks":[[...:0,"2":0}}]]}'
+        E             
+        E             Skipping 40 identical leading characters in diff, use -v to show
+refusal:the-first-to-end: of_several_refusals_the_lowest_chunk_s_is_told: 6 failed, 6 deselected in 0.27s
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 li
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 li
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 li
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 li
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 li
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 li
+refusal:the-highest-chunk-s: of_several_refusals_the_lowest_chunk_s_is_told: 6 failed, 6 deselected in 0.27s
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != 'chun
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != 'chun
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != 'chun
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != 'chun
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != 'chun
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != 'chun
+refusal:without-the-timer-lines-before-it: of_several_refusals_the_lowest_chunk_s_is_told: 6 failed, 6 deselected in 0.26s
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {2/W} in {2/W} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != '
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'mana...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'mana_simulation_anvil_chorus: {2/W} in {2/W} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != '
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'no d... are given\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'no deal is left for a game: 3000 are given\n' != 'chunk 0 timed\nno deal is left for a game: 3000 are given\n'
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'no d... are given\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'no deal is left for a game: 3000 are given\n' != 'chunk 0 timed\nno deal is left for a game: 3000 are given\n'
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', '1 of...are played\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: '1 of 3001 deals are left once the games are played\n' != 'chunk 0 timed\n1 of 3001 deals are left once the games are played\n'
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', '1 of...are played\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: '1 of 3001 deals are left once the games are played\n' != 'chunk 0 timed\n1 of 3001 deals are left once the games are played\n'
+refusal:with-the-timer-line-of-a-later-chunk: of_several_refusals_the_lowest_chunk_s_is_told: 6 failed, 6 deselected in 0.29s
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'chunk 3 timed\nchunk 0 timed\nmana_simulation_anvil_chorus: {2/W} in {2/W} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyr
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-cost-its-last-game-reads-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...s (2 life)\n')
+        E                 
+        E                 At index 2 diff: 'chunk 3 timed\nchunk 0 timed\nmana_simulation_anvil_chorus: {2/W} in {2/W} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyr
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun... are given\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'chunk 3 timed\nchunk 0 timed\nno deal is left for a game: 3000 are given\n' != 'chunk 0 timed\nno deal is left for a game: 3000 are given\n'
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-no-deal-for-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun... are given\n') == (2, '', 'chun... are given\n')
+        E                 
+        E                 At index 2 diff: 'chunk 3 timed\nchunk 0 timed\nno deal is left for a game: 3000 are given\n' != 'chunk 0 timed\nno deal is left for a game: 3000 are given\n'
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...are played\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'chunk 3 timed\nchunk 0 timed\n1 of 3001 deals are left once the games are played\n' != 'chunk 0 timed\n1 of 3001 deals are left once the games are played\n'
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 2
+        E               assert (2, '', 'chun...are played\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'chunk 3 timed\nchunk 0 timed\n1 of 3001 deals are left once the games are played\n' != 'chunk 0 timed\n1 of 3001 deals are left once the games are played\n'
+refusal:a-deal-left-not-told: of_several_refusals_the_lowest_chunk_s_is_told: 2 failed, 4 passed, 6 deselected in 4.36s
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-chunk]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 1
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nchunk 1 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexia
+    test_of_several_refusals_the_lowest_chunk_s_is_told[mutant-a-deal-left-after-its-last-game-per_game]: test_chunk_schedule.py:181 assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+        E               AssertionError: 1
+        E               assert (2, '', 'chun...s (2 life)\n') == (2, '', 'chun...are played\n')
+        E                 
+        E                 At index 2 diff: 'chunk 0 timed\nchunk 1 timed\nmana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexia
+two-places:timer:written-as-the-chunks-end: answers_and_timer_lines_stand_in_the_request_s_order: 2 failed, 2 deselected in 0.21s
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-chunk]: test_chunk_schedule.py:89 assert timed(done) == "chunk 0 timed\nchunk 1 timed\nchunk 2 timed\nchunk 3 timed\n", threads
+        E           AssertionError: 1
+        E           assert '' == 'chunk 0 time...unk 3 timed\n'
+        E             
+        E             - chunk 0 timed
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-per_game]: test_chunk_schedule.py:89 assert timed(done) == "chunk 0 timed\nchunk 1 timed\nchunk 2 timed\nchunk 3 timed\n", threads
+        E           AssertionError: 1
+        E           assert '' == 'chunk 0 time...unk 3 timed\n'
+        E             
+        E             - chunk 0 timed
+two-places:timer:written-as-the-chunks-end:before-a-stop: a_chunk_that_stops_the_program_leaves_no_answer: 1 failed, 1 deselected in 0.13s
+    test_a_chunk_that_stops_the_program_leaves_no_answer[mutant]: test_chunk_schedule.py:226 assert timed(done).startswith(f"{before}blood trap: integer_overflow in "), threads
+        E           AssertionError: 1
+        E           assert False
+        E            +  where False = <built-in method startswith of str object at 0x1073b9460>('chunk 0 timed\nblood trap: integer_overflow in ')
+        E            +    where <built-in method startswith of str object at 0x1073b9460> = 'blood trap: integer_overflow in mana-engine:mana.ManaDeck.parse_mana_cost at cost.blood:123\nbacktrace:\n  #0 0x100
+mode:per_game-as-one-record: answers_and_timer_lines_stand_in_the_request_s_order: 1 failed, 1 passed, 2 deselected in 0.18s
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-per_game]: test_chunk_schedule.py:90 assert re.findall(r'"hand_land_counts":{"(.)":([0-9]+)}', done.stdout) == [
+        E           AssertionError: 1
+        E           assert [('3', '3000'...), ('2', '1')] == [('3', '1'), ...3', '1'), ...]
+        E             
+        E             At index 0 diff: ('3', '3000') != ('3', '1')
+exit:3-once-played: answers_and_timer_lines_stand_in_the_request_s_order: 2 failed, 2 deselected in 0.14s
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-chunk]: test_chunk_schedule.py:92 assert done.returncode == 0
+        E           assert 3 == 0
+        E            +  where 3 = CompletedProcess(args=[PosixPath('$WORK/mut/exit_3-once-played/mana-engine')], returncode=3, st...1":0,"2":0}}]]}', stderr='chunk 0 loop_ns 2622959\nch
+    test_answers_and_timer_lines_stand_in_the_request_s_order[mutant-per_game]: test_chunk_schedule.py:92 assert done.returncode == 0
+        E           assert 3 == 0
+        E            +  where 3 = CompletedProcess(args=[PosixPath('$WORK/mut/exit_3-once-played/mana-engine')], returncode=3, st...:0,"2":0}}]]}', stderr='chunk 0 loop_ns 5175750\nchun
+exit:3-once-played:unread: as_many_chunks_play_at_once_as_the_setting_says: 4 failed in 0.54s
+    test_as_many_chunks_play_at_once_as_the_setting_says[unset-mutant]: test_chunk_schedule.py:148 assert done.returncode == 0
+        E           AssertionError: assert 3 == 0
+        E            +  where 3 = CompletedProcess(args=[PosixPath('$WORK/mut/exit_3-once-played_unread/mana-engine')], returncod..._ns 7807666\nchunk 12 loop_ns 8006375\nchunk 13 loop_
+    test_as_many_chunks_play_at_once_as_the_setting_says[one-mutant]: test_chunk_schedule.py:148 assert done.returncode == 0
+        E           AssertionError: assert 3 == 0
+        E            +  where 3 = CompletedProcess(args=[PosixPath('$WORK/mut/exit_3-once-played_unread/mana-engine')], returncod..._ns 7376542\nchunk 12 loop_ns 7464375\nchunk 13 loop_
+    test_as_many_chunks_play_at_once_as_the_setting_says[two-mutant]: test_chunk_schedule.py:148 assert done.returncode == 0
+        E           AssertionError: assert 3 == 0
+        E            +  where 3 = CompletedProcess(args=[PosixPath('$WORK/mut/exit_3-once-played_unread/mana-engine')], returncod..._ns 7460125\nchunk 12 loop_ns 7524042\nchunk 13 loop_
+    test_as_many_chunks_play_at_once_as_the_setting_says[sixteen-mutant]: test_chunk_schedule.py:148 assert done.returncode == 0
+        E           AssertionError: assert 3 == 0
+        E            +  where 3 = CompletedProcess(args=[PosixPath('$WORK/mut/exit_3-once-played_unread/mana-engine')], returncod...ns 8525833\nchunk 12 loop_ns 8198000\nchunk 13 loop_n
+text:no-comma-after-the-first-chunk: a_chunk_s_records_are_those_it_has_alone: 6 failed, 6 deselected in 0.79s
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-anvil-chorus-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...2,"2":10}}]]}' == '{"chunks":[[...2,"2":10}}]]}'
+        E             
+        E             Skipping 13359 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-anvil-chorus-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...:0,"2":0}}]]}' == '{"chunks":[[...:0,"2":0}}]]}'
+        E             
+        E             Skipping 175624 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-zada-hedron-grinder-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...,"10":11}}]]}' == '{"chunks":[[...,"10":11}}]]}'
+        E             
+        E             Skipping 13344 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-zada-hedron-grinder-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...0,"10":0}}]]}' == '{"chunks":[[...0,"10":0}}]]}'
+        E             
+        E             Skipping 201324 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-broodfire-hatchery-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...:0,"2":5}}]]}' == '{"chunks":[[...:0,"2":5}}]]}'
+        E             
+        E             Skipping 37975 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-broodfire-hatchery-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...:0,"2":0}}]]}' == '{"chunks":[[...:0,"2":0}}]]}'
+        E             
+        E             Skipping 385586 identical leading characters in diff, use -v to show
+text:not-closed-without-a-chunk: an_answer_with_no_record_is_whole: 1 failed, 1 passed, 2 deselected in 0.11s
+    test_an_answer_with_no_record_is_whole[mutant-no-chunk]: test_chunk_schedule.py:102 assert (done.returncode, done.stdout) == (0, text), threads
+        E           AssertionError: 1
+        E           assert (0, '{"chunks":[') == (0, '{"chunks":[]}')
+        E             
+        E             At index 1 diff: '{"chunks":[' != '{"chunks":[]}'
+deals:the-first-chunk-s-for-all: a_chunk_s_records_are_those_it_has_alone: 6 failed, 6 deselected in 0.72s
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-anvil-chorus-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...2,"2":10}}]]}' == '{"chunks":[[...2,"2":10}}]]}'
+        E             
+        E             Skipping 13401 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-anvil-chorus-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...:0,"2":0}}]]}' == '{"chunks":[[...:0,"2":0}}]]}'
+        E             
+        E             Skipping 175656 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-zada-hedron-grinder-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...,"10":11}}]]}' == '{"chunks":[[...,"10":11}}]]}'
+        E             
+        E             Skipping 13394 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-zada-hedron-grinder-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...0,"10":0}}]]}' == '{"chunks":[[...0,"10":0}}]]}'
+        E             
+        E             Skipping 201364 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-broodfire-hatchery-chunk]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...:0,"2":5}}]]}' == '{"chunks":[[...:0,"2":5}}]]}'
+        E             
+        E             Skipping 38009 identical leading characters in diff, use -v to show
+    test_a_chunk_s_records_are_those_it_has_alone[mutant-broodfire-hatchery-per_game]: test_chunk_schedule.py:117 assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+        E           AssertionError: 1
+        E           assert '{"chunks":[[...:0,"2":0}}]]}' == '{"chunks":[[...:0,"2":0}}]]}'
+        E             
+        E             Skipping 385626 identical leading characters in diff, use -v to show
+threads:sixteen-where-unset: as_many_chunks_play_at_once_as_the_setting_says: 1 failed, 3 passed in 0.96s
+    test_as_many_chunks_play_at_once_as_the_setting_says[unset-mutant]: test_chunk_schedule.py:149 assert loops <= threads * wall
+        E           assert 131990707 <= (1 * 73760500)
+threads:one-whatever-the-setting: as_many_chunks_play_at_once_as_the_setting_says: 2 failed, 2 passed in 2.18s
+    test_as_many_chunks_play_at_once_as_the_setting_says[two-mutant]: test_chunk_schedule.py:151 assert any(overlapped) == (threads > 1)
+        E       assert False == (2 > 1)
+        E        +  where False = any([False, False, False])
+    test_as_many_chunks_play_at_once_as_the_setting_says[sixteen-mutant]: test_chunk_schedule.py:151 assert any(overlapped) == (threads > 1)
+        E       assert False == (16 > 1)
+        E        +  where False = any([False, False, False])
+threads:0-taken: a_setting_that_is_no_number_of_threads_is_refused: 1 failed, 10 passed in 0.17s
+    test_a_setting_that_is_no_number_of_threads_is_refused[0-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       AssertionError: assert (101, '', 'bl...x189954f8c\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 101 != 2
+        E         Use -v to get more diff
+threads:65-taken: a_setting_that_is_no_number_of_threads_is_refused: 1 failed, 10 passed in 0.15s
+    test_a_setting_that_is_no_number_of_threads_is_refused[65-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...op_ns 9875\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+threads:one-for-a-setting-that-is-none: a_setting_that_is_no_number_of_threads_is_refused: 11 failed in 0.19s
+    test_a_setting_that_is_no_number_of_threads_is_refused[-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...op_ns 8791\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[0-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...op_ns 8250\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[65-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...op_ns 9292\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[-1-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...p_ns 10708\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[+4-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == ( < test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == ( < test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...p_ns 10583\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[04-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...op_ns 9625\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[1e1-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...p_ns 10375\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[four-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...p_ns 11250\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_a_setting_that_is_no_number_of_threads_is_refused[99999999999999999999-mutant]: test_chunk_schedule.py:159 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (0, '{"chunks...p_ns 10958\n') == (2, '', 'BLOO...om 1 to 64\n')
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+fault:of-the-decklist-told-at-once: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 1 failed, 1 passed, 2 deselected in 0.19s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-a-land-with-no-entry]: test_chunk_schedule.py:203 assert (done.returncode, done.stdout) == (0, '{"chunks":[[],[],[]]}'), threads
+        E           AssertionError: 1
+        E           assert (2, '') == (0, '{"chunks":[[],[],[]]}')
+        E             
+        E             At index 0 diff: 2 != 0
+fault:too-much-mana-asked-at-once: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 1 failed, 1 passed, 2 deselected in 0.18s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-too-much-mana]: test_chunk_schedule.py:203 assert (done.returncode, done.stdout) == (0, '{"chunks":[[],[],[]]}'), threads
+        E           AssertionError: 1
+        E           assert (2, '') == (0, '{"chunks":[[],[],[]]}')
+        E             
+        E             At index 0 diff: 2 != 0
+fault:told-by-a-chunk-of-no-games: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 2 failed, 2 deselected in 0.12s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-a-land-with-no-entry]: test_chunk_schedule.py:203 assert (done.returncode, done.stdout) == (0, '{"chunks":[[],[],[]]}'), threads
+        E           AssertionError: 1
+        E           assert (2, '') == (0, '{"chunks":[[],[],[]]}')
+        E             
+        E             At index 0 diff: 2 != 0
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-too-much-mana]: test_chunk_schedule.py:203 assert (done.returncode, done.stdout) == (0, '{"chunks":[[],[],[]]}'), threads
+        E           AssertionError: 1
+        E           assert (2, '') == (0, '{"chunks":[[],[],[]]}')
+        E             
+        E             At index 0 diff: 2 != 0
+stop:one-thread-holds-its-timer-lines: a_chunk_that_stops_the_program_leaves_no_answer: 1 failed, 1 deselected in 0.10s
+    test_a_chunk_that_stops_the_program_leaves_no_answer[mutant]: test_chunk_schedule.py:226 assert timed(done).startswith(f"{before}blood trap: integer_overflow in "), threads
+        E           AssertionError: 1
+        E           assert False
+        E            +  where False = <built-in method startswith of str object at 0x107fe4df0>('chunk 0 timed\nblood trap: integer_overflow in ')
+        E            +    where <built-in method startswith of str object at 0x107fe4df0> = 'blood trap: integer_overflow in mana-engine:mana.ManaDeck.parse_mana_cost at cost.blood:123\nbacktrace:\n  #0 0x104
+stop:one-thread-plays-every-chunk: a_chunk_that_stops_the_program_beside_an_earlier_refusal: 1 failed, 1 deselected in 0.09s
+    test_a_chunk_that_stops_the_program_beside_an_earlier_refusal[mutant]: test_chunk_schedule.py:237 assert (done.returncode, done.stderr) == (run.REFUSED, not_priced(ODD))
+        E               AssertionError: assert (101, 'blood ...x189954f8c\n') == (2, 'mana_sim...s (2 life)\n')
+        E                 
+        E                 At index 0 diff: 101 != 2
+        E                 Use -v to get more diff
+stop:the-cost-is-played: a_chunk_that_stops_the_program_leaves_no_answer: 1 failed, 1 deselected in 0.09s
+    test_a_chunk_that_stops_the_program_leaves_no_answer[mutant]: test_chunk_schedule.py:224 assert (done.returncode, done.stdout) == (101, ""), threads
+        E           AssertionError: 1
+        E           assert (0, '{"chunks...0,"2":0}}]]}') == (101, '')
+        E             
+        E             At index 0 diff: 0 != 101
+fault:too-much-mana-played: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 1 failed, 1 passed, 2 deselected in 0.21s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-too-much-mana]: test_chunk_schedule.py:208 assert (done.returncode, done.stdout) == (run.REFUSED, ""), threads
+        E           AssertionError: 1
+        E           assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+        E             
+        E             At index 0 diff: 0 != 2
+fault:without-the-timer-lines-before-it: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 2 failed, 2 deselected in 0.21s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-a-land-with-no-entry]: test_chunk_schedule.py:210 assert before == ["chunk 0 timed\n", "chunk 1 timed\n"], threads
+        E           AssertionError: 2
+        E           assert [] == ['chunk 0 tim...nk 1 timed\n']
+        E             
+        E             Right contains 2 more items, first extra item: 'chunk 0 timed\n'
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-too-much-mana]: test_chunk_schedule.py:210 assert before == ["chunk 0 timed\n", "chunk 1 timed\n"], threads
+        E           AssertionError: 2
+        E           assert [] == ['chunk 0 tim...nk 1 timed\n']
+        E             
+        E             Right contains 2 more items, first extra item: 'chunk 0 timed\n'
+fault:another-message: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 1 failed, 1 passed, 2 deselected in 0.22s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[mutant-a-land-with-no-entry]: test_chunk_schedule.py:211 assert (told if isinstance(why, str) else named(told, request.decklist)) == why, threads
+        E           AssertionError: 1
+        E           assert set() == {'Command Tower'}
+        E             
+        E             Extra items in the right set:
+stop:the-answer-begun-before-the-chunks-are-played: a_chunk_that_stops_the_program_beside_an_earlier_refusal: 1 failed, 1 deselected in 0.09s
+    test_a_chunk_that_stops_the_program_beside_an_earlier_refusal[mutant]: test_chunk_schedule.py:235 assert done.stdout == ""
+        E           AssertionError: assert '{' == ''
+        E             
+        E             + {
+stop:a-line-written-before-the-chunks-end: a_chunk_that_stops_the_program_beside_an_earlier_refusal: 1 failed, 1 deselected in 0.15s
+    test_a_chunk_that_stops_the_program_beside_an_earlier_refusal[mutant]: test_chunk_schedule.py:240 assert done.stderr.startswith("blood trap: integer_overflow in "), threads
+        E               AssertionError: 2
+        E               assert False
+        E                +  where False = <built-in method startswith of str object at 0x10b3b1110>('blood trap: integer_overflow in ')
+        E                +    where <built-in method startswith of str object at 0x10b3b1110> = 'playing\nblood trap: integer_overflow in mana-engine:mana.ManaDeck.parse_mana_cost at cost.blood:123\nbacktrace
+stop:the-cost-is-played:beside-a-refusal: a_chunk_that_stops_the_program_beside_an_earlier_refusal: 1 failed, 1 deselected in 0.11s
+    test_a_chunk_that_stops_the_program_beside_an_earlier_refusal[mutant]: test_chunk_schedule.py:239 assert done.returncode == 101
+        E               AssertionError: assert 2 == 101
+        E                +  where 2 = CompletedProcess(args=[PosixPath('$WORK/mut/stop_the-cost-is-played_beside-a-refusal/mana-engin.../W} is not priced here: this module reads numbers
+label-payment:refused-as-records-does: a_decklist_s_fault_is_told_where_the_first_game_would_be_played: 1 failed, 1 passed, 2 deselected in 0.18s
+    test_a_decklist_s_fault_is_told_where_the_first_game_would_be_played[payment-too-much-mana]: test_chunk_schedule.py:206 assert done.returncode == 0
+        E               assert 2 == 0
+        E                +  where 2 = CompletedProcess(args=[PosixPath('$WORK/mut/label-payment_refused-as-records-does/mana-engine')...hunk 0 loop_ns 41\nchunk 1 loop_ns 0\nthe decklis
+label-stage1:the-seed-with-the-clock-in-it: a_chunk_s_records_are_those_it_has_alone: 6 failed in 0.74s
+    test_a_chunk_s_records_are_those_it_has_alone[stage1-anvil-chorus-chunk]: test_chunk_schedule.py:115 assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+        E       assert ('[{"mana_by_t...1":0,"2":4}}]' == '[{"mana_by_t...1":0,"2":5}}]'
+        E         
+        E         - [{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,2,1,1,1,1,2,1,1,1,1,1,1,1
+        E         
+    test_a_chunk_s_records_are_those_it_has_alone[stage1-anvil-chorus-per_game]: test_chunk_schedule.py:115 assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+        E       assert ('[{"mana_by_t...1":0,"2":0}}]' == '[{"mana_by_t...1":0,"2":0}}]'
+        E         
+        E         Skipping 167 identical trailing characters in diff, use -v to show
+        E         - [{"mana_by_turn":{"1":[1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[6],"7":[7],"8":[8],"9":[9],"10":[10]},"w_by_turn":{"1":[1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[6],"7":[7],"8":[8],"9":[9],"1
+    test_a_chunk_s_records_are_those_it_has_alone[stage1-zada-hedron-grinder-chunk]: test_chunk_schedule.py:115 assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+        E       assert ('[{"mana_by_t...":8,"10":8}}]' == '[{"mana_by_t...":5,"10":8}}]'
+        E         
+        E         - [{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,2,1,2,2,2,2,1,1,2
+        E         
+    test_a_chunk_s_records_are_those_it_has_alone[stage1-zada-hedron-grinder-per_game]: test_chunk_schedule.py:115 assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+        E       assert ('[{"mana_by_t...":0,"10":0}}]' == '[{"mana_by_t...":0,"10":0}}]'
+        E         
+        E         - [{"mana_by_turn":{"1":[1],"2":[3],"3":[5],"4":[6],"5":[7],"6":[8],"7":[9],"8":[10],"9":[11],"10":[12]},"r_by_turn":{"1":[1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[6],"7":[7],"8":[8],"9":[8],
+        E         
+    test_a_chunk_s_records_are_those_it_has_alone[stage1-broodfire-hatchery-chunk]: test_chunk_schedule.py:115 assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+        E       assert ('[{"mana_by_t...1":0,"2":1}}]' == '[{"mana_by_t...1":0,"2":6}}]'
+        E         
+        E         - [{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,2,1,1,1,1,1,2,1,1,1,1,1,1,1,2,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1
+        E         
+    test_a_chunk_s_records_are_those_it_has_alone[stage1-broodfire-hatchery-per_game]: test_chunk_schedule.py:115 assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+        E       assert ('[{"mana_by_t...1":0,"2":0}}]' == '[{"mana_by_t...1":0,"2":0}}]'
+        E         
+        E         Skipping 45 identical leading characters in diff, use -v to show
+        E         - :[4],"5":[5],"6":[5],"7":[5],"8":[6],"9":[6],"10":[7]},"w_by_turn":{"1":[1],"2":[2],"3":[3],"4":[3],"5":[4],"6":[4],"7":[4],"8":[4],"9":[4],"10":[5]},"zero_w_by_turn":{"1":0,"2":0,"3":0,"4
+threads:as-many-tasks-as-it-takes: every test of the file, expected: none fails: 35 passed, 20 deselected in 11.73s
+34 of 35 caught; expected: 34
+Each assert of test_chunk_schedule.py, and the mutations at which a case stops there
+89: assert timed(done) == "chunk 0 timed\nchunk 1 timed\nchunk 2 timed\nchunk 3 timed\n", threads
+    two-places:timer:written-as-the-chunks-end
+90: assert re.findall(r'"hand_land_counts":{"(.)":([0-9]+)}', done.stdout) == [
+    order:as-the-chunks-end, mode:per_game-as-one-record
+92: assert done.returncode == 0
+    exit:3-once-played
+102: assert (done.returncode, done.stdout) == (0, text), threads
+    text:not-closed-without-a-chunk
+115: assert texts[0] == texts[-1] and len(set(texts)) == EXPORTERS - 1
+    label-stage1:the-seed-with-the-clock-in-it
+117: assert run.answered(whole, label, threads).stdout == '{"chunks":[' + ",".join(texts) + "]}", threads
+    order:as-the-chunks-end:records, text:no-comma-after-the-first-chunk, deals:the-first-chunk-s-for-all
+148: assert done.returncode == 0
+    exit:3-once-played:unread
+149: assert loops <= threads * wall
+    threads:sixteen-where-unset
+151: assert any(overlapped) == (threads > 1)
+    threads:one-whatever-the-setting
+159: assert (done.returncode, done.stdout, done.stderr) == (
+    threads:0-taken, threads:65-taken, threads:one-for-a-setting-that-is-none
+181: assert (done.returncode, done.stdout, timed(done)) == (run.REFUSED, "", "chunk 0 timed\n" + why), threads
+    refusal:the-first-to-end, refusal:the-highest-chunk-s, refusal:without-the-timer-lines-before-it, refusal:with-the-timer-line-of-a-later-chunk, refusal:a-deal-left-not-told
+203: assert (done.returncode, done.stdout) == (0, '{"chunks":[[],[],[]]}'), threads
+    fault:of-the-decklist-told-at-once, fault:too-much-mana-asked-at-once, fault:told-by-a-chunk-of-no-games
+206: assert done.returncode == 0
+    label-payment:refused-as-records-does
+208: assert (done.returncode, done.stdout) == (run.REFUSED, ""), threads
+    fault:too-much-mana-played
+210: assert before == ["chunk 0 timed\n", "chunk 1 timed\n"], threads
+    fault:without-the-timer-lines-before-it
+211: assert (told if isinstance(why, str) else named(told, request.decklist)) == why, threads
+    fault:another-message
+224: assert (done.returncode, done.stdout) == (101, ""), threads
+    stop:the-cost-is-played
+226: assert timed(done).startswith(f"{before}blood trap: integer_overflow in "), threads
+    two-places:timer:written-as-the-chunks-end:before-a-stop, stop:one-thread-holds-its-timer-lines
+235: assert done.stdout == ""
+    stop:the-answer-begun-before-the-chunks-are-played
+237: assert (done.returncode, done.stderr) == (run.REFUSED, not_priced(ODD))
+    stop:one-thread-plays-every-chunk
+239: assert done.returncode == 101
+    stop:the-cost-is-played:beside-a-refusal
+240: assert done.stderr.startswith("blood trap: integer_overflow in "), threads
+    stop:a-line-written-before-the-chunks-end
+exit 0
+Tue Dec 29 17:10:49 UTC 2026
+load averages: 21.37 15.75 19.63

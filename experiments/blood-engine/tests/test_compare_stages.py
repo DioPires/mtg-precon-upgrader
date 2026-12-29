@@ -50,6 +50,7 @@ def test_the_command_line_reports_every_deck_with_its_control(tmp_path):
     assert done.returncode == 0, done.stderr
     report = json.loads(out.read_text())
     assert (report["before"], report["now"], report["games"], report["pairs"]) == ("stage1", "stage1", 320, 4)
+    assert report["threads"] == 1
     assert report["binaries"]["stage1"]["sha1"] == "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"
     assert [each["deck"] for each in report["decks"]] == list(wire.DECK_IDS)
     for deck in report["decks"]:
@@ -180,6 +181,13 @@ def test_a_binary_replaced_during_the_run_is_not_started_again(change, same_time
     assert started.read_text() == "\n"
     after = path.stat()
     assert (after.st_mtime_ns == before.st_mtime_ns, after.st_size == before.st_size) == (same_time, same_size)
+
+
+def test_a_binary_is_timed_on_one_thread_whatever_the_caller_s_setting(monkeypatch, tmp_path):
+    listed(monkeypatch, tmp_path / "told", "told", f'echo $BLOOD_THREADS >> "{tmp_path}/threads"; exec "$ENGINE"')
+    monkeypatch.setenv("BLOOD_THREADS", "7")
+    _, code = compared(monkeypatch, tmp_path, "told", "told")
+    assert (code, (tmp_path / "threads").read_text()) == (None, "1\n" * 8)
 
 
 def test_other_bytes_of_the_same_records_are_compared_and_told(monkeypatch, tmp_path, capsys):

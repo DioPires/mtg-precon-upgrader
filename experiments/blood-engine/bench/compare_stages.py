@@ -6,7 +6,7 @@ now, beside a control.
 
 A label is a binary of ``STAGES`` (adapter/run.py). A sample is one fresh process
 of the binary that plays the benchmark's request (``compare.blood_chunks``: the
-exporter's 16 chunks, seeded) under ``/usr/bin/time -l``, on one core. The
+exporter's 16 chunks, seeded) under ``/usr/bin/time -l``, on one thread. The
 request is encoded once a deck, before the first sample, and each answer is held
 against the contract (``run.decoded``) outside the timed part.
 
@@ -52,6 +52,7 @@ TIMED = {"peak_bytes": "maximum resident set size", "instructions": "instruction
          "cycles": "cycles elapsed"}            # ``time -l``'s names
 MEASURES = ("cycles", "cpu_s", "wall_s", "peak_bytes", "instructions")
 JUDGED = ("cycles", "cpu_s")    # the first decides
+THREADS = 1                     # of every process: these are the figures of one core
 KINDS = {"change": "now", "control": "again"}   # a pair's side beside ``before``
 
 METHOD = {
@@ -72,11 +73,11 @@ def sample(label: str, request, text: str) -> tuple[dict, list]:
     """One process of the label's binary on ``request``, encoded in ``text``:
     what it took, and its records."""
     import run
-    binary = run.binary_of(label)       # checked here, before the clocks
+    binary, env = run.binary_of(label), run.on_threads(THREADS)     # checked here, before the clocks
     with tempfile.NamedTemporaryFile("r") as timed:     # the binary's stderr stays its own
         load, cpu, wall = os.getloadavg(), children_cpu_s(), time.perf_counter()
         done = subprocess.run([TIME, "-l", "-o", timed.name, binary], input=text,
-                              capture_output=True, encoding="utf-8")
+                              capture_output=True, encoding="utf-8", env=env)
         wall, cpu = time.perf_counter() - wall, children_cpu_s() - cpu
         usage = timed.read()
     chunks, _ = run.decoded(done.stdout, done.stderr, done.returncode, request)
@@ -110,17 +111,18 @@ def verdict(change: dict, control: dict, pairs: int) -> str:
     return "within the noise"
 
 
-def figures_of(pairs: dict[str, list[tuple[dict, dict]]]) -> dict:
+def figures_of(pairs: dict[str, list[tuple[dict, dict]]], measures: tuple[str, ...] = MEASURES,
+               judged: tuple[str, ...] = JUDGED) -> dict:
     """The deck's figures off its timed pairs, by kind: ``before``'s sample and
     the other side's."""
     found = {}
-    for measure in MEASURES:
+    for measure in measures:
         found[measure] = {"before": python_baseline.summary([before[measure] for before, _ in pairs["change"]]),
                           "now": python_baseline.summary([now[measure] for _, now in pairs["change"]])}
         for kind, taken in pairs.items():
             ratios = [other[measure] / before[measure] for before, other in taken]
             found[measure][kind] = {**interval(ratios), "ratios": ratios}
-        if measure in JUDGED:
+        if measure in judged:
             found[measure]["verdict"] = verdict(found[measure]["change"], found[measure]["control"],
                                                 len(pairs["change"]))
     return found
@@ -139,14 +141,22 @@ def bench_deck(deck_id: str, games: int, pairs: int, labels: dict[str, str]) -> 
     import run
     engine, decklist, metadata = run.load(deck_id)
     request = run.wire.build_request(engine, decklist, metadata, compare.blood_chunks(run, games), "chunk")
-    text, samples, kept = run.wire.encode(request), [], {kind: [] for kind in KINDS}
+    text = run.wire.encode(request)
+    return {"deck": deck_id, **in_pairs(deck_id, pairs, labels, lambda label: sample(label, request, text))}
+
+
+def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[str], tuple[dict, list]],
+             **figures: tuple[str, ...]) -> dict:
+    """The deck's samples in the order of the schedule and what they say: ``play``
+    gives a label's sample and its records."""
+    samples, kept = [], {kind: [] for kind in KINDS}
     answers, records = {label: [] for label in labels.values()}, None    # the sha1s of each label's answers
     for number in range(pairs + 1):
         for kind, sides in schedule(number):
             pair = {}
             for side in sides:
                 label = labels[side]
-                pair[side], chunks = sample(label, request, text)
+                pair[side], chunks = play(label)
                 samples.append({"pair": number, "warm_up": number == 0, "kind": kind, "side": side, **pair[side]})
                 if pair[side]["answer_sha1"] not in answers[label]:
                     answers[label].append(pair[side]["answer_sha1"])
@@ -156,8 +166,9 @@ def bench_deck(deck_id: str, games: int, pairs: int, labels: dict[str, str]) -> 
                         sys.exit(f"{deck_id}: {label} gives other records than the first sample, {labels['before']}'s")
             if number:
                 kept[kind].append((pair["before"], pair[KINDS[kind]]))
-    return {"deck": deck_id, "records_sha256": records, "answer_sha1": answers,
-            "same_bytes": len(set().union(*answers.values())) == 1, "figures": figures_of(kept), "samples": samples}
+    return {"records_sha256": records, "answer_sha1": answers,
+            "same_bytes": len(set().union(*answers.values())) == 1, "figures": figures_of(kept, **figures),
+            "samples": samples}
 
 
 def show(result: dict) -> None:
@@ -165,11 +176,15 @@ def show(result: dict) -> None:
     print(f"\n{result['deck']}: load {min(loads):.0f} to {max(loads):.0f}; the answers are "
           f"{'the same bytes' if result['same_bytes'] else 'the same records but not the same bytes'}")
     for measure, figure in result["figures"].items():
-        print(f"  {measure}: before median {figure['before']['median']:.4g}, now {figure['now']['median']:.4g}; "
-              + "; ".join(f"{kind} {figure[kind]['median']:.4f} ({figure[kind]['low']:.4f} to "
-                          f"{figure[kind]['high']:.4f})" for kind in KINDS)
-              + (f": {figure['verdict']}" if "verdict" in figure else ""))
+        print(f"  {line_of(measure, figure)}")
     print(f"  {conclusion(result['figures'])}", flush=True)
+
+
+def line_of(measure: str, figure: dict) -> str:
+    return (f"{measure}: before median {figure['before']['median']:.4g}, now {figure['now']['median']:.4g}; "
+            + "; ".join(f"{kind} {figure[kind]['median']:.4f} ({figure[kind]['low']:.4f} to "
+                        f"{figure[kind]['high']:.4f})" for kind in KINDS)
+            + (f": {figure['verdict']}" if "verdict" in figure else ""))
 
 
 def conclusion(figures: dict) -> str:
@@ -184,7 +199,7 @@ def bench(args: argparse.Namespace, write: Callable[[dict], None]) -> None:
     labels = {"before": args.before, "now": args.now, "again": args.before}
     both = list(dict.fromkeys(labels.values()))
     report = {**compare.machine(), "before": args.before, "now": args.now, "binaries": compare.binaries(both),
-              "games": args.games, "pairs": args.pairs, "method": METHOD}
+              "games": args.games, "pairs": args.pairs, "threads": THREADS, "method": METHOD}
     compare.bench_decks(report, args.decks, both, lambda deck_id: bench_deck(deck_id, args.games, args.pairs, labels),
                         show, write)
     if args.json:
