@@ -1,4 +1,5 @@
-"""The Blood engine plays the games Python plays (plan step 1).
+"""The Blood engine plays the games Python plays, each listed binary
+(``STAGES`` in adapter/run.py; -k LABEL picks one).
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_parity.py
 
@@ -9,7 +10,6 @@ named test_python_* need no binary.
 
 import json
 import os
-import re
 import subprocess
 import sys
 from unittest.mock import patch
@@ -19,17 +19,8 @@ import pytest
 import python_baseline
 import run
 import wire
-from records import differences
+from records import GAMES, differences
 
-
-def games_a_deck() -> int:
-    text = os.environ.get("BLOOD_PARITY_GAMES", "100000")
-    if not re.fullmatch("0*[1-9][0-9]*", text):
-        raise ValueError(f"BLOOD_PARITY_GAMES={text!r}: the games a deck are a whole number of 1 or more")
-    return int(text)
-
-
-GAMES = games_a_deck()
 BASELINE = json.loads((run.EXPERIMENT / "bench" / "results" / "python_baseline_867d9008.json").read_text())
 
 
@@ -72,19 +63,19 @@ def test_python_games_one_at_a_time_merge_to_the_chunk_and_to_the_baseline(deck)
     assert python_baseline.fingerprint(engine.merge_stats(chunks)) == expected_fingerprint(*deck)
 
 
-def test_blood_plays_the_same_games(deck):
+def test_blood_plays_the_same_games(deck, label):
     engine, decklist, metadata = deck
     merged = []
     for seed, games in run.seeded_chunks(GAMES):
         records, libraries = run.play_one_at_a_time(engine, seed, decklist, metadata, games)
         chunk = wire.Chunk(games=games, deals=wire.given(decklist, libraries))
 
-        [found], _ = run.run_blood(wire.build_request(engine, decklist, metadata, [chunk], "per_game"))
+        [found], _ = run.run_blood(wire.build_request(engine, decklist, metadata, [chunk], "per_game"), label)
         assert len(found) == games, f"seed {seed}"
         for game, (expected, played) in enumerate(zip(records, found)):
             assert not differences(expected, played), f"seed {seed}, game {game}"
 
-        [[whole]], _ = run.run_blood(wire.build_request(engine, decklist, metadata, [chunk], "chunk"))
+        [[whole]], _ = run.run_blood(wire.build_request(engine, decklist, metadata, [chunk], "chunk"), label)
         assert not differences(engine.merge_stats(records), whole), f"seed {seed}"
         merged.append(whole)
     assert python_baseline.fingerprint(engine.merge_stats(merged)) == expected_fingerprint(*deck)
@@ -131,9 +122,9 @@ def test_python_a_paid_mulligan_of_lands_bottoms_the_lowest():
     assert mana_and_white(record) == HEIGHTS_BOTTOMED
 
 
-def test_blood_bottoms_the_same_land():
+def test_blood_bottoms_the_same_land(label):
     engine, _, metadata = run.load("anvil-chorus")
     chunk = wire.Chunk(games=1, deals=wire.given(SMALL_DECK, DEALS))
-    [[found]], _ = run.run_blood(wire.build_request(engine, SMALL_DECK, metadata, [chunk], "per_game"))
+    [[found]], _ = run.run_blood(wire.build_request(engine, SMALL_DECK, metadata, [chunk], "per_game"), label)
     assert mana_and_white(found) == HEIGHTS_BOTTOMED
     assert not differences(paid_mulligan(engine, metadata), found)

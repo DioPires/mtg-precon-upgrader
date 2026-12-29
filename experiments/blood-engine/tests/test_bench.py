@@ -1,4 +1,5 @@
-"""The benchmark (bench/compare.py), the shuffles' share of it
+"""The benchmark of Blood against Python (bench/compare.py; Blood against Blood:
+tests/test_compare_stages.py), the shuffles' share of it
 (bench/shuffle_share.py) and the baseline it reads (bench/python_baseline.py),
 through their command lines but where a test says otherwise.
 
@@ -13,15 +14,16 @@ import itertools
 import json
 import os
 import random
-import re
 import resource
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 
 import compare
+import compare_stages
 import python_baseline
 import run
 import shuffle_share
@@ -53,7 +55,8 @@ def test_the_command_line_reports_every_figure_of_every_deck(tmp_path):
     assert done.returncode == 0, done.stderr
     report = json.loads(out.read_text())
     assert (report["games"], report["pairs"], report["cpu_count"] > 0) == (GAMES, 1, True)
-    assert re.fullmatch("[0-9a-f]{40}", report["binary_sha1"])
+    assert report["binaries"] == {"stage1": {"commit": "f7ee7534", "flags": [],
+                                             "sha1": "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"}}
     assert report["blood"].startswith("blood 0.0.26")
     assert [each["deck"] for each in report["decks"]] == list(wire.DECK_IDS)
     for deck in report["decks"]:
@@ -69,8 +72,8 @@ def test_the_command_line_reports_every_figure_of_every_deck(tmp_path):
 
         # Two pairs of each layout, the first a warm-up; Python before Blood.
         assert [(each["side"], each["pair"], each["warm_up"]) for each in deck["samples"]] == [
-            (f"{language}_{layout}", pair, pair == 0)
-            for layout in ("one_core", "parallel") for pair in (0, 1) for language in ("python", "blood")]
+            (f"{language}_{layout}", pair, pair == 0) for layout in ("one_core", "parallel") for pair in (0, 1)
+            for language in ("python", "blood")]
         zada = {"engine_ready_by_turn_4"} if deck["deck"] == "zada-hedron-grinder" else set()
         for each in deck["samples"]:
             assert len(each["loadavg_before"]) == len(each["loadavg_after"]) == 3
@@ -85,6 +88,8 @@ def test_the_command_line_reports_every_figure_of_every_deck(tmp_path):
                 assert len(peaks) == (1 if each["side"] == "blood_one_core" else 16)
                 assert all(MIB < peak < 100 * MIB for peak in peaks)
                 assert each["largest_child_peak_bytes"] in peaks
+            else:
+                assert each["children_peak_sum_bytes"] == 0
         python, blood = (each for each in deck["samples"][2:4])
         assert python["loop_s"] <= python["wall_s"] and python["loop_cpu_s"] <= python["cpu_s"]
         assert blood["loop_s"] <= blood["binaries"][0]["wall_s"] <= blood["wall_s"]
@@ -92,9 +97,10 @@ def test_the_command_line_reports_every_figure_of_every_deck(tmp_path):
 
 
 def test_the_figures_come_from_the_samples_they_name():
-    # Not reached end to end: a run's times are not known beforehand. Two pairs
-    # on one core and one in parallel, each number made up and there once in its
-    # pair, the ratios worked by hand.
+    # Not reached end to end: a real run's times are not known beforehand. The
+    # real sides run in test_the_command_line_reports_every_figure_of_every_deck.
+    # Two pairs on one core and one in parallel, each number made up and there once
+    # in its pair, the ratios worked by hand.
     def side(base, *binaries, **loops):
         return {**loops, "wall_s": base + 1, "cpu_s": base + 2, "driver_peak_before_bytes": base + 3,
                 "driver_peak_bytes": base + 4, "largest_child_peak_bytes": base + 5,
@@ -128,23 +134,50 @@ def test_the_figures_come_from_the_samples_they_name():
                      "blood": dict(zip(keys, ([7], [8], [9], [10])))}}
 
 
-def test_the_binaries_peaks_are_added():
-    # Not reached end to end: a run's peaks are not known beforehand.
-    assert compare.peak_sum([{"peak_bytes": 3}, {"peak_bytes": 4}, {"peak_bytes": 4}]) == 11
-    assert compare.peak_sum([]) == 0
+def side_alone(monkeypatch, capsys, side: str, label: str) -> dict:
+    """What a side's own command line prints, run in this process."""
+    monkeypatch.setattr(run, "subprocess", subprocess)      # the side puts its own in place
+    monkeypatch.setattr(sys, "argv", ["compare.py", "--side", side, "--decks", "anvil-chorus", "--games", "32",
+                                      "--label", label])
+    compare.main()
+    return json.loads(capsys.readouterr().out)
 
 
-def test_the_binary_is_named_by_its_sha1(monkeypatch, tmp_path):
-    # Not reached end to end: each build has a hash of its own. A file that
-    # holds "abc" has the one of FIPS 180's worked example.
-    (tmp_path / "abc").write_bytes(b"abc")
-    monkeypatch.setattr(compare, "BINARY", tmp_path / "abc")
-    assert compare.binary_sha1() == "a9993e364706816aba3e25717850c26c9cd0d89d"
+@pytest.mark.parametrize("side, processes, peaks", [("blood_one_core", 1, 3), ("blood_parallel", 16, 63)])
+def test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks(side, processes, peaks, monkeypatch, tmp_path, capsys):
+    # The other label's is a shell script that leaves a line and plays stage 1.
+    # The kernel's figures are put in its place: a peak of 3 for the first
+    # process to end and 4 for each of the others, 3 + 15 * 4 = 63; and a quarter
+    # of a second of user time and half a second of system time for each.
+    script, played = tmp_path / "mana-engine", tmp_path / "played"
+    script.write_text(f"#!/bin/sh\necho >> '{played}'\nexec '{run.binary_of(run.STAGE_1)}'\n")
+    script.chmod(0o755)
+    other = run.STAGES["stage1"]._replace(binary=script, sha1=run.sha1(script.read_bytes()))
+    monkeypatch.setitem(run.STAGES, "other", other)
+    wait4, peak = os.wait4, itertools.chain([3], itertools.repeat(4))
+
+    def waited(pid, options):
+        pid, status, _ = wait4(pid, options)
+        return pid, status, SimpleNamespace(ru_utime=0.25, ru_stime=0.5, ru_maxrss=next(peak))
+    monkeypatch.setattr(os, "wait4", waited)
+    found = side_alone(monkeypatch, capsys, side, "other")
+    assert (len(found["binaries"]), len(played.read_text())) == (processes, processes)
+    assert found["children_peak_sum_bytes"] == peaks
+    assert {each["cpu_s"] for each in found["binaries"]} == {0.75}
+
+
+def test_the_label_reaches_the_side_s_process(monkeypatch, tmp_path, capfd):
+    # A label that this process alone lists: the real side, in a process of its
+    # own, does not know it and says so. Without the label it would play stage 1.
+    monkeypatch.setitem(run.STAGES, "other", run.STAGES["stage1"])
+    report, code = compared(monkeypatch, tmp_path, "--decks", "anvil-chorus", "--games", "32", "--label", "other")
+    assert (report, code) == ({}, "anvil-chorus: python_one_core stopped with exit code 2")
+    assert "argument --label: invalid choice: 'other'" in capfd.readouterr().err
 
 
 def test_a_sample_out_of_bounds_is_void_and_the_run_fails(monkeypatch, tmp_path):
-    # Not reached end to end otherwise: the port's samples hold.
-    # No difference at all allowed: every Blood sample misses.
+    # The real sides and their outcomes. Not reached otherwise: the port's samples
+    # hold. No difference at all allowed: every Blood sample misses.
     monkeypatch.setattr(compare, "STANDARD_ERRORS", 0)
     report, code = compared(monkeypatch, tmp_path, "--decks", "zada-hedron-grinder", "--games", str(GAMES))
     assert code == "void samples, whose timing does not count: {'zada-hedron-grinder': 4}"
@@ -154,8 +187,10 @@ def test_a_sample_out_of_bounds_is_void_and_the_run_fails(monkeypatch, tmp_path)
 
 
 def test_the_bounds_are_four_standard_errors():
-    # Not reached end to end: the port's real samples hold, and a miss shows no
-    # limit. Means: se = sqrt(1/100 + 1/100) = 0.141421, the limit 0.565685.
+    # Not reached end to end: real samples of one binary do not differ by four
+    # standard errors on demand, and a miss shows no limit. The real sides run in
+    # test_the_command_line_reports_every_figure_of_every_deck and in the void
+    # samples' test. Means: se = sqrt(1/100 + 1/100) = 0.141421, the limit 0.565685.
     # Counts: 40 and 60 of 100, p = 0.5, se = sqrt(0.25 * 0.02) = 0.0707107,
     # the limit 0.282843; 35 and 64, p = 0.495, the limit 0.282828.
     def checked(python, blood):
@@ -192,31 +227,40 @@ def test_a_side_that_stops_stops_the_run(monkeypatch, tmp_path):
     assert code == "anvil-chorus: python_one_core stopped with exit code 1"
 
 
+def listed(monkeypatch, path, sha1: str = "a9993e364706816aba3e25717850c26c9cd0d89d") -> None:
+    """The file stands for stage 1's binary, in this process alone: the sides
+    play the real one. The sha1 is that of "abc" (FIPS 180)."""
+    monkeypatch.setitem(run.STAGES, "stage1", run.STAGES["stage1"]._replace(binary=path, sha1=sha1))
+
+
 def test_a_binary_that_changes_during_the_run_writes_no_results(monkeypatch, tmp_path):
-    # Another build ends while the run is on: here a copy stands for the binary,
-    # and it changes when the machine is first asked for its load. The sides
-    # play the real one.
+    # Another build ends while the run is on: the file changes when the machine
+    # is first asked for its load.
     copy = tmp_path / "mana-engine"
-    copy.write_bytes(b"before")
+    copy.write_bytes(b"abc")
 
     def load():
         copy.write_bytes(b"after")
         return 0.0, 0.0, 0.0
-    monkeypatch.setattr(compare, "BINARY", copy)
+    listed(monkeypatch, copy)
     monkeypatch.setattr(compare.os, "getloadavg", load)
     report, code = compared(monkeypatch, tmp_path, "--decks", "anvil-chorus", "--games", "32")
     assert report == {}
     # At 32 games a sample can be void too; the change is what stops the run.
-    assert code == "anvil-chorus: the binary changed during the run, and its samples are not written"
+    assert code.startswith("anvil-chorus: the binary changed during the run, and its samples are not written: ")
 
 
-def test_nothing_runs_without_the_binary(monkeypatch, tmp_path):
-    monkeypatch.setattr(compare, "BINARY", tmp_path / "mana-engine")
-    _, code = compared(monkeypatch, tmp_path)
-    assert code == f"{tmp_path / 'mana-engine'} is not built (README.md, Build and run)"
+def test_nothing_runs_without_the_recorded_binary(monkeypatch, tmp_path):
+    copy = tmp_path / "mana-engine"
+    listed(monkeypatch, copy, sha1="0" * 40)
+    assert compared(monkeypatch, tmp_path) == ({}, f"stage1: {copy} is not built (README.md, Build and run)")
+    copy.write_bytes(b"abc")        # FIPS 180's worked example
+    assert compared(monkeypatch, tmp_path) == ({}, (
+        f"stage1: {copy} has the sha1 a9993e364706816aba3e25717850c26c9cd0d89d, not the one recorded, "
+        "0000000000000000000000000000000000000000"))
 
 
-@pytest.mark.parametrize("script", [compare, shuffle_share, python_baseline])
+@pytest.mark.parametrize("script", [compare, compare_stages, shuffle_share, python_baseline])
 def test_a_results_file_is_never_overwritten(script, tmp_path):
     out = tmp_path / "run1.json"
     out.write_text("an earlier run")
@@ -226,6 +270,7 @@ def test_a_results_file_is_never_overwritten(script, tmp_path):
 
 
 SHORTEST = {compare: ["--decks", "anvil-chorus", "--pairs", "1"],
+            compare_stages: ["--before", "stage1", "--now", "stage1", "--decks", "anvil-chorus", "--pairs", "1"],
             shuffle_share: ["--decks", "anvil-chorus", "--reps", "1"],
             python_baseline: ["--deck", "anvil-chorus", "--reps", "1"]}
 
@@ -321,7 +366,8 @@ def test_a_write_that_fails_partway_keeps_the_report_before_it(monkeypatch, tmp_
     assert list(out.parent.iterdir()) == [out]
 
 
-@pytest.mark.parametrize("script, last", [(compare, 16), (shuffle_share, 1), (python_baseline, 2)])
+@pytest.mark.parametrize("script, last", [(compare, 16), (compare_stages, 16), (shuffle_share, 1),
+                                          (python_baseline, 2)])
 def test_a_first_write_that_fails_partway_leaves_no_file(script, last, monkeypatch, tmp_path, capsys):
     # ``last``: the last time each script asks for the load, with one deck.
     monkeypatch.setattr(sys, "argv", [script.__name__, *options(script, tmp_path / "run1.json")])

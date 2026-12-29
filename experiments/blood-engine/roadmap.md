@@ -2,7 +2,7 @@
 
 Goal (owner, 2026-12-28): keep porting simulation code to Blood for anvil-chorus, zada-hedron-grinder and broodfire-hatchery until the gains in run time, CPU and memory flatten, and learn Blood for future work.
 
-This file holds the measurements that decide what to port next; every figure, with its raw file, is in [`results.md`](results.md). The stages below are a proposed order, not an approved plan: each stage gets its own plan before it starts.
+This file holds the measurements that decide what to port next; every figure, with its raw file, is in [`results.md`](results.md). The stages below are a proposed order; each stage gets its own plan before it starts, and stage 1b's is approved.
 
 ## Measured 2026-12-28 (Python, commit 867d9008, busy shared machine)
 
@@ -37,7 +37,16 @@ Outside this work, noted for the owner of the exporter: hidden-legion and verdan
 Every stage reports wall time, CPU time and peak memory against the stage before it, on a tree where parity passes, and adds what it taught us about Blood to `README.md`.
 
 1. **Stage 1 (done): the mana core, line for line.** String names as keys, same structure as Python: the closest figure to a language-only comparison. Python takes 10.3 (anvil-chorus), 12.1 (zada-hedron-grinder) and 11.2 (broodfire-hatchery) times Blood's CPU for the engine alone on one core, medians of 7 pairs (`README.md`, Results). Ceiling: the mana share above.
-2. **Stage 1b: the same core written for Blood.** Integer card ids, tables resolved once, one process for all chunks (threads if Blood offers them), leaner records. Measured against stage 1, so the gain from design is separate from the gain from the language.
+2. **Stage 1b (approved 2026-12-29, in progress): the same core written for Blood**, for the same three decks, in `engine-1b/`; stage 1's `engine/` is frozen. Seven changes, one commit each, each measured against the one before (`README.md`, One change against another), so the gain from design is separate from the gain from the language and the ledger shows what each change bought. A change that gains on no deck or loses on one is taken out again, but one within the noise may stay if it makes the code no harder to read.
+   - 0: the harness: labelled binaries, a benchmark of Blood against Blood with a control, the same-records check, the refusal cases. No speed change.
+   - 1: flags only: stage 1's source built with `--lto thin`.
+   - 2: integer card ids: zones hold ids, and every table and cost memo is read by id. Costs stay lazy: a card is priced when a game first reads it, by the same two readers and in the same order as in Python, so no refusal moves.
+   - 3: buffers reused across turns and games.
+   - 4: payment without building lists.
+   - 5: records kept in arrays.
+   - 6: threads: one process plays the 16 chunks on a pool.
+
+   The answer's format stays version 1, JSON; it is chosen anew in stage 3. Python is timed again once, at the end, together with stage 1 and every change that passed its checks.
 3. **Stage 2: the goldfish for the three decks.** The largest share. First step is a profile of which parts of the exporter's goldfish these three decks reach, then the smallest first (anvil-chorus, about 28 CPU-s). Same correctness method: identical records on the same library orders.
 4. **Stage 3: the export path.** Process start, JSON across the boundary and the merge, once the two simulations are in Blood; then what the tests gain from it.
 

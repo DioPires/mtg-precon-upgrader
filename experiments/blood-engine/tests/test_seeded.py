@@ -18,23 +18,23 @@ def deck(request):
     return run.load(request.param)
 
 
-def played(deck, mode: str, *seeds: int) -> list[list[dict]]:
+def played(deck, label: str, mode: str, *seeds: int) -> list[list[dict]]:
     """The records of one process that plays a chunk for each seed."""
     chunks = [wire.Chunk(games=GAMES, deals=wire.Seeded(seed=seed)) for seed in seeds]
-    return run.run_blood(wire.build_request(*deck, chunks, mode)).chunks
+    return run.run_blood(wire.build_request(*deck, chunks, mode), label).chunks
 
 
-def test_a_seed_gives_its_record_and_another_seed_another(deck):
-    [first], [other], [again] = played(deck, "chunk", 7, 8, 7)
+def test_a_seed_gives_its_record_and_another_seed_another(deck, label):
+    [first], [other], [again] = played(deck, label, "chunk", 7, 8, 7)
     assert not differences(first, again)        # whatever the process played between
-    [[later]] = played(deck, "chunk", 7)
+    [[later]] = played(deck, label, "chunk", 7)
     assert not differences(first, later)        # and in another process
     assert differences(first, other)
 
 
-def test_a_seeded_chunk_is_its_games_merged(deck):
+def test_a_seeded_chunk_is_its_games_merged(deck, label):
     engine, _, _ = deck
-    [games] = played(deck, "per_game", 7)
-    [[whole]] = played(deck, "chunk", 7)
+    [games] = played(deck, label, "per_game", 7)
+    [[whole]] = played(deck, label, "chunk", 7)
     assert len(games) == GAMES
     assert not differences(engine.merge_stats(games), whole)

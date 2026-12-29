@@ -189,19 +189,97 @@ On 2026-12-28, but for the row that says otherwise. Raw output not kept, but the
 
 ## Between stages: stage 1's profile and the probes for stage 1b
 
-Taken 2026-12-29 on commit `f7ee7534`, binary `0914dc2b`, to decide what stage 1b changes. Raw files, the scripts that made them and how each was produced: `bench/results/stage1_profile_2026-12-29/` (its `README.md`). The figures below are that folder's, quoted from the run's report and not yet recomputed here; stage 1b's first step recomputes them from the raw files and replaces this note.
+Taken 2026-12-29 on commit `f7ee7534`, binary `0914dc2b`, to decide what stage 1b changes. Raw files, the scripts that made them and how each was produced: `bench/results/stage1_profile_2026-12-29/` (its `README.md`). The figures below were recomputed from the raw files on 2026-12-29 by its `scripts/recompute.py`, whose output is `recomputed_run1.txt`. A share is taken run by run and its median given, with the least and the most; `sample` counts wall time and some causes are told by source line, so shares are approximate. A change is the median over the runs of the paired change, the label against stage 1 in the same run.
 
-| What | Figure (anvil-chorus / zada-hedron-grinder / broodfire-hatchery) | n, load | Raw |
+| What | anvil-chorus | zada-hedron-grinder | broodfire-hatchery | n, load | Raw |
+|---|---|---|---|---|---|
+| Share in name lookup (string compare, hash, map seek) | 46.3% (37.6 to 58.8) | 43.9% (36.0 to 58.5) | 40.3% (30.7 to 46.6) | 16 runs a deck, 51 to 84 | `sample/`, `sample2/` |
+| Share in allocating, freeing and dropping | 18.2% (15.5 to 29.7) | 21.7% (14.0 to 27.0) | 16.9% (10.1 to 22.6) | the same | the same |
+| Share in copies | 10.8% (5.9 to 22.1) | 12.8% (7.9 to 20.1) | 11.2% (7.0 to 17.3) | the same | the same |
+| Share in payment logic | 7.4% (0.0 to 9.2) | 5.9% (4.2 to 10.8) | 12.9% (9.1 to 16.9) | the same | the same |
+| Share in the shuffle | 2.0% (0.0 to 4.7) | 2.9% (1.4 to 5.5) | 1.9% (1.2 to 6.0) | the same | the same |
+| Allocations a game | 221.6, 40.7 kB | 219.3, 41.9 kB | 225.5, 42.3 kB | 1 | `heap_counts.txt` |
+| `--lto thin`, change in cycles | -6.5% (-8.4 to -6.4) | -7.6% (-9.8 to -7.5) | -6.9% (-7.2 to -5.2) | 5, 52 to 97 | `build_flags_run1.jsonl` |
+| `--opt 2`, change in cycles | +1.1% (-1.5 to +3.9) | -0.5% (-1.4 to +1.2) | +0.8% (+0.2 to +1.5) | the same | the same |
+| `BLOOD_CPU=native`, change in cycles | +1.5% (-0.3 to +1.9) | -1.1% (-3.9 to +1.7) | -0.8% (-1.1 to +0.1) | the same | the same |
+| PGO with thin LTO against thin LTO alone, change in cycles | -2.6% (-5.8 to -1.9) | -4.3% (-5.1 to -1.9) | -1.1% (-3.5 to -0.3) | the same | the same |
+| Experiment, library and hand as `u8` ids, two readers by id and `castable`'s lists of costs removed (`ids_experiment.diff`, its hunk on `castable`), so not ids alone: median CPU | 1.34 to 0.80 s | 1.17 to 0.66 s | 1.50 to 0.97 s | 5, 48 to 55 | `ids_experiment_run1.jsonl`, `ids_experiment.diff` |
+| The same, change in CPU | -40.3% (-41.8 to -39.7) | -43.3% (-48.3 to -41.7) | -35.3% (-37.1 to -34.0) | the same | the same |
+| The same, change in instructions | -31.0% | -33.5% | -29.6% | the same | the same |
+| Stage 1's cycles, the most over the least | 10.8% | 14.6% | 9.8% | 5, 52 to 97 | `build_flags_run1.jsonl` |
+| Stage 1's instructions, the most over the least | 0.4% | 0.4% | 0.3% | the same | the same |
+| Stage 1's CPU, the most over the least | 11.3% | 31.0% | 16.4% | 7, 33 to 69 | `compare_867d9008_0914dc2b_run2.json`, one core |
+
+| What | Figure | n, load | Raw |
 |---|---|---|---|
-| Share of samples in name lookup (string compare, hash, map seek) | 46 / 44 / 41% | 16 runs a deck, 51 to 84 | `shares.txt`, `sample/`, `sample2/` |
-| Share in allocating, freeing and dropping | 18 / 22 / 17% | the same | the same |
-| Share in copies | 11 / 12 / 11% | the same | the same |
-| Share in payment logic | 7 / 6 / 13% | the same | the same |
-| Allocations a game | about 220, 41 to 42 kB | 1 | `heap_counts.txt`, `alloc_*.txt` |
-| Unchanged source with `--lto thin`, change in cycles | -6.5 to -7.6% | 5, 53 to 97 | `build_flags_run1.jsonl` |
-| Experiment: library and hand as `u8` ids, two readers by id, CPU | 1.34 to 0.80 s / 1.17 to 0.66 s / 1.50 to 0.97 s | 5, 48 to 55 | `ids_experiment_run1.jsonl`, `ids_experiment.diff` |
-| Lookup by kind of table | `Map<str>` 6.3 ns, `Map<u32>` 1.4 ns, `Vec[id]` 0.28 ns | 5, 36 | `probe_lookups.txt` |
-| Threads probe, 16 jobs over one shared table, wall | about 0.8 s at 1 thread, 0.06 to 0.08 s at 16 | 3, 36 | `probe_threads.txt` |
+| Lookup by kind of table | `Map<str>` 6.35 ns (5.99 to 7.15), `Map<u32>` 1.40 ns (1.37 to 1.61), `Vec[id]` 0.28 ns (0.27 to 0.39) | 5, 36 | `probe_lookups.txt` |
+| Threads probe, 16 jobs over one shared table, wall | 811 ms (718 to 845) at 1 thread, 65 ms (59 to 81) at 16 | 3, 36 | `probe_threads.txt` |
+| An index past a list's end in a release build, with and without thin LTO | stopped: `bounds_check`, exit 101 | 1, not a timing | `probe_bounds_run1.txt` |
+
+Every run in `build_flags_run1.jsonl` and `ids_experiment_run1.jsonl` gave stage 1's answer byte for byte. One of anvil-chorus's 16 sampled runs holds only 34 samples, which is why its least share in payment is zero.
+
+This section's earlier version had 41% for broodfire-hatchery's name lookup and 12% for zada-hedron-grinder's copies; recomputed, they are 40.3% and 12.8%.
+
+## Stage 1b
+
+Each change against the one before it, never against Python: that is timed once, at the end. How a verdict is reached: `README.md`, One change against another.
+
+### Change 0, the harness: stage 1 against itself
+
+Raw: `compare_stages_stage1_stage1_run1.json` and `_run2.json` (`bench/compare_stages.py`). 2026-12-29, `stage1` (commit `f7ee7534`, binary `0914dc2b`) as before and as now, 100,000 games a deck in 16 chunks, one process on one core, n = 20 pairs of each kind a deck after a warm-up. Each ratio is the median of the paired ratios with its 95% interval. No speed was changed: this is the noise.
+
+- Run 1, 08:11 to 08:15, load 3 to 5: taken with the control's pair always second.
+- Run 2, 08:40 to 08:45, load 5 to 9: the change's pair and the control's in alternating order. **`README.md` quotes run 2.**
+
+| Deck | Run | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1 | 1.0014 (0.9968 to 1.0061) | 1.0017 (0.9939 to 1.0071) | within the noise | 1.0063 (0.9902 to 1.0171) | 0.9969 (0.9781 to 1.0129) | within the noise |
+| anvil-chorus | 2 | 0.9966 (0.9843 to 1.0104) | 1.0019 (0.9936 to 1.0100) | within the noise | 0.9964 (0.9817 to 1.0150) | 1.0019 (0.9915 to 1.0150) | within the noise |
+| zada-hedron-grinder | 1 | 1.0016 (0.9887 to 1.0076) | 0.9967 (0.9896 to 1.0007) | within the noise | 1.0040 (0.9865 to 1.0077) | 0.9937 (0.9865 to 1.0045) | within the noise |
+| zada-hedron-grinder | 2 | 1.0045 (0.9743 to 1.0114) | 1.0102 (0.9926 to 1.0224) | within the noise | 1.0010 (0.9510 to 1.0207) | 1.0118 (0.9891 to 1.0228) | within the noise |
+| broodfire-hatchery | 1 | 0.9909 (0.9865 to 0.9986) | 0.9992 (0.9907 to 1.0090) | within the noise | 0.9871 (0.9759 to 1.0023) | 1.0011 (0.9869 to 1.0135) | within the noise |
+| broodfire-hatchery | 2 | 0.9951 (0.9797 to 1.0090) | 0.9931 (0.9715 to 1.0155) | within the noise | 0.9958 (0.9795 to 1.0070) | 0.9902 (0.9675 to 1.0101) | within the noise |
+
+The other figures, before and now: medians of the 20 samples of each side; both sides are `stage1`.
+
+| Deck | Run | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Instructions, billion |
+|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1 | 4.42 and 4.43 | 1.02 and 1.02 s | 1.03 and 1.03 s | 1.0067 (0.9876 to 1.0158) | 0.9965 (0.9775 to 1.0159) | 17.8 and 17.8 MiB | 21.15 and 21.15 |
+| anvil-chorus | 2 | 4.56 and 4.55 | 1.08 and 1.07 s | 1.10 and 1.09 s | 0.9964 (0.9821 to 1.0209) | 1.0026 (0.9876 to 1.0185) | 19.4 and 18.9 MiB | 21.17 and 21.17 |
+| zada-hedron-grinder | 1 | 3.88 and 3.88 | 0.91 and 0.90 s | 0.92 and 0.91 s | 1.0031 (0.9824 to 1.0103) | 0.9930 (0.9843 to 1.0067) | 17.8 and 17.7 MiB | 18.60 and 18.60 |
+| zada-hedron-grinder | 2 | 4.05 and 4.01 | 0.96 and 0.95 s | 0.99 and 0.98 s | 1.0015 (0.9478 to 1.0284) | 1.0117 (0.9877 to 1.0295) | 19.3 and 18.7 MiB | 18.62 and 18.62 |
+| broodfire-hatchery | 1 | 4.99 and 4.96 | 1.16 and 1.16 s | 1.19 and 1.18 s | 0.9844 (0.9712 to 1.0023) | 1.0003 (0.9855 to 1.0138) | 40.0 and 40.4 MiB | 21.91 and 21.90 |
+| broodfire-hatchery | 2 | 5.16 and 5.20 | 1.25 and 1.27 s | 1.29 and 1.31 s | 0.9919 (0.9772 to 1.0127) | 0.9879 (0.9495 to 1.0200) | 47.1 and 46.3 MiB | 21.93 and 21.93 |
+
+- Allocations a game were not measured in these runs: they come from an instrumented build. Stage 1's, which a change is set against, are 221.6, 219.3 and 225.5 a game (40.7, 41.9 and 42.3 kB), n = 1, under Between stages (`heap_counts.txt`).
+- broodfire-hatchery's interval for the change left out 1 in run 1 (0.9865 to 0.9986) and holds it in run 2 (0.9797 to 1.0090). One run in the new order does not say whether the order or chance was behind the first. The control's interval overlapped it, so the verdict held; against 1 alone it would have passed for a gain.
+- Run 2's intervals are wider: 1.6 to 4.4% for cycles and 2.4 to 7.0% for CPU time, where run 1's are 0.9 to 1.9% and 1.8 to 3.5%.
+- What 20 pairs can see, by two reviewers' simulations (pairs drawn from each deck's pooled ratios, taken as independent, those of run 1 drawn from the ratios made symmetric (each log-ratio and its negative): estimates, not measurements): on run 1's ratios (load 3 to 5) a true gain in cycles at 20 pairs is called a gain about 58, 27 and 13% of the time at 1% (anvil-chorus, zada-hedron-grinder, broodfire-hatchery), 96, 87 and 63% at 2% and about 100% at 3% (drawn without making them symmetric, another reviewer's estimate for broodfire-hatchery at 2% is about 82%, not 63%); on run 2's (load 5 to 9) 43, 28 and 17% at 2%, 90, 53 and 48% at 3%, 99, 80 and 80% at 4% and 100, 95 and 96% at 5%.
+- So at loads like run 2's an effect under about 4 to 5% needs more pairs (`--pairs`) or a quieter machine, and "within the noise" on a small change is not evidence of no gain.
+- Instructions: every ratio's median is within 0.03% of 1.
+- These CPU times are lower than those of the benchmark against Python (1.40, 1.18 and 1.49 s, run 2), which met a one-core load of 33 to 69: figures of different runs are not compared.
+
+### Correctness runs of the harness
+
+The binary `0914dc2b`, n = 1 each, 2026-12-29. Inside: pytest's wall time.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, 100,000 games a deck, 08:15 to 08:16; `stage1` is the only listed binary, so it is held against itself | 3 passed; every answer the same bytes | 15.30 s | 3 before, 3 after | `same_records_0914dc2b_run1.txt` |
+| Full parity 4, 08:17 to 08:22, with the binary chosen by label | 12 passed | 295.39 s | 4 before, 20 after | `parity_867d9008_0914dc2b_run4.txt` |
+| Quick 6, 08:16, with the checks added in change 0 | 207 passed | 27.71 s | 3 before, 4 after | raw output not kept |
+| Quick, under `coverage`, 08:17 (an unused import of `compare_stages.py` was removed after it) | 207 passed; 838 statements, 0 missed: `adapter/run.py` 140, `adapter/wire.py` 183, `bench/compare.py` 229, `bench/compare_stages.py` 111, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each | 43.61 s | 4 before, 5 after | raw output not kept |
+| Same records 2, 100,000 games a deck, 08:45, after the review's fixes: the binary checked at each start | 3 passed; every answer the same bytes | 15.46 s | 8 before, 7 after | `same_records_0914dc2b_run2.txt` |
+| Full parity 5, from 08:45, the same | 12 passed | 283.39 s by pytest's clock; the file's times lie 35 min 40 s apart, since the machine slept during it (its power log) | 7 before, 20 after | `parity_867d9008_0914dc2b_run5.txt` |
+| Quick 7, 09:22, the same | 211 passed | 39.96 s | 18 before, 17 after | raw output not kept |
+| Quick, under `coverage`, 09:22 to 09:23, the same | 211 passed; 853 statements, 0 missed: `adapter/run.py` 148, `adapter/wire.py` 183, `bench/compare.py` 229, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each | 62.80 s | 17 before, 15 after | raw output not kept |
+| Quick 8, 09:36 to 09:37, after the second review's fixes: a binary hashed again once its file has changed, the benchmark's timed part given a checked path | 215 passed | 72.95 s | 28 before, 31 after | raw output not kept |
+| Quick, under `coverage`, 09:37 to 09:39, the same | 215 passed; 858 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 228, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 13 data files of the runs' processes could not be read, which can only hide lines | 128.31 s | 31 before, 44 after | raw output not kept |
+| Full parity 6 and same records 3 in one run, 100,000 games a deck, 09:40 to 09:45, through the adapter's changed path (`played`) | 15 passed, the evidence for all three decks: the file holds only the last three lines of the output (broodfire-hatchery's same-records line, the progress line and the summary), not the other two decks' same-records lines | 265.19 s | 49 before, 6 after | `parity_867d9008_0914dc2b_run6.txt` |
+| Quick 9, 10:03 to 10:04, after the third review's sweep of the tests | 216 passed | 69.09 s | 21 before, 35 after | raw output not kept |
+| Quick, under `coverage`, 10:04 to 10:05, the same | 216 passed; the same 858 statements, 0 missed, 100% each file; 15 data files unread, as before | 91.18 s | 35 before, 29 after | raw output not kept |
+| Quick 10, 10:11 to 10:12, after the fourth review's fixes to the tests | 218 passed | 56.21 s | 8 before, 16 after | raw output not kept |
+| Quick, under `coverage`, 10:12 to 10:14, the same | 218 passed; the same 858 statements, 0 missed, 100% each file; 11 data files unread, as before | 99.88 s | 16 before, 34 after | raw output not kept |
 
 ## Gains so far
 

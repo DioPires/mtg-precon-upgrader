@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Time the Blood port of the mana engine against the Python engine (plan step 5).
 
-    uv run python experiments/blood-engine/bench/compare.py [--decks ID ...] [--games N] [--pairs N] [--json OUT]
+    uv run python experiments/blood-engine/bench/compare.py [--label LABEL] [--decks ID ...] [--games N] [--pairs N] [--json OUT]
 
 Both sides play the exporter's 16 chunks and merge their records by chunk
 index. Python's seeds are the exporter's. Blood shuffles by its own generator
 from 16 seeds of its own, so the two merged records differ by sampling only.
+The label is a binary of ``STAGES`` (adapter/run.py); one binary against another
+is ``compare_stages.py``'s.
 
 Figures, per deck
 - loop, one core (wall): Python, the time inside the 16 ``run_chunk`` calls, one
@@ -34,7 +36,6 @@ macOS only: the CPU's name is read through its ``sysctl``.
 """
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -46,13 +47,14 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import python_baseline
 
 EXPERIMENT = Path(__file__).resolve().parents[1]
-BINARY = EXPERIMENT / "engine" / "mana-engine"
+sys.path.insert(0, str(EXPERIMENT / "adapter"))     # for ``run``
 BASELINE = EXPERIMENT / "bench" / "results" / "python_baseline_867d9008.json"
 BLOOD_SEED = 20261228           # chunk i's seed is this plus i
 MAXRSS_BYTES = 1 if sys.platform == "darwin" else 1024      # ru_maxrss: bytes on macOS, KiB on Linux
@@ -74,8 +76,9 @@ METHOD = {
 
 
 # --- One side, once, in a process of its own ---
-# ``run`` and the thread pool are imported here and not at the top: the workers
-# of ``run_parallel`` import this file, and the exporter's own do not pay for them.
+# ``run`` and the thread pool are imported in functions and not at the top: the
+# workers of ``run_parallel`` import this file, and the exporter's own do not pay
+# for them.
 
 
 def cpu_s() -> float:
@@ -90,7 +93,7 @@ def peak_bytes(usage) -> int:
 
 def watch_binaries(run) -> list[dict]:
     """What each process of the binary takes from here on, in the order they
-    end. ``run_blood`` starts them through ``subprocess.run``, which tells no
+    end. ``run`` starts them through ``subprocess.run``, which tells no
     resource usage: this process gives it one that does."""
     seen = []
 
@@ -134,10 +137,10 @@ def python_one_core(run, engine, decklist, metadata, games):
     return python_baseline.run_single(run.exporter, sim, decklist, metadata, games), loop
 
 
-def blood_one_core(run, engine, decklist, metadata, games):
+def blood_one_core(run, engine, decklist, metadata, games, binary):
     binaries = watch_binaries(run)
-    chunks, loop_ns = run.run_blood(
-        run.wire.build_request(engine, decklist, metadata, blood_chunks(run, games), "chunk"))
+    chunks, loop_ns = run.played(
+        binary, run.wire.build_request(engine, decklist, metadata, blood_chunks(run, games), "chunk"))
     record = engine.merge_stats([record for [record] in chunks])
     return record, {"loop_s": sum(loop_ns) / 1e9, "binaries": binaries}
 
@@ -146,11 +149,11 @@ def python_parallel(run, engine, decklist, metadata, games):
     return run.exporter.run_parallel(engine.run_chunk, engine.merge_stats, decklist, metadata, games), {}
 
 
-def blood_parallel(run, engine, decklist, metadata, games):
+def blood_parallel(run, engine, decklist, metadata, games, binary):
     from concurrent.futures import ThreadPoolExecutor
 
     def play(chunk):
-        [[record]], _ = run.run_blood(run.wire.build_request(engine, decklist, metadata, [chunk], "chunk"))
+        [[record]], _ = run.played(binary, run.wire.build_request(engine, decklist, metadata, [chunk], "chunk"))
         return record
     binaries = watch_binaries(run)
     with ThreadPoolExecutor(min(run.exporter.MANA_SIM_CHUNKS, os.cpu_count() or 4)) as pool:    # run_parallel's cap
@@ -174,13 +177,15 @@ def outcomes(record: dict) -> dict:
     return found
 
 
-def play_side(side: str, deck_id: str, games: int) -> dict:
-    sys.path.insert(0, str(EXPERIMENT / "adapter"))
+def play_side(side: str, deck_id: str, games: int, label: str) -> dict:
     import run
+    play = SIDES[side]
+    if side.startswith("blood"):
+        play = partial(play, binary=run.binary_of(label))       # checked here, before the clocks
     engine, decklist, metadata = run.load(deck_id)
     before = peak_bytes(resource.getrusage(resource.RUSAGE_SELF))
     wall, cpu = time.perf_counter(), cpu_s()
-    record, details = SIDES[side](run, engine, decklist, metadata, games)
+    record, details = play(run, engine, decklist, metadata, games)
     wall, cpu = time.perf_counter() - wall, cpu_s() - cpu
     return {"wall_s": wall, "cpu_s": cpu, **details,
             "driver_peak_before_bytes": before,
@@ -193,11 +198,12 @@ def play_side(side: str, deck_id: str, games: int) -> dict:
 # --- The comparison ---
 
 
-def sample(side: str, deck_id: str, games: int) -> dict:
-    """One side played by a fresh process of this script."""
+def sample(side: str, deck_id: str, games: int, label: str) -> dict:
+    """One side played by a fresh process of this script, Blood's by the
+    label's binary."""
     load, start = os.getloadavg(), time.perf_counter()
-    process = subprocess.Popen([sys.executable, __file__, "--side", side, "--decks", deck_id, "--games", str(games)],
-                               stdout=subprocess.PIPE)
+    process = subprocess.Popen([sys.executable, __file__, "--side", side, "--decks", deck_id, "--games", str(games),
+                                "--label", label], stdout=subprocess.PIPE)
     with process.stdout as stdout:
         out = stdout.read()
     _, status, usage = os.wait4(process.pid, 0)
@@ -258,7 +264,7 @@ def figures_of(one_core: list[tuple[dict, dict]], parallel: list[tuple[dict, dic
     return found
 
 
-def bench_deck(deck_id: str, games: int, pairs: int) -> dict:
+def bench_deck(deck_id: str, games: int, pairs: int, label: str) -> dict:
     baseline = json.loads(BASELINE.read_text())
     expected = {"python": None, "blood": None}
     if games == baseline["games"]:
@@ -268,7 +274,7 @@ def bench_deck(deck_id: str, games: int, pairs: int) -> dict:
         for number in range(pairs + 1):
             pair = []
             for language in expected:
-                played = sample(f"{language}_{layout}", deck_id, games)
+                played = sample(f"{language}_{layout}", deck_id, games, label)
                 expected[language] = expected[language] or played["fingerprint"]
                 if played["fingerprint"] != expected[language]:
                     sys.exit(f"{deck_id}: {played['side']} gave another record: {played['fingerprint']}, "
@@ -309,8 +315,46 @@ def printed(*command: str) -> str:
     return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def binary_sha1() -> str:
-    return hashlib.sha1(BINARY.read_bytes()).hexdigest()
+def timestamp() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def binaries(labels: list[str]) -> dict[str, dict]:
+    """The labels' binaries as ``STAGES`` records them. The run stops at one that
+    is not built or is another."""
+    import run
+    for label in labels:
+        if fault := run.fault(label):
+            sys.exit(fault)
+    return {label: {"commit": run.STAGES[label].commit, "flags": run.STAGES[label].flags,
+                    "sha1": run.STAGES[label].sha1} for label in labels}
+
+
+def machine() -> dict:
+    return {"started": timestamp(), "python": sys.version,
+            "blood": printed(str(Path.home() / ".blood" / "bin" / "blood"), "--version"),
+            "platform": platform.platform(), "cpu": printed("sysctl", "-n", "machdep.cpu.brand_string"),
+            "cpu_count": os.cpu_count()}
+
+
+def bench_decks(report: dict, deck_ids: list[str], labels: list[str], play: Callable[[str], dict],
+                show: Callable[[dict], None], write: Callable[[dict], None]) -> None:
+    """Each deck's result printed, and the report written with it once the
+    binaries are seen to be the same as before."""
+    import run
+    for key, value in report.items():
+        if key != "method":
+            print(f"{key}: {value}")
+    report["decks"] = []
+    for deck_id in deck_ids:
+        result = play(deck_id)
+        for label in labels:
+            if fault := run.fault(label):
+                sys.exit(f"{deck_id}: the binary changed during the run, and its samples are not written: {fault}")
+        report["decks"].append(result)
+        report["ended"] = timestamp()
+        show(result)
+        write(report)
 
 
 def games_argument(text: str) -> int:
@@ -321,29 +365,10 @@ def games_argument(text: str) -> int:
 
 
 def bench(args: argparse.Namespace, write: Callable[[dict], None]) -> None:
-    report = {
-        "started": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "python": sys.version,
-        "blood": printed(str(Path.home() / ".blood" / "bin" / "blood"), "--version"),
-        "binary_sha1": binary_sha1(),
-        "platform": platform.platform(),
-        "cpu": printed("sysctl", "-n", "machdep.cpu.brand_string"),
-        "cpu_count": os.cpu_count(),
-        "games": args.games,
-        "pairs": args.pairs,
-        "method": METHOD,
-        "decks": [],
-    }
-    for key, value in report.items():
-        if key not in ("method", "decks"):
-            print(f"{key}: {value}")
-    for deck_id in args.decks:
-        report["decks"].append(bench_deck(deck_id, args.games, args.pairs))
-        if binary_sha1() != report["binary_sha1"]:
-            sys.exit(f"{deck_id}: the binary changed during the run, and its samples are not written")
-        report["ended"] = datetime.now().astimezone().isoformat(timespec="seconds")
-        show(report["decks"][-1])
-        write(report)
+    report = {**machine(), "binaries": binaries([args.label]), "games": args.games, "pairs": args.pairs,
+              "method": METHOD}
+    bench_decks(report, args.decks, [args.label],
+                lambda deck_id: bench_deck(deck_id, args.games, args.pairs, args.label), show, write)
     if args.json:
         print(f"\nWritten: {args.json}")
     voided = {each["deck"]: each["void_samples"] for each in report["decks"] if each["void_samples"]}
@@ -352,9 +377,12 @@ def bench(args: argparse.Namespace, write: Callable[[dict], None]) -> None:
 
 
 def main():
+    import run
     parser = argparse.ArgumentParser(description="Time the Blood port of the mana engine against the Python engine")
     parser.add_argument("--decks", nargs="+", choices=python_baseline.DECKS, default=python_baseline.DECKS,
                         metavar="ID", help="Decks to time (default: all three)")
+    parser.add_argument("--label", choices=run.STAGES, default=run.STAGE_1,
+                        help=f"The Blood binary to time (default: {run.STAGE_1})")
     parser.add_argument("--games", type=games_argument, default=100_000,
                         help=f"Games a run, {LEAST_GAMES} or more (default: 100000)")
     parser.add_argument("--pairs", type=python_baseline.positive, default=7, help="Timed pairs (default: 7)")
@@ -362,10 +390,8 @@ def main():
                         help="Also write every sample to this new file")
     parser.add_argument("--side", choices=SIDES, help="Internal: play one side of one deck once and print its sample")
     args = parser.parse_args()
-    if not BINARY.exists():
-        sys.exit(f"{BINARY} is not built (README.md, Build and run)")
     if args.side:
-        print(json.dumps(play_side(args.side, args.decks[0], args.games)))
+        print(json.dumps(play_side(args.side, args.decks[0], args.games, args.label)))
         return
     with python_baseline.results_file(parser, args.json) as write:
         bench(args, write)

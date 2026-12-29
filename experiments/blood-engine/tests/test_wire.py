@@ -3,7 +3,8 @@ how it reads the binary's answer, and what the binary must refuse.
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_wire.py
 
-The tests named test_the_binary* need the binary.
+The tests named test_the_binary* need every listed binary (``STAGES`` in
+adapter/run.py).
 """
 
 import json
@@ -383,7 +384,7 @@ def by_turn(*values):
     return dict(zip(range(1, 11), values, strict=True))
 
 
-def test_the_binary_s_answer_is_read_in_python_s_shape():
+def test_the_binary_s_answer_is_read_in_python_s_shape(label):
     # Two chunks of one game. The first is the request that the cases below
     # break: no source in either seven, so the third is kept, a Swords goes to
     # the bottom, and the draws are five Swords, the two Plains (turns 6 and 7)
@@ -393,7 +394,7 @@ def test_the_binary_s_answer_is_read_in_python_s_shape():
     # {3}{W} is never paid.
     played = request()
     kept = wire.Chunk(games=1, deals=wire.Given(orders=[ORDER[::-1]]))
-    [[first], [second]], loop_ns = run.run_blood(replace(played, chunks=[*played.chunks, kept]))
+    [[first], [second]], loop_ns = run.run_blood(replace(played, chunks=[*played.chunks, kept]), label)
     never = {"r_by_turn": by_turn(*[[0]] * 10), "zero_r_by_turn": by_turn(*[1] * 10), "commander_castable_turn": [],
              "commander_by_turn": by_turn(*[0] * 10), "tapped_land_turns": {1: 0, 2: 0},
              "ready_by_turn": by_turn(*[0] * 10)}
@@ -428,8 +429,8 @@ def test_the_binary_s_answer_is_read_in_python_s_shape():
     pytest.param(request([ORDER] * 2), "deal", id="deal-missing"),
     pytest.param(request(cards={"Plains": CARDS["Plains"]}), SWORDS, id="card-without-an-entry"),
 ])
-def test_the_binary_refuses(broken, message):
+def test_the_binary_refuses(broken, message, label):
     with pytest.raises(run.BloodError) as refused:
-        run.run_blood(broken)
+        run.run_blood(broken, label)
     assert refused.value.returncode == run.REFUSED
     assert message in refused.value.message.splitlines()[-1]

@@ -1,6 +1,7 @@
 """Run the Blood engine on a wire request, and record the deals of a Python run
 for one."""
 
+import hashlib
 import importlib
 import json
 import re
@@ -23,8 +24,57 @@ import mana_engine_lib
 import python_baseline
 import wire
 
-BINARY = EXPERIMENT / "engine" / "mana-engine"
 REFUSED = 2                     # the binary's exit code for a request it refuses
+
+
+class Stage(NamedTuple):
+    """A binary that the tests and the benchmarks can run."""
+    commit: str                 # the one whose ``folder`` it is built from
+    folder: Path
+    flags: tuple[str, ...]      # of ``blood build``, beside -o
+    binary: Path
+    sha1: str
+
+
+# Every binary by its label (README.md, Labelled binaries: how one is built and
+# added). The tests run each of them; ``run_blood`` and all above it take the
+# label.
+STAGE_1 = "stage1"
+STAGES = {
+    STAGE_1: Stage("f7ee7534", EXPERIMENT / "engine", (), EXPERIMENT / "engine" / "mana-engine",
+                   "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"),
+}
+
+
+def sha1(of: bytes) -> str:
+    return hashlib.sha1(of).hexdigest()
+
+
+def fault(label: str) -> str | None:
+    """Why the label's binary is not the one that ``STAGES`` records, or None."""
+    stage = STAGES[label]
+    if not stage.binary.exists():
+        return f"{label}: {stage.binary} is not built (README.md, Build and run)"
+    if (found := sha1(stage.binary.read_bytes())) != stage.sha1:
+        return f"{label}: {stage.binary} has the sha1 {found}, not the one recorded, {stage.sha1}"
+    return None
+
+
+SEEN = set()        # the entries, each with its file's time and size, that this process has seen to hold
+
+
+def binary_of(label: str) -> Path:
+    """The path of the label's binary, for whatever starts it: refused unless it
+    is the one recorded. A file is hashed once a process, and again once its time
+    or size is another, so that a caller can have it done before its clock starts."""
+    stage = STAGES[label]
+    file = stage.binary.stat() if stage.binary.exists() else None
+    seen = file and (stage, file.st_mtime_ns, file.st_size)
+    if seen not in SEEN:
+        if found := fault(label):
+            raise ValueError(found)
+        SEEN.add(seen)
+    return stage.binary
 
 
 class BloodError(Exception):
@@ -40,10 +90,25 @@ class Result(NamedTuple):
     loop_ns: list[int]          # each chunk's loop wall time
 
 
-def run_blood(request: wire.Request) -> Result:
-    """The binary's records for ``request``: turns and counted numbers as
-    integers, Counters as Counters."""
-    done = subprocess.run([BINARY], input=wire.encode(request), capture_output=True, encoding="utf-8")
+def answered(request: wire.Request, label: str = STAGE_1) -> subprocess.CompletedProcess:
+    """What the label's binary writes for ``request``, unread."""
+    return started(binary_of(label), request)
+
+
+def started(binary: Path, request: wire.Request) -> subprocess.CompletedProcess:
+    return subprocess.run([binary], input=wire.encode(request), capture_output=True, encoding="utf-8")
+
+
+def run_blood(request: wire.Request, label: str = STAGE_1) -> Result:
+    """The records of the label's binary for ``request``: turns and counted
+    numbers as integers, Counters as Counters."""
+    return played(binary_of(label), request)
+
+
+def played(binary: Path, request: wire.Request) -> Result:
+    """``run_blood`` for a caller with a clock running: ``binary`` is what
+    ``binary_of`` gave it before the clock started."""
+    done = started(binary, request)
     return decoded(done.stdout, done.stderr, done.returncode, request)
 
 
