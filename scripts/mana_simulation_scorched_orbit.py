@@ -51,7 +51,8 @@ Manabase model (39 lands; oracle text from data/card-metadata.json):
   out.
 - Yavimaya, Cradle of Growth ("Each land is a Forest in addition to its other
   land types."): a Forest itself, it makes {G}, and while it is out every land
-  can make {G} instead of its own mana (a {C} land makes {C} or {G}).
+  can make {G} instead of its own mana. A land that makes only {C} makes {G}
+  alone, one colour: no cost of the deck asks for {C}, so its {C} is dropped.
 - Fetches (Verdant Catacombs, Wooded Foothills, Bloodstained Mire, Marsh Flats,
   Windswept Heath, Prismatic Vista, Fabled Passage) are modeled as untapped
   B/R/G sources, the union of what each finds in this deck (the five that
@@ -335,10 +336,11 @@ def land_enters_tapped(name: str, battlefield_lands: list[str]) -> bool:
 
 def compute_land_sources(name: str, battlefield_lands: list[str]) -> list[frozenset]:
     """The mana a land on the battlefield makes: its own, or {G} while
-    Yavimaya is out (every land is a Forest)."""
+    Yavimaya is out (every land is a Forest). {C} is dropped then: no cost
+    here asks for it, and the land makes one colour."""
     sources = [land_colors(name)]
     if YAVIMAYA in battlefield_lands:
-        return [source | GREEN for source in sources]
+        return [(source - COLORLESS) | GREEN for source in sources]
     return sources
 
 

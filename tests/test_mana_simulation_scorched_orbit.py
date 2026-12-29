@@ -99,8 +99,9 @@ class LandRuleTests(unittest.TestCase):
             ("Dakmor Salvage", [], [B]),
             ("Wooded Foothills", [], [BRG]),    # Stomping Ground, Overgrown Tomb, Blood Crypt among its finds
             ("Strip Mine", [], [C]),
-            # "Each land is a Forest in addition to its other land types.": {G} too
-            ("Strip Mine", [YAVIMAYA], [C | G]),
+            # "Each land is a Forest in addition to its other land types.": {G} too, and {G} alone for a
+            # land of {C}, which no cost here asks for
+            ("Strip Mine", [YAVIMAYA], [G]),
             ("Blood Crypt", [YAVIMAYA], [BRG]),
             (YAVIMAYA, [YAVIMAYA], [G]),
         ]
@@ -320,6 +321,29 @@ class SpendableManaTests(unittest.TestCase):
         stats = drawn_game(["Swamp", "Swamp", "Forest", "Forest", "Forest"],
                            draws=[COLOSSUS] * 4 + ["Nature's Lore"], bottom=["Stomping Ground"])
         self.assertEqual((stats["mana_by_turn"][5], stats["commander_castable_turn"]), ([5], [5]))
+
+
+class YavimayaTests(unittest.TestCase):
+    """"Each land is a Forest in addition to its other land types.": while
+    Yavimaya is on the battlefield each land there can tap for {G}."""
+
+    def test_a_colourless_land_beside_yavimaya_pays_generic_before_a_swamp(self):
+        # Beside Yavimaya, Strip Mine, Command Beacon and Field of the Dead
+        # ("{T}: Add {C}.") each make {C} or {G}: no colour but green, where
+        # the Swamp makes {B} or {G}. Generic mana takes {C}, then mana of one
+        # colour, before wider mana, so either way one of them pays it before
+        # the Swamp. Yavimaya (one colour, its name after the Swamp's), the
+        # Swamp, Strip Mine, Command Beacon and the Field (tapped) on turns 1
+        # to 5. Turn 6 draws Nature's Lore ({1}{G}): Yavimaya, the first land
+        # of green alone, pays {G} and Strip Mine {1}. Left: the Swamp, the
+        # Beacon and the Field; the Lore puts out Stomping Ground, untapped:
+        # {B}, {G}, {G} and {R} pay Hearthhull's {1}{B}{R}{G} on turn 6. No
+        # land makes {R} before it. (With {1} taken from the Swamp no {B} is
+        # left: turn 7.)
+        self.assertEqual(METADATA["Nature's Lore"]["mana_cost"], "{1}{G}")
+        stats = drawn_game([YAVIMAYA, "Swamp", "Strip Mine", "Command Beacon", "Field of the Dead"],
+                           draws=[COLOSSUS] * 5 + ["Nature's Lore"], bottom=["Stomping Ground"])
+        self.assertEqual(stats["commander_castable_turn"], [6])
 
 
 class CostTests(unittest.TestCase):
