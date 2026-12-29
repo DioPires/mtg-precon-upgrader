@@ -77,11 +77,10 @@ these):
   and could be tapped for a mana more); from the next turn, one {G} for its
   land creature and one for each other mana creature, always tapped for mana.
   Reads low.
-- A mulligan counts as mana sources, beside the lands and the two rocks, five
-  of the nine mana creatures (``keeps``; owner decision 2026-12-22), whether or
-  not the hand can cast them: a Forest and Elvish Archdruid are kept, and so
-  are two creatures and no land. All nine are published among the rocks, and
-  none counts as a castable spell; nor does a land search.
+- No mulligan counts four of the nine mana creatures as a mana source
+  (``never_counted``; owner decision 2026-12-22): reads low. All nine are
+  published among the rocks, and none counts as a castable spell; nor does a
+  land search.
 - A castable spell is read by the printed mana cost of its front half alone,
   {X} as 0, whether or not it has a target or its other costs can be paid. High:
   Champions of the Perfect, with no Elf to behold and exile; Finale of
@@ -135,7 +134,7 @@ DECK = ManaDeck(
     commander="Eladamri, Korvecdal",
     colours="G",
     commander_cost="{1}{G}{G}",
-    rules=Rules(most_lands=7, searches_a_turn=4, searches_are_spells=False),
+    rules=Rules(searches_a_turn=4, searches_are_spells=False),
     lands={
         "Snow-Covered Forest": Land("G", 3, types="Basic Forest"),
         "Nykthos, Shrine to Nyx": Land("G", 1),
@@ -160,12 +159,12 @@ DECK = ManaDeck(
         "Skyshroud Claim": LandSearch("Forest", (Goes.BATTLEFIELD, Goes.BATTLEFIELD)),
     },
     creatures={
-        "Llanowar Elves": Creature("G", keeps=True, castable=False, published=Category.ROCKS),
-        "Elvish Mystic": Creature("G", keeps=True, castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
+        "Elvish Mystic": Creature("G", castable=False, published=Category.ROCKS),
         "Delighted Halfling": Creature("C", only_for=OnlyFor("G", "Legendary", counted=True),
-                                       keeps=True, castable=False, published=Category.ROCKS),
-        "Priest of Titania": Creature("G G", keeps=True, castable=False, published=Category.ROCKS),
-        "Elvish Archdruid": Creature("G G", keeps=True, castable=False, published=Category.ROCKS),
+                                       castable=False, published=Category.ROCKS),
+        "Priest of Titania": Creature("G G", castable=False, published=Category.ROCKS),
+        "Elvish Archdruid": Creature("G G", castable=False, published=Category.ROCKS),
         # The count holds the Cub itself, which stands for its land creature.
         "Badgermole Cub": Creature("G", per="Creature", castable=False, published=Category.ROCKS),
         "Llanowar Tribe": Creature("G G G", castable=False, published=Category.ROCKS),
@@ -175,6 +174,8 @@ DECK = ManaDeck(
     cast_order=("Sol Ring", "Llanowar Elves", "Elvish Mystic", "Delighted Halfling", "Nature's Lore", "Three Visits",
                 "Badgermole Cub", "Priest of Titania", "Elvish Archdruid", "Llanowar Tribe", "Circle of Dreams Druid",
                 "Marwyn, the Nurturer", "Cultivate", "Skyshroud Claim", "Necklace of Girion"),
+    never_counted=dict.fromkeys(("Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Marwyn, the Nurturer"),
+                                "no hand is kept for it (owner decision 2026-12-22)"),
     figures={"creature_on_top_by_turn": Figure.CREATURE_ON_TOP},
 )
 

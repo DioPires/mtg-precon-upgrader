@@ -329,20 +329,14 @@ class VerdantTideTests(unittest.TestCase):
 
     NEW_CREATURES = ("Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Marwyn, the Nurturer")
 
-    def test_no_new_mana_creature_keeps_a_hand(self):
-        # One Forest and the creature: one mana source, mulliganed each time.
+    def test_no_mulligan_counts_a_new_mana_creature(self):
+        # Three Forests cast each of them. The third hand gives up the card of
+        # the highest mana value that is no source: the creature, not a filler
+        # (mana value 0). 1, 2, 3 and no fourth land: 3 (4 or more with it).
         for creature in self.NEW_CREATURES:
             with self.subTest(creature=creature):
-                self.assertEqual(mulligans(self.game([FOREST, creature])), 2)
-
-    def test_a_paid_mulligan_bottoms_each_new_mana_creature(self):
-        # The creature is the hand's highest mana value: it goes to the
-        # bottom, and four Forests drawn make 1 to 4 (kept, it would add mana
-        # by T4).
-        for creature in self.NEW_CREATURES:
-            with self.subTest(creature=creature):
-                stats = self.game([creature], [FOREST] * 4)
-                self.assertEqual((mulligans(stats), mana(stats, 4)), (2, [1, 2, 3, 4]))
+                stats = paid_mulligan("verdant-tide", [FOREST] * 3 + [creature] + [FILLER] * 3)
+                self.assertEqual((mulligans(stats), mana(stats, 4)), (2, [1, 2, 3, 3]))
 
 
 class HiddenLegionTests(unittest.TestCase):
@@ -381,12 +375,15 @@ class HiddenLegionTests(unittest.TestCase):
         stats = self.game(["Forest"] * 2 + ["Manaweft Sliver", "Priest of Titania"])
         self.assertEqual((mana(stats, 3), mana(stats, 3, "w_by_turn")), ([1, 2, 3], [0, 0, 1]))
 
-    def test_manaweft_sliver_keeps_no_hand_and_is_bottomed(self):
-        # One Forest and the Sliver: mulliganed each time. Alone, it goes to
-        # the bottom, and three Forests drawn make 1 to 3 (4 on T3 with it).
-        stats = self.game(["Manaweft Sliver"], ["Forest"] * 3)
-        self.assertEqual((mulligans(self.game(["Forest", "Manaweft Sliver"])), mulligans(stats), mana(stats, 3)),
-                         (2, 2, [1, 2, 3]))
+    def test_a_mulligan_counts_manaweft_sliver_where_the_hand_can_cast_it(self):
+        # {1}{G}. Two Forests cast it: a filler goes to the bottom, not the
+        # Sliver. T3 (no land): two Forests and its mana. One Forest does not:
+        # mulliganed each time, and it goes: a Forest drawn on T1 makes 2 on
+        # T2 and on T3.
+        cast = paid_mulligan("hidden-legion", ["Forest"] * 2 + ["Manaweft Sliver"] + [FILLER] * 4)
+        stays = self.game(["Forest", "Manaweft Sliver"], ["Forest"])
+        self.assertEqual([(mulligans(stats), mana(stats, 3)) for stats in (cast, stays)],
+                         [(2, [1, 2, 3]), (2, [1, 2, 2])])
 
 
 class WitherbloomTests(unittest.TestCase):
@@ -490,17 +487,14 @@ class WitherbloomTests(unittest.TestCase):
 
     NEW_CREATURES = ("Badgermole Cub", "Bloom Tender", "Enduring Vitality")
 
-    def test_no_new_mana_creature_keeps_a_hand(self):
+    def test_no_mulligan_counts_a_new_mana_creature(self):
+        # Three Forests cast each of them. The third hand gives up the
+        # creature, not a filler (mana value 0): 1, 2, 3 and no fourth land: 3
+        # (4 or more with it).
         for creature in self.NEW_CREATURES:
             with self.subTest(creature=creature):
-                self.assertEqual(mulligans(self.game(["Forest", creature])), 2)
-
-    def test_a_paid_mulligan_bottoms_each_new_mana_creature(self):
-        # Four Forests drawn make 1 to 4 (kept, it would add mana by T4).
-        for creature in self.NEW_CREATURES:
-            with self.subTest(creature=creature):
-                stats = self.game([creature], ["Forest"] * 4)
-                self.assertEqual((mulligans(stats), mana(stats, 4)), (2, [1, 2, 3, 4]))
+                stats = paid_mulligan("witherbloom-the-balancer", ["Forest"] * 3 + [creature] + [FILLER] * 3)
+                self.assertEqual((mulligans(stats), mana(stats, 4)), (2, [1, 2, 3, 3]))
 
 
 MAP = "Archaeomancer's Map"
@@ -719,13 +713,11 @@ class KamiOfWhisperedHopesTests(unittest.TestCase):
         stats = game("exponential-growth", ["Forest", "Sol Ring", KAMI])
         self.assertEqual(mana(stats, 3), [2, 3, 4])
 
-    def test_it_keeps_no_hand(self):
-        self.assertEqual(mulligans(game("exponential-growth", ["Forest", KAMI])), 2)
-
-    def test_a_paid_mulligan_bottoms_it(self):
-        # Four Forests drawn make 1 to 4 (5 on T4 with it).
-        stats = game("exponential-growth", [KAMI], ["Forest"] * 4)
-        self.assertEqual((mulligans(stats), mana(stats, 4)), (2, [1, 2, 3, 4]))
+    def test_no_mulligan_counts_it(self):
+        # Three Forests cast it. The third hand gives it up, not a filler (mana
+        # value 0): 1, 2, 3 and no fourth land: 3 (4 on T4 with it).
+        stats = paid_mulligan("exponential-growth", ["Forest"] * 3 + [KAMI] + [FILLER] * 3)
+        self.assertEqual((mulligans(stats), mana(stats, 4)), (2, [1, 2, 3, 3]))
 
 
 AMBER = "Mox Amber"

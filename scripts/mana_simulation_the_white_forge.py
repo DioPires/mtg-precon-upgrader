@@ -57,9 +57,8 @@ these):
   unknown.
 - None of the seven cards a turn casts ever counts as a castable spell: reads
   low.
-- A mulligan counts as mana sources the lands and the four rocks, whether or not
-  the hand can cast them, so it keeps hands a player would not. The Map, Solemn
-  and the Monument are none.
+- No mulligan counts Forsaken Monument as a mana source (``never_counted``): it
+  makes no mana itself, and adds to the taps of others.
 - The land drop and the cast have one order each, whatever colour or untapped
   mana the turn needs: read low. A land that would enter untapped goes before
   one that would not. Among the untapped, Plains, Ancient Den, Urza's Saga,
@@ -119,7 +118,7 @@ DECK = ManaDeck(
     deck_id="the-white-forge",
     colours="W",
     commander_cost="{3}{W}{W}",
-    rules=Rules(most_lands=7, searches_a_turn=None, searches_are_spells=False),
+    rules=Rules(searches_a_turn=None, searches_are_spells=False),
     lands={
         "Plains": Land("W", 3, types="Basic Plains"),
         "Ancient Den": Land("W", 3),
@@ -143,7 +142,7 @@ DECK = ManaDeck(
         "Arcane Signet": Rock("{2}", "W"),
         "The Mind Stone": Rock("{1}{W}", "W"),
         "White Auracite": Rock("{2}{W}{W}", "W"),
-        "Forsaken Monument": AddsToTaps("{5}", "C", keeps=False, published=Category.SPELLS),
+        "Forsaken Monument": AddsToTaps("{5}", "C", published=Category.SPELLS),
     },
     searches={
         "Archaeomancer's Map": LandSearch("Plains", (Goes.HAND, Goes.HAND)),
@@ -152,6 +151,7 @@ DECK = ManaDeck(
     # The Monument last: a rock would else be cast before the searches.
     cast_order=("Sol Ring", "Arcane Signet", "The Mind Stone", "White Auracite", "Archaeomancer's Map",
                 "Solemn Simulacrum", "Forsaken Monument"),
+    never_counted={"Forsaken Monument": "it makes no mana itself"},
 )
 
 # What the exporter and the tests call on every deck's mana module (the tests

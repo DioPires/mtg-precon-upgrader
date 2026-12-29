@@ -621,9 +621,10 @@ class OnePoolTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A mulligan at one mana source or none (a land, Sol Ring, Arcane Signet)
-    and at six lands or more: the first free, the second one card to the
-    bottom, and what is drawn then is kept."""
+    """The sources are the lands, the spell // land cards and, where the hand
+    can cast them, the two rocks, Utopia Sprawl and the mana creatures. The
+    first mulligan is free, the second one card to the bottom, and what is
+    drawn then is kept."""
 
     # Six of the deck's spells, no source of mana, the dearest first.
     SPELLS = [HERD, "Sunscorch Regent", "Well of Lost Dreams", "Emiel the Blessed", "The Gaffer", "Soul Warden"]
@@ -646,19 +647,25 @@ class MulliganTests(unittest.TestCase):
 
     def test_which_hands_are_kept(self):
         # A hand that is not kept goes on to three Forests and four spells. Five
-        # lands are kept, six not; the spell // land cards and a fetch land are
-        # lands. A mana creature, Utopia Sprawl and Three Visits are no source.
+        # lands are kept, six not; a spell // land card is a source and no land
+        # of the six. A Forest casts the creatures of {G} and Utopia Sprawl,
+        # which enchants it, not a card of {2} or more; a Plains none of them.
+        # Three Visits is no source.
         spells = self.SPELLS
         good = ["Forest"] * 3 + spells[:4]
         cases = [
             (["Plains"] * 5 + spells[:2], 0), (["Plains"] * 6 + [HERD], 1), (["Plains"] * 6 + ["Forest"], 1),
-            (["Plains"] * 4 + [WITCH, BALA, HERD], 1), (["Plains"] * 3 + [WITCH, BALA] + spells[:2], 0),
+            (["Plains"] * 4 + [WITCH, BALA, HERD], 0), (["Plains"] * 3 + [WITCH, BALA] + spells[:2], 0),
+            (["Plains"] * 5 + [WITCH, HERD], 0), (["Plains"] * 5 + [WITCH, BALA], 0),
             (["Windswept Heath", "Forest"] + spells[:5], 0), (["Forest", "Sol Ring"] + spells[:5], 0),
-            (["Sol Ring", "Arcane Signet"] + spells[:5], 0), (["Forest"] + spells, 1),
-            (["Forest", "Birds of Paradise", SPRAWL, VISITS, SAGE] + spells[:2], 1),
+            (["Sol Ring", "Arcane Signet"] + spells[:5], 1), (["Forest"] + spells, 1),
+            (["Forest", "Birds of Paradise", SPRAWL, VISITS, SAGE] + spells[:2], 0),
+            (["Plains", "Birds of Paradise", SPRAWL, VISITS, SAGE] + spells[:2], 1),
+            *((["Forest", card] + spells[:5], 0) for card in (
+                SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling", "Llanowar Elves",
+                "Elvish Mystic", "Fyndhorn Elves")),
             *((["Forest", card] + spells[:5], 1) for card in (
-                VISITS, SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling", "Llanowar Elves",
-                "Elvish Mystic", "Fyndhorn Elves", JADZIA, TENDER, SAGE, ELDER, BOVINE)),
+                VISITS, "Arcane Signet", JADZIA, TENDER, SAGE, ELDER, BOVINE)),
         ]
         for hand, mulligans in cases:
             with self.subTest(hand=hand):
@@ -669,7 +676,8 @@ class MulliganTests(unittest.TestCase):
         # Two hands of seven lands, then the hand named, one card of it to the
         # library's bottom. The dearest card that is no source (mana values:
         # Storm Herd 10, Archangel of Thune 5, Three Visits and the Tender 2,
-        # Birds 1), the first of two alike; with none, a hand of five lands and
+        # Birds 1; Plains cast neither creature), the first of two alike, before
+        # a dearer source; with none, a hand of five lands and
         # both rocks gives up the land the land drop would play last on turn 1:
         # the Recovery's, else the Enchanter's, else Overgrown Farmland
         # (tapped), else Canyons ({C}; Plaza of Heroes, read as {C} here, is the
@@ -680,6 +688,12 @@ class MulliganTests(unittest.TestCase):
             (["Forest"] * 4 + ["Birds of Paradise", "Archangel of Thune", VISITS], "Archangel of Thune"),
             (["Plains"] * 5 + [VISITS, TENDER], VISITS), (["Plains"] * 5 + [TENDER, VISITS], TENDER),
             (["Plains"] * 5 + ["Sol Ring", "Birds of Paradise"], "Birds of Paradise"),
+            (["Forest"] * 4 + [SAGE, SPRAWL, "Soul Warden"], "Soul Warden"),
+            # Gathering Place, the one land, makes {G} on the turn it enters and
+            # {C} after it. That {G} casts Avacyn's Pilgrim, whose {W} and the
+            # {C} do not pay the Tender {1}{G}; the other four cost {W}.
+            (["Gathering Place", "Avacyn's Pilgrim", TENDER, "Soul Warden", "Path to Exile", "Swords to Plowshares",
+              "Enlightened Tutor"], TENDER),
             ([WITCH, BALA, "Forest", FARMLAND, CANYONS] + rocks, BALA),
             (["Forest", WITCH, TOWER, FARMLAND, CANYONS] + rocks, WITCH),
             (["Forest", "Brushland", TOWER, FARMLAND, CANYONS] + rocks, FARMLAND),

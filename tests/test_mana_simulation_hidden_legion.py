@@ -1219,6 +1219,31 @@ class MulliganTests(unittest.TestCase):
         found = {lands: dict(drawn_game(["Plains"] * lands)["mulligan_attempts"]) for lands in (5, 6)}
         self.assertEqual(found, {5: {0: 1}, 6: {2: 1}})
 
+    def test_no_mulligan_counts_three_tree_mascot(self):
+        # Four Forests and Sol Ring cast each card of the third hand. The one
+        # that is no source goes to the bottom, the Mascot {2} ("{1}: Add one
+        # mana of any color."), before the dearer Elvish Archdruid {1}{G}{G}.
+        rest = [ATARKA] * 14
+        seven = ["Forest"] * 4 + ["Sol Ring", "Elvish Archdruid", "Three Tree Mascot"]
+        deals = iter([[*seven, *rest], [*seven, *rest], [*rest, *seven]])
+        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+            kept = sim.commander_mulligan(rest + seven, METADATA, {"Forest"})
+        self.assertEqual((kept.mulligan_attempt, kept.library[0]), (2, "Three Tree Mascot"))
+
+    def test_a_mulligan_counts_firdoch_core_where_the_hand_can_cast_it(self):
+        # Firdoch Core {3}, {2} by The Ur-Dragon's eminence: two lands cast it,
+        # one does not. Else the first of the spells, all of mana value 1.
+        spells = ["Worldly Tutor", "Swords to Plowshares", "Path to Exile"]
+        for lands, bottom in ((["Forest", "Island", "Plains"], "Worldly Tutor"), (["Forest", "Island"], "Worldly Tutor"),
+                              (["Forest"], "Firdoch Core")):
+            seven = [*lands, "Firdoch Core", *spells, *spells][:7]
+            rest = [ATARKA] * 14
+            deals = iter([[*seven, *rest], [*seven, *rest], [*rest, *reversed(seven)]])
+            with self.subTest(lands=lands), patch.object(
+                    sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                kept = sim.commander_mulligan(rest + seven, METADATA, set(lands))
+                self.assertEqual((kept.mulligan_attempt, kept.library[0]), (2, bottom))
+
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order on turn 1's empty battlefield, written lowest

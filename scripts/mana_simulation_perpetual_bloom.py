@@ -25,7 +25,14 @@ these):
   would give the other type: Verdant Catacombs, a Forest here, would be a Plains
   too for Castle Ardenvale, and Flooded Strand, a Plains here, a Forest too for
   Utopia Sprawl. It takes no land from the library, so a draw finds one a little
-  more often: reads high; and Three Visits can still find it.
+  more often: reads high; and Three Visits can still find it. A mulligan reads
+  each as it is declared here, not as the card. High: Prismatic Vista, which
+  finds one basic land, pays for Llanowar Elves and Elvish Mystic with {G} and
+  then for Faeburrow Elder's {W}; 6 of 100,000 opening hands count a source
+  that the card would not cast, and none is kept for it. Low: Flooded Strand, a
+  Plains alone, is no land for Utopia Sprawl, where the card finds Temple
+  Garden; 287 of 100,000 leave out a source that the card would cast, and 23
+  go back that the card would keep.
 - Wooded Bastion ("{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}.") is one free
   mana of either colour. Reads high where the other lands do not pay for the
   ability (alone it makes {C}); low where one mana, turned into two, would be
@@ -54,7 +61,9 @@ these):
   a cost lacks {G}. It goes on a land that is, or stands as, a Forest, and adds
   nothing on the turn it is cast: reads low, by one mana where that land did
   not pay for it. With no such land out it stays in the hand and counts there
-  as a castable spell, which it is not: reads high.
+  as a castable spell, which it is not: reads high. A mulligan counts it as a
+  mana source where the hand can cast it: Forest and Sprawl are kept (owner
+  decision 2026-12-29).
 - Hushwood Verge and Gathering Place are read once a turn, before its first
   card is cast: a Forest or a Plains that Three Visits puts out later that turn
   gives neither its other mana. Reads low.
@@ -65,9 +74,10 @@ these):
   and one that a paid mulligan put on the bottom stays there, or is the land
   found. Which way that reads is unknown.
 - Witch Enchanter // Witch-Blessed Meadow and Bala Ged Recovery // Bala Ged
-  Sanctuary are lands for a mulligan and, with no other land in the hand, for
-  the land drop, the Meadow first; in the hand they are castable spells, and
-  the composition counts them among the spells. The Meadow pays its 3 life, and
+  Sanctuary are mana sources for a mulligan, not among its five lands, and,
+  with no other land in the hand, lands for the land drop, the Meadow first; in
+  the hand they are castable spells, and the composition counts them among the
+  spells. The Meadow pays its 3 life, and
   enters untapped, while five or fewer other lands are out, and enters tapped
   as a later land: reads low.
 - The land drop has one order for the other lands, whatever colour or untapped
@@ -75,9 +85,6 @@ these):
   not; then one of both colours, Command Tower first among those, one of one
   colour, one of {C}; among equals the later name. So Razorverge Thicket can
   wait and then enter tapped: reads low.
-- A mulligan counts as mana sources the lands, Sol Ring and Arcane Signet, and
-  no mana creature. It keeps two to five lands whatever they make, and does not
-  keep six.
 - Bountiful Promenade is always untapped: four players, so three opponents.
 - Life is not tracked: Temple Garden's 2 life is always paid, and what the
   Meadow, Horizon Canopy, Mana Confluence, Brushland and the fetch lands take
@@ -148,7 +155,7 @@ DECK = ManaDeck(
     commander="Kwia Vigorbloom",
     colours="WUBRG",
     commander_cost="{3}{G}{W}{W}",
-    rules=Rules(most_lands=5, searches_a_turn=None, searches_are_spells=True),
+    rules=Rules(searches_a_turn=None, searches_are_spells=True),
     # Each land has the engine's own place in the land drop, but for Command
     # Tower, before the others of both colours, Plaza of Heroes, whose counted
     # colours its rank takes off (a place of {C}), and the two spell // land

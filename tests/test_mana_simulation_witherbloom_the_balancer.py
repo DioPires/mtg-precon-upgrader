@@ -83,9 +83,11 @@ def turns(stats, key, upto):
 
 class TappedLandTests(unittest.TestCase):
     def test_a_land_that_enters_tapped_makes_no_mana_the_turn_it_enters(self):
-        # A deck of 99 copies: every hand keeps seven of them, one is played
-        # each turn, tapped. Turn t has t - 1 untapped lands: 0, 1, 2, 3
-        # mana on turns 1 to 4, both land drops tapped, in every game.
+        # A deck of 99 copies, one played each turn, tapped. Seven of them are
+        # too many lands, on every hand; the spell // land card is a source that
+        # is no land on its front face, and the first hand is kept. Turn t has
+        # t - 1 untapped lands: 0, 1, 2, 3 mana on turns 1 to 4, both land drops
+        # tapped, in every game.
         # Colours on turn 2 (one untapped land): black and green as the card's
         # {T} ability adds.
         cases = {
@@ -104,7 +106,7 @@ class TappedLandTests(unittest.TestCase):
                     (turns(stats, "mana_by_turn", 4), stats["b_by_turn"][2], stats["g_by_turn"][2],
                      stats["tapped_land_turns"], dict(stats["mulligan_attempts"])),
                     ([[0] * GAMES, [1] * GAMES, [2] * GAMES, [3] * GAMES],
-                     [black] * GAMES, [green] * GAMES, {1: GAMES, 2: GAMES}, {0: GAMES}))
+                     [black] * GAMES, [green] * GAMES, {1: GAMES, 2: GAMES}, {0 if card == HAGRA else 2: GAMES}))
 
 
 FOUR_LANDS = ["Swamp", "Forest", "Swamp", "Forest"] + [FILLER] * 3
@@ -477,31 +479,42 @@ class ManaCreatureTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of one mana source or none is mulliganed: the lands, the two
-    rocks, Llanowar Elves, Elves of Deep Shadow and Birds of Paradise are the
-    sources. The first mulligan is free, the second bottoms one card; the same
-    seven is dealt each time here."""
+    """The sources are the lands and, where the hand can cast them, the two
+    rocks, Llanowar Elves, Elves of Deep Shadow and Birds of Paradise; the
+    other three mana creatures are never one. The first mulligan is free, the
+    second bottoms one card; the same seven is dealt each time where nothing
+    else is said."""
+
+    def third(self, hand, draws=()):
+        """The record of a game whose first two sevens are blanks and whose
+        third is ``hand`` and blanks, ``draws`` drawn on turns 1, 2, ...; each
+        shuffle orders the same cards."""
+        last = dealt(hand, draws)
+        orders = iter([[*last[14 - len(draws):], *last[:14 - len(draws)]]] * 2 + [last])
+        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
+            return sim.run_simulation(list(last), METADATA, 1)
 
     def test_which_cards_keep_a_hand_with_one_land(self):
-        for card, taken in ((SOL_RING, 0), (SIGNET, 0), (LLANOWAR, 0), (DEEP_SHADOW, 0), (BIRDS, 0), (CUB, 2),
+        # A Forest does not cast Arcane Signet {2}.
+        for card, taken in ((SOL_RING, 0), (SIGNET, 2), (LLANOWAR, 0), (DEEP_SHADOW, 0), (BIRDS, 0), (CUB, 2),
                             (TENDER, 2), (VITALITY, 2), (VISITS, 2), ("Swiftfoot Boots", 2)):
             with self.subTest(card=card):
                 self.assertEqual(mulligans(played(["Forest", card])), taken)
 
-    def test_no_hand_has_too_many_lands(self):
-        self.assertEqual(mulligans(played(["Swamp"] * 7)), 0)
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        self.assertEqual([mulligans(played(["Swamp"] * lands)) for lands in (5, 6, 7)], [0, 2, 2])
 
-    def test_a_paid_mulligan_keeps_a_source_over_a_blank(self):
-        # The creature alone is one source: mulliganed twice, a blank (mana
-        # value 0) on the bottom. T1: a Forest, drawn, pays the creature. T2:
-        # 2. (On the bottom, for its mana value 1: 1.) The Cub is no source:
-        # it goes, and two Forests, drawn, make 2 on T3 (3 with it).
+    def test_a_paid_mulligan_keeps_a_source_the_hand_can_cast_over_a_blank(self):
+        # Two sevens of blanks go back. The third holds the creature, a Forest
+        # and blanks (mana value 0): a blank goes to the bottom. T1: the Forest
+        # pays the creature. T2: 2. (On the bottom, for its mana value 1: 1.) A
+        # Swamp casts none of the three: the creature goes, and a Forest drawn
+        # on T1 finds it gone: T3 2 (3 with it).
         for creature in (LLANOWAR, DEEP_SHADOW, BIRDS):
             with self.subTest(creature=creature):
-                stats = played([creature], ["Forest"])
-                self.assertEqual((mulligans(stats), turns(stats, "mana_by_turn", 2)), (2, [[1], [2]]))
-        stats = played([CUB], ["Forest", "Forest"])
-        self.assertEqual((mulligans(stats), turns(stats, "mana_by_turn", 3)), (2, [[1], [2], [2]]))
+                self.assertEqual(turns(self.third(["Forest", creature]), "mana_by_turn", 2), [[1], [2]])
+                self.assertEqual(turns(self.third(["Swamp", creature], ["Forest"]), "mana_by_turn", 3),
+                                 [[1], [2], [2]])
 
     def test_when_every_card_is_a_source_which_goes(self):
         # Two sevens of blanks go back; every card of the third is a source.
@@ -512,13 +525,9 @@ class MulliganTests(unittest.TestCase):
         # Llanowar Elves, T2 no black.) Five lands: a land, the one the land
         # drop ranks last, the Wood, and all four Forests are played: T4
         # 4 Forests and the two creatures, 6; T5 no more land, 6 (7 with it).
-        def third(seven):
-            orders = iter([[BLANK] * 21, [BLANK] * 21, [BLANK] * 14 + seven[::-1]])
-            with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
-                return sim.run_simulation([BLANK] * 14 + seven, METADATA, 1)
-        four = third([LLANOWAR, "Forest", "Forest", "Forest", WOOD, DEEP_SHADOW, BIRDS])
+        four = self.third([LLANOWAR, "Forest", "Forest", "Forest", WOOD, DEEP_SHADOW, BIRDS])
         self.assertEqual((mulligans(four), on(four, 1, 2)), (2, [(1, 0, 1), (3, 1, 2)]))
-        five = third([LLANOWAR, "Forest", WOOD, "Forest", "Forest", "Forest", BIRDS])
+        five = self.third([LLANOWAR, "Forest", WOOD, "Forest", "Forest", "Forest", BIRDS])
         self.assertEqual((mulligans(five), turns(five, "mana_by_turn", 5)), (2, [[1], [3], [5], [6], [6]]))
 
 
@@ -698,10 +707,10 @@ class LandReadingTests(unittest.TestCase):
         # T1: Verdant Catacombs for a Swamp. T2: Command Tower. T3: the Swamp.
         # T4: High Market. T5 to T7: the Quagmire, the Memorial, the Verge,
         # each tapped on its turn. T8: all seven.
-        hand = [CATACOMBS, "Command Tower", "Swamp", MARKET, "Hissing Quagmire", "Memorial to Folly", "Krosan Verge"]
+        hand = [CATACOMBS, "Command Tower", "Swamp", MARKET, "Hissing Quagmire"]
         for held in (hand, hand[::-1]):
             with self.subTest(hand=held):
-                self.assertEqual(on(played(held, bottom=["Swamp"]), *range(1, 9)),
+                self.assertEqual(on(played(held, ["Memorial to Folly", "Krosan Verge"], ["Swamp"]), *range(1, 9)),
                                  [(1, 1, 0), (2, 2, 1), (3, 3, 1), (4, 3, 1), (4, 3, 1), (5, 4, 2), (6, 5, 2),
                                   (7, 5, 2)])
 
@@ -711,9 +720,9 @@ class LandReadingTests(unittest.TestCase):
         # beside three lands, the Glade beside fewer than two, the Cemetery
         # with no Swamp or Forest out, the Castle with no Swamp.
         marsh, glade, cemetery, castle = "Blooming Marsh", "Deathcap Glade", "Woodland Cemetery", "Castle Locthwain"
-        both = [marsh, "Command Tower", glade, "Exotic Orchard", "Llanowar Wastes", TOMB, MIRE]
         for hand, draws, bottom, want in (
-                (both, [cemetery], [], [MIRE, TOMB, cemetery, *both[4:0:-1], marsh]),
+                ([marsh, glade, "Llanowar Wastes", TOMB, MIRE], [cemetery, "Command Tower", "Exotic Orchard"], [],
+                 [MIRE, TOMB, cemetery, "Llanowar Wastes", "Exotic Orchard", glade, "Command Tower", marsh]),
                 ([marsh, "Command Tower"], [], [], ["Command Tower", marsh]),
                 ([TOMB, cemetery], [BLANK, MIRE], [], [TOMB, cemetery, MIRE]),
                 ([TOMB, cemetery], [BLANK, CATACOMBS], ["Swamp"], [TOMB, "Swamp", cemetery]),

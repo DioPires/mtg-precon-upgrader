@@ -1512,7 +1512,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Transdimensional Bovine makes two, Nykthos is {C} alone. Priest of
         # Titania makes {G} for each Elf, Bloom Tender one of each colour.
         engine = self.guard("hidden-legion").sim.mana_engine_lib
-        deck = self.guard("hidden-legion").sim.DECK
+        deck = dataclasses.replace(self.guard("hidden-legion").sim.DECK, never_counted={})
         cases = (
             ("as declared", {}, []),
             ("a counter not marked", {"creatures": {"Wirewood Channeler": engine.Creature("WUBRG", per="Elf")}},

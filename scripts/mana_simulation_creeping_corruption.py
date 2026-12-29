@@ -47,10 +47,8 @@ these):
 - Bloom Tender makes one mana of each colour among the mana creatures out, all
   green: {G}. A white, blue or black permanent the deck would have out,
   Atraxa among them, adds none. Reads low.
-- A mulligan counts as mana sources, beside the lands, the three rocks and the
-  five mana creatures, whether or not the hand can cast them: two creatures
-  and no land are kept. All eight are published among the rocks, and none
-  counts as a castable spell.
+- The three rocks and the five mana creatures are published among the rocks,
+  and none counts as a castable spell.
 - Glistening Sphere makes one mana for good: its corrupted ability (three mana
   of one colour) needs an opponent with three poison counters, which are not
   tracked. Reads low. Its proliferate as it enters, which adds to the counters
@@ -84,7 +82,7 @@ DECK = ManaDeck(
     commander="Atraxa, Praetors' Voice",
     colours="WUBG",
     commander_cost="{G}{W}{U}{B}",
-    rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),
+    rules=Rules(searches_a_turn=1, searches_are_spells=False),
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Swamp": Land("B", 0, types="Basic Swamp"),
@@ -132,11 +130,11 @@ DECK = ManaDeck(
     },
     searches={},
     creatures={
-        "Llanowar Elves": Creature("G", keeps=True, castable=False, published=Category.ROCKS),
-        "Elves of Deep Shadow": Creature("B", keeps=True, castable=False, published=Category.ROCKS),
-        "Noble Hierarch": Creature("WUG", keeps=True, castable=False, published=Category.ROCKS),
-        "Birds of Paradise": Creature("WUBG", keeps=True, castable=False, published=Category.ROCKS),
-        "Bloom Tender": CreatureColours(keeps=True, castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
+        "Elves of Deep Shadow": Creature("B", castable=False, published=Category.ROCKS),
+        "Noble Hierarch": Creature("WUG", castable=False, published=Category.ROCKS),
+        "Birds of Paradise": Creature("WUBG", castable=False, published=Category.ROCKS),
+        "Bloom Tender": CreatureColours(castable=False, published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "Arcane Signet", "Llanowar Elves", "Elves of Deep Shadow", "Noble Hierarch",
                 "Birds of Paradise", "Bloom Tender", "Glistening Sphere"),

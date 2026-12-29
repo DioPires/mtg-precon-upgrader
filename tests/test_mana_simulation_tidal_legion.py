@@ -107,8 +107,9 @@ class RockCastTests(unittest.TestCase):
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
         # The rock and as many Islands as it costs: cast on the turn of the
         # last one, its mana there from the next turn on (Sol Ring's {C}{C} on
-        # its own turn already is that turn's most). One Island fewer: never
-        # cast, still in the hand, and the total stays at the Islands.
+        # its own turn already is that turn's most). One Island fewer, the rock
+        # drawn on T1 (a paid mulligan bottoms a rock the hand cannot cast):
+        # never cast, still in the hand, and the total stays at the Islands.
         for rock, cost, mana, blue in (("Sol Ring", 1, [2, 3], [1, 1]), ("Arcane Signet", 2, [1, 2, 3], [1, 2, 3]),
                                        ("Thought Vessel", 2, [1, 2, 3], [1, 2, 2]),
                                        ("Commander's Sphere", 3, [1, 2, 3, 4], [1, 2, 3, 4]),
@@ -120,9 +121,9 @@ class RockCastTests(unittest.TestCase):
                 self.assertEqual(kept_game(["Island"] * cost + [rock], last=cost).rocks, [rock])
             if cost > 1:
                 with self.subTest(rock=rock, islands=cost - 1):
-                    self.assertEqual(turns(held_game(["Island"] * (cost - 1) + [rock]), "mana_by_turn", cost + 1),
+                    self.assertEqual(turns(held_game(["Island"] * (cost - 1), [rock]), "mana_by_turn", cost + 1),
                                      [*range(1, cost), cost - 1, cost - 1])
-                    kept = kept_game(["Island"] * (cost - 1) + [rock], last=cost + 1)
+                    kept = kept_game(["Island"] * (cost - 1), [rock], last=cost + 1)
                     self.assertEqual((kept.rocks, rock in kept.hand), ([], True))
 
     def test_mana_spent_on_a_rock_does_not_pay_for_the_next(self):
@@ -324,7 +325,7 @@ class SinkIntoStuporTests(unittest.TestCase):
 
     def test_it_is_not_paid_beside_six(self):
         # T7: the seventh land, tapped: 6. T8: 7.
-        stats = held_game(["Island"] * 6 + [SINK])
+        stats = held_game(["Island"] * 5 + [SINK], ["Island"])
         self.assertEqual((turns(stats, "mana_by_turn", 8), turns(stats, "castable_spell_by_turn", 8)),
                          ([1, 2, 3, 4, 5, 6, 6, 7], [0, 0, 1, 1, 1, 1, 0, 0]))
 
@@ -340,11 +341,15 @@ class SinkIntoStuporTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    def test_a_hand_of_one_mana_source_is_mulliganed_and_lands_have_no_limit(self):
-        # Lands and rocks are sources. A hand mulliganed is dealt the same
+    def test_which_hands_are_mulliganed(self):
+        # The lands and, where the hand can cast them, the rocks and
+        # Hydro-Channeler {1}{U} are sources: an Island casts Sol Ring alone.
+        # More than five lands go back. A hand mulliganed is dealt the same
         # again, and kept after the second.
-        hands = [(["Island"], 2), *((["Island", rock], 0) for rock in sim.ROCK_DEFS), (["Island"] * 6, 0),
-                 (["Island"] * 7, 0), (["Island", "Sapphire Medallion"], 2), (["Island", "Hydro-Channeler"], 2)]
+        hands = [(["Island"], 2), (["Island", "Sol Ring"], 0), (["Island", "Arcane Signet"], 2),
+                 (["Island", "Thought Vessel"], 2), (["Island", "Commander's Sphere"], 2),
+                 (["Island", "Patchwork Banner"], 2), (["Island"] * 5, 0), (["Island"] * 6, 2), (["Island"] * 7, 2),
+                 (["Island", "Sapphire Medallion"], 2), (["Island", "Hydro-Channeler"], 2)]
         for hand, mulligans in hands:
             with self.subTest(hand=hand):
                 self.assertEqual(dict(held_game(hand)["mulligan_attempts"]), {mulligans: 1})

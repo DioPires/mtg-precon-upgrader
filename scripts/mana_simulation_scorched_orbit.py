@@ -20,9 +20,10 @@ these):
   tap: high on a turn that made one.
 - Glacial Chasm ("When this land enters, sacrifice a land.", no mana) and Lotus
   Field ("sacrifice two lands", three mana of one color) are never played: the
-  module gives up no land. Neither counts as a land for the mulligan or in the
-  kept hand; both are among the composition's 39. Reads low: the Field nets one
-  mana over the two lands from the turn after it enters.
+  module gives up no land. So neither counts as a land for the mulligan (the
+  Field: owner decision 2026-12-29) or in the kept hand; both are among the
+  composition's 39. Reads low: the Field nets one mana over the two lands from
+  the turn after it enters.
 - Yavimaya, Cradle of Growth ("Each land is a Forest in addition to its other
   land types."): every land out makes {G} beside its own mana from the turn
   Yavimaya enters, and one that makes only {C} makes {G} alone (no cost here
@@ -35,7 +36,9 @@ these):
   and takes no land out of the library: reads high. The Passage and the
   Overlook enter tapped as the basic land they find does, the Passage untapped
   with three other lands out ("if you control four or more lands, untap that
-  land").
+  land"). A mulligan reads each as it is declared here; that changes no source
+  it counts, since Sol Ring takes {1} and Birds of Paradise {G}, neither needs a
+  land type, and each of the eight can find a land of {G}.
 - For Shifting Woodland a fetch land out is the basic Forest it could have
   found (reads high: it would have found one land, not each in turn).
   Bloodstained Mire and Marsh Flats find no basic Forest and are none, though
@@ -64,9 +67,6 @@ these):
   of two colours. Shifting Woodland and Fabled Passage go by how they would
   enter that turn. A tapped land waits for the untapped ones even on a turn
   with no use for mana: reads low.
-- A mulligan counts as mana sources the lands and Sol Ring, whether or not the
-  hand can cast it (Glacial Chasm and Lotus Field excepted); Birds of Paradise
-  and the searches are none. A hand of six lands or more is sent back.
 - Birds of Paradise and the land searches count as castable spells while they
   are in the hand; Sol Ring does not: reads low.
 - Undergrowth Stadium, Spire Garden and Luxury Suite always enter untapped
@@ -149,7 +149,7 @@ DECK = ManaDeck(
     deck_id="scorched-orbit",
     colours="WUBRG",
     commander_cost="{1}{B}{R}{G}",
-    rules=Rules(most_lands=5, searches_a_turn=None, searches_are_spells=True),
+    rules=Rules(searches_a_turn=None, searches_are_spells=True),
     # Each land has the engine's own place in the land drop, but for Command
     # Tower, which goes before any other.
     lands={

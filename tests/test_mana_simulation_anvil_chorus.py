@@ -208,8 +208,20 @@ class FixedGameTests(unittest.TestCase):
         # again, mulliganed a second time and kept.
         self.assertEqual(dict(game(["Plains", MAP])["mulligan_attempts"]), {2: 1})
 
-    def test_a_seven_with_six_or_seven_lands_is_kept(self):
-        self.assertEqual([dict(game(["Plains"] * lands)["mulligan_attempts"]) for lands in (6, 7)], [{0: 1}] * 2)
+    def test_which_sevens_are_mulliganed(self):
+        # The owner's examples (2026-12-27). A Plains does not cast Arcane
+        # Signet {2}: one source. A Plains casts Sol Ring, whose {C}{C} pays the
+        # Signet (its own part in that: PaidMulliganTests). Five lands and
+        # Emeria's Call, a spell on its front face: kept. This deck kept them
+        # before too; perpetual-bloom's hands of five Plains and a spell // land
+        # card are the ones the old limit sent back.
+        # Six or seven lands: too many. No source at all: mulliganed twice, and
+        # the third hand is kept whatever it holds.
+        for hand, taken in ((["Plains", "Arcane Signet"], 2), (["Plains", "Sol Ring", "Arcane Signet"], 0),
+                            (["Plains"] * 5, 0), (["Plains"] * 5 + [CALL], 0), (["Plains"] * 6, 2),
+                            (["Plains"] * 7, 2), ([], 2)):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(game(hand)["mulligan_attempts"]), {taken: 1})
 
     def test_two_land_searches_are_cast_in_one_turn(self):
         # Solemn Simulacrum {4}: a basic land onto the battlefield tapped.
@@ -371,6 +383,14 @@ class PaidMulliganTests(unittest.TestCase):
         game = self.kept(["Plains", "Plains", "Sol Ring", "Arcane Signet"] + [COSTLY] * 3, metadata, {"Plains"})
         self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
                          (2, COSTLY, ["Arcane Signet", COSTLY, COSTLY, "Plains", "Plains", "Sol Ring"]))
+
+    def test_a_rock_the_hand_cannot_cast_is_bottomed_before_a_spell(self):
+        # Arcane Signet {2}, a Plains and Swords {W}: beside Sol Ring, whose
+        # {C}{C} pays it, a Swords is bottomed; without, the Signet.
+        for rocks, bottom in ((["Sol Ring", "Arcane Signet"], FILLER), (["Arcane Signet"], "Arcane Signet")):
+            with self.subTest(rocks=rocks):
+                game = self.kept(["Plains", *rocks, *[FILLER] * (6 - len(rocks))], METADATA, {"Plains"})
+                self.assertEqual((game.mulligan_attempt, game.library[0]), (2, bottom))
 
     def test_a_land_with_no_entry_is_not_read_beside_a_spell(self):
         # A made-up land, two Plains and four Swords: a Swords is bottomed.

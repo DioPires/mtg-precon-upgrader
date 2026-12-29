@@ -61,10 +61,8 @@ these):
   it is cast. Neither they nor the Catacombs count The Soul Stone's {B} or what
   the creatures make: beside the Stone black can read higher and green lower.
   The library is not shuffled after any of the three: direction unknown.
-- A mulligan counts as mana sources the lands, the two rocks, Llanowar Elves
-  and Birds of Paradise, whether or not the hand can cast them (a Swamp and the
-  Birds are kept); the Elder, the Shaper and the altars are none. A hand of
-  seven lands is kept.
+- The altars are not played, so a mulligan counts neither as a mana source:
+  reads low.
 - The Elves, the Birds, the Elder and the Shaper never count as castable spells
   while they are in the hand: reads low.
 - Undergrowth Stadium always enters untapped ("unless you have two or more
@@ -131,7 +129,7 @@ DECK = ManaDeck(
     deck_id="eternal-harvest",
     colours="BG",
     commander_cost="{2}{B}{G}",
-    rules=Rules(most_lands=7, searches_a_turn=2, searches_are_spells=False),
+    rules=Rules(searches_a_turn=2, searches_are_spells=False),
     # In the land drop a land of both colours goes before a Forest that is a
     # Swamp too (1), Urborg before both (4), and a land of {C}, which makes {B}
     # beside Urborg, after every other land of black there (-1).
@@ -175,8 +173,8 @@ DECK = ManaDeck(
         "Simulacrum Shaper": LandSearch("Basic", (Goes.TAPPED,), choice=ScarcestColour(early=(), rocks=False)),
     },
     creatures={
-        "Llanowar Elves": Creature("G", keeps=True, castable=False, published=Category.ROCKS),
-        "Birds of Paradise": Creature("BG", keeps=True, castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
+        "Birds of Paradise": Creature("BG", castable=False, published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "The Soul Stone", "Llanowar Elves", "Birds of Paradise", "Sakura-Tribe Elder",
                 "Simulacrum Shaper"),

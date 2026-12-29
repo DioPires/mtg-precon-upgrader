@@ -49,8 +49,10 @@ these):
   were dealt in.
 - Fellwar Stone makes the five colours, whatever the opponents' lands.
 - Three Tree Mascot stands as a creature that makes one mana of any colour (the
-  card turns {1} into it: reads high). Manaweft Sliver makes its own mana only,
-  not what it gives the other Slivers, every changeling among them (a floor).
+  card turns {1} into it: reads high), and no mulligan counts it as a mana
+  source (``never_counted``; owner decision 2026-12-29). Manaweft Sliver
+  makes its own mana only, not what it gives the other Slivers, every changeling
+  among them (a floor).
 - Wirewood Channeler's mana is all of one colour, chosen as it is spent. The
   engine's payment looks ahead neither for that colour nor for which mana
   pays, so it misses some legal sequences of a turn (mana_engine_lib.pay).
@@ -64,8 +66,10 @@ these):
   itself among them, and of no other permanent (a floor). What a creature
   makes is read as the turn starts: an Elf or a colour that enters later that
   turn adds nothing to it (a floor).
-- Firdoch Core makes its mana from the moment it is cast; its {4} ability is
-  not read.
+- Firdoch Core makes its mana from the moment it is cast, and a mulligan counts
+  it as a mana source where the hand can cast it, at {2} (the commander's
+  eminence): assumed, the owner's to reverse (``never_counted``). Its {4}
+  ability is not read.
 - Mutable Explorer's Mutavault token, a land that makes {C}, is not counted (a
   floor). Realmwalker casts nothing from the top of the library.
 - Morophon's chosen type is Dragon.
@@ -100,7 +104,7 @@ DECK = ManaDeck(
     commander="The Ur-Dragon",
     colours="WUBRG",
     commander_cost="{4}{W}{U}{B}{R}{G}",
-    rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
+    rules=Rules(searches_a_turn=1, searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Island": Land("U", 0, types="Basic Island"),
@@ -163,6 +167,7 @@ DECK = ManaDeck(
     },
     deploys="Changeling",
     deployed_mana={"Firdoch Core": "WUBRG"},
+    never_counted={"Three Tree Mascot": "it changes the colour of a mana and makes none"},
     figures={
         "changelings_by_turn": Figure.KIND_OUT,
         "ur_castable_by_turn": Figure.COMMANDER_NOW,

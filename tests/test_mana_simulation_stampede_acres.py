@@ -19,10 +19,10 @@ DECK = json.loads((ROOT / "data" / "commanders" / "stampede-acres" / "deck.json"
 FILLER = "Swords to Plowshares"   # an instant: never a land drop or a mana card here
 
 
-def hand_after(last, seven):
+def hand_after(last, seven, draws=()):
     """The hand after ``last`` turns of the game one_game plays with these
     cards: the record does not hold it, the kept game does."""
-    order = [FILLER] * 12 + list(seven) + [FILLER] * (7 - len(seven))
+    order = [FILLER] * 12 + list(reversed(draws)) + list(seven) + [FILLER] * (7 - len(seven))
     lands = {card for card in order if "Land" in METADATA[card]["type_line"]}
     with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
         kept = sim.commander_mulligan(list(order), METADATA, lands)
@@ -48,13 +48,14 @@ class RockCastTests(unittest.TestCase):
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
         # One Forest, no other land: Sol Ring ({1}) is cast on turn 1, {C}{C}
-        # then and 3 mana on turn 2; Arcane Signet ({2}) stays in the hand, 1
-        # mana on each.
-        for rock, mana, in_hand in (("Sol Ring", [2, 3], False), ("Arcane Signet", [1, 1], True)):
+        # then and 3 mana on turn 2; Arcane Signet ({2}), drawn on turn 1 (a
+        # paid mulligan bottoms a rock the hand cannot cast), stays in the
+        # hand, 1 mana on each.
+        for rock, seven, draws, mana, in_hand in (("Sol Ring", ["Forest", "Sol Ring"], [], [2, 3], False),
+                                                  ("Arcane Signet", ["Forest"], ["Arcane Signet"], [1, 1], True)):
             with self.subTest(rock=rock):
-                seven = ["Forest", rock]
-                self.assertEqual((turns(one_game(seven), "mana_by_turn", 2), rock in hand_after(2, seven)),
-                                 (mana, in_hand))
+                self.assertEqual((turns(one_game(seven, draws), "mana_by_turn", 2),
+                                  rock in hand_after(2, seven, draws)), (mana, in_hand))
 
     def test_signet_makes_a_colour_of_the_commander(self):
         # Forest ({G}) and Plains ({W}) cannot pay Baylen's {R}{G}{W}; with
@@ -527,10 +528,11 @@ class MulliganTests(unittest.TestCase):
         found = {lands: dict(one_game(["Plains"] * lands, filler=HOOF)["mulligan_attempts"]) for lands in (5, 6)}
         self.assertEqual(found, {5: {0: 1}, 6: {2: 1}})
 
-    def test_a_mana_creature_is_no_source(self):
-        # One Forest and Birds of Paradise: one source, so mulliganed; dealt
-        # the same again, mulliganed a second time and kept.
-        self.assertEqual(dict(one_game(["Forest", "Birds of Paradise"])["mulligan_attempts"]), {2: 1})
+    def test_a_mana_creature_is_a_source_where_the_hand_can_cast_it(self):
+        # Birds of Paradise {G}: a Forest casts it, two sources, kept. A Plains
+        # does not: dealt the same again, mulliganed a second time and kept.
+        self.assertEqual([dict(one_game([land, "Birds of Paradise"])["mulligan_attempts"])
+                          for land in ("Forest", "Plains")], [{0: 1}, {2: 1}])
 
 
 class CountTests(unittest.TestCase):

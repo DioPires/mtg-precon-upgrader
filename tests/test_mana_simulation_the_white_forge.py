@@ -726,21 +726,22 @@ class LandOrderTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of one mana source or none is mulliganed: the lands and the four
-    rocks are the sources. The first mulligan is free, the second bottoms one
-    card."""
+    """The sources are the lands and, where the hand can cast them, the four
+    rocks; Forsaken Monument is never one. The first mulligan is free, the
+    second bottoms one card."""
 
     def test_which_cards_keep_a_hand_with_one_land(self):
-        # The same seven is dealt each time.
-        for card, taken in ((RING, 0), (SIGNET, 0), (STONE, 0), (AURACITE, 0), (P, 0), (FIELD, 0), (SAGA, 0),
+        # The same seven is dealt each time. A Plains casts none of the rocks
+        # but Sol Ring.
+        for card, taken in ((RING, 0), (SIGNET, 2), (STONE, 2), (AURACITE, 2), (P, 0), (FIELD, 0), (SAGA, 0),
                             (NYKTHOS, 0), (MAP, 2), (SOLEMN, 2), (MONUMENT, 2), ("Walking Ballista", 2)):
             with self.subTest(card=card):
                 self.assertEqual(dict(record([P, card])["mulligan_attempts"]), {taken: 1})
 
-    def test_no_hand_has_too_many_lands(self):
-        for lands in (2, 5, 6, 7):
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        for lands, taken in ((2, 0), (5, 0), (6, 2), (7, 2)):
             with self.subTest(lands=lands):
-                self.assertEqual(dict(record([P] * lands)["mulligan_attempts"]), {0: 1})
+                self.assertEqual(dict(record([P] * lands)["mulligan_attempts"]), {taken: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
         # The dearest card that is no source (the Map, Solemn and the Monument

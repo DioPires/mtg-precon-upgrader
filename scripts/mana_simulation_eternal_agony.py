@@ -39,12 +39,10 @@ these):
   is cast: a Swamp left untapped the turn it is cast adds nothing (reads low).
   Its extort is not read, and it never counts as a castable spell while it is
   in the hand (reads low).
-- A mulligan counts as mana sources the lands and the four rocks, whether or
-  not the hand can cast them; Crypt Ghast and Mana Vault are none.
-- Mana Vault is not played: it counts as a castable spell of {1} and its
-  {C}{C}{C} is never read: reads low. Nor are the {4} that untaps it in the
-  upkeep and the 1 damage of each draw step while it is tapped: reads high,
-  slightly.
+- Mana Vault is not played: it counts as a castable spell of {1}, a mulligan
+  counts it as no mana source and its {C}{C}{C} is never read: reads low. Nor
+  are the {4} that untaps it in the upkeep and the 1 damage of each draw step
+  while it is tapped: reads high, slightly.
 - The land drop has one order, whatever a land's mana would be worth that
   turn: Bloodstained Mire; Urborg; a land that always enters untapped and
   makes both colours, the Pathway among them, its face chosen as it is played;
@@ -105,7 +103,7 @@ DECK = ManaDeck(
     deck_id="eternal-agony",
     colours="BR",
     commander_cost="{2}{B}{R}",
-    rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),
+    rules=Rules(searches_a_turn=1, searches_are_spells=False),
     # In the land drop a land of one colour has the place of one of none (-2
     # takes back what the engine gives the colour), so a Mountain that is a
     # Swamp too goes before it, and placed_as="C" keeps the lands of {C} and

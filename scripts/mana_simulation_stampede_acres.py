@@ -20,7 +20,11 @@ these):
   Prismatic Vista make {R}, {G} or {W}, the colours of the deck's basic lands;
   Windswept Heath {G} or {W} only, though it can find a land that makes {R}
   (a floor). Fabled Passage always enters tapped: that its find untaps once
-  you control four lands is not read (a floor).
+  you control four lands is not read (a floor). Each makes any of its colours on
+  every turn, where Fabled Passage and Prismatic Vista find one basic land, of
+  one colour: reads high. A mulligan reads each as it is declared here;
+  that changes no source it counts, since each costs generic mana or {G}, none
+  needs a land type, and each of the three can find a land of {G}.
 - The three shock lands' 2 life and Horizon Canopy's 1 are always paid and no
   life is tracked. The {C} of the pain lands (Battlefield Forge, Brushland,
   Karplusan Forest) and of the filter lands (Fire-Lit Thicket, Wooded
@@ -49,7 +53,7 @@ DECK = ManaDeck(
     commander="Baylen, the Haymaker",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{R}{G}{W}",
-    rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
+    rules=Rules(searches_a_turn=1, searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

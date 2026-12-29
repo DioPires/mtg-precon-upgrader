@@ -50,8 +50,8 @@ these):
   unspent when the Cub enters, and each mana creature still unspent then,
   would make one {G} more that same turn, and the land, a creature, would come
   off Witherbloom's cost: none of that is read. Reads low.
-- A mulligan counts as mana sources, beside the lands, the two rocks and the
-  three creatures of {G}, not the other three (a kept reading). All six are
+- No mulligan counts three of the six mana creatures as a mana source
+  (``never_counted``; owner decision 2026-12-22): reads low. All six are
   published among the rocks, and none counts as a castable spell.
 - No other card is cast, so what the rest would add is not read (floors): the
   mana of Cryptolith Rite, Springleaf Parade, Ashnod's Altar, Pitiless
@@ -88,7 +88,7 @@ DECK = ManaDeck(
     # The assumed creatures by turn, from turn 1; the last number from then on.
     commander_less=LessPerCreature("{1}", counted=("Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"),
                                    assumed=(0, 0, 1, 2, 3, 4, 5)),
-    rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),
+    rules=Rules(searches_a_turn=1, searches_are_spells=False),
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),
         "Forest": Land("G", 0, types="Basic Forest"),
@@ -118,9 +118,9 @@ DECK = ManaDeck(
     rocks={"Sol Ring": Rock("{1}", "C C"), "Arcane Signet": Rock("{2}", "BG")},
     searches={"Three Visits": LandSearch("Forest", (Goes.BATTLEFIELD,))},
     creatures={
-        "Llanowar Elves": Creature("G", keeps=True, castable=False, published=Category.ROCKS),
-        "Elves of Deep Shadow": Creature("B", keeps=True, castable=False, published=Category.ROCKS),
-        "Birds of Paradise": Creature("BG", keeps=True, castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
+        "Elves of Deep Shadow": Creature("B", castable=False, published=Category.ROCKS),
+        "Birds of Paradise": Creature("BG", castable=False, published=Category.ROCKS),
         # One for its land and one for each creature out but itself.
         "Badgermole Cub": Creature("G", per="Creature", castable=False, published=Category.ROCKS),
         "Bloom Tender": CreatureColours(castable=False, published=Category.ROCKS),
@@ -128,6 +128,8 @@ DECK = ManaDeck(
     },
     cast_order=("Sol Ring", "Arcane Signet", "Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise",
                 "Three Visits", "Badgermole Cub", "Bloom Tender", "Enduring Vitality"),
+    never_counted=dict.fromkeys(("Badgermole Cub", "Bloom Tender", "Enduring Vitality"),
+                                "its mana is an estimate (owner decision 2026-12-22)"),
 )
 
 # What the exporter and the tests call on every deck's mana module (the tests

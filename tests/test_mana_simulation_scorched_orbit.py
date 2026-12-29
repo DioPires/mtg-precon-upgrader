@@ -639,12 +639,15 @@ class ManaCardOrderTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of at most one land and Sol Ring together, or of more than five
-    lands, is sent back, twice at most; the second costs a card."""
+    """The sources are the lands and, where the hand can cast them, Sol Ring
+    and Birds of Paradise. A hand is sent back twice at most; the second costs
+    a card."""
 
     def test_the_sources_and_the_lands_it_counts(self):
-        # Sol Ring is a source; Birds of Paradise and a land search are none.
-        for seven, attempts in ((["Forest", "Sol Ring"], 0), (["Forest", BIRDS], 2), (["Forest", LORE], 2),
+        # A Forest casts Birds of Paradise, a Swamp does not. A land search is
+        # no source.
+        for seven, attempts in ((["Forest", "Sol Ring"], 0), (["Forest", BIRDS], 0), (["Swamp", BIRDS], 2),
+                                (["Forest", LORE], 2),
                                 (["Forest"], 2), (["Swamp", "Forest"], 0),
                                 (["Swamp", "Swamp", "Mountain", "Forest", "Forest"], 0),
                                 (["Swamp", "Swamp", "Mountain", "Forest", "Forest", "Forest"], 2)):

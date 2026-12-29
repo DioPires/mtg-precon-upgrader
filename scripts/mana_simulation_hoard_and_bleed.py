@@ -53,10 +53,12 @@ these):
   known.
 - Fell the Profane (Fell Mire) and Malakir Rebirth (Malakir Mire) are played
   as lands, after every other land, and count as castable spells too while
-  they are in the hand. Neither is held back as a spell. The mulligan counts
-  them as lands, and a paid one bottoms them before any other land.
+  they are in the hand. Neither is held back as a spell. A mulligan counts
+  them as mana sources and not among its five lands, and a paid one bottoms
+  them before any other land.
 - Lotus Petal is used up on the turn it is drawn; held for a later turn it
-  would be worth more. Reads low on later turns.
+  would be worth more. Reads low on later turns. A mulligan counts it as a mana
+  source, though it pays once (owner decision 2026-12-29): reads high.
 - No other card is cast, so what the rest would add is not read (floors),
   among it: every Treasure, and the second mana Goldspan Dragon gives each;
   the mana of Ashnod's Altar, Krark-Clan Ironworks and Crime Novelist;
@@ -90,7 +92,7 @@ DECK = ManaDeck(
     deck_id="hoard-and-bleed",
     colours="BR",
     commander_cost="{3}{B}{R}",
-    rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),   # no search: the last two say nothing
+    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

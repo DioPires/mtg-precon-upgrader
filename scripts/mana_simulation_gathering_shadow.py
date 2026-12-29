@@ -67,7 +67,7 @@ DECK = ManaDeck(
     deck_id="gathering-shadow",
     colours="UBR",
     commander_cost="{3}{U}{B}{R}",
-    rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),   # no search: the last two say nothing
+    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Swamp": Land("B", 0, types="Basic Swamp"),

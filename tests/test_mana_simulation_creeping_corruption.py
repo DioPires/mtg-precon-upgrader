@@ -218,8 +218,8 @@ class LandDropTests(unittest.TestCase):
         # fewer other lands.", drawn on T4, and Agadeem on T5. The Delta finds
         # Breeding Pool. T1 to T5 one mana more each, T6 to T9 a tapped land
         # each: T10 (no land) nine lands.
-        hand = ["Command Tower", DELTA, "Watery Grave", "Swamp", BASTION, "Path of Ancestry", CITADEL]
-        draws = [BLANK] * 3 + ["Blooming Marsh", AGADEEM]
+        hand = ["Command Tower", DELTA, "Watery Grave", "Swamp", BASTION]
+        draws = ["Path of Ancestry", CITADEL, BLANK, "Blooming Marsh", AGADEEM]
         for held in (hand, hand[::-1]):
             with self.subTest(hand=held):
                 self.assertEqual(lands_out(held, draws, ["Breeding Pool"]),
@@ -250,12 +250,12 @@ class LandDropTests(unittest.TestCase):
                  ["Temple Garden", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Island", "Forest"]),
                 # Two colours: the Moor, untapped once two lands are out; the
                 # Thicket tapped (4) once three are.
-                (["Razorverge Thicket", "Temple Garden", MOOR, "Underground River", "Watery Grave", "Yavimaya Coast",
-                  "Overgrown Tomb"], ["Llanowar Wastes", "Hallowed Fountain", "Godless Shrine"], [],
+                (["Razorverge Thicket", MOOR, "Underground River", "Watery Grave", "Yavimaya Coast"],
+                 ["Temple Garden", "Overgrown Tomb", "Llanowar Wastes", "Hallowed Fountain", "Godless Shrine"], [],
                  ["Yavimaya Coast", "Watery Grave", "Underground River", MOOR, "Temple Garden", "Overgrown Tomb",
                   "Llanowar Wastes", "Hallowed Fountain", "Godless Shrine", "Razorverge Thicket"]),
-                (["Blooming Marsh", "Botanical Sanctum", "Breeding Pool", "Brushland", "Caves of Koilos",
-                  "Darkslick Shores", "Godless Shrine"], [], [],
+                (["Blooming Marsh", "Botanical Sanctum", "Caves of Koilos", "Darkslick Shores", "Godless Shrine"],
+                 ["Brushland", "Breeding Pool"], [],
                  ["Godless Shrine", "Darkslick Shores", "Caves of Koilos", "Brushland", "Breeding Pool",
                   "Botanical Sanctum", "Blooming Marsh"]),
                 # The lands of two colours tapped from the fourth on, untapped.
@@ -828,39 +828,50 @@ class SeedcoreTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of one mana source or none is mulliganed: the lands, the three
-    rocks and the five mana creatures are the sources. The first mulligan is
-    free, the second bottoms one card; the same seven is dealt each time where
-    nothing else is said."""
+    """The sources are the lands and, where the hand can cast them, the three
+    rocks and the five mana creatures. The first mulligan is free, the second
+    bottoms one card; the same seven is dealt each time where nothing else is
+    said."""
 
     def test_which_cards_keep_a_hand_with_one_land(self):
-        for card, taken in ((SOL_RING, 0), (SIGNET, 0), (SPHERE, 0), (LLANOWAR, 0), (DEEP_SHADOW, 0), (HIERARCH, 0),
-                            (BIRDS, 0), (TENDER, 0), ("Swamp", 0), (AGADEEM, 0), ("Fauna Shaman", 2),
-                            ("Lightning Greaves", 2), (BLANK, 2)):
-            with self.subTest(card=card):
-                self.assertEqual(mulligans(played(["Swamp", card])), taken)
+        # A land pays {1} or {G}: a Swamp casts Sol Ring, and none of the
+        # creatures; a Forest the creatures of {G}, not Bloom Tender {1}{G}.
+        for land, card, taken in (
+                ("Swamp", SOL_RING, 0), ("Swamp", SIGNET, 2), ("Swamp", SPHERE, 2), ("Swamp", LLANOWAR, 2),
+                ("Swamp", BIRDS, 2), ("Forest", LLANOWAR, 0), ("Forest", DEEP_SHADOW, 0), ("Forest", HIERARCH, 0),
+                ("Forest", BIRDS, 0), ("Forest", TENDER, 2), ("Swamp", "Swamp", 0), ("Swamp", AGADEEM, 0),
+                ("Forest", "Fauna Shaman", 2), ("Swamp", "Lightning Greaves", 2), ("Swamp", BLANK, 2)):
+            with self.subTest(land=land, card=card):
+                self.assertEqual(mulligans(played([land, card])), taken)
 
-    def test_sources_the_hand_cannot_cast_keep_it(self):
-        # Two creatures and no land: kept, no mana all game.
-        stats = played([LLANOWAR, TENDER])
-        self.assertEqual((mulligans(stats), dict(stats["hand_land_counts"]), mana(stats, 1, 10)), (0, {0: 1}, [0, 0]))
+    def test_sources_the_hand_cannot_cast_do_not_keep_it(self):
+        # Two creatures that ask for {G}, beside a Swamp: mulliganed twice, one
+        # mana all game. With no land: none.
+        for lands, made in ((["Swamp"], [1, 1]), ([], [0, 0])):
+            with self.subTest(lands=lands):
+                stats = played([*lands, LLANOWAR, TENDER])
+                self.assertEqual((mulligans(stats), dict(stats["hand_land_counts"]), mana(stats, 1, 10)),
+                                 (2, {len(lands): 1}, made))
 
-    def test_no_hand_has_too_many_lands(self):
-        stats = played(["Swamp"] * 7)
-        self.assertEqual((mulligans(stats), dict(stats["hand_land_counts"])), (0, {7: 1}))
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        # The third hand gives up one of its lands.
+        for lands, taken, kept_lands in ((5, 0, 5), (6, 2, 6), (7, 2, 6)):
+            with self.subTest(lands=lands):
+                stats = played(["Swamp"] * lands)
+                self.assertEqual((mulligans(stats), dict(stats["hand_land_counts"])), (taken, {kept_lands: 1}))
 
-    def test_a_paid_mulligan_keeps_a_source_over_a_blank(self):
-        # The card alone is one source: mulliganed twice, a blank (mana value
-        # 0) on the bottom. The lands that pay for it are drawn, and the turn
-        # after it is cast it makes its mana beside them. (On the bottom, for
-        # its mana value: the lands alone.)
-        for card, lands, after in ((SOL_RING, ["Forest"], 3), (SIGNET, ["Forest", "Swamp"], 3),
-                                   (SPHERE, ["Forest", "Swamp", "Island"], 4), (LLANOWAR, ["Forest"], 2),
-                                   (DEEP_SHADOW, ["Forest"], 2), (HIERARCH, ["Forest"], 2), (BIRDS, ["Forest"], 2),
-                                   (TENDER, ["Forest", "Swamp"], 3)):
-            with self.subTest(card=card):
-                stats = played([card], lands)
-                self.assertEqual((mulligans(stats), mana(stats, len(lands) + 1)), (2, [after]))
+    def test_a_paid_mulligan_keeps_a_source_the_hand_can_cast_over_a_blank(self):
+        # Two sevens of blanks go back. The third holds the card, blanks (mana
+        # value 0) and the lands that pay for it: a blank goes to the bottom.
+        # With one land fewer the card goes, whatever its mana value.
+        blanks = [BLANK] * 21
+        for card, lands in ((SOL_RING, ["Swamp"]), (SIGNET, ["Swamp", "Swamp"]), (SPHERE, ["Swamp"] * 3),
+                            (LLANOWAR, ["Forest"]), (DEEP_SHADOW, ["Forest"]), (HIERARCH, ["Forest"]),
+                            (BIRDS, ["Forest"]), (TENDER, ["Swamp", "Forest"])):
+            for held, bottom in ((lands, BLANK), (lands[1:], card)):
+                with self.subTest(card=card, lands=held):
+                    seven = [*held, card, *[BLANK] * (6 - len(held))]
+                    self.assertEqual(kept(blanks, blanks, [BLANK] * 14 + seven).library[0], bottom)
 
     def test_which_card_a_paid_mulligan_puts_on_the_bottom(self):
         # Two sevens of blanks go back; the third, in the order it is drawn:

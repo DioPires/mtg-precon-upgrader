@@ -474,8 +474,9 @@ class ManaCreatureTests(unittest.TestCase):
     def test_which_symbols_each_asks_for(self):
         # As many lands as it costs mana: with as many Forests as it has {G},
         # the rest Rogue's Passage and Three Tree City, it is cast on that
-        # turn; with one Forest fewer (none for one {G}) it is in the hand,
-        # that turn and the next.
+        # turn; with one Forest fewer (none for one {G}), the creature drawn on
+        # turn 1 (a paid mulligan bottoms one the hand cannot cast), it is in
+        # the hand, that turn and the next.
         for creature, enough, short in (
                 (LLANOWAR, [FOREST], [ROGUES]), (MYSTIC, [FOREST], [ROGUES]), (HALFLING, [FOREST], [ROGUES]),
                 (CUB, [FOREST, ROGUES], [ROGUES, CITY]), (PRIEST, [FOREST, ROGUES], [ROGUES, CITY]),
@@ -484,7 +485,7 @@ class ManaCreatureTests(unittest.TestCase):
                 (MARWYN, [FOREST, ROGUES, CITY], [ROGUES, CITY, LODGE])):
             with self.subTest(creature=creature):
                 self.assertEqual(list(kept([*enough, creature], last=len(enough)).creatures), [creature])
-                self.assertEqual([held(kept([*short, creature], last=turn)) for turn in (len(short), len(short) + 1)],
+                self.assertEqual([held(kept(short, [creature], last=turn)) for turn in (len(short), len(short) + 1)],
                                  [[creature], [creature]])
 
     def test_the_two_elf_lords_make_two_whatever_elves_are_out(self):
@@ -691,7 +692,7 @@ class LandTests(unittest.TestCase):
         # Disciple of Freyalise {3}{G}{G}{G}: six Forests, T6, would pay it.
         # It is played as the Garden on T7. Whiptongue Hydra {5}{G} in its
         # place counts from T6.
-        self.assertEqual([castable([FOREST] * 6 + [card], 7) for card in (GARDEN, "Whiptongue Hydra")],
+        self.assertEqual([castable([FOREST] * 5 + [card], 7, [FOREST]) for card in (GARDEN, "Whiptongue Hydra")],
                          [[0] * 7, [0, 0, 0, 0, 0, 1, 1]])
 
 
@@ -730,29 +731,31 @@ class LandOrderTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of one mana source or none is mulliganed: the lands, the two
-    rocks and five of the nine mana creatures are the sources. The first
-    mulligan is free, the second bottoms one card."""
+    """The sources are the lands and, where the hand can cast them, the two
+    rocks and five of the nine mana creatures. The first mulligan is free, the
+    second bottoms one card."""
 
     def test_which_cards_keep_a_hand_with_one_land(self):
-        # The same seven is dealt each time.
-        for card, taken in ((SOL_RING, 0), (NECKLACE, 0), (LLANOWAR, 0), (MYSTIC, 0), (HALFLING, 0), (PRIEST, 0),
-                            (ARCHDRUID, 0), (GARDEN, 0), (ELVEN, 0), (ROGUES, 0),
+        # The same seven is dealt each time. A Forest does not cast a card of
+        # {2} or more.
+        for card, taken in ((SOL_RING, 0), (NECKLACE, 2), (LLANOWAR, 0), (MYSTIC, 0), (HALFLING, 0), (PRIEST, 2),
+                            (ARCHDRUID, 2), (GARDEN, 0), (ELVEN, 0), (ROGUES, 0),
                             (CUB, 2), (TRIBE, 2), (DRUID, 2), (MARWYN, 2),
                             (LORE, 2), (VISITS, 2), (CULTIVATE, 2), (CLAIM, 2), ("Growing Rites of Itlimoc", 2)):
             with self.subTest(card=card):
                 self.assertEqual(dict(played([FOREST, card])[1]["mulligan_attempts"]), {taken: 1})
 
-    def test_a_source_the_hand_cannot_cast_counts(self):
-        # Two creatures or two rocks and no land.
-        for hand in ([PRIEST, ARCHDRUID], [SOL_RING, NECKLACE]):
+    def test_a_source_the_hand_cannot_cast_does_not_count(self):
+        # Two creatures or two rocks and no land; Llanowar Elves beside a land
+        # that makes {C}.
+        for hand in ([PRIEST, ARCHDRUID], [SOL_RING, NECKLACE], [ROGUES, LLANOWAR]):
             with self.subTest(hand=hand):
-                self.assertEqual(dict(played(hand)[1]["mulligan_attempts"]), {0: 1})
+                self.assertEqual(dict(played(hand)[1]["mulligan_attempts"]), {2: 1})
 
-    def test_no_hand_has_too_many_lands(self):
-        for lands in (2, 5, 6, 7):
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        for lands, taken in ((2, 0), (5, 0), (6, 2), (7, 2)):
             with self.subTest(lands=lands):
-                self.assertEqual(dict(played([FOREST] * lands)[1]["mulligan_attempts"]), {0: 1})
+                self.assertEqual(dict(played([FOREST] * lands)[1]["mulligan_attempts"]), {taken: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
         # Two sevens of blanks are mulliganed; the third is kept and bottoms

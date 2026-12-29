@@ -238,16 +238,16 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual((stats["mana_by_turn"][1], stats["b_by_turn"][1]), ([2], [1]))
 
     def test_crypt_ghast_adds_no_black_the_turn_it_is_cast(self):
-        # Six Swamps and Sol Ring in the seven, a seventh Swamp drawn on turn
-        # 2, Crypt Ghast ({3}{B}) drawn on turn 7. Turn 1: a Swamp pays Sol
+        # Five Swamps and Sol Ring in the seven, two more Swamps drawn on turns
+        # 1 and 2, Crypt Ghast ({3}{B}) drawn on turn 7. Turn 1: a Swamp pays Sol
         # Ring. Turn 7: seven Swamps and Sol Ring (9, black 7). The Ghast is
         # paid with {C}{C} and two Swamps; five Swamps are left (5, black 5):
         # the lands that pay for it are spent, and the module gives the five
         # left no extra {B} that turn (a floor: had it, 10). Turn 8 (no
         # land): seven Swamps with the Ghast's extra {B} and Sol Ring, 16,
         # black 14.
-        stats = pinned_game(["Swamp"] * 6 + ["Sol Ring"],
-                            [FILLER] * 6 + ["Crypt Ghast"] + [FILLER] * 4 + ["Swamp", FILLER])
+        stats = pinned_game(["Swamp"] * 5 + ["Sol Ring", FILLER],
+                            [FILLER] * 6 + ["Crypt Ghast"] + [FILLER] * 4 + ["Swamp", "Swamp"])
         self.assertEqual(([stats["mana_by_turn"][t][0] for t in (7, 8)], [stats["b_by_turn"][t][0] for t in (7, 8)]),
                          ([9, 16], [7, 14]))
 
@@ -706,7 +706,8 @@ class LandsOutTests(unittest.TestCase):
 
     def test_the_lands_that_always_make_both_colours_by_the_later_name(self):
         self.assertEqual(self.lands_out(
-            ["Luxury Suite", PATHWAY, "Mount Doom", CRYPT, "Sulfurous Springs", "Command Tower", "Exotic Orchard"], []),
+            ["Luxury Suite", "Mount Doom", "Sulfurous Springs", "Command Tower", "Exotic Orchard", BLANK, BLANK],
+            [PATHWAY, CRYPT]),
             ["Sulfurous Springs", "Mount Doom", "Luxury Suite", "Exotic Orchard", "Command Tower", CRYPT, PATHWAY])
 
     def test_the_lands_of_both_colours_on_a_condition(self):
@@ -715,7 +716,8 @@ class LandsOutTests(unittest.TestCase):
         # Summit too. T8: the Marsh (no basic land) and the Cliffs (more than
         # two others) would enter tapped: Ash Barrens first.
         self.assertEqual(self.lands_out(
-            ["Exotic Orchard", SUMMIT, "Command Tower", CRATER, "Mount Doom", RIDGE, PEAK], [ASH, CLIFFS, MARSH]),
+            ["Exotic Orchard", "Command Tower", CRATER, "Mount Doom", PEAK, BLANK, BLANK],
+            [SUMMIT, CLIFFS, RIDGE, ASH, MARSH]),
             ["Mount Doom", "Exotic Orchard", "Command Tower", CRATER, PEAK, RIDGE, SUMMIT, ASH, MARSH, CLIFFS])
         # T2, beside Blood Crypt: the Peak, the Summit and the Cliffs would all
         # be untapped. T4: the Cliffs, the last, would enter tapped: Ash Barrens
@@ -726,13 +728,13 @@ class LandsOutTests(unittest.TestCase):
     def test_the_lands_of_one_colour_or_none(self):
         # The Castle would be untapped from T2 on, beside the Swamp.
         self.assertEqual(self.lands_out(
-            [CASTLE, TOWER, ASH, "Mountain", GORGE, COFFERS, CAIRNS], ["Swamp", LEECHRIDDEN]),
+            [CASTLE, TOWER, GORGE, COFFERS, CAIRNS, BLANK, BLANK], ["Swamp", "Mountain", ASH, LEECHRIDDEN]),
             ["Swamp", GORGE, TOWER, "Mountain", CAIRNS, CASTLE, COFFERS, ASH, LEECHRIDDEN])
 
     def test_the_same_lands_beside_urborg(self):
         # The Mountain makes both colours there, and goes first.
         self.assertEqual(self.lands_out(
-            [CASTLE, TOWER, ASH, "Mountain", GORGE, COFFERS, CAIRNS], [URBORG, "Swamp", LEECHRIDDEN]),
+            [CASTLE, TOWER, "Mountain", GORGE, CAIRNS, BLANK, BLANK], [URBORG, "Swamp", COFFERS, ASH, LEECHRIDDEN]),
             [URBORG, "Mountain", "Swamp", GORGE, TOWER, CAIRNS, CASTLE, COFFERS, ASH, LEECHRIDDEN])
 
 
@@ -1015,9 +1017,9 @@ class CryptGhastSwampTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of at most one mana source (the lands and the four rocks) is
-    drawn again, at most twice; the first is free, the second bottoms one
-    card."""
+    """The sources are the lands and, where the hand can cast them, the four
+    rocks and Crypt Ghast. A hand is drawn again at most twice; the first is
+    free, the second bottoms one card."""
 
     def hands(self, *hands, draws=()):
         """The game whose shuffles deal these seven, in turn; ``draws`` after
@@ -1041,22 +1043,24 @@ class MulliganTests(unittest.TestCase):
         self.assertEqual(left, [])
         return stats
 
-    def test_the_lands_and_the_rocks_are_mana_sources(self):
-        # With the Swamp each rock makes two sources: kept. Mana Vault and
-        # Crypt Ghast are none: such a hand is drawn again. Seven lands are
-        # kept.
-        for hand in (["Swamp", SOL_RING], ["Swamp", SIGNET], ["Swamp", RAKDOS_SIGNET], ["Swamp", TALISMAN],
-                     ["Swamp", MIRE], [SOL_RING, SIGNET], ["Swamp"] * 7):
+    def test_which_hands_are_drawn_again(self):
+        # A Swamp casts Sol Ring, not a rock of {2} nor Crypt Ghast {3}{B}.
+        # Mana Vault {1} is not read, and is no source. More than five lands go
+        # back.
+        for hand in (["Swamp", SOL_RING], ["Swamp", MIRE], ["Swamp"] * 5):
             with self.subTest(hand=hand):
                 self.assertEqual(self.hands(hand)["mulligan_attempts"], {0: 1})
-        for hand in (["Swamp", "Mana Vault"], ["Swamp", GHAST], ["Swamp"], [SOL_RING], []):
+        for hand in (["Swamp", "Mana Vault"], ["Swamp", GHAST], ["Swamp"], [SOL_RING], [], ["Swamp", SIGNET],
+                     ["Swamp", RAKDOS_SIGNET], ["Swamp", TALISMAN], [SOL_RING, SIGNET], ["Swamp"] * 6, ["Swamp"] * 7):
             with self.subTest(hand=hand):
                 self.assertEqual(self.hands(hand, ["Swamp"] * 2)["mulligan_attempts"], {1: 1})
 
     def test_the_first_is_free(self):
-        # The second seven, kept whole: seven lands, one a turn to T7.
-        stats = self.hands([], ["Swamp"] * 7)
-        self.assertEqual((stats["hand_land_counts"], on(stats, 7)), ({7: 1}, [(7, 7, 0)]))
+        # The second seven, kept whole: five Swamps, one a turn, Sol Ring and
+        # the Talisman. T5: 5, {C}{C} and one of either colour. (One card on
+        # the bottom: a Swamp, 7.)
+        stats = self.hands([], ["Swamp"] * 5 + [SOL_RING, TALISMAN])
+        self.assertEqual((stats["hand_land_counts"], on(stats, 5)), ({5: 1}, [(8, 6, 1)]))
 
     def test_the_second_bottoms_the_dearest_card_that_is_no_source(self):
         # The third hand holds Sign in Blood ({B}{B}), Bloodchief Ascension
@@ -1079,6 +1083,15 @@ class MulliganTests(unittest.TestCase):
         # and the Talisman. T5: four Swamps, {C}{C} and the Talisman.
         rocks = self.hands([], [], [LEECHRIDDEN] + ["Swamp"] * 4 + [SOL_RING, TALISMAN])
         self.assertEqual((rocks["hand_land_counts"], on(rocks, 1, 5)), ({4: 1}, [(2, 1, 1), (7, 5, 1)]))
+
+    def test_crypt_ghast_is_a_source_where_the_hand_can_cast_it(self):
+        # {3}{B}. Four Swamps cast it: Sign in Blood {B}{B} goes to the bottom,
+        # though the Ghast costs more. T4 the Ghast; T5 (no land): eight {B}.
+        # With three Swamps it goes: T5 three {B}.
+        for swamps, black in ((4, 8), (3, 3)):
+            with self.subTest(swamps=swamps):
+                stats = self.hands([], [], ["Swamp"] * swamps + [GHAST, "Sign in Blood"])
+                self.assertEqual(on(stats, 5), [(black, black, 0)])
 
     def test_a_hand_of_sources_with_four_lands_bottoms_its_dearest_rock(self):
         # Of the rocks of two, the first drawn: Arcane Signet. T1: Sol Ring's

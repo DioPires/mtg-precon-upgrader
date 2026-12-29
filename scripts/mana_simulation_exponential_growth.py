@@ -72,9 +72,7 @@ these):
   Reach, Kami of Whispered Hopes) ever counts as a castable spell, cast that
   turn or not: reads low. With a Forest, an Island and Three Visits, turn 2
   casts the Visits and counts no castable spell.
-- A mulligan counts as mana sources the lands, the three rocks, Birds of
-  Paradise and Llanowar Elves, whether or not the hand can cast them, so it
-  keeps hands a player would not. Kami is none.
+- No mulligan counts Kami as a mana source (``never_counted``): reads low.
 - The land drop has one order, whatever colour or untapped mana the turn
   needs: a land that would enter untapped before one that would not; then one
   of both colours, one of one colour, one of {C}; among equals the later name.
@@ -127,7 +125,7 @@ DECK = ManaDeck(
     deck_id="exponential-growth",
     colours="UG",
     commander_cost="{1}{G}{U}",
-    rules=Rules(most_lands=7, searches_a_turn=3, searches_are_spells=False),
+    rules=Rules(searches_a_turn=3, searches_are_spells=False),
     # Each land has the engine's own place in the land drop, but for Fabled
     # Passage: that of an untapped land of both colours.
     lands={
@@ -166,12 +164,13 @@ DECK = ManaDeck(
         "Kodama's Reach": LandSearch("Basic", (Goes.TAPPED, Goes.HAND), choice=SCARCER),
     },
     creatures={
-        "Birds of Paradise": Creature("UG", keeps=True, castable=False, published=Category.ROCKS),
-        "Llanowar Elves": Creature("G", keeps=True, castable=False, published=Category.ROCKS),
+        "Birds of Paradise": Creature("UG", castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
         "Kami of Whispered Hopes": Creature("UG", castable=False, published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "Birds of Paradise", "Llanowar Elves", "Arcane Signet", "Simic Signet", "Three Visits",
                 "Nature's Lore", "Kodama's Reach", "Kami of Whispered Hopes"),
+    never_counted={"Kami of Whispered Hopes": "no hand is kept for it (owner decision 2026-12-22)"},
 )
 
 # What the exporter and the tests call on every deck's mana module (the tests

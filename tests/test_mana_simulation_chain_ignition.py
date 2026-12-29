@@ -133,15 +133,16 @@ class RockCastTests(unittest.TestCase):
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
         # As many Islands as the rock costs: cast on the turn of the last one,
-        # its mana there on the next. One Island fewer: never cast, in the
-        # hand on T3.
+        # its mana there on the next. One Island fewer, the rock drawn on T1
+        # (a paid mulligan bottoms a rock the hand cannot cast): never cast,
+        # in the hand on T3.
         for rock, cost, after in (("Sol Ring", 1, 3), ("Arcane Signet", 2, 3), ("Talisman of Creativity", 2, 3),
                                   ("Thought Vessel", 2, 3)):
             with self.subTest(rock=rock, islands=cost):
                 self.assertEqual(kept(["Island"] * cost + [rock], last=cost).rocks, [rock])
                 self.assertEqual(played(["Island"] * cost + [rock])[0][cost][0], after)
             with self.subTest(rock=rock, islands=cost - 1):
-                game = kept(["Island"] * (cost - 1) + [rock], last=3)
+                game = kept(["Island"] * (cost - 1), [rock], last=3)
                 self.assertEqual((game.rocks, rock in game.hand), ([], True))
         # Lotus Petal ({0}), no land: cast on T1.
         self.assertEqual([figures[0] for figures in played(["Lotus Petal"])[0]], [1, 0, 0, 0])
@@ -395,19 +396,22 @@ class MoxAmberTests(unittest.TestCase):
 
     def test_it_is_no_mana_source_and_no_castable_spell(self):
         # Its {0} takes no mana, so a hand of it and three Islands never has a
-        # castable spell. An Island and the Mox: one source, mulliganed twice
-        # (dealt the same again); an Island and any other rock: kept.
+        # castable spell. An Island and the Mox, though the hand can cast it:
+        # one source, mulliganed twice (dealt the same again). An Island and
+        # the Petal, or Sol Ring: kept. The rocks of {2}: an Island does not
+        # cast them.
         self.assertEqual(castable(["Island"] * 3 + ["Mox Amber"], 4), [0, 0, 0, 0])
-        for card, mulligans in (("Mox Amber", 2), *((rock, 0) for rock in RockCastTests.ROCKS)):
+        for card, mulligans in (("Mox Amber", 2), ("Lotus Petal", 0), ("Sol Ring", 0), ("Arcane Signet", 2),
+                                ("Talisman of Creativity", 2), ("Thought Vessel", 2)):
             with self.subTest(beside_an_island=card):
                 self.assertEqual(dict(played(["Island", card])[1]["mulligan_attempts"]), {mulligans: 1})
 
 
 class MulliganTests(unittest.TestCase):
-    def test_no_hand_has_too_many_lands(self):
-        for lands in (2, 6, 7):
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        for lands, mulligans in ((2, 0), (5, 0), (6, 2), (7, 2)):
             with self.subTest(lands=lands):
-                self.assertEqual(dict(played(["Island"] * lands)[1]["mulligan_attempts"]), {0: 1})
+                self.assertEqual(dict(played(["Island"] * lands)[1]["mulligan_attempts"]), {mulligans: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
         # Two sevens of blanks are mulliganed; the third is kept and bottoms
@@ -743,13 +747,13 @@ class SpellLandTests(unittest.TestCase):
                          ([(0, 0, 0), (2, 1, 1), (3, 1, 2), (4, 2, 2)], {1: 1, 2: 0}))
 
     def test_none_is_a_castable_spell(self):
-        # Four Islands and four Mountains a turn would pay each front half;
+        # Three Mountains and two Islands by T5 would pay each front half;
         # Ojer Axonil, a creature that becomes a land, is a spell, at {2}{R}{R}.
         for card in (STONEFORGE, SPRINGS, PEAK, LABORATORY):
             with self.subTest(card=card):
-                self.assertEqual(castable(["Island", "Mountain"] * 3 + [card], 5), [0] * 5)
-        self.assertEqual(castable(["Island", "Mountain"] * 3 + ["Ojer Axonil, Deepest Might // Temple of Power"], 5),
-                         [0, 0, 0, 1, 1])
+                self.assertEqual(castable(["Island", "Mountain"] * 2 + [card], 5, ["Mountain"]), [0] * 5)
+        self.assertEqual(castable(["Island", "Mountain"] * 2 + ["Ojer Axonil, Deepest Might // Temple of Power"], 5,
+                                  ["Mountain"]), [0, 0, 0, 1, 1])
 
 
 class LandEntryTests(unittest.TestCase):

@@ -1183,31 +1183,32 @@ class LandOrderTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of one mana source or none is mulliganed: the lands, the three
-    rocks, Birds of Paradise and Llanowar Elves are the sources. The first
-    mulligan is free, the second bottoms one card."""
+    """The sources are the lands and, where the hand can cast them, the three
+    rocks, Birds of Paradise and Llanowar Elves; Kami of Whispered Hopes is
+    never one. The first mulligan is free, the second bottoms one card."""
 
     def test_which_cards_keep_a_hand_with_one_land(self):
-        # The same seven is dealt each time.
-        for card, taken in (("Sol Ring", 0), ("Arcane Signet", 0), ("Simic Signet", 0), ("Birds of Paradise", 0),
+        # The same seven is dealt each time. A Forest does not cast the rocks
+        # of {2}.
+        for card, taken in (("Sol Ring", 0), ("Arcane Signet", 2), ("Simic Signet", 2), ("Birds of Paradise", 0),
                             ("Llanowar Elves", 0), (TOWER, 0), (CHAMBER, 0), (PASSAGE, 0),
                             ("Kami of Whispered Hopes", 2), ("Three Visits", 2), ("Nature's Lore", 2),
                             ("Kodama's Reach", 2), ("Stonecoil Serpent", 2)):
             with self.subTest(card=card):
                 self.assertEqual(dict(record(["Forest", card])["mulligan_attempts"]), {taken: 1})
 
-    def test_a_source_the_hand_cannot_cast_counts(self):
+    def test_a_source_the_hand_cannot_cast_does_not_count(self):
         # Two rocks or two creatures and no land; Birds of Paradise beside an
         # Island.
         for hand in (["Arcane Signet", "Simic Signet"], ["Birds of Paradise", "Llanowar Elves"],
                      ["Island", "Birds of Paradise"]):
             with self.subTest(hand=hand):
-                self.assertEqual(dict(record(hand)["mulligan_attempts"]), {0: 1})
+                self.assertEqual(dict(record(hand)["mulligan_attempts"]), {2: 1})
 
-    def test_no_hand_has_too_many_lands(self):
-        for lands in (2, 5, 6, 7):
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        for lands, taken in ((2, 0), (5, 0), (6, 2), (7, 2)):
             with self.subTest(lands=lands):
-                self.assertEqual(dict(record(["Forest"] * lands)["mulligan_attempts"]), {0: 1})
+                self.assertEqual(dict(record(["Forest"] * lands)["mulligan_attempts"]), {taken: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
         # Off the kept game's library. The dearest card that is no source (Kami
@@ -1313,7 +1314,7 @@ class CastableSpellTests(unittest.TestCase):
         # {7}{G}{G}: payable from the ninth Forest, on turn 9. It stays in the
         # hand, and turn 10 (no land) has nine mana again: its {G}{G} is not
         # read, nor what a creature's power takes off its cost: low.
-        hand, draws = ["Forest"] * 6 + ["The Great Henge"], ["Forest"] * 3
+        hand, draws = ["Forest"] * 5 + ["The Great Henge"], ["Forest"] * 4
         self.assertEqual(castable(hand, 10, draws=draws), [0] * 8 + [1, 1])
         game = kept(hand, draws, last=10)
         self.assertEqual((points(game), held(game)), ([(0, 9, 0, 0)], ["The Great Henge"]))

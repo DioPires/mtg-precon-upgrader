@@ -152,18 +152,19 @@ def first_turns(stats, key, upto):
 
 class TappedLandTests(unittest.TestCase):
     def test_a_land_that_enters_tapped_makes_no_mana_the_turn_it_enters(self):
-        # A deck of 99 copies: every hand keeps seven of them, one is played
-        # each turn, tapped. Turn t has t - 1 untapped lands, each {B}: 0, 1,
-        # 2, 3 mana on turns 1 to 4, black 1 and green 0 on turn 2, both land
-        # drops tapped, in every game.
-        for card in ("Crypt of Agadeem", HAGRA):
+        # A deck of 99 copies, one played each turn, tapped. Seven of the Crypt
+        # are too many lands, on every hand; the spell // land card is a source
+        # that is no land on its front face, and the first hand is kept. Turn t
+        # has t - 1 untapped lands, each {B}: 0, 1, 2, 3 mana on turns 1 to 4,
+        # black 1 and green 0 on turn 2, both land drops tapped, in every game.
+        for card, mulligans in (("Crypt of Agadeem", 2), (HAGRA, 0)):
             with self.subTest(card=card):
                 stats = seeded_run([card] * 99)
                 self.assertEqual(
                     ([stats["mana_by_turn"][t] for t in range(1, 5)], stats["b_by_turn"][2],
                      stats["g_by_turn"][2], stats["tapped_land_turns"], dict(stats["mulligan_attempts"])),
                     ([[0] * GAMES, [1] * GAMES, [2] * GAMES, [3] * GAMES],
-                     [1] * GAMES, [0] * GAMES, {1: GAMES, 2: GAMES}, {0: GAMES}))
+                     [1] * GAMES, [0] * GAMES, {1: GAMES, 2: GAMES}, {mulligans: GAMES}))
 
 
 class PathwayTests(unittest.TestCase):
@@ -762,7 +763,8 @@ class LandsOutTests(unittest.TestCase):
 
     def test_the_lands_of_both_colours_that_always_enter_untapped(self):
         self.assertEqual(self.lands_out(
-            ["Command Tower", TOMB, "Llanowar Wastes", PATHWAY, "Undergrowth Stadium", "Nurturing Peatland", MIRE]),
+            [TOMB, "Llanowar Wastes", "Undergrowth Stadium", "Nurturing Peatland", MIRE, BLANK, BLANK],
+            [PATHWAY, "Command Tower"]),
             ["Undergrowth Stadium", MIRE, TOMB, "Nurturing Peatland", "Llanowar Wastes", PATHWAY, "Command Tower"])
 
     def test_the_lands_of_both_colours_on_a_condition(self):
@@ -771,21 +773,23 @@ class LandsOutTests(unittest.TestCase):
         # the Cemetery, then Turbulent Fen and the Glade. T6: Vernal Fen would
         # enter tapped beside one basic land: the Forest first.
         self.assertEqual(self.lands_out(
-            ["Swamp", "Forest", CEMETERY, VERNAL_FEN, "Turbulent Fen", "Deathcap Glade", "Blooming Marsh"]),
+            ["Swamp", CEMETERY, "Turbulent Fen", "Deathcap Glade", "Blooming Marsh", BLANK, BLANK],
+            [VERNAL_FEN, "Forest"]),
             ["Blooming Marsh", "Swamp", CEMETERY, "Turbulent Fen", "Deathcap Glade", "Forest", VERNAL_FEN])
 
     def test_the_untapped_lands_of_one_colour_or_none(self):
         # The Castle would enter tapped until the Swamp of T2 is out. Dryad
         # Arbor has the place of any other land of one colour.
         self.assertEqual(self.lands_out(
-            [CASTLE, ARBOR, "Forest", BOSEIJU, MARKET, HALL, PHYREXIAN_TOWER], [STRONGHOLD, "Swamp", TAKENUMA]),
+            [CASTLE, ARBOR, "Forest", BOSEIJU, PHYREXIAN_TOWER, BLANK, BLANK],
+            [STRONGHOLD, "Swamp", TAKENUMA, MARKET, HALL]),
             ["Forest", "Swamp", TAKENUMA, ARBOR, CASTLE, BOSEIJU, STRONGHOLD, PHYREXIAN_TOWER, MARKET, HALL])
 
     def test_the_same_lands_beside_urborg(self):
         # The Forest and Boseiju first; Dryad Arbor, which would make {B} or {G}
         # too, stays where it was.
         self.assertEqual(self.lands_out(
-            [URBORG, "Forest", BOSEIJU, ARBOR, CASTLE, "Swamp", MARKET], [STRONGHOLD, TAKENUMA, HALL]),
+            [URBORG, "Forest", BOSEIJU, ARBOR, CASTLE, BLANK, BLANK], ["Swamp", TAKENUMA, STRONGHOLD, MARKET, HALL]),
             [URBORG, "Forest", BOSEIJU, TAKENUMA, "Swamp", ARBOR, CASTLE, STRONGHOLD, MARKET, HALL])
 
     def test_the_lands_that_enter_tapped(self):
@@ -1171,9 +1175,9 @@ class ManaCardTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of at most one mana source (the lands, the two rocks, Llanowar
-    Elves and Birds of Paradise) is drawn again, at most twice; the first is
-    free, the second bottoms one card."""
+    """The sources are the lands and, where the hand can cast them, the two
+    rocks, Llanowar Elves and Birds of Paradise. A hand is drawn again at most
+    twice; the first is free, the second bottoms one card."""
 
     def hands(self, *hands, draws=()):
         """The game whose shuffles deal these seven, in turn; ``draws`` after
@@ -1197,22 +1201,27 @@ class MulliganTests(unittest.TestCase):
         self.assertEqual(left, [])
         return stats
 
-    def test_the_lands_the_rocks_and_the_mana_creatures_are_mana_sources(self):
-        # With the Swamp each makes two sources: kept, the creatures though a
-        # Swamp does not cast them. The Elder, the Shaper and Ashnod's Altar are
-        # none: such a hand is drawn again. Seven lands are kept.
-        for hand in (["Swamp", SOL_RING], ["Swamp", STONE], ["Swamp", ELVES], ["Swamp", BIRDS], ["Swamp", CATACOMBS],
-                     ["Swamp", AGADEEM], [ELVES, BIRDS], ["Swamp"] * 7):
+    def test_which_hands_are_drawn_again(self):
+        # A Swamp casts Sol Ring, a Forest the creatures of {G}; neither casts
+        # The Soul Stone {1}{B}. The Elder and the Shaper search for a land and
+        # Ashnod's Altar is not read: none is a source. More than five lands go
+        # back.
+        for hand in (["Swamp", SOL_RING], ["Forest", ELVES], ["Forest", BIRDS], ["Swamp", CATACOMBS],
+                     ["Swamp", AGADEEM], ["Swamp"] * 5):
             with self.subTest(hand=hand):
                 self.assertEqual(self.hands(hand)["mulligan_attempts"], {0: 1})
-        for hand in (["Swamp", ELDER], ["Swamp", SHAPER], ["Swamp", "Ashnod's Altar"], ["Swamp"], [ELVES], []):
+        for hand in (["Swamp", ELDER], ["Swamp", SHAPER], ["Swamp", "Ashnod's Altar"], ["Swamp"], [ELVES], [],
+                     ["Swamp", STONE], ["Swamp", ELVES], ["Swamp", BIRDS], [ELVES, BIRDS], ["Swamp"] * 6,
+                     ["Swamp"] * 7):
             with self.subTest(hand=hand):
                 self.assertEqual(self.hands(hand, ["Swamp"] * 2)["mulligan_attempts"], {1: 1})
 
     def test_the_first_is_free(self):
-        # The second seven, kept whole: seven lands, one a turn to T7.
-        stats = self.hands([], ["Swamp"] * 7)
-        self.assertEqual((stats["hand_land_counts"], on(stats, 7)), ({7: 1}, [(7, 7, 0)]))
+        # The second seven, kept whole: five Swamps, one a turn, Sol Ring and
+        # The Soul Stone. T5: 5, {C}{C} and {B}. (One card on the bottom: a
+        # Swamp, 7.)
+        stats = self.hands([], ["Swamp"] * 5 + [SOL_RING, STONE])
+        self.assertEqual((stats["hand_land_counts"], on(stats, 5)), ({5: 1}, [(8, 6, 0)]))
 
     def test_the_second_bottoms_the_dearest_card_that_is_no_source(self):
         # The third hand holds Bitterblossom ({1}{B}), Entomb ({B}), a Swamp and
@@ -1225,13 +1234,16 @@ class MulliganTests(unittest.TestCase):
         self.assertEqual((with_it["mulligan_attempts"], payable(with_it, 1, 2)), ({2: 1}, [1, 1]))
         self.assertEqual(payable(without, *range(1, 11)), [0] * 9 + [1])
 
-    def test_a_source_stays_while_the_hand_holds_another_card(self):
-        # A blank goes, of mana value 0, not the source: it is cast.
-        for source, draws, number, want in ((ELVES, ["Forest"], 2, (2, 0, 2)), (BIRDS, ["Forest"], 2, (2, 1, 2)),
-                                            (SOL_RING, ["Forest"], 1, (2, 0, 1)),
-                                            (STONE, ["Swamp", "Swamp"], 3, (3, 3, 0))):
+    def test_a_source_the_hand_can_cast_stays_while_it_holds_another_card(self):
+        # A blank goes, of mana value 0, not the source: it is cast. With no
+        # land in the hand the source goes, and the lands drawn are alone.
+        for source, lands, number, want, alone in (
+                (ELVES, ["Forest"], 2, (2, 0, 2), (1, 0, 1)), (BIRDS, ["Forest"], 2, (2, 1, 2), (1, 0, 1)),
+                (SOL_RING, ["Forest"], 1, (2, 0, 1), (1, 0, 1)),
+                (STONE, ["Swamp", "Swamp"], 3, (3, 3, 0), (2, 2, 0))):
             with self.subTest(source=source):
-                self.assertEqual(on(self.hands([], [], [source], draws=draws), number), [want])
+                self.assertEqual([on(self.hands([], [], [*lands, source]), number),
+                                  on(self.hands([], [], [source], draws=lands), number)], [[want], [alone]])
         # The Elder is none and goes: T2 does not cast it, and the Swamp stays
         # in the library.
         elder = self.hands([], [], ["Forest", "Forest", ELDER], draws=[BLANK] * 8 + ["Swamp"])
@@ -1246,10 +1258,10 @@ class MulliganTests(unittest.TestCase):
         # Dryad Arbor ties the Forests, by the earlier name.
         arbor = self.hands([], [], [ARBOR] + ["Forest"] * 6)
         self.assertEqual((arbor["hand_land_counts"], on(arbor, 6)), ({6: 1}, [(6, 0, 6)]))
-        # Five lands and two sources: the Bog, not Sol Ring or the Elves. T1:
-        # Sol Ring. T5 (no land): four Swamps and {C}{C}.
-        sources = self.hands([], [], [BOG] + ["Swamp"] * 4 + [SOL_RING, ELVES])
-        self.assertEqual((sources["hand_land_counts"], on(sources, 1, 5)), ({4: 1}, [(2, 1, 0), (6, 4, 0)]))
+        # Five lands and two sources: the Bog, not Sol Ring or The Soul Stone.
+        # T1: Sol Ring. T5 (no land): four Swamps, {C}{C} and the Stone's {B}.
+        sources = self.hands([], [], [BOG] + ["Swamp"] * 4 + [SOL_RING, STONE])
+        self.assertEqual((sources["hand_land_counts"], on(sources, 1, 5)), ({4: 1}, [(2, 1, 0), (7, 5, 0)]))
 
     def test_a_hand_of_sources_with_four_lands_bottoms_its_dearest_source(self):
         # The Soul Stone, of two. T1 Sol Ring, T3 the Elves; T4: two Swamps, two

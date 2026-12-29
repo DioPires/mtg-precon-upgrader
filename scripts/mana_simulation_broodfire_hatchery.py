@@ -12,7 +12,9 @@ these):
   Heath: Temple Garden, Stomping Ground; Flooded Strand: Temple Garden, Sacred
   Foundry; Bloodstained Mire and Wooded Foothills: Sacred Foundry, Stomping
   Ground). That an earlier fetch land may have taken the dual is not tracked
-  (reads high).
+  (reads high). A mulligan reads each as it is declared here; that changes no
+  source it counts, since each costs generic mana or {G}, none needs a land
+  type, and each of the four can find a land of {G}.
 - The three shock lands' 2 life is always paid and no life is tracked, the
   fetch lands' 1 and the pain lands' 1 damage (Battlefield Forge, Brushland,
   Karplusan Forest) included. The pain lands' {C} is not read.
@@ -41,7 +43,7 @@ DECK = ManaDeck(
     deck_id="broodfire-hatchery",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{1}{R}{G}{W}",
-    rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
+    rules=Rules(searches_a_turn=1, searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

@@ -670,13 +670,16 @@ class RockTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    def test_a_hand_of_one_mana_source_is_mulliganed_and_lands_have_no_limit(self):
-        # Lands and rocks are sources. A hand mulliganed is dealt the same
-        # again, and kept after the second.
-        rocks = ("Chrome Mox", "Sol Ring", "Arcane Signet", "Talisman of Dominance", "Talisman of Indulgence",
-                 "Talisman of Creativity", "Relic of Sauron")
-        hands = [(["Swamp"], 2), *((["Swamp", rock], 0) for rock in rocks), (["Swamp", "Polluted Delta"], 0),
-                 (["Swamp"] * 6, 0), (["Swamp"] * 7, 0), (["Swamp", "Dark Ritual"], 2),
+    def test_which_hands_are_mulliganed(self):
+        # The lands and, where the hand can cast them, the rocks are sources:
+        # a Swamp casts Chrome Mox {0} and Sol Ring {1}, not the rocks of {2}
+        # nor the Relic {4}. More than five lands go back. A hand mulliganed is
+        # dealt the same again, and kept after the second.
+        hands = [(["Swamp"], 2), (["Swamp", "Chrome Mox"], 0), (["Swamp", "Sol Ring"], 0),
+                 (["Swamp", "Arcane Signet"], 2), (["Swamp", "Talisman of Dominance"], 2),
+                 (["Swamp", "Talisman of Indulgence"], 2), (["Swamp", "Talisman of Creativity"], 2),
+                 (["Swamp", "Relic of Sauron"], 2), (["Swamp", "Polluted Delta"], 0), (["Swamp"] * 5, 0),
+                 (["Swamp"] * 6, 2), (["Swamp"] * 7, 2), (["Swamp", "Dark Ritual"], 2),
                  (["Swamp", "Black Market Connections"], 2)]
         for hand, mulligans in hands:
             with self.subTest(hand=hand):

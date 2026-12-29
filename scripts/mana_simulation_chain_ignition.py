@@ -68,11 +68,14 @@ these):
   afterwards.
 - The four spell // land cards are played as lands, after every other land,
   and are never read as castable spells: reads low.
-- Lotus Petal is used up on the turn it is drawn: reads low on later turns.
+- Lotus Petal is used up on the turn it is drawn: reads low on later turns. A
+  mulligan counts it as a mana source, though it pays once (owner decision
+  2026-12-29): reads high.
 - Mox Amber makes mana beside Vivi alone, not beside the deck's other
   legendary creatures and Jace (reads low), and Vivi, once cast, never leaves
-  (reads high). A mulligan does not count the Mox as a mana source, and the
-  published composition counts it among the spells.
+  (reads high). No mulligan counts the Mox as a mana source
+  (``never_counted``), and the published composition counts it among the
+  spells.
 - Vivi's own mana is not read ({0}: as much as her power, once a turn): reads
   low.
 - No other card is cast, so what the rest would add is not read (floors),
@@ -113,7 +116,7 @@ DECK = ManaDeck(
     colours="UR",
     commander_cost="{1}{U}{R}",
     casts_commander=True,
-    rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),   # no search: the last two say nothing
+    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Mountain": Land("R", 0, types="Basic Mountain"),
@@ -147,7 +150,7 @@ DECK = ManaDeck(
         "Polluted Delta": Fetch("Island", 10, choice=ScarcestColour(early=("Steam Vents",))),
     },
     rocks={
-        "Mox Amber": Rock("{0}", "UR", needs=NeedsCommander(), keeps=False, published=Category.SPELLS),
+        "Mox Amber": Rock("{0}", "UR", needs=NeedsCommander(), published=Category.SPELLS),
         "Lotus Petal": Rock("{0}", "UR", once=True),
         "Sol Ring": Rock("{1}", "C C"),
         "Arcane Signet": Rock("{2}", "UR"),
@@ -155,6 +158,7 @@ DECK = ManaDeck(
         "Thought Vessel": Rock("{2}", "C"),
     },
     searches={},
+    never_counted={"Mox Amber": "it makes no mana before a legendary creature is out"},
 )
 
 # What the exporter and the tests call on every deck's mana module (the tests

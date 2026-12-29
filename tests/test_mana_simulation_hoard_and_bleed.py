@@ -389,14 +389,15 @@ class RockCastTests(unittest.TestCase):
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):
         # As many Swamps as the rock costs: cast on the turn of the last one,
-        # its mana beside theirs on the next (no land then). One Swamp fewer:
-        # never cast, in the hand on T4.
+        # its mana beside theirs on the next (no land then). One Swamp fewer,
+        # the rock drawn on T1 (a paid mulligan bottoms a rock the hand cannot
+        # cast): never cast, in the hand on T4.
         for rock, cost, after in ((SOL_RING, 1, (3, 1, 0)), (SIGNET, 2, (3, 3, 1)), (TALISMAN, 2, (3, 3, 1)),
                                   (STONE, 2, (3, 3, 1))):
             with self.subTest(rock=rock, swamps=cost):
                 self.assertEqual(played(["Swamp"] * cost + [rock])[0][cost], after)
             with self.subTest(rock=rock, swamps=cost - 1):
-                game = kept(["Swamp"] * (cost - 1) + [rock], last=4)
+                game = kept(["Swamp"] * (cost - 1), [rock], last=4)
                 self.assertEqual((list(game.rocks), rock in game.hand), ([], True))
 
     def test_two_neighbours_of_the_order_and_mana_for_one(self):
@@ -760,21 +761,24 @@ class CommanderTests(unittest.TestCase):
 
 
 class MulliganTests(unittest.TestCase):
-    """A hand of one mana source or none is mulliganed: the lands, the spell
-    // land cards and the five rocks, the Petal too, are the sources. The
-    first mulligan is free, the second bottoms one card."""
+    """The sources are the lands, the spell // land cards and, where the hand
+    can cast them, the five rocks, the Petal too. The first mulligan is free,
+    the second bottoms one card."""
 
     def test_which_cards_keep_a_hand_with_one_land(self):
-        # The same seven is dealt each time.
-        for card, taken in ((PETAL, 0), (SOL_RING, 0), (SIGNET, 0), (TALISMAN, 0), (STONE, 0), (FELL, 0),
+        # The same seven is dealt each time. A Swamp does not cast the rocks of
+        # {2}.
+        for card, taken in ((PETAL, 0), (SOL_RING, 0), (SIGNET, 2), (TALISMAN, 2), (STONE, 2), (FELL, 0),
                             (MALAKIR, 0), (MIRE, 0), (RIDGE, 0), ("Ashnod's Altar", 2), ("Skullclamp", 2)):
             with self.subTest(card=card):
                 self.assertEqual(dict(played(["Swamp", card])[1]["mulligan_attempts"]), {taken: 1})
 
-    def test_no_hand_has_too_many_lands(self):
-        for lands in (2, 5, 6, 7):
-            with self.subTest(lands=lands):
-                self.assertEqual(dict(played(["Swamp"] * lands)[1]["mulligan_attempts"]), {0: 1})
+    def test_a_hand_of_more_than_five_lands_goes_back(self):
+        # The front faces alone: five Swamps and a spell // land card are kept.
+        for hand, taken in ((["Swamp"] * 2, 0), (["Swamp"] * 5, 0), (["Swamp"] * 6, 2), (["Swamp"] * 7, 2),
+                            (["Swamp"] * 5 + [MALAKIR], 0), (["Swamp"] * 5 + [MALAKIR, FELL], 0)):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(played(hand)[1]["mulligan_attempts"]), {taken: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
         # Two sevens of blanks are mulliganed; the third is kept and bottoms

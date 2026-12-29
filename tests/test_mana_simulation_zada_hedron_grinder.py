@@ -211,15 +211,15 @@ class CastOrderTests(unittest.TestCase):
                          ([0, 0, 1, 1, 1], [1, 1, 1, 1, 0]))
 
     def test_the_five_payoffs_are_cast_and_no_other_spell(self):
-        # Six Mountains, one a turn, and one spell of the deck, none dearer
-        # than five mana nor with more than three {R}. From T6 on, Zada being
-        # out since T4, six mana pay for any of them: a payoff has left the
-        # hand by T10, any other spell is still castable from it.
+        # Six Mountains, the sixth drawn, one a turn, and one spell of the deck,
+        # none dearer than five mana nor with more than three {R}. From T6 on,
+        # Zada being out since T4, six mana pay for any of them: a payoff has
+        # left the hand by T10, any other spell is still castable from it.
         deck = json.loads((ROOT / "data" / "commanders" / "zada-hedron-grinder" / "deck.json").read_text())
         spells = [card["name"] for card in deck["decklist"]
                   if "Land" not in METADATA[card["name"]]["type_line"] and card["name"] != "Sol Ring"]
         self.assertEqual([spell for spell in spells
-                          if not held_game(["Mountain"] * 6 + [spell])["castable_spell_by_turn"][10]],
+                          if not held_game(["Mountain"] * 5 + [spell], ["Mountain"])["castable_spell_by_turn"][10]],
                          ["Expedite", "Crimson Wisps", "Fists of Flame", "Ancestral Anger", "Ancestors' Aid"])
 
 
