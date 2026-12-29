@@ -1,0 +1,305 @@
+Tue Dec 29 19:56:06 UTC 2026
+19:56  up 12 days, 10:56, 14 users, load averages: 32.38 29.34 31.11
+Command, zsh, from the repository root: uv run --with pytest python mutate.py COPY (a throwaway driver, not kept; COPY: a copy of the working tree)
+In this file paths of this machine are cut to their end (#PATH/). Settings: BLOOD_PARITY_GAMES=160; each edit below is made alone in COPY, `python -m pytest -q -x experiments/blood-engine/tests/test_goldfish_FILE.py` is run there and the edit is put back
+
+unchanged reference (0, '17 passed in 11.44s')
+unchanged tables (0, '128 passed in 5.26s')
+unchanged schema (0, '10 passed in 11.68s')
+unchanged wire (0, '103 passed in 3.07s')
+unchanged bench (0, '11 passed in 57.35s')
+killed  - schema: half a letter in a text
+    adapter/goldfish_schema.py: 'not kind.ascii and written(value)' -> 'not kind.ascii'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:419: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 24 more items, first extra item: (Spot(path='.decklist.*', keys=('decklist', 0), kind=Text(ascii=False, least=1)), 'a text of half a letter', "refused with another path: the set-up: the decklist and the commander=['Z\\ud
+        | E     Use -v to get more diff
+        | 1 failed in 7.63s
+killed  - schema: half a letter in a key by name
+    adapter/goldfish_schema.py: 'all(is_of(name, Text(least=1)) for name in value)' -> 'all(type(name) is str and name for name in value)'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...let through')] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:419: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 5 more items, first extra item: (Spot(path='.context.profiles', keys=('context', 'profiles'), kind=ByName(kind=Keys(keys={'name': Text(ascii=False, le...sed with another path: the set-up: context: profiles: Z\ud800: name
+        | E     Use -v to get more diff
+        | 1 failed in 7.85s
+killed  - schema: an empty key by name
+    adapter/goldfish_schema.py: 'is_of(name, Text(least=1))' -> 'is_of(name, Text())'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...let through')] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:419: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 5 more items, first extra item: (Spot(path='.context.profiles', keys=('context', 'profiles'), kind=ByName(kind=Keys(keys={'name': Text(ascii=False, le...pty key', "refused with another path: the set-up: context: profiles
+        | E     Use -v to get more diff
+        | 1 failed in 8.48s
+killed  - schema: a key by name that is no text
+    adapter/goldfish_schema.py: 'is_of(name, Text(least=1))' -> '(type(name) is not str or is_of(name, Text(least=1)))'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:419: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 10 more items, first extra item: (Spot(path='.context.profiles', keys=('context', 'profiles'), kind=ByName(kind=Keys(keys={'name': Text(ascii=False, le...th another path: the set-up's tables: cards: 35: name='Kíli the Re
+        | E     Use -v to get more diff
+        | 1 failed in 7.97s
+killed  - run: a request sent as it comes
+    adapter/goldfish_run.py: 'sendable(request)' -> 'request'
+    test_goldfish_wire.py: test_no_request_is_sent_unchecked[built with another version]
+    assertion: run.BloodError: exit 1: Traceback (most recent call last):
+        | ________ test_no_request_is_sent_unchecked[built with another version] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:343: in test_no_request_is_sent_unchecked
+        |     goldfish_run.played(binary(answer_of([games]), "chunk 0 loop_ns 5\n"), made())
+        | experiments/blood-engine/adapter/goldfish_run.py:24: in played
+        |     raise run.BloodError(done.returncode, done.stderr)
+        | E   run.BloodError: exit 1: Traceback (most recent call last):
+        | E     File "PATH/goldfish", line 3, in <module>
+        | E       assert json.load(sys.stdin)['version'] == 1
+        | E              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError
+        | 1 failed, 69 passed in 2.48s
+killed  - wire: a request written as it comes
+    adapter/goldfish_wire.py: 'wire.encode(sendable(request))' -> 'wire.encode(request)'
+    test_goldfish_wire.py: test_no_request_is_sent_unchecked[built with another version]
+    assertion: Failed: DID NOT RAISE ValueError
+        | ________ test_no_request_is_sent_unchecked[built with another version] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:344: in test_no_request_is_sent_unchecked
+        |     with pytest.raises(ValueError, match="^" + re.escape(words)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 69 passed in 2.84s
+killed  - wire: a request's kinds not held
+    adapter/goldfish_wire.py: '    held("the request", request, REQUEST)\n' -> ''
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals3-games: 1=[] is not a list of 1 to 3]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _ test_deals_that_the_decklist_cannot_give[deals3-games: 1=[] is not a list of 1 to 3] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:67: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 3 passed in 0.11s
+killed  - wire: a request's tables not held
+    adapter/goldfish_wire.py: '        canonical(request.tables)\n' -> '        pass\n'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a commander that is no card]
+    assertion: Failed: DID NOT RAISE Refused
+        | ________ test_tables_that_no_set_up_gives[a commander that is no card] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 22 passed in 0.12s
+killed  - wire: a request's deals not held
+    adapter/goldfish_wire.py: '        dealable(deals, request.tables.decklist)\n' -> '        pass\n'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals0-deal: game 1 is not a permutation of the decklist: too many of
+    assertion: Failed: DID NOT RAISE ValueError
+        | _ test_deals_that_the_decklist_cannot_give[deals0-deal: game 1 is not a permutation of the decklist: too many of [47], too few of [55]] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:67: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed in 0.08s
+killed  - wire: the path to tables cut
+    adapter/goldfish_wire.py: 'below("the request", "tables")' -> 'below("the request")'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a commander that is no card]
+    assertion: AssertionError: assert ['the request', 'commander'] == ['the request', 'tables']
+        | ________ test_tables_that_no_set_up_gives[a commander that is no card] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:205: in test_tables_that_no_set_up_gives
+        |     assert refusal.value.path[:2] == ["the request", "tables"]
+        | E   AssertionError: assert ['the request', 'commander'] == ['the request', 'tables']
+        | E     
+        | E     At index 1 diff: 'commander' != 'tables'
+        | E     Use -v to get more diff
+        | 1 failed, 22 passed in 0.14s
+killed  - tables: canonical alone takes True for 1
+    adapter/goldfish_tables.py: '    walked(tables, TABLES)  ' -> '    pass  '
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a card with no name]
+    assertion: AssertionError: assert ['the tables'...decklist', 12] == ['the tables'...s', 0, 'name']
+        | ____________ test_tables_that_no_set_up_gives[a card with no name] _____________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:210: in test_tables_that_no_set_up_gives
+        |     assert python.value.path == ["the tables", *refusal.value.path[2:]]
+        | E   AssertionError: assert ['the tables'...decklist', 12] == ['the tables'...s', 0, 'name']
+        | E     
+        | E     At index 1 diff: 'the set-up of these tables' != 'cards'
+        | E     Use -v to get more diff
+        | 1 failed, 32 passed in 0.15s
+killed  - tables: damage past 32 bits
+    adapter/goldfish_tables.py: 'tables.turns * sum(card.combat for card in deck)' -> '0'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[damage past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | ____________ test_tables_that_no_set_up_gives[damage past 32 bits] _____________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 42 passed in 0.25s
+killed  - tables: the commander's damage left out
+    adapter/goldfish_tables.py: 'Counter([*tables.decklist, tables.commander])' -> 'Counter(tables.decklist)'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[the commander's damage past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | ____ test_tables_that_no_set_up_gives[the commander's damage past 32 bits] _____
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 43 passed in 0.36s
+killed  - tables: pressure past 32 bits
+    adapter/goldfish_tables.py: 'sum(card.impact for card in deck)' -> '0'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[pressure past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | ___________ test_tables_that_no_set_up_gives[pressure past 32 bits] ____________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 44 passed in 0.28s
+killed  - tables: mana made at once past 32 bits
+    adapter/goldfish_tables.py: 'sum(len(card.makes) for card in deck)' -> '0'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[mana made at once past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | _______ test_tables_that_no_set_up_gives[mana made at once past 32 bits] _______
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 45 passed in 0.68s
+killed  - tables: a card's mana without the lands it finds
+    adapter/goldfish_tables.py: '(card.search.to_battlefield if card.search else 0)' -> '0'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a card's mana and lands past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | ____ test_tables_that_no_set_up_gives[a card's mana and lands past 32 bits] ____
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 46 passed in 0.49s
+killed  - tables: reductions past 32 bits
+    adapter/goldfish_tables.py: 'sum(reducer.generic * copies[reducer.card] for reducer in tables.reducers)' -> '0'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a reduction past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | __________ test_tables_that_no_set_up_gives[a reduction past 32 bits] __________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 47 passed in 0.55s
+killed  - tables: a reducer's copies taken for one
+    adapter/goldfish_tables.py: 'reducer.generic * copies[reducer.card]' -> 'reducer.generic'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a reduction by copies past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | _____ test_tables_that_no_set_up_gives[a reduction by copies past 32 bits] _____
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 48 passed in 0.59s
+killed  - tables: the last turn without a first attack
+    adapter/goldfish_tables.py: 'max(NO_ATTACK, *(' -> 'max(0, *('
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a turn past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | ____________ test_tables_that_no_set_up_gives[a turn past 32 bits] _____________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 49 passed in 0.55s
+killed  - tables: the last turn without a delay of mana
+    adapter/goldfish_tables.py: '*(card.mana_delay for card in deck)' -> '0'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a turn to make mana past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | ______ test_tables_that_no_set_up_gives[a turn to make mana past 32 bits] ______
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 50 passed in 0.63s
+killed  - tables: a sum of 32 bits
+    adapter/goldfish_tables.py: '        if total > MOST:' -> '        if total > MOST + 1:'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[mana made at once past 32 bits]
+    assertion: Failed: DID NOT RAISE Refused
+        | _______ test_tables_that_no_set_up_gives[mana made at once past 32 bits] _______
+        | experiments/blood-engine/tests/test_goldfish_wire.py:203: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 45 passed in 0.68s
+killed  - tables: a sum of 2^31 - 1 refused
+    adapter/goldfish_tables.py: '        if total > MOST:' -> '        if total >= MOST:'
+    test_goldfish_wire.py: test_tables_built_by_hand_that_a_set_up_gives
+    assertion: goldfish_schema.Refused: the request: tables: turns=2147483647 is not 2147483647 or less: the last turn, with what is added to it for a card's first attack or mana
+        | ________________ test_tables_built_by_hand_that_a_set_up_gives _________________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:236: in test_tables_built_by_hand_that_a_set_up_gives
+        |     assert changed != TABLES and request_of(changed, []).tables is changed
+        |                                  ^^^^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_wire.py:202: in request_of
+        |     return sendable(Request(trace=trace, tables=tables, chunks=chunks))
+        |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_wire.py:195: in sendable
+        |     canonical(request.tables)
+        | experiments/blood-engine/adapter/goldfish_tables.py:580: in canonical
+        |     together(tables)
+        | experiments/blood-engine/adapter/goldfish_tables.py:559: in together
+        |     raise refused(total, f"{MOST} or less: {said}", field)
+        | E   goldfish_schema.Refused: the request: tables: turns=2147483647 is not 2147483647 or less: the last turn, with what is added to it for a card's first attack or mana
+        | 1 failed, 58 passed in 1.30s
+killed  - fields: tables played that no request can hold
+    bench/goldfish_fields.py: 'context_of(canonical(tables))' -> 'context_of(tables)'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a commander that is no card]
+    assertion: IndexError: list index out of range
+        | ________ test_tables_that_no_set_up_gives[a commander that is no card] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:208: in test_tables_that_no_set_up_gives
+        |     with pytest.raises(Refused, match=re.escape(words)) as python, goldfish_fields.playing_from(changed):
+        |                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | PATH/contextlib.py:141: in __enter__
+        |     return next(self.gen)
+        |            ^^^^^^^^^^^^^^
+        | experiments/blood-engine/bench/goldfish_fields.py:134: in playing_from
+        |     context = context_of(tables)
+        |               ^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/bench/goldfish_fields.py:114: in context_of
+        |     context = set_up_of(tables)["context"]
+        |               ^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_tables.py:480: in set_up_of
+        |     "commanderName": names[tables.commander], "commanderColors": list(tables.commander_colours),
+        |                      ^^^^^^^^^^^^^^^^^^^^^^^
+        | E   IndexError: list index out of range
+        | 1 failed, 22 passed in 0.21s
+killed  - fields: the path to tables cut
+    bench/goldfish_fields.py: 'below("the tables")' -> 'below()'
+    test_goldfish_wire.py: test_tables_that_no_set_up_gives[a commander that is no card]
+    assertion: AssertionError: assert ['commander'] == ['the tables', 'commander']
+        | ________ test_tables_that_no_set_up_gives[a commander that is no card] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:210: in test_tables_that_no_set_up_gives
+        |     assert python.value.path == ["the tables", *refusal.value.path[2:]]
+        | E   AssertionError: assert ['commander'] == ['the tables', 'commander']
+        | E     
+        | E     At index 0 diff: 'commander' != 'the tables'
+        | E     Right contains one more item: 'commander'
+        | E     Use -v to get more diff
+        | 1 failed, 22 passed in 0.17s
+killed  - the path check itself: any index of a list
+    tests/test_goldfish_schema.py: 'range(len(value)) if isinstance(value, (set, frozenset)) else [first]' -> 'range(len(value))'
+    test_goldfish_schema.py: test_a_refusal_with_another_path_is_told
+    assertion: AssertionError: assert [('the set-up...ist', 5), ...] == [('the set-up...decklist', 0)]
+        | ___________________ test_a_refusal_with_another_path_is_told ___________________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:467: in test_a_refusal_with_another_path_is_told
+        |     assert paths == [("the set-up", "decklist", 0)]
+        | E   AssertionError: assert [('the set-up...ist', 5), ...] == [('the set-up...decklist', 0)]
+        | E     
+        | E     Left contains 98 more items, first extra item: ('the set-up', 'decklist', 1)
+        | E     Use -v to get more diff
+        | 1 failed, 8 passed in 14.16s
+Tue Dec 29 19:58:39 UTC 2026
+19:58  up 12 days, 10:59, 14 users, load averages: 25.64 28.35 30.47

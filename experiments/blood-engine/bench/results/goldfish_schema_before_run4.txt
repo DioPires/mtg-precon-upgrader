@@ -1,0 +1,87 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=20 uv run --with pytest python -m pytest -q --no-header --tb=line experiments/blood-engine/tests/test_goldfish_schema.py experiments/blood-engine/tests/test_goldfish_wire.py
+Settings: the adapter that the fourth pass handed over, under the fifth pass's tests as they stood before any change of the code. In this file paths of this machine are cut to their end (#PATH/) and lines to 330 letters
+Tue Dec 29 19:45:54 UTC 2026
+19:45  up 12 days, 10:46, 14 users, load averages: 30.95 22.82 31.54
+FF...................................................FFFFFF.........FFFF [ 64%]
+.....FFFFFFF...........................                                  [100%]
+=================================== FAILURES ===================================
+E   assert [(Spot(path='...hrough'), ...] == []
+      
+      Left contains 24 more items, first extra item: (Spot(path='.decklist.*', keys=('decklist', 0), kind=Text(ascii=False, least=1)), 'a text of half a letter', "refused with another path: the set-up: the decklist and the commander=['Z\\ud800'] is not cards with a profile")
+      Use -v to get more diff
+PATH/test_goldfish_schema.py:418: assert [(Spot(path='...hrough'), ...] == []
+E   assert [(Spot(path='...let through')] == []
+      
+      Left contains 2 more items, first extra item: (Spot(path='.tables.cards.*.name', keys=('tables', 'cards', 0, 'name'), kind=Text(ascii=False, least=1)), 'a text of h... Door\', \'Anointed Procession\', \'Appa, Steadfast Guardian\', \'Arcane Signet\', "Archaeomancer\'s Map", \'Austere ')
+      Use -v to get more diff
+PATH/test_goldfish_schema.py:418: assert [(Spot(path='...let through')] == []
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:197: Failed: DID NOT RAISE Refused
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:197: Failed: DID NOT RAISE Refused
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:197: Failed: DID NOT RAISE Refused
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:197: Failed: DID NOT RAISE Refused
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:197: Failed: DID NOT RAISE Refused
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:197: Failed: DID NOT RAISE Refused
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:245: Failed: DID NOT RAISE Refused
+E   TypeError: list indices must be integers or slices, not float
+PATH/goldfish_tables.py:483: TypeError: list indices must be integers or slices, not float
+E   AssertionError: Regex pattern did not match.
+      Expected regex: '^reducers:\\ 0:\\ matches:\\ 0=False is not a whole number'
+      Actual message: 'reducers: 0: matches=[False, 0, 8, 10, 16, 18, 26, 30, 32, 34, 35, 38, 40, 43, 48, 52, 57, 58, 60, 67] is not as its set-up is encoded, [0, 8, 10, 16, 18, 26, 30, 32, 34, 35, 38, 40, 43, 48, 52, 57, 58, 60, 67]'
+PATH/test_goldfish_wire.py:245: AssertionError: Regex pattern did not match.
+E   Failed: DID NOT RAISE Refused
+PATH/test_goldfish_wire.py:245: Failed: DID NOT RAISE Refused
+E   run.BloodError: exit 1: Traceback (most recent call last):
+      File "PATH/goldfish", line 3, in <module>
+        assert json.load(sys.stdin)['version'] == 1
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    AssertionError
+PATH/goldfish_run.py:23: run.BloodError: exit 1: Traceback (most recent call last):
+E   Failed: DID NOT RAISE ValueError
+PATH/test_goldfish_wire.py:335: Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE ValueError
+PATH/test_goldfish_wire.py:335: Failed: DID NOT RAISE ValueError
+E   AssertionError: Regex pattern did not match.
+      Expected regex: '^deal:\\ game\\ 0\\ is\\ not\\ a\\ perm'
+      Actual message: 'chunk 0, game 0: shuffles: 2, not one of [1]'
+PATH/test_goldfish_wire.py:335: AssertionError: Regex pattern did not match.
+E   Failed: DID NOT RAISE ValueError
+PATH/test_goldfish_wire.py:335: Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE ValueError
+PATH/test_goldfish_wire.py:335: Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE ValueError
+PATH/test_goldfish_wire.py:335: Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]
+FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the request]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[mana made at once past 32 bits]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a card's mana and lands past 32 bits]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a reduction past 32 bits]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a reduction by copies past 32 bits]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a turn past 32 bits]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a turn to make mana past 32 bits]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_are_of_their_types_whoever_asks[change0-commander=True]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_are_of_their_types_whoever_asks[change1-convoke: 0=1.0]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_are_of_their_types_whoever_asks[change2-reducers: 0: matches: 0=False]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_are_of_their_types_whoever_asks[change3-assembly_lines: 0: slots: 0: 0=True]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[built with another version]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[built with a bool for a card]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[built with tables that no set-up gives]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[built with a deal of other cards]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[changed: a seed below 0]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[changed: a card that there is not]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_no_request_is_sent_unchecked[changed: a mana of no colour]
+19 failed, 92 passed in 19.42s
+
+Wrong values let through or refused otherwise, by tree:
+the set-up 3743 wrong values; {('a text of half a letter', 'refused with another path'): 3, ('a key of half a letter', 'refused with another path'): 1, ('a text of half a letter', 'let through'): 16, ('a key of half a letter', 'let through'): 4}
+the request 2700 wrong values; {('a text of half a letter', 'refused with another path'): 1, ('a text of half a letter', 'let through'): 1}
+the answer 460 wrong values; {}
+Tue Dec 29 19:46:29 UTC 2026
+19:46  up 12 days, 10:47, 14 users, load averages: 30.88 23.77 31.54

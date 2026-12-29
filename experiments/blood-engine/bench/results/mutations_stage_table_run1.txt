@@ -1,0 +1,73 @@
+Command, zsh, from the repository root: uv run --with pytest python $WORK/mutate.py ($WORK: a scratch folder outside the repository; the script is shown below)
+Settings: one line of adapter/run.py changed at a time, in place, and put back; compiled files in an empty folder a run. Cut from this file after the run: the path of the repository, and that of the test's folder (PATH/)
+Tue Dec 29 21:39:49 WET 2026
+21:39  up 12 days, 12:40, 14 users, load averages: 4.99 5.88 12.01
+import os, pathlib, subprocess, tempfile
+path = pathlib.Path("experiments/blood-engine/adapter/run.py")
+text = path.read_text()
+TEST = "test_a_table_of_its_own_gives_its_own_binary_and_its_own_check"
+def tried():
+    done = subprocess.run(["python", "-m", "pytest", "-q", "--no-header", "--tb=short", "experiments/blood-engine/tests/test_stages.py", "-k", TEST],
+                          capture_output=True, text=True, env={**os.environ, "PYTHONPYCACHEPREFIX": tempfile.mkdtemp()})
+    return done.returncode, done.stdout.replace(os.getcwd() + "/", "")
+print("unchanged:", *tried())
+try:
+    for said, old, new in [
+        ("binary_of reads the module's own table", "    stage = stages[label]\n    if threads", "    stage = STAGES[label]\n    if threads"),
+        ("fault reads the module's own table", "    stage = stages[label]\n    if not", "    stage = STAGES[label]\n    if not"),
+        ("binary_of does not hand its table on to fault", "fault(label, stages)", "fault(label)"),
+    ]:
+        assert text.count(old) == 1
+        path.write_text(text.replace(old, new))
+        code, out = tried()
+        print(f"{'caught' if code == 1 else 'NOT CAUGHT'}: {said}\n{out}")
+finally:
+    path.write_text(text)
+print("put back, unchanged:", *tried())
+
+== output
+unchanged: 0 .                                                                        [100%]
+1 passed, 13 deselected in 0.02s
+
+caught: binary_of reads the module's own table
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_a_table_of_its_own_gives_its_own_binary_and_its_own_check ________
+experiments/blood-engine/tests/test_stages.py:59: in test_a_table_of_its_own_gives_its_own_binary_and_its_own_check
+    assert run.binary_of(run.STAGE_1, stages={run.STAGE_1: recorded}) == path
+E   AssertionError: assert PosixPath('experiments/blood-engine/engine/mana-engine') == PosixPath('PATH/pytest-1620/test_a_table_of_its_own_gives_0/goldfish')
+E    +  where PosixPath('experiments/blood-engine/engine/mana-engine') = <function binary_of at 0x10737b6a0>('stage1', stages={'stage1': Stage(commit='00000000', folder=PosixPath('PATH/pytest-...test-1620/test_a_table_of_its_own_gives_0/goldfish'), sha1='dea1f3027a06f5941dec4baa0da55531b2a3f282', threaded=False)})
+E    +    where <function binary_of at 0x10737b6a0> = run.binary_of
+E    +    and   'stage1' = run.STAGE_1
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_table_of_its_own_gives_its_own_binary_and_its_own_check
+1 failed, 13 deselected in 0.02s
+
+caught: fault reads the module's own table
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_a_table_of_its_own_gives_its_own_binary_and_its_own_check ________
+experiments/blood-engine/tests/test_stages.py:61: in test_a_table_of_its_own_gives_its_own_binary_and_its_own_check
+    with pytest.raises(ValueError, match="stage1: .*/goldfish has the sha1 [0-9a-f]{40}, not the one recorded, dea1f302"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_table_of_its_own_gives_its_own_binary_and_its_own_check
+1 failed, 13 deselected in 0.03s
+
+caught: binary_of does not hand its table on to fault
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_a_table_of_its_own_gives_its_own_binary_and_its_own_check ________
+experiments/blood-engine/tests/test_stages.py:61: in test_a_table_of_its_own_gives_its_own_binary_and_its_own_check
+    with pytest.raises(ValueError, match="stage1: .*/goldfish has the sha1 [0-9a-f]{40}, not the one recorded, dea1f302"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_table_of_its_own_gives_its_own_binary_and_its_own_check
+1 failed, 13 deselected in 0.02s
+
+put back, unchanged: 0 .                                                                        [100%]
+1 passed, 13 deselected in 0.02s
+
+21:39  up 12 days, 12:40, 14 users, load averages: 4.91 5.85 11.97

@@ -1,0 +1,71 @@
+The encoder and the decoder of round 2 (stage2-step0.patch as reviewed in round 3) under the tests of round 3, by a throwaway driver
+Settings: decks as at commit 6bc140d2; '|N': alternative N of a kind; '*': any member
+Tue Dec 29 18:04:15 UTC 2026
+18:04  up 12 days,  9:04, 14 users, load averages: 25.79 21.63 20.24
+Tables that no set-up gives (test_goldfish_wire.py, APART), put to request_of:
+  refused     | a commander that is no card | commander=72 is not a place in 72 cards
+  refused     | a card of the decklist | decklist=72 is not a place in 72 cards
+  refused     | a card with convoke | convoke=500 is not a place in 72 cards
+  refused     | a card of every type | every_type_cards=500 is not a place in 72 cards
+  refused     | a card of a slot | assembly_lines=500 is not a place in 72 cards
+  refused     | a reducer's card | reducers=500 is not a place in 72 cards
+  refused     | a card it matches | reducers=500 is not a place in 72 cards
+  refused     | a card it matches then | reducers=500 is not a place in 72 cards
+  refused     | cards in another order | cards=['Witch Enchanter // Witch-Blessed Meadow', 'Winds of Abandon', 'Windbrisk Heights', 'War Room', 'Universal Automaton', "Tocasia's Welcome", 'Th
+  refused     | a card twice | cards=['Aethergeode Miner', 'Aethergeode Miner', 'Airbender Ascension', 'An Unexpected Party // At the Door', 'Anointed Procession', 'Appa, Steadfast 
+  LET THROUGH | a card with no name
+  LET THROUGH | a card with a trigger as a creature enters
+  LET THROUGH | two reducers for a card
+  LET THROUGH | a reducer with convoke
+  LET THROUGH | a match that is none beside a card of every type
+  LET THROUGH | a line with no slot
+  LET THROUGH | a mana of no colour
+  LET THROUGH | a land that enters in no way
+  LET THROUGH | a land of the library's alone
+  LET THROUGH | a cost past 32 bits
+  refused     | damage past 32 bits | the deck's damage over 10 turns or its pressure=2684355600 is not 2147483647 or less
+  LET THROUGH | matches in another order
+  LET THROUGH | a match twice
+  LET THROUGH | reducers in another order
+  LET THROUGH | convoke twice
+  LET THROUGH | a card of every type twice
+  LET THROUGH | a card of a slot twice
+  LET THROUGH | land types in another order
+The wrong values of test_goldfish_schema.py, those not refused with the exact path:
+the set-up 141 paths 3488 values, 38 not refused so: 32 let through
+   .decklist.* | refused with another path | an empty one
+   .context | let through | a subclass of text in it
+   .context.profiles | refused with another path | an empty one, an empty key
+   .context.profiles.* | let through | a subclass of text in it
+   .context.profiles.*.manaCost | let through | a subclass of text in it
+   .context.profiles.*.landEntry | let through | a subclass of text in it
+   .context.profiles.*.landRamp | let through | a subclass of text in it
+   .context.profiles.*.typeWords.* | let through | an empty one
+   .context.mulliganKeep.* | let through | an empty one
+   .context.commanderName | refused with another path | an empty one
+   .context.assemblyLines.* | let through | a subclass of text in it
+   .context.assemblyLines.*.slots.* | let through | a subclass of text in it
+   .context.assemblyLines.*.slots.*.members.* | let through | an empty one
+   .context.assemblyLines.*.fetches | refused with another path | an empty one
+   .context.reservedPieces.* | let through | an empty one
+   .context.lineMembers.* | let through | an empty one
+   .context.spellCostReducers | let through | a subclass of text in it
+   .context.spellCostReducers|1.reducers | let through | an empty key
+   .context.spellCostReducers|1.reducers.* | let through | a subclass of text in it
+   .context.spellCostReducers|1.reducers.*|0.creatureType | let through | an empty one
+   .context.spellCostReducers|1.allCreatureTypes.* | let through | an empty one
+   .context.earlyCasts.* | let through | an empty one
+   .the exporter.CAST_TURN_ACTIVATION_DRAW | let through | an empty key
+   .the exporter.SPELL_COST_REDUCER_COLOURS | let through | an empty key
+   .the exporter.CREATURE_ENTRY_TRIGGERS | let through | an empty key
+   .the exporter.CREATURE_ENTRY_TRIGGERS.* | let through | a subclass of text in it
+the request 97 paths 2512 values, 8 not refused so: 6 let through
+   .tables.cards | refused with another path | an empty one
+   .tables.cards.*.name | let through | an empty one
+   .tables.cards.*.name | refused with another path | an empty one
+   .tables.cards.*.makes.* | let through | an empty one
+   .tables.reducers.*.matches_every_type | let through | an empty one
+   .tables.assembly_lines.*.slots | let through | an empty one
+the answer 20 paths 423 values, 0 not refused so: 0 let through
+Tue Dec 29 18:04:24 UTC 2026
+18:04  up 12 days,  9:05, 14 users, load averages: 24.07 21.40 20.18

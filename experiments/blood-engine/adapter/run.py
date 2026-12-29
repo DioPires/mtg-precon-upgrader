@@ -76,9 +76,9 @@ def sha1(of: bytes) -> str:
     return hashlib.sha1(of).hexdigest()
 
 
-def fault(label: str) -> str | None:
-    """Why the label's binary is not the one that ``STAGES`` records, or None."""
-    stage = STAGES[label]
+def fault(label: str, stages: dict[str, Stage] = STAGES) -> str | None:
+    """Why the label's binary is not the one that ``stages`` records, or None."""
+    stage = stages[label]
     if not stage.binary.exists():
         return f"{label}: {stage.binary} is not built (README.md, Build and run)"
     if (found := sha1(stage.binary.read_bytes())) != stage.sha1:
@@ -89,17 +89,17 @@ def fault(label: str) -> str | None:
 SEEN = set()        # the entries, each with its file's time and size, that this process has seen to hold
 
 
-def binary_of(label: str, threads: int = 1) -> Path:
+def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
     """The path of the label's binary, for whatever starts it on so many threads:
-    refused unless it is the one recorded and can play on them. A file is hashed once a process, and again once its time
-    or size is another, so that a caller can have it done before its clock starts."""
-    stage = STAGES[label]
+    refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+    once its time or size is another, so that a caller can have it done before its clock starts."""
+    stage = stages[label]
     if threads > 1 and not stage.threaded:
         raise ValueError(f"{label} plays on one thread, not on {threads}")
     file = stage.binary.stat() if stage.binary.exists() else None
     seen = file and (stage, file.st_mtime_ns, file.st_size)
     if seen not in SEEN:
-        if found := fault(label):
+        if found := fault(label, stages):
             raise ValueError(found)
         SEEN.add(seen)
     return stage.binary
@@ -129,7 +129,7 @@ def answered(request: wire.Request, label: str = STAGE_1, threads: int = 1) -> s
     return started(binary_of(label, threads), request, threads)
 
 
-def started(binary: Path, request: wire.Request, threads: int) -> subprocess.CompletedProcess:
+def started(binary: Path, request: wire.Request, threads: int = 1) -> subprocess.CompletedProcess:
     return subprocess.run([binary], input=wire.encode(request), capture_output=True, encoding="utf-8",
                           env=on_threads(threads))
 

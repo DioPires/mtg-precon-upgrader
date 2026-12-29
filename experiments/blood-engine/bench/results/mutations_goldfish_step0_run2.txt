@@ -1,0 +1,293 @@
+Command, zsh, from the repository root: uv run --with pytest python mutate.py COPY (a throwaway driver, not kept; COPY: a copy of the working tree)
+Settings: BLOOD_PARITY_GAMES=160; each edit below is made alone in COPY, `python -m pytest -q -x experiments/blood-engine/tests/test_goldfish_FILE.py` is run there and the edit is put back
+Tue Dec 29 15:32:15 UTC 2026
+15:32  up 12 days,  6:32, 14 users, load averages: 4.39 9.71 15.74
+
+unchanged reference (0, '17 passed in 8.85s')
+unchanged tables (0, '196 passed in 4.93s')
+unchanged wire (0, '54 passed in 1.87s')
+unchanged bench (0, '10 passed in 59.23s')
+killed  - reference: whole floats not checked
+    adapter/goldfish_reference.py: ' or not value.is_integer():' -> ':'
+    test_goldfish_reference.py: test_a_record_that_the_wire_would_change_is_refused
+killed  - reference: types not checked
+    adapter/goldfish_reference.py: 'type(value) is not (float if field in FLOATS else int) or ' -> ''
+    test_goldfish_reference.py: test_a_record_that_the_wire_would_change_is_refused
+killed  - reference: libraries left over let through
+    adapter/goldfish_reference.py: 'if isinstance(deals, Orders) and len(dealt) !=' -> 'if False and len(dealt) !='
+    test_goldfish_reference.py: test_an_order_too_few_and_one_too_many_are_refused
+killed  - reference: seed off by one
+    adapter/goldfish_reference.py: 'random.seed(deals.seed)' -> 'random.seed(deals.seed + 1)'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed  - reference: the deals' library recorded before the shuffle
+    adapter/goldfish_reference.py: '            shuffle(library)\n' -> '            dealt.append(list(library)); shuffle(library); return\n'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed  - reference: the dealt hand reversed
+    adapter/goldfish_reference.py: 'for card in start.hand]' -> 'for card in start.hand[::-1]]'
+    test_goldfish_reference.py: test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom
+killed  - merge: integers left in the float fields
+    adapter/goldfish_merge.py: '[float(value) for value in values] if field in FLOATS else values' -> 'values'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed  - merge: assembled before its turn only
+    adapter/goldfish_merge.py: 'first <= turn' -> 'first < turn'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[zada-hedron-grinder]
+killed  - merge: a field for its neighbour
+    adapter/goldfish_merge.py: '"pressure": "pressure"' -> '"pressure": "threats"'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed  - merge: chunk sizes not checked
+    adapter/goldfish_merge.py: 'if [games for _, _, games, *_ in asked] != list(map(len, chunks)):' -> 'if False:'
+    test_goldfish_reference.py: test_sections_are_of_the_exports_chunks_alone
+killed  - trace: nested can_cast recorded
+    adapter/goldfish_trace.py: '        if self.answering:\n            return real(pool, pips)\n' -> '        if False:\n            return real(pool, pips)\n'
+    test_goldfish_reference.py: test_the_counters_are_the_calls_the_interpreter_sees[zada-hedron-grinder]
+killed  - trace: colours in the set's order
+    adapter/goldfish_trace.py: '(colour for colour in COLOURS if colour in atom)' -> 'atom'
+    test_goldfish_reference.py: test_the_trace_does_not_depend_on_the_hash_seed
+killed  - trace: tapped sources unsorted
+    adapter/goldfish_trace.py: 'map(str, sorted(self.sources[source][0] for source in sources))' -> 'map(str, [self.sources[source][0] for source in sources])'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed  - trace: sources not held
+    adapter/goldfish_trace.py: '(len(self.sources), atom.source))[0]' -> '(len(self.sources), None))[0]'
+    test_goldfish_reference.py: test_a_source_that_left_does_not_give_its_number_to_a_later_one
+killed  - trace: keep not written
+    adapter/goldfish_trace.py: ' {self.keep(keep)}"' -> '"'
+    test_goldfish_reference.py: test_the_lines_of_a_hand_worked_trace
+killed  - trace: a line's end left out of the digest
+    adapter/goldfish_trace.py: 'f"{line}\\n" for' -> 'f"{line}" for'
+    test_goldfish_reference.py: test_the_digest_is_crc_32
+killed  - trace: refresh_pool not counted
+    adapter/goldfish_trace.py: '            self.calls[name] += 1' -> "            self.calls[name] += name != 'refresh_pool'"
+    test_goldfish_reference.py: test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]
+killed  - trace: the phase left out
+    adapter/goldfish_trace.py: '("c" if pool.post_combat else "m")' -> '"m"'
+    test_goldfish_reference.py: test_the_lines_of_a_hand_worked_trace
+killed  - tables: a value of another type let through
+    adapter/goldfish_tables.py: 'type(found) is type(value) and found == value' -> 'found == value'
+    test_goldfish_tables.py: test_refused[a 0 for a false]
+killed  - tables: numbers not in name order
+    adapter/goldfish_tables.py: 'return sorted(context["profiles"])' -> 'return list(context["profiles"])'
+    test_goldfish_tables.py: test_numbers_are_places_in_name_order
+killed  - tables: The One Ring untapped
+    adapter/goldfish_tables.py: 'found["entersTapped"] or (' -> 'found["entersTapped"] and ('
+    test_goldfish_tables.py: test_cards_read_by_hand
+killed  - tables: the mulligan's keep off the wrong set
+    adapter/goldfish_tables.py: 'mulligan_keep=name in context["mulliganKeep"]' -> 'mulligan_keep=name in context["earlyCasts"]'
+    test_goldfish_tables.py: test_cards_read_by_hand
+killed  - tables: Maskwood Nexus changes nothing
+    adapter/goldfish_tables.py: 'for every in (False, True)' -> 'for every in (False, False)'
+    test_goldfish_tables.py: test_what_each_reducer_matches
+killed  - tables: damage of one turn bounded
+    adapter/goldfish_tables.py: 'tables.turns * sum(' -> 'sum('
+    test_goldfish_tables.py: test_refused[damage that a sum cannot hold]
+killed  - tables: unknown keys let through
+    adapter/goldfish_tables.py: 'if unknown or missing:' -> 'if missing:'
+    test_goldfish_tables.py: test_refused[a new key of the context]
+killed  - tables: a line's tutors let through
+    adapter/goldfish_tables.py: 'not all(same(each, []) for each in value)' -> 'not all(type(each) is list for each in value)'
+    test_goldfish_tables.py: test_refused[a line a tutor fills]
+killed  - tables: the total not checked
+    adapter/goldfish_tables.py: 'read.pop("total") != sum(read.values())' -> 'read.pop("total") < 0'
+    test_goldfish_tables.py: test_refused[a total that is not the sum]
+killed  - tables: MODULE without LOTUS_TOKEN
+    adapter/goldfish_tables.py: '    "LOTUS_TOKEN": Unread("the life-gain engine\'s and a combo line\'s, which are refused"),\n' -> ''
+    test_goldfish_tables.py: test_the_schema_names_every_module_value_a_game_can_read
+killed  - tables: threat flag off isDraw
+    adapter/goldfish_tables.py: 'is_threat=found["isThreat"]' -> 'is_threat=found["isDraw"]'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+killed  - wire: copies not counted
+    adapter/goldfish_wire.py: '    held = Counter(decklist)' -> '    held = Counter(set(decklist))'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals0-game 1 is not a permutation of the decklist: too many of [47],
+killed  - wire: four libraries let through
+    adapter/goldfish_wire.py: 'MOST_SHUFFLES = 3' -> 'MOST_SHUFFLES = 4'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals3-game 1 has 0 libraries, not 1 to 3]
+killed  - wire: any number of shuffles
+    adapter/goldfish_wire.py: 'if not whole(shuffles) or shuffles not in expected:' -> 'if False:'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a library left over]
+killed  - wire: damage not summed
+    adapter/goldfish_wire.py: 'before["cumulativeDamage"] + turn["combat"]' -> 'turn["cumulativeDamage"]'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[damage that is not the sum]
+killed  - wire: another version let through
+    adapter/goldfish_wire.py: ' or answer["version"] != VERSION' -> ''
+    test_goldfish_wire.py: test_an_answer_of_another_shape_is_refused
+killed  - wire: questions not held to their digest
+    adapter/goldfish_wire.py: '(len(questions), digest_of(questions)) != (work["asked"], work["digest"])' -> 'len(questions) != work["asked"]'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a digest of other questions]
+killed  - run: a refusal read as an answer
+    adapter/goldfish_run.py: 'if done.returncode:' -> 'if False:'
+    test_goldfish_wire.py: test_a_refusal_and_lines_that_are_no_timers
+killed  - run: timers not checked
+    adapter/goldfish_run.py: 'if not timed:' -> 'if False:'
+    test_goldfish_wire.py: test_a_refusal_and_lines_that_are_no_timers
+killed  - reach: outcomes swapped
+    bench/goldfish_reach.py: '"true" if value else "false"' -> '"false" if value else "true"'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed  - reach: the filter not counted
+    bench/goldfish_reach.py: '[self.site("filter", test) for test in node.ifs]' -> 'node.ifs'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed  - reach: other games let through
+    bench/goldfish_reach.py: 'if found != expected:' -> 'if False:'
+    test_goldfish_bench.py: test_a_counting_copy_that_plays_other_games_is_refused
+killed  - inventory: a spy taken for a deal
+    bench/goldfish_test_inventory.py: 'DEAL = {"commander' -> 'DEAL = {"hatch_from_library", "commander'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+killed  - inventory: failing tests let through
+    bench/goldfish_test_inventory.py: '        if code:' -> '        if False:'
+    test_goldfish_bench.py: test_an_inventory_of_failing_tests_is_no_inventory
+killed  - inventory: whether the deal is pinned not looked at
+    bench/goldfish_test_inventory.py: 'if not all(game["pinned"] for game in games):' -> 'if False:'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+killed  - inventory: a function no game reaches taken for a spy
+    bench/goldfish_test_inventory.py: 'if name.split(".")[0] in IN_A_GAME}' -> '}'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+killed  - inventory: a combat modifier no deck has let through
+    bench/goldfish_test_inventory.py: 'found |= {f"combat modifier {key}"' -> '{f"combat modifier {key}"'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+killed  - reach: enums made anew
+    bench/goldfish_reach.py: 'if not isinstance(vars(exporter).get(name), enum.EnumType):' -> 'if True:'
+    test_goldfish_bench.py: test_the_reach_of_a_decks_games[zada-hedron-grinder]
+killed  - reach: a loop left taken for one gone through
+    bench/goldfish_reach.py: 'outcome = "left"' -> 'outcome = "exhausted"'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed  - reach: an inner loop's break taken for the outer one's
+    bench/goldfish_reach.py: 'any(leaves(each, False) for each in node.body)' -> 'any(leaves(each, True) for each in node.body)'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed  - reach: an inner function's return taken for the loop's
+    bench/goldfish_reach.py: '            case ast.FunctionDef():' -> '            case ast.ClassDef():'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed  - fields: a record counted for a trace
+    bench/goldfish_fields.py: 'sum(a != b for a, b in pairs)' -> '0'
+    test_goldfish_bench.py: test_the_fields_that_a_decks_games_show
+killed  - fields: a field that says nothing not told
+    bench/goldfish_fields.py: '"constant": changed == tables' -> '"constant": False'
+    test_goldfish_bench.py: test_the_fields_that_a_decks_games_show
+SURVIVED - fields: a pip left as it is
+    bench/goldfish_fields.py: 'replace(card, cost=without(card.cost, part))' -> 'card'
+    test_goldfish_bench.py: 10 passed in 50.00s
+killed  - fields: the lethal damage off the exporter
+    bench/goldfish_fields.py: '"GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage' -> '"GOLDFISH_LETHAL_DAMAGE_PROXY": exporter.GOLDFISH_LETHAL_DAMAGE_PROXY'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+killed  - fields: the turns off the exporter
+    bench/goldfish_fields.py: '"NUM_TURNS": tables.turns' -> '"NUM_TURNS": exporter.NUM_TURNS'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+SURVIVED - fields: what is not held can be asked for
+    bench/goldfish_fields.py: '__contains__ = __eq__' -> '__eq__'
+    test_goldfish_tables.py: 196 passed in 3.53s
+killed  - fields: a key that is not held read as None
+    bench/goldfish_fields.py: 'raise AssertionError(f"a game reads {key!r}, which the tables do not hold")' -> 'return None'
+    test_goldfish_tables.py: test_a_key_that_the_tables_do_not_hold_cannot_be_read
+killed  - tables: a flag for a number
+    adapter/goldfish_tables.py: 'type(value) is not int or not 0 <= value <= MOST' -> 'not isinstance(value, int) or not 0 <= value <= MOST'
+    test_goldfish_tables.py: test_refused[a flag for a number]
+killed  - tables: numbers of 32 bits
+    adapter/goldfish_tables.py: 'not 0 <= value <= MOST' -> 'not 0 <= value'
+    test_goldfish_tables.py: test_refused[a number above 2^31 - 1]
+killed  - tables: a number for a flag
+    adapter/goldfish_tables.py: '    if type(value) is not bool:' -> '    if value not in (0, 1):'
+    test_goldfish_tables.py: test_refused[a number for a flag]
+killed  - tables: texts not checked
+    adapter/goldfish_tables.py: '    if type(value) is not str:' -> '    if False:'
+    test_goldfish_tables.py: test_refused[a type line that is no text]
+killed  - tables: any container of texts
+    adapter/goldfish_tables.py: 'type(value) is not container or ' -> ''
+    test_goldfish_tables.py: test_refused[one text for a set of words]
+killed  - tables: any member of a container
+    adapter/goldfish_tables.py: ' or not all(type(each) is str for each in value):' -> ':'
+    test_goldfish_tables.py: test_refused[a word that is no text]
+killed  - tables: a letter twice
+    adapter/goldfish_tables.py: ' or len(set(found)) != len(found):' -> ':'
+    test_goldfish_tables.py: test_refused[the commander's colours twice]
+killed  - tables: any letter
+    adapter/goldfish_tables.py: 'not set(found) <= set(allowed) or ' -> ''
+    test_goldfish_tables.py: test_refused[a letter that is no colour]
+killed  - tables: a mana of no colour
+    adapter/goldfish_tables.py: 'type(value) is not list or not all(value):' -> 'type(value) is not list:'
+    test_goldfish_tables.py: test_refused[a mana of no colour]
+killed  - tables: a cost of any type
+    adapter/goldfish_tables.py: 'type(cost) is not dict or cost.keys()' -> 'cost.keys()'
+    test_goldfish_tables.py: test_refused[a cost that is no dict]
+killed  - tables: {X} let through
+    adapter/goldfish_tables.py: 'if read.pop("X") or ' -> 'if read.pop("X") < 0 or '
+    test_goldfish_tables.py: test_refused[{X}]
+killed  - tables: an entry rule in a list
+    adapter/goldfish_tables.py: 'type(rule) in (tuple, type(None))' -> 'type(rule) in (tuple, list, type(None))'
+    test_goldfish_tables.py: test_refused[an entry rule in a list]
+killed  - tables: a schema's dict of any type
+    adapter/goldfish_tables.py: '    if type(found) is not dict:' -> '    if False:'
+    test_goldfish_tables.py: test_refused[a search that is no dict]
+killed  - tables: Only not checked
+    adapter/goldfish_tables.py: 'isinstance(rules[key], Only) and not same(' -> 'False and not same('
+    test_goldfish_tables.py: test_refused[engine cascade]
+killed  - tables: lines of any type
+    adapter/goldfish_tables.py: 'type(value) is not list or not all(type(each) is dict for each in value)' -> 'type(value) is not list'
+    test_goldfish_tables.py: test_refused[a line that is no dict]
+killed  - tables: profiles by any key
+    adapter/goldfish_tables.py: 'type(name) is str and type(each) is dict' -> 'type(each) is dict'
+    test_goldfish_tables.py: test_refused[profiles by number]
+killed  - tables: reducers of any type
+    adapter/goldfish_tables.py: '    if value is None:\n        return None\n    if type(value) is not dict:' -> '    if value is None:\n        return None\n    if False:'
+    test_goldfish_tables.py: test_refused[reducers that are no dict]
+killed  - tables: a profile of another name
+    adapter/goldfish_tables.py: 'if found["name"] != name:' -> 'if False:'
+    test_goldfish_tables.py: test_refused[a name that is not the key's]
+killed  - tables: slots with no list of tutors
+    adapter/goldfish_tables.py: 'found["fetches"] != len(found["slots"]) or not' -> 'not'
+    test_goldfish_tables.py: test_refused[a slot with no list of tutors]
+killed  - tables: a line of no slot
+    adapter/goldfish_tables.py: ' or not found["slots"]:' -> ':'
+    test_goldfish_tables.py: test_refused[no slot]
+killed  - tables: a filter there is not
+    adapter/goldfish_tables.py: 'if found["spells"] not in exporter.SPELL_COST_REDUCER_FILTERS:' -> 'if False:'
+    test_goldfish_tables.py: test_refused[a filter that there is not]
+killed  - tables: an activation's draws of any type
+    adapter/goldfish_tables.py: 'whole(f"{where}: {name}", number) for' -> 'number for'
+    test_goldfish_tables.py: test_a_module_table_that_the_port_does_not_hold_is_refused
+killed  - tables: a colour word's letters of any kind
+    adapter/goldfish_tables.py: 'letter in tuple("WUBRG")' -> 'letter in "WUBRG"'
+    test_goldfish_tables.py: test_a_module_table_that_the_port_does_not_hold_is_refused
+killed  - tables: a card's entering trigger let through
+    adapter/goldfish_tables.py: 'if name in module["CREATURE_ENTRY_TRIGGERS"]:' -> 'if False:'
+    test_goldfish_tables.py: test_a_module_table_that_the_port_does_not_hold_is_refused
+killed  - wire: True for a card
+    adapter/goldfish_wire.py: '            if not all(map(whole, cards)):' -> '            if False:'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals9-game 0 has a card that is no number: True]
+killed  - wire: any kind of deals
+    adapter/goldfish_wire.py: ' or deals.kind != KINDS[type(deals)]' -> ''
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals11-of no kind there is: 'dealt']
+killed  - wire: any seed
+    adapter/goldfish_wire.py: 'if not whole(deals.seed, MOST_LONG):' -> 'if False:'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals14-the seed -1 is not a whole number from 0 to 2^63 - 1]
+killed  - wire: any number of games
+    adapter/goldfish_wire.py: 'if not whole(games_of(deals)):' -> 'if False:'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals17-a chunk of 1.0 games]
+killed  - wire: a deck with no first seven
+    adapter/goldfish_wire.py: 'len(decklist) < SEVEN' -> 'False'
+    test_goldfish_wire.py: test_a_deck_with_no_first_seven
+killed  - wire: any trace
+    adapter/goldfish_wire.py: 'if trace not in get_args(Trace):' -> 'if False:'
+    test_goldfish_wire.py: test_a_trace_that_there_is_not
+killed  - wire: True for the version
+    adapter/goldfish_wire.py: 'not whole(answer["version"]) or ' -> ''
+    test_goldfish_wire.py: test_an_answer_of_another_shape_is_refused
+killed  - wire: a key twice
+    adapter/goldfish_wire.py: ', object_pairs_hook=run.object_of' -> ''
+    test_goldfish_wire.py: test_an_answer_that_says_something_twice_is_refused
+killed  - wire: figures of 32 bits
+    adapter/goldfish_wire.py: 'def whole(value, most: int = MOST)' -> 'def whole(value, most: int = 2**40)'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a number of 32 bits]
+killed  - wire: counts of 64 bits
+    adapter/goldfish_wire.py: 'if key == "digest" else MOST_LONG)' -> 'if key == "digest" else 2**70)'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a count of 64 bits]
+killed  - reference: a traced game's flags are its neighbour's
+    adapter/goldfish_reference.py: '    return games, None' -> "    return games if trace == 'off' else [Game(shuffles=game.shuffles, assembly=game.assembly, work=game.work, turns=[own[:7] + other[7:] for own, other in zip(game.turns, games[min(place ^ 1, len(games) - 1)].turns)]) for place, game in enumerate(games)], None"
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed  - baseline: the same side first
+    bench/goldfish_baseline.py: 'SIDES if number % 2 else reversed(SIDES)' -> 'SIDES'
+    test_goldfish_bench.py: test_python_is_timed_on_both_sides_in_turn
+killed  - baseline: the warm-up in the figures
+    bench/goldfish_baseline.py: ' and not each["warm_up"]])' -> '])'
+    test_goldfish_bench.py: test_python_is_timed_on_both_sides_in_turn
+killed  - baseline: results not compared
+    bench/goldfish_baseline.py: '!= 1:\n        sys.exit' -> '> 99:\n        sys.exit'
+    test_goldfish_bench.py: test_samples_that_disagree_stop_the_timing
+Tue Dec 29 15:51:49 UTC 2026
+15:51  up 12 days,  6:52, 14 users, load averages: 31.58 29.32 25.10

@@ -2,7 +2,9 @@
 
 ## What this is
 
-The run-time path of `scripts/mana_engine_lib.py` at commit `867d9008`, ported line for line to Blood 0.0.26 for three decks: anvil-chorus, zada-hedron-grinder and broodfire-hatchery. Names stay the keys, as in Python. Contract: `adapter/wire.py`. Each file in `engine/` holds the part of the Python module it is named after. `engine-1b/` is the same engine written for Blood, change by change (stage 1b): today its games hold and read cards as numbers, keep their lists from one game to the next, pay for a card without making any, and are recorded in arrays, and one process can play a request's chunks on several threads. It is an experiment that measures the difference in run time: nothing outside this folder uses it, and the exporter still calls Python. Every measured figure, by stage, with its raw file: [`results.md`](results.md). What follows: [`roadmap.md`](roadmap.md).
+The run-time path of `scripts/mana_engine_lib.py` at commit `867d9008`, ported line for line to Blood 0.0.26 for three decks: anvil-chorus, zada-hedron-grinder and broodfire-hatchery. Names stay the keys, as in Python. Contract: `adapter/wire.py`. Each file in `engine/` holds the part of the Python module it is named after. `engine-1b/` is the same engine written for Blood, change by change (stage 1b): today its games hold and read cards as numbers, keep their lists from one game to the next, pay for a card without making any, and are recorded in arrays, and one process can play a request's chunks on several threads. It is an experiment that measures the difference in run time: nothing outside this folder uses it, and the exporter still calls Python. Every measured figure, by stage, with its raw file: [`results.md`](results.md), and [`results-stage2.md`](results-stage2.md) for stage 2. What follows: [`roadmap.md`](roadmap.md).
+
+Stage 2 ports another simulator, the goldfish. Of it this folder holds the harness, in Python, and no Blood yet: Stage 2: the harness of the goldfish, below. Everything else in this file is about the mana engine, unless it says otherwise.
 
 ## Build and run
 
@@ -71,6 +73,7 @@ Since `threads`; each rule with its test in `tests/test_chunk_schedule.py`, and 
 
 - Whatever starts a binary gets its path from `binary_of` in `adapter/run.py`, which hashes the file, once a process and again when its time or size has changed, and raises unless its sha1 is the recorded one. So another file fails every test that would run it, as the binary under test or as the one compared with, and `bench/compare.py` and `bench/compare_stages.py` refuse to time it. Both write each label's commit, flags and sha1 into their report, and check the sha1 again after each deck.
 - The check runs before the clocks: in `compare_stages.py` before each sample's; in `compare.py` in the Blood side's own process, before its timed part. `compare.py`'s whole-process figures count all of that process, so for Blood they hold one hash of the binary: 0.45 ms for its 650,392 bytes (`python -m timeit`, best of 7 times 200, 2026-12-29, load 79, raw output not kept).
+- `binary_of` and `fault` take another table of the same form as `stages`: `run.binary_of(label, stages=goldfish_run.STAGES)`. So a goldfish binary gets the same check, without an entry in `STAGES`, every label of which the mana engine's tests run.
 - The parity, same-records, refusal, numbered-cards, storage, paying, record-arrays, chunk-schedule, shadow, seeded and wire tests run every listed binary, so an entry in the table is all that a new one needs. `-k "[LABEL or LABEL]"` picks one, by the bracket before or after it: a label stands first or last among a test's parameters. A plain `-k LABEL` also picks every test whose name or file holds the label, as several tests' names hold "records" (`bench/results/collected_by_label_run12.txt`: 252 tests a label and 267 for `threads`, 313 with `-k records`).
 - A change of stage 1b is one commit, and its entry in `STAGES` lands with the source: the sha1 is that of the binary built from the working tree and measured, the commit is written `"PENDING"`, since a commit cannot hold its own hash. Then the binary is built again from that commit by the recipe below, into `engine-1b/build/LABEL/`, which git ignores; it must have the recorded sha1; and the commit that follows writes the hash into the entry. So the change before and the change now stand side by side, and any of them can be built again.
 
@@ -122,19 +125,20 @@ The file's name must stay `mana-engine`: the same source built under another nam
 
 ## How to run everything
 
-From the repository root. The tests need every listed binary (Labelled binaries), except those of the adapter alone and the ones named `test_python_*`.
+From the repository root. The tests need every listed binary (Labelled binaries), except those of the adapter alone, the ones named `test_python_*` and the goldfish's.
 
 ```bash
 # Quick tests: every file, parity at 320 games a deck. 56 to 109 s with five binaries listed, at a load average of 3 to 44.
 # That was before the final run's harness and its tests: with them 144 s at a load average of 9 to 19, and with six binaries
 # 177 s at 25 to 31; with seven 170 s at 7 to 10. What it took, run by run: results.md.
+# With the goldfish's tests, in this command since stage 2's step 0: 2,307 tests with seven binaries, 262 s (results-stage2.md).
 BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q experiments/blood-engine/tests
 
 # Full parity: 100,000 games a deck. About 2 to 8 min a label at a load average of 6 to 53.
-uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_parity.py
+BLOOD_PARITY_GAMES=100000 uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_parity.py
 
 # The same records as stage 1's on the benchmark's chunks: 100,000 games a deck, on 16 threads too where a binary can. 11 to 15 s a label at a load average of 3 to 32.
-uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_same_records.py
+BLOOD_PARITY_GAMES=100000 uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_same_records.py
 
 # When a cost is read and which fault a refusal names (in the quick tests too). Under 1 s.
 uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_refusals.py
@@ -183,16 +187,39 @@ uv run python experiments/blood-engine/bench/compare.py --labels stage1 lto ids 
 # The shuffles' share of Python's loop: 100,000 games, 5 repeats a deck.
 uv run python experiments/blood-engine/bench/shuffle_share.py --json experiments/blood-engine/bench/results/shuffle_share_867d9008_runN.json
 
-# Coverage of the adapter and the benchmark's Python.
+# The goldfish's harness, quick: 320 games a deck (in the quick tests too). It took 94 to 118 s on a busy machine,
+# at loads of 21 to 33: no measure of speed (results-stage2.md, Step 0).
+BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_*.py
+
+# The export's 10,000 games a deck, recorded, replayed and merged to the committed figures. The same work took 569, 1,152 and 888 s
+# on a busy machine, at loads of 45 to 18, 27 to 29 and 31 to 35: no measure of speed (results-stage2.md, Step 0).
+BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -v -s experiments/blood-engine/tests/test_goldfish_reference.py
+
+# The outcomes of each condition over a deck's 10,000 goldfish games.
+uv run python experiments/blood-engine/bench/goldfish_reach.py --deck anvil-chorus --json experiments/blood-engine/bench/results/goldfish_reach_anvil-chorus_runN.json
+
+# Which fields of anvil-chorus's tables its games show: 320 games for each field.
+uv run python experiments/blood-engine/bench/goldfish_fields.py --json experiments/blood-engine/bench/results/goldfish_fields_runN.json
+
+# The exporter's own whole-game tests, sorted by whether a dealt request can replay them.
+uv run --with pytest python experiments/blood-engine/bench/goldfish_test_inventory.py --json experiments/blood-engine/bench/results/goldfish_test_inventory_runN.json
+
+# Python's goldfish timed: a warm-up and 10 samples a side and deck. To be started at a load under 25.
+uv run python experiments/blood-engine/bench/goldfish_baseline.py --json experiments/blood-engine/bench/results/goldfish_baseline_runN.json
+
+# Coverage of the adapter and the benchmark's Python, the goldfish's too. Its two settings stay in the shell afterwards, so the
+# commands above that need another number of games give their own.
 export BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage
 uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests
 uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini
 uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m
 ```
 
-**A results file is never overwritten.** Each run gets a name of its own and a row in [`results.md`](results.md); the scripts in `bench/` make the `--json` file before they measure and refuse a path that is there already, so the second of two runs started on one path stops. `compare_layouts.py --memory` does the same for its files of readings, makes each as a new one, and takes no deck twice. A run that stops before its first results leaves no file. Each report is written whole to a file beside it and then put in its place, so a write that fails, on a full disk for one, leaves the decks written before it. A results file that is text starts with the exact command, the settings that matter (`BLOOD_PARITY_GAMES`, or that it is not set; `-k`). One of pytest's holds the tests' names with their labels (`-v`), or at least the counts collected and deselected. (Files made before this rule, 2026-12-29 10:45 UTC, do not all do so; `results.md` says what ties them to their run.)
+**A results file is never overwritten.** Each run gets a name of its own and a row in [`results.md`](results.md), or in [`results-stage2.md`](results-stage2.md) for the goldfish; the scripts in `bench/` make the `--json` file before they measure and refuse a path that is there already, so the second of two runs started on one path stops. `compare_layouts.py --memory` does the same for its files of readings, makes each as a new one, and takes no deck twice. A run that stops before its first results leaves no file. Each report is written whole to a file beside it and then put in its place, so a write that fails, on a full disk for one, leaves the decks written before it. A results file that is text starts with the exact command, the settings that matter (`BLOOD_PARITY_GAMES`, or that it is not set; `-k`). One of pytest's holds the tests' names with their labels (`-v`), or at least the counts collected and deselected. (Files made before this rule, 2026-12-29 10:45 UTC, do not all do so; `results.md` says what ties them to their run.)
 
-`BLOOD_PARITY_GAMES` is a whole number of 1 or more; the run stops on any other value. `compare.py` takes 32 games or more (2 for each of the 16 chunks) and runs on macOS only: it reads the CPU's name through `sysctl`. `compare_stages.py` and `compare_layouts.py` take the same, and the first reads cycles and instructions off macOS's `time -l`. All three hash each binary before the first sample and after each deck, and write nothing more once a hash differs.
+**The load of a timing.** That the one-minute load is under 25 is a condition for the start of a timed run of the goldfish, which whoever starts it checks, and says nothing of the run: the one of step 0 began at 23.8, and samples of it started at up to 36.2. Give each sample's load, and take a ratio of two sides only from pairs run in turn.
+
+`BLOOD_PARITY_GAMES` is a whole number of 1 or more; the run stops on any other value. It sets the goldfish's games too, 10,000 at most: only at 10,000 are the committed figures what they are compared with, and at fewer the exporter is run then and there on as many. `compare.py` takes 32 games or more (2 for each of the 16 chunks) and runs on macOS only: it reads the CPU's name through `sysctl`. `compare_stages.py` and `compare_layouts.py` take the same, and the first reads cycles and instructions off macOS's `time -l`. All three hash each binary before the first sample and after each deck, and write nothing more once a hash differs.
 
 `coverage combine` warns of files it cannot read, 11 to 19 a run: databases cut short, inferred to be of workers of the exporter's pool, which it stops while they write them. The report does not need them.
 
@@ -362,9 +389,11 @@ For the thread count in the harness, `bench/compare_layouts.py` and `bench/held_
 
 For the same records on several threads, 2026-12-29: six changes of a copy of `engine-1b/`, on each deck: another exit code, a line more on stderr, a chunk off another's deals and a blank more in the answer, on several threads alone; another exit code on one; other shuffles. All caught. Raw: `bench/results/mutations_same_records_acf305fb_run1.txt`.
 
+For the table of stages as an argument, 2026-12-29: three one-line changes of `adapter/run.py` (`binary_of` or `fault` reading the module's own table, or the first not handing its own to the second), all caught by `test_a_table_of_its_own_gives_its_own_binary_and_its_own_check` in `tests/test_stages.py`. Raw, with the script: `bench/results/mutations_stage_table_run1.txt`. For the goldfish's harness: `results-stage2.md`, Violating cases.
+
 ### Coverage
 
-From the quick tests, sides run by the benchmark in processes of their own included: `adapter/run.py`, `adapter/wire.py`, `bench/compare.py`, `bench/compare_stages.py`, `bench/compare_layouts.py`, `bench/held_memory.py`, `bench/python_baseline.py`, `bench/recompute_memory.py` and `bench/shuffle_share.py` 100% each, 1,167 statements (2026-12-29, all seven binaries listed: `bench/results/coverage_threads_acf305fb_run5.txt`).
+From the quick tests, sides run by the benchmark in processes of their own included: `adapter/run.py`, `adapter/wire.py`, `bench/compare.py`, `bench/compare_stages.py`, `bench/compare_layouts.py`, `bench/held_memory.py`, `bench/python_baseline.py`, `bench/recompute_memory.py` and `bench/shuffle_share.py` 100% each, 1,167 statements (2026-12-29, all seven binaries listed: `bench/results/coverage_threads_acf305fb_run5.txt`). The goldfish's files, from their own tests: 100% each but `adapter/goldfish_trace.py`, 99% (`bench/results/goldfish_coverage_run4.txt`).
 
 Blood: not measured. `blood test` and `blood build` in 0.0.26 have no source coverage, and these checks drive the binary from outside. The nearest tool counts how often each function ran (below, Speed, size, tools).
 
@@ -422,6 +451,54 @@ Per deck, the report holds:
 - `samples`: every raw sample, the warm-up's too, with its `side`, `label`, group (`pair`) and `position`, and the `fingerprint` of its records: Python's merged, Blood's 16 before the merge (the `records_sha256` of `compare_stages.py`).
 
 A void sample leaves its group out for every side, so every ratio of a layout comes from the same groups. This is no verdict on a change: `compare_stages.py` gives that, by cycles and beside a control, which this run has not.
+
+## Stage 2: the harness of the goldfish
+
+Stage 2 ports a second simulator, the goldfish: `simulate_goldfish_game` in `scripts/export_simulation_results.py`, 10,000 games a deck, each with its board and its payments, where the mana engine above plays 100,000 simpler ones. It is another contract, other tables and another binary, and shares with stage 1 the table's form (`Stage`), the check of a binary's sha1 and the timer lines. Its step 0, done, is what the port will be held against, and all of it is Python: **there is no Blood goldfish in this folder yet**, and `STAGES` in `adapter/goldfish_run.py` is empty. The goldfish is the exporter's as at commit `4f11de5b`. What every run gave: [`results-stage2.md`](results-stage2.md).
+
+| File | What it is |
+|---|---|
+| `adapter/goldfish_wire.py` | The wire contract, version 1 (docstring): the request, the three kinds of deals, the answer, refusals; the rules between the parts of a request and of an answer |
+| `adapter/goldfish_schema.py` | The one walker that holds the exporter's set-up, a request and an answer against what is declared for them: exact types, containers, keys and ranges, each refusal with its path |
+| `adapter/goldfish_tables.py` | What a game reads that is not its deal, as tables; the declaration of the set-up that they come from; the check that any tables, built by hand too, are those of such a set-up (`canonical`). It holds what anvil-chorus has. The other two decks are refused, until steps 2 and 3, for features that their set-ups hold: the first met is Birgi, God of Storytelling's mana on a cast (`manaOnCast`) for zada-hedron-grinder and High Market's mana held in reserve (`manaReserve`) for broodfire-hatchery; behind them stand, among others, combo lines and the copy engine, and combo lines, the hatch engine, haste sources and combat modifiers |
+| `adapter/goldfish_trace.py` | The payment trace and the work counters: how both are counted and written, and Python's, taken from outside the exporter |
+| `adapter/goldfish_reference.py` | The reference player: Python's goldfish on given deals, in the shape of a binary's answer |
+| `adapter/goldfish_merge.py` | From games to a chunk's result, and to the published `goldfish` and `comboAssembly` sections by the exporter's own merge |
+| `adapter/goldfish_run.py` | Runs a goldfish binary on a request |
+| `bench/goldfish_reach.py` | Counts the outcomes of every condition that a game can reach, those inside a line among them, in a copy of the exporter made in memory |
+| `bench/goldfish_fields.py` | Python playing from the tables alone (`playing_from`); with one field at a time saying nothing, how many games change |
+| `bench/goldfish_test_inventory.py` | Which of the exporter's own whole-game tests a `dealt` request can replay |
+| `bench/goldfish_baseline.py` | Python's timings: one core, and the export's 16 processes |
+| `tests/test_goldfish_*.py`, `tests/goldfish_records.py` | Their tests. None needs a binary |
+| `results-stage2.md` | The ledger of stage 2 |
+
+**The deals** (`Deals` in `adapter/goldfish_wire.py`). `Seeded`: the binary shuffles, from one seed a chunk, so a game depends on those before it in its chunk. `Orders`: the one to three libraries that a game's shuffles gave, recorded from Python. `Dealt`: a hand and a library, from after the mulligan, for built cases and for tests of the exporter played again. A test of the exporter may deal other cards than the decklist it passes (35 do): its replay gives the dealt cards as the decklist, beside the test's own context.
+
+**What it checks**
+
+- **Python against itself**, for all three decks (`tests/test_goldfish_reference.py`): games recorded, played again from their deals alone and merged give the exporter's own chunks and the committed sections of `simulation.json`, at 10,000 games a deck. So a binary that gives the same games gives the published figures.
+- **The tables**: they are held to be what the exporter's set-up gives, field by field, and a set-up that the port does not play is refused with the path to the reason. Python plays 320 games from anvil-chorus's tables and nothing else with the same records, questions and counts of work (`test_the_tables_alone_give_the_same_games`). Every sum that a game makes of their numbers stays within 32 bits (`goldfish_tables.together`; the counts of `Work` have 64).
+- **A request**, when it is built (`goldfish_wire.request_of`) and again when it is sent (`goldfish_run.played`, `goldfish_wire.encode`), since a list of it may have changed between the two.
+- **An answer**, whole, before any of it is used.
+- **Fidelity**, beside equal records: the payment questions of a game in their order with their answers, as a count and a digest or in full, and how often four functions were called.
+
+**Its limits**
+
+- **What may be sent to it.** The harness checks everything the adapter can send and the declared kinds; stranger hand-built inputs are a listed limit (owner, 2026-12-29). The rest of this list says which are known.
+- **`run.started` and `wire.encode` check nothing** when they are called directly: neither is for a goldfish's request. Build it with `request_of` and send it with `goldfish_run.played`.
+- **A `Reducer` built by hand** may name a set of cards that no filter of the exporter's gives: the tables do not hold the filter.
+- **A built case calls Blood outside `playing_from`'s block.** Within it the exporter's module holds the tables' values and stand-ins, so a request is refused there, one that is right too (tried on 2026-12-29, raw output not kept). Edit the tables (`dataclasses.replace`), have Python play them inside the block (`goldfish_reference.play`), leave it, then build and send the request.
+- **What no game shows.** Of anvil-chorus's fields, 320 games show nothing of `vigilance`, `enters_tapped` and `search.types`, and seven say nothing in this deck: `cost.U`, `cost.B`, `cost.R`, `cost.G`, `cost.C`, `mana_delay`, `tap_used`. Equal records would not tell that a port reads them wrongly: they need built cases. Some others show in ten games or fewer (`results-stage2.md`, What anvil-chorus's games show of each field).
+- **`comboLethal` is 0 in every game of anvil-chorus**, and its assembly line is assembled in 33 of 10,000: of the first nothing is shown before zada-hedron-grinder.
+- **Fidelity is of questions and counts.** The order of work inside one question is left to review. The digest is a CRC-32, to find differences. A question's text leaves out a pool's `added`, which no question reads and `availableMana` shows; `refresh_pool` is counted whether or not the board has changed.
+- **A clock around `goldfish_run.played` counts the check of the request**, which walks every card of every recorded game. The binary's own `loop_ns` does not.
+- **The runs at 10,000 games kept no digest of the records**, only equal summaries. The test prints one now, the sha256 of each deck's games in play order; the next such run is the first to have it.
+
+**To add a deck or a field**
+
+- A new field of the tables takes three entries: its type in the dataclass, its key in `SET_UP`, its way back in `set_up_of`. `canonical` refuses the first deck or case that uses it when one is missing, and `tests/test_goldfish_schema.py` fails until its hand-kept lists say what is right there. A feature that brings a sum of its own adds it to `together`.
+- Before broodfire-hatchery plays through `playing_from`, `entry_trigger_times` needs its value from the tables: it stops a game there, and this deck's games call it, the hatch engine with a name of its own. zada-hedron-grinder's do not.
+- Two more reads are not supported and stop a game: `urzaKeep`, and a type word other than "Creature", "Legendary" and "Land". Neither deck needs them for the export's 10,000 games, none of which comes to such a read (`bench/results/goldfish_reach_zada-hedron-grinder_run2.json`, `goldfish_reach_broodfire-hatchery_run2.json`; for `urzaKeep`, `urza` is false each time that lines 7227 and 7252 of the exporter ask).
 
 ## Results
 

@@ -50,6 +50,18 @@ def test_no_run_starts_another_binary_than_the_one_recorded(start, monkeypatch, 
     assert not (tmp_path / "started").exists()
 
 
+def test_a_table_of_its_own_gives_its_own_binary_and_its_own_check(tmp_path):
+    # As the goldfish's (goldfish_run.STAGES). The label is one of ``run.STAGES``
+    # too, whose binary is another and is the one recorded there.
+    path = tmp_path / "goldfish"
+    path.write_text("not the mana engine")
+    recorded = run.Stage("0" * 8, tmp_path, (), path, "dea1f3027a06f5941dec4baa0da55531b2a3f282")
+    assert run.binary_of(run.STAGE_1, stages={run.STAGE_1: recorded}) == path
+    path.write_text("another")
+    with pytest.raises(ValueError, match="stage1: .*/goldfish has the sha1 [0-9a-f]{40}, not the one recorded, dea1f302"):
+        run.binary_of(run.STAGE_1, stages={run.STAGE_1: recorded})
+
+
 def test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s(monkeypatch, tmp_path):
     # Not told by the real binaries, whose answers are the same on any number of
     # threads. The one here writes what it is told; the caller has a setting of its own.

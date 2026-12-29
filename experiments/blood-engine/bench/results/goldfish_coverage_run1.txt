@@ -1,0 +1,35 @@
+Command, zsh, from the repository root: export BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests/test_goldfish_*.py; then coverage combine and coverage report -m with the same --rcfile
+Settings: 320 games a deck; exporter and decks as at commit 6bc140d2; experiments/blood-engine as stage 2's step 0 leaves it. In this file paths of this machine are cut to their end, its name is left out, and the lines of coverage combine, which are of data files alone, are not kept
+Tue Dec 29 16:43:46 UTC 2026
+16:43  up 12 days,  7:44, 14 users, load averages: 19.77 28.86 33.83
+........................................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+.............................................................            [100%]
+277 passed in 114.54s (0:01:54)
+  data._warn(str(exc))
+  data._warn(str(exc))
+  data._warn(str(exc))
+Combined 0 files, 3 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_merge.py             25      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         76      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               17      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           279      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py             77      1    99%   130
+experiments/blood-engine/adapter/goldfish_wire.py             133      0   100%
+experiments/blood-engine/adapter/run.py                       154     90    42%   62, 67-72, 82-89, 107, 117, 123-124, 130-149, 160, 165, 169, 174, 179, 216-221, 240-251, 256-268, 273-274, 281-288, 294-296, 304-308
+experiments/blood-engine/adapter/wire.py                      183     58    68%   254-264, 268-270, 274-277, 281-282, 286-289, 305-309, 318-327, 332, 342-361, 365
+experiments/blood-engine/bench/compare.py                     228    174    24%   98-115, 119, 123, 128-137, 141-145, 149, 153-161, 170-177, 181-190, 204-213, 221-233, 238-242, 249-264, 268-290, 296-311, 315, 319, 325-329, 334, 344-357, 361-364, 368-376, 380-397, 401
+experiments/blood-engine/bench/compare_stages.py              118    118     0%   29-213
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_fields.py             105      0   100%
+experiments/blood-engine/bench/goldfish_reach.py              126      0   100%
+experiments/blood-engine/bench/goldfish_test_inventory.py     137      1    99%   92
+experiments/blood-engine/bench/python_baseline.py             128     69    46%   38, 51-52, 70-72, 93-95, 111-145, 159-170, 175-200, 204-211, 215
+experiments/blood-engine/bench/shuffle_share.py                47     47     0%   15-80
+-----------------------------------------------------------------------------------------
+TOTAL                                                        1901    558    71%
+Tue Dec 29 16:45:41 UTC 2026
+16:45  up 12 days,  7:46, 14 users, load averages: 26.43 28.24 32.93

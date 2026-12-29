@@ -1,0 +1,1536 @@
+Tue Dec 29 17:24:20 UTC 2026
+17:24  up 12 days,  8:25, 14 users, load averages: 13.44 11.21 14.71
+Command, zsh, from the repository root: uv run --with pytest python mutate.py COPY (a throwaway driver, not kept; COPY: a copy of the working tree)
+Settings: BLOOD_PARITY_GAMES=160; each edit below is made alone in COPY, `python -m pytest -q -x experiments/blood-engine/tests/test_goldfish_FILE.py` is run there and the edit is put back. After the run, paths of this machine were cut from this file to their end (#PATH/)
+
+unchanged reference (0, '17 passed in 11.72s')
+unchanged tables (0, '126 passed in 4.92s')
+unchanged schema (0, '9 passed in 9.20s')
+unchanged wire (0, '64 passed in 2.07s')
+unchanged bench (0, '11 passed in 62.10s (0:01:02)')
+killed  - reference: whole floats not checked
+    adapter/goldfish_reference.py: ' or not value.is_integer():' -> ':'
+    test_goldfish_reference.py: test_a_record_that_the_wire_would_change_is_refused
+    assertion: Failed: DID NOT RAISE ValueError
+        | _____________ test_a_record_that_the_wire_would_change_is_refused ______________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:278: in test_a_record_that_the_wire_would_change_is_refused
+        |     with pytest.raises(ValueError, match=f"{next(iter(changed))} of turn 4 is"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 16 passed in 14.92s
+killed  - reference: types not checked
+    adapter/goldfish_reference.py: 'type(value) is not (float if field in FLOATS else int) or ' -> ''
+    test_goldfish_reference.py: test_a_record_that_the_wire_would_change_is_refused
+    assertion: Failed: DID NOT RAISE ValueError
+        | _____________ test_a_record_that_the_wire_would_change_is_refused ______________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:278: in test_a_record_that_the_wire_would_change_is_refused
+        |     with pytest.raises(ValueError, match=f"{next(iter(changed))} of turn 4 is"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 16 passed in 11.91s
+killed  - reference: libraries left over let through
+    adapter/goldfish_reference.py: 'if isinstance(deals, Orders) and len(dealt) !=' -> 'if False and len(dealt) !='
+    test_goldfish_reference.py: test_an_order_too_few_and_one_too_many_are_refused
+    assertion: Failed: DID NOT RAISE ValueError
+        | ______________ test_an_order_too_few_and_one_too_many_are_refused ______________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:221: in test_an_order_too_few_and_one_too_many_are_refused
+        |     with pytest.raises(ValueError, match="deal: game 0 left 1 libraries over"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 14 passed in 12.13s
+killed  - reference: seed off by one
+    adapter/goldfish_reference.py: 'random.seed(deals.seed)' -> 'random.seed(deals.seed + 1)'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+    assertion: assert -8488940614520578642 == 266822127660418032
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:68: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     assert generator() == after
+        | E   assert -8488940614520578642 == 266822127660418032
+        | E    +  where -8488940614520578642 = generator()
+        | 1 failed in 0.14s
+killed  - reference: the deals' library recorded before the shuffle
+    adapter/goldfish_reference.py: '            shuffle(library)\n' -> '            dealt.append(list(library)); shuffle(library); return\n'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+    assertion: ValueError: deal: game 1 asks for a library after its 1
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:74: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     again, used = goldfish_reference.play(deck, orders, "digest")
+        |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_reference.py:99: in play
+        |     found = exporter.simulate_goldfish_game(deck.decklist, deck.context, deck.threshold)
+        |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | scripts/export_simulation_results.py:9169: in simulate_goldfish_game
+        |     library, hand = commander_mulligan_goldfish(decklist, profiles, commander_colors, context["mulliganKeep"],
+        | scripts/export_simulation_results.py:6744: in commander_mulligan_goldfish
+        |     random.shuffle(library)
+        | experiments/blood-engine/adapter/goldfish_reference.py:120: in recording
+        |     raise ValueError(f"deal: game {index} asks for a library after its {len(dealt)}")
+        | E   ValueError: deal: game 1 asks for a library after its 1
+        | 1 failed in 0.28s
+killed  - reference: the dealt hand reversed
+    adapter/goldfish_reference.py: 'for card in start.hand]' -> 'for card in start.hand[::-1]]'
+    test_goldfish_reference.py: test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom
+    assertion: AssertionError: assert Game(shuffles...,1,2,3,4,5'])) == Game(shuffles...,1,2,3,4,5']))
+        | _ test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:242: in test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom
+        |     assert replace(game, shuffles=0) == after
+        | E   AssertionError: assert Game(shuffles...,1,2,3,4,5'])) == Game(shuffles...,1,2,3,4,5']))
+        | E     
+        | E     Omitting 3 identical items, use -vv to show
+        | E     Differing attributes:
+        | E     ['work']
+        | E     
+        | E     Drill down into differing attribute work:
+        | E       work: Work(asked=36, digest=1313894914, match=54, refresh_pool=69, combo_line_costs=0, assembly_tutor_cost=27, questions=['can 1:m:W0t:: 1 yes', 'can 1:m:W0t:: 3WW no', 'can 1:m:W0t:: 3W no', 'can 1:m:W0t:: 2W no', 'can 1:m:W0t:: 2 
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed, 15 passed in 13.30s
+killed  - merge: integers left in the float fields
+    adapter/goldfish_merge.py: '[float(value) for value in values] if field in FLOATS else values' -> 'values'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+    assertion: AssertionError: seed 14599011
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:69: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     assert canon(goldfish_merge.chunk_of(games)) == canon(native), f"seed {chunk.seed}"
+        | E   AssertionError: seed 14599011
+        | E   assert "dict{'lands'...0,9:0,10:0}]}" == "dict{'lands'...0,9:0,10:0}]}"
+        | E     
+        | E     Skipping 1368 identical leading characters in diff, use -v to show
+        | E     - :dict{1:[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],2:[0.0,0.0,0.0,0.0,1.0,0.0,0.0,1.0,0.0,0.0],3:[2.0,4.0,0.0,0.0,1.0,0.0,0.0,3.0,0.0,0.0],4:[5.0,9.0,0.0,3.0,1.0,1.0,3.0,4.0,4.0,3.0],5:[9.0,13.0,4.0,7.0,1.0,3.0,3.0,8.0,4.0,5.0],6:[13
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed in 0.14s
+killed  - merge: assembled before its turn only
+    adapter/goldfish_merge.py: 'first <= turn' -> 'first < turn'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[zada-hedron-grinder]
+    assertion: AssertionError: seed 14599011
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[zada-hedron-grinder] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:69: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     assert canon(goldfish_merge.chunk_of(games)) == canon(native), f"seed {chunk.seed}"
+        | E   AssertionError: seed 14599011
+        | E   assert "dict{'lands'...1,9:1,10:1}]}" == "dict{'lands'...1,9:1,10:1}]}"
+        | E     
+        | E     Skipping 2778 identical leading characters in diff, use -v to show
+        | E     - 5:0,6:0,7:1,8:1,9:1,10:1},dict{1:0,2:0,3:0,4:0,5:0,6:0,7:1,8:1,9:1,10:1}]}
+        | E     ?           ^                                              ^
+        | E     + 5:0,6:0,7:0,8:1,9:1,10:1},dict{1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:1,9:1,10:1}]}
+        | E     ?           ^                                              ^
+        | 1 failed, 3 passed in 2.58s
+killed  - merge: a field for its neighbour
+    adapter/goldfish_merge.py: '"pressure": "pressure"' -> '"pressure": "threats"'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+    assertion: AssertionError: seed 14599011
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:69: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     assert canon(goldfish_merge.chunk_of(games)) == canon(native), f"seed {chunk.seed}"
+        | E   AssertionError: seed 14599011
+        | E   assert "dict{'lands'...0,9:0,10:0}]}" == "dict{'lands'...0,9:0,10:0}]}"
+        | E     
+        | E     Skipping 1056 identical leading characters in diff, use -v to show
+        | E     - :[0,0,0,0,1,0,0,0,0,0],2:[0,6,0,0,1,0,0,0,0,0],3:[5,11,0,4,1,0,3,0,6,4],4:[11,14,5,10,2,1,4,6,13,4],5:[15,17,11,10,8,7,10,10,18,10],6:[15,24,15,15,12,12,14,10,22,15],7:[16,24,23,21,14,16,21,10,23,18],8:[16,25,23,28,15,16,26,10,27,24
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed in 0.10s
+killed  - merge: chunk sizes not checked
+    adapter/goldfish_merge.py: 'if [games for _, _, games, *_ in asked] != list(map(len, chunks)):' -> 'if False:'
+    test_goldfish_reference.py: test_sections_are_of_the_exports_chunks_alone
+    assertion: Failed: DID NOT RAISE ValueError
+        | ________________ test_sections_are_of_the_exports_chunks_alone _________________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:103: in test_sections_are_of_the_exports_chunks_alone
+        |     with pytest.raises(ValueError, match="the export's chunks do not have the games of these"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 9 passed in 9.67s
+killed  - trace: nested can_cast recorded
+    adapter/goldfish_trace.py: '        if self.answering:\n            return real(pool, pips)\n' -> '        if False:\n            return real(pool, pips)\n'
+    test_goldfish_reference.py: test_the_counters_are_the_calls_the_interpreter_sees[zada-hedron-grinder]
+    assertion: assert 642 == 637
+        | __ test_the_counters_are_the_calls_the_interpreter_sees[zada-hedron-grinder] ___
+        | experiments/blood-engine/tests/test_goldfish_reference.py:208: in test_the_counters_are_the_calls_the_interpreter_sees
+        |     assert sum(getattr(game.work, name) for game in games) == seen[name]
+        | E   assert 642 == 637
+        | E    +  where 642 = sum(<generator object test_the_counters_are_the_calls_the_interpreter_sees.<locals>.<genexpr> at 0x10baf5d20>)
+        | 1 failed, 4 passed in 6.31s
+killed  - trace: colours in the set's order
+    adapter/goldfish_trace.py: '(colour for colour in COLOURS if colour in atom)' -> 'atom'
+    test_goldfish_reference.py: test_the_trace_does_not_depend_on_the_hash_seed
+    assertion: assert "[Game(shuffl...,1:0,1']))]\n" == "[Game(shuffl...,1:0,1']))]\n"
+        | _______________ test_the_trace_does_not_depend_on_the_hash_seed ________________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:119: in test_the_trace_does_not_depend_on_the_hash_seed
+        |     assert found[0] == found[1]
+        | E   assert "[Game(shuffl...,1:0,1']))]\n" == "[Game(shuffl...,1:0,1']))]\n"
+        | E     
+        | E     Skipping 161768 identical leading characters in diff, use -v to show
+        | E     - 8, digest=3326430580, match=64, refresh_pool=84, combo_line_costs=29, assembly_tutor_cost=58, questions=['can 1:m:W0t:: 1 yes', 'can 1:m:W0t:: 2R no', 'can 1:m:W0t:: 2WW no', 'can 1:m:W0t:: 9 no', 'can 1:m:W0t:: 1WRG no', 'pay 1:m:W
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed, 10 passed in 11.53s
+killed  - trace: tapped sources unsorted
+    adapter/goldfish_trace.py: 'map(str, sorted(self.sources[source][0] for source in sources))' -> 'map(str, [self.sources[source][0] for source in sources])'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+    assertion: AssertionError: seed 14599011
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:75: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     assert (again, used) == (games, orders), f"seed {chunk.seed}"
+        | E   AssertionError: seed 14599011
+        | E   assert ([Game(shuffl...9, 39, 47]]])) == ([Game(shuffl...9, 39, 47]]]))
+        | E     
+        | E     At index 0 diff: [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2, 2, 0, 1, 0, 0, 0], [4, 0, 2, 4, 11, 5, 7, 1, 1, 1, 0, 0], [5, 0, 3, 5, 15, 9, 16, 1, 1, 1, 0, 0],
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed in 0.17s
+killed  - trace: sources not held
+    adapter/goldfish_trace.py: '(len(self.sources), atom.source))[0]' -> '(len(self.sources), None))[0]'
+    test_goldfish_reference.py: test_a_source_that_left_does_not_give_its_number_to_a_later_one
+    assertion: AssertionError: assert ['can 1:m:W0:...:: 2 no', ...] == ['can 1:m:W0:...:: 2 no', ...]
+        | _______ test_a_source_that_left_does_not_give_its_number_to_a_later_one ________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:175: in test_a_source_that_left_does_not_give_its_number_to_a_later_one
+        |     assert recorder.lines == [f"can 1:m:W{number}:: 2 no" for number in range(100)]
+        | E   AssertionError: assert ['can 1:m:W0:...:: 2 no', ...] == ['can 1:m:W0:...:: 2 no', ...]
+        | E     
+        | E     At index 5 diff: 'can 1:m:W0:: 2 no' != 'can 1:m:W5:: 2 no'
+        | E     Use -v to get more diff
+        | 1 failed, 12 passed in 11.58s
+killed  - trace: keep not written
+    adapter/goldfish_trace.py: ' {self.keep(keep)}"' -> '"'
+    test_goldfish_reference.py: test_the_lines_of_a_hand_worked_trace
+    assertion: AssertionError: assert ['can 3:m:W0t...1(RG)(WU) no'] == ['can 3:m:W0t...1(RG)(WU) no']
+        | ____________________ test_the_lines_of_a_hand_worked_trace _____________________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:157: in test_the_lines_of_a_hand_worked_trace
+        |     assert full.questions == [
+        | E   AssertionError: assert ['can 3:m:W0t...1(RG)(WU) no'] == ['can 3:m:W0t...1(RG)(WU) no']
+        | E     
+        | E     At index 1 diff: 'pay 3:m:W0t,C1t,C1t,WG2o4t,R-:: 1W 3:m:C1t,C1t,WG2o4t:0:0' != 'pay 3:m:W0t,C1t,C1t,WG2o4t,R-:: 1W 0W/9;1 3:m:C1t,C1t,WG2o4t:0:0'
+        | E     Use -v to get more diff
+        | 1 failed, 11 passed in 11.74s
+killed  - trace: a line's end left out of the digest
+    adapter/goldfish_trace.py: 'f"{line}\\n" for' -> 'f"{line}" for'
+    test_goldfish_reference.py: test_the_digest_is_crc_32
+    assertion: AssertionError: assert 2659403885 == 408365719
+        | __________________________ test_the_digest_is_crc_32 ___________________________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:183: in test_the_digest_is_crc_32
+        |     assert goldfish_trace.digest_of(["a", "b"]) == goldfish_trace.zlib.crc32(b"a\nb\n")
+        | E   AssertionError: assert 2659403885 == 408365719
+        | E    +  where 2659403885 = <function digest_of at 0x10767d3a0>(['a', 'b'])
+        | E    +    where <function digest_of at 0x10767d3a0> = goldfish_trace.digest_of
+        | E    +  and   408365719 = <built-in function crc32>(b'a\nb\n')
+        | E    +    where <built-in function crc32> = <module 'zlib' (built-in)>.crc32
+        | E    +      where <module 'zlib' (built-in)> = goldfish_trace.zlib
+        | 1 failed, 13 passed in 12.48s
+killed  - trace: refresh_pool not counted
+    adapter/goldfish_trace.py: '            self.calls[name] += 1' -> "            self.calls[name] += name != 'refresh_pool'"
+    test_goldfish_reference.py: test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]
+    assertion: assert 0 == 781
+        | ______ test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus] ______
+        | experiments/blood-engine/tests/test_goldfish_reference.py:208: in test_the_counters_are_the_calls_the_interpreter_sees
+        |     assert sum(getattr(game.work, name) for game in games) == seen[name]
+        | E   assert 0 == 781
+        | E    +  where 0 = sum(<generator object test_the_counters_are_the_calls_the_interpreter_sees.<locals>.<genexpr> at 0x1077d7920>)
+        | 1 failed, 1 passed in 2.90s
+killed  - trace: the phase left out
+    adapter/goldfish_trace.py: '("c" if pool.post_combat else "m")' -> '"m"'
+    test_goldfish_reference.py: test_the_lines_of_a_hand_worked_trace
+    assertion: AssertionError: assert ['can 3:m:W0t...1(RG)(WU) no'] == ['can 3:m:W0t...1(RG)(WU) no']
+        | ____________________ test_the_lines_of_a_hand_worked_trace _____________________
+        | experiments/blood-engine/tests/test_goldfish_reference.py:157: in test_the_lines_of_a_hand_worked_trace
+        |     assert full.questions == [
+        | E   AssertionError: assert ['can 3:m:W0t...1(RG)(WU) no'] == ['can 3:m:W0t...1(RG)(WU) no']
+        | E     
+        | E     At index 5 diff: 'can 4:ml:WUBRG3o1x,WU4rg:: 1(RG)(WU) no' != 'can 4:cl:WUBRG3o1x,WU4rg:: 1(RG)(WU) no'
+        | E     Use -v to get more diff
+        | 1 failed, 11 passed in 12.27s
+killed  - run: a refusal read as an answer
+    adapter/goldfish_run.py: 'if done.returncode:' -> 'if False:'
+    test_goldfish_wire.py: test_a_refusal_and_lines_that_are_no_timers
+    assertion: ValueError: stderr is not one line for each of 1 chunks, in order: 'chunk 0 loop_ns 5\ndeal: game 3\n'
+        | _________________ test_a_refusal_and_lines_that_are_no_timers __________________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:169: in test_a_refusal_and_lines_that_are_no_timers
+        |     goldfish_run.played(binary(stderr="chunk 0 loop_ns 5\ndeal: game 3\n", code=2), request)
+        | experiments/blood-engine/adapter/goldfish_run.py:27: in played
+        |     raise ValueError(f"stderr is not one line for each of {len(request.chunks)} chunks, in order: "
+        | E   ValueError: stderr is not one line for each of 1 chunks, in order: 'chunk 0 loop_ns 5\ndeal: game 3\n'
+        | 1 failed, 36 passed in 1.32s
+killed  - run: timers not checked
+    adapter/goldfish_run.py: 'if not timed:' -> 'if False:'
+    test_goldfish_wire.py: test_a_refusal_and_lines_that_are_no_timers
+    assertion: AttributeError: 'NoneType' object has no attribute 'groups'
+        | _________________ test_a_refusal_and_lines_that_are_no_timers __________________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:173: in test_a_refusal_and_lines_that_are_no_timers
+        |     goldfish_run.played(binary(answer_of([games]), stderr), request)
+        | experiments/blood-engine/adapter/goldfish_run.py:29: in played
+        |     return Result(decoded(done.stdout, request), [int(ns) for ns in timed.groups()])
+        |                                                                     ^^^^^^^^^^^^
+        | E   AttributeError: 'NoneType' object has no attribute 'groups'
+        | 1 failed, 36 passed in 1.38s
+killed  - reach: outcomes swapped
+    bench/goldfish_reach.py: '"true" if value else "false"' -> '"false" if value else "true"'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 3}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 3}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 11 identical items, use -vv to show
+        | E     Differing items:
+        | E     {(7, 'operand', 'card > 3'): {'true': 1, 'false': 2}} != {(7, 'operand', 'card > 3'): {'true': 2, 'false': 1}}
+        | E     {(11, 'while', 'total > 100'): {'true': 1, 'false': 5}} != {(11, 'while', 'total > 100'): {'true': 5, 'false': 1}}
+        | E     {(7, 'operand', 'card > 3 or deep'): {'true': 1, 'false': 2}} != {(7, 'operand', 'card > 3 or deep'): {'true': 2, 'false': 1}}
+        | E     {(7, 'operand', 'card'): {'true': 1, 'false': 3}} != {(7, 'operand', 'card'): {'true': 3, 'false': 1}}...
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed in 0.11s
+killed  - reach: the filter not counted
+    bench/goldfish_reach.py: '[self.site("filter", test) for test in node.ifs]' -> 'node.ifs'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 16 identical items, use -vv to show
+        | E     Right contains 2 more items:
+        | E     {(13, 'filter', 'each < 5'): {'false': 1, 'true': 1},
+        | E      (13, 'filter', 'each > 1'): {'false': 2, 'true': 2}}
+        | E     Use -v to get more diff
+        | 1 failed in 0.13s
+killed  - reach: other games let through
+    bench/goldfish_reach.py: 'if found != expected:' -> 'if False:'
+    test_goldfish_bench.py: test_a_counting_copy_that_plays_other_games_is_refused
+    assertion: Failed: DID NOT RAISE SystemExit
+        | ____________ test_a_counting_copy_that_plays_other_games_is_refused ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:134: in test_a_counting_copy_that_plays_other_games_is_refused
+        |     with pytest.raises(SystemExit, match="anvil-chorus: the counting copy plays other games than the exporter"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE SystemExit
+        | 1 failed, 4 passed in 45.54s
+killed  - inventory: a spy taken for a deal
+    bench/goldfish_test_inventory.py: 'DEAL = {"commander' -> 'DEAL = {"hatch_from_library", "commander'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+    assertion: AssertionError: HatchEngineGoldfishTests::test_no_hatch_without_the_commander
+        | ________________ test_the_inventory_puts_each_test_in_its_group ________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:188: in test_the_inventory_puts_each_test_in_its_group
+        |     assert (each["group"], each["tables_changed"], each["also_replaced"], each["deal_pinned"]) == (
+        | E   AssertionError: HatchEngineGoldfishTests::test_no_hatch_without_the_commander
+        | E   assert ('later', [], [], True) == ('spies', [], [], True)
+        | E     
+        | E     At index 0 diff: 'later' != 'spies'
+        | E     Use -v to get more diff
+        | 1 failed, 6 passed in 48.86s
+killed  - inventory: failing tests let through
+    bench/goldfish_test_inventory.py: '        if code:' -> '        if False:'
+    test_goldfish_bench.py: test_an_inventory_of_failing_tests_is_no_inventory
+    assertion: AssertionError: assert 0 == 1
+        | ______________ test_an_inventory_of_failing_tests_is_no_inventory ______________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:212: in test_an_inventory_of_failing_tests_is_no_inventory
+        |     assert done.returncode == 1
+        | E   AssertionError: assert 0 == 1
+        | E    +  where 0 = CompletedProcess(args=['PATH/python', 'PATH/hjqn2msd4_j...sts with a game whose hand and library are not its decklist: 0\n\nnow:\n\nlater:\n\nschema:\n\nunpinn
+        | 1 failed, 8 passed in 46.72s
+killed  - inventory: whether the deal is pinned not looked at
+    bench/goldfish_test_inventory.py: 'if not all(game["pinned"] for game in games):' -> 'if False:'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+    assertion: AssertionError: TurnOneDrawTests::test_the_goldfish_methodology_states_the_turn_1_draw
+        | ________________ test_the_inventory_puts_each_test_in_its_group ________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:188: in test_the_inventory_puts_each_test_in_its_group
+        |     assert (each["group"], each["tables_changed"], each["also_replaced"], each["deal_pinned"]) == (
+        | E   AssertionError: TurnOneDrawTests::test_the_goldfish_methodology_states_the_turn_1_draw
+        | E   assert ('now', ['GOL...'], [], False) == ('unpinned', ...'], [], False)
+        | E     
+        | E     At index 0 diff: 'now' != 'unpinned'
+        | E     Use -v to get more diff
+        | 1 failed, 6 passed in 44.93s
+killed  - inventory: a function no game reaches taken for a spy
+    bench/goldfish_test_inventory.py: 'if name.split(".")[0] in IN_A_GAME}' -> '}'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+    assertion: AssertionError: ExportManaCountsWiringTests::test_a_coloured_export_hands_each_turn_its_own_games
+        | ________________ test_the_inventory_puts_each_test_in_its_group ________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:188: in test_the_inventory_puts_each_test_in_its_group
+        |     assert (each["group"], each["tables_changed"], each["also_replaced"], each["deal_pinned"]) == (
+        | E   AssertionError: ExportManaCountsWiringTests::test_a_coloured_export_hands_each_turn_its_own_games
+        | E   assert ('spies', ['G...'], [], False) == ('never', ['G...llel'], False)
+        | E     
+        | E     At index 0 diff: 'spies' != 'never'
+        | E     Use -v to get more diff
+        | 1 failed, 6 passed in 169.35s (0:02:49)
+killed  - inventory: a combat modifier no deck has let through
+    bench/goldfish_test_inventory.py: 'found |= {f"combat modifier {key}"' -> '{f"combat modifier {key}"'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+    assertion: AssertionError: CombatModifierGoldfishTests::test_combat_celebrant_exerts_every_other_turn_and_sits_out
+        | ________________ test_the_inventory_puts_each_test_in_its_group ________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:188: in test_the_inventory_puts_each_test_in_its_group
+        |     assert (each["group"], each["tables_changed"], each["also_replaced"], each["deal_pinned"]) == (
+        | E   AssertionError: CombatModifierGoldfishTests::test_combat_celebrant_exerts_every_other_turn_and_sits_out
+        | E   assert ('later', ['C...S'], [], True) == ('never', ['C...S'], [], True)
+        | E     
+        | E     At index 0 diff: 'later' != 'never'
+        | E     Use -v to get more diff
+        | 1 failed, 6 passed in 68.81s (0:01:08)
+killed  - reach: enums made anew
+    bench/goldfish_reach.py: 'if not isinstance(vars(exporter).get(name), enum.EnumType):' -> 'if True:'
+    test_goldfish_bench.py: test_the_reach_of_a_decks_games[zada-hedron-grinder]
+    assertion: assert (1, "Tracebac..., 'tutor')\n") == (0, '')
+        | _____________ test_the_reach_of_a_decks_games[zada-hedron-grinder] _____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:113: in test_the_reach_of_a_decks_games
+        |     assert (done.returncode, done.stderr) == (0, "")
+        | E   assert (1, "Tracebac..., 'tutor')\n") == (0, '')
+        | E     
+        | E     At index 0 diff: 1 != 0
+        | E     Use -v to get more diff
+        | 1 failed, 2 passed in 28.91s
+killed  - reach: a loop left taken for one gone through
+    bench/goldfish_reach.py: 'outcome = "left"' -> 'outcome = "exhausted"'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 15 identical items, use -vv to show
+        | E     Differing items:
+        | E     {(30, 'for', 'cards'): {'empty': 1, 'exhausted': 1, 'left': 0}} != {(30, 'for', 'cards'): {'empty': 1, 'exhausted': 0, 'left': 1}}
+        | E     {(16, 'for', 'cards'): {'empty': 1, 'exhausted': 2, 'left': 0}} != {(16, 'for', 'cards'): {'empty': 1, 'exhausted': 1, 'left': 1}}
+        | E     {(25, 'for', 'cards'): {'empty': 0, 'exhausted': 2, 'left': 0}} != {(25, 'for', 'cards'): {'empty': 0, 'exhausted': 0, 'left': 2}}
+        | E     Use -v to get more diff
+        | 1 failed in 0.21s
+killed  - reach: an inner loop's break taken for the outer one's
+    bench/goldfish_reach.py: 'any(leaves(each, False) for each in node.body)' -> 'any(leaves(each, True) for each in node.body)'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 17 identical items, use -vv to show
+        | E     Differing items:
+        | E     {(22, 'for', 'cards'): {'empty': 1, 'exhausted': 1, 'left': 0}} != {(22, 'for', 'cards'): {'empty': 1, 'exhausted': 1}}
+        | E     Use -v to get more diff
+        | 1 failed in 0.29s
+killed  - reach: a loop left at a yield not told
+    bench/goldfish_reach.py: 'case ast.Return() | ast.Yield():' -> 'case ast.Return():'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 17 identical items, use -vv to show
+        | E     Differing items:
+        | E     {(34, 'for', 'cards'): {'empty': 0, 'exhausted': 1}} != {(34, 'for', 'cards'): {'empty': 0, 'exhausted': 1, 'left': 0}}
+        | E     Use -v to get more diff
+        | 1 failed in 0.35s
+killed  - reach: a loop's outcome counted once
+    bench/goldfish_reach.py: 'seen.get(outcome, 0) + 1' -> '1'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 17 identical items, use -vv to show
+        | E     Differing items:
+        | E     {(25, 'for', 'cards'): {'empty': 0, 'exhausted': 0, 'left': 1}} != {(25, 'for', 'cards'): {'empty': 0, 'exhausted': 0, 'left': 2}}
+        | E     Use -v to get more diff
+        | 1 failed in 0.18s
+killed  - reach: an inner function's return taken for the loop's
+    bench/goldfish_reach.py: '            case ast.FunctionDef():' -> '            case ast.ClassDef():'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+    assertion: AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | ____________ test_each_outcome_of_a_hand_worked_function_is_counted ____________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:86: in test_each_outcome_of_a_hand_worked_function_is_counted
+        |     assert counts == {
+        | E   AssertionError: assert {(4, 'if', 'n...lse': 1}, ...} == {(4, 'if', 'n...lse': 1}, ...}
+        | E     
+        | E     Omitting 17 identical items, use -vv to show
+        | E     Differing items:
+        | E     {(22, 'for', 'cards'): {'empty': 1, 'exhausted': 1, 'left': 0}} != {(22, 'for', 'cards'): {'empty': 1, 'exhausted': 1}}
+        | E     Use -v to get more diff
+        | 1 failed in 0.13s
+killed  - fields: a record counted for a trace
+    bench/goldfish_fields.py: 'sum(a != b for a, b in pairs)' -> '0'
+    test_goldfish_bench.py: test_the_fields_that_a_decks_games_show
+    assertion: assert False
+        | ___________________ test_the_fields_that_a_decks_games_show ____________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:154: in test_the_fields_that_a_decks_games_show
+        |     assert all(each["records"] <= each["records_or_traces"] for each in found.values())
+        | E   assert False
+        | E    +  where False = all(<generator object test_the_fields_that_a_decks_games_show.<locals>.<genexpr> at 0x109482b50>)
+        | 1 failed, 5 passed in 54.80s
+killed  - fields: a field that says nothing not told
+    bench/goldfish_fields.py: '"constant": changed == tables' -> '"constant": False'
+    test_goldfish_bench.py: test_the_fields_that_a_decks_games_show
+    assertion: AssertionError: cards.cost.U
+        | ___________________ test_the_fields_that_a_decks_games_show ____________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:149: in test_the_fields_that_a_decks_games_show
+        |     assert (found[field]["constant"], found[field]["records"]) == (constant, 20 if all_change else 0), field
+        | E   AssertionError: cards.cost.U
+        | E   assert (False, 0) == (True, 0)
+        | E     
+        | E     At index 0 diff: False != True
+        | E     Use -v to get more diff
+        | 1 failed, 5 passed in 51.71s
+killed  - fields: a pip left as it is
+    bench/goldfish_fields.py: 'replace(card, cost=without(card.cost, part))' -> 'card'
+    test_goldfish_bench.py: test_the_fields_that_a_decks_games_show
+    assertion: AssertionError: assert {'cards.cost.....cost.W', ...} == {'cards.cost....a_delay', ...}
+        | ___________________ test_the_fields_that_a_decks_games_show ____________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:151: in test_the_fields_that_a_decks_games_show
+        |     assert {field for field, each in found.items() if each["constant"]} == {
+        | E   AssertionError: assert {'cards.cost.....cost.W', ...} == {'cards.cost....a_delay', ...}
+        | E     
+        | E     Extra items in the left set:
+        | E     'cards.cost.W'
+        | E     'cards.cost.generic'
+        | E     Use -v to get more diff
+        | 1 failed, 5 passed in 48.64s
+killed  - fields: the turns off the exporter
+    bench/goldfish_fields.py: '"NUM_TURNS": tables.turns' -> '"NUM_TURNS": exporter.NUM_TURNS'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+    assertion: AssertionError: assert [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, com
+        | __________________ test_the_tables_alone_give_the_same_games ___________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:124: in test_the_tables_alone_give_the_same_games
+        |     assert goldfish_fields.played(replace(held, **wrong), 20) != goldfish_fields.played(held, 20)
+        | E   AssertionError: assert [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, combo_line_costs=0, assembly_tutor_cost
+        | E    +  where [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, combo_line_costs=0, assembly_tutor_cost=34, question
+        | E    +    where <function played at 0x109875800> = goldfish_fields.played
+        | E    +    and   Tables(turns=9, lethal_damage=40, meaningful_pressure=6, commander=30, commander_colours='W', cards=[Card(name='Aether...59, 60, 61, 63, 66, 70])], convoke=[9], every_type_cards=[37], assembly_lines=[AssemblyLine(slots=[[27]
+        | E    +  and   [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, combo_line_costs=0, assembly_tutor_cost=34, question
+        | E    +    where <function played at 0x109875800> = goldfish_fields.played
+        | 1 failed, 3 passed in 2.87s
+killed  - fields: what is not held can be asked for
+    bench/goldfish_fields.py: '__call__ = __eq__' -> '__call__'
+    test_goldfish_tables.py: test_a_value_that_the_tables_do_not_hold_cannot_be_used[<lambda>3]
+    assertion: Failed: DID NOT RAISE AssertionError
+        | ______ test_a_value_that_the_tables_do_not_hold_cannot_be_used[<lambda>3] ______
+        | experiments/blood-engine/tests/test_goldfish_tables.py:131: in test_a_value_that_the_tables_do_not_hold_cannot_be_used
+        |     with pytest.raises(AssertionError, match="a game uses LOTUS_TOKEN, which the tables do not hold"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE AssertionError
+        | 1 failed, 10 passed in 2.43s
+killed  - fields: a key that is not held read as None
+    bench/goldfish_fields.py: 'raise AssertionError(f"a game reads {key!r}, which the tables do not hold")' -> 'return None'
+    test_goldfish_tables.py: test_a_key_that_the_tables_do_not_hold_cannot_be_read
+    assertion: Failed: DID NOT RAISE AssertionError
+        | ____________ test_a_key_that_the_tables_do_not_hold_cannot_be_read _____________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:141: in test_a_key_that_the_tables_do_not_hold_cannot_be_read
+        |     with pytest.raises(AssertionError, match="a game (reads '(subtypes|urzaKeep)', which|asks whether 'cmc')"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE AssertionError
+        | 1 failed, 12 passed in 2.47s
+killed  - reference: a traced game's flags are its neighbour's
+    adapter/goldfish_reference.py: '    return games, None' -> "    return games if trace == 'off' else [Game(shuffles=game.shuffles, assembly=game.assembly, work=game.work, turns=[own[:7] + other[7:] for own, other in zip(game.turns, games[min(place ^ 1, len(games) - 1)].turns)]) for place, game in enumerate(games)], None"
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+    assertion: AssertionError: seed 14599011
+        | _ test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] _
+        | experiments/blood-engine/tests/test_goldfish_reference.py:72: in test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
+        |     assert (plain, untraced) == ([replace(game, work=None) for game in games], orders), f"seed {chunk.seed}"
+        | E   AssertionError: seed 14599011
+        | E   assert ([Game(shuffl...9, 39, 47]]])) == ([Game(shuffl...9, 39, 47]]]))
+        | E     
+        | E     At index 0 diff: [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2, 2, 0, 1, 0, 0, 0], [4, 0, 2, 4, 11, 5, 7, 1, 1, 1, 0, 0], [5, 0, 3, 5, 15, 9, 16, 1, 1, 1, 0, 0],
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed in 0.14s
+killed  - baseline: the same side first
+    bench/goldfish_baseline.py: 'SIDES if number % 2 else reversed(SIDES)' -> 'SIDES'
+    test_goldfish_bench.py: test_python_is_timed_on_both_sides_in_turn
+    assertion: AssertionError: assert [('one_core',...sses', False)] == [('processes'...core', False)]
+        | __________________ test_python_is_timed_on_both_sides_in_turn __________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:225: in test_python_is_timed_on_both_sides_in_turn
+        |     assert [(each["side"], each["warm_up"]) for each in deck["samples"]] == [
+        | E   AssertionError: assert [('one_core',...sses', False)] == [('processes'...core', False)]
+        | E     
+        | E     At index 0 diff: ('one_core', True) != ('processes', True)
+        | E     Use -v to get more diff
+        | 1 failed, 9 passed in 52.14s
+killed  - baseline: the warm-up in the figures
+    bench/goldfish_baseline.py: ' and not each["warm_up"]])' -> '])'
+    test_goldfish_bench.py: test_python_is_timed_on_both_sides_in_turn
+    assertion: assert 3 == 2
+        | __________________ test_python_is_timed_on_both_sides_in_turn __________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:234: in test_python_is_timed_on_both_sides_in_turn
+        |     assert len(side["cpu_s"]["samples"]) == 2
+        | E   assert 3 == 2
+        | E    +  where 3 = len([0.06016399999999998, 0.058037000000000005, 0.05660699999999999])
+        | 1 failed, 9 passed in 44.88s
+killed  - baseline: results not compared
+    bench/goldfish_baseline.py: '!= 1:\n        sys.exit' -> '> 99:\n        sys.exit'
+    test_goldfish_bench.py: test_samples_that_disagree_stop_the_timing
+    assertion: Failed: DID NOT RAISE SystemExit
+        | __________________ test_samples_that_disagree_stop_the_timing __________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:247: in test_samples_that_disagree_stop_the_timing
+        |     with pytest.raises(SystemExit, match="anvil-chorus: the samples do not all give the same result"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE SystemExit
+        | 1 failed, 10 passed in 45.58s
+killed  - fields: the lethal damage off the exporter
+    bench/goldfish_fields.py: '"GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage' -> '"GOLDFISH_LETHAL_DAMAGE_PROXY": exporter.GOLDFISH_LETHAL_DAMAGE_PROXY'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+    assertion: AssertionError: assert [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, com
+        | __________________ test_the_tables_alone_give_the_same_games ___________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:124: in test_the_tables_alone_give_the_same_games
+        |     assert goldfish_fields.played(replace(held, **wrong), 20) != goldfish_fields.played(held, 20)
+        | E   AssertionError: assert [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, combo_line_costs=0, assembly_tutor_cost
+        | E    +  where [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, combo_line_costs=0, assembly_tutor_cost=34, question
+        | E    +    where <function played at 0x108e19800> = goldfish_fields.played
+        | E    +    and   Tables(turns=10, lethal_damage=41, meaningful_pressure=6, commander=30, commander_colours='W', cards=[Card(name='Aethe...59, 60, 61, 63, 66, 70])], convoke=[9], every_type_cards=[37], assembly_lines=[AssemblyLine(slots=[[27]
+        | E    +  and   [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 1, 3, 5, 2...=110, digest=1593689750, match=153, refresh_pool=90, combo_line_costs=0, assembly_tutor_cost=34, question
+        | E    +    where <function played at 0x108e19800> = goldfish_fields.played
+        | 1 failed, 3 passed in 1.80s
+killed  - tables: numbers not in name order
+    adapter/goldfish_tables.py: 'return sorted(context["profiles"])' -> 'return list(context["profiles"])'
+    test_goldfish_tables.py: test_cards_read_by_hand
+    assertion: goldfish_schema.Refused: cards=['Kíli the Resourceful', 'Dáin, Lord of the Iron Hills', 'Bofur, Reliable Guardian // Concerted Care', 'Tataru Taru', 'Priest of Ancient Lore', 'Stoic Farmer', 'Fairgrou
+        | ___________________________ test_cards_read_by_hand ____________________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:40: in test_cards_read_by_hand
+        |     held = tables()
+        |            ^^^^^^^^
+        | experiments/blood-engine/tests/test_goldfish_tables.py:32: in tables
+        |     return tables_of(decklist, context, threshold)
+        |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_tables.py:417: in tables_of
+        |     return together(Tables(
+        | experiments/blood-engine/adapter/goldfish_tables.py:392: in together
+        |     raise refused("cards", names, "in name order, each once")
+        | E   goldfish_schema.Refused: cards=['Kíli the Resourceful', 'Dáin, Lord of the Iron Hills', 'Bofur, Reliable Guardian // Concerted Care', 'Tataru Taru', 'Priest of Ancient Lore', 'Stoic Farmer', 'Fairgrounds Warden', 'Deadeye Harpooner', 'O
+        | 1 failed in 0.06s
+killed  - tables: The One Ring untapped
+    adapter/goldfish_tables.py: 'profile["entersTapped"] or (' -> 'profile["entersTapped"] and ('
+    test_goldfish_tables.py: test_cards_read_by_hand
+    assertion: AssertionError: assert Card(name='Th..., early=False) == Card(name='Th..., early=False)
+        | ___________________________ test_cards_read_by_hand ____________________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:75: in test_cards_read_by_hand
+        |     assert replace(found, impact=0, is_threat=False, is_draw=False) == expected
+        | E   AssertionError: assert Card(name='Th..., early=False) == Card(name='Th..., early=False)
+        | E     
+        | E     Omitting 29 identical items, use -vv to show
+        | E     Differing attributes:
+        | E     ['enters_tapped']
+        | E     
+        | E     Drill down into differing attribute enters_tapped:
+        | E       enters_tapped: False != True
+        | 1 failed in 0.06s
+killed  - tables: the mulligan's keep off the wrong set
+    adapter/goldfish_tables.py: 'mulligan_keep=name in context["mulliganKeep"]' -> 'mulligan_keep=name in context["earlyCasts"]'
+    test_goldfish_tables.py: test_cards_read_by_hand
+    assertion: assert Card(name="Ca..., early=False) == Card(name="Ca..., early=False)
+        | ___________________________ test_cards_read_by_hand ____________________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:75: in test_cards_read_by_hand
+        |     assert replace(found, impact=0, is_threat=False, is_draw=False) == expected
+        | E   assert Card(name="Ca..., early=False) == Card(name="Ca..., early=False)
+        | E     
+        | E     Omitting 29 identical items, use -vv to show
+        | E     Differing attributes:
+        | E     ['mulligan_keep']
+        | E     
+        | E     Drill down into differing attribute mulligan_keep:
+        | E       mulligan_keep: False != True
+        | 1 failed in 0.06s
+killed  - tables: Maskwood Nexus changes nothing
+    adapter/goldfish_tables.py: 'for every in (False, True)' -> 'for every in (False, False)'
+    test_goldfish_tables.py: test_what_each_reducer_matches
+    assertion: AssertionError: assert {'Stoic Farme...e, True], ...} == {'Stoic Farme...e, True], ...}
+        | ________________________ test_what_each_reducer_matches ________________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:104: in test_what_each_reducer_matches
+        |     assert matched == {
+        | E   AssertionError: assert {'Stoic Farme...e, True], ...} == {'Stoic Farme...e, True], ...}
+        | E     
+        | E     Omitting 4 identical items, use -vv to show
+        | E     Differing items:
+        | E     {'Solemn Simulacrum': [False, False, False]} != {'Solemn Simulacrum': [False, True, False]}
+        | E     Use -v to get more diff
+        | 1 failed, 2 passed in 0.06s
+killed  - tables: threat flag off isDraw
+    adapter/goldfish_tables.py: 'is_threat=profile["isThreat"]' -> 'is_threat=profile["isDraw"]'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+    assertion: AssertionError: assert [Game(shuffle...s=None)), ...] == [Game(shuffle...s=None)), ...]
+        | __________________ test_the_tables_alone_give_the_same_games ___________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:121: in test_the_tables_alone_give_the_same_games
+        |     assert goldfish_fields.played(held, 160) == expected
+        | E   AssertionError: assert [Game(shuffle...s=None)), ...] == [Game(shuffle...s=None)), ...]
+        | E     
+        | E     At index 0 diff: Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 3, 5, 2, 2, 0, 0, 0, 0, 0], [4, 0, 0, 4, 11, 5, 7, 1, 0, 1, 0, 0], [5, 0, 0, 5, 15, 9, 16, 1, 0, 1, 0, 0], 
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed, 3 passed in 1.54s
+killed  - tables: damage of one turn bounded
+    adapter/goldfish_tables.py: 'tables.turns * sum(' -> 'sum('
+    test_goldfish_tables.py: test_refused[damage that a sum cannot hold]
+    assertion: Failed: DID NOT RAISE Refused
+        | _________________ test_refused[damage that a sum cannot hold] __________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 118 passed in 3.13s
+killed  - tables: the total not checked
+    adapter/goldfish_tables.py: 'if cost["total"] != sum(paid.values()):' -> 'if False:'
+    test_goldfish_tables.py: test_refused[a total that is not the sum]
+    assertion: Failed: DID NOT RAISE Refused
+        | __________________ test_refused[a total that is not the sum] ___________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 67 passed in 2.87s
+killed  - tables: a list of tutors too few
+    adapter/goldfish_tables.py: 'if len(line["fetches"]) != len(line["slots"]):' -> 'if False:'
+    test_goldfish_tables.py: test_refused[a slot with no list of tutors]
+    assertion: Failed: DID NOT RAISE Refused
+        | _________________ test_refused[a slot with no list of tutors] __________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 58 passed in 2.93s
+killed  - tables: a card's entering trigger let through
+    adapter/goldfish_tables.py: 'if name in module["CREATURE_ENTRY_TRIGGERS"]:' -> 'if False:'
+    test_goldfish_tables.py: test_a_module_table_that_the_port_does_not_hold_is_refused
+    assertion: Failed: DID NOT RAISE Refused
+        | __________ test_a_module_table_that_the_port_does_not_hold_is_refused __________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:400: in test_a_module_table_that_the_port_does_not_hold_is_refused
+        |     with pytest.raises(Unsupported, match="Farmer: CREATURE_ENTRY_TRIGGERS={.*a trigger as a creature enters"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 125 passed in 3.54s
+killed  - tables: a land with no entry rule
+    adapter/goldfish_tables.py: 'if (profile["isLand"] or profile["libraryLand"]) and profile["landEntry"] is None:' -> 'if False:'
+    test_goldfish_tables.py: test_refused[a land with no entry rule]
+    assertion: Failed: DID NOT RAISE Refused
+        | ___________________ test_refused[a land with no entry rule] ____________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 73 passed in 3.36s
+killed  - tables: a card with no profile
+    adapter/goldfish_tables.py: 'if strangers := sorted({*decklist, commander} - set(names)):' -> 'if strangers := sorted({*decklist} - set(names)):'
+    test_goldfish_tables.py: test_refused[a commander with no profile]
+    assertion: ValueError: 'Nobody' is not in list
+        | __________________ test_refused[a commander with no profile] ___________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:355: in test_refused
+        |     tables(changed(edit))
+        | experiments/blood-engine/tests/test_goldfish_tables.py:32: in tables
+        |     return tables_of(decklist, context, threshold)
+        |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_tables.py:419: in tables_of
+        |     meaningful_pressure=threshold, commander=names.index(commander),
+        |                                              ^^^^^^^^^^^^^^^^^^^^^^
+        | E   ValueError: 'Nobody' is not in list
+        | 1 failed, 120 passed in 3.48s
+killed  - tables: 257 cards
+    adapter/goldfish_tables.py: 'if len(names) > MOST_CARDS:' -> 'if False:'
+    test_goldfish_tables.py: test_refused[too many different cards]
+    assertion: Failed: DID NOT RAISE Refused
+        | ____________________ test_refused[too many different cards] ____________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 119 passed in 3.75s
+killed  - tables: MODULE without LOTUS_TOKEN
+    adapter/goldfish_tables.py: '    "LOTUS_TOKEN": Unread("the life-gain engine\'s and a combo line\'s, which are refused"),\n' -> ''
+    test_goldfish_tables.py: test_the_schema_names_every_module_value_a_game_can_read
+    assertion: AssertionError: assert {'CARD_TYPE_W...DOUBLER', ...} == dict_keys(['N...te_tags_lib'])
+        | ___________ test_the_schema_names_every_module_value_a_game_can_read ___________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:193: in test_the_schema_names_every_module_value_a_game_can_read
+        |     assert reads.keys() - standard == MODULE.keys.keys()
+        | E   AssertionError: assert {'CARD_TYPE_W...DOUBLER', ...} == dict_keys(['N...te_tags_lib'])
+        | E     
+        | E     Extra items in the left set:
+        | E     'LOTUS_TOKEN'
+        | E     Use -v to get more diff
+        | 1 failed, 22 passed in 2.21s
+killed  - tables: a place past the cards
+    adapter/goldfish_tables.py: 'max(cards) >= len(names)' -> 'max(cards) > len(names)'
+    test_goldfish_wire.py: test_tables_that_do_not_hold_together[change0-commander=72 is not a place in]
+    assertion: IndexError: list index out of range
+        | _ test_tables_that_do_not_hold_together[change0-commander=72 is not a place in] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:120: in test_tables_that_do_not_hold_together
+        |     request_of(replace(TABLES, **change), [Seeded(seed=1, games=1)])
+        | experiments/blood-engine/adapter/goldfish_wire.py:186: in request_of
+        |     together(tables)
+        | experiments/blood-engine/adapter/goldfish_tables.py:401: in together
+        |     deck = [tables.cards[number] for number in [*tables.decklist, tables.commander]]
+        |             ^^^^^^^^^^^^^^^^^^^^
+        | E   IndexError: list index out of range
+        | 1 failed, 22 passed in 0.09s
+killed  - tables: a reducer's matches not looked at
+    adapter/goldfish_tables.py: 'for card in (each.card, *each.matches, *each.matches_every_type)]' -> 'for card in (each.card, *each.matches_every_type)]'
+    test_goldfish_wire.py: test_tables_that_do_not_hold_together[change5-reducers=500]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _________ test_tables_that_do_not_hold_together[change5-reducers=500] __________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:119: in test_tables_that_do_not_hold_together
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 27 passed in 0.11s
+killed  - tables: cards in any order
+    adapter/goldfish_tables.py: 'if names != sorted(set(names)):' -> 'if False:'
+    test_goldfish_wire.py: test_tables_that_do_not_hold_together[change8-is not in name order, each once]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _ test_tables_that_do_not_hold_together[change8-is not in name order, each once] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:119: in test_tables_that_do_not_hold_together
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 30 passed in 0.10s
+killed  - tables: a flag declared a text
+    adapter/goldfish_tables.py: '"manaOnce": Only([]),' -> '"isDraw": TEXT, "manaOnce": Only([]),'
+    test_goldfish_schema.py: ERROR ../../../../../../../..experiments/blood-engine/tests/test_goldfish_schema.py
+    assertion: goldfish_schema.Refused: the set-up: context: profiles: Kíli the Resourceful: isDraw=True is not a text
+        | ___________________ ERROR collecting test_goldfish_schema.py ___________________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:170: in <module>
+        |     TABLES = tables_of(set_up())
+        |              ^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/tests/test_goldfish_schema.py:167: in tables_of
+        |     return goldfish_tables.tables_of(whole["decklist"], whole["context"], whole["meaningful_threshold"])
+        |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_tables.py:411: in tables_of
+        |     held("the set-up", {"decklist": decklist, "context": context, "meaningful_threshold": threshold,
+        | experiments/blood-engine/adapter/goldfish_schema.py:266: in held
+        |     walked(value, kind)
+        | experiments/blood-engine/adapter/goldfish_schema.py:248: in walked
+        |     walked(part, of)
+        | experiments/blood-engine/adapter/goldfish_schema.py:248: in walked
+        |     walked(part, of)
+        | experiments/blood-engine/adapter/goldfish_schema.py:248: in walked
+        |     walked(part, of)
+        | experiments/blood-engine/adapter/goldfish_schema.py:248: in walked
+        |     walked(part, of)
+        | experiments/blood-engine/adapter/goldfish_schema.py:245: in walked
+        |     raise Refused(value, kind)
+        | E   goldfish_schema.Refused: the set-up: context: profiles: Kíli the Resourceful: isDraw=True is not a text
+        | 1 error in 0.07s
+killed  - tables: an impact said to be unread
+    adapter/goldfish_tables.py: '"creatureDevotion": Only(None),' -> '"creatureDevotion": Only(None), "impact": SET_UP_ALONE,'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert {'.context.as...Refused', ...} == {'.context.as...Refused', ...}
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:330: in test_every_declared_path_refuses_every_wrong_value
+        |     assert unread == (NOT_CARRIED if tree == "the set-up" else set())
+        | E   AssertionError: assert {'.context.as...Refused', ...} == {'.context.as...Refused', ...}
+        | E     
+        | E     Extra items in the left set:
+        | E     '.context.profiles.*.impact'
+        | E     Use -v to get more diff
+        | 1 failed in 4.14s
+killed  - tables: reducers said to be unread
+    adapter/goldfish_tables.py: '"reducers": ByName(REDUCER),' -> '"reducers": METHOD_TEXT,'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert {'.context.as...Refused', ...} == {'.context.as...Refused', ...}
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:330: in test_every_declared_path_refuses_every_wrong_value
+        |     assert unread == (NOT_CARRIED if tree == "the set-up" else set())
+        | E   AssertionError: assert {'.context.as...Refused', ...} == {'.context.as...Refused', ...}
+        | E     
+        | E     Extra items in the left set:
+        | E     '.context.spellCostReducers|1.reducers'
+        | E     Use -v to get more diff
+        | 1 failed in 4.30s
+killed  - tables: {X} declared a number
+    adapter/goldfish_tables.py: '"X": Only(0)})' -> '"X": WHOLE})'
+    test_goldfish_tables.py: test_refused[{X}]
+    assertion: Failed: DID NOT RAISE Refused
+        | ______________________________ test_refused[{X}] _______________________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 60 passed in 2.79s
+killed  - tables: a key that may be missing
+    adapter/goldfish_tables.py: '**ADDED}, frozenset(ADDED))' -> '**ADDED}, frozenset(ADDED) | {"cmc"})'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...rror('cmc')")] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...rror('cmc')")] == []
+        | E     
+        | E     Left contains 2 more items, first extra item: (Spot(path='.context.profiles.*', keys=('context', 'profiles', 'Kíli the Resourceful'), kind=Keys(keys={'name': Text(a...'urzaKeep', 'cmc', 'stationBody', 'manaReserve', 'landEngineHeld', 
+        | E     Use -v to get more diff
+        | 1 failed in 4.11s
+killed  - tables: a profile of another name
+    adapter/goldfish_tables.py: 'ByName(PROFILE, own="name")' -> 'ByName(PROFILE)'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...omancer's M")] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...omancer's M")] == []
+        | E     
+        | E     Left contains one more item: (Spot(path='.context.profiles', keys=('context', 'profiles'), kind=ByName(kind=Keys(keys={'name': Text(ascii=False), '...Party // At the Door\', \'Anointed Procession\', \'Appa, Steadfast Guardian\', \'Arc
+        | E     Use -v to get more diff
+        | 1 failed in 4.26s
+killed  - tables: a filter there is not
+    adapter/goldfish_tables.py: '"spells": OneOf(tuple(map(Only, sorted(exporter.SPELL_COST_REDUCER_FILTERS))))}' -> '"spells": TEXT}'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...let through')] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 2 more items, first extra item: (Spot(path='.context.spellCostReducers|1.reducers.*|0.spells', keys=('context', 'spellCostReducers', 'reducers', 'Pear...', 'spells'), kind=Text(ascii=False)), 'a text', "refused with anot
+        | E     Use -v to get more diff
+        | 1 failed in 4.54s
+killed  - tables: a line of no slot
+    adapter/goldfish_tables.py: 'Each(list, SLOT, least=1)' -> 'Each(list, SLOT)'
+    test_goldfish_tables.py: test_refused[no slot]
+    assertion: Failed: DID NOT RAISE Refused
+        | ____________________________ test_refused[no slot] _____________________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 57 passed in 3.17s
+killed  - tables: a mana of no colour
+    adapter/goldfish_tables.py: 'Each(frozenset, COLOUR, least=1)' -> 'Each(frozenset, COLOUR)'
+    test_goldfish_tables.py: test_refused[a mana of no colour]
+    assertion: Failed: DID NOT RAISE Refused
+        | ______________________ test_refused[a mana of no colour] _______________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 55 passed in 3.35s
+killed  - tables: a colour twice
+    adapter/goldfish_tables.py: '"commanderColors": Each(list, COLOUR, once=True)' -> '"commanderColors": Each(list, COLOUR)'
+    test_goldfish_tables.py: test_refused[the commander's colours twice]
+    assertion: Failed: DID NOT RAISE Refused
+        | _________________ test_refused[the commander's colours twice] __________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 56 passed in 3.28s
+killed  - tables: a land type of any text
+    adapter/goldfish_tables.py: 'LandTypes = Annotated[list[str], Each(list, LAND_TYPE, once=True)]' -> 'LandTypes = list[str]'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert [(Spot(path='...let through')] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 5 more items, first extra item: (Spot(path='.tables.cards.*.search|0.types.*', keys=('tables', 'cards', 6, 'search', 'types', 0), kind=Text(ascii=False)), 'a text', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 6.53s
+killed  - tables: colours of any text
+    adapter/goldfish_tables.py: 'Colours = Annotated[str, Letters(COLOURS)]' -> 'Colours = str'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert [(Spot(path='...let through')] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 5 more items, first extra item: (Spot(path='.tables.commander_colours', keys=('tables', 'commander_colours'), kind=Text(ascii=False)), 'a text', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 6.84s
+killed  - schema: a flag for a number
+    adapter/goldfish_schema.py: 'type(value) is int and' -> 'isinstance(value, int) and'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 39 more items, first extra item: (Spot(path='.context.profiles.*.cmc', keys=('context', 'profiles', 'Kíli the Resourceful', 'cmc'), kind=Whole(least=0, most=2147483647)), 'a bool', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.87s
+killed  - schema: a float for a number
+    adapter/goldfish_schema.py: 'type(value) is int and' -> 'value == int(value) and'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:326: in test_every_declared_path_refuses_every_wrong_value
+        |     found = list(outcomes(tree))
+        |             ^^^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/tests/test_goldfish_schema.py:278: in outcomes
+        |     for spot in spots(whole, kind):
+        |                 ^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/tests/test_goldfish_schema.py:75: in spots
+        |     yield from spots(part, of, f"{path}.{'*' if isinstance(kind, (Each, ByName)) else key}", (*keys, key))
+        | experiments/blood-engine/tests/test_goldfish_schema.py:75: in spots
+        |     yield from spots(part, of, f"{path}.{'*' if isinstance(kind, (Each, ByName)) else key}", (*keys, key))
+        | experiments/blood-engine/tests/test_goldfish_schema.py:75: in spots
+        |     yield from spots(part, of, f"{path}.{'*' if isinstance(kind, (Each, ByName)) else key}", (*keys, key))
+        | experiments/blood-engine/tests/test_goldfish_schema.py:75: in spots
+        |     yield from spots(part, of, f"{path}.{'*' if isinstance(kind, (Each, ByName)) else key}", (*keys, key))
+        | experiments/blood-engine/tests/test_goldfish_schema.py:69: in spots
+        |     held("", value, each)
+        | experiments/blood-engine/adapter/goldfish_schema.py:266: in held
+        |     walked(value, kind)
+        | experiments/blood-engine/adapter/goldfish_schema.py:244: in walked
+        |     if not is_of(value, kind):
+        |            ^^^^^^^^^^^^^^^^^^
+        | experiments/blood-engine/adapter/goldfish_schema.py:191: in is_of
+        |     return value == int(value) and kind.least <= value <= kind.most
+        |                     ^^^^^^^^^^
+        | E   TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+        | 1 failed in 0.09s
+killed  - schema: numbers below the least
+    adapter/goldfish_schema.py: 'kind.least <= value <= kind.most' -> 'value <= kind.most'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...s mana'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...s mana'), ...] == []
+        | E     
+        | E     Left contains 39 more items, first extra item: (Spot(path='.context.profiles.*.cmc', keys=('context', 'profiles', 'Kíli the Resourceful', 'cmc'), kind=Whole(least=0, most=2147483647)), 'a number below 0', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.72s
+killed  - schema: numbers above the most
+    adapter/goldfish_schema.py: 'kind.least <= value <= kind.most' -> 'kind.least <= value'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...s mana'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...s mana'), ...] == []
+        | E     
+        | E     Left contains 39 more items, first extra item: (Spot(path='.context.profiles.*.cmc', keys=('context', 'profiles', 'Kíli the Resourceful', 'cmc'), kind=Whole(least=0, most=2147483647)), 'a huge number', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.49s
+killed  - schema: a number for a flag
+    adapter/goldfish_schema.py: 'return type(value) is bool' -> 'return value in (0, 1)'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 32 more items, first extra item: (Spot(path='.context.profiles.*.isColorless', keys=('context', 'profiles', 'Kíli the Resourceful', 'isColorless'), kind=Flag()), 'a float', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.27s
+killed  - schema: a text that is not ASCII
+    adapter/goldfish_schema.py: ' and (value.isascii() or not kind.ascii)' -> ''
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the answer]
+    assertion: assert [(Spot(path='... range(128)')] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the answer] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='... range(128)')] == []
+        | E     
+        | E     Left contains 2 more items, first extra item: (Spot(path='.chunks.*.*.work|0.questions|0.*', keys=('chunks', 0, 0, 'work', 'questions', 0), kind=Text(ascii=True)), 'a text', "refused with another path: 'ascii' codec can't encode chara
+        | E     Use -v to get more diff
+        | 1 failed, 2 passed in 6.20s
+killed  - schema: a text of any letters
+    adapter/goldfish_schema.py: 'type(value) is str and value == "".join(letter for letter in kind.of if letter in value)' -> 'type(value) is str'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert [(Spot(path='...let through')] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 5 more items, first extra item: (Spot(path='.tables.commander_colours', keys=('tables', 'commander_colours'), kind=Letters(of='WUBRGC')), 'a text', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 6.17s
+killed  - schema: a value of another type for the only one
+    adapter/goldfish_schema.py: 'type(found) is type(value) and found == value' -> 'found == value'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 20 more items, first extra item: (Spot(path='.context.profiles.*.manaCost.X', keys=('context', 'profiles', 'Kíli the Resourceful', 'manaCost', 'X'), kind=Only(value=0)), 'the same as a float', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.17s
+killed  - schema: a subclass for its container
+    adapter/goldfish_schema.py: 'type(value) is kind.container and' -> 'isinstance(value, kind.container) and'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 9 more items, first extra item: (Spot(path='.decklist', keys=('decklist',), kind=Each(container=<class 'list'>, kind=Text(ascii=False), least=0, most=None, once=False)), 'a subclass of list', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.31s
+killed  - schema: any container
+    adapter/goldfish_schema.py: 'type(value) is kind.container and' -> "hasattr(value, '__len__') and"
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 152 more items, first extra item: (Spot(path='.decklist', keys=('decklist',), kind=Each(container=<class 'list'>, kind=Text(ascii=False), least=0, most=...=False)), 'a text', "refused with another path: the decklist and 
+        | E     Use -v to get more diff
+        | 1 failed in 4.56s
+killed  - schema: too few in a container
+    adapter/goldfish_schema.py: 'kind.least <= len(value) and (' -> '('
+    test_goldfish_schema.py: test_what_a_refusal_says
+    assertion: Failed: DID NOT RAISE Refused
+        | ___________________________ test_what_a_refusal_says ___________________________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:364: in test_what_a_refusal_says
+        |     with pytest.raises(Refused) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 8 passed in 6.42s
+killed  - schema: too many in a container
+    adapter/goldfish_schema.py: 'kind.most is None or len(value) <= kind.most' -> 'True'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals4- is not a list of 1 to 3]
+    assertion: Failed: DID NOT RAISE ValueError
+        | __ test_deals_that_the_decklist_cannot_give[deals4- is not a list of 1 to 3] ___
+        | experiments/blood-engine/tests/test_goldfish_wire.py:64: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 4 passed in 0.06s
+killed  - schema: a tuple of another length
+    adapter/goldfish_schema.py: 'type(value) is tuple and len(value) == len(kind.kinds)' -> 'type(value) is tuple'
+    test_goldfish_tables.py: test_refused[an entry rule with no types]
+    assertion: Failed: DID NOT RAISE Refused
+        | __________________ test_refused[an entry rule with no types] ___________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 69 passed in 3.13s
+killed  - schema: a key that is no text
+    adapter/goldfish_schema.py: 'type(value) is dict and all(type(name) is str for name in value)' -> 'type(value) is dict'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...let through')] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 4 more items, first extra item: (Spot(path='.context.spellCostReducers|1.reducers', keys=('context', 'spellCostReducers', 'reducers'), kind=ByName(kin...lue='convoke'), 'self': Only(value=True)}, may_lack=frozenset()))),
+        | E     Use -v to get more diff
+        | 1 failed in 4.18s
+killed  - schema: a Counter for a dict by name
+    adapter/goldfish_schema.py: 'type(value) is dict and all(type(name) is str for name in value)' -> 'isinstance(value, dict) and all(type(name) is str for name in value)'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 10 more items, first extra item: (Spot(path='.context.profiles', keys=('context', 'profiles'), kind=ByName(kind=Keys(keys={'name': Text(ascii=False), '...ionBody', 'landEngineHeld', 'xPaid', 'urzaKeep', 'manaReserve', 't
+        | E     Use -v to get more diff
+        | 1 failed in 4.16s
+killed  - schema: a Counter for a dict of keys
+    adapter/goldfish_schema.py: 'type(value) is dict and value.keys() <=' -> 'isinstance(value, dict) and value.keys() <='
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 24 more items, first extra item: (Spot(path='.context', keys=('context',), kind=Keys(keys={'profiles': ByName(kind=Keys(keys={'name': Text(ascii=False)...he method text's"), 'earlyMoved': Unread(why="the method text's")}
+        | E     Use -v to get more diff
+        | 1 failed in 4.45s
+killed  - schema: a key more
+    adapter/goldfish_schema.py: 'value.keys() <= kind.keys.keys() <= value.keys() | kind.may_lack' -> 'kind.keys.keys() <= value.keys() | kind.may_lack'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...more')"), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...more')"), ...] == []
+        | E     
+        | E     Left contains 24 more items, first extra item: (Spot(path='.context', keys=('context',), kind=Keys(keys={'profiles': ByName(kind=Keys(keys={'name': Text(ascii=False)...rlyMoved': Unread(why="the method text's")}, may_lack=frozenset())
+        | E     Use -v to get more diff
+        | 1 failed in 4.24s
+killed  - schema: a key less
+    adapter/goldfish_schema.py: 'value.keys() <= kind.keys.keys() <= value.keys() | kind.may_lack' -> 'value.keys() <= kind.keys.keys()'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 188 more items, first extra item: (Spot(path='.context', keys=('context',), kind=Keys(keys={'profiles': ByName(kind=Keys(keys={'name': Text(ascii=False)...arlyMoved': Unread(why="the method text's")}, may_lack=frozenset(
+        | E     Use -v to get more diff
+        | 1 failed in 4.26s
+killed  - schema: a subclass of a record
+    adapter/goldfish_schema.py: 'type(value) is kind.of and' -> 'isinstance(value, kind.of) and'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 13 more items, first extra item: (Spot(path='.tables', keys=('tables',), kind=Record(of=<class 'goldfish_tables.Tables'>, keys={'turns': Whole(least=0,...=None, once=False), least=0, most=None, once=False)}), least=0, mo
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 6.00s
+killed  - schema: a look-alike of a record
+    adapter/goldfish_schema.py: 'type(value) is kind.of and' -> "hasattr(value, '__dict__') and"
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 39 more items, first extra item: (Spot(path='.tables', keys=('tables',), kind=Record(of=<class 'goldfish_tables.Tables'>, keys={'turns': Whole(least=0,...one, once=False), least=0, most=None, once=False)}), least=0, most
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 6.42s
+killed  - schema: a field more
+    adapter/goldfish_schema.py: ' and vars(value).keys() == kind.keys.keys()' -> ''
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: assert [(Spot(path='...more')"), ...] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...more')"), ...] == []
+        | E     
+        | E     Left contains 13 more items, first extra item: (Spot(path='.tables', keys=('tables',), kind=Record(of=<class 'goldfish_tables.Tables'>, keys={'turns': Whole(least=0,..., least=0, most=None, once=False)}), least=0, most=None, once=Fals
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 6.79s
+killed  - schema: the first member alone looked at
+    adapter/goldfish_schema.py: 'for index, each in enumerate(value))\n        case Items' -> 'for index, each in list(enumerate(value))[:1])\n        case Items'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 12 more items, first extra item: (Spot(path='.context.profiles.*.typeWords.*', keys=('context', 'profiles', 'Kíli the Resourceful', 'typeWords', 0), kind=Text(ascii=False)), 'inf', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 4.32s
+killed  - schema: the first of a dict by name alone looked at
+    adapter/goldfish_schema.py: 'for name, each in value.items())' -> 'for name, each in list(value.items())[:1])'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert {'', '.contex...ription', ...} == {'', '.contex...ription', ...}
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:332: in test_every_declared_path_refuses_every_wrong_value
+        |     assert {path for path, _ in declared(TREES[tree][1])} == tried | unread | UNBREAKABLE[tree].keys()
+        | E   AssertionError: assert {'', '.contex...ription', ...} == {'', '.contex...ription', ...}
+        | E     
+        | E     Extra items in the left set:
+        | E     '.context.spellCostReducers|1.reducers.*|1.amount'
+        | E     '.context.profiles.*.landEntry|4.1'
+        | E     '.context.profiles.*.landRamp|1.basicOnly'
+        | E     '.context.profiles.*.landRamp|1.count'
+        | E     '.context.spellCostReducers|1.reducers.*|0.creatureType'...
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed in 0.23s
+killed  - schema: the path left out
+    adapter/goldfish_schema.py: '            refusal.path.insert(0, key)\n' -> ''
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='... text)'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='... text)'), ...] == []
+        | E     
+        | E     Left contains 2976 more items, first extra item: (Spot(path='.decklist', keys=('decklist',), kind=Each(container=<class 'list'>, kind=Text(ascii=False), least=0, most=None, once=False)), 'a bool', 'refused with another path: the set-u
+        | E     Use -v to get more diff
+        | 1 failed in 4.51s
+killed  - schema: a member twice
+    adapter/goldfish_schema.py: 'if isinstance(kind, Each) and kind.once and' -> 'if False and'
+    test_goldfish_tables.py: test_refused[the commander's colours twice]
+    assertion: Failed: DID NOT RAISE Refused
+        | _________________ test_refused[the commander's colours twice] __________________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:354: in test_refused
+        |     with pytest.raises(Unsupported) as refusal:
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE Refused
+        | 1 failed, 56 passed in 3.22s
+killed  - schema: the last refusal, not the nearest
+    adapter/goldfish_schema.py: 'nearest = max(refusals, key=lambda refusal: (len(refusal.path), refusal.names_keys()))' -> 'nearest = refusals[-1]'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: assert [(Spot(path='...self']"), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...self']"), ...] == []
+        | E     
+        | E     Left contains 66 more items, first extra item: (Spot(path='.context.spellCostReducers|1.reducers.*|0.amount', keys=('context', 'spellCostReducers', 'reducers', 'Pear... spellCostReducers: reducers: Pearl Medallion: keys that are not k
+        | E     Use -v to get more diff
+        | 1 failed in 4.39s
+killed  - schema: the parts of a record not walked
+    adapter/goldfish_schema.py: '((key, each, kind.keys[key]) for key, each in vars(value).items())' -> 'iter(())'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert {'', '.chunks...|0.seed', ...} == {'', '.version'}
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:332: in test_every_declared_path_refuses_every_wrong_value
+        |     assert {path for path, _ in declared(TREES[tree][1])} == tried | unread | UNBREAKABLE[tree].keys()
+        | E   AssertionError: assert {'', '.chunks...|0.seed', ...} == {'', '.version'}
+        | E     
+        | E     Extra items in the left set:
+        | E     '.tables.turns'
+        | E     '.tables.cards.*.entry|3.kind'
+        | E     '.tables.convoke.*'
+        | E     '.chunks.*|2.games'
+        | E     '.tables.commander'...
+        | E     
+        | E     ...Full output truncated, use '-vv' to show
+        | 1 failed, 1 passed in 4.55s
+killed  - wire: tables not held together
+    adapter/goldfish_wire.py: '    together(tables)\n' -> ''
+    test_goldfish_wire.py: test_tables_that_do_not_hold_together[change0-commander=72 is not a place in]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _ test_tables_that_do_not_hold_together[change0-commander=72 is not a place in] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:119: in test_tables_that_do_not_hold_together
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 22 passed in 0.11s
+killed  - wire: a request not walked
+    adapter/goldfish_wire.py: 'held("the request", Request(trace=trace, tables=tables, chunks=chunks), REQUEST)' -> 'Request(trace=trace, tables=tables, chunks=chunks)'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the request]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | _______ test_every_declared_path_refuses_every_wrong_value[the request] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 2026 more items, first extra item: (Spot(path='.trace', keys=('trace',), kind=OneOf(kinds=(Only(value='off'), Only(value='digest'), Only(value='full')))), 'a bool', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed, 1 passed in 5.46s
+killed  - wire: Python's deals not walked
+    adapter/goldfish_wire.py: 'dealable(held("deal", deals, DEALS), decklist)' -> 'dealable(deals, decklist)'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals3-games: 1=[] is not a list of 1 to 3]
+    assertion: AssertionError: Regex pattern did not match.
+        | _ test_deals_that_the_decklist_cannot_give[deals3-games: 1=[] is not a list of 1 to 3] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:67: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match="deal.*" + re.escape(message.removeprefix("deal: "))):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError: Regex pattern did not match.
+        | E     Expected regex: 'deal.*games:\\ 1=\\[\\]\\ is\\ not\\ a\\ list\\ of\\ 1\\ to\\ 3'
+        | E     Actual message: 'deal: game 0 asks for a library after its 1'
+        | 1 failed, 3 passed in 0.08s
+killed  - wire: an answer not walked
+    adapter/goldfish_wire.py: 'held("the answer", json.loads(stdout, object_pairs_hook=run.object_of), ANSWER)' -> 'json.loads(stdout, object_pairs_hook=run.object_of)'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the answer]
+    assertion: assert [(Spot(path='...able")'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the answer] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   assert [(Spot(path='...able")'), ...] == []
+        | E     
+        | E     Left contains 389 more items, first extra item: (Spot(path='', keys=(), kind=Keys(keys={'version': OneOf(kinds=(Only(value=1),)), 'chunks': Each(container=<class 'lis...t=None, once=False)}, may_lack=frozenset())), 'a bool', 'stopped 
+        | E     Use -v to get more diff
+        | 1 failed, 2 passed in 6.90s
+killed  - wire: copies not counted
+    adapter/goldfish_wire.py: '    deck = Counter(decklist)' -> '    deck = Counter(set(decklist))'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals0-deal: game 1 is not a permutation of the decklist: too many of
+    assertion: AssertionError: Regex pattern did not match.
+        | _ test_deals_that_the_decklist_cannot_give[deals0-deal: game 1 is not a permutation of the decklist: too many of [47], too few of [55]] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:64: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError: Regex pattern did not match.
+        | E     Expected regex: 'deal:\\ game\\ 1\\ is\\ not\\ a\\ permutation\\ of\\ the\\ decklist:\\ too\\ many\\ of\\ \\[47\\],\\ too\\ few\\ of\\ \\[55\\]'
+        | E     Actual message: 'deal: game 0 is not a permutation of the decklist: too many of [47], too few of []'
+        | 1 failed in 0.06s
+killed  - wire: four libraries let through
+    adapter/goldfish_wire.py: 'MOST_SHUFFLES = 3' -> 'MOST_SHUFFLES = 4'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals3-games: 1=[] is not a list of 1 to 3]
+    assertion: AssertionError: Regex pattern did not match.
+        | _ test_deals_that_the_decklist_cannot_give[deals3-games: 1=[] is not a list of 1 to 3] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:64: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError: Regex pattern did not match.
+        | E     Expected regex: 'games:\\ 1=\\[\\]\\ is\\ not\\ a\\ list\\ of\\ 1\\ to\\ 3'
+        | E     Actual message: 'the request: chunks: 1: games: 1=[] is not a list of 1 to 4 (a list of (a whole number from 0 to 2147483647))'
+        | 1 failed, 3 passed in 0.06s
+killed  - wire: any number of shuffles
+    adapter/goldfish_wire.py: 'if shuffles not in expected:' -> 'if False:'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a library left over]
+    assertion: Failed: DID NOT RAISE ValueError
+        | ______ test_an_answer_that_no_game_gives_is_refused[a library left over] _______
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 38 passed in 1.73s
+killed  - wire: any number of turns
+    adapter/goldfish_wire.py: 'if len(turns) != tables.turns:' -> 'if False:'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a turn too few]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _________ test_an_answer_that_no_game_gives_is_refused[a turn too few] _________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 39 passed in 1.25s
+killed  - wire: any assembly
+    adapter/goldfish_wire.py: 'any(turn and turn > tables.turns for turn in assembly)' -> 'False'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[an assembly on turn 11]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _____ test_an_answer_that_no_game_gives_is_refused[an assembly on turn 11] _____
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 53 passed in 1.21s
+killed  - wire: damage not summed
+    adapter/goldfish_wire.py: 'before["cumulativeDamage"] + turn["combat"]' -> 'turn["cumulativeDamage"]'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[damage that is not the sum]
+    assertion: AssertionError: Regex pattern did not match.
+        | ___ test_an_answer_that_no_game_gives_is_refused[damage that is not the sum] ___
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError: Regex pattern did not match.
+        | E     Expected regex: '(chunk 0, game 0|chunks: 0: 0): cumulativeDamage\\ of\\ turn\\ 9:\\ 7,\\ not'
+        | E     Actual message: 'chunk 0, game 0: lethalProxy of turn 9: 1, not 0'
+        | 1 failed, 45 passed in 1.14s
+killed  - wire: another version let through
+    adapter/goldfish_wire.py: 'class Answer:\n    version: Literal[VERSION] = VERSION' -> 'class Answer:\n    version: int = VERSION'
+    test_goldfish_wire.py: test_an_answer_of_another_shape_is_refused
+    assertion: Failed: DID NOT RAISE ValueError
+        | __________________ test_an_answer_of_another_shape_is_refused __________________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:245: in test_an_answer_of_another_shape_is_refused
+        |     with pytest.raises(ValueError, match="the answer(: version)?(=|: keys that are not)"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 61 passed in 1.22s
+killed  - wire: questions not held to their digest
+    adapter/goldfish_wire.py: '(len(questions), digest_of(questions)) != (work["asked"], work["digest"])' -> 'len(questions) != work["asked"]'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a digest of other questions]
+    assertion: Failed: DID NOT RAISE ValueError
+        | __ test_an_answer_that_no_game_gives_is_refused[a digest of other questions] ___
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 59 passed in 1.21s
+killed  - wire: a deck with no first seven
+    adapter/goldfish_wire.py: 'len(decklist) < SEVEN' -> 'False'
+    test_goldfish_wire.py: test_a_deck_with_no_first_seven
+    assertion: Failed: DID NOT RAISE ValueError
+        | _______________________ test_a_deck_with_no_first_seven ________________________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:75: in test_a_deck_with_no_first_seven
+        |     with pytest.raises(ValueError, match="deal: a decklist of 6 cards has no first 7"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 19 passed in 0.08s
+killed  - wire: any trace
+    adapter/goldfish_wire.py: '    trace: Trace\n    tables' -> '    trace: str\n    tables'
+    test_goldfish_wire.py: test_a_trace_that_there_is_not
+    assertion: Failed: DID NOT RAISE ValueError
+        | ________________________ test_a_trace_that_there_is_not ________________________
+        | experiments/blood-engine/tests/test_goldfish_wire.py:125: in test_a_trace_that_there_is_not
+        |     with pytest.raises(ValueError, match="trace='all' is not 'off' or 'digest' or 'full'"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 32 passed in 0.10s
+killed  - wire: a key twice
+    adapter/goldfish_wire.py: ', object_pairs_hook=run.object_of' -> ''
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the answer]
+    assertion: AssertionError: assert [(Spot(path='...let through')] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the answer] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...let through')] == []
+        | E     
+        | E     Left contains 5 more items, first extra item: (Spot(path='', keys=(), kind=Keys(keys={'version': OneOf(kinds=(Only(value=1),)), 'chunks': Each(container=<class 'lis...east=0, most=None, once=False), least=0, most=None, once=False)}, m
+        | E     Use -v to get more diff
+        | 1 failed, 2 passed in 6.91s
+killed  - wire: any seed
+    adapter/goldfish_wire.py: 'seed: Annotated[int, Whole(most=2**63 - 1)]' -> 'seed: Annotated[int, Whole(most=2**70)]'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals14-seed=-1 is not a whole number from 0 to 9223372036854775807]
+    assertion: AssertionError: Regex pattern did not match.
+        | _ test_deals_that_the_decklist_cannot_give[deals14-seed=-1 is not a whole number from 0 to 9223372036854775807] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:64: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError: Regex pattern did not match.
+        | E     Expected regex: 'seed=\\-1\\ is\\ not\\ a\\ whole\\ number\\ from\\ 0\\ to\\ 9223372036854775807'
+        | E     Actual message: 'the request: chunks: 1: seed=-1 is not a whole number from 0 to 1180591620717411303424'
+        | 1 failed, 14 passed in 0.08s
+killed  - wire: a chunk of no games
+    adapter/goldfish_wire.py: 'games: Annotated[int, Whole(least=1)]' -> 'games: int'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals6-games=0 is not a whole number from 1 to]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _ test_deals_that_the_decklist_cannot_give[deals6-games=0 is not a whole number from 1 to] _
+        | experiments/blood-engine/tests/test_goldfish_wire.py:64: in test_deals_that_the_decklist_cannot_give
+        |     with pytest.raises(ValueError, match=re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 6 passed in 0.10s
+killed  - trace: a digest of 33 bits
+    adapter/goldfish_trace.py: 'Whole(most=2**32 - 1)' -> 'Whole(most=2**33)'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a digest of 33 bits]
+    assertion: AssertionError: Regex pattern did not match.
+        | ______ test_an_answer_that_no_game_gives_is_refused[a digest of 33 bits] _______
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   AssertionError: Regex pattern did not match.
+        | E     Expected regex: '(chunk 0, game 0|chunks: 0: 0): work:\\ digest=4294967296'
+        | E     Actual message: "chunk 0, game 0: work's questions, which are not those of its count and digest"
+        | 1 failed, 57 passed in 1.56s
+killed  - trace: a count of 64 bits
+    adapter/goldfish_trace.py: 'Whole(most=2**63 - 1)' -> 'Whole(most=2**64)'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a count of 64 bits]
+    assertion: Failed: DID NOT RAISE ValueError
+        | _______ test_an_answer_that_no_game_gives_is_refused[a count of 64 bits] _______
+        | experiments/blood-engine/tests/test_goldfish_wire.py:234: in test_an_answer_that_no_game_gives_is_refused
+        |     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE ValueError
+        | 1 failed, 56 passed in 1.53s
+killed  - fields: a word that is not held answered
+    bench/goldfish_fields.py: '        if word not in self.KNOWN:' -> '        if False:'
+    test_goldfish_tables.py: test_the_types_of_a_card_that_the_tables_do_not_hold_cannot_be_asked_for[<lambda>-'Artifact'0]
+    assertion: Failed: DID NOT RAISE AssertionError
+        | _ test_the_types_of_a_card_that_the_tables_do_not_hold_cannot_be_asked_for[<lambda>-'Artifact'0] _
+        | experiments/blood-engine/tests/test_goldfish_tables.py:156: in test_the_types_of_a_card_that_the_tables_do_not_hold_cannot_be_asked_for
+        |     with pytest.raises(AssertionError, match=f"a game asks (whether a card is of type |for ){answer}"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE AssertionError
+        | 1 failed, 17 passed in 2.65s
+killed  - fields: a function's default off the exporter
+    bench/goldfish_fields.py: '(*MODULE.keys, *DEFAULTED)' -> 'MODULE.keys'
+    test_goldfish_tables.py: test_the_defaults_that_the_module_gave_at_import_are_known
+    assertion: Failed: DID NOT RAISE AssertionError
+        | __________ test_the_defaults_that_the_module_gave_at_import_are_known __________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:170: in test_the_defaults_that_the_module_gave_at_import_are_known
+        |     with pytest.raises(AssertionError, match="a game uses entry_trigger_times"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE AssertionError
+        | 1 failed, 21 passed in 2.48s
+killed  - fields: urzaKeep read as missing
+    bench/goldfish_fields.py: ' if not isinstance(PROFILE.keys[key], Unread)}' -> '}'
+    test_goldfish_tables.py: test_a_key_that_the_tables_do_not_hold_cannot_be_read
+    assertion: Failed: DID NOT RAISE AssertionError
+        | ____________ test_a_key_that_the_tables_do_not_hold_cannot_be_read _____________
+        | experiments/blood-engine/tests/test_goldfish_tables.py:141: in test_a_key_that_the_tables_do_not_hold_cannot_be_read
+        |     with pytest.raises(AssertionError, match="a game (reads '(subtypes|urzaKeep)', which|asks whether 'cmc')"):
+        |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        | E   Failed: DID NOT RAISE AssertionError
+        | 1 failed, 12 passed in 2.18s
+killed  - inventory: a reducer of another kind not looked at
+    bench/goldfish_test_inventory.py: 'entry, REDUCER)' -> 'entry, Keys({}, frozenset())) if False else None'
+    test_goldfish_bench.py: test_what_of_a_context_is_beyond_the_schema
+    assertion: AssertionError: assert {'assembly sl...mander fills'} == {'assembly sl...nother shape'}
+        | _________________ test_what_of_a_context_is_beyond_the_schema __________________
+        | experiments/blood-engine/tests/test_goldfish_bench.py:203: in test_what_of_a_context_is_beyond_the_schema
+        |     assert goldfish_test_inventory.beyond(context) == {
+        | E   AssertionError: assert {'assembly sl...mander fills'} == {'assembly sl...nother shape'}
+        | E     
+        | E     Extra items in the right set:
+        | E     'reducer affinity'
+        | E     'reducer of another shape'
+        | E     Use -v to get more diff
+        | 1 failed, 7 passed in 43.90s
+Tue Dec 29 17:45:45 UTC 2026
+17:45  up 12 days,  8:46, 14 users, load averages: 6.91 11.87 15.88

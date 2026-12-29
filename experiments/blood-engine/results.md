@@ -1,6 +1,6 @@
 # Results: every measured figure, by stage
 
-The one ledger of this work. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows, and the old ones stay. `README.md` and `roadmap.md` quote this file.
+The ledger of this work; stage 2's own is [`results-stage2.md`](results-stage2.md), of which this file has a summary. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows, and the old ones stay. `README.md` and `roadmap.md` quote this file.
 
 How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared, busy machine: an Apple M5 Pro, macOS 27.3, Python 3.13.13. Python is `scripts/mana_engine_lib.py` at commit `867d9008`; Blood is 0.0.26, binary sha1 `0914dc2b`, unless a line says otherwise. Raw files are under `bench/results/`. Times of day are UTC.
 
@@ -1422,6 +1422,18 @@ Checks that the command works, not measurements to quote: 3,200 games a deck in 
 | `--labels stage1 lto ids`, from 12:13, one deck | anvil-chorus | 8 | 0.459 | `stage1` 0.050, `lto` 0.044, `ids` 0.019 | `stage1` 9.20 (8.75 to 9.65), `lto` 10.52 (9.66 to 10.88), `ids` 24.05 (21.24 to 24.94) | `lto` 1.11 (1.09 to 1.24), `ids` 2.58 (2.36 to 2.85) | 75 before |
 
 Smoke run on the five binaries, 2026-12-29, 15:01 to 15:02, load 36 before and 49 after: `--labels stage1 lto ids buffers payment --games 32 --pairs 12`, the fewest games and groups that the command takes with six sides. **Not a measurement: at 32 games a Blood loop takes about a millisecond, and no figure of it is to be quoted.** It shows that the command and its report work: on all three decks 156 samples (13 groups of six sides in two layouts), each side twice at each of the six positions, `figures` for the five labels, `against_first` for the four after `stage1`, one set of 16 records for all five at every sample, 0 void samples. 69.86 s. Raw: `compare_867d9008_stage1b_smoke_run1.json`.
+
+## Stage 2: the goldfish
+
+Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). There is no Blood goldfish in this folder yet, so there is nothing to compare; these are Python's medians, copied from its section "Python's goldfish timed", which has their ranges, their loads and what is timed.
+
+Raw: `goldfish_baseline_run1.json` and `.txt` (`bench/goldfish_baseline.py`), 2026-12-29, 14:39 to 15:02, the export's 10,000 games a deck, n = 10 samples a side and deck after a warm-up. **Indicative only**: the samples fall into two regimes, which a median hides, and no ratio is to be taken from them.
+
+| Deck | One core, CPU s | One core, wall s | 16 processes, CPU s | 16 processes, wall s | Peak of the one core's process, MiB | Peak of the largest of the 16, MiB |
+|---|---|---|---|---|---|---|
+| anvil-chorus | 23.81 | 25.40 | 27.19 | 3.21 | 70.84 | 38.00 |
+| zada-hedron-grinder | 37.41 | 41.87 | 45.17 | 3.24 | 70.41 | 37.05 |
+| broodfire-hatchery | 40.86 | 47.63 | 46.05 | 5.75 | 70.85 | 38.12 |
 
 ## Gains so far
 

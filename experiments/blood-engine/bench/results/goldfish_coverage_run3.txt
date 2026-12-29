@@ -1,0 +1,74 @@
+Command, zsh, from the repository root: export BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests/test_goldfish_*.py; then coverage combine and coverage report -m with the same --rcfile, each shown below
+Settings: 320 games a deck; exporter and decks as at commit 6bc140d2; experiments/blood-engine as stage 2's step 0 leaves it. In this file paths of this machine are cut to their end and its name is HOST
+Tue Dec 29 18:06:30 UTC 2026
+18:06  up 12 days,  9:07, 14 users, load averages: 11.37 17.83 18.96
+........................................................................ [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+250 passed in 132.05s (0:02:12)
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15543.XdP5Gr0x': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15544.X3e8IIRx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15545.XMMXaQGx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15546.XrjTXVDx' isn't a coverage data file: Couldn't use data file '.coverage.HOST.pid15546.XrjTXVDx': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15547.XBEI52rx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15548.XhMS67Jx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15550.Xf7HJKOx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15554.XgCz5Z3x': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15556.X2ZLksAx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15557.XbkbaFmx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+Combined 18 files, skipped 99, 10 files errored
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15543.XdP5Gr0x': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15544.X3e8IIRx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15545.XMMXaQGx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15546.XrjTXVDx' isn't a coverage data file: Couldn't use data file '.coverage.HOST.pid15546.XrjTXVDx': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15547.XBEI52rx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15548.XhMS67Jx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Data file '.coverage.HOST.pid15550.Xf7HJKOx' isn't a coverage data file: 
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15554.XgCz5Z3x': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15556.X2ZLksAx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+data.py:213: CoverageWarning: Couldn't use data file '.coverage.HOST.pid15557.XbkbaFmx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+Combined 0 files, 10 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_merge.py             25      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         77      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               17      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           184      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           272      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py             80      1    99%   133
+experiments/blood-engine/adapter/goldfish_wire.py             117      0   100%
+experiments/blood-engine/adapter/run.py                       154     90    42%   62, 67-72, 82-89, 107, 117, 123-124, 130-149, 160, 165, 169, 174, 179, 216-221, 240-251, 256-268, 273-274, 281-288, 294-296, 304-308
+experiments/blood-engine/adapter/wire.py                      183     58    68%   254-264, 268-270, 274-277, 281-282, 286-289, 305-309, 318-327, 332, 342-361, 365
+experiments/blood-engine/bench/compare.py                     228    174    24%   98-115, 119, 123, 128-137, 141-145, 149, 153-161, 170-177, 181-190, 204-213, 221-233, 238-242, 249-264, 268-290, 296-311, 315, 319, 325-329, 334, 344-357, 361-364, 368-376, 380-397, 401
+experiments/blood-engine/bench/compare_stages.py              118    118     0%   29-213
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_fields.py             117      0   100%
+experiments/blood-engine/bench/goldfish_reach.py              126      0   100%
+experiments/blood-engine/bench/goldfish_test_inventory.py     134      0   100%
+experiments/blood-engine/bench/python_baseline.py             128     69    46%   38, 51-52, 70-72, 93-95, 111-145, 159-170, 175-200, 204-211, 215
+experiments/blood-engine/bench/shuffle_share.py                47     47     0%   15-80
+-----------------------------------------------------------------------------------------
+TOTAL                                                        2075    557    73%
+Tue Dec 29 18:08:43 UTC 2026
+18:08  up 12 days,  9:09, 14 users, load averages: 26.25 18.73 18.98

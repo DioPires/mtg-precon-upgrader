@@ -1,0 +1,48 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest -v -s experiments/blood-engine/tests/test_goldfish_reference.py
+Settings: exporter and decks as at commit 6bc140d2; the code and the tests that stage 2's step 0 hands over, third round of fixes. In this file paths of this machine are cut to their end (PATH/)
+Tue Dec 29 18:14:19 UTC 2026
+18:14  up 12 days,  9:15, 14 users, load averages: 31.43 25.58 22.12
+============================= test session starts ==============================
+platform darwin -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- PATH/python
+cachedir: .pytest_cache
+rootdir: PATH/agent-a4ec2ab0aee6ca816
+configfile: pytest.ini
+collecting ... collected 17 items
+
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus] 
+anvil-chorus: 10000 games, shuffles a game {1: 6066, 2: 2350, 3: 1584}
+  games in which a field is not 0 on some turn: {'lands': 10000, 'ramp': 4617, 'threats': 9989, 'availableMana': 10000, 'pressure': 9999, 'combat': 9998, 'cumulativeDamage': 9998, 'commanderCast': 9963, 'firstThreat': 9989, 'meaningfulBoard': 9984, 'lethalProxy': 9646, 'comboLethal': 0}
+  games in which each line is assembled: [33]
+  work a game: {'asked': 58.5359, 'match': 86.8203, 'refresh_pool': 78.0964, 'combo_line_costs': 0.0, 'assembly_tutor_cost': 29.6687}
+PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_deal_of_other_cards_is_replayed_with_them_as_the_decklist[anvil-chorus] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[zada-hedron-grinder] 
+zada-hedron-grinder: 10000 games, shuffles a game {1: 4741, 2: 2473, 3: 2786}
+  games in which a field is not 0 on some turn: {'lands': 9999, 'ramp': 2482, 'threats': 9952, 'availableMana': 9998, 'pressure': 9978, 'combat': 9976, 'cumulativeDamage': 9976, 'commanderCast': 9837, 'firstThreat': 9952, 'meaningfulBoard': 9804, 'lethalProxy': 9354, 'comboLethal': 623}
+  games in which each line is assembled: [442, 1519]
+  work a game: {'asked': 68.8246, 'match': 119.8778, 'refresh_pool': 86.9122, 'combo_line_costs': 32.9723, 'assembly_tutor_cost': 64.9783}
+PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[zada-hedron-grinder] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_deal_of_other_cards_is_replayed_with_them_as_the_decklist[zada-hedron-grinder] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[broodfire-hatchery] 
+broodfire-hatchery: 10000 games, shuffles a game {1: 6302, 2: 2391, 3: 1307}
+  games in which a field is not 0 on some turn: {'lands': 9999, 'ramp': 7749, 'threats': 9911, 'availableMana': 9999, 'pressure': 9966, 'combat': 9863, 'cumulativeDamage': 9863, 'commanderCast': 9786, 'firstThreat': 9911, 'meaningfulBoard': 9623, 'lethalProxy': 9181, 'comboLethal': 378}
+  games in which each line is assembled: [966, 429]
+  work a game: {'asked': 88.8024, 'match': 137.869, 'refresh_pool': 96.985, 'combo_line_costs': 35.0017, 'assembly_tutor_cost': 68.6695}
+PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[broodfire-hatchery] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_deal_of_other_cards_is_replayed_with_them_as_the_decklist[broodfire-hatchery] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_sections_are_of_the_exports_chunks_alone PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_trace_does_not_depend_on_the_hash_seed PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_lines_of_a_hand_worked_trace PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_source_that_left_does_not_give_its_number_to_a_later_one PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_the_digest_is_crc_32 PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_an_order_too_few_and_one_too_many_are_refused PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_record_that_the_wire_would_change_is_refused PASSED
+
+======================== 17 passed in 888.23s (0:14:48) ========================
+Exit code: 0
+Tue Dec 29 18:29:07 UTC 2026
+18:29  up 12 days,  9:29, 14 users, load averages: 35.09 30.41 27.24

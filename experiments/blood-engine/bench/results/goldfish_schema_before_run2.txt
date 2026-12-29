@@ -1,0 +1,184 @@
+What the encoder and the decoder of round 1 (stage2-step0.patch as reviewed in round 2) let through or were stopped by: tests/test_goldfish_schema.py's wrong values, put to them by a throwaway driver
+Settings: decks as at commit 6bc140d2; '|N': alternative N of a kind; '*': any member; the first and the last place of each path
+Tue Dec 29 17:24:13 UTC 2026
+17:24  up 12 days,  8:24, 14 users, load averages: 13.65 11.21 14.73
+The two instances the review named, and three beside them:
+LET THROUGH: an absent card's reducer {}
+LET THROUGH: an absent card's reducer {'amount': 1, 'spells': 'creature', 'firstEachTurn': True}
+LET THROUGH: a Counter for a library
+LET THROUGH: a tuple for a library
+LET THROUGH: Dealt of a look-alike Start
+the set-up 141 paths 2976 values, 88 not refused
+   .context.spellCostReducers|1.reducers.* | let through | a dict, a key that is no text, a key more, no amount, no self
+   .context.spellCostReducers|1.reducers.*|0.amount | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .context.spellCostReducers|1.reducers.*|0.spells | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .context.spellCostReducers|1.reducers.*|0.creatureType | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a dict, a complex number, None, a list
+   .context.spellCostReducers|1.reducers.*|1.amount | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .context.spellCostReducers|1.reducers.*|1.self | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .the exporter.CREATURE_ENTRY_TRIGGERS.* | let through | a dict, a key that is no text, a key more, no counters, no draws
+   .the exporter.CREATURE_ENTRY_TRIGGERS.*.counters | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .the exporter.CREATURE_ENTRY_TRIGGERS.*.draws | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+the request 97 paths 2026 values, 1806 not refused
+   .tables | stopped by AttributeError("'bool' object has no attribute 'decklist'") | a bool
+   .tables | stopped by AttributeError("'float' object has no attribute 'decklist'") | a float, NaN, inf
+   .tables | stopped by AttributeError("'int' object has no attribute 'decklist'") | a number below 0, a huge number
+   .tables | stopped by AttributeError("'str' object has no attribute 'decklist'") | a text
+   .tables | stopped by AttributeError("'dict' object has no attribute 'decklist'") | a dict, a dict of its fields
+   .tables | stopped by AttributeError("'complex' object has no attribute 'decklist'") | a complex number
+   .tables | stopped by AttributeError("'NoneType' object has no attribute 'decklist'") | None
+   .tables | stopped by AttributeError("'list' object has no attribute 'decklist'") | a list
+   .tables | let through | a look-alike, a subclass, a field more
+   .tables.turns | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.lethal_damage | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.meaningful_pressure | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.commander | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.commander_colours | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a subclass of list, a dict of them
+   .tables.cards.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a dict of its fields, a look-alike, a subclass, a field more
+   .tables.cards.*.name | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a dict, a complex number, None, a list
+   .tables.cards.*.mana_value | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a dict of its fields, a look-alike, a subclass, a field more
+   .tables.cards.*.cost.generic | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost.W | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost.U | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost.B | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost.R | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost.G | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.cost.C | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.colours | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_land | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_permanent | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_creature | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_legendary | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_interaction | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_threat | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.is_draw | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.makes | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.cards.*.mana_delay | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.taps_for_mana | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.vigilance | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.enters_tapped | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.entry | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, a list, a dict of its fields, a look-alike, a subclass, a field more
+   .tables.cards.*.land_types | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.cards.*.library_land | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.library_basic | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.library_types | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.cards.*.search | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, a list
+   .tables.cards.*.draws | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.impact | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.combat | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.tap_used | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.reserved | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.mulligan_keep | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.line_member | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.early | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.makes.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.search|0.to_battlefield | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.search|0.to_hand | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.cards.*.search|0.basic_only | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.search|0.types | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.cards.*.search|0.types.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.search|0.enters_tapped | let through | a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.entry|3.kind | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.entry|3.types | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.cards.*.entry|3.types.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.entry|0.kind | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.entry|1.kind | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.entry|2.kind | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.land_types.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.cards.*.library_types.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list
+   .tables.decklist | stopped by TypeError("object of type 'bool' has no len()") | a bool
+   .tables.decklist | stopped by TypeError("object of type 'float' has no len()") | a float, NaN, inf
+   .tables.decklist | stopped by TypeError("object of type 'int' has no len()") | a number below 0, a huge number
+   .tables.decklist | stopped by TypeError("object of type 'complex' has no len()") | a complex number
+   .tables.decklist | stopped by TypeError("object of type 'NoneType' has no len()") | None
+   .tables.decklist | let through | a tuple, a subclass of list, a Counter
+   .tables.decklist.* | stopped by TypeError("unhashable type: 'dict'") | a dict
+   .tables.decklist.* | stopped by TypeError("unhashable type: 'list'") | a list
+   .tables.decklist.* | let through | the same as a float
+   .tables.reducers | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a subclass of list, a dict of them
+   .tables.reducers.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a dict of its fields, a look-alike, a subclass, a field more
+   .tables.reducers.*.card | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.reducers.*.generic | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.reducers.*.matches | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.reducers.*.matches.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.reducers.*.matches_every_type | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.reducers.*.matches_every_type.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.convoke | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.convoke.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.every_type_cards | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.every_type_cards.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .tables.assembly_lines | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a subclass of list, a dict of them
+   .tables.assembly_lines.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a dict of its fields, a look-alike, a subclass, a field more
+   .tables.assembly_lines.*.slots | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a subclass of list, a dict of them
+   .tables.assembly_lines.*.slots.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, a tuple, a set, a frozenset, a subclass of list, a Counter, a dict of them
+   .tables.assembly_lines.*.slots.*.* | let through | a bool, a float, NaN, inf, a number below 0, a huge number, a text, a dict, a complex number, None, a list, the same as a float
+   .chunks | stopped by TypeError("'bool' object is not iterable") | a bool
+   .chunks | stopped by TypeError("'float' object is not iterable") | a float, NaN, inf
+   .chunks | stopped by TypeError("'int' object is not iterable") | a number below 0, a huge number
+   .chunks | stopped by TypeError("'complex' object is not iterable") | a complex number
+   .chunks | stopped by TypeError("'NoneType' object is not iterable") | None
+   .chunks.* | let through | a field more
+   .chunks.*|1.games | stopped by TypeError("object of type 'bool' has no len()") | a bool
+   .chunks.*|1.games | stopped by TypeError("object of type 'float' has no len()") | a float, NaN, inf
+   .chunks.*|1.games | stopped by TypeError("object of type 'int' has no len()") | a number below 0, a huge number, a dict of them
+   .chunks.*|1.games | stopped by TypeError("object of type 'complex' has no len()") | a complex number, a list
+   .chunks.*|1.games | stopped by TypeError("object of type 'NoneType' has no len()") | None
+   .chunks.*|1.games | let through | a tuple, a subclass of list
+   .chunks.*|1.games.* | stopped by TypeError("object of type 'bool' has no len()") | a bool
+   .chunks.*|1.games.* | stopped by TypeError("object of type 'float' has no len()") | a float, NaN, inf
+   .chunks.*|1.games.* | stopped by TypeError("object of type 'int' has no len()") | a number below 0, a huge number
+   .chunks.*|1.games.* | stopped by TypeError("object of type 'complex' has no len()") | a complex number
+   .chunks.*|1.games.* | stopped by TypeError("object of type 'NoneType' has no len()") | None
+   .chunks.*|1.games.* | stopped by TypeError("'complex' object is not iterable") | a list
+   .chunks.*|1.games.* | let through | a tuple, a subclass of list
+   .chunks.*|1.games.* | stopped by TypeError("'int' object is not iterable") | a dict of them
+   .chunks.*|1.games.*.* | stopped by TypeError("'bool' object is not iterable") | a bool
+   .chunks.*|1.games.*.* | stopped by TypeError("'float' object is not iterable") | a float, NaN, inf
+   .chunks.*|1.games.*.* | stopped by TypeError("'int' object is not iterable") | a number below 0, a huge number
+   .chunks.*|1.games.*.* | stopped by TypeError("'complex' object is not iterable") | a complex number
+   .chunks.*|1.games.*.* | stopped by TypeError("'NoneType' object is not iterable") | None
+   .chunks.*|1.games.*.* | let through | a tuple, a subclass of list, a Counter
+   .chunks.*|2.games | stopped by TypeError("object of type 'bool' has no len()") | a bool
+   .chunks.*|2.games | stopped by TypeError("object of type 'float' has no len()") | a float, NaN, inf
+   .chunks.*|2.games | stopped by TypeError("object of type 'int' has no len()") | a number below 0, a huge number
+   .chunks.*|2.games | stopped by AttributeError("'str' object has no attribute 'hand'") | a text, a dict
+   .chunks.*|2.games | stopped by TypeError("object of type 'complex' has no len()") | a complex number
+   .chunks.*|2.games | stopped by TypeError("object of type 'NoneType' has no len()") | None
+   .chunks.*|2.games | stopped by AttributeError("'complex' object has no attribute 'hand'") | a list
+   .chunks.*|2.games | let through | a tuple, a subclass of list
+   .chunks.*|2.games | stopped by AttributeError("'int' object has no attribute 'hand'") | a dict of them
+   .chunks.*|2.games.* | stopped by AttributeError("'bool' object has no attribute 'hand'") | a bool
+   .chunks.*|2.games.* | stopped by AttributeError("'float' object has no attribute 'hand'") | a float, NaN, inf
+   .chunks.*|2.games.* | stopped by AttributeError("'int' object has no attribute 'hand'") | a number below 0, a huge number
+   .chunks.*|2.games.* | stopped by AttributeError("'str' object has no attribute 'hand'") | a text
+   .chunks.*|2.games.* | stopped by AttributeError("'dict' object has no attribute 'hand'") | a dict, a dict of its fields
+   .chunks.*|2.games.* | stopped by AttributeError("'complex' object has no attribute 'hand'") | a complex number
+   .chunks.*|2.games.* | stopped by AttributeError("'NoneType' object has no attribute 'hand'") | None
+   .chunks.*|2.games.* | stopped by AttributeError("'list' object has no attribute 'hand'") | a list
+   .chunks.*|2.games.* | let through | a look-alike, a subclass, a field more
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'bool' and 'list'") | a bool
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'float' and 'list'") | a float, NaN, inf
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'int' and 'list'") | a number below 0, a huge number
+   .chunks.*|2.games.*.hand | stopped by TypeError('can only concatenate str (not "list") to str') | a text
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'dict' and 'list'") | a dict, a dict of them
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'complex' and 'list'") | a complex number
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'NoneType' and 'list'") | None
+   .chunks.*|2.games.*.hand | stopped by TypeError('can only concatenate tuple (not "list") to tuple') | a tuple
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'set' and 'list'") | a set
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'frozenset' and 'list'") | a frozenset
+   .chunks.*|2.games.*.hand | let through | a subclass of list
+   .chunks.*|2.games.*.hand | stopped by TypeError("unsupported operand type(s) for +: 'Counter' and 'list'") | a Counter
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "bool") to list') | a bool
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "float") to list') | a float, NaN, inf
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "int") to list') | a number below 0, a huge number
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "str") to list') | a text
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "dict") to list') | a dict, a dict of them
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "complex") to list') | a complex number
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "NoneType") to list') | None
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "tuple") to list') | a tuple
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "set") to list') | a set
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "frozenset") to list') | a frozenset
+   .chunks.*|2.games.*.library | let through | a subclass of list
+   .chunks.*|2.games.*.library | stopped by TypeError('can only concatenate list (not "Counter") to list') | a Counter
+the answer 20 paths 398 values, 0 not refused
