@@ -7,6 +7,32 @@ for him with a changeling on the battlefield. Dragon spells are the Dragons
 and every changeling. His eminence takes {1} off the others, not off himself;
 Dragonlord's Servant and Morophon take theirs off him too.
 
+Cavern of Souls makes {C}, or one mana of any colour for a creature spell of
+its chosen type, Dragon here (the owner's reading): The Ur-Dragon, and each
+creature with Dragon or changeling, read off the front half of the type line
+and the card's text. For every other cost it is colourless, so it pays generic
+right after {C}: for Nameless Inversion and Firdoch Core, changelings that are
+no creature spells, for the rocks and land searches, and for each mana creature
+but Three Tree Mascot. The colour figures count it as every colour: reads high
+on a turn with no such spell to cast. Reads low once it has paid another card's
+generic: no payment looks ahead to the next cost (from the Cavern, Plains and
+Mountain, Dragonlord's Servant takes the Mountain and the Cavern, and
+Changeling Outcast's {B} waits a turn, where the Plains could have paid).
+Reflecting Pool copies any colour from it, for any spell, as the cards say.
+A fetch land and a land search count the Cavern's five colours as made, though
+no other spell gets them, so beside it no land they find brings a new colour:
+reads low (Cavern, then Fabled Passage, Priest of Titania in the hand: of an
+Island and a Forest it takes the one nearest the library's bottom; the Island
+leaves the Priest's {G} unpaid, where the Forest would have paid it).
+The land drop counts the five colours too, so the Cavern is played before a
+basic land. On turn 1 a one-mana spell that is no Dragon creature (Esper
+Sentinel, Swords to Plowshares, Path to Exile, Worldly Tutor; Nameless
+Inversion, {B} after the eminence) then waits a turn where the basic of its
+colour would have paid for it, and Changeling Outcast is cast a turn earlier
+than off a basic of another colour. The net reads low, slightly: a spell is
+castable on turn 1 in 24.3% of games, and in 24.5% with the Cavern placed as a
+land of no colour (measured 2026-12-28).
+
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - No life is tracked: the shock lands' 2 is always paid, and the pain lands',
@@ -16,10 +42,8 @@ these):
   search puts out later that turn adds no type to an unspent Pool until the
   next (a floor: Swamp, Reflecting Pool and Forest, Three Visits finding
   Stomping Ground on turn 3 reads one {R}; the cards allow two).
-- Cavern of Souls makes one mana of any colour for any spell (the card: {C}, or
-  any colour for a creature spell of the chosen type; reads high, and it pays
-  Manaweft Sliver's {G}). Path of Ancestry's scry, Boseiju's channel and
-  Bonders' Enclave's draw are not read, nor is the Triomes' cycling.
+- Path of Ancestry's scry, Boseiju's channel and Bonders' Enclave's draw are
+  not read, nor is the Triomes' cycling.
 - The library is not shuffled after a fetch land or a land search takes its
   land (the cards say shuffle): the other cards are drawn in the order they
   were dealt in.
@@ -68,11 +92,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    Copies, Creature, CreatureColours, Fetch, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, Rock, Rules,
-    Tapped)
+    Copies, Creature, CreatureColours, Fetch, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor,
+    Rock, Rules, Tapped)
 
 DECK = ManaDeck(
     deck_id="hidden-legion",
+    commander="The Ur-Dragon",
     colours="WUBRG",
     commander_cost="{4}{W}{U}{B}{R}{G}",
     rules=Rules(most_lands=5, searches_a_turn=1, searches_are_spells=True),
@@ -104,7 +129,7 @@ DECK = ManaDeck(
         "Underground River": Land("UB", 0),
         "Bonders' Enclave": Land("C", 0),
         "Boseiju, Who Endures": Land("G", 0),
-        "Cavern of Souls": Land("WUBRG", 0),
+        "Cavern of Souls": Land("C", 0, only_for=OnlyFor("WUBRG", "Dragon Creature", counted=True)),
         "Path of Ancestry": Land("WUBRG", 0, Tapped()),
         "Command Tower": Land("WUBRG", 3),
         "Mana Confluence": Land("WUBRG", 3),
@@ -160,4 +185,4 @@ _run_chunk = ENGINE.run_chunk
 merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
-    ENGINE.main("Hidden Legion", "The Ur-Dragon")
+    ENGINE.main("Hidden Legion", DECK.commander)

@@ -2505,7 +2505,7 @@ def basic_of(deck_id):
 
 def commander_of(deck_id):
     """The card data of a deck's commander, which a mana simulation whose
-    ``DECK`` names one stops without (creeping-corruption's, verdant-tide's)."""
+    ``DECK`` names one stops without."""
     root = Path(__file__).resolve().parent.parent
     name = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())["commander"]
     return {name: FLEET_METADATA[name]}
@@ -2888,7 +2888,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
             with self.subTest(deck=deck_id):
                 module = importlib.import_module("mana_simulation_" + deck_id.replace("-", "_"))
                 metadata = dict({name: land_card for name in seven},
-                                **{self.BLANK: self.BLANK_CARD})
+                                **{self.BLANK: self.BLANK_CARD}, **commander_of(deck_id))
                 decklist = seven + [self.BLANK] * 9
                 bad = self._bad(decklist, [self.BLANK] * 7)
                 with patch("random.shuffle", self._deals(bad, bad, (seven, [self.BLANK] * 9))):

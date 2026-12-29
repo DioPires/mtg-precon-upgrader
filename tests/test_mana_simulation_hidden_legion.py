@@ -703,6 +703,86 @@ class ReflectingPoolTests(unittest.TestCase):
                          ([1, 2, 3, 4], [0, 0, 1, 2]))
 
 
+class CavernTests(unittest.TestCase):
+    """Cavern of Souls: "As this land enters, choose a creature type. / {T}: Add
+    {C}. / {T}: Add one mana of any color. Spend this mana only to cast a
+    creature spell of the chosen type". The type is Dragon, The Ur-Dragon's:
+    any colour for him, for a Dragon creature and for a creature with
+    changeling ("This card is every creature type"), {C} for any other spell.
+    It is the first land played here. His eminence takes {1} off the Dragon
+    spells, the changelings among them. The Atarkas around the hand, {4}{R}{G}
+    so, are castable in the Ur-Dragon's game alone, from its six mana of T4 on;
+    that test reads no figure of castable spells."""
+
+    def test_its_colour_pays_a_dragon_creature_spell_and_no_other(self):
+        # T1 Cavern, T2 Island, T3 no land: {U}, and any colour for a Dragon
+        # creature, else {C}. A creature with changeling is cast, and castable
+        # on that turn alone; the others stay in the hand.
+        for spell, castable, out in (
+                ("Changeling Outcast", [1, 0, 0], [1, 1, 1]),   # changeling creature, {B}
+                ("Realmwalker", [0, 1, 0], [0, 1, 1]),          # changeling creature, {2}{G}, here {1}{G}
+                ("Mirror Entity", [0, 1, 0], [0, 1, 1]),        # changeling creature, {2}{W}, here {1}{W}
+                ("Nameless Inversion", [0, 0, 0], [0, 0, 0]),   # changeling instant, {1}{B}, here {B}
+                ("Hatchery Sliver", [0, 0, 0], [0, 0, 0]),      # Sliver creature, {1}{G}
+                ("Counterspell", [0, 0, 0], [0, 0, 0]),         # instant, {U}{U}
+                ("Dragon Tempest", [0, 0, 0], [0, 0, 0])):      # enchantment, {1}{R}
+            with self.subTest(spell=spell):
+                stats = drawn_game(["Cavern of Souls", "Island", spell])
+                self.assertEqual((by_turn(stats, "castable_spell_by_turn", 3),
+                                  by_turn(stats, "changelings_by_turn", 3)), (castable, out))
+
+    def test_its_colour_pays_a_dragon_by_its_type_line(self):
+        # T1: the Cavern's {C} pays Sol Ring. T2 Plains, T3 the third land:
+        # {W}{C}{C}, that land's colour and the Cavern's, which is the second
+        # {R} of Lathliss {4}{R}{R}, a Dragon creature, here {3}{R}{R}, but not
+        # the second {U} of Kindred Discovery {3}{U}{U}, an enchantment.
+        for spell, land, castable in (("Lathliss, Dragon Queen", "Mountain", 1), ("Kindred Discovery", "Island", 0)):
+            with self.subTest(spell=spell):
+                stats = drawn_game(["Cavern of Souls", "Plains", land, "Sol Ring", spell])
+                self.assertEqual((by_turn(stats, "mana_by_turn", 3), stats["castable_spell_by_turn"][3]),
+                                 ([2, 4, 5], castable))
+
+    def test_it_pays_no_green_for_another_mana_card(self):
+        # T1 Cavern, T2 Island: {U} and {C} pay no {1}{G}, for a Sliver, an
+        # Elf or a sorcery (its Forest in the library). T3 and T4, no land: 2.
+        # (Cast on T2: 3 on T3.)
+        for card in ("Manaweft Sliver", "Priest of Titania", "Nature's Lore"):
+            with self.subTest(card=card):
+                stats = drawn_game(["Cavern of Souls", "Island", card], bottom=["Forest"])
+                self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "castable_spell_by_turn", 4)),
+                                 ([1, 2, 2, 2], [0, 0, 0, 0]))
+
+    def test_it_pays_the_ur_dragon_and_the_colour_figures_count_it(self):
+        # T1: the Cavern, one mana that counts for each colour, pays Sol Ring.
+        # One of each basic but the Swamp by T5, Forests on T6 and T7. T6: six
+        # lands and {C}{C}, 8. T7: 9, the Cavern's the one {B}: The Ur-Dragon
+        # {4}{W}{U}{B}{R}{G}.
+        stats = drawn_game(["Cavern of Souls", "Plains", "Mountain", "Island", "Forest", "Sol Ring"],
+                           draws=[ATARKA] * 5 + ["Forest"] * 2)
+        self.assertEqual((colours(stats, 1), turns(stats, 6, 7), stats["commander_castable_turn"],
+                          [stats["ur_castable_by_turn"][t] for t in (6, 7)]), ((1, 1, 1, 1, 1), [8, 9], [7], [0, 1]))
+
+    def test_it_pays_generic_mana_before_a_land_of_one_colour(self):
+        # T1 Cavern, T2 Forest: 2. Sol Ring drawn: the Cavern's {C} pays it,
+        # {G}{C}{C}, 3, and {G} and a {C} pay Priest of Titania {1}{G}. T3, no
+        # land: two lands, {C}{C} and the Priest's {G}, 5. (The Forest spent on
+        # the Ring: no {G} for the Priest, 4 on T3.)
+        stats = drawn_game(["Cavern of Souls", "Forest", "Priest of Titania"], draws=[ATARKA, "Sol Ring"])
+        self.assertEqual(turns(stats, 1, 2, 3), [1, 3, 5])
+
+    def test_a_reflecting_pool_beside_it_makes_any_colour_for_any_spell(self):
+        # "{T}: Add one mana of any type that a land you control could
+        # produce": the Cavern could produce any colour, and the Pool's own
+        # mana has no restriction. T1 Cavern, T2 the Pool. Cyclonic Rift
+        # {1}{U}, an instant: the Pool's {U} and the Cavern's {C}.
+        # Counterspell {U}{U}: one {U} alone.
+        for spell, castable in (("Cyclonic Rift", [0, 1]), ("Counterspell", [0, 0])):
+            with self.subTest(spell=spell):
+                stats = drawn_game(["Cavern of Souls", "Reflecting Pool", spell])
+                self.assertEqual((by_turn(stats, "castable_spell_by_turn", 2), colours(stats, 2)),
+                                 (castable, (2, 2, 2, 2, 2)))
+
+
 class ManaCreatureTests(unittest.TestCase):
     """Priest of Titania {1}{G}, "Creature — Elf Druid", "{T}: Add {G} for
     each Elf on the battlefield."; Elvish Archdruid {1}{G}{G}, {G} "for each

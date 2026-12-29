@@ -2396,10 +2396,13 @@ class CardDataTests(unittest.TestCase):
         # being each of the commander's (no other pays a cost of the deck; a
         # deck's record can hold more, stampede-acres' all five), and the
         # commander named is the deck's: the engine reads its type line for
-        # this mana. A mana card of that wording with nothing declared keeps
+        # this mana. "A creature spell of the chosen type" is one of the type
+        # the owner chose, listed here, which is the commander's too.
+        # A mana card of that wording with nothing declared keeps
         # another reading, which its deck's docstring says; listed by hand.
         text = re.compile(r"\{T\}: Add \{(\w)\}\.\n\{T\}: Add one mana of any color\. "
-                          r"Spend this mana only to cast (?:an? )?(\w+(?: \w+)?) spells?[,.]")
+                          r"Spend this mana only to cast (?:an? )?(\w+(?: \w+)?) spells?( of the chosen type)?[,.]")
+        chosen = {"hidden-legion": "Dragon"}
         found, unread = {}, set()
         for deck_id in DECKS:
             deck = deck_module(deck_id).DECK
@@ -2411,15 +2414,17 @@ class CardDataTests(unittest.TestCase):
                     found[deck_id, name] = only.counted
                     with self.subTest(deck=deck_id, card=name):
                         kind = [word.capitalize() for word in said[2].split()]
-                        colours = METADATA[deck_data(deck_id)["commander"]]["colors"]
+                        commander = METADATA[deck_data(deck_id)["commander"]]
+                        if said[3]:
+                            kind.insert(0, chosen[deck_id])
+                            self.assertIn(chosen[deck_id], commander["type_line"].partition("—")[2].split())
                         self.assertEqual((card.makes, sorted(only.makes), only.kind.split()),
-                                         (said[1], sorted(colours), kind))
+                                         (said[1], sorted(commander["colors"]), kind))
                         self.assertEqual(deck.commander, deck_data(deck_id)["commander"])
         self.assertEqual((found, unread), ({
             ("creeping-corruption", "The Seedcore"): False, ("verdant-tide", "Delighted Halfling"): True,
-            ("stampede-acres", "Delighted Halfling"): True}, {
-            ("chain-ignition", "Cavern of Souls"), ("hidden-legion", "Cavern of Souls"),
-            ("zada-hedron-grinder", "Cavern of Souls")}))
+            ("stampede-acres", "Delighted Halfling"): True, ("hidden-legion", "Cavern of Souls"): True}, {
+            ("chain-ignition", "Cavern of Souls"), ("zada-hedron-grinder", "Cavern of Souls")}))
 
     def test_every_plains_of_anvil_chorus_is_basic(self):
         # Archaeomancer's Map and Stoic Farmer find a "basic Plains card"; the
