@@ -1059,6 +1059,7 @@ After the second round, which changed tests and documents alone, the same binary
 | `test_record_arrays.py`, all six binaries, 16:38 | 240 passed | 28.25 s | 42 after | not kept |
 | Quick, every test file, all six binaries, parity and same records at 320 games a deck, 16:32 to 16:37 | 1,592 passed | 304.19 s | 38 before, 43 after | `quick_all_labels_5ba75ad1_run3.txt` |
 | Which tests a label picks, 16:31 | 232 of 1,592 for each label with `-k "[LABEL or LABEL]"`; 253 with `-k records` | | | `collected_by_label_run10.txt` |
+| Rebuild from the commit, shortly before 16:42 (start not noted): `engine-1b/` of `f0bda3a8` unpacked by `git archive` into an empty folder and built with `--lto thin` | sha1 `5ba75ad1986f2f221e198b71cdb1a279a6668eba`, the one measured; the entry's commit is then written in | | 25 at 16:42 | not kept |
 
 No coverage run: of the Python measured, only a new entry of the table in `adapter/run.py` changed.
 

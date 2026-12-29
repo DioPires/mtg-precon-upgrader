@@ -60,7 +60,7 @@ STAGES = {
                      EXPERIMENT / "engine-1b" / "build" / "payment" / "mana-engine",
                      "11f21cb3ce792afd88d6a0232e973dc9929c50f3"),
     # Records in arrays, not in dictionaries and lists by turn.
-    "records": Stage("PENDING", EXPERIMENT / "engine-1b", ("--lto", "thin"),
+    "records": Stage("f0bda3a8", EXPERIMENT / "engine-1b", ("--lto", "thin"),
                      EXPERIMENT / "engine-1b" / "build" / "records" / "mana-engine",
                      "5ba75ad1986f2f221e198b71cdb1a279a6668eba"),
 }
