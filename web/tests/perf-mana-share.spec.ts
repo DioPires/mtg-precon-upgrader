@@ -8,9 +8,12 @@
 // tests/test_export_simulation_results_helpers.py). titan-convergence's
 // turn-4 share of games with 6 or more mana (its average mana value, 5.5,
 // rounded up) reads light since its mana simulation stopped counting Darksteel
-// Monolith as a mana rock (owner decision 3, 2026-12-02), and lower since the
-// mana simulations count a turn's mana at its highest point (spendable mana,
-// 2026-12-21: the lands that pay for a rock no longer count beside it).
+// Monolith as a mana rock (owner decision 3, 2026-12-02). The share fell when
+// the mana simulations began to count a turn's mana at its highest point
+// (spendable mana, 2026-12-21: the lands that pay for a rock no longer count
+// beside it), and rose twice on 2026-12-29, still light: with the deck's
+// reading of Mana Vault and Basalt Monolith and the order it plays its lands
+// and rocks in, then with the owner's mulligan rule in its mana simulation.
 //
 // The header names both game counts: the goldfish's and the mana
 // simulation's. Like the note it replaced, it is hidden at 768px and below.
@@ -20,13 +23,16 @@ import { expect, test } from './support/test';
 test.describe('Performance: the MANA tile and the game counts', () => {
   test.use({ cards: 'seeded', viewport: { width: 1440, height: 900 } });
 
-  // The line pins the committed simulation.json (36.4% at the committed seed
-  // since the spendable-mana re-export, 2026-12-21; 46.9% before it): a
-  // re-export that moves the share moves this line.
+  // The line pins the committed simulation.json (45.9% at the committed seed
+  // since the deck's mana simulation took the owner's mulligan rule,
+  // 2026-12-29; 44.3% before it, since the Mana Vault and Basalt Monolith
+  // reading and the play order of the same day; 36.4% before those, since the
+  // spendable-mana re-export, 2026-12-21): a re-export that moves the share
+  // moves this line.
   test("titan-convergence's MANA tile shows its label and the share that decided it", async ({ page }) => {
     await page.goto('/deck/titan-convergence');
     const tile = page.locator('.gv1-perf .gv1-kpi').filter({ hasText: /^MANA/ });
-    const line = '36.4% of games have 6 or more mana on turn 4';
+    const line = '45.9% of games have 6 or more mana on turn 4';
     await expect(tile.locator(':scope > *')).toHaveText(['MANA', 'light', line, /^mulligan · /]);
     await expect(tile.getByText(line, { exact: true })).toBeVisible();
   });
