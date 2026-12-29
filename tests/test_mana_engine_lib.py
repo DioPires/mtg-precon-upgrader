@@ -1,10 +1,10 @@
 """The shared mana engine's contracts (scripts/mana_engine_lib.py) that no
 fixed game of a deck reaches: what a deck module offers its callers, the
 record's shape, the declarations it refuses, the card data that stops a run,
-the switches each deck sets, the declared facts the card data also holds, its
-independence of cards and of the hand-read mana table, and the command line.
-The games it plays are pinned
-through the decks' modules (tests/test_mana_simulation_anvil_chorus.py,
+the mana cards each deck names that no mulligan counts, the declared facts the
+card data also holds, its independence of cards and of the hand-read mana table,
+and the command line. The games it plays are pinned through the decks' modules
+(tests/test_mana_simulation_anvil_chorus.py,
 _broodfire_hatchery.py, _chain_ignition.py, _creeping_corruption.py,
 _eternal_agony.py, _eternal_harvest.py, _exponential_growth.py,
 _gathering_shadow.py, _hidden_legion.py, _hoard_and_bleed.py,
@@ -83,7 +83,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from tests.test_mana_simulation_mana_cards import FILLER, count, game, mana, paid_mulligan, run
+from tests.test_mana_simulation_mana_cards import FILLER, count, game, mana, paid_mulligan, run, stopped
 from tests.test_mana_simulation_tables import BASICS, card_names
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -210,9 +210,8 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(sim.NUM_TURNS, 10)
         self.assertIs(sim.random, random)
 
-    def test_a_castable_land_is_published_among_the_lands_unless_declared_otherwise(self):
-        # Both are spell // land cards that count as castable spells; the
-        # exporter's composition is not read off a game.
+    def test_a_spell_land_card_is_published_among_the_lands_unless_declared_otherwise(self):
+        # The exporter's composition is not read off a game.
         for deck_id, name, kind in (("zada-hedron-grinder", "Valakut Awakening // Valakut Stoneforge", "lands"),
                                     ("tidal-legion", "Sink into Stupor // Soporific Springs", "spells")):
             with self.subTest(deck=deck_id, card=name):
@@ -275,7 +274,7 @@ class SimulationTests(unittest.TestCase):
     DECLARED = {"deck_id", "commander", "lands", "published", "colours", "figures", "own_record", "refusal"}
 
     def test_a_class_that_lacks_an_answer_is_refused(self):
-        deck = engine.ManaDeck("probe-deck", "B", "{B}", engine.Rules(False), {"Bog": engine.Land("B", 0)}, {}, {})
+        deck = engine.ManaDeck("probe-deck", "B", "{B}", {"Bog": engine.Land("B", 0)}, {}, {})
         engine.ManaEngine(deck)                  # which lacks none
         for answer in self.ANSWERS:
             lacking = type("Lacking", (engine.ManaEngine,), {answer: getattr(engine.Simulation, answer)})
@@ -283,7 +282,7 @@ class SimulationTests(unittest.TestCase):
                 lacking(deck)
 
     def test_a_declaration_that_lacks_an_answer_is_refused(self):
-        deck = engine.ManaDeck("probe-deck", "B", "{B}", engine.Rules(False), {"Bog": engine.Land("B", 0)}, {}, {})
+        deck = engine.ManaDeck("probe-deck", "B", "{B}", {"Bog": engine.Land("B", 0)}, {}, {})
         whole = {name: getattr(deck, name) for name in self.DECLARED}
         answers = {name: lambda *_: None for name in self.ANSWERS}
         made_up = type("MadeUp", (engine.Simulation,), answers)
@@ -334,7 +333,7 @@ class OwnTurnsTests(unittest.TestCase):
                 ("two blanks", engine.Land("C  C", 0)), ("a copy", engine.Land(engine.Copies(), 0)),
                 ("one for each Bog", engine.Land(engine.PerType("C", "Bog"), 0)),
                 ("a rank", engine.Land("C", 1)), ("tapped until turn 4", engine.Land("C", 0, engine.FromTurn(4))),
-                ("types", engine.Land("C", 0, types="Bog")), ("a spell too", engine.Land("C", 0, castable=True)),
+                ("types", engine.Land("C", 0, types="Bog")),
                 ("a spell", engine.Land("C", 0, published=engine.Category.SPELLS)),
                 ("richer mana", engine.Land("", 0, richer=("C", engine.NeedsArtifact()))),
                 ("placed as another", engine.Land("C", 0, placed_as="B")),
@@ -591,7 +590,7 @@ class TypeLineTests(unittest.TestCase):
         # or no front type line in it, for a run and an opening hand, before
         # the first shuffle.
         deck = engine.ManaDeck(
-            "probe-deck", "BR", "{B}{R}", engine.Rules(False),
+            "probe-deck", "BR", "{B}{R}",
             lands={"Forge": engine.Land("C", 0, richer=("BR", engine.NeedsArtifact()), types="Meadow")},
             rocks={"Stone": engine.Rock("{1}", "C")}, creatures={"Druid": engine.Creature("B", per="Elf")},
             searches={"Map": engine.LandSearch("Meadow", (engine.Goes.HAND,))}, discounted="Elf",
@@ -639,9 +638,9 @@ class TypeLineTests(unittest.TestCase):
         # --json, which writes nothing, and for the console.
         repo = copied_repo(self, "hoard-and-bleed")
         (repo / module_file("probe-deck").relative_to(ROOT)).write_text(
-            "from mana_engine_lib import Land, ManaDeck, ManaEngine, Rules\n"
+            "from mana_engine_lib import Land, ManaDeck, ManaEngine\n"
             "if __name__ == '__main__':\n"
-            "    ManaEngine(ManaDeck('probe-deck', 'B', '{B}', Rules(False), {'Bog': Land('B', 0)}, {}, {})"
+            "    ManaEngine(ManaDeck('probe-deck', 'B', '{B}', {'Bog': Land('B', 0)}, {}, {})"
             ").main('Probe', 'It')\n")
         folder = repo / deck_file("probe-deck").parent.relative_to(ROOT)
         folder.mkdir()
@@ -669,9 +668,9 @@ class ManaCostTests(unittest.TestCase):
         # cost would be read in the first game: named before the first shuffle.
         # Unchecked, a mana creature, a search and a payoff end in an error
         # that names no card (an empty value, null too, in "no mana cost in the
-        # card data"); so do a plain spell and a land declared castable, but an
+        # card data"); so do any other spell and a spell // land card, but an
         # empty value makes them no castable spell, without a word; and the
-        # cost of a rock, any other land and the commander is not read.
+        # cost of a land with no spell half and of the commander is not read.
         for kind, deck_id, name in (
                 ("a mana creature", "witherbloom-the-balancer", "Llanowar Elves"),
                 ("a mana creature", "hidden-legion", "Manaweft Sliver"),
@@ -681,7 +680,7 @@ class ManaCostTests(unittest.TestCase):
                 ("a plain spell", "witherbloom-the-balancer", "Viscera Seer"),
                 ("a plain spell", "anvil-chorus", "Swords to Plowshares"),
                 ("a plain spell", "hidden-legion", "Changeling Outcast"),
-                ("a castable land", "hoard-and-bleed", "Fell the Profane"),
+                ("a spell // land card", "hoard-and-bleed", "Fell the Profane"),
                 ("a rock", "witherbloom-the-balancer", "Sol Ring"),
                 ("a land", "witherbloom-the-balancer", "Forest"),
                 ("a land never played", "scorched-orbit", "Glacial Chasm"),
@@ -718,6 +717,56 @@ class ManaCostTests(unittest.TestCase):
                 self.assertEqual(castable("Viscera Seer", cost), [0, 0, 0])
         with self.assertRaisesRegex(ValueError, "^Llanowar Elves: no mana cost in the card data$"):
             castable("Llanowar Elves", {})
+
+    def test_a_card_with_spree_and_a_mode_that_does_not_read_stops_the_run(self):
+        # One mode of the three that a Spree card of the deck has, or all of
+        # them gone; the text as printed and with a blank before each line.
+        name = "Great Train Heist"
+        text = METADATA[name]["oracle_text"]
+        self.assertEqual(text.count("\n+ {2} — "), 1)
+        unread = "the cost of a Spree mode does not read in the card data"
+        for mode, why in (("+ 2 — ", unread), ("+ {2 — ", unread), ("+ {2}R — ", unread), ("+ — ", unread),
+                          ("{2} — ", unread), (None, unread),
+                          ("+ {Q} — ", "mana_simulation_zada_hedron_grinder: {Q} in {Q}{R} is not priced here"),
+                          ("+ {2//R} — ", "{2//R}{R} does not read as a mana cost")):
+            broken = text.splitlines()[0] if mode is None else text.replace("\n+ {2} — ", "\n" + mode)
+            for blank in ("", " "):
+                with self.subTest(mode=mode, blank=blank):
+                    said = stopped("zada-hedron-grinder", "Mountain", name,
+                                   oracle_text=blank + broken.replace("\n", "\n" + blank))
+                    self.assertTrue(said.startswith(f"{name}: {why}"), said)
+
+    def test_a_cost_that_does_not_read_stops_the_run_drawn_or_not(self):
+        # An ordinary spell, a mana creature, and an Aura in a deck with no
+        # Forest for it. A cost with a blank front half is not one of nothing.
+        for deck_id, basic, name in (("witherbloom-the-balancer", "Swamp", "Viscera Seer"),
+                                     ("witherbloom-the-balancer", "Swamp", "Llanowar Elves"),
+                                     ("perpetual-bloom", "Plains", "Utopia Sprawl")):
+            module = module_name(deck_id)
+            for cost, why in (("{Q}", f"{module}: {{Q}} in {{Q}} is not priced here"),
+                              ("{1}{Q}", f"{module}: {{Q}} in {{1}}{{Q}} is not priced here"),
+                              *((cost, f"{cost} does not read as a mana cost")
+                                for cost in ("{G", "G", "{1}G", "1}{G}", "// {G}", " // {G}"))):
+                with self.subTest(card=name, cost=cost):
+                    said = stopped(deck_id, basic, name, mana_cost=cost)
+                    self.assertTrue(said.startswith(f"{name}: {why}"), said)
+
+    def test_a_card_with_spree_and_a_blank_front_half_stops_the_run(self):
+        self.assertEqual(stopped("zada-hedron-grinder", "Mountain", "Great Train Heist", mana_cost="// {R}"),
+                         "Great Train Heist: // {R} does not read as a mana cost")
+
+    def test_an_aura_with_no_cost_and_no_land_to_enchant_stops_the_run(self):
+        self.assertEqual(stopped("perpetual-bloom", "Plains", "Utopia Sprawl", mana_cost=""),
+                         "Utopia Sprawl: no mana cost in the card data")
+
+    def test_a_card_whose_front_is_a_land_is_no_castable_spell_whatever_its_cost(self):
+        # The data is broken by hand: no land has a mana cost. The third Swamp
+        # waits in the hand for turn 3.
+        sim = deck_module("witherbloom-the-balancer")
+        with patch.object(random, "shuffle"):
+            stats = sim.run_simulation(dealt(["Swamp"] * 3), {
+                **METADATA, "Blank": {"type_line": "Sorcery"}, "Swamp": {**METADATA["Swamp"], "mana_cost": "{B}"}}, 1)
+        self.assertEqual([stats["castable_spell_by_turn"][turn] for turn in (1, 2, 3)], [0, 0, 0])
 
 
 class RecordTests(unittest.TestCase):
@@ -814,31 +863,8 @@ def made_up_game(deck, order, metadata):
         return engine.ManaEngine(deck).run_simulation(list(order), metadata, 1)
 
 
-class SwitchTests(unittest.TestCase):
-    """The choices of play on which the decks differ (engine.Rules)."""
-
-    def test_each_deck_sets_the_switches_its_module_played_by(self):
-        # Read off the declarations: a deck's games cannot show each switch
-        # (one search a turn, in a deck that has one search).
-        self.assertEqual({deck_id: dataclasses.asdict(deck_module(deck_id).DECK.rules) for deck_id in DECKS}, {
-            "anvil-chorus": {"searches_are_spells": False},
-            "broodfire-hatchery": {"searches_are_spells": True},
-            "chain-ignition": {"searches_are_spells": False},
-            "creeping-corruption": {"searches_are_spells": False},
-            "eternal-agony": {"searches_are_spells": False},
-            "eternal-harvest": {"searches_are_spells": False},
-            "exponential-growth": {"searches_are_spells": False},
-            "gathering-shadow": {"searches_are_spells": False},
-            "hidden-legion": {"searches_are_spells": True},
-            "hoard-and-bleed": {"searches_are_spells": False},
-            "perpetual-bloom": {"searches_are_spells": True},
-            "scorched-orbit": {"searches_are_spells": True},
-            "stampede-acres": {"searches_are_spells": True},
-            "the-white-forge": {"searches_are_spells": False},
-            "tidal-legion": {"searches_are_spells": False},
-            "verdant-tide": {"searches_are_spells": False},
-            "witherbloom-the-balancer": {"searches_are_spells": False},
-            "zada-hedron-grinder": {"searches_are_spells": False}})
+class TurnsCastsTests(unittest.TestCase):
+    """What a turn casts, and the mana cards no mulligan counts."""
 
     def test_each_deck_names_the_mana_cards_no_mulligan_counts(self):
         # Read off the declarations: the decks' games show each of these left
@@ -851,12 +877,6 @@ class SwitchTests(unittest.TestCase):
             "verdant-tide": ["Badgermole Cub", "Circle of Dreams Druid", "Llanowar Tribe", "Marwyn, the Nurturer"],
             "witherbloom-the-balancer": ["Badgermole Cub", "Bloom Tender", "Enduring Vitality"]})
 
-    def test_no_switch_has_a_default(self):
-        # No game shows it: a deck that forgot a switch would play by the
-        # default without a word.
-        self.assertEqual([each.name for each in dataclasses.fields(engine.Rules)
-                          if (each.default, each.default_factory) != (dataclasses.MISSING, dataclasses.MISSING)], [])
-
     def test_a_turn_casts_every_search_its_mana_pays_for(self):
         # Made up: three searches, {1} each, that put a Field onto the
         # battlefield untapped; two Fields in the hand, three in the library.
@@ -868,7 +888,7 @@ class SwitchTests(unittest.TestCase):
                     **{name: {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1} for name in maps}}
         order = ["Field"] * 3 + ["Blank"] * 12 + ["Field"] * 2 + maps + ["Blank"] * 2
         deck = engine.ManaDeck(
-            "probe-deck", "W", "{W}", engine.Rules(False),
+            "probe-deck", "W", "{W}",
             lands={"Field": engine.Land("W", 0, types="Meadow")}, rocks={},
             searches={name: engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,)) for name in maps})
         stats = made_up_game(deck, order, metadata)
@@ -887,7 +907,7 @@ class SwitchTests(unittest.TestCase):
                     **{name: {"type_line": "Sorcery", "mana_cost": "{1}", "cmc": 1} for name in names}}
         order = ["Field"] * 3 + ["Blank"] * 11 + ["Field", "Field", "Stone", "Map B", "Map A", "Chart", "Blank"]
         deck = engine.ManaDeck(
-            "probe-deck", "W", "{W}", engine.Rules(False),
+            "probe-deck", "W", "{W}",
             lands={"Field": engine.Land("W", 0, types="Meadow"), "Bog": engine.Land("W", 0, types="Marsh")},
             rocks={"Stone": engine.Rock("{1}", "C C")},
             searches={name: engine.LandSearch("Marsh" if name == "Chart" else "Meadow", (engine.Goes.BATTLEFIELD,))
@@ -907,7 +927,7 @@ class SwitchTests(unittest.TestCase):
         for cast_order, mana in ((("Map", "Stone"), [1, 4]), (("Stone", "Map"), [2, 5]), ((), [2, 5])):
             with self.subTest(cast_order=cast_order):
                 deck = engine.ManaDeck(
-                    "probe-deck", "W", "{W}", engine.Rules(False),
+                    "probe-deck", "W", "{W}",
                     lands={"Field": engine.Land("W", 0, types="Meadow")}, rocks={"Stone": engine.Rock("{1}", "C C")},
                     searches={"Map": engine.LandSearch("Meadow", (engine.Goes.TAPPED,))}, cast_order=cast_order)
                 order = ["Field"] + ["Blank"] * 13 + ["Field", "Field", "Stone", "Map"] + ["Blank"] * 3
@@ -924,7 +944,7 @@ class SwitchTests(unittest.TestCase):
         for cast_order, mana in ((("Gem", "Druid"), [3, 4, 5]), ((), [3, 5, 5])):
             with self.subTest(cast_order=cast_order):
                 deck = engine.ManaDeck(
-                    "probe-deck", "G", "{G}", engine.Rules(False), lands={"Field": engine.Land("G", 0)},
+                    "probe-deck", "G", "{G}", lands={"Field": engine.Land("G", 0)},
                     rocks={"Gem": engine.Rock("{0}", "C C")}, searches={}, creatures={"Druid": engine.Creature("G")},
                     cast_order=cast_order)
                 stats = made_up_game(deck, ["Blank"] * 14 + ["Field", "Gem", "Druid", "Druid"] + ["Blank"] * 3,
@@ -943,7 +963,7 @@ class MulliganTests(unittest.TestCase):
         "Road": engine.Fetch("Forest Meadow", 9, choice=engine.MissingColours()),
         "Gate": engine.Land("W", 0, back="G"), "Den": engine.Land("C", 0, only_for=engine.OnlyFor("G", "Elf")),
         "Saga": engine.Land("C", 20, turns=3), "Chasm": engine.NeverPlayed(),
-        "Song // Ruins": engine.Land("W", -9, castable=True), "Steppe": engine.Land("G", 0, engine.FromTurn(4)),
+        "Song // Ruins": engine.Land("W", -9), "Steppe": engine.Land("G", 0, engine.FromTurn(4)),
         "Camp": engine.Land("C", 0, richer=("WG", engine.EnteredOrLand("Forest")))}
     ROCKS = {"Stone": engine.Rock("{1}", "C C"), "Seal": engine.Rock("{2}", "WG"),
              "Petal": engine.Rock("{0}", "WG", once=True), "Vault": engine.Rock("{1}", "C C C", once=True)}
@@ -972,7 +992,7 @@ class MulliganTests(unittest.TestCase):
         with Blanks, in turn and the last for good; ``library``, of which the
         hand draws nothing, is the same each time. Every order holds the same
         cards: what another hand has lies among the library's Blanks."""
-        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(False), **{
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", **{
             "lands": self.LANDS, "rocks": self.ROCKS, "creatures": self.CREATURES,
             "searches": {"Map": engine.LandSearch("Forest", (engine.Goes.TAPPED,))},
             "never_counted": {"Kami": "a reason"}, "commander": "Queen", **facts})
@@ -1061,7 +1081,7 @@ class MulliganTests(unittest.TestCase):
         # other land: the two are two sources. A second Ridge has no other
         # mana to wait for and counts all the same: each is judged alone.
         lands = {"Wood": self.LANDS["Wood"], "Ridge": engine.Land("", 0, richer=("WG", engine.NeedsOtherMana("WG")))}
-        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(False), lands, {}, {})
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", lands, {}, {})
         metadata = {"Wood": {"type_line": "Land"}, "Ridge": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"}}
         for hand in (["Wood", "Ridge"], ["Ridge", "Ridge"]):
             with self.subTest(hand=hand):
@@ -1196,7 +1216,7 @@ class CommanderCostTests(unittest.TestCase):
     def played(self, commander, less, hand, draws=()):
         """Of T1 to T4: the turn's mana, and whether it pays for her."""
         deck = engine.ManaDeck(
-            "probe-deck", "G", commander, engine.Rules(False), lands={"Field": engine.Land("G", 0)},
+            "probe-deck", "G", commander, lands={"Field": engine.Land("G", 0)},
             rocks={"Mox": engine.Rock("{0}", "G", needs=engine.NeedsCommander())}, searches={},
             creatures={"Druid": engine.Creature("G"), "Elder": engine.Creature("G")}, commander_less=less,
             discounted="Dragon", reducers={"Banner": "{1}"}, casts_commander=True,
@@ -1251,7 +1271,7 @@ class SearchOrderTests(unittest.TestCase):
         # ({W} or {G}, two colours, both out). {R} is 1 on T1 and, beside two
         # Fields, on T2, 3 mana. (The most colours first: no {R}.)
         deck = engine.ManaDeck(
-            "probe-deck", "WRG", "{W}", engine.Rules(False),
+            "probe-deck", "WRG", "{W}",
             lands={"Field": engine.Land("WG", 0), "Red Meadow": engine.Land("R", 0, types="Meadow"),
                    "Wide Meadow": engine.Land("WG", 0, types="Meadow")}, rocks={},
             searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,))})
@@ -1272,7 +1292,7 @@ class SearchOrderTests(unittest.TestCase):
         # finds stays in the hand. T3 a Field drawn: one of the two is played, 2
         # mana; T4 the other, 3. (Played on T2: 3 on T3.)
         deck = engine.ManaDeck(
-            "probe-deck", "W", "{W}", engine.Rules(False),
+            "probe-deck", "W", "{W}",
             lands={"Field": engine.Land("W", 0, types="Meadow"), "Bog": engine.Land("W", 0, types="Marsh"),
                    "Grove": engine.Fetch("Marsh", 0)}, rocks={},
             searches={"Map": engine.LandSearch("Meadow", (engine.Goes.HAND,))})
@@ -1289,7 +1309,7 @@ class SearchOrderTests(unittest.TestCase):
         # commander, {W}{W}, is payable from T2: a figure of its own that
         # needs no kind of card.
         deck = engine.ManaDeck(
-            "probe-deck", "WR", "{W}{W}", engine.Rules(False),
+            "probe-deck", "WR", "{W}{W}",
             lands={"Peak": engine.Land("R", 0), "Field": engine.Land("W", 0),
                    "Mirror": engine.Land(engine.Copies(), 0, types="Meadow"),
                    "Barrens": engine.Land("C", 0, types="Meadow")}, rocks={},
@@ -1316,7 +1336,7 @@ class LandTextTests(unittest.TestCase):
     library from the bottom up."""
 
     def played(self, lands, hand, draws=(), bottom=(), rocks=None, colours="UBR", commander="", searches=None):
-        deck = engine.ManaDeck("probe-deck", colours, commander or "{9}", engine.Rules(False), lands=lands,
+        deck = engine.ManaDeck("probe-deck", colours, commander or "{9}", lands=lands,
                                rocks=rocks or {}, searches=searches or {}, casts_commander=bool(commander))
         metadata = {**{name: {"type_line": "Land"} for name in lands}, "Blank": {"type_line": "Sorcery"},
                     **{name: {"type_line": "Artifact", "mana_cost": rock.cost} for name, rock in (rocks or {}).items()},
@@ -1530,9 +1550,10 @@ class ArtifactLandTests(unittest.TestCase):
     def played(self, lands, hand, draws, turns, card=None, **more):
         """``card``: (name, type line), a card of cost {1}."""
         metadata = {name: {"type_line": types} for name, types in self.CARDS.items()}
+        metadata["Sphere"]["mana_cost"] = "{1}"
         if card:
             metadata[card[0]] = {"type_line": card[1], "mana_cost": "{1}", "cmc": 1}
-        deck = engine.ManaDeck("probe-deck", "BR", "{9}", engine.Rules(False), lands=lands,
+        deck = engine.ManaDeck("probe-deck", "BR", "{9}", lands=lands,
                                **{"rocks": {}, "searches": {}, **more})
         order = [*["Blank"] * 12, *reversed(draws), *hand, *["Blank"] * (7 - len(hand))]
         stats = made_up_game(deck, order, metadata)
@@ -1607,7 +1628,7 @@ class KindTests(unittest.TestCase):
         # Stone, 4 (3 were rocks not counted, 5 were the Elder counted). The
         # Stone is the one Elf out each turn.
         deck = engine.ManaDeck(
-            "probe-deck", "G", "{G}", engine.Rules(False), lands={"Field": engine.Land("G", 0)},
+            "probe-deck", "G", "{G}", lands={"Field": engine.Land("G", 0)},
             rocks={"Stone": engine.Rock("{1}", "C")}, searches={}, creatures={"Elder": engine.Creature("G", per="Elf")},
             deploys="Elf", figures={"elves": engine.Figure.KIND_OUT})
         metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
@@ -1626,7 +1647,7 @@ class KindTests(unittest.TestCase):
         for kind, mana in (("Creature", 5), ("Elf", 6)):
             with self.subTest(kind=kind):
                 deck = engine.ManaDeck(
-                    "probe-deck", "G", "{G}", engine.Rules(False), lands={"Field": engine.Land("G", 0)},
+                    "probe-deck", "G", "{G}", lands={"Field": engine.Land("G", 0)},
                     rocks={"Core A": engine.Rock("{1}", "C"), "Core B": engine.Rock("{1}", "C")}, searches={},
                     creatures={"Elder": engine.Creature("G", per=kind)})
                 core = {"type_line": "Kindred Artifact — Shapeshifter", "mana_cost": "{1}", "cmc": 1,
@@ -1645,7 +1666,7 @@ class KindTests(unittest.TestCase):
         # the hand (cast, it would leave one). T3, two mana: the Sleeper, a
         # Dragon on its back half only, stays in the hand.
         deck = engine.ManaDeck(
-            "probe-deck", "WG", "{G}", engine.Rules(False), lands={"Field": engine.Land("WG", 0)},
+            "probe-deck", "WG", "{G}", lands={"Field": engine.Land("WG", 0)},
             rocks={}, searches={}, discounted="Dragon", reducers={"Banner": "{1}{W}"}, deploys="Dragon",
             figures={"dragons": engine.Figure.KIND_OUT})
         metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
@@ -1662,7 +1683,7 @@ class KindTests(unittest.TestCase):
         # mana left would pay for it now, after its place in the turn. T3, no
         # land: the Drake at {1}. T4: two Fields and its {G}.
         deck = engine.ManaDeck(
-            "probe-deck", "G", "{G}", engine.Rules(False), lands={"Field": engine.Land("G", 0)},
+            "probe-deck", "G", "{G}", lands={"Field": engine.Land("G", 0)},
             rocks={}, searches={}, creatures={"Drake": engine.Creature("G")}, discounted="Dragon",
             reducers={"Banner": "{2}"}, deploys="Dragon", figures={"dragons": engine.Figure.KIND_OUT})
         metadata = {"Field": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
@@ -1692,7 +1713,7 @@ class TurnOrderTests(unittest.TestCase):
         have been cast, the Dragons out, whether a spell in the hand is
         payable."""
         deck = engine.ManaDeck(
-            "probe-deck", "G", "{2}", engine.Rules(False), lands={"Field": engine.Land("G", 0, types="Meadow")},
+            "probe-deck", "G", "{2}", lands={"Field": engine.Land("G", 0, types="Meadow")},
             rocks={}, searches={"Map": engine.LandSearch("Meadow", (engine.Goes.TAPPED,))},
             creatures={"Druid": engine.Creature("G")}, discounted="Dragon", eminence="{1}",
             reducers={"Banner": "{1}"}, deploys="Dragon", casts_commander=True, payoffs=("Spark", "Flare", "Idol"),
@@ -1761,7 +1782,7 @@ class PaymentOrderTests(unittest.TestCase):
             cast[reader] = []
             for number in (1, 2, 3, 4):
                 deck = engine.ManaDeck(
-                    "probe-deck", "WUBRG", "{W}{W}{W}{W}{W}{W}", engine.Rules(False),
+                    "probe-deck", "WUBRG", "{W}{W}{W}{W}{W}{W}",
                     lands={"Crag": engine.Land("C", 0)}, searches={},
                     rocks={"Prism": engine.Rock("{1}", prism), "Payer": engine.Rock(f"{{{number}}}", "C"),
                            "Reader": engine.Rock(reader, "C")})
@@ -1799,7 +1820,7 @@ class PaymentOrderTests(unittest.TestCase):
             cast[reader] = []
             for number in (1, 2):
                 deck = engine.ManaDeck(
-                    "probe-deck", "WUBRG", "{W}{W}{W}{W}{W}{W}", engine.Rules(False),
+                    "probe-deck", "WUBRG", "{W}{W}{W}{W}{W}{W}",
                     lands={"Quay": engine.Land("WU", 0)}, searches={}, creatures={"Druid": engine.Creature("WG")},
                     rocks={"Gem": engine.Rock("{1}", "WR"), "Payer": engine.Rock(f"{{{number}}}", "B"),
                            "Reader": engine.Rock(reader, "C")})
@@ -1830,7 +1851,7 @@ class OneColourTests(unittest.TestCase):
         found = {}
         for commander in ("{G}{G}", "{W}{W}", "{G}{W}", "{U}{U}"):
             deck = self.declared(
-                "probe-deck", "WUG", commander, engine.Rules(False), lands={"Crag": engine.Land("C", 0)},
+                "probe-deck", "WUG", commander, lands={"Crag": engine.Land("C", 0)},
                 rocks={}, searches={}, creatures={"Druid": engine.Creature("GW GW", one_colour=True)})
             metadata = {"Crag": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
                         "Druid": {"type_line": "Creature — Druid", "mana_cost": "{2}", "cmc": 2}}
@@ -1855,7 +1876,7 @@ class OneColourTests(unittest.TestCase):
         # would wait for T4, and T4 would have 7.)
         stones = {"Stone A": "{3}", "Stone B": "{W}", "Stone C": "{U}"}
         deck = self.declared(
-            "probe-deck", "WUG", "{G}", engine.Rules(False), searches={},
+            "probe-deck", "WUG", "{G}", searches={},
             lands={"Crag": engine.Land("C", 0, engine.FromTurn(2))},
             rocks={name: engine.Rock(cost, "C") for name, cost in stones.items()},
             creatures={"Druid": engine.Creature("GW GW", one_colour=True), "Sprite": engine.Creature("WU")})
@@ -1877,7 +1898,7 @@ class OneColourTests(unittest.TestCase):
             found = {}
             for commander in ("{W}{W}{U}{B}{R}", "{W}{U}{B}{G}"):
                 deck = engine.ManaDeck(
-                    "probe-deck", "WUBRG", commander, engine.Rules(False), rocks={}, searches={},
+                    "probe-deck", "WUBRG", commander, rocks={}, searches={},
                     lands={"Quay": engine.Land("WB", 0), "Peak": engine.Land("UR", 0), "Mead": engine.Land("WG", 0)},
                     creatures={"Druid": engine.Creature("WUBRG", per="Elf", one_colour=one_colour)})
                 metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -1943,8 +1964,8 @@ class RestrictedManaTests(unittest.TestCase):
         if casts_commander:
             rocks["Mox"] = engine.Rock("{0}", "W", needs=engine.NeedsCommander())
         deck = engine.ManaDeck(
-            "probe-deck", "WG", commander, engine.Rules(False), lands=lands, searches={}, rocks=rocks,
-            creatures={"Halfling": engine.Creature("C", only_for=legendary, castable=False)},
+            "probe-deck", "WG", commander, lands=lands, searches={}, rocks=rocks,
+            creatures={"Halfling": engine.Creature("C", only_for=legendary)},
             cast_order=(*rocks, "Halfling"), casts_commander=casts_commander, commander="Queen")
         metadata = {**{name: {"type_line": "Land"} for name in lands}, "Blank": {"type_line": "Sorcery"},
                     "Halfling": {"type_line": "Creature — Halfling Citizen", "mana_cost": "{G}"},
@@ -1956,12 +1977,12 @@ class RestrictedManaTests(unittest.TestCase):
         return made_up_game(deck, [*bottom, *reversed(draws), *hand, *["Blank"] * (7 - len(hand))], metadata)
 
     def test_a_creature_makes_a_colour_for_a_spell_of_the_kind_alone(self):
-        # T1 the Forest pays the Halfling. From T2 on the Forest and the
+        # T1 the Forest pays the Halfling, a spell. From T2 on the Forest and the
         # Halfling, 2 mana: {G}{G} for a legendary spell and for the
         # commander, {G} and {C} for any other. Green counts the Halfling's
         # where it is declared to be ``counted``.
         for counted, green in ((False, [1, 1, 1]), (True, [1, 2, 2])):
-            for line, castable in (("Sorcery", [0, 0, 0]), ("Legendary Sorcery", [0, 1, 1])):
+            for line, castable in (("Sorcery", [1, 0, 0]), ("Legendary Sorcery", [1, 1, 1])):
                 with self.subTest(counted=counted, spell=line):
                     stats = self.played(["Forest", "Halfling", "Spell"], cards={"Spell": (line, "{G}{G}", "")},
                                         commander="{G}{G}", counted=counted)
@@ -2033,7 +2054,7 @@ class RestrictedManaTests(unittest.TestCase):
         # without a word. No entry in the card data, and an entry with no front
         # type line: before the first shuffle, for a run and an opening hand.
         deck = engine.ManaDeck(
-            "probe-deck", "G", "{G}{G}", engine.Rules(False), rocks={}, searches={}, commander="Queen",
+            "probe-deck", "G", "{G}{G}", rocks={}, searches={}, commander="Queen",
             lands={"Hive": engine.Land("C", 0, only_for=engine.OnlyFor("G", "Elf Creature"))})
         sim, decklist, hive = engine.ManaEngine(deck), ["Hive"] * 20, {"Hive": {"type_line": "Land"}}
         for card in (None, {}, *({"type_line": line} for line in ("", " ", None, " // Legendary Creature — Elf"))):
@@ -2149,7 +2170,7 @@ class CreatureLandTests(unittest.TestCase):
 
     def played(self, hand, draws=(), bottom=(), lands=None, search=None):
         """One game's (mana, white, green) of turns 1 to 3, and its record."""
-        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(False), rocks={},
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", rocks={},
                                lands={**self.LANDS, **(lands or {})}, searches={"Map": search} if search else {})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
                     "Dryad": {"type_line": "Land Creature — Elf"}, "Bait": BAIT,
@@ -2241,7 +2262,7 @@ class SearchChoiceTests(unittest.TestCase):
 
     def played(self, hand, search, draws=(), bottom=(), lands=None):
         """(mana, white, green) of turns 1 to 5."""
-        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(False),
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}",
                                lands={**self.LANDS, **(lands or {})}, rocks={"Stone": engine.Rock("{0}", "G G")},
                                searches={"Map": search} if search else {})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -2311,7 +2332,7 @@ class MissingColoursTests(unittest.TestCase):
         """The land found by the Map or, with ``fetch``, the Road, on turn 2
         beside the land ``out``."""
         deck = engine.ManaDeck(
-            "probe-deck", "WUG", "{9}", engine.Rules(False), rocks={},
+            "probe-deck", "WUG", "{9}", rocks={},
             lands={**self.LANDS, **({"Road": engine.Fetch("Meadow", 0, choice=choice)} if fetch else {})},
             searches={} if fetch else {"Map": engine.LandSearch("Meadow", (goes,), choice)})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -2386,7 +2407,7 @@ class SearchesAsHeldTests(unittest.TestCase):
                 (True, ["Chart", "Chart", "Map", "Chart", "Map"], ["Hill", "Hill", "Field", "Hill", "Field"]),
                 (False, ["Chart", "Map", "Chart"], ["Field", "Hill"])):
             with self.subTest(as_held=as_held, hand=hand):
-                deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(False), lands=lands, rocks={},
+                deck = engine.ManaDeck("probe-deck", "WG", "{9}", lands=lands, rocks={},
                                        searches=searches, searches_as_held=as_held)
                 order = dealt([*reversed(hand), "Field", "Bait"], bottom=["Field", "Field", "Hill", "Hill", "Hill"])
                 with patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
@@ -2408,7 +2429,7 @@ class LeavingLandTests(unittest.TestCase):
                creatures=None):
         """One game's (mana, white, green) of ``turns``."""
         deck = engine.ManaDeck(
-            "probe-deck", "WG", "{9}", engine.Rules(False), rocks={}, commander="Queen",
+            "probe-deck", "WG", "{9}", rocks={}, commander="Queen",
             lands={"Field": engine.Land("W", 5, types="Meadow"), "Bog": engine.Land("C", 0, types="Marsh"), **lands},
             searches={"Map": engine.LandSearch("Marsh", (goes,))}, creatures=creatures or {})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -2558,7 +2579,7 @@ class StandsAsTests(unittest.TestCase):
     def played(self, last, hand, draws=(), bottom=(), lands=None, creatures=None):
         """The (mana, white, green) of turn ``last``."""
         deck = engine.ManaDeck(
-            "probe-deck", "WG", "{9}", engine.Rules(False), rocks={}, creatures=creatures or {},
+            "probe-deck", "WG", "{9}", rocks={}, creatures=creatures or {},
             lands={**self.LANDS, "Verge": engine.Land("W", -9, richer=("WG", engine.NeedsLand("Meadow"))),
                    **(lands or {})}, searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,))})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -2617,7 +2638,7 @@ class NeverPlayedLandTests(unittest.TestCase):
     def test_a_caller_that_counts_it_does_not_have_it_played(self):
         # The Pit and one Field: one source, two mulligans, the Blank with the
         # highest mana value to the bottom; the Pit stays in the hand.
-        deck = engine.ManaDeck("probe-deck", "W", "{9}", engine.Rules(False), rocks={}, searches={},
+        deck = engine.ManaDeck("probe-deck", "W", "{9}", rocks={}, searches={},
                                lands={"Field": engine.Land("W", 0), "Pit": engine.NeverPlayed()})
         metadata = {"Field": {"type_line": "Land"}, "Pit": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
                     "Bait": BAIT}
@@ -2629,22 +2650,22 @@ class NeverPlayedLandTests(unittest.TestCase):
         self.assertEqual((game.mulligan_attempt, game.library[0], game.lands, "Pit" in game.hand),
                          (2, "Bait", ["Field"], True))
 
-    def test_a_spell_with_a_land_back_is_no_spell_either(self):
+    def test_a_spell_with_a_land_back_is_castable_and_never_cast(self):
         # Hydroelectric Specimen, a creature of {2}{U} with a land on its back
         # (no such card of a deck is declared so): three Islands pay for it from
-        # T3 on, in a deck that casts its creatures. It is no castable spell,
+        # T3 on, in a deck that casts its creatures. It is a castable spell then,
         # is not cast, and is in the hand on T10; the Islands alone make mana.
         name = "Hydroelectric Specimen // Hydroelectric Laboratory"
         self.assertEqual((METADATA[name]["mana_cost"], METADATA[name]["type_line"]),
                          ("{2}{U}", "Creature — Weird // Land"))
-        deck = engine.ManaDeck("probe-deck", "U", "{9}", engine.Rules(False), rocks={}, searches={},
+        deck = engine.ManaDeck("probe-deck", "U", "{9}", rocks={}, searches={},
                                lands={"Island": engine.Land("U", 0), name: engine.NeverPlayed()}, deploys="Creature",
                                figures={"creatures": engine.Figure.KIND_OUT})
         metadata = {"Island": METADATA["Island"], name: METADATA[name], "Blank": {"type_line": "Sorcery"}}
         order = dealt([name, *["Island"] * 3])
         stats = made_up_game(deck, order, metadata)
         self.assertEqual([(stats["castable_spell_by_turn"][turn], stats["creatures"][turn], stats["mana_by_turn"][turn])
-                          for turn in (2, 3, 4)], [(0, [0], [2]), (0, [0], [3]), (0, [0], [3])])
+                          for turn in (2, 3, 4)], [(0, [0], [2]), (1, [0], [3]), (1, [0], [3])])
         with patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
             game = engine.ManaEngine(deck).commander_mulligan(list(order), metadata, {"Island", name})
         for turn in range(1, 11):
@@ -2669,7 +2690,7 @@ class EnteredOrLandTests(unittest.TestCase):
         """The game after a turn for each of ``draws``, the Map {2} in its
         hand, the Isle nearest to the library's bottom and then the Hill."""
         deck = engine.ManaDeck(
-            "probe-deck", "WUG", "{9}", engine.Rules(False), rocks={}, lands={**self.LANDS, **(more or {})},
+            "probe-deck", "WUG", "{9}", rocks={}, lands={**self.LANDS, **(more or {})},
             searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,), choice)})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
                     "Bait": BAIT, "Map": {"type_line": "Sorcery", "mana_cost": "{2}", "cmc": 2}}
@@ -2720,7 +2741,7 @@ class LandAuraTests(unittest.TestCase):
         creatures = {"Vine": engine.LandAura(*vine), "Tender": engine.CreatureColours(),
                      **{f"Elder of {kind}": engine.Creature("U", per=kind) for kind in ("Creature", "Aura", "Elf")}}
         deck = engine.ManaDeck(
-            "probe-deck", "WUG", "{9}", engine.Rules(False), rocks={}, searches={}, creatures=creatures,
+            "probe-deck", "WUG", "{9}", rocks={}, searches={}, creatures=creatures,
             lands={"Wood": engine.Land("G", 0, types="Thicket"), "Grove": engine.Land("G", 0),
                    "Quag": engine.Land("C", 0, types="Fen"), **(more or {})})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -2770,7 +2791,7 @@ class GrowingCreatureTests(unittest.TestCase):
     up: the Sprout {1}; Crags make {C}."""
 
     def played(self, hand, draws, sprout, commander="{9}"):
-        deck = engine.ManaDeck("probe-deck", "WG", commander, engine.Rules(False), rocks={}, searches={},
+        deck = engine.ManaDeck("probe-deck", "WG", commander, rocks={}, searches={},
                                lands={"Crag": engine.Land("C", 0)}, creatures={"Sprout": sprout})
         metadata = {"Crag": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"}, "Bait": BAIT,
                     "Sprout": {"type_line": "Creature — Plant", "mana_cost": "{1}", "cmc": 1}}
@@ -2817,7 +2838,7 @@ class SpentOnTests(unittest.TestCase):
         (type line, cost, text)."""
         rocks = {name: engine.Rock(card[1], "C") for name, card in (cards or {}).items() if len(card) == 2}
         deck = engine.ManaDeck(
-            "probe-deck", "WG", commander, engine.Rules(False), rocks=rocks, searches={}, commander="Queen",
+            "probe-deck", "WG", commander, rocks=rocks, searches={}, commander="Queen",
             creatures={"Sage": engine.Creature(sage, one_colour=one_colour, spent_on="Elf Creature"),
                        "Druid": engine.Creature("WG WG", one_colour=True),
                        "Monk": engine.Creature("W G", spent_on="Cleric")},
@@ -2950,7 +2971,7 @@ class BesideTheOtherPartsTests(unittest.TestCase):
         and the Monument cost {0} and are cast first, the Vine and the creatures
         {1}, the Queen {8}."""
         tables = {"rocks": {}, "searches": {}, "creatures": {}, **more}
-        deck = engine.ManaDeck("probe-deck", "WG", "{8}", engine.Rules(False), lands=lands,
+        deck = engine.ManaDeck("probe-deck", "WG", "{8}", lands=lands,
                                commander="Queen", cast_order=tuple(name for table in tables.values() for name in table),
                                **tables)
         cost = dict.fromkeys(("Map", "Chart", "Monument"), "{0}")
@@ -3124,7 +3145,7 @@ class TwoFacesTests(unittest.TestCase):
                 ("WU", "G", ["Field", "Lake"], (3, 1, 1, 1)), ("W", "UG", [], (1, 0, 1, 1)),
                 ("W", "UG", ["Lake"], (2, 1, 1, 0))):
             with self.subTest(front=front, back=back, out=out):
-                deck = engine.ManaDeck("probe-deck", "WUG", "{G}", engine.Rules(False), rocks={}, searches={},
+                deck = engine.ManaDeck("probe-deck", "WUG", "{G}", rocks={}, searches={},
                                        lands={**self.LANDS, "Gate": engine.Land(front, 0, back=back)})
                 metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"}}
                 stats = made_up_game(deck, dealt(out, ["Blank"] * len(out) + ["Gate"]), metadata)
@@ -3139,7 +3160,7 @@ class TwoFacesTests(unittest.TestCase):
                                         ("U", "G", ["Field", "Dryad", "Bait"], (3, 1, 2, 0))):
             with self.subTest(front=front, back=back):
                 deck = engine.ManaDeck(
-                    "probe-deck", "WUG", "{G}{G}{G}{G}", engine.Rules(False), rocks={}, searches={},
+                    "probe-deck", "WUG", "{G}{G}{G}{G}", rocks={}, searches={},
                     creatures=creature,
                     lands={"Field": engine.Land("W", 0, types="Meadow"), "Gate": engine.Land(front, 0, back=back),
                            "Grove": engine.Land("G", 9, placed_as="C")})
@@ -3152,7 +3173,7 @@ class TwoFacesTests(unittest.TestCase):
         # Two of them out could each be another face; the engine reads one. No
         # legal deck holds two. Through both functions that deal a game;
         # stopped before it, no game shows this.
-        deck = engine.ManaDeck("probe-deck", "WUG", "{G}", engine.Rules(False), rocks={}, searches={},
+        deck = engine.ManaDeck("probe-deck", "WUG", "{G}", rocks={}, searches={},
                                lands={**self.LANDS, "Gate": engine.Land("W", 0, back="G")})
         sim, decklist = engine.ManaEngine(deck), ["Field"] * 9 + ["Gate", "Gate"]
         metadata = {name: {"type_line": "Land"} for name in deck.lands}
@@ -3172,7 +3193,7 @@ class TwoManaLandTests(unittest.TestCase):
     of none, and a land that copies beside it."""
 
     def played(self, lands, order):
-        deck = engine.ManaDeck("probe-deck", "WG", "{G}{G}{G}{G}{G}{G}", engine.Rules(False), rocks={},
+        deck = engine.ManaDeck("probe-deck", "WG", "{G}{G}{G}{G}{G}{G}", rocks={},
                                searches={}, lands=lands)
         metadata = {**{name: {"type_line": "Land"} for name in lands}, "Blank": {"type_line": "Sorcery"}}
         return made_up_game(deck, order, metadata)
@@ -3225,7 +3246,7 @@ class LandsGivenUpTests(unittest.TestCase):
 
     def played(self, hand, lands, creatures=None, draws=()):
         """One game's (mana, white, green) of turns 1 to 5."""
-        deck = engine.ManaDeck("probe-deck", "WG", "{9}", engine.Rules(False), rocks={}, searches={}, lands={
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", rocks={}, searches={}, lands={
             "Field": engine.Land("W", 9, types="Meadow"), "Hill": engine.Land("G", 5), **lands},
                                creatures=creatures or {})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -3316,7 +3337,7 @@ class AddsToTapsTests(unittest.TestCase):
     Monument and the Relic cost {1}, the others {0}."""
 
     DECK = engine.ManaDeck(
-        "probe-deck", "W", "{9}", engine.Rules(False),
+        "probe-deck", "W", "{9}",
         lands={"Slab": engine.Land("C C", 0), "Field": engine.Land("W", -9),
                "Waste": engine.Land("C", 0, types="Marsh")},
         rocks={"Monument": engine.AddsToTaps("{1}", "C"), "Ring": engine.Rock("{0}", "C"),
@@ -3372,7 +3393,7 @@ class PerTypeTests(unittest.TestCase):
              "Den": engine.Land(engine.PerType("C", "Meadow Marsh", less=1), 0)}
 
     def played(self, order, searches=()):
-        deck = engine.ManaDeck("probe-deck", "WG", "{G}{G}{G}{G}{G}{G}", engine.Rules(False), rocks={},
+        deck = engine.ManaDeck("probe-deck", "WG", "{G}{G}{G}{G}{G}{G}", rocks={},
                                lands=self.LANDS, searches={name: engine.LandSearch(
                                    "Meadow", (engine.Goes.BATTLEFIELD,)) for name in searches})
         metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
@@ -3402,7 +3423,7 @@ class PerTypeTests(unittest.TestCase):
         """A deck of black and red whose Pit makes {B} for each Swamp less two
         and is placed as nothing else, with a fetch land by missing colours."""
         deck = engine.ManaDeck(
-            "probe-deck", "BR", "{R}{R}{R}{R}{R}{R}", engine.Rules(False), rocks={}, searches={},
+            "probe-deck", "BR", "{R}{R}{R}{R}{R}{R}", rocks={}, searches={},
             lands={"Swamp": engine.Land("B", 5, types="Swamp"), "Hill": engine.Land("R", 0, types="Mountain"),
                    "Twin": engine.Land("BR", 0), "Pit": engine.Land(engine.PerType("B", "Swamp", less=2), 1),
                    "Road": engine.Fetch("Swamp Mountain", -5, choice=engine.MissingColours())})
@@ -3451,7 +3472,7 @@ class SignetTests(unittest.TestCase):
                 (["Field", "Lake", "Wood"], "{U}{U}{G}{G}", [(4, 1, 2, 2), (4, 1, 2, 2)], [1, 0])):
             with self.subTest(lands=lands, spell=spell):
                 deck = engine.ManaDeck(
-                    "probe-deck", "WUG", "{W}{W}{W}{W}{W}", engine.Rules(False), searches={},
+                    "probe-deck", "WUG", "{W}{W}{W}{W}{W}", searches={},
                     lands={"Field": engine.Land("W", 0), "Lake": engine.Land("U", 0), "Wood": engine.Land("G", 0),
                            "Crag": engine.Land("C", 0), "Delta": engine.Land("UG", 0)},
                     rocks={"Seal": engine.Signet("{0}", "UG")})
@@ -3477,7 +3498,7 @@ class AddsToLandsTests(unittest.TestCase):
     def played(self, order, cost="{1}"):
         """One game's (mana, white, green) on turns 1 to 3."""
         deck = engine.ManaDeck(
-            "probe-deck", "WG", "{G}{G}{G}{G}{G}{G}", engine.Rules(False), rocks={},
+            "probe-deck", "WG", "{G}{G}{G}{G}{G}{G}", rocks={},
             lands={"Field": engine.Land("W", 0, types="Meadow"), "Bog": engine.Land("W", 0, types="Marsh"),
                    "Mirror": engine.Land(engine.Copies(), 0, types="Meadow")},
             searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,))},
@@ -3519,7 +3540,7 @@ class FigureTests(unittest.TestCase):
         # stands before the Stone, which is left for {W/B}. The figure of its
         # own counts the turn; "payable by that turn" stays.
         deck = engine.ManaDeck(
-            "probe-deck", "WURG", "{R/G}{R/G}{W/B}", engine.Rules(False),
+            "probe-deck", "WURG", "{R/G}{R/G}{W/B}",
             lands={"Field": engine.Land("G", 0), "Mirror": engine.Land(engine.Copies(), 0),
                    "Pass": engine.Land("UR", 0, engine.Tapped())},
             rocks={"Stone": engine.Rock("{1}", "WG")}, searches={}, figures={"payable": engine.Figure.COMMANDER_NOW})
@@ -3565,7 +3586,7 @@ class CreatureOnTopTests(unittest.TestCase):
             for cost, payable in (("{G}", [1] * 10), ("{U}{U}", [0] * 10)):
                 with self.subTest(figures=list(figures), commander=cost):
                     deck = engine.ManaDeck(
-                        "probe-deck", "UG", cost, engine.Rules(False), rocks={}, searches={}, figures=figures,
+                        "probe-deck", "UG", cost, rocks={}, searches={}, figures=figures,
                         lands={"Field": engine.Land("G", 0), "Card 5": engine.Land("G", 0),
                                "Card 6": engine.Land("G", 0, creature=True)})
                     stats = made_up_game(deck, order, metadata)
@@ -3878,7 +3899,7 @@ class CardDataTests(unittest.TestCase):
                 if said or isinstance(creature, engine.AddsToLands):
                     found[deck_id, name] = said and said.groups()
                     with self.subTest(deck=deck_id, card=name):
-                        self.assertEqual(creature, engine.AddsToLands(said[2], said[1], castable=creature.castable))
+                        self.assertEqual(creature, engine.AddsToLands(said[2], said[1]))
         self.assertEqual(found, {("eternal-agony", "Crypt Ghast"): ("Swamp", "B")})
 
     def test_a_land_makes_two_mana_or_three_where_the_card_says_so(self):
@@ -3949,16 +3970,6 @@ class CardDataTests(unittest.TestCase):
         self.assertEqual(found, {("eternal-agony", "Rakdos Signet"): "BR",
                                  ("exponential-growth", "Simic Signet"): "UG"})
 
-    def test_a_land_that_is_a_castable_spell_has_a_spell_half_with_a_cost(self):
-        # Its front half: no land, with the cost it is castable at. One with
-        # no cost would never count, without a word.
-        for deck_id in DECKS:
-            for name, land in deck_module(deck_id).DECK.lands.items():
-                if land.castable:
-                    with self.subTest(deck=deck_id, card=name):
-                        self.assertNotIn("Land", METADATA[name]["type_line"].split(" // ")[0].split())
-                        self.assertRegex(METADATA[name]["mana_cost"].split(" // ")[0], r"\A(\{[^{}]+\})+\Z")
-
     def test_a_land_published_as_a_spell_has_a_spell_half(self):
         # No game reads where the composition counts a card.
         for deck_id in DECKS:
@@ -3966,6 +3977,21 @@ class CardDataTests(unittest.TestCase):
                 if land.published is not engine.Category.LANDS:
                     with self.subTest(deck=deck_id, card=name):
                         self.assertNotIn("Land", METADATA[name]["type_line"].split(" // ")[0].split())
+
+    def test_a_modal_card_with_a_land_back_is_a_land_or_a_spell_half_with_a_cost(self):
+        # Its front half: a land, with no cost, or no land, with the cost it
+        # is castable at. One with no cost would never count, without a word.
+        found = {True: set(), False: set()}
+        for deck_id in DECKS:
+            for card in deck_data(deck_id)["decklist"]:
+                entry = METADATA[card["name"]]
+                front, _, back = entry["type_line"].partition(" // ")
+                if entry.get("layout") == "modal_dfc" and "Land" in back.split():
+                    found["Land" in front.split()].add(card["name"])
+                    with self.subTest(deck=deck_id, card=card["name"]):
+                        self.assertRegex(entry["mana_cost"].split(" // ")[0],
+                                         r"\A\Z" if "Land" in front.split() else r"\A(\{[^{}]+\})+\Z")
+        self.assertTrue(all(found.values()), found)
 
     def test_a_land_that_needs_the_commander_asks_for_what_the_commander_is(self):
         # "unless you control a legendary creature": the entry rule reads the
@@ -4145,12 +4171,11 @@ class DeclarationTests(unittest.TestCase):
 
     GOOD = {
         "deck_id": "probe-deck", "colours": "WG", "commander_cost": "{W}{G/W}",
-        "rules": engine.Rules(searches_are_spells=False),
         "lands": {"Field": engine.Land("W", 1, types="Basic Meadow"),
                   "Slow Field": engine.Land("C", 0, engine.Tapped()), "Mirror": engine.Land(engine.Copies(), 0),
                   "Glass": engine.Land(engine.Copies(), 0, placed_as="WG"),
                   "Grove": engine.Fetch("Meadow", 5, untapped_from=3),
-                  "Ruse // Ruins": engine.Land("G", -1, castable=True, published=engine.Category.SPELLS),
+                  "Ruse // Ruins": engine.Land("G", -1, published=engine.Category.SPELLS),
                   "Hall": engine.Land("G", 0, engine.NeedsCommander()),
                   "Verge": engine.Land("W", 0, richer=("WG", engine.NeedsLand("Meadow Marsh", 2)), placed_as="W"),
                   "Sieve": engine.Land("C", 0, richer=("WG", engine.NeedsOtherMana("WG C")), placed_as="WG"),
@@ -4203,8 +4228,6 @@ class DeclarationTests(unittest.TestCase):
         no_discount = {"discounted": "", "eminence": "", "reducers": {}}
         no_deploys = {"deploys": "", "deployed_mana": {}, "figures": {}}
 
-        def switch(**fields):
-            return {"rules": dataclasses.replace(self.GOOD["rules"], **fields)}
         def less(*facts):
             return {"commander_less": engine.LessPerCreature(*facts)}
         to_hand = (engine.Goes.HAND,)
@@ -4234,9 +4257,6 @@ class DeclarationTests(unittest.TestCase):
             ("colourless", {"colours": "WC"}, "no list of colours"),
             ("colours out of order", {"colours": "GW"}, "no list of colours"),
             ("a colour twice", {"colours": "WWG"}, "no list of colours"),
-            ("rules that are no Rules", {"rules": (False,)}, "(False,)"),
-            *((f"searches that are spells: {value!r}", switch(searches_are_spells=value),
-               f"searches_are_spells={value!r}") for value in (1, 0, "no", None)),
             *((f"a mulligan that never counts {name!r}", {"never_counted": {name: "a reason"}},
                f"never_counted: {name!r} is no rock, no mana creature and no deployed card that makes mana")
               for name in ("Field", "Map", "Odd Card", " Stone", "", 3, None)),
@@ -4262,7 +4282,7 @@ class DeclarationTests(unittest.TestCase):
             ("a commander cost of two halves", {"commander_cost": "{W//U}"}, "the commander"),
             ("a commander cost with {X}", {"commander_cost": "{X}{W}"}, "the commander"),
             ("a land that is no Land", {"lands": {**self.GOOD["lands"], "Odd Land": SimpleNamespace(
-                makes="W", rank=1, entry=engine.Untapped(), types="", castable=False,
+                makes="W", rank=1, entry=engine.Untapped(), types="",
                 published=engine.Category.LANDS)}}, "Odd Land"),
             ("a land of either of two colours, one another deck's", land("WU", 1), "Odd Land"),
             ("a land of another colour", land("U", 1), "Odd Land"),
@@ -4300,9 +4320,7 @@ class DeclarationTests(unittest.TestCase):
             ("a rank that is a text", land("W", "1"), "Odd Land"),
             ("no rank", land("W", None), "Odd Land"),
             ("land types that are no text", land("W", 1, engine.Tapped(), ("Meadow",)), "Odd Land"),
-            *((f"a castable mark that is {mark!r}", land("W", 1, engine.Tapped(), "", mark), "Odd Land")
-              for mark in (1, 0, "{2}{W}", None)),
-            *((f"a land published among {where!r}", land("W", 1, engine.Tapped(), "", False, where), "Odd Land")
+            *((f"a land published among {where!r}", land("W", 1, engine.Tapped(), "", where), "Odd Land")
               for where in ("lands", "spells", engine.Category.ROCKS, engine.Category, True, None)),
             ("an entry rule it does not know", land("W", 1, "tapped"), "Odd Land"),
             ("a land that needs a commander never cast", {"casts_commander": False}, "Hall"),
@@ -4354,7 +4372,7 @@ class DeclarationTests(unittest.TestCase):
                "whose front makes one mana, both with no blanks") for front in ("W ", " W")),
             *((f"another face on a land with {field}", beside(no_copies, "W", 1, back="G", **{field: value}),
                "Odd Land: back=") for field, value in (
-                ("types", "Meadow"), ("castable", True), ("published", engine.Category.SPELLS),
+                ("types", "Meadow"), ("published", engine.Category.SPELLS),
                 ("richer", ("WG", meadow)), ("placed_as", "C"),
                 ("could", "G"), ("grants", ("Marsh", "G")))),
             ("another face on a land that makes nothing until its condition holds", beside(
@@ -4722,8 +4740,7 @@ class DeclarationTests(unittest.TestCase):
                                  ("a creature that adds to lands", lambda **facts: engine.AddsToLands(
                                      "G", "Meadow", **facts)),
                                  ("an Aura", lambda **facts: engine.LandAura("G", "Meadow", **facts)))
-              for field, marks in (("castable", (1, 0, "yes", None)),
-                                   ("published", ("rocks", engine.Category.LANDS, engine.Category, True, None)))
+              for field, marks in (("published", ("rocks", engine.Category.LANDS, engine.Category, True, None)),)
               for mark in marks),
             ("facts of a creature that makes no mana", {"creatures": {"Odd Druid": engine.ManaCreature()}},
              "Odd Druid"),
@@ -4895,7 +4912,7 @@ class DeclarationTests(unittest.TestCase):
         givers = {name: card for name, card in ungranted.items()
                   if name not in ("Mirror", "Glass") and not card.richer}
         gives = {"lands": {**givers, "Lotus": engine.Land("W W W", 1, engine.Tapped(), gives_up=2),
-                           "Crater": engine.Land("C", 1, engine.NeedsOtherLands(2), castable=True, gives_up=1,
+                           "Crater": engine.Land("C", 1, engine.NeedsOtherLands(2), gives_up=1,
                                                  could="W", turns=3, stands_as="Meadow"),
                            "Fen": engine.Land("G", 1, engine.NeedsLand("Meadow")), "Page": engine.NeverPlayed(),
                            "Saga": engine.Land("C", 1, types="Marsh", turns=3, given_up_as=2),
@@ -4913,7 +4930,7 @@ class DeclarationTests(unittest.TestCase):
         # count what a land grants, or a search with a choice.
         dryads = {**no_deploys, "creatures": {name: ghast["creatures"][name] for name in ("Druid", "Ghast")},
                   "lands": {**self.GOOD["lands"], "Dryad": engine.Land("G", 1, types="Meadow", creature=True),
-                            "Nymph": engine.Land("WG", 1, engine.Tapped(), "Marsh", True, engine.Category.SPELLS,
+                            "Nymph": engine.Land("WG", 1, engine.Tapped(), "Marsh", engine.Category.SPELLS,
                                                  grants=("Marsh", "G"), creature=True),
                             "Imp": engine.Land("C", 1, could="WG", creature=True),
                             "Elf": engine.Land("W", 1, creature=True, placed_ungranted=True),
@@ -4950,8 +4967,7 @@ class DeclarationTests(unittest.TestCase):
                 "W W W", 1, engine.Tapped(), gives_up=2), "Saga": engine.Land("C", 1, given_up_as=2)},
                                     "creatures": {"Sprout": sprout, "Monk": monk}},
             "of three mana": {"lands": {**givers, **slab, "Gate": engine.Land("C", 1, richer=(
-                "WG", engine.EnteredOrLand("Meadow")))}, "creatures": {"Vine": vine, "Sprout": sprout, "Monk": monk},
-                              "rules": engine.Rules(True)},
+                "WG", engine.EnteredOrLand("Meadow")))}, "creatures": {"Vine": vine, "Sprout": sprout, "Monk": monk}},
             "tapped for one more": {"lands": {**givers, **slab}, "rocks": {"Monument": engine.AddsToTaps("{5}", "C")},
                                     "creatures": {"Vine": vine, "Sprout": sprout}}}
         # A land whose other mana is there as it enters; an Aura; a creature
@@ -5014,7 +5030,7 @@ class DeclarationTests(unittest.TestCase):
         # ({C}{C}): 2. T2: two Fields and the Stone, 4.
         try:
             deck = engine.ManaDeck(
-                "probe-deck", "W", "{G/W}", engine.Rules(False),
+                "probe-deck", "W", "{G/W}",
                 lands={"Field": engine.Land("W", 0)}, rocks={"Stone": engine.Rock("{G/W}", "C C")}, searches={})
         except ValueError as refused:
             self.fail(f"refused: {refused}")
@@ -5450,11 +5466,11 @@ class CommandLineTests(unittest.TestCase):
         # counted; and one more such spell, published among the spells.
         repo = copied_repo(self, "hoard-and-bleed")
         (repo / module_file("probe-deck").relative_to(ROOT)).write_text(
-            "from mana_engine_lib import Category, Land, ManaDeck, ManaEngine, Rules\n"
+            "from mana_engine_lib import Category, Land, ManaDeck, ManaEngine\n"
             "LANDS = {name: Land('B', 0) for name in ('Abbey', 'Bog', 'Path // Road', 'Rite')}\n"
             "LANDS['Hex // Mire'] = Land('B', 0, published=Category.SPELLS)\n"
             "if __name__ == '__main__':\n"
-            "    ManaEngine(ManaDeck('probe-deck', 'B', '{B}', Rules(False), LANDS, {}, {})).main('Probe', 'It')\n")
+            "    ManaEngine(ManaDeck('probe-deck', 'B', '{B}', LANDS, {}, {})).main('Probe', 'It')\n")
         folder = repo / deck_file("probe-deck").parent.relative_to(ROOT)
         folder.mkdir()
         cards = {"Abbey": ("Land // Legendary Creature — Demon", "transform"), "Bog": ("Land", None),

@@ -385,26 +385,6 @@ class SpendableManaTests(unittest.TestCase):
                             rest=[COSTLY] * 7 + ["Arcane Signet", COSTLY, COSTLY, COSTLY, COSTLY])
         self.assertEqual(figures(stats, "commander_by_turn", [4, 5]), [0, 1])
 
-    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
-        # The kept seven: two Plains, Arcane Signet, Generous Gift ({2}{W})
-        # and three Portals. Turn 2: {W}{W} (point 0) pay the Signet: {W}.
-        # Neither point pays the Gift. Turn 3 (no land): two Plains and the
-        # Signet pay it.
-        stats = pinned_game(["Plains", "Plains", "Arcane Signet", "Generous Gift"] + [COSTLY] * 3,
-                            rest=[COSTLY] * 12)
-        self.assertEqual(figures(stats, "castable_spell_by_turn", [1, 2, 3]), [0, 0, 1])
-
-    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
-        # The kept seven: Plains, Sol Ring, one spell and four Portals. Turn
-        # 1: the Plains pays Sol Ring: {C}{C} pays Arcbound Ravager ({2}) but
-        # not Ethersworn Canonist ({1}{W}): the {W} that paid for Sol Ring is
-        # spent.
-        found = {}
-        for spell in ("Arcbound Ravager", "Ethersworn Canonist"):
-            stats = pinned_game(["Plains", "Sol Ring", spell] + [COSTLY] * 4, rest=[COSTLY] * 12)
-            found[spell] = figures(stats, "castable_spell_by_turn", [1])
-        self.assertEqual(found, {"Arcbound Ravager": [1], "Ethersworn Canonist": [0]})
-
 
 class EmptySearchTests(unittest.TestCase):
     def test_a_land_search_with_no_plains_to_find_is_not_cast(self):
@@ -799,16 +779,20 @@ class GandalfTests(unittest.TestCase):
 
 class CastableSpellTests(unittest.TestCase):
     """"A spell castable": a card in the hand payable at a point of the turn,
-    by its printed cost, {X} as 0, whether or not it has a target. No land,
-    rock, search nor Forsaken Monument counts."""
+    by its printed cost, {X} as 0, whether or not it has a target. No land
+    counts."""
 
     def test_which_cards_in_the_hand_count(self):
         # Plains on turns 1 and 2, {C} lands on turns 3 to 5: {W}, {W}{W}, then
-        # {C}, {C}{C} and {C}{C}{C} more.
+        # {C}, {C}{C} and {C}{C}{C} more. A card the module casts is gone after
+        # the first turn that pays for it: Sol Ring {1}, Arcane Signet {2}, The
+        # Mind Stone {1}{W}, the Map {2}{W}, White Auracite {2}{W}{W}, Solemn
+        # {4}, the Monument {5}. Emeria is a land.
         lands = [P, P, FAIR, RUIN, TOWER]
-        for card in (RING, SIGNET, STONE, AURACITE, MAP, SOLEMN, MONUMENT, EMERIA):
+        for card, turn in ((RING, 1), (SIGNET, 2), (STONE, 2), (MAP, 3), (AURACITE, 4), (SOLEMN, 4), (MONUMENT, 5),
+                           (EMERIA, None)):
             with self.subTest(card=card):
-                self.assertEqual(castable(5, [*lands, card], bottom=[P]), [0] * 5)
+                self.assertEqual(castable(5, [*lands, card], bottom=[P]), [int(each == turn) for each in range(1, 6)])
         for card, want in (("Hangarback Walker", [1, 1, 1, 1, 1]),            # {X}{X}
                            ("Path to Exile", [1, 1, 1, 1, 1]),                # {W}
                            ("Skullclamp", [1, 1, 1, 1, 1]),                   # {1}

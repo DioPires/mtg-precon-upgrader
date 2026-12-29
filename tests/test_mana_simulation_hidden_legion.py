@@ -220,9 +220,8 @@ class SpendableManaTests(unittest.TestCase):
     hand and cost reducers. Card texts: The Ur-Dragon {4}{W}{U}{B}{R}{G}
     ("Other Dragon spells you cast cost {1} less"); Sol Ring {1}, "{T}: Add
     {C}{C}."; Arcane Signet {2}, one mana of the commander's colours;
-    Changeling Outcast {B}, changeling (a Dragon: {B} after eminence); Sinew
-    Sliver {1}{W}; Sylvia Brightspear {2}{W}, a Human Knight (no Dragon, no
-    discount), never cast by the module; basics one mana of their colour.
+    Changeling Outcast {B}, changeling (a Dragon: {B} after eminence); basics
+    one mana of their colour.
     Equal land-drop ranks go by name, last name first: Swamp, Plains,
     Mountain, Island, Forest. Generic takes {C}, then mana of one
     colour in the order W, U, B, R, G, then wider mana. The deck's basics: one
@@ -284,20 +283,6 @@ class SpendableManaTests(unittest.TestCase):
         # spell, though none is left in the hand once it is cast.
         stats = drawn_game(["Swamp", "Plains", "Changeling Outcast"])
         self.assertEqual(stats["castable_spell_by_turn"][1], 1)
-
-    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
-        # Turn 1: Plains, Sol Ring, Sinew Sliver ({1}{W}, not a Dragon).
-        # After the land drop: {W}, one short; after Sol Ring, paid with the
-        # Plains: {C}{C}, no {W}. No point casts the Sliver.
-        stats = drawn_game(["Plains", "Sol Ring", "Sinew Sliver"])
-        self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # The kept seven: two Plains, Sylvia Brightspear ({2}{W}); turn 2
-        # draws Sol Ring. Turn 2: {W}{W} (2) cannot pay Sylvia; a Plains pays
-        # Sol Ring: {W}{C}{C} (3) can. Turn 1: {W}, no.
-        stats = drawn_game(["Plains", "Plains", "Sylvia Brightspear"], draws=[ATARKA, "Sol Ring"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
 
 
 class HeldInstantTests(unittest.TestCase):

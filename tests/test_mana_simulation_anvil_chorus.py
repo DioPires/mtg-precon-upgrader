@@ -53,8 +53,7 @@ class SpendableManaTests(unittest.TestCase):
     spell in the hand count as castable when one point pays for them. Card
     texts: Plains "{T}: Add {W}."; Arcane Signet {2}, one mana of the
     commander's colour identity ({W}); Sol Ring {1}, "{T}: Add {C}{C}.";
-    Generous Gift {2}{W}; Pearl Medallion {2}; Tataru Taru {1}{W}; Moonshaker
-    Cavalry {5}{W}{W}{W}; War Room "{T}: Add {C}."."""
+    Moonshaker Cavalry {5}{W}{W}{W}; War Room "{T}: Add {C}."."""
 
     def signet_game(self):
         # The kept seven: three Plains and four Cavalries; turn 3 draws
@@ -101,26 +100,6 @@ class SpendableManaTests(unittest.TestCase):
         stats = pinned_game(["Plains"] * 4 + [COSTLY] * 3,
                             rest=[COSTLY] * 8 + ["Arcane Signet", COSTLY, COSTLY, COSTLY])
         self.assertEqual(figures(stats, "commander_by_turn", [3, 4]), [0, 1])
-
-    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
-        # The kept seven: two Plains, Arcane Signet, Generous Gift ({2}{W})
-        # and three Cavalries. Turn 2: {W}{W} (point 0) pay the Signet: {W}.
-        # Neither point pays the Gift. Turn 3 (no land): two Plains and the
-        # Signet pay it.
-        stats = pinned_game(["Plains", "Plains", "Arcane Signet", "Generous Gift"] + [COSTLY] * 3,
-                            rest=[COSTLY] * 12)
-        self.assertEqual(figures(stats, "castable_spell_by_turn", [1, 2, 3]), [0, 0, 1])
-
-    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
-        # The kept seven: Plains, Sol Ring, one spell and four Cavalries.
-        # Turn 1: the Plains pays Sol Ring: {C}{C} pays Pearl Medallion ({2})
-        # but not Tataru Taru ({1}{W}): the {W} that paid for Sol Ring is
-        # spent.
-        found = {}
-        for spell in ("Pearl Medallion", "Tataru Taru"):
-            stats = pinned_game(["Plains", "Sol Ring", spell] + [COSTLY] * 4, rest=[COSTLY] * 12)
-            found[spell] = figures(stats, "castable_spell_by_turn", [1])
-        self.assertEqual(found, {"Pearl Medallion": [1], "Tataru Taru": [0]})
 
 
 class LandTableTests(unittest.TestCase):
@@ -280,23 +259,20 @@ class FixedGameTests(unittest.TestCase):
         self.assertEqual((figures(stats, "mana_by_turn", (2, 3)), figures(stats, "commander_by_turn", (2, 3))),
                          ([4, 5], [0, 1]))
 
-    def test_a_spell_payable_only_before_a_rock_is_paid_counts(self):
-        # Turn 2: {W}{W} would pay Pearl Medallion {2}; the Signet is paid and
-        # leaves its {W}. The point after the land drop counts.
-        stats = game(["Plains", "Plains", "Arcane Signet", "Pearl Medallion"])
-        self.assertEqual(figures(stats, "castable_spell_by_turn", (1, 2)), [0, 1])
+    def test_a_mana_card_is_a_castable_spell(self):
+        # A Plains a turn. The Signet {2}: T2, when it is cast. The Map {2}{W}:
+        # T3, when it is cast.
+        for card, castable in (("Arcane Signet", [0, 1, 0]), (MAP, [0, 0, 1])):
+            with self.subTest(card=card):
+                stats = game(["Plains"] * 3 + [card])
+                self.assertEqual(figures(stats, "castable_spell_by_turn", (1, 2, 3)), castable)
 
-    def test_a_mana_card_left_in_the_hand_is_no_castable_spell(self):
-        # Turn 3: {W}{W}{W} would pay the Map {2}{W}; the Signet drawn is paid
-        # first and the Map stays in the hand: no castable spell.
-        stats = game(["Plains"] * 3 + [MAP], [COSTLY, COSTLY, "Arcane Signet"])
-        self.assertEqual(figures(stats, "castable_spell_by_turn", (2, 3)), [0, 0])
-
-    def test_a_modal_land_in_the_hand_is_no_castable_spell(self):
+    def test_a_modal_land_in_the_hand_is_a_castable_spell(self):
         # T2: two Plains ({W}{W}), played before Razorgrass Ambush, which the
-        # module reads as a land only: its front face, {1}{W}, does not count.
+        # module plays as a land only: its front face costs {1}{W}. T3: it is
+        # played as its land.
         stats = game(["Plains", "Plains", AMBUSH])
-        self.assertEqual(figures(stats, "castable_spell_by_turn", (1, 2)), [0, 0])
+        self.assertEqual(figures(stats, "castable_spell_by_turn", (1, 2, 3)), [0, 1, 0])
 
     def test_curve_out_needs_a_castable_spell_from_turn_1(self):
         # Swords {W} is castable on each of turns 1-4. Pearl Medallion {2} is
@@ -322,8 +298,8 @@ class FixedGameTests(unittest.TestCase):
 
     def test_a_refused_cost_is_quoted_as_the_card_data_gives_it(self):
         # Spaces around the symbol stay in the message; only the front half of
-        # a two-faced cost is trimmed. Read in a game, and off the parser the
-        # module exposes: the game reads the Probe's cost through the deck's
+        # a two-faced cost is trimmed. Read by a run, and off the parser the
+        # module exposes: the run reads the Probe's cost through the deck's
         # parser, not through that function.
         for cost, quoted in ((" {S} ", " {S} "), (" {S} // {W}", "{S}")):
             for label, read in (("game", lambda: game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))),

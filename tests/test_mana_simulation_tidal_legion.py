@@ -217,7 +217,7 @@ class CastOrderTests(unittest.TestCase):
         # first: both on T2. Namor cast again on T3: no Mentor.)
         stats = held_game(["Island", "Island", "Sol Ring", "Arcane Signet", "Lullmage Mentor", "Deeproot Pilgrimage"])
         self.assertEqual((turns(stats, "engine_ready_by_turn", 4), turns(stats, "castable_spell_by_turn", 4),
-                          stats["commander_castable_turn"]), ([0, 0, 1, 1], [0, 1, 1, 0], [2]))
+                          stats["commander_castable_turn"]), ([0, 0, 1, 1], [1, 1, 1, 0], [2]))
 
     def test_the_payoffs_are_cast_in_the_order_the_hand_holds_them(self):
         # Four Islands. T3 Namor. T4 the Sphere, drawn, takes three: {U}{U}
@@ -494,21 +494,6 @@ class SpendableManaTests(unittest.TestCase):
         stats = pinned_game(["Island", "Sol Ring", "Reliquary Tower"], draws=[COSTLY, "Arcane Signet"])
         self.assertEqual((stats["mana_by_turn"][2][0], stats["u_by_turn"][2][0], stats["commander_by_turn"][2]),
                          (4, 2, 1))
-
-    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
-        # The kept seven: two Islands, Arcane Signet, Tishana's Tidebinder
-        # ({2}{U}) and three Crescendos. Turn 2: {U}{U} (point 0) pay the
-        # Signet: {U}. Neither point pays the Tidebinder. Turn 3 (no land):
-        # two Islands and the Signet do.
-        stats = pinned_game(["Island", "Island", "Arcane Signet", "Tishana's Tidebinder"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
-
-    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
-        # Turn 1: the Island pays Sol Ring: {C}{C} pays Sapphire Medallion
-        # ({2}) but not Hydro-Channeler ({1}{U}): the {U} is spent.
-        found = {spell: pinned_game(["Island", "Sol Ring", spell])["castable_spell_by_turn"][1]
-                 for spell in ("Sapphire Medallion", "Hydro-Channeler")}
-        self.assertEqual(found, {"Sapphire Medallion": 1, "Hydro-Channeler": 0})
 
 
 class LandEntryTests(unittest.TestCase):

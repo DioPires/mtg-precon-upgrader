@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.test_mana_simulation_mana_cards import left_pays
+
 sim = importlib.import_module("scripts.mana_simulation_perpetual_bloom")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
@@ -403,18 +405,18 @@ class UtopiaSprawlTests(unittest.TestCase):
         stats = drawn_game(["Forest", "Forest"], draws=[HERD, SPRAWL])
         self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3)), ([1, 2, 3], [0, 0, 1]))
 
-    def test_it_waits_for_a_forest_and_counts_as_castable(self):
+    def test_it_waits_for_a_forest_and_is_no_castable_spell_until_then(self):
         # No Forest out: Flooded Strand stands as a Plains, the others are no
-        # basic type. It stays in the hand: one mana each turn. It counts as a
-        # castable spell off that land's {G} all the same, by its cost alone
-        # (a kept reading, high: the card needs a Forest to enchant).
+        # basic type. It stays in the hand: one mana each turn, and no castable
+        # spell, though that land's {G} would pay for it: the card needs a
+        # Forest to enchant.
         for land in ("Flooded Strand", "Brushland", TOWER):
             with self.subTest(land=land):
                 stats = drawn_game([land, SPRAWL])
-                self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 1, 1], [1, 1, 1]))
+                self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 1, 1], [0, 0, 0]))
         # A Forest on turn 2: cast then, and gone from the hand.
         stats = drawn_game(["Brushland", SPRAWL], draws=[HERD, "Forest"])
-        self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 2, 3], [1, 1, 0]))
+        self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 2, 3], [0, 1, 0]))
 
     def test_it_is_cast_after_three_visits_and_before_the_creatures(self):
         # Turn 1 Winding Canyons; turn 2 a Forest: Three Visits takes both and
@@ -526,12 +528,11 @@ class CreatureManaTests(unittest.TestCase):
 
     def test_which_mana_cards_count_as_a_castable_spell(self):
         # On the first turn whose lands pay for it, no other spell in the hand
-        # castable: the lands of the turns before pay for none. The two rocks
-        # count for none (a floor).
-        cards = {**dict.fromkeys(["Sol Ring", "Arcane Signet"], [0, 0, 0]),
-                 **dict.fromkeys([SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling",
+        # castable: the lands of the turns before pay for none. It is cast then,
+        # and gone.
+        cards = {**dict.fromkeys(["Sol Ring", SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling",
                                   "Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves"], [1, 0, 0]),
-                 **dict.fromkeys([VISITS, JADZIA, TENDER], [0, 1, 0]),
+                 **dict.fromkeys(["Arcane Signet", VISITS, JADZIA, TENDER], [0, 1, 0]),
                  **dict.fromkeys([SAGE, ELDER, BOVINE], [0, 0, 1])}
         for card, want in cards.items():
             with self.subTest(card=card):
@@ -731,9 +732,8 @@ class SpendableManaTests(unittest.TestCase):
     pool plus the mana of what entered. Card texts: Kwia Vigorbloom
     {3}{G}{W}{W}; Arcane Signet {2}, "{T}: Add one mana of any color in your
     commander's color identity"; Sol Ring {1}, "{T}: Add {C}{C}"; Llanowar
-    Elves {G}, "{T}: Add {G}" (summoning sick the turn it enters); Ajani's
-    Pridemate {1}{W}; The Gaffer {2}{W} (no other cost; never cast by the
-    module); Plains {W}, Forest {G}. The land drop ranks Plains above
+    Elves {G}, "{T}: Add {G}" (summoning sick the turn it enters); Plains {W},
+    Forest {G}. The land drop ranks Plains above
     Forest (equal ranks go by name, last name first), so Plains are played
     first."""
 
@@ -776,28 +776,14 @@ class SpendableManaTests(unittest.TestCase):
         stats = drawn_game(["Forest", "Forest", "Llanowar Elves"])
         self.assertEqual(stats["castable_spell_by_turn"][1], 1)
 
-    def test_lands_that_pay_for_a_rock_do_not_also_cast_a_spell(self):
-        # Turn 1: Plains, Sol Ring, Ajani's Pridemate ({1}{W}). After the land
-        # drop: {W}, one short; after Sol Ring, paid with the Plains: {C}{C},
-        # no {W}. No point of the turn casts the Pridemate.
-        stats = drawn_game(["Plains", "Sol Ring", "Ajani's Pridemate"])
-        self.assertEqual(stats["castable_spell_by_turn"][1], 0)
-
     def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
         # Forest, then a Plains drawn on turn 2; Sol Ring drawn on turn 3
         # takes the Plains' {W}: {G}{C}{C} pays Somberwald Sage {2}{G}, not
         # The Gaffer {2}{W}. (The Forest, which stands first: the other way
         # round.)
-        got = {spell: drawn_game(["Forest", spell], draws=[HERD, "Plains", "Sol Ring"])["castable_spell_by_turn"][3]
+        got = {spell: left_pays(sim, spell, 3, ["Forest", HERD], [HERD, "Plains", "Sol Ring"])
                for spell in ("Somberwald Sage", "The Gaffer")}
-        self.assertEqual(got, {"Somberwald Sage": 1, "The Gaffer": 0})
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # Plains, Plains on turns 1 and 2; Sol Ring drawn on turn 2. Turn 2:
-        # {W}{W} (2) cannot pay The Gaffer ({2}{W}); a Plains pays Sol Ring:
-        # {W}{C}{C} (3) can. Turn 1: {W}, no.
-        stats = drawn_game(["Plains", "Plains", "The Gaffer"], draws=[HERD, "Sol Ring"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+        self.assertEqual(got, {"Somberwald Sage": True, "The Gaffer": False})
 
 
 class ManaOfOneColourTests(unittest.TestCase):
@@ -873,12 +859,10 @@ class ManaOfOneColourTests(unittest.TestCase):
         # Forest, Plains, Plains, the Sage on turn 3. Turn 4 draws Arcane
         # Signet ({2}, an artifact): two of the three lands pay it, and the
         # third and the Signet are two mana for Well of Lost Dreams ({4}, an
-        # artifact), three before the Signet. (Did the Sage pay for the
-        # Signet, the lands and the Signet would be the Well's four.) Turn 5:
-        # three lands and the Signet cast it.
-        stats = drawn_game(["Forest", "Plains", "Plains", SAGE, "Well of Lost Dreams"],
-                           draws=[HERD] * 3 + ["Arcane Signet"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (4, 5)], [0, 1])
+        # artifact). (Did the Sage pay for the Signet, the lands and the Signet
+        # would be the Well's four.) Turn 5: three lands and the Signet cast it.
+        hand, draws = ["Forest", "Plains", "Plains", SAGE], [HERD] * 3 + ["Arcane Signet"]
+        self.assertEqual([left_pays(sim, "Well of Lost Dreams", turn, hand, draws) for turn in (4, 5)], [False, True])
 
     def test_both_in_one_pool_are_each_of_one_colour(self):
         # Sage on turn 3, Bovine on turn 4 ({G} off the Forest). Turn 5:

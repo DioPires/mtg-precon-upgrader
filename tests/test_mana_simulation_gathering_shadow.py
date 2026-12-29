@@ -20,6 +20,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.test_mana_simulation_mana_cards import left_pays
+
 sim = importlib.import_module("scripts.mana_simulation_gathering_shadow")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
@@ -157,13 +159,11 @@ class SpendableManaTests(unittest.TestCase):
     what is left of the turn's pool plus the rock's mana. Card texts:
     Sauron, the Dark Lord {3}{U}{B}{R}; Arcane Signet {2}, one mana of the
     commander's colours; Sol Ring {1}, "{T}: Add {C}{C}."; Talisman of
-    Dominance {2}, "{T}: Add {U} or {B}."; Orcish Bowmasters {1}{B};
-    Palantír of Orthanc {3} (an artifact with no mana ability, never cast by
-    the module); Swamp {B}, Mountain {R}, Island {U} (the deck holds two
-    Swamps, two Mountains, one Island). Equal land-drop ranks go by name,
-    last name first: Swamp, Mountain, then Island. Generic takes {C}, then
-    mana of one colour in the order W, U, B, R, G, then wider mana. This module
-    casts no mana card but rocks, which the castable-spell check skips."""
+    Dominance {2}, "{T}: Add {U} or {B}."; Swamp {B}, Mountain {R}, Island {U}
+    (the deck holds two Swamps, two Mountains, one Island). Equal land-drop
+    ranks go by name, last name first: Swamp, Mountain, then Island. Generic
+    takes {C}, then mana of one colour in the order W, U, B, R, G, then wider
+    mana."""
 
     FIVE_LANDS = ["Swamp", "Swamp", "Mountain", "Mountain", "Island"]
 
@@ -191,35 +191,21 @@ class SpendableManaTests(unittest.TestCase):
         stats = drawn_game(["Swamp", "Mountain", "Talisman of Dominance"])
         self.assertEqual((turns(stats, 2), colours(stats, 2)), ([2], (1, 1, 1)))
 
-    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
-        # Turn 1: Swamp, Sol Ring, Orcish Bowmasters ({1}{B}). After the land
-        # drop: {B}, one short; after Sol Ring, paid with the Swamp:
-        # {C}{C}, no {B}. No point casts the Bowmasters.
-        stats = drawn_game(["Swamp", "Sol Ring", "Orcish Bowmasters"])
-        self.assertEqual((turns(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # Swamp and Mountain on turns 1 and 2; Sol Ring drawn on turn 2.
-        # Turn 2: {B}{R} (2) cannot pay Palantír of Orthanc ({3}); the Swamp
-        # pays Sol Ring: {R}{C}{C} (3) can. Turn 1: {B}, no.
-        stats = drawn_game(["Swamp", "Mountain", "Palantír of Orthanc"], draws=[LORD, "Sol Ring"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
-
     def test_generic_mana_takes_colourless_mana_before_a_land_that_stands_first(self):
         # Turn 1: the Swamp pays Sol Ring. Turn 2: Mountain, Arcane Signet
         # drawn; {B}{R}{C}{C}: its {2} takes {C}{C}, leaving {B}, {R} and the
-        # Signet's {U}: Ringsight {1}{U}{B} castable. ({B} and {R}, which
+        # Signet's {U}: Ringsight's {1}{U}{B}. ({B} and {R}, which
         # stand first: {C}{C} and the Signet's one do not pay it.)
-        stats = drawn_game(["Swamp", "Mountain", "Sol Ring", "Ringsight"], draws=[LORD, "Arcane Signet"])
-        self.assertEqual((turns(stats, 1, 2), stats["castable_spell_by_turn"][2]), ([2, 4], 1))
+        deal = ["Swamp", "Mountain", "Sol Ring"], [LORD, "Arcane Signet"]
+        self.assertEqual((turns(drawn_game(*deal), 1, 2), left_pays(sim, "Ringsight", 2, *deal)), ([2, 4], True))
 
     def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
         # Mountain, then Island; Sol Ring drawn on turn 2 takes the Island's
         # {U}: {R}{C}{C} pays Orcish Siegemaster {2}{R}, not Windfall {2}{U}.
         # (The Mountain, which stands first: the other way round.)
-        got = {spell: drawn_game(["Mountain", "Island", spell], draws=[LORD, "Sol Ring"])["castable_spell_by_turn"][2]
+        got = {spell: left_pays(sim, spell, 2, ["Mountain", "Island"], [LORD, "Sol Ring"])
                for spell in ("Orcish Siegemaster", "Windfall")}
-        self.assertEqual(got, {"Orcish Siegemaster": 1, "Windfall": 0})
+        self.assertEqual(got, {"Orcish Siegemaster": True, "Windfall": False})
 
 
 URBORG = "Urborg, Tomb of Yawgmoth"
@@ -259,14 +245,12 @@ class UrborgTests(unittest.TestCase):
         # and the rock.
         # Mountain ({B} or {R}), Talisman of Creativity ({U} or {R}): {R}{R}
         # pays Moria Marauder. Watery Grave ({U} or {B}), Arcane Signet (any
-        # of the three): {U}{U} pays Counterspell. Before the rock there is
-        # one {R}, or one {U}: castable on turn 3 only, after the rock.
+        # of the three): {U}{U} pays Counterspell.
         self.assertEqual([METADATA[c]["mana_cost"] for c in ("Moria Marauder", "Counterspell")], ["{R}{R}", "{U}{U}"])
         for second, rock, spell in (("Mountain", "Talisman of Creativity", "Moria Marauder"),
                                     ("Watery Grave", "Arcane Signet", "Counterspell")):
             with self.subTest(spell=spell):
-                stats = drawn_game([URBORG, "Rogue's Passage", spell], draws=[LORD, second, rock])
-                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
+                self.assertTrue(left_pays(sim, spell, 3, [URBORG, "Rogue's Passage"], [LORD, second, rock]))
 
     def test_each_land_that_asks_for_a_swamp_sees_urborg(self):
         # Urborg on turn 1 is the only land out when the other land enters on

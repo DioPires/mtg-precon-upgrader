@@ -15,9 +15,10 @@ Whenever a land with the same name as the exiled card is tapped for mana, its
 controller adds one mana of any type that land produced."; Shrine of the
 Forsaken Gods "{T}: Add {C}{C} ... Activate only if you control seven or more
 lands."; Eye of Ugin has no mana ability; Scorched Ruins "{T}: Add
-{C}{C}{C}{C}."; Eldrazi Temple's {C}{C} (restricted to Eldrazi; only Ugin, Eye
-of the Storms is refused its second {C}, tests/test_mana_simulation_mana_cards.py)
-and Ugin's Labyrinth's {C}{C} are read in full, as the module's notes state.
+{C}{C}{C}{C}."; Eldrazi Temple's {C}{C} (restricted to Eldrazi; of the cards a
+turn casts only Ugin, Eye of the Storms is refused its second {C},
+tests/test_mana_simulation_mana_cards.py; a castable spell reads it as the card
+says) and Ugin's Labyrinth's {C}{C} are read in full, as the module's notes state.
 """
 
 import copy
@@ -360,25 +361,6 @@ class SpendableManaTests(unittest.TestCase):
                             rest=[COSTLY] * 9 + ["Thought Vessel", COSTLY, COSTLY])
         self.assertEqual(mana(stats, 4), [1, 2, 4, 6])
 
-    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
-        # The kept seven: two Wastes, Mind Stone, Titan's Presence ({3}) and
-        # three Emrakuls. Turn 2: {C}{C} (point 0) pay Mind Stone, which adds
-        # {C}: neither point pays the Presence. Turn 3 (no land drop): two
-        # Wastes and Mind Stone do.
-        stats = pinned_game(["Wastes", "Wastes", "Mind Stone", "Titan's Presence"] + [COSTLY] * 3,
-                            rest=[COSTLY] * 12)
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
-
-    def test_sol_ring_cast_this_turn_makes_a_spell_castable(self):
-        # The kept seven: Wastes, Sol Ring, one spell and four Emrakuls. Turn
-        # 1: the Wastes pays Sol Ring: {C}{C}, 2, pays Lightning Greaves
-        # ({2}) but not Titan's Presence ({3}).
-        found = {}
-        for spell in ("Lightning Greaves", "Titan's Presence"):
-            stats = pinned_game(["Wastes", "Sol Ring", spell] + [COSTLY] * 4, rest=[COSTLY] * 12)
-            found[spell] = (mana(stats, 1), stats["castable_spell_by_turn"][1])
-        self.assertEqual(found, {"Lightning Greaves": ([2], 1), "Titan's Presence": ([2], 0)})
-
 
 class GemstoneCavernsMonumentTests(unittest.TestCase):
     """Gemstone Caverns "If this card is in your opening hand and you're not
@@ -538,6 +520,38 @@ class HeldManaTests(unittest.TestCase):
 MONOLITH_AND_MONUMENT = ["Basalt Monolith", "Forsaken Monument"]
 
 
+class CastableSpellTests(unittest.TestCase):
+    """Which cards of the hand count as a spell the turn could cast."""
+
+    def test_a_mana_card_counts_on_the_turn_it_is_cast(self):
+        # A Wastes a turn: {C} more each. Sol Ring and Wayfarer's Bauble {1},
+        # Thran Dynamo {4}, Forsaken Monument {5}: cast on the first turn that
+        # pays for it, and gone. Emrakul ({13}) is out of reach. A Wastes, a land,
+        # never counts.
+        for card, turn in (("Sol Ring", 1), ("Wayfarer's Bauble", 1), ("Thran Dynamo", 4), ("Forsaken Monument", 5),
+                           ("Wastes", None)):
+            with self.subTest(card=card):
+                stats = pinned_game(["Wastes"] * 5 + [card, COSTLY], rest=[COSTLY] * 12)
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in range(1, 6)],
+                                 [int(each == turn) for each in range(1, 6)])
+
+    def test_eldrazi_temple_s_second_mana_counts_for_an_eldrazi_alone(self):
+        # "{T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi
+        # spells or activate abilities of colorless Eldrazi." Turn 1: the
+        # Temple, one mana for Mind Stone {2}, two for It That Heralds the End
+        # {1}{C}, an Eldrazi. Turn 2, a Wastes too: two for Titan's Presence
+        # {3}, three for Glaring Fleshraker {2}{C}, an Eldrazi. (An Ancient
+        # Tomb's two pay for any.)
+        temple, tomb = "Eldrazi Temple", "Ancient Tomb"
+        for land, card, castable in ((temple, "Mind Stone", [0]), (tomb, "Mind Stone", [1]),
+                                     (temple, "It That Heralds the End", [1]),
+                                     (temple, "Titan's Presence", [0, 0]), (tomb, "Titan's Presence", [0, 1]),
+                                     (temple, "Glaring Fleshraker", [0, 1])):
+            with self.subTest(land=land, card=card):
+                stats = pinned_game([land, "Wastes", card] + [COSTLY] * 4, rest=[COSTLY] * 12)
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in range(1, len(castable) + 1)], castable)
+
+
 class MonolithLoopTests(unittest.TestCase):
     """Basalt Monolith {3} "This artifact doesn't untap during your untap
     step. / {T}: Add {C}{C}{C}. / {3}: Untap this artifact."; Forsaken
@@ -579,13 +593,13 @@ class MonolithLoopTests(unittest.TestCase):
         self.assertEqual(mana(stats, 8), [1, 2, 3, 21, 14, 16, 18, 20])
 
     def test_a_spell_the_board_cannot_pay_for_is_payable_and_stays_so(self):
-        # Emrakul ({13}) is drawn on turn 1. Turn 4: the board makes 7; the
+        # Emrakul ({13}) is drawn on turn 1. Turn 3: the Monolith. Turn 4: the board makes 7; the
         # loop pays the Monument's 5, 13 and the commander's 6, 24. Turns 5 to
         # 7: Emrakul still counts as castable and is not paid for again: five,
         # six and seven Wastes at two each and the Monolith's 4.
         stats = self.game(["Wastes"] * 5 + MONOLITH_AND_MONUMENT, [COSTLY])
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
-                         ([1, 2, 3, 24, 14, 16, 18], [0, 0, 0, 1, 1, 1, 1]))
+                         ([1, 2, 3, 24, 14, 16, 18], [0, 0, 1, 1, 1, 1, 1]))
 
     def test_the_commander_payable_on_an_earlier_turn_is_not_paid_for_again(self):
         # Turn 4's 7 cast the commander and tap the Monolith. Turn 8: eight
@@ -615,11 +629,12 @@ class MonolithLoopTests(unittest.TestCase):
         # Monolith, and one and the Monolith's three cast Thran Dynamo ({4},
         # {C}{C}{C}): 4. Turn 4 draws the Monument: the Ruins and the Dynamo,
         # 7, must both be tapped for its 5, and the two left are no source's:
-        # no loop, and Emrakul is not payable. Turn 5: 5 and 4 untap the
+        # no loop, and Emrakul is not paid for (the turn's castable spell is the
+        # Monument): the turn's mana is the board's 7. Turn 5: 5 and 4 untap the
         # Monolith: the six copies of Emrakul in the hand, 78.
         stats = pinned_game(["Wastes"] * 2 + ["Scorched Ruins", "Basalt Monolith", "Thran Dynamo", COSTLY, COSTLY],
                             rest=[COSTLY] * 8 + ["Forsaken Monument"] + [COSTLY] * 3)
-        self.assertEqual((mana(stats, 5), self.castable(stats, 5)), ([1, 2, 4, 7, 78], [0, 0, 0, 0, 1]))
+        self.assertEqual((mana(stats, 5), self.castable(stats, 5)), ([1, 2, 4, 7, 78], [0, 0, 1, 1, 1]))
 
     def test_what_makes_an_extra_mana_on_the_monuments_cast_turn(self):
         # Non-e2e: a game's record holds each turn's highest point, which is
@@ -672,7 +687,7 @@ class MonolithLoopTests(unittest.TestCase):
         stats = self.game(["Wastes"] * 5 + ["Forsaken Monument", COSTLY],
                           ["Wastes"] * 5 + ["Basalt Monolith"])
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
-                         ([1, 2, 3, 4, 5, 22, 18], [0, 0, 0, 0, 0, 1, 1]))
+                         ([1, 2, 3, 4, 5, 22, 18], [0, 0, 0, 0, 1, 1, 1]))
 
     def test_cascade_is_ready_on_a_loop_turn_that_records_six_mana(self):
         # Turn 1: Ancient Tomb casts Mana Vault: 1 and 3. Turn 2: the Tomb, a
@@ -695,14 +710,14 @@ class MonolithLoopTests(unittest.TestCase):
         # castable.
         stats = self.game(["Wastes"] * 3 + ["Sol Ring", "Ugin, Eye of the Storms"] + MONOLITH_AND_MONUMENT,
                           ["Wastes", "Wastes", "Ancient Tomb"])
-        self.assertEqual((mana(stats, 4), self.castable(stats, 4)), ([2, 4, 18, 19], [0, 0, 1, 1]))
+        self.assertEqual((mana(stats, 4), self.castable(stats, 4)), ([2, 4, 18, 19], [1, 1, 1, 1]))
 
     def test_ugin_drawn_on_a_loop_turn_is_paid_for_by_the_loop_too(self):
         # The loop runs from turn 4: 5 and the commander's 6. Turn 5 draws
         # Ugin: five Wastes and the Monolith, 14, could pay for him. Turn 6:
         # 12, 4 and his three, 19, and he still counts as castable.
         stats = self.game(["Wastes"] * 5 + MONOLITH_AND_MONUMENT, ["Wastes"] * 4 + ["Ugin, Eye of the Storms"])
-        self.assertEqual((mana(stats, 6), self.castable(stats, 6)), ([1, 2, 3, 11, 14, 19], [0, 0, 0, 0, 1, 1]))
+        self.assertEqual((mana(stats, 6), self.castable(stats, 6)), ([1, 2, 3, 11, 14, 19], [0, 0, 1, 1, 1, 1]))
 
     def test_a_bauble_is_cast_and_cracked_on_a_loop_turn(self):
         # Turn 4: the Monument's 5 and the commander's 6. Turn 5: five Wastes,
@@ -715,16 +730,16 @@ class MonolithLoopTests(unittest.TestCase):
     def test_the_monolith_alone_runs_no_loop(self):
         # Turn 3 casts it, turn 4 spends its three. It is not untapped later
         # for its {3} (the module's notes: a floor), and Emrakul ({13}) is
-        # never castable.
+        # never castable: the Monolith is, on turn 3.
         stats = self.game(["Wastes"] * 5 + ["Basalt Monolith", COSTLY], [])
-        self.assertEqual((mana(stats, 8), self.castable(stats, 8)), ([1, 2, 3, 7, 5, 6, 7, 8], [0] * 8))
+        self.assertEqual((mana(stats, 8), self.castable(stats, 8)), ([1, 2, 3, 7, 5, 6, 7, 8], [0, 0, 1, 0, 0, 0, 0, 0]))
 
     def test_the_monument_alone_pays_for_no_more_than_the_board_makes(self):
-        # Turn 5 casts it. Turn 6: six Wastes, 12, short of Emrakul's 13;
+        # Turn 5 casts it, a spell itself. Turn 6: six Wastes, 12, short of Emrakul's 13;
         # turn 7: 14.
         stats = self.game(["Wastes"] * 5 + ["Forsaken Monument", COSTLY], [])
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
-                         ([1, 2, 3, 4, 5, 12, 14], [0, 0, 0, 0, 0, 0, 1]))
+                         ([1, 2, 3, 4, 5, 12, 14], [0, 0, 0, 0, 1, 0, 1]))
 
 
 class OrderOfPlayTests(unittest.TestCase):

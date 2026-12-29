@@ -60,10 +60,9 @@ these):
 - Utopia Sprawl's colour, a choice as it enters, is always {W}: reads low where
   a cost lacks {G}. It goes on a land that is, or stands as, a Forest, and adds
   nothing on the turn it is cast: reads low, by one mana where that land did
-  not pay for it. With no such land out it stays in the hand and counts there
-  as a castable spell, which it is not: reads high. A mulligan counts it as a
-  mana source where the hand can cast it: Forest and Sprawl are kept (owner
-  decision 2026-12-29).
+  not pay for it. With no such land out it stays in the hand and is no castable
+  spell. A mulligan counts it as a mana source where the hand can cast it:
+  Forest and Sprawl are kept (owner decision 2026-12-29).
 - Hushwood Verge and Gathering Place are read once a turn, before its first
   card is cast: a Forest or a Plains that Three Visits puts out later that turn
   gives neither its other mana. Reads low.
@@ -136,7 +135,7 @@ these):
   it has a target: reads high, Walking Ballista ({X}{X}) with no mana at all. A
   cost that something lowers is read as printed (The Great Henge; Clever
   Concealment's convoke; Haliya's warp, {W}; what Radagast takes off): reads
-  low. Sol Ring and Arcane Signet count for no castable spell: reads low.
+  low.
 """
 
 import sys
@@ -146,7 +145,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Creature, CreatureColours, EnteredOrLand, Goes, Land, LandAura, LandSearch, ManaDeck,
-    ManaEngine, MissingColours, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Rules, Tapped)
+    ManaEngine, MissingColours, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 ANY_COLOUR_FOR_A_LEGEND = OnlyFor("GW", "Legendary", counted=True)
 
@@ -155,7 +154,6 @@ DECK = ManaDeck(
     commander="Kwia Vigorbloom",
     colours="WUBRG",
     commander_cost="{3}{G}{W}{W}",
-    rules=Rules(searches_are_spells=True),
     # Each land has the engine's own place in the land drop, but for Command
     # Tower, before the others of both colours, Plaza of Heroes, whose counted
     # colours its rank takes off (a place of {C}), and the two spell // land
@@ -188,8 +186,8 @@ DECK = ManaDeck(
         "Winding Canyons": Land("C", 0),
         "Gavony Township": Land("C", 0),
         "Witch Enchanter // Witch-Blessed Meadow": Land(
-            "W", -13, AtMostOtherLands(5), castable=True, published=Category.SPELLS),
-        "Bala Ged Recovery // Bala Ged Sanctuary": Land("G", -14, Tapped(), castable=True, published=Category.SPELLS),
+            "W", -13, AtMostOtherLands(5), published=Category.SPELLS),
+        "Bala Ged Recovery // Bala Ged Sanctuary": Land("G", -14, Tapped(), published=Category.SPELLS),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

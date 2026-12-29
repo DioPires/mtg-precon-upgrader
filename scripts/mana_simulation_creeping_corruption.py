@@ -29,8 +29,7 @@ these):
 - Turbulent Moor enters untapped with two other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
 - Agadeem, the Undercrypt always enters tapped: the 3 life is never paid.
-  Agadeem's Awakening, played as its land, never counts as a castable spell.
-  Reads low.
+  Reads low. In the hand Agadeem's Awakening is a castable spell too.
 - Exotic Orchard makes {W}, {U}, {B} or {G} whatever the opponents' lands:
   reads high.
 - Life is not tracked: the 2 life of a shock land is always paid, so it enters
@@ -47,8 +46,7 @@ these):
 - Bloom Tender makes one mana of each colour among the mana creatures out, all
   green: {G}. A white, blue or black permanent the deck would have out,
   Atraxa among them, adds none. Reads low.
-- The three rocks and the five mana creatures are published among the rocks,
-  and none counts as a castable spell.
+- The three rocks and the five mana creatures are published among the rocks.
 - Glistening Sphere makes one mana for good: its corrupted ability (three mana
   of one colour) needs an opponent with three poison counters, which are not
   tracked. Reads low. Its proliferate as it enters, which adds to the counters
@@ -64,8 +62,8 @@ these):
   of the two Triomes and the scry of Path of Ancestry.
 - A castable spell is read by the printed mana cost of its front half alone,
   {X} as 0 and a Phyrexian symbol paid with life, whether or not it has a
-  target or its other costs can be paid (Expansion Algorithm is {U}{U}): reads
-  high. The overload of Cyclonic Rift is not read.
+  target or its other costs can be paid (Expansion Algorithm is {U}{U}, Agadeem's
+  Awakening {B}{B}{B}): reads high. The overload of Cyclonic Rift is not read.
 """
 
 import sys
@@ -75,14 +73,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Copies, Creature, CreatureColours, Fetch, Land, ManaDeck, ManaEngine, MissingColours,
-    NeedsOtherLands, OnlyFor, Rock, Rules, Tapped)
+    NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="creeping-corruption",
     commander="Atraxa, Praetors' Voice",
     colours="WUBG",
     commander_cost="{G}{W}{U}{B}",
-    rules=Rules(searches_are_spells=False),
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Swamp": Land("B", 0, types="Basic Swamp"),
@@ -130,11 +127,11 @@ DECK = ManaDeck(
     },
     searches={},
     creatures={
-        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
-        "Elves of Deep Shadow": Creature("B", castable=False, published=Category.ROCKS),
-        "Noble Hierarch": Creature("WUG", castable=False, published=Category.ROCKS),
-        "Birds of Paradise": Creature("WUBG", castable=False, published=Category.ROCKS),
-        "Bloom Tender": CreatureColours(castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", published=Category.ROCKS),
+        "Elves of Deep Shadow": Creature("B", published=Category.ROCKS),
+        "Noble Hierarch": Creature("WUG", published=Category.ROCKS),
+        "Birds of Paradise": Creature("WUBG", published=Category.ROCKS),
+        "Bloom Tender": CreatureColours(published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "Arcane Signet", "Llanowar Elves", "Elves of Deep Shadow", "Noble Hierarch",
                 "Birds of Paradise", "Bloom Tender", "Glistening Sphere"),

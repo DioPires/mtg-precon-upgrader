@@ -37,13 +37,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
-from mana_engine_lib import Creature, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, Rock, Rules, Tapped
+from mana_engine_lib import Creature, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, Rock, Tapped
 
 DECK = ManaDeck(
     deck_id="broodfire-hatchery",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{1}{R}{G}{W}",
-    rules=Rules(searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

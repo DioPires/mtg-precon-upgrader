@@ -53,10 +53,11 @@ amplifier and makes {C}{C}{C} that turn and every later one, with no Forsaken
 Monument bonus (a loyalty ability taps nothing); he stays once cast (reads
 high), and his other abilities are not read (a floor). Eldrazi Temple's second
 {C} pays only for colourless Eldrazi spells and the abilities of colourless
-Eldrazi. Kept in the games (reads high): only Ugin is refused it, his cast and
-the castable-spell figure's check of him (can_pay_ugin); it pays in full for
-every other card, the rocks, the amplifiers, Wayfarer's Bauble (its cast and its
-crack) and Basalt Monolith's untap included, which are no Eldrazi.
+Eldrazi. Kept in the games (reads high): of the cards a turn casts only Ugin is
+refused it (can_pay_ugin); it pays in full for the rocks, the amplifiers,
+Wayfarer's Bauble (its cast and its crack) and Basalt Monolith's untap, which
+are no Eldrazi. The castable-spell figure counts it for an Eldrazi alone
+(can_cast_from_hand).
 Gemstone Caverns that began the game on the battlefield has a luck counter and
 is tapped for a colour, not for {C}: Forsaken Monument adds nothing to it. One
 played from the hand has none and makes {C}, to which the Monument adds. The
@@ -178,8 +179,8 @@ from mana_engine_lib import NUM_TURNS, CardFacts, Category, Land, OwnTurns, Simu
 # than {C}, since what it makes is counted off the board, that {C} for each
 # Urza's land.
 # - Eldrazi Temple: 2 (all but its first {C} is only for colourless Eldrazi;
-#   read in full for every card but Ugin, rocks included, which reads high:
-#   can_pay_ugin)
+#   read in full for every card a turn casts but Ugin, which reads high:
+#   can_pay_ugin; a castable spell reads it as the card says)
 # - Gemstone Caverns: 1, {C}, or one mana of a colour with its luck counter
 # - Ugin's Labyrinth: 2, as if it always exiled a card (a stand-in that reads
 #   high when the hand holds no colourless card of mana value 7 or more)
@@ -690,19 +691,18 @@ class OpeningHand(GameState):
 
 
 def can_cast_from_hand(state: "GameState", available_mana: int, hand) -> list[str]:
-    """Return list of castable non-rock, non-amplifier spells from ``hand``."""
-    castable, cards = [], state.cards
+    """The nonland cards of ``hand`` with a mana value above 0 that the mana
+    pays for: all but the first {C} of each untapped Eldrazi Temple for an
+    Eldrazi alone (each of this deck's is colourless, as its commander's
+    identity is). The turn may have paid for a card of another kind with it."""
+    castable, for_others = [], available_mana - state.for_eldrazi_alone()
     for card in hand:
-        if card in cards.rocks or card in cards.fetchers or card in cards.amplifiers or state._is_land(card):
+        if state._is_land(card):
             continue
-        cmc = cards.mana_value(card)
+        cmc = state.cards.mana_value(card)
         if cmc == 0:
             continue
-        if card == UGIN:
-            payable = can_pay_ugin(state, available_mana)
-        else:
-            payable = available_mana >= cmc
-        if payable:
+        if (available_mana if state.cards.is_a(card, "Eldrazi") else for_others) >= cmc:
             castable.append(card)
     return castable
 

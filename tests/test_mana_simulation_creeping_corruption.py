@@ -32,6 +32,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.mana_engine_lib import BIT
+from tests.test_mana_simulation_mana_cards import left_pays
 
 sim = importlib.import_module("scripts.mana_simulation_creeping_corruption")
 ROOT = Path(__file__).resolve().parent.parent
@@ -608,18 +609,14 @@ class SpendableManaTests(unittest.TestCase):
     pays for, from what is left of the turn's pool plus the rock's mana (a
     mana creature, and Glistening Sphere, make none that turn). Card texts:
     Atraxa, Praetors' Voice {G}{W}{U}{B}; Arcane Signet {2}, one mana of the
-    commander's colours; Sol Ring {1}, "{T}: Add {C}{C}."; Plague Stinger
-    {1}{B}; Glistener Elf {G}; Lightning Greaves {2} (never cast by the
-    module); Hallowed Fountain {W} or {U}, Godless Shrine {W} or {B}, Watery
-    Grave {U} or {B} (each untapped for 2 life, which the module pays).
+    commander's colours; Sol Ring {1}, "{T}: Add {C}{C}."; Hallowed Fountain
+    {W} or {U}, Godless Shrine {W} or {B}, Watery Grave {U} or {B} (each
+    untapped for 2 life, which the module pays).
 
     No hand of this deck casts Atraxa with mana a rock nets the turn it is
     cast: her cost is all coloured and Sol Ring, the rock that nets mana,
     makes {C}. A test asserts that missing colour; another that Arcane
-    Signet casts her the turn it is cast by making the {G} the lands lack.
-    The castable-spell check skips rocks and mana creatures; a spell can
-    still be castable only before the module's own casts, when a rock is
-    paid with its colour (Glistener Elf before Sol Ring)."""
+    Signet casts her the turn it is cast by making the {G} the lands lack."""
 
     def test_lands_that_pay_for_a_signet_do_not_also_cast_atraxa(self):
         # T3: the Fountain, the Swamp, the Island, no {G}; Arcane Signet,
@@ -652,40 +649,22 @@ class SpendableManaTests(unittest.TestCase):
         # Two Swamps: {B}{B} before it, the other three colours after it.
         self.assertEqual(on(played(["Swamp", "Swamp", SIGNET]), 2), [(2, 1, 1, 2, 1)])
 
-    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
-        # T1: the Swamp, Sol Ring, Plague Stinger ({1}{B}). After the land
-        # drop: {B}, one short; after Sol Ring, paid with the Swamp: {C}{C},
-        # no {B}. No point casts the Stinger.
-        hand = ["Swamp", SOL_RING, "Plague Stinger"]
-        self.assertEqual((mana(played(hand), 1), castable(hand, 1)), ([2], [0]))
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # T1: the Swamp, Sol Ring, Lightning Greaves ({2}). After the land
-        # drop: {B}, one short; after Sol Ring: {C}{C} pays the Greaves.
-        self.assertEqual(castable(["Swamp", SOL_RING, "Lightning Greaves"], 1), [1])
-
-    def test_a_spell_payable_only_before_sol_ring_counts(self):
-        # T1: the Forest, Sol Ring, Glistener Elf ({G}). After the land drop
-        # the Forest's {G} pays the Elf; the Forest then pays Sol Ring:
-        # {C}{C}, no {G}. The turn has a castable spell at its first point.
-        hand = ["Forest", SOL_RING, "Glistener Elf"]
-        self.assertEqual((mana(played(hand), 1), castable(hand, 1)), ([2], [1]))
-
     def test_generic_mana_takes_colourless_mana_before_a_land_that_stands_first(self):
         # T1: the Swamp pays Sol Ring. T2: the Island, Arcane Signet drawn;
         # {B}{U}{C}{C}: its {2} takes {C}{C}, leaving {B}, {U} and the Signet's
-        # one: Anguished Unmaking {1}{W}{B} castable. ({B} and {U}, which stand
-        # first: {C}{C} and the Signet's one do not pay it.)
-        hand, draws = ["Swamp", "Island", SOL_RING, "Anguished Unmaking"], [BLANK, SIGNET]
-        self.assertEqual((mana(played(hand, draws), 1, 2), castable(hand, 2, draws=draws)), ([2, 4], [1]))
+        # one: Anguished Unmaking's {1}{W}{B}. ({B} and {U}, which stand first:
+        # {C}{C} and the Signet's one do not pay it.)
+        deal = ["Swamp", "Island", SOL_RING], [BLANK, SIGNET]
+        self.assertEqual((mana(played(*deal), 1, 2), left_pays(sim, "Anguished Unmaking", 2, *deal, metadata=METADATA)),
+                         ([2, 4], True))
 
     def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
         # The Swamp, then the Island; Sol Ring, drawn on T2, takes the Island's
         # {U}: {B}{C}{C} pays Phyresis Outbreak {2}{B}, not Flux Channeler
         # {2}{U}. (The Swamp, which stands first: the other way round.)
-        got = {spell: castable(["Swamp", "Island", spell], 2, draws=[BLANK, SOL_RING])
+        got = {spell: left_pays(sim, spell, 2, ["Swamp", "Island"], [BLANK, SOL_RING], metadata=METADATA)
                for spell in ("Phyresis Outbreak", "Flux Channeler")}
-        self.assertEqual(got, {"Phyresis Outbreak": [1], "Flux Channeler": [0]})
+        self.assertEqual(got, {"Phyresis Outbreak": True, "Flux Channeler": False})
 
 
 class SeedcoreTests(unittest.TestCase):
@@ -791,11 +770,12 @@ class SeedcoreTests(unittest.TestCase):
 
     def beside(self, land):
         """Which of Flux Channeler {2}{U} and Bloated Contaminator {2}{G}, a
-        Phyrexian creature, is castable on turn 3, when Sol Ring is drawn, with
-        the Seedcore played before ``land`` and after it. One land is no hand
-        to keep: of the third seven, the same cards, Wurmquake {4}{G}{G} goes to
-        the bottom."""
-        return {(spell, first): castable([first, spell, "Wurmquake"], 3, draws=[BLANK, second, SOL_RING])
+        Phyrexian creature, turn 3 still pays for once Sol Ring, drawn, is
+        cast, with the Seedcore played before ``land`` and after it. One land is
+        no hand to keep: of the third seven, the same cards, Wurmquake {4}{G}{G}
+        goes to the bottom."""
+        return {(spell, first): left_pays(sim, spell, 3, [first, "Wurmquake"], [BLANK, second, SOL_RING],
+                                          metadata=METADATA)
                 for spell in ("Flux Channeler", "Bloated Contaminator")
                 for first, second in ((land, SEEDCORE), (SEEDCORE, land))}
 
@@ -805,15 +785,15 @@ class SeedcoreTests(unittest.TestCase):
         # Channeler. No {G} is left for the Contaminator (known limit: the
         # Island could have paid Sol Ring; no payment looks ahead).
         self.assertEqual(self.beside("Island"), {
-            ("Flux Channeler", "Island"): [1], ("Flux Channeler", SEEDCORE): [1],
-            ("Bloated Contaminator", "Island"): [0], ("Bloated Contaminator", SEEDCORE): [0]})
+            ("Flux Channeler", "Island"): True, ("Flux Channeler", SEEDCORE): True,
+            ("Bloated Contaminator", "Island"): False, ("Bloated Contaminator", SEEDCORE): False})
 
     def test_it_pays_generic_after_a_colourless_land(self):
         # Sol Ring takes the {C} of Karn's Bastion, whichever was played first:
         # the Seedcore and {C}{C} pay the Contaminator, not the Channeler.
         self.assertEqual(self.beside(BASTION), {
-            ("Flux Channeler", BASTION): [0], ("Flux Channeler", SEEDCORE): [0],
-            ("Bloated Contaminator", BASTION): [1], ("Bloated Contaminator", SEEDCORE): [1]})
+            ("Flux Channeler", BASTION): False, ("Flux Channeler", SEEDCORE): False,
+            ("Bloated Contaminator", BASTION): True, ("Bloated Contaminator", SEEDCORE): True})
 
     def test_it_pays_generic_before_wider_mana(self):
         # Sol Ring takes the Seedcore: Breeding Pool ({G} or {U}) and {C}{C}
@@ -823,8 +803,8 @@ class SeedcoreTests(unittest.TestCase):
         for land in ("Breeding Pool", POOL):
             with self.subTest(land=land):
                 self.assertEqual(self.beside(land), {
-                    ("Flux Channeler", land): [1], ("Flux Channeler", SEEDCORE): [1],
-                    ("Bloated Contaminator", land): [1], ("Bloated Contaminator", SEEDCORE): [1]})
+                    ("Flux Channeler", land): True, ("Flux Channeler", SEEDCORE): True,
+                    ("Bloated Contaminator", land): True, ("Bloated Contaminator", SEEDCORE): True})
 
 
 class MulliganTests(unittest.TestCase):
@@ -899,18 +879,19 @@ class MulliganTests(unittest.TestCase):
 
 
 class CastableTests(unittest.TestCase):
-    def test_no_mana_card_in_the_hand_is_a_castable_spell(self):
+    def test_which_cards_in_the_hand_count(self):
         # As many lands as the card costs, all of the colour it asks for:
-        # payable from that turn. A rock and a mana creature never count, nor
-        # does Agadeem's Awakening {X}{B}{B}{B}, played as a land; Fauna Shaman
-        # {1}{G} does, and Expansion Algorithm {X}{U}{U} for {X} = 0 (kept).
+        # payable on that turn. A rock and a mana creature are cast then and
+        # gone the turn after. Agadeem's Awakening {X}{B}{B}{B}, played as a
+        # land once the Swamps are, counts by its spell half, and Expansion
+        # Algorithm {X}{U}{U} for {X} = 0 (kept).
         for card, land, cost, want in (
-                (SOL_RING, "Forest", 1, 0), (SIGNET, "Forest", 2, 0), (SPHERE, "Forest", 3, 0),
-                (LLANOWAR, "Forest", 1, 0), (DEEP_SHADOW, "Forest", 1, 0), (HIERARCH, "Forest", 1, 0),
-                (BIRDS, "Forest", 1, 0), (TENDER, "Forest", 2, 0), (AGADEEM, "Swamp", 3, 0),
-                ("Fauna Shaman", "Forest", 2, 1), ("Expansion Algorithm", "Island", 2, 1)):
+                (SOL_RING, "Forest", 1, [1, 0]), (SIGNET, "Forest", 2, [1, 0]), (SPHERE, "Forest", 3, [1, 0]),
+                (LLANOWAR, "Forest", 1, [1, 0]), (DEEP_SHADOW, "Forest", 1, [1, 0]), (HIERARCH, "Forest", 1, [1, 0]),
+                (BIRDS, "Forest", 1, [1, 0]), (TENDER, "Forest", 2, [1, 0]), (AGADEEM, "Swamp", 3, [1, 1]),
+                ("Fauna Shaman", "Forest", 2, [1, 1]), ("Expansion Algorithm", "Island", 2, [1, 1])):
             with self.subTest(card=card):
-                self.assertEqual(castable([land] * (cost + 1) + [card], cost, cost + 1), [want] * 2)
+                self.assertEqual(castable([land] * (cost + 1) + [card], cost, cost + 1), want)
 
 
 class CompositionTests(unittest.TestCase):

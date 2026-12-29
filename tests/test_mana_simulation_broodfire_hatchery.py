@@ -186,9 +186,8 @@ class SpendableManaTests(unittest.TestCase):
     pool plus the mana of what entered. Card texts: Atla Palani, Nest Tender
     {1}{R}{G}{W}; Arcane Signet {2}, one mana of the commander's colours; Sol
     Ring {1}, "{T}: Add {C}{C}."; Llanowar Elves {G}, "{T}: Add {G}."
-    (summoning sick the turn it enters); Winds of Abandon {1}{W}; Lightning
-    Greaves {2} (never cast by the module); Plains {W},
-    Mountain {R}, Forest {G}. Equal land-drop ranks go by name, last name
+    (summoning sick the turn it enters); Plains {W}, Mountain {R}, Forest {G}.
+    Equal land-drop ranks go by name, last name
     first: Plains, Mountain, then Forest. Generic takes {C}, then mana of
     one colour in the order W, U, B, R, G, then wider mana.
 
@@ -234,20 +233,6 @@ class SpendableManaTests(unittest.TestCase):
         # Elves: the turn has a castable spell (the Elves), though none is
         # left in the hand once they are cast.
         stats = drawn(["Forest", "Forest", "Llanowar Elves"])
-        self.assertEqual(stats["castable_spell_by_turn"][1], 1)
-
-    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
-        # Turn 1: Plains, Sol Ring, Winds of Abandon ({1}{W}). After the land
-        # drop: {W}, one short; after Sol Ring, paid with the Plains: {C}{C},
-        # no {W}. No point of the turn casts Winds of Abandon.
-        stats = drawn(["Plains", "Sol Ring", "Winds of Abandon"])
-        self.assertEqual((mana(stats, 1), stats["castable_spell_by_turn"][1]), ([2], 0))
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # Turn 1: Plains, Sol Ring, Lightning Greaves ({2}). After the land
-        # drop: {W}, one short; after Sol Ring, paid with the Plains: {C}{C}
-        # pays the Greaves.
-        stats = drawn(["Plains", "Sol Ring", "Lightning Greaves"])
         self.assertEqual(stats["castable_spell_by_turn"][1], 1)
 
 

@@ -40,9 +40,7 @@ rock, an untapped land a search found or the land drop Kodama's Reach
 played; a creature cast that turn adds nothing). The turn's total and each
 colour are the highest over those points, and Zimone and "a spell castable"
 count when payable at one of them. The module pays a generic cost with {C}
-first, then {U}, then {G}, then mana of either colour. Beast Within costs
-{2}{G}: a spell the module never casts, read by its "a spell castable"
-figure.
+first, then {U}, then {G}, then mana of either colour.
 """
 
 import importlib
@@ -50,6 +48,8 @@ import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.test_mana_simulation_mana_cards import left_pays
 
 sim = importlib.import_module("scripts.mana_simulation_exponential_growth")
 import mana_engine_lib
@@ -419,40 +419,22 @@ class SpendableManaTests(unittest.TestCase):
         stats = one_game(["Island", "Island", "Arcane Signet"])
         self.assertEqual((figures(stats, 2), figures(stats, 3)), ((2, 2, 1, 0), (3, 3, 1, 1)))
 
-    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
-        # (A) The kept seven: Island, Forest, Arcane Signet, Beast Within
-        # ({2}{G}). Turn 2: {U}{G} (2) pay the Signet (1): Beast Within is
-        # payable at neither point (nor is a filler's {U}{U}). Turn 3 (no
-        # land): the lands and the Signet, 3 with green: it is. (B) The kept
-        # seven: Island, Forest, Beast Within; turn 2 draws Sol Ring. Turn 2:
-        # {U}{G} (2) cannot pay Beast Within; the Island pays Sol Ring:
-        # {G}{C}{C} can.
-        signet = one_game(["Island", "Forest", "Arcane Signet", "Beast Within"])
-        sol_ring = one_game(["Island", "Forest", "Beast Within"], draws=[FILLER, "Sol Ring"])
-        self.assertEqual(([signet["castable_spell_by_turn"][t] for t in (1, 2, 3)],
-                          sol_ring["castable_spell_by_turn"][2]),
-                         ([0, 0, 1], 1))
-
     def test_simic_signet_adds_nothing_the_turn_no_mana_is_left_to_pay_its_one(self):
-        # Simic Signet: "{1}, {T}: Add {G}{U}." Mystic Remora costs {U}.
-        # The kept seven: Forest, Forest, Simic Signet, Mystic Remora. Turn 2:
-        # two Forests ({G}{G}, 2) pay the Signet; nothing is left for its
-        # {1}: no blue that turn, and the Remora is payable at no point.
-        # Turn 3 (no land): the Forests and the Signet (the module's stand-in,
-        # one mana of either colour): 3, 1 blue, the Remora payable.
-        stats = one_game(["Forest", "Forest", "Simic Signet", "Mystic Remora"])
-        self.assertEqual(([figures(stats, t)[:3] for t in (2, 3)],
-                          [stats["castable_spell_by_turn"][t] for t in (2, 3)]),
-                         ([(2, 0, 2), (3, 1, 3)], [0, 1]))
+        # Simic Signet: "{1}, {T}: Add {G}{U}." The kept seven: Forest,
+        # Forest, Simic Signet. Turn 2: two Forests ({G}{G}, 2) pay the
+        # Signet; nothing is left for its {1}: no blue that turn. Turn 3 (no
+        # land): the Forests and the Signet (the module's stand-in, one mana
+        # of either colour): 3, 1 blue.
+        stats = one_game(["Forest", "Forest", "Simic Signet"])
+        self.assertEqual([figures(stats, t)[:3] for t in (2, 3)], [(2, 0, 2), (3, 1, 3)])
 
     def test_simic_signet_turns_a_spare_mana_into_green_and_blue_the_turn_it_is_cast(self):
-        # The kept seven: Forest, Forest, Forest, Mystic Remora; turn 3 draws
-        # Simic Signet. Turn 3: three Forests ({G}{G}{G}, 3, no blue) pay the
-        # Signet's {2}; the {G} left pays its {1}: {G}{U} (2, 1 blue), and
-        # the Remora is payable at that point.
-        stats = one_game(["Forest", "Forest", "Forest", "Mystic Remora"],
-                         draws=[FILLER, FILLER, "Simic Signet"])
-        self.assertEqual((figures(stats, 3)[:3], stats["castable_spell_by_turn"][3]), ((3, 1, 3), 1))
+        # The kept seven: three Forests; turn 3 draws Simic Signet. Turn 3:
+        # three Forests ({G}{G}{G}, 3, no blue) pay the Signet's {2}; the {G}
+        # left pays its {1}: {G}{U} (2, 1 blue), which pays Mystic Remora {U}.
+        deal = ["Forest"] * 3, [FILLER, FILLER, "Simic Signet"]
+        self.assertEqual((figures(one_game(*deal), 3)[:3], left_pays(sim, "Mystic Remora", 3, *deal)),
+                         ((3, 1, 3), True))
 
     def test_simic_signet_turns_a_colourless_mana_left_into_green_and_blue(self):
         # Reliquary Tower ("{T}: Add {C}.") and Sol Ring ({1}; "{T}: Add
@@ -923,11 +905,12 @@ class SimicSignetTests(unittest.TestCase):
         # and one of either, so three blue: high, by the card one {U} pays for
         # {G}{U}, two blue at most. With Reliquary Tower and Opal Palace:
         # {C}{C} and one of either, which does not pay Simic Ascendancy
-        # ({G}{U}): low, by the card a {C} becomes {G}{U}.
+        # ({G}{U}): low, by the card a {C} becomes {G}{U}. (On turn 2 the
+        # castable spell is the Signet.)
         self.assertEqual(points(kept(["Island", "Island", "Simic Signet"], last=3)), [(2, 0, 0, 1)])
         self.assertEqual(record(["Island", "Island", "Simic Signet"])["u_by_turn"][3], [3])
         colourless = [TOWER, "Opal Palace", "Simic Signet", "Simic Ascendancy"]
-        self.assertEqual((points(kept(colourless, last=3)), castable(colourless, 3)), ([(0, 0, 2, 1)], [0, 0, 0]))
+        self.assertEqual((points(kept(colourless, last=3)), castable(colourless, 3)), ([(0, 0, 2, 1)], [0, 1, 0]))
 
 
 class SimicGrowthChamberTests(unittest.TestCase):
@@ -1279,17 +1262,21 @@ class ZimoneTests(unittest.TestCase):
 
 class CastableSpellTests(unittest.TestCase):
     """"A spell castable": a card in the hand payable at a point of the turn,
-    by its printed cost, {X} as 0, whether or not it has a target. No land,
-    rock, search or mana creature counts."""
+    by its printed cost, {X} as 0, whether or not it has a target. No land
+    counts."""
 
     def test_which_cards_in_the_hand_count(self):
         # Islands on turns 1 and 2, Forests on turns 3 and 4: {U}, {U}{U},
-        # {U}{U}{G}, {U}{U}{G}{G}; a Forest at the library's bottom.
+        # {U}{U}{G}, {U}{U}{G}{G}; a Forest at the library's bottom. A mana
+        # card is cast, and gone, on the first turn that pays for it.
         lands = ["Island", "Island", "Forest", "Forest"]
-        for card in ("Sol Ring", "Arcane Signet", "Simic Signet", "Birds of Paradise", "Llanowar Elves",
-                     "Kami of Whispered Hopes", "Three Visits", "Nature's Lore", "Kodama's Reach", TOWER, CHAMBER):
-            with self.subTest(card=card):
-                self.assertEqual(castable([*lands, card], 4, bottom=["Forest"]), [0, 0, 0, 0])
+        for turn, cards in ((1, ("Sol Ring",)), (2, ("Arcane Signet", "Simic Signet")),
+                            (3, ("Birds of Paradise", "Llanowar Elves", "Kami of Whispered Hopes", "Three Visits",
+                                 "Nature's Lore", "Kodama's Reach")), (None, (TOWER, CHAMBER))):
+            for card in cards:
+                with self.subTest(card=card):
+                    self.assertEqual(castable([*lands, card], 4, bottom=["Forest"]),
+                                     [int(each == turn) for each in (1, 2, 3, 4)])
         for card, want in (("Stonecoil Serpent", [1, 1, 1, 1]),         # {X}
                            ("Swan Song", [1, 1, 1, 1]),                 # {U}
                            ("Hardened Scales", [0, 0, 1, 1]),           # {G}

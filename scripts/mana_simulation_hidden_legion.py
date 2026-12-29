@@ -30,8 +30,8 @@ Sentinel, Swords to Plowshares, Path to Exile, Worldly Tutor; Nameless
 Inversion, {B} after the eminence) then waits a turn where the basic of its
 colour would have paid for it, and Changeling Outcast is cast a turn earlier
 than off a basic of another colour. The net reads low, slightly: a spell is
-castable on turn 1 in 24.3% of games, and in 24.5% with the Cavern placed as a
-land of no colour (measured 2026-12-28).
+castable on turn 1 in 29.7% of games, and in 29.8% with the Cavern placed as a
+land of no colour (measured 2026-12-29).
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
@@ -97,14 +97,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     Copies, Creature, CreatureColours, Fetch, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor,
-    Rock, Rules, Tapped)
+    Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="hidden-legion",
     commander="The Ur-Dragon",
     colours="WUBRG",
     commander_cost="{4}{W}{U}{B}{R}{G}",
-    rules=Rules(searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Island": Land("U", 0, types="Basic Island"),

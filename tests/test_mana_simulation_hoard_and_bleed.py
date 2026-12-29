@@ -20,9 +20,7 @@ readings (its docstring):
 - Smaug, Wicked Worm costs {3}{B}{R}. Mycosynth Lattice ({6}) is the filler:
   never a land and never cast here.
 - Talisman of Indulgence {2}: "{T}: Add {C}." and "{T}: Add {B} or {R}."
-  (the module counts it as {B} or {R}). Ashnod's Altar costs {3} and
-  Lightning Greaves {2}: spells the module never casts, read by its "a spell
-  castable" figure. Swamp adds {B}, Mountain {R}.
+  (the module counts it as {B} or {R}). Swamp adds {B}, Mountain {R}.
 - Spire of Industry: "{T}: Add {C}." and "{T}, Pay 1 life: Add one mana of
   any color. Activate only if you control an artifact." Lotus Petal: "{T},
   Sacrifice this artifact: Add one mana of any color." Phyrexian Reclamation
@@ -315,20 +313,6 @@ class SpendableManaTests(unittest.TestCase):
              stats["commander_castable_turn"]),
             (([5], [5], [1]), [6]))
 
-    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
-        # (A) The kept seven: Swamp, Mountain, Arcane Signet, Ashnod's Altar
-        # ({3}) and three fillers. Turn 2: Swamp and Mountain (2) pay the
-        # Signet (1): the Altar is payable at neither point. Turn 3 (no
-        # land): the lands and the Signet, 3: the Altar is. (B) The kept
-        # seven: Swamp, Sol Ring, Lightning Greaves ({2}) and four fillers.
-        # Turn 1: the Swamp (1) cannot pay the Greaves; it pays Sol Ring,
-        # whose {C}{C} can.
-        signet = pinned_game(["Swamp", "Mountain", "Arcane Signet", "Ashnod's Altar"] + [FILLER] * 3)
-        sol_ring = pinned_game(["Swamp", "Sol Ring", "Lightning Greaves"] + [FILLER] * 4)
-        self.assertEqual((by_turn(signet, "castable_spell_by_turn", (1, 2, 3)),
-                          sol_ring["castable_spell_by_turn"][1]),
-                         ([0, 0, 1], 1))
-
 
 class LandEntryTests(unittest.TestCase):
     """Every land of the deck is played through the run by the mana-table
@@ -503,13 +487,12 @@ class SpireOfIndustryTests(unittest.TestCase):
         # 4, the Spire's of either colour.
         self.assertEqual(played([MARKET], [BLANK, SPIRE, SOL_RING])[0],
                          [(1, 0, 0), (2, 0, 0), (3, 0, 0), (4, 1, 1)])
-        # Sol Ring off the Spire's own {C} on T1: Phyrexian Reclamation {B} is
-        # not payable that turn, and is on T2. The Petal in its place pays for
-        # it on T1 and opens nothing on T2.
-        self.assertEqual((played([SPIRE, SOL_RING, "Phyrexian Reclamation"], last=2)[0],
-                          castable([SPIRE, SOL_RING, "Phyrexian Reclamation"], 3),
+        # Sol Ring off the Spire's own {C} on T1: no black that turn, and one
+        # on T2. The Petal in its place pays for Phyrexian Reclamation {B} on
+        # T1 and opens nothing on T2.
+        self.assertEqual((played([SPIRE, SOL_RING], last=2)[0],
                           castable([SPIRE, PETAL, "Phyrexian Reclamation"], 3)),
-                         ([(2, 0, 0), (3, 1, 1)], [0, 1, 1], [1, 0, 0]))
+                         ([(2, 0, 0), (3, 1, 1)], [1, 0, 0]))
 
     def test_a_spell_in_the_hand_that_is_an_artifact_is_none_for_it(self):
         # Skullclamp {1}, an artifact the game never casts: payable off the
@@ -712,19 +695,20 @@ class SpellLandTests(unittest.TestCase):
 
 class CastableTests(unittest.TestCase):
     """"A spell castable": a card in the hand payable at a point of the
-    turn, by its printed cost, {X} as 0. No rock and no land counts but the two
-    spell // land cards."""
+    turn, by its printed cost, {X} as 0. No land counts but the two spell //
+    land cards."""
 
     def test_which_cards_in_the_hand_count(self):
         # The two Swamps go down first (the later name), then the Mountains;
-        # the Vista before them all, and it finds nothing. A rock is cast as
-        # soon as it is payable, and neither it nor a land is ever counted.
+        # the Vista before them all, and it finds nothing. A rock is cast,
+        # and gone, as soon as it is payable; a land and the Petal {0} are
+        # never counted.
         # Oni-Cult Anvil {B}{R} waits for the first Mountain, T3; Ashnod's
         # Altar {3} for three lands. Goldspan Dragon {3}{R}{R}: not by T4.
         # Exsanguinate {X}{B}{B}, three Swamps: from the second on.
         lands = ["Swamp", "Mountain", "Swamp", "Mountain"]
-        for card, want in ((PETAL, [0, 0, 0, 0]), (SOL_RING, [0, 0, 0, 0]), (SIGNET, [0, 0, 0, 0]),
-                           (TALISMAN, [0, 0, 0, 0]), (STONE, [0, 0, 0, 0]), (MARKET, [0, 0, 0, 0]),
+        for card, want in ((PETAL, [0, 0, 0, 0]), (SOL_RING, [1, 0, 0, 0]), (SIGNET, [0, 1, 0, 0]),
+                           (TALISMAN, [0, 1, 0, 0]), (STONE, [0, 1, 0, 0]), (MARKET, [0, 0, 0, 0]),
                            (VISTA, [0, 0, 0, 0]), ("Fatal Push", [1, 1, 1, 1]), ("Oni-Cult Anvil", [0, 0, 1, 1]),
                            ("Ashnod's Altar", [0, 0, 1, 1]), ("Goldspan Dragon", [0, 0, 0, 0])):
             with self.subTest(card=card):

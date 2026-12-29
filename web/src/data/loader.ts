@@ -360,7 +360,8 @@ import type { DeckTierBLoops } from './tierB';
 // v260 -> v261 (2026-12-29): titan-convergence's goldfish reads the deck's mana declaration in its mulligan (owner decision 2026-12-29): Scorched Ruins and Eye of Ugin are no sources; 13 goldfish values move, 12 of them by 0.1
 // v261 -> v262 (2026-12-29): witherbloom-the-balancer's mana simulation assumes the creatures its goldfish has, 0, 0, 1, 1, 2, 2, 2 (owner decision 2026-12-29): commander payable by turn 5 71.4% to 43.3%, health 74.4 to 73.1 (B)
 // v262 -> v263 (2026-12-29): no limit on the land searches a turn casts (owner decision 2026-12-29): one value by 0.1 in broodfire-hatchery and in hidden-legion
-const STORAGE_PREFIX = 'gv1-deck-data-v263:';
+// v263 -> v264 (2026-12-29): every card a hand can pay for counts as a castable spell, in all nineteen decks (owner decision 2026-12-29): castable-spell figures only, verdant-tide turn 1 47.9% to 64.7%
+const STORAGE_PREFIX = 'gv1-deck-data-v264:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

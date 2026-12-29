@@ -86,13 +86,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsArtifact, NeedsLand, NeedsOtherLands,
-    NeedsOtherMana, Rock, Rules, ScarcestColour, Tapped)
+    NeedsOtherMana, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="hoard-and-bleed",
     colours="BR",
     commander_cost="{3}{B}{R}",
-    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),
         "Mountain": Land("R", 0, types="Basic Mountain"),
@@ -122,8 +121,8 @@ DECK = ManaDeck(
         "Dragon-Cursed Halls": Land("C", 0),
         "Volatile Fault": Land("C", 0, types="Cave"),
         # Played after every other land, Fell Mire before Malakir Mire.
-        "Fell the Profane": Land("B", -11, castable=True),
-        "Malakir Rebirth": Land("B", -2, Tapped(), castable=True),
+        "Fell the Profane": Land("B", -11),
+        "Malakir Rebirth": Land("B", -2, Tapped()),
         # Played before every other land.
         "Bloodstained Mire": Fetch("Swamp Mountain", 10, choice=ScarcestColour(early=("Blood Crypt",))),
         "Prismatic Vista": Fetch("Basic", 10, choice=ScarcestColour(early=())),

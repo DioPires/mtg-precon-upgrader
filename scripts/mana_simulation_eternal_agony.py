@@ -42,8 +42,7 @@ these):
 - Crypt Ghast ("Whenever you tap a Swamp for mana, add an additional {B}.")
   adds one {B} for each tap, whatever the land makes, from the turn after it
   is cast: a Swamp left untapped the turn it is cast adds nothing (reads low).
-  Its extort is not read, and it never counts as a castable spell while it is
-  in the hand (reads low).
+  Its extort is not read.
 - Mana Vault is not played: it counts as a castable spell of {1}, a mulligan
   counts it as no mana source and its {C}{C}{C} is never read: reads low. Nor
   are the {4} that untaps it in the upkeep and the 1 damage of each draw step
@@ -102,13 +101,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AddsToLands, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, PerType, Rock,
-    Rules, ScarcestColour, Signet, Tapped)
+    ScarcestColour, Signet, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-agony",
     colours="BR",
     commander_cost="{2}{B}{R}",
-    rules=Rules(searches_are_spells=False),
     # In the land drop a land of one colour has the place of one of none (-2
     # takes back what the engine gives the colour), so a Mountain that is a
     # Swamp too goes before it, and placed_as="C" keeps the lands of {C} and
@@ -147,7 +145,7 @@ DECK = ManaDeck(
         "Talisman of Indulgence": Rock("{2}", "BR"),
     },
     searches={},
-    creatures={"Crypt Ghast": AddsToLands("B", "Swamp", castable=False)},
+    creatures={"Crypt Ghast": AddsToLands("B", "Swamp")},
 )
 
 # What the exporter and the tests call on every deck's mana module (the tests

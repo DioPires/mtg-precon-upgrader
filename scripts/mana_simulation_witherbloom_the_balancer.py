@@ -61,7 +61,7 @@ these):
   off Witherbloom's cost: none of that is read. Reads low.
 - No mulligan counts three of the six mana creatures as a mana source
   (``never_counted``; owner decision 2026-12-22): reads low. All six are
-  published among the rocks, and none counts as a castable spell.
+  published among the rocks.
 - No other card is cast, so what the rest would add is not read (floors): the
   mana of Cryptolith Rite, Springleaf Parade, Ashnod's Altar, Pitiless
   Plunderer, Pawn of Ulamog and Black Market Connections; the affinity for
@@ -76,8 +76,7 @@ these):
 - A castable spell is read by the printed mana cost of its front half alone,
   {X} as 0, whether or not it has a target or its other costs can be paid
   (Exsanguinate and Torment of Hailfire are {B}{B}, Diabolic Intent needs no
-  creature): reads high. Hagra Mauling, played as its land, never counts: reads
-  low.
+  creature): reads high. Hagra Mauling is one too, though played as its land.
 """
 
 import sys
@@ -88,7 +87,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Creature, CreatureColours, Fetch, Goes, Land, LandSearch, LessPerCreature, ManaDeck,
-    ManaEngine, NeedsLand, NeedsOtherLands, Rock, Rules, ScarcestColour, Tapped)
+    ManaEngine, NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="witherbloom-the-balancer",
@@ -97,7 +96,6 @@ DECK = ManaDeck(
     # The assumed creatures by turn, from turn 1; the last number from then on.
     commander_less=LessPerCreature("{1}", counted=("Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"),
                                    assumed=(0, 0, 1, 1, 2, 2, 2)),
-    rules=Rules(searches_are_spells=False),
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),
         "Forest": Land("G", 0, types="Basic Forest"),
@@ -127,13 +125,13 @@ DECK = ManaDeck(
     rocks={"Sol Ring": Rock("{1}", "C C"), "Arcane Signet": Rock("{2}", "BG")},
     searches={"Three Visits": LandSearch("Forest", (Goes.BATTLEFIELD,))},
     creatures={
-        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
-        "Elves of Deep Shadow": Creature("B", castable=False, published=Category.ROCKS),
-        "Birds of Paradise": Creature("BG", castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", published=Category.ROCKS),
+        "Elves of Deep Shadow": Creature("B", published=Category.ROCKS),
+        "Birds of Paradise": Creature("BG", published=Category.ROCKS),
         # One for its land and one for each creature out but itself.
-        "Badgermole Cub": Creature("G", per="Creature", castable=False, published=Category.ROCKS),
-        "Bloom Tender": CreatureColours(castable=False, published=Category.ROCKS),
-        "Enduring Vitality": Creature("BG", castable=False, published=Category.ROCKS),
+        "Badgermole Cub": Creature("G", per="Creature", published=Category.ROCKS),
+        "Bloom Tender": CreatureColours(published=Category.ROCKS),
+        "Enduring Vitality": Creature("BG", published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "Arcane Signet", "Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise",
                 "Three Visits", "Badgermole Cub", "Bloom Tender", "Enduring Vitality"),

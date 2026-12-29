@@ -53,10 +53,10 @@ these):
   some cards let be played from the library, exile or the graveyard, among
   them Conspicuous Snoop, Jeska's Will and Past in Flames.
 - A castable spell is read by its printed mana cost alone, whether or not it
-  has a target. The cost Spree adds is not read (Great Train Heist at {R} and
-  Return the Favor at {R}{R}, where the cards take {R} and {1} more at least):
-  reads high. Bolt Bend's {3} less and Deflecting Swat's free cast beside a
-  commander are not read: reads low.
+  has a target: reads high. A card with Spree is castable where any one of its
+  modes can be paid (Great Train Heist at {R}{R}, {2}{R} or {2}{R}{R}, Return
+  the Favor at {1}{R}{R}). Bolt Bend's {3} less and Deflecting Swat's free cast
+  beside a commander are not read: reads low.
 """
 
 import sys
@@ -66,14 +66,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Land, ManaDeck, ManaEngine, NeedsLand, OnlyFor, PayoffsCast, Rock, Rules, Tapped)
+    AtMostOtherLands, Land, ManaDeck, ManaEngine, NeedsLand, OnlyFor, PayoffsCast, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="zada-hedron-grinder",
     commander="Zada, Hedron Grinder",
     colours="R",
     commander_cost="{3}{R}",
-    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         # First of the untapped lands that make {R}, by its rank.
         "Mountain": Land("R", 1, types="Basic Mountain"),
@@ -87,7 +86,7 @@ DECK = ManaDeck(
         "Kher Keep": Land("C", 0),
         "Buried Ruin": Land("C", 0),
         # Real lands first: this is a spell too.
-        "Valakut Awakening // Valakut Stoneforge": Land("R", -1, Tapped(), castable=True),
+        "Valakut Awakening // Valakut Stoneforge": Land("R", -1, Tapped()),
     },
     rocks={"Sol Ring": Rock("{1}", "C C")},
     searches={},

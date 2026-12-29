@@ -55,6 +55,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.mana_engine_lib import BIT
 from tests.test_mana_engine_lib import copied_repo
 
 sim = importlib.import_module("scripts.mana_simulation_witherbloom_the_balancer")
@@ -172,19 +173,6 @@ class SpendableManaTests(unittest.TestCase):
         # black (after the Signet).
         stats = pinned_game(["Forest", "Sol Ring", "Arcane Signet"] + [FILLER] * 4)
         self.assertEqual((stats["mana_by_turn"][1], stats["b_by_turn"][1]), ([2], [1]))
-
-    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
-        # (A) The kept seven: Swamp, Forest, Arcane Signet, Bastion of
-        # Remembrance ({2}{B}) and three fillers. Turn 2: {B}{G} (2) pay the
-        # Signet (1): the Bastion is payable at neither point. Turn 3 (no
-        # land): the lands and the Signet, 3 with black: it is. (B) The kept
-        # seven: Forest, Sol Ring, Swiftfoot Boots ({2}) and four fillers.
-        # Turn 1: the Forest (1) cannot pay the Boots; it pays Sol Ring,
-        # whose {C}{C} can.
-        signet = pinned_game(["Swamp", "Forest", "Arcane Signet", "Bastion of Remembrance"] + [FILLER] * 3)
-        sol_ring = pinned_game(["Forest", "Sol Ring", "Swiftfoot Boots"] + [FILLER] * 4)
-        self.assertEqual((turns(signet, "castable_spell_by_turn", 3), sol_ring["castable_spell_by_turn"][1]),
-                         ([0, 0, 1], 1))
 
 
 class ExoticOrchardTests(unittest.TestCase):
@@ -425,17 +413,14 @@ class CastOrderTests(unittest.TestCase):
         # T1: a Forest pays Llanowar Elves. T2: two Forests and the Elves,
         # {G}{G}{G}; Sol Ring, drawn: {G}{G}{C}{C}; Three Visits ({C}, {G})
         # finds the Tomb: {G}{C} and {B} or {G}; the Cub ({C}, {G}): the
-        # Tomb's one. The turn: 4 mana, B 1, G 3. A spell counts as castable
-        # when one of the four pays for it: Eternal Witness {1}{G}{G} the
-        # first, Parallel Lives {3}{G} the second, Cauldron of Essence
-        # {1}{B}{G} the third; Pitiless Plunderer {3}{B}, four mana and a
-        # black, none.
-        for spell, castable in (("Eternal Witness", 1), ("Parallel Lives", 1), ("Cauldron of Essence", 1),
-                                ("Pitiless Plunderer", 0)):
-            with self.subTest(spell=spell):
-                stats = played(["Forest", "Forest", LLANOWAR, VISITS, CUB, spell], [BLANK, SOL_RING], [TOMB])
-                self.assertEqual((on(stats, 1, 2), turns(stats, "castable_spell_by_turn", 2)),
-                                 ([(1, 0, 1), (4, 1, 3)], [0, castable]))
+        # Tomb's one. The turn: 4 mana, B 1, G 3.
+        deal = ["Forest", "Forest", LLANOWAR, VISITS, CUB], [BLANK, SOL_RING], [TOMB]
+        self.assertEqual(on(played(*deal), 1, 2), [(1, 0, 1), (4, 1, 3)])
+        game = game_of(*deal)
+        for turn in (1, 2):
+            game.play_turn(turn)
+        self.assertEqual([(len(point.pool), *(sum(1 for made in point.pool if made & BIT[colour]) for colour in "BG"))
+                          for point in game.points], [(3, 0, 3), (4, 0, 2), (3, 1, 2), (1, 1, 1)])
 
 
 class ManaCreatureTests(unittest.TestCase):
@@ -535,20 +520,21 @@ class MulliganTests(unittest.TestCase):
 
 
 class CastableTests(unittest.TestCase):
-    def test_no_mana_card_in_the_hand_is_a_castable_spell(self):
+    def test_which_cards_in_the_hand_count(self):
         # As many lands as the card costs, all of them {G} or {B} as it asks:
-        # payable from that turn. A rock, a search and a mana creature never
-        # count, nor does Hagra Mauling {2}{B}{B}, played as a land; Swiftfoot
-        # Boots {2} and Eternal Witness {1}{G}{G} do.
+        # payable on that turn. A rock and a mana creature are cast then and
+        # gone the turn after. Three Visits, with no Forest left to find, and
+        # Hagra Mauling {2}{B}{B}, a land that waits for the Swamps, stay in the
+        # hand, as Swiftfoot Boots {2} and Eternal Witness {1}{G}{G} do.
         for card, land, cost, castable in (
-                (SOL_RING, "Forest", 1, 0), (SIGNET, "Forest", 2, 0), (VISITS, "Forest", 2, 0),
-                (LLANOWAR, "Forest", 1, 0), (DEEP_SHADOW, "Forest", 1, 0), (BIRDS, "Forest", 1, 0),
-                (CUB, "Forest", 2, 0), (TENDER, "Forest", 2, 0), (VITALITY, "Forest", 3, 0), (HAGRA, "Swamp", 4, 0),
-                ("Swiftfoot Boots", "Forest", 2, 1), ("Eternal Witness", "Forest", 3, 1)):
+                (SOL_RING, "Forest", 1, [1, 0]), (SIGNET, "Forest", 2, [1, 0]), (VISITS, "Forest", 2, [1, 1]),
+                (LLANOWAR, "Forest", 1, [1, 0]), (DEEP_SHADOW, "Forest", 1, [1, 0]), (BIRDS, "Forest", 1, [1, 0]),
+                (CUB, "Forest", 2, [1, 0]), (TENDER, "Forest", 2, [1, 0]), (VITALITY, "Forest", 3, [1, 0]),
+                (HAGRA, "Swamp", 4, [1, 1]), ("Swiftfoot Boots", "Forest", 2, [1, 1]), ("Eternal Witness", "Forest", 3, [1, 1])):
             with self.subTest(card=card):
                 # Two sources keep each hand: a land more than the card costs.
                 stats = played([land] * (cost + 1) + [card])
-                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (cost, cost + 1)], [castable] * 2)
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (cost, cost + 1)], castable)
 
 
 class CompositionTests(unittest.TestCase):

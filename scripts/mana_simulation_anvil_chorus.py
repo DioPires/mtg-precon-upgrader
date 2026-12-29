@@ -28,13 +28,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Rules, Tapped)
+    Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="anvil-chorus",
     colours="W",
     commander_cost="{3}{W}",
-    rules=Rules(searches_are_spells=False),
     lands={
         "Plains": Land("W", 3, types="Basic Plains"),
         "Castle Ardenvale": Land("W", 2, NeedsLand("Plains")),

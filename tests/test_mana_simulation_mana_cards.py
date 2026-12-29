@@ -41,6 +41,36 @@ def game(deck_id, seven, draws=(), library=()):
     return run(deck_id, order, lambda cards: cards.__setitem__(slice(None), order))
 
 
+def left_pays(sim, spell, turn, seven, draws=(), library=(), metadata=METADATA):
+    """Whether what the last card paid for on ``turn`` leaves, with what it
+    makes that turn, pays for ``spell``, in a game of the module ``sim`` dealt
+    as ``game`` deals one. The record does not say it: a turn that pays for a
+    card has a castable spell, that card, whatever is left."""
+    order = [*library, *[FILLER] * (14 - len(library) - len(draws)), *reversed(draws),
+             *seven, *[FILLER] * (7 - len(seven))]
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        kept = sim.commander_mulligan(list(order), {**metadata, FILLER: METADATA[FILLER]},
+                                      {*order} & {*sim.DECK.lands})
+    kept.cards.read_costs(spell)            # a card the game need not hold
+    for each in range(1, turn + 1):
+        kept.play_turn(each)
+    return any(kept.cards.pay(spell, kept.points[-1].pool, cost) is not None for cost in kept.cards.spells[spell])
+
+
+def stopped(deck_id, basic, name, **broken):
+    """What stops a run with one card's data broken by hand, which no game
+    reaches: the card is the library's last, under 25 of a basic land, never
+    drawn, and the run ends before the first shuffle."""
+    sim, card = module(deck_id), {**METADATA[name], **broken}
+    with patch.object(sim.random, "shuffle") as shuffle, patch.dict(METADATA, {name: card}):
+        try:
+            sim.run_simulation([name, *[basic] * 25], METADATA, 1)
+        except ValueError as why:
+            assert not shuffle.called, f"{name}: stopped after a shuffle: {why}"
+            return str(why)
+    raise AssertionError(f"{name}: the run was not stopped")
+
+
 def paid_mulligan(deck_id, seven):
     """One game kept on the paid mulligan: two sevens of fillers, mulliganed,
     then ``seven`` over fillers, one of its cards put on the bottom. Each deal
@@ -285,16 +315,18 @@ class VerdantTideTests(unittest.TestCase):
         self.assertEqual(mana(stats, 4), [2, 4, 5, 7])
 
     def test_a_forest_and_the_halfling_do_not_make_a_double_green_spell_castable(self):
-        # Leaf-Crowned Visionary {G}{G}, not legendary. T2 and T3: the
+        # T1: the Halfling. Leaf-Crowned Visionary {G}{G}, not legendary. T2 and
+        # T3: the
         # Forest's {G} and the Halfling's {C}. T4: a second Forest.
         stats = self.game([FOREST, "Delighted Halfling", "Leaf-Crowned Visionary"], [FILLER] * 3 + [FOREST])
-        self.assertEqual(count(stats, 4, "castable_spell_by_turn"), [0, 0, 0, 1])
+        self.assertEqual(count(stats, 4, "castable_spell_by_turn"), [1, 0, 0, 1])
 
     def test_the_halflings_green_makes_only_a_legendary_spell_castable(self):
         # T1: the Forest pays Sol Ring. T2: Forest, Passage and Sol Ring, one
         # {G}; the Forest pays the Halfling. T3: {G}{C}{C}{C} and the Halfling:
         # its {G} is the second of a legendary spell's; for another spell it is
-        # {C}. T4: a second Forest makes {G}{G} for either.
+        # {C}. T4: a second Forest makes {G}{G} for either. (T1 and T2 pay for
+        # the Ring and the Halfling, spells themselves.)
         for spell, third in (
                 ("Radagast of Rhosgobel", 1),    # legendary creature, {2}{G}{G}
                 ("Dwynen, Gilt-Leaf Daen", 1),   # legendary creature, {2}{G}{G}
@@ -303,7 +335,7 @@ class VerdantTideTests(unittest.TestCase):
             with self.subTest(spell=spell):
                 stats = self.game([FOREST, PASSAGE, "Sol Ring", "Delighted Halfling", spell],
                                   [FILLER] * 3 + [FOREST])
-                self.assertEqual(count(stats, 4, "castable_spell_by_turn"), [0, 0, third, 1])
+                self.assertEqual(count(stats, 4, "castable_spell_by_turn"), [1, 1, third, 1])
 
     def test_the_halflings_green_casts_eladamri_and_counts_as_green(self):
         # Eladamri, Korvecdal {1}{G}{G}, legendary. T1: the Halfling, which
@@ -314,18 +346,17 @@ class VerdantTideTests(unittest.TestCase):
                          ([1, 3], [1, 2], [0, 1]))
 
     def test_the_halflings_mana_pays_a_castable_spells_generic(self):
-        # Timeless Witness {2}{G}{G}, not legendary. T3: two Forests' {G}{G},
-        # the Passage's {C} and the Halfling's {C}.
+        # T1: the Halfling. Timeless Witness {2}{G}{G}, not legendary. T3: two
+        # Forests' {G}{G}, the Passage's {C} and the Halfling's {C}.
         stats = self.game([FOREST] * 2 + [PASSAGE, "Delighted Halfling", "Timeless Witness"])
-        self.assertEqual(count(stats, 3, "castable_spell_by_turn"), [0, 0, 1])
+        self.assertEqual(count(stats, 3, "castable_spell_by_turn"), [1, 0, 1])
 
-    def test_the_halflings_mana_once_spent_withholds_no_castable_spell(self):
+    def test_the_halflings_mana_once_spent_withholds_no_spell(self):
         # T1: the Forest pays Sol Ring. T2: the Forest pays the Halfling. T3:
         # {G}{C}{C} and the Halfling's {C} pay Skyshroud Claim ({3}{G}); the
         # two Forests found make {G}{G}, Leaf-Crowned Visionary's cost.
-        stats = self.game([FOREST, "Sol Ring", "Delighted Halfling", "Skyshroud Claim", "Leaf-Crowned Visionary"],
-                          library=[FOREST] * 2)
-        self.assertEqual(count(stats, 3, "castable_spell_by_turn"), [0, 0, 1])
+        self.assertTrue(left_pays(module("verdant-tide"), "Leaf-Crowned Visionary", 3,
+                                  [FOREST, "Sol Ring", "Delighted Halfling", "Skyshroud Claim"], library=[FOREST] * 2))
 
     NEW_CREATURES = ("Badgermole Cub", "Llanowar Tribe", "Circle of Dreams Druid", "Marwyn, the Nurturer")
 
@@ -956,18 +987,20 @@ class BlankManaCostTests(unittest.TestCase):
     def test_a_mana_card_with_no_cost_stops_the_run(self):
         cases = (("anvil-chorus", "Plains", (MAP, "Solemn Simulacrum", "Stoic Farmer")),
                  ("the-white-forge", "Plains", (MAP, "Solemn Simulacrum")),
-                 ("witherbloom-the-balancer", "Forest", ("Three Visits", "Bloom Tender", "Llanowar Elves")),
+                 ("witherbloom-the-balancer", "Forest", ("Three Visits", "Bloom Tender", "Llanowar Elves",
+                                                         "Sol Ring")),
                  ("exponential-growth", "Forest", ("Nature's Lore", "Kodama's Reach", "Birds of Paradise",
                                                     "Kami of Whispered Hopes")),
                  ("perpetual-bloom", "Forest", ("Three Visits", "Utopia Sprawl", "Birds of Paradise",
                                                 "Transdimensional Bovine")),
-                 ("hidden-legion", "Forest", ("Manaweft Sliver", "Dragonlord's Servant", "Three Visits")))
+                 ("hidden-legion", "Forest", ("Manaweft Sliver", "Dragonlord's Servant", "Three Visits",
+                                              "Firdoch Core")),
+                 ("tidal-legion", "Island", ("Deeproot Pilgrimage",)))
         for deck_id, basic, cards in cases:
             for card in cards:
-                with self.subTest(deck=deck_id, card=card), \
-                        patch.dict(METADATA, {card: {**METADATA[card], "mana_cost": ""}}):
-                    with self.assertRaisesRegex(ValueError, f"^{card}: no mana cost in the card data$"):
-                        game(deck_id, [basic, basic, card], library=[basic])
+                with self.subTest(deck=deck_id, card=card):
+                    self.assertEqual(stopped(deck_id, basic, card, mana_cost=""),
+                                     f"{card}: no mana cost in the card data")
 
 
 if __name__ == "__main__":

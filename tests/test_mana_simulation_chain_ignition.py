@@ -24,9 +24,7 @@ stated reading, kept: flexible while another coloured source is untapped,
 colourless otherwise). Polluted Delta: "Search your library for an Island or
 Swamp card, put it onto the battlefield". Vivi Ornitier costs {1}{U}{R};
 Hullbreaker Horror ({5}{U}{U}) is the filler of the whole-run games, never a
-land and never cast there. Mountain adds {R}. Chaos Warp costs {2}{R} and
-Isochron Scepter {2}: spells the module never casts, read by its "a spell
-castable" figure.
+land and never cast there. Mountain adds {R}.
 
 The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 2026-11-30): the pool is looked at after the land drop and after each card
@@ -43,6 +41,8 @@ import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.test_mana_simulation_mana_cards import left_pays
 
 sim = importlib.import_module("scripts.mana_simulation_chain_ignition")
 import mana_engine_lib
@@ -362,20 +362,6 @@ class SpendableManaTests(unittest.TestCase):
              by_turn(stats, "r_by_turn", (1, 2, 3))),
             ([[1], [2], [3]], [[1], [2], [3]], [[0], [1], [1]]))
 
-    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
-        # (A) The kept seven: Island, Mountain, Arcane Signet, Chaos Warp
-        # ({2}{R}) and three fillers. Turn 2: Island and Mountain (2) pay the
-        # Signet (1): Chaos Warp is payable at neither point. Turn 3 (no
-        # land): the lands and the Signet, 3 with red: it is. (B) The kept
-        # seven: Island, Sol Ring, Isochron Scepter ({2}) and four fillers.
-        # Turn 1: the Island (1) cannot pay the Scepter; it pays Sol Ring,
-        # whose {C}{C} can.
-        signet = pinned_game(["Island", "Mountain", "Arcane Signet", "Chaos Warp"] + [RUN_FILLER] * 3)
-        sol_ring = pinned_game(["Island", "Sol Ring", "Isochron Scepter"] + [RUN_FILLER] * 4)
-        self.assertEqual((by_turn(signet, "castable_spell_by_turn", (1, 2, 3)),
-                          sol_ring["castable_spell_by_turn"][1]),
-                         ([0, 0, 1], 1))
-
 
 class MoxAmberTests(unittest.TestCase):
     """More of its games: tests/test_mana_simulation_mana_cards.py."""
@@ -505,9 +491,9 @@ class CavernOfSoulsTests(unittest.TestCase):
         # Ring paid by the other land: neither spell.)
         for land, spell in (("Mountain", "Chaos Warp"), ("Riptide Laboratory", "Trinket Mage")):
             with self.subTest(beside=land):
-                figures, stats = played(["Cavern of Souls", land, spell], [BLANK, "Sol Ring"], last=2)
-                self.assertEqual(([mana for mana, _, _ in figures],
-                                  [stats["castable_spell_by_turn"][t] for t in (1, 2)]), ([1, 3], [0, 1]))
+                deal = ["Cavern of Souls", land], [BLANK, "Sol Ring"]
+                self.assertEqual(([mana for mana, _, _ in played(*deal, last=2)[0]],
+                                  left_pays(sim, spell, 2, *deal, metadata=METADATA)), ([1, 3], True))
 
     def test_a_basic_goes_down_before_it_and_pays_a_one_mana_spell(self):
         # A player plays the basic first, and so does the land drop: on T1 it
@@ -735,7 +721,7 @@ class SpellLandTests(unittest.TestCase):
     """Valakut Stoneforge ("This land enters tapped. {T}: Add {R}."), Mystic
     Peak, Soporific Springs and Hydroelectric Laboratory ("you may pay 3 life.
     If you don't, it enters tapped", always paid here): the back faces of four
-    spells, lands of this deck in every way (kept: no castable spell)."""
+    spells, played as lands alone."""
 
     def test_they_are_played_after_every_other_land_the_last_name_first(self):
         # T1 Turbulent Springs, tapped, before Soporific Springs. The four
@@ -746,14 +732,16 @@ class SpellLandTests(unittest.TestCase):
         self.assertEqual((figures, stats["tapped_land_turns"]),
                          ([(0, 0, 0), (2, 1, 1), (3, 1, 2), (4, 2, 2)], {1: 1, 2: 0}))
 
-    def test_none_is_a_castable_spell(self):
-        # Three Mountains and two Islands by T5 would pay each front half;
-        # Ojer Axonil, a creature that becomes a land, is a spell, at {2}{R}{R}.
-        for card in (STONEFORGE, SPRINGS, PEAK, LABORATORY):
+    def test_each_is_a_castable_spell_by_its_front_half(self):
+        # Mountains on T1 to T3, Islands on T4 and T5, each before the card:
+        # Valakut Awakening {2}{R}, Sink into Stupor {1}{U}{U}, Pinnacle Monk
+        # {3}{R}{R}, Hydroelectric Specimen {2}{U}. Ojer Axonil, a creature that
+        # becomes a land, is a spell too, at {2}{R}{R}.
+        for card, turn in ((STONEFORGE, 3), (SPRINGS, 5), (PEAK, 5), (LABORATORY, 4),
+                           ("Ojer Axonil, Deepest Might // Temple of Power", 4)):
             with self.subTest(card=card):
-                self.assertEqual(castable(["Island", "Mountain"] * 2 + [card], 5, ["Mountain"]), [0] * 5)
-        self.assertEqual(castable(["Island", "Mountain"] * 2 + ["Ojer Axonil, Deepest Might // Temple of Power"], 5,
-                                  ["Mountain"]), [0, 0, 0, 1, 1])
+                self.assertEqual(castable(["Island", "Mountain"] * 2 + [card], 5, ["Mountain"]),
+                                 [int(each >= turn) for each in range(1, 6)])
 
 
 class LandEntryTests(unittest.TestCase):

@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.test_mana_simulation_mana_cards import left_pays
+
 sim = importlib.import_module("scripts.mana_simulation_stampede_acres")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
@@ -143,8 +145,7 @@ class SpendableManaTests(unittest.TestCase):
     pool plus the mana of what entered. Card texts: Baylen, the Haymaker
     {R}{G}{W}; Arcane Signet {2}, one mana of the commander's colours; Sol
     Ring {1}, "{T}: Add {C}{C}."; Elvish Mystic {G}, "{T}: Add {G}." (summoning
-    sick the turn it enters); Voice of Victory {1}{W}; Idol of Oblivion {2}
-    (an artifact with no mana ability); Forest {G}, Plains {W}.
+    sick the turn it enters); Forest {G}, Plains {W}.
     Equal land-drop ranks go by name, last name first: Plains before Forest.
 
     No hand of this deck casts Baylen with mana a rock nets the turn it is
@@ -194,20 +195,6 @@ class SpendableManaTests(unittest.TestCase):
         # Mystic: the turn has a castable spell (it is the Mystic), though
         # none is left in the hand once it is cast.
         stats = one_game(["Forest", "Forest", "Elvish Mystic"], filler=HOOF)
-        self.assertEqual(stats["castable_spell_by_turn"][1], 1)
-
-    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
-        # Turn 1: Plains, Sol Ring, Voice of Victory ({1}{W}). After the land
-        # drop: {W}, one short; after Sol Ring, paid with the Plains: {C}{C},
-        # no {W}. No point of the turn casts the Voice.
-        stats = one_game(["Plains", "Sol Ring", "Voice of Victory"], filler=HOOF)
-        self.assertEqual((stats["mana_by_turn"][1], stats["castable_spell_by_turn"][1]), ([2], 0))
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # Turn 1: Plains, Sol Ring, Idol of Oblivion ({2}, an artifact the
-        # module never casts). After the land drop: {W}, one short; after Sol
-        # Ring, paid with the Plains: {C}{C} pays the Idol.
-        stats = one_game(["Plains", "Sol Ring", "Idol of Oblivion"], filler=HOOF)
         self.assertEqual(stats["castable_spell_by_turn"][1], 1)
 
 
@@ -316,9 +303,9 @@ class PaymentTests(unittest.TestCase):
         # T1 Forest, T2 the Plains drawn; Sol Ring drawn on T3 takes the
         # Plains' {W}: {G}{C}{C} pays Peregrin Took {2}{G}. (The Forest, which
         # stands first, spent: {W}{C}{C} does not.)
-        stats = one_game(["Forest", "Peregrin Took"], draws=[HOOF, "Plains", "Sol Ring"], filler=HOOF)
-        self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "castable_spell_by_turn", 3)),
-                         ([1, 2, 3], [0, 0, 1]))
+        hand, draws = ["Forest", HOOF], [HOOF, "Plains", "Sol Ring"]
+        self.assertEqual((turns(one_game(hand, draws=draws, filler=HOOF), "mana_by_turn", 3),
+                          left_pays(sim, "Peregrin Took", 3, hand, draws)), ([1, 2, 3], True))
 
     def test_among_equal_sources_the_first_pays_a_coloured_symbol(self):
         # T1 Brushland, T2 Karplusan Forest, T3 Plains and the Lore drawn. Its
@@ -500,10 +487,12 @@ class HalflingTests(unittest.TestCase):
         # Natural Order {2}{G}{G}, a sorcery. (A Forest spent on the Ring: one
         # {G} and three {C}, no.) Drumbellower {2}{W}, a creature: the
         # Halfling's {C} is part of its {2} beside a Forest and the Plains drawn.
-        for spell, drawn, mana in (("Natural Order", "Sol Ring", 4), ("Drumbellower", "Plains", 3)):
-            with self.subTest(spell=spell):
-                stats = one_game(["Forest", "Forest", "Delighted Halfling", spell], draws=[HOOF, drawn], filler=HOOF)
-                self.assertEqual((stats["mana_by_turn"][2], stats["castable_spell_by_turn"][2]), ([mana], 1))
+        hand = ["Forest", "Forest", "Delighted Halfling"]
+        ring = [HOOF, "Sol Ring"]
+        self.assertEqual((one_game(hand, draws=ring, filler=HOOF)["mana_by_turn"][2],
+                          left_pays(sim, "Natural Order", 2, hand, ring)), ([4], True))
+        stats = one_game([*hand, "Drumbellower"], draws=[HOOF, "Plains"], filler=HOOF)
+        self.assertEqual((stats["mana_by_turn"][2], stats["castable_spell_by_turn"][2]), ([3], 1))
 
 
 class DeckTests(unittest.TestCase):

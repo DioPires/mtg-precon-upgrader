@@ -67,11 +67,6 @@ these):
 - Kami of Whispered Hopes ("Add X mana of any one color, where X is this
   creature's power.") makes one mana, its printed power: counters are not
   tracked. Reads low.
-- None of the nine cards a turn casts (Sol Ring, Birds of Paradise, Llanowar
-  Elves, Arcane Signet, Simic Signet, Three Visits, Nature's Lore, Kodama's
-  Reach, Kami of Whispered Hopes) ever counts as a castable spell, cast that
-  turn or not: reads low. With a Forest, an Island and Three Visits, turn 2
-  casts the Visits and counts no castable spell.
 - No mulligan counts Kami as a mana source (``never_counted``): reads low.
 - The land drop has one order, whatever colour or untapped mana the turn
   needs: a land that would enter untapped before one that would not; then one
@@ -116,7 +111,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsInHand, NeedsLand,
-    NeedsOtherLands, Rock, Rules, ScarcestColour, Signet, Tapped)
+    NeedsOtherLands, Rock, ScarcestColour, Signet, Tapped)
 
 SCARCER = ScarcestColour(early=())
 ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,))
@@ -125,7 +120,6 @@ DECK = ManaDeck(
     deck_id="exponential-growth",
     colours="UG",
     commander_cost="{1}{G}{U}",
-    rules=Rules(searches_are_spells=False),
     # Each land has the engine's own place in the land drop, but for Fabled
     # Passage: that of an untapped land of both colours.
     lands={
@@ -164,9 +158,9 @@ DECK = ManaDeck(
         "Kodama's Reach": LandSearch("Basic", (Goes.TAPPED, Goes.HAND), choice=SCARCER),
     },
     creatures={
-        "Birds of Paradise": Creature("UG", castable=False, published=Category.ROCKS),
-        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
-        "Kami of Whispered Hopes": Creature("UG", castable=False, published=Category.ROCKS),
+        "Birds of Paradise": Creature("UG", published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", published=Category.ROCKS),
+        "Kami of Whispered Hopes": Creature("UG", published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "Birds of Paradise", "Llanowar Elves", "Arcane Signet", "Simic Signet", "Three Visits",
                 "Nature's Lore", "Kodama's Reach", "Kami of Whispered Hopes"),

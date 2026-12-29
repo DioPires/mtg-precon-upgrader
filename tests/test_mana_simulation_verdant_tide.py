@@ -278,36 +278,21 @@ class SpendableManaTests(unittest.TestCase):
         stats = one_game([FOREST, FOREST], draws=[COSTLY, "Sol Ring"], filler=COSTLY)
         self.assertEqual((figures(stats, 2), figures(stats, 3)), ((3, 2, 0), (4, 2, 1)))
 
-    def test_lands_that_pay_for_a_ramp_spell_do_not_also_make_a_spell_castable(self):
-        # The kept seven: two Forests, Nature's Lore, Beast Within ({2}{G})
-        # and three Craterhoofs; a Forest at the library's bottom. Turn 2:
-        # {G}{G}, then the found Forest's {G}: neither point pays Beast
-        # Within. Turn 3: three Forests do.
-        stats = one_game([FOREST, FOREST, "Nature's Lore", "Beast Within"], bottom=[FOREST], filler=COSTLY)
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
-
-    def test_sol_ring_cast_this_turn_makes_a_colourless_spell_castable(self):
-        # The kept seven: a Forest, Sol Ring, one spell and four Craterhoofs.
-        # Turn 1: the Forest pays Sol Ring: {C}{C} pays Lightning Greaves
-        # ({2}) but not Heroic Intervention ({1}{G}): the {G} is spent.
-        found = {spell: one_game([FOREST, "Sol Ring", spell], filler=COSTLY)["castable_spell_by_turn"][1]
-                 for spell in ("Lightning Greaves", "Heroic Intervention")}
-        self.assertEqual(found, {"Lightning Greaves": 1, "Heroic Intervention": 0})
-
     def test_a_two_faced_card_is_legendary_by_its_front_face(self):
         # A made-up {G}{G} creature that transforms: a spell cast from the
         # hand has its front face's type line. The kept seven: a Forest,
         # Delighted Halfling ({G}, "{T}: Add {C}." or "one mana of any color.
         # Spend this mana only to cast a legendary spell"), the creature and
         # four Craterhoofs. Turn 1: the Halfling. Turn 2: the Forest's {G} and
-        # the Halfling's, {G} for a legendary front face, else {C}.
+        # the Halfling's, {G} for a legendary front face, else {C}. (Turn 1's
+        # castable spell is the Halfling.)
         for type_line, second in (("Creature // Legendary Creature", 0), ("Legendary Creature // Creature", 1)):
             with self.subTest(type_line=type_line):
                 metadata = {**METADATA, "Probe Creature": {"type_line": type_line, "layout": "transform",
                                                            "mana_cost": "{G}{G}", "cmc": 2}}
                 stats = one_game([FOREST, "Delighted Halfling", "Probe Creature"], [COSTLY, COSTLY],
                                  metadata=metadata, filler=COSTLY)
-                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, second])
+                self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [1, second])
 
 
 SHIRE, NYKTHOS, CITY = "The Shire", "Nykthos, Shrine to Nyx", "Three Tree City"
@@ -420,19 +405,20 @@ class HalflingTests(unittest.TestCase):
 
     def test_the_games_the_correction_of_its_mana_was_shown_on(self):
         # Forest, the Halfling, Rogue's Passage: T1 the Halfling, T2 {G}, the
-        # Halfling's and {C}. Leaf-Crowned Visionary {G}{G} is never payable.
+        # Halfling's and {C}. Leaf-Crowned Visionary {G}{G} is never payable
+        # (T1's castable spell is the Halfling).
         # Elvish Archdruid {1}{G}{G} is not cast. Nature's Lore {1}{G}: with
         # Llanowar Elves drawn on T2, which take the Forest, not on T2; on T3
         # ({G}{G}, the Halfling's, {C}) it is. Ezuri, Renegade Leader
         # {1}{G}{G}, legendary, is payable on T2.
         board = [FOREST, HALFLING, ROGUES]
-        self.assertEqual(castable([*board, "Leaf-Crowned Visionary"], 4), [0, 0, 0, 0])
+        self.assertEqual(castable([*board, "Leaf-Crowned Visionary"], 4), [1, 0, 0, 0])
         self.assertEqual(played([*board, ARCHDRUID])[0], [(1, 1), (3, 2), (3, 2), (3, 2)])
         self.assertEqual(held(kept([*board, ARCHDRUID], last=4)), [ARCHDRUID])
         self.assertEqual([held(kept([*board, LORE], [BLANK, LLANOWAR], [FOREST], last=turn)) for turn in (2, 3)],
                          [[LORE], []])
         self.assertEqual(played([*board, LORE], [BLANK, LLANOWAR], [FOREST])[0], [(1, 1), (3, 2), (4, 3), (5, 4)])
-        self.assertEqual(castable([*board, "Ezuri, Renegade Leader"], 4), [0, 1, 1, 1])
+        self.assertEqual(castable([*board, "Ezuri, Renegade Leader"], 4), [1, 1, 1, 1])
 
     def test_its_green_is_for_a_legendary_spell_that_is_no_creature(self):
         # The Great Henge {7}{G}{G}, a legendary artifact, and Apex Altisaur
@@ -440,10 +426,11 @@ class HalflingTests(unittest.TestCase):
         # three lands of {C}, then Rogue's Passage twice more (made up: the
         # deck has one). T6: the Forest's {G}, the Halfling's and seven {C}.
         # The Henge is payable then. The Henge's own reduction is not read.
+        # (T1 and T2: the Ring and the Halfling.)
         for spell, sixth in (("The Great Henge", 1), ("Apex Altisaur", 0)):
             with self.subTest(spell=spell):
                 hand, draws = [FOREST, SOL_RING, HALFLING, ROGUES, CITY, LODGE, spell], [ROGUES, ROGUES]
-                self.assertEqual(castable(hand, 7, draws), [0, 0, 0, 0, 0, sixth, sixth])
+                self.assertEqual(castable(hand, 7, draws), [1, 1, 0, 0, 0, sixth, sixth])
 
     def test_it_pays_for_eladamri(self):
         # Eladamri, Korvecdal {1}{G}{G}, legendary: T2 off a Forest, the
@@ -688,12 +675,12 @@ class LandTests(unittest.TestCase):
                 game = kept(hand, [BLANK] * 3 + [land], last=4)
                 self.assertEqual((list(game.creatures), points(game)), ([LLANOWAR, MYSTIC, PRIEST, TRIBE], [want]))
 
-    def test_the_garden_in_the_hand_is_no_castable_spell(self):
-        # Disciple of Freyalise {3}{G}{G}{G}: six Forests, T6, would pay it.
-        # It is played as the Garden on T7. Whiptongue Hydra {5}{G} in its
-        # place counts from T6.
+    def test_the_garden_in_the_hand_is_a_castable_spell(self):
+        # Disciple of Freyalise {3}{G}{G}{G}: six Forests, T6, pay it. It is
+        # played as the Garden on T7. Whiptongue Hydra {5}{G} in its place
+        # counts on T7 too.
         self.assertEqual([castable([FOREST] * 5 + [card], 7, [FOREST]) for card in (GARDEN, "Whiptongue Hydra")],
-                         [[0] * 7, [0, 0, 0, 0, 0, 1, 1]])
+                         [[0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1, 1]])
 
 
 class LandOrderTests(unittest.TestCase):
@@ -804,15 +791,20 @@ class CommanderTests(unittest.TestCase):
 
 class CastableTests(unittest.TestCase):
     """"A spell castable": a card in the hand payable at a point of the turn,
-    by the printed cost of its front half, {X} as 0. No land, rock, mana
-    creature or search counts."""
+    by the printed cost of its front half, {X} as 0. No land counts but the
+    spell // land card."""
 
     def test_which_cards_in_the_hand_count(self):
         # One Forest a turn, four turns, and a Forest at the library's bottom.
-        for card in (SOL_RING, NECKLACE, LLANOWAR, MYSTIC, HALFLING, PRIEST, ARCHDRUID, CUB, TRIBE, DRUID, MARWYN,
-                     LORE, VISITS, CULTIVATE, CLAIM, ROGUES, GARDEN):
-            with self.subTest(card=card):
-                self.assertEqual(castable([FOREST] * 4 + [card], 4, bottom=[FOREST]), [0, 0, 0, 0])
+        # A mana card is cast, and gone, on the first turn that pays for it.
+        # The Garden's spell half costs {3}{G}{G}{G}.
+        for turn, cards in ((1, (SOL_RING, LLANOWAR, MYSTIC, HALFLING)), (2, (PRIEST, CUB, LORE, VISITS)),
+                            (3, (NECKLACE, ARCHDRUID, TRIBE, DRUID, MARWYN, CULTIVATE)), (4, (CLAIM,)),
+                            (None, (ROGUES, GARDEN))):
+            for card in cards:
+                with self.subTest(card=card):
+                    self.assertEqual(castable([FOREST] * 4 + [card], 4, bottom=[FOREST]),
+                                     [int(each == turn) for each in (1, 2, 3, 4)])
         # Heritage Druid {G} and Dionus {3}{G}, whose mana is not played, are
         # spells. Emeritus of Abundance {2}{G} // Regrowth {1}{G}: the front
         # half's cost. Finale of Devastation and Nature's Rhythm {X}{G}{G}: X

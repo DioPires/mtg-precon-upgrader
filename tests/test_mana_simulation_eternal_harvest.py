@@ -33,9 +33,7 @@ card texts in the same file (2026-12-21):
   Abandoned Mire: "{T}: Add {B}." Boseiju, Who Endures: "{T}: Add {G}."
 - Hall of Echoes: "{T}: Add {C}."
 - Meren of Clan Nel Toth costs {2}{B}{G}. Sol Ring {1}: "{T}: Add {C}{C}.";
-  The Soul Stone {1}{B}: "{T}: Add {B}." Bastion of Remembrance costs {2}{B}
-  and Altar of Dementia {2}: spells the module never casts, read by its "a
-  spell castable" figure. Swamp adds {B}, Forest {G}.
+  The Soul Stone {1}{B}: "{T}: Add {B}." Swamp adds {B}, Forest {G}.
 
 The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 2026-11-30): the pool is looked at after the land drop and after each card
@@ -66,6 +64,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.test_mana_simulation_mana_cards import left_pays
 
 sim = importlib.import_module("scripts.mana_simulation_eternal_harvest")
 ROOT = Path(__file__).resolve().parent.parent
@@ -300,28 +300,13 @@ class SpendableManaTests(unittest.TestCase):
             ([stats[key][t] for t in (3, 4) for key in ("mana_by_turn", "b_by_turn", "g_by_turn")]),
             [[3], [1], [2], [4], [2], [2]])
 
-    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
-        # (A) The kept seven: Swamp, Forest, The Soul Stone, Bastion of
-        # Remembrance ({2}{B}) and three fillers. Turn 2: {B}{G} (2) pay the
-        # Stone, which adds {B} (1): the Bastion is payable at neither
-        # point. Turn 3 (no land): the lands and the Stone, 3 with black: it
-        # is. (B) The kept seven: Forest, Sol Ring, Altar of Dementia ({2})
-        # and four fillers. Turn 1: the Forest (1) cannot pay the Altar; it
-        # pays Sol Ring, whose {C}{C} can.
-        stone = pinned_game(["Swamp", "Forest", "The Soul Stone", "Bastion of Remembrance"] + [FILLER] * 3)
-        sol_ring = pinned_game(["Forest", "Sol Ring", "Altar of Dementia"] + [FILLER] * 4)
-        self.assertEqual(([stone["castable_spell_by_turn"][t] for t in (1, 2, 3)],
-                          sol_ring["castable_spell_by_turn"][1]),
-                         ([0, 0, 1], 1))
-
     def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
         # Forest and Swamp by turn 2, which draws Sol Ring: it takes the
         # Swamp's {B}. {G}{C}{C} pays Reclamation Sage {2}{G}, not Toxic
         # Deluge {2}{B}.
-        got = {spell: pinned_game(["Forest", "Swamp", spell] + [FILLER] * 4,
-                                  [FILLER] * 10 + ["Sol Ring", FILLER])["castable_spell_by_turn"][2]
+        got = {spell: left_pays(sim, spell, 2, ["Forest", "Swamp"], [FILLER, "Sol Ring"])
                for spell in ("Reclamation Sage", "Toxic Deluge")}
-        self.assertEqual(got, {"Reclamation Sage": 1, "Toxic Deluge": 0})
+        self.assertEqual(got, {"Reclamation Sage": True, "Toxic Deluge": False})
 
 
 def drawn_game(hand, draws=()):
@@ -1284,7 +1269,7 @@ class CostTests(unittest.TestCase):
                            (["Swamp", "Forest"], (0, 1)),                              # {B} pays
                            (["Swamp", "Command Tower"], (1, 1)), (["Forest", "Command Tower"], (1, 1))):
             with self.subTest(hand=hand):
-                paid = [payable(played(hand + [spell], [BLANK, SOL_RING]), 2)[0]
+                paid = [left_pays(sim, spell, 2, hand, [BLANK, SOL_RING], metadata=METADATA)
                         for spell in ("Toxic Deluge", "Reclamation Sage")]
                 self.assertEqual(tuple(paid), left)
 
@@ -1327,19 +1312,19 @@ class CostTests(unittest.TestCase):
         stats = played([BOG, CRYPT, "Walking Ballista"])
         self.assertEqual((on(stats, 1), payable(stats, 1)), ([(0, 0, 0)], [1]))
 
-    def test_no_mana_card_counts_as_a_castable_spell(self):
-        # T4: two Swamps and two Forests could pay each.
+    def test_a_mana_card_counts_as_a_castable_spell(self):
+        # T4: two Swamps and two Forests pay the one drawn.
         for card in (SOL_RING, STONE, ELVES, BIRDS, ELDER, SHAPER):
             with self.subTest(card=card):
                 stats = played(["Swamp", "Swamp", "Forest", "Forest"], [BLANK] * 3 + [card])
-                self.assertEqual(payable(stats, 4), [0])
+                self.assertEqual(payable(stats, 3, 4), [0, 1])
 
-    def test_a_spell_that_is_a_land_on_its_back_is_no_castable_spell(self):
+    def test_a_spell_that_is_a_land_on_its_back_is_a_castable_spell(self):
         # Agadeem's Awakening {X}{B}{B}{B} and Hagra Mauling {2}{B}{B}, in the
         # hand while the Swamps are played.
         for card, swamps in ((AGADEEM, 3), (HAGRA, 4)):
             with self.subTest(card=card):
-                self.assertEqual(payable(played(["Swamp"] * swamps + [card]), swamps), [0])
+                self.assertEqual(payable(played(["Swamp"] * swamps + [card]), swamps - 1, swamps), [0, 1])
 
     def test_the_composition_counts_the_mana_creatures_among_the_rocks(self):
         # No game shows it: the groups are what simulation.json's deckComposition

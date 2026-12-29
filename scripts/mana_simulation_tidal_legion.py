@@ -51,13 +51,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsLand, PayoffsCast, Rock, Rules, Tapped)
+    AtMostOtherLands, Category, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsLand, PayoffsCast, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="tidal-legion",
     colours="U",
     commander_cost="{1}{U}{U}",
-    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         # First of the untapped lands that make {U}, by its rank.
         "Island": Land("U", 1, types="Basic Island"),
@@ -74,7 +73,7 @@ DECK = ManaDeck(
         # Real lands first: this is a spell too. The rank puts it, untapped,
         # after a land of {U} that enters tapped.
         "Sink into Stupor // Soporific Springs": Land(
-            "U", -11, AtMostOtherLands(5), castable=True, published=Category.SPELLS),
+            "U", -11, AtMostOtherLands(5), published=Category.SPELLS),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

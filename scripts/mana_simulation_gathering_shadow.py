@@ -57,7 +57,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Rules, ScarcestColour,
+    AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, ScarcestColour,
     Tapped)
 
 # Among the shock lands of a colour, the first in this order.
@@ -67,7 +67,6 @@ DECK = ManaDeck(
     deck_id="gathering-shadow",
     colours="UBR",
     commander_cost="{3}{U}{B}{R}",
-    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Swamp": Land("B", 0, types="Basic Swamp"),

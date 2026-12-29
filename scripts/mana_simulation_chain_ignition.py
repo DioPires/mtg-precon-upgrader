@@ -66,8 +66,8 @@ these):
   than those that make {R}, else, a kept reading, for the land it can find
   nearest to the library's bottom, basic or not. The library is not shuffled
   afterwards.
-- The four spell // land cards are played as lands, after every other land,
-  and are never read as castable spells: reads low.
+- The four spell // land cards are played as lands, after every other land; in
+  the hand each is a castable spell too.
 - Lotus Petal is used up on the turn it is drawn: reads low on later turns. A
   mulligan counts it as a mana source, though it pays once (owner decision
   2026-12-29): reads high.
@@ -108,7 +108,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsInHand, NeedsLand,
-    NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, Rules, ScarcestColour, Tapped)
+    NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="chain-ignition",
@@ -116,7 +116,6 @@ DECK = ManaDeck(
     colours="UR",
     commander_cost="{1}{U}{R}",
     casts_commander=True,
-    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

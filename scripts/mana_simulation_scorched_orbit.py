@@ -67,8 +67,6 @@ these):
   of two colours. Shifting Woodland and Fabled Passage go by how they would
   enter that turn. A tapped land waits for the untapped ones even on a turn
   with no use for mana: reads low.
-- Birds of Paradise and the land searches count as castable spells while they
-  are in the hand; Sol Ring does not: reads low.
 - Undergrowth Stadium, Spire Garden and Luxury Suite always enter untapped
   ("unless you have two or more opponents"): a four-player game.
 - Life is not tracked: the 2 life of Stomping Ground, Overgrown Tomb and Blood
@@ -140,7 +138,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     Creature, Goes, Land, LandSearch, ManaDeck, ManaEngine, MissingColours, NeedsLand, NeedsOtherLands, NeverPlayed,
-    Rock, Rules, Tapped)
+    Rock, Tapped)
 
 # Nature's Lore and Three Visits.
 ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,), choice=MissingColours(untapped=True, by_name=True))
@@ -149,7 +147,6 @@ DECK = ManaDeck(
     deck_id="scorched-orbit",
     colours="WUBRG",
     commander_cost="{1}{B}{R}{G}",
-    rules=Rules(searches_are_spells=True),
     # Each land has the engine's own place in the land drop, but for Command
     # Tower, which goes before any other.
     lands={

@@ -46,14 +46,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Creature, FromTurn, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands,
-    OnlyFor, Rock, Rules, Tapped)
+    OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="stampede-acres",
     commander="Baylen, the Haymaker",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{R}{G}{W}",
-    rules=Rules(searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

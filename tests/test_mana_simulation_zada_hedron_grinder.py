@@ -7,7 +7,8 @@ Bugbear "If you control two or more other lands, this land enters tapped. /
 unless you control a Mountain. / {T}: Add {R}."; Kher Keep "{T}: Add {C}.";
 Buried Ruin "{T}: Add {C}."; Spinerock Knoll "This land enters tapped. / {T}:
 Add {R}."; Sokenzan, Crucible of Defiance "{T}: Add {R}."; Cavern of Souls {C},
-or {R} for a Goblin creature spell (CavernTests).
+or {R} for a Goblin creature spell (CavernTests); the modes of the cards with
+Spree (SpreeTests).
 """
 
 import importlib
@@ -354,18 +355,57 @@ class CavernTests(unittest.TestCase):
     def test_it_pays_zada_and_the_red_figure_counts_it(self):
         # T1: the Cavern pays Sol Ring {1}: {C}{C}, 2. T2: Cavern, Kher Keep
         # and the Ring, 4, the Cavern's the one {R}: Zada {3}{R}. Expedite {R},
-        # an instant, is never castable.
+        # an instant, is never castable; the Ring is, on T1.
         stats = held_game(["Cavern of Souls", "Kher Keep", "Sol Ring", "Expedite"])
         self.assertEqual((stats["commander_castable_turn"], turns(stats, "mana_by_turn", 3),
                           turns(stats, "r_by_turn", 3), games(stats, "castable_spell_by_turn", 3)),
-                         ([2], [2, 4, 4], [1, 1, 1], [0, 0, 0]))
+                         ([2], [2, 4, 4], [1, 1, 1], [1, 0, 0]))
 
     def test_it_pays_generic_mana_before_a_mountain_does(self):
-        # T1 Mountain, T2 Cavern: 2. Sol Ring drawn: the Cavern's {C} pays it,
-        # and {R}{C}{C} pay Chaos Warp {2}{R}, an instant. (The Mountain spent
-        # on the Ring: no {R}.)
-        stats = held_game(["Mountain", "Cavern of Souls", "Chaos Warp"], [BLANK, "Sol Ring"])
-        self.assertEqual((turns(stats, "mana_by_turn", 2), games(stats, "castable_spell_by_turn", 2)), ([1, 3], [0, 1]))
+        # T1 the Mountain pays Expedite {R}. T2 the Cavern, 2, and Sol Ring
+        # drawn: the Cavern's {C} pays it, and {R}{C}{C} Crimson Wisps {R}. T3
+        # all four mana pay Zada. T4 Ancestral Anger {R}, the third payoff.
+        # (The Mountain spent on the Ring: no {R} for the Wisps until T4, and
+        # the third payoff on T5.)
+        stats = held_game(["Mountain", "Cavern of Souls", "Expedite", "Crimson Wisps", "Ancestral Anger"],
+                          [BLANK, "Sol Ring"])
+        self.assertEqual((turns(stats, "mana_by_turn", 2), games(stats, "engine_ready_by_turn", 4)),
+                         ([1, 3], [0, 0, 0, 1]))
+
+
+class SpreeTests(unittest.TestCase):
+    """Spree, "Choose one or more additional costs": a card with it is castable
+    where any one of its modes can be paid. A Mountain makes {R}, Kher Keep and
+    Buried Ruin {C}; the Mountains are played first."""
+
+    def test_mountains_alone_pay_for_the_cheapest_mode_first(self):
+        # Great Train Heist {R}, its modes {2}{R}, {2} and {R}: two mana.
+        # Return the Favor {R}{R}, each of its two modes {1}: three.
+        for spell, castable in (("Great Train Heist", [0, 1, 1]), ("Return the Favor", [0, 0, 1])):
+            with self.subTest(spell=spell):
+                self.assertEqual(games(held_game(["Mountain"] * 3 + [spell]), "castable_spell_by_turn", 3), castable)
+
+    def test_blanks_before_the_lines_of_its_text_change_nothing(self):
+        # No game reaches it: the text is broken by hand. Two mana, as above.
+        name = "Great Train Heist"
+        text = METADATA[name]["oracle_text"]
+        for broken in (" " + text, "\n" + text, text.replace("\n", "\n  "), "\t" + text.replace("\n", "\n\t")):
+            with self.subTest(text=broken[:9]), \
+                    patch.dict(METADATA, {name: {**METADATA[name], "oracle_text": broken}}):
+                self.assertEqual(games(held_game(["Mountain"] * 3 + [name]), "castable_spell_by_turn", 3), [0, 1, 1])
+
+    def test_a_mode_that_is_not_the_cheapest_can_be_the_payable_one(self):
+        # One {R} and two {C}: Great Train Heist's {2} mode, {2}{R} in all;
+        # its {R} mode, {R}{R}, is never payable. Return the Favor, {1}{R}{R}
+        # with either mode, takes two Mountains.
+        keep, ruin = "Kher Keep", "Buried Ruin"
+        for spell, lands, castable in (("Great Train Heist", ["Mountain", keep, ruin], [0, 0, 1]),
+                                       ("Great Train Heist", [keep, ruin, "Mountain"], [0, 0, 1]),
+                                       ("Great Train Heist", [keep, ruin, keep], [0, 0, 0]),
+                                       ("Return the Favor", ["Mountain", "Mountain", keep], [0, 0, 1]),
+                                       ("Return the Favor", ["Mountain", keep, ruin], [0, 0, 0])):
+            with self.subTest(spell=spell, lands=lands):
+                self.assertEqual(games(held_game([*lands, spell]), "castable_spell_by_turn", 3), castable)
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -376,9 +416,8 @@ class SpendableManaTests(unittest.TestCase):
     that turn. Total mana and {R} each take their own highest point; Zada,
     Hedron Grinder ({3}{R}) and a spell in the hand of that moment count as
     castable when one point pays for them. Card texts: Mountain "{T}: Add
-    {R}."; Sol Ring {1}, "{T}: Add {C}{C}."; Ruby Medallion {2}; Goblin
-    Engineer {1}{R}; Siege-Gang Commander {3}{R}{R}. Sol Ring is the deck's
-    one rock."""
+    {R}."; Sol Ring {1}, "{T}: Add {C}{C}."; Siege-Gang Commander {3}{R}{R}.
+    Sol Ring is the deck's one rock."""
 
     def test_lands_that_pay_for_a_rock_do_not_also_cast_the_commander(self):
         # The kept seven: two Mountains and five Siege-Gangs; turn 2 draws
@@ -402,18 +441,6 @@ class SpendableManaTests(unittest.TestCase):
         stats = pinned_game(["Mountain"] * 3 + [COSTLY] * 4, rest=[COSTLY] * 9 + ["Sol Ring", COSTLY, COSTLY])
         self.assertEqual((stats["mana_by_turn"][3][0], stats["r_by_turn"][3][0],
                           [stats["commander_by_turn"][t] for t in (2, 3)]), (4, 3, [0, 1]))
-
-    def test_lands_that_pay_for_a_rock_do_not_also_make_a_spell_castable(self):
-        # The kept seven: Mountain, Sol Ring, one spell and four Siege-Gangs.
-        # Turn 1: the Mountain pays Sol Ring: {C}{C} pays Ruby Medallion
-        # ({2}) but not Goblin Engineer ({1}{R}): the {R} is spent. The
-        # board's end-of-turn {R}{C}{C} would have paid both. The turn's
-        # mana is 2, not 3.
-        found = {}
-        for spell in ("Ruby Medallion", "Goblin Engineer"):
-            stats = pinned_game(["Mountain", "Sol Ring", spell] + [COSTLY] * 4, rest=[COSTLY] * 12)
-            found[spell] = (stats["mana_by_turn"][1][0], stats["castable_spell_by_turn"][1])
-        self.assertEqual(found, {"Ruby Medallion": (2, 1), "Goblin Engineer": (2, 0)})
 
 
 class LandTableTests(unittest.TestCase):

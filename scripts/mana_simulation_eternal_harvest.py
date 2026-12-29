@@ -19,7 +19,7 @@ these):
   "unless your opponents control eight or more lands" (the goldfish's table
   reads the fourth land). Reads high or low.
 - Agadeem's Awakening and Hagra Mauling are played as the lands on their backs
-  alone and are never castable spells: reads low.
+  alone; in the hand each is a castable spell too.
 - Darkbore Pathway is played as one face for the game: the one whose colour the
   lands out do not make then (Twilight Mire makes both; the rocks and the
   creatures are not counted), the front, {B}, when they lack both or neither.
@@ -63,8 +63,6 @@ these):
   The library is not shuffled after any of the three: direction unknown.
 - The altars are not played, so a mulligan counts neither as a mana source:
   reads low.
-- The Elves, the Birds, the Elder and the Shaper never count as castable spells
-  while they are in the hand: reads low.
 - Undergrowth Stadium always enters untapped ("unless you have two or more
   opponents"): a four-player game.
 - Life is not tracked: Overgrown Tomb's 2 life is always paid, so it enters
@@ -123,13 +121,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand,
-    NeedsOtherLands, Rock, Rules, ScarcestColour, Tapped)
+    NeedsOtherLands, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-harvest",
     colours="BG",
     commander_cost="{2}{B}{G}",
-    rules=Rules(searches_are_spells=False),
     # In the land drop a land of both colours goes before a Forest that is a
     # Swamp too (1), Urborg before both (4), and a land of {C}, which makes {B}
     # beside Urborg, after every other land of black there (-1).
@@ -173,8 +170,8 @@ DECK = ManaDeck(
         "Simulacrum Shaper": LandSearch("Basic", (Goes.TAPPED,), choice=ScarcestColour(early=(), rocks=False)),
     },
     creatures={
-        "Llanowar Elves": Creature("G", castable=False, published=Category.ROCKS),
-        "Birds of Paradise": Creature("BG", castable=False, published=Category.ROCKS),
+        "Llanowar Elves": Creature("G", published=Category.ROCKS),
+        "Birds of Paradise": Creature("BG", published=Category.ROCKS),
     },
     cast_order=("Sol Ring", "The Soul Stone", "Llanowar Elves", "Birds of Paradise", "Sakura-Tribe Elder",
                 "Simulacrum Shaper"),

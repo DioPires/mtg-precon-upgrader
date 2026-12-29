@@ -25,6 +25,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.test_mana_simulation_mana_cards import left_pays
+
 sim = importlib.import_module("scripts.mana_simulation_scorched_orbit")
 import mana_engine_lib
 
@@ -697,9 +699,8 @@ class SpendableManaTests(unittest.TestCase):
     {1}{B}{R}{G}; Sol Ring {1}, "{T}: Add {C}{C}"; Nature's Lore {1}{G}, a
     Forest card onto the battlefield (Stomping Ground, {R} or {G}, untapped:
     its 2 life are free here); Birds of Paradise {G} (summoning sick the turn
-    it enters); Diabolic Intent {1}{B}; Crucible of Worlds {3} (never cast
-    by the module); Swamp {B}, Mountain {R}, Forest {G}. Equal land-drop
-    ranks go by name, last name first: Swamp, Mountain, then Forest.
+    it enters); Swamp {B}, Mountain {R}, Forest {G}. Equal land-drop ranks go
+    by name, last name first: Swamp, Mountain, then Forest.
 
     Sol Ring, the deck's only rock, is paid with one of the three coloured
     sources Hearthhull needs: the first test asserts the colour its payment
@@ -737,29 +738,14 @@ class SpendableManaTests(unittest.TestCase):
         stats = drawn_game(["Forest", "Forest", "Birds of Paradise"])
         self.assertEqual(stats["castable_spell_by_turn"][1], 1)
 
-    def test_lands_that_pay_for_sol_ring_do_not_also_cast_a_spell(self):
-        # Turn 1: Swamp, Sol Ring, Diabolic Intent ({1}{B}). After the land
-        # drop: {B}, one short; after Sol Ring, paid with the Swamp: {C}{C},
-        # no {B}. No point of the turn casts Diabolic Intent.
-        stats = drawn_game(["Swamp", "Sol Ring", "Diabolic Intent"])
-        self.assertEqual((stats["mana_by_turn"][1], stats["castable_spell_by_turn"][1]), ([2], 0))
-
     def test_generic_mana_takes_one_colour_in_the_order_wubrg(self):
         # Mountain, then a Swamp drawn on turn 2; Sol Ring drawn on turn 3
         # takes the Swamp's {B}: {R}{C}{C} pays Koth, the Geomancer {2}{R},
         # not Toxic Deluge {2}{B}. (The Mountain, which stands first: the
         # other way round.)
-        got = {spell: drawn_game(["Mountain", spell], draws=[COLOSSUS, "Swamp", "Sol Ring"]
-                                 )["castable_spell_by_turn"][3]
+        got = {spell: left_pays(sim, spell, 3, ["Mountain", COLOSSUS], [COLOSSUS, "Swamp", "Sol Ring"])
                for spell in ("Koth, the Geomancer", "Toxic Deluge")}
-        self.assertEqual(got, {"Koth, the Geomancer": 1, "Toxic Deluge": 0})
-
-    def test_a_spell_payable_only_after_sol_ring_counts(self):
-        # Swamp and Mountain on turns 1 and 2; Sol Ring drawn on turn 2.
-        # Turn 2: {B}{R} (2) cannot pay Crucible of Worlds ({3}); the Swamp
-        # pays Sol Ring: {R}{C}{C} (3) can. Turn 1: {B}, no.
-        stats = drawn_game(["Swamp", "Mountain", "Crucible of Worlds"], draws=[COLOSSUS, "Sol Ring"])
-        self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2)], [0, 1])
+        self.assertEqual(got, {"Koth, the Geomancer": True, "Toxic Deluge": False})
 
     def test_a_land_search_that_finds_the_missing_colour_casts_hearthhull_that_turn(self):
         # Swamp, Swamp, Forest, Forest, Forest on turns 1 to 5 (the deck's
@@ -819,9 +805,9 @@ class CastableSpellTests(unittest.TestCase):
         # Nature's Lore: {B} on turn 1, {B}{G} on turn 2, when it is cast.
         self.assertEqual(self.castable(["Swamp", "Forest", LORE], 3, bottom=["Forest"]), [0, 1, 0])
 
-    def test_sol_ring_is_none(self):
+    def test_sol_ring_is_one(self):
         # Payable, and cast, on turn 1.
-        self.assertEqual(self.castable(["Swamp", "Sol Ring"], 2), [0, 0])
+        self.assertEqual(self.castable(["Swamp", "Sol Ring"], 2), [1, 0])
 
     def test_a_spell_that_costs_nothing_is_none(self):
         # Zuran Orb and Summoner's Pact, {0}: castable on every turn by the

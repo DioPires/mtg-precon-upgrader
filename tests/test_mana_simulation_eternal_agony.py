@@ -28,13 +28,11 @@ Expected values are read off the card texts (data/card-metadata.json,
 - Valgavoth, Harrower of Souls costs {2}{B}{R}. Sol Ring {1}: "{T}: Add
   {C}{C}."; Arcane Signet {2}: one mana of the commander's colours;
   Talisman of Indulgence {2}: "{T}: Add {C}." and "{T}: Add {B} or {R}."
-  (counted as {B} or {R}). Toxic Deluge costs {2}{B} and Lightning Greaves
-  {2}: spells the module never casts, read by its "a spell castable" figure.
+  (counted as {B} or {R}).
 - Rakdos Signet {2}: "{1}, {T}: Add {B}{R}." On the turn it is cast, one
   mana left after its {2} pays its {1} and becomes {B}{R}; with none left it
   adds nothing. On later turns the module keeps its stand-in, one mana of
-  either colour. Bloodchief Ascension costs {B}: never cast, read by "a spell
-  castable".
+  either colour.
 
 A mana is {B}, {R}, {C} or either of {B} and {R}; the last counts in both
 colour figures. Under the spendable-mana reading (owner-approved plan, decisions 2 and 3, 2026-11-30)
@@ -59,6 +57,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.test_mana_simulation_mana_cards import left_pays
 
 sim = importlib.import_module("scripts.mana_simulation_eternal_agony")
 ROOT = Path(__file__).resolve().parent.parent
@@ -251,42 +251,24 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual(([stats["mana_by_turn"][t][0] for t in (7, 8)], [stats["b_by_turn"][t][0] for t in (7, 8)]),
                          ([9, 16], [7, 14]))
 
-    def test_a_spell_counts_as_castable_only_when_payable_at_one_point(self):
-        # (A) The kept seven: Swamp, Mountain, Arcane Signet, Toxic Deluge
-        # ({2}{B}) and three fillers. Turn 2: Swamp and Mountain (2) pay the
-        # Signet (1): Toxic Deluge is payable at neither point. Turn 3 (no
-        # land): the lands and the Signet, 3 with black: it is. (B) The kept
-        # seven: Swamp, Sol Ring, Lightning Greaves ({2}) and four fillers.
-        # Turn 1: the Swamp (1) cannot pay the Greaves; it pays Sol Ring,
-        # whose {C}{C} can.
-        signet = pinned_game(["Swamp", "Mountain", "Arcane Signet", "Toxic Deluge"] + [FILLER] * 3)
-        sol_ring = pinned_game(["Swamp", "Sol Ring", "Lightning Greaves"] + [FILLER] * 4)
-        self.assertEqual(([signet["castable_spell_by_turn"][t] for t in (1, 2, 3)],
-                          sol_ring["castable_spell_by_turn"][1]),
-                         ([0, 0, 1], 1))
-
     def test_rakdos_signet_adds_nothing_the_turn_no_mana_is_left_to_pay_its_one(self):
-        # The kept seven: Mountain, Mountain, Rakdos Signet, Bloodchief
-        # Ascension and three fillers. Turn 2: two Mountains ({R}{R}, 2) pay
-        # the Signet; nothing is left for its {1}: no black that turn, and
-        # the Ascension is payable at no point. Turn 3 (no land): the
-        # Mountains and the Signet (stand-in): 3, 1 black, the Ascension
-        # payable.
-        stats = pinned_game(["Mountain", "Mountain", "Rakdos Signet", "Bloodchief Ascension"] + [FILLER] * 3)
-        self.assertEqual((first_turns(stats, "mana_by_turn", 3), first_turns(stats, "b_by_turn", 3),
-                          [stats["castable_spell_by_turn"][t] for t in (1, 2, 3)]),
-                         ([1, 2, 3], [0, 0, 1], [0, 0, 1]))
+        # The kept seven: Mountain, Mountain, Rakdos Signet and four fillers.
+        # Turn 2: two Mountains ({R}{R}, 2) pay the Signet; nothing is left
+        # for its {1}: no black that turn. Turn 3 (no land): the Mountains and
+        # the Signet (stand-in): 3, 1 black.
+        stats = pinned_game(["Mountain", "Mountain", "Rakdos Signet"] + [FILLER] * 4)
+        self.assertEqual((first_turns(stats, "mana_by_turn", 3), first_turns(stats, "b_by_turn", 3)),
+                         ([1, 2, 3], [0, 0, 1]))
 
     def test_rakdos_signet_turns_a_spare_mana_into_black_and_red_the_turn_it_is_cast(self):
-        # The kept seven: three Mountains, Bloodchief Ascension and three
-        # fillers; turn 3 draws Rakdos Signet. Turn 3: three Mountains
-        # ({R}{R}{R}, 3, no black) pay the Signet's {2}; the {R} left pays its
-        # {1}: {B}{R} (2, 1 black), and the Ascension is payable at that
-        # point.
-        stats = pinned_game(["Mountain"] * 3 + ["Bloodchief Ascension"] + [FILLER] * 3,
-                            turn_three_draws("Rakdos Signet"))
-        self.assertEqual((stats["mana_by_turn"][3], stats["b_by_turn"][3], stats["castable_spell_by_turn"][3]),
-                         ([3], [1], 1))
+        # The kept seven: three Mountains and four fillers; turn 3 draws
+        # Rakdos Signet. Turn 3: three Mountains ({R}{R}{R}, 3, no black) pay
+        # the Signet's {2}; the {R} left pays its {1}: {B}{R} (2, 1 black),
+        # which pays Bloodchief Ascension {B}.
+        stats = pinned_game(["Mountain"] * 3 + [FILLER] * 4, turn_three_draws("Rakdos Signet"))
+        self.assertEqual((stats["mana_by_turn"][3], stats["b_by_turn"][3], left_pays(
+            sim, "Bloodchief Ascension", 3, ["Mountain"] * 3, [FILLER, FILLER, "Rakdos Signet"])),
+                         ([3], [1], True))
 
     def test_rakdos_signet_turns_a_colourless_mana_left_into_black_and_red(self):
         # Ash Barrens ("{T}: Add {C}.") and Sol Ring ({1}; "{T}: Add {C}{C}.")
@@ -947,8 +929,9 @@ class RakdosSignetTests(unittest.TestCase):
         self.assertEqual(METADATA["Rakdos Charm"]["mana_cost"], "{B}{R}")
         for land, want in (("Swamp", (3, 3, 1)), ("Mountain", (3, 1, 3))):
             with self.subTest(land=land):
-                stats = played([land] * 3 + ["Rakdos Charm"], [BLANK, BLANK, RAKDOS_SIGNET])
-                self.assertEqual((on(stats, 3), castable(stats, 2, 3)), ([want], [0, 1]))
+                deal = [land] * 3, [BLANK, BLANK, RAKDOS_SIGNET]
+                self.assertEqual((on(played(*deal), 3), left_pays(sim, "Rakdos Charm", 3, *deal, metadata=METADATA)),
+                                 ([want], True))
 
     def test_a_mana_of_either_colour_left_pays_its_one(self):
         # T1 the Tower, T2 the Swamp and Sol Ring: the {B} pays it, its {C}{C}
@@ -965,8 +948,9 @@ class RakdosSignetTests(unittest.TestCase):
         # {B}{R}{B}{R}, which pays a made-up {B}{B}{R}{R}. A {C} kept and a mana
         # of either colour in its place would not: {B}{R}{C} and one.
         probe = {**METADATA, "Probe": {"type_line": "Sorcery", "mana_cost": "{B}{B}{R}{R}", "cmc": 4, "colors": []}}
-        stats = played(["Swamp", GORGE, "Mountain", SOL_RING, "Probe"], [BLANK, BLANK, RAKDOS_SIGNET], metadata=probe)
-        self.assertEqual((on(stats, 3), castable(stats, 2, 3)), ([(5, 2, 2)], [0, 1]))
+        deal = ["Swamp", GORGE, "Mountain", SOL_RING], [BLANK, BLANK, RAKDOS_SIGNET]
+        self.assertEqual((on(played(*deal), 3), left_pays(sim, "Probe", 3, *deal, metadata=probe)),
+                         ([(5, 2, 2)], True))
 
     def test_a_black_and_a_red_left_are_kept_beside_one_of_either(self):
         # T1: the Swamp pays Sol Ring. T2: the Mountain; {B}{R}{C}{C}, of which
@@ -977,19 +961,20 @@ class RakdosSignetTests(unittest.TestCase):
         probe = {**METADATA, "Probe": {"type_line": "Sorcery", "mana_cost": "{B}{R}{R}", "cmc": 3, "colors": []}}
         for spell in ("Bedevil", "Probe"):
             with self.subTest(spell=spell):
-                stats = played(["Swamp", "Mountain", SOL_RING, spell], [BLANK, RAKDOS_SIGNET], metadata=probe)
-                self.assertEqual((on(stats, 2), castable(stats, 2)), ([(4, 2, 2)], [1]))
+                deal = ["Swamp", "Mountain", SOL_RING], [BLANK, RAKDOS_SIGNET]
+                self.assertEqual((on(played(*deal), 2), left_pays(sim, spell, 2, *deal, metadata=probe)),
+                                 ([(4, 2, 2)], True))
 
     def test_on_later_turns_it_is_one_mana_of_either_colour(self):
         # T2: two Swamps pay it. T3 (no land): {B}{B} and one: three mana, not
         # four; red for Jeska's Will ({2}{R}), black for Necropotence
-        # ({B}{B}{B}).
+        # ({B}{B}{B}). (T2's castable spell is the Signet.)
         self.assertEqual([METADATA[card]["mana_cost"] for card in ("Jeska's Will", "Necropotence")],
                          ["{2}{R}", "{B}{B}{B}"])
         for spell in ("Jeska's Will", "Necropotence"):
             with self.subTest(spell=spell):
                 stats = played(["Swamp", "Swamp", RAKDOS_SIGNET, spell])
-                self.assertEqual((on(stats, 2, 3), castable(stats, 2, 3)), ([(2, 2, 0), (3, 3, 1)], [0, 1]))
+                self.assertEqual((on(stats, 2, 3), castable(stats, 2, 3)), ([(2, 2, 0), (3, 3, 1)], [1, 1]))
 
 
 class CryptGhastSwampTests(unittest.TestCase):
@@ -1128,7 +1113,7 @@ class CostTests(unittest.TestCase):
                            (["Swamp", "Mountain"], (0, 1)),                                # {B} pays
                            (["Swamp", "Command Tower"], (1, 1)), (["Mountain", "Command Tower"], (1, 1))):
             with self.subTest(hand=hand):
-                paid = [castable(played(hand + [spell], [BLANK, SOL_RING]), 2)[0]
+                paid = [left_pays(sim, spell, 2, hand, [BLANK, SOL_RING], metadata=METADATA)
                         for spell in ("Toxic Deluge", "Jeska's Will")]
                 self.assertEqual(tuple(paid), left)
 
@@ -1171,11 +1156,11 @@ class CostTests(unittest.TestCase):
         self.assertEqual((castable(stats, 1, 2, 3), on(stats, 1, 2, 3)),
                          ([1, 1, 1], [(1, 1, 0), (2, 2, 0), (2, 2, 0)]))
 
-    def test_no_rock_nor_crypt_ghast_counts_as_a_castable_spell(self):
-        # T4: four Swamps could pay each of the four rocks and the Ghast.
+    def test_a_rock_and_crypt_ghast_count_as_castable_spells(self):
+        # T4: four Swamps pay the one drawn, a rock or the Ghast.
         for card in (SOL_RING, SIGNET, RAKDOS_SIGNET, TALISMAN, GHAST):
             with self.subTest(card=card):
-                self.assertEqual(castable(played(["Swamp"] * 4, [BLANK] * 3 + [card]), 4), [0])
+                self.assertEqual(castable(played(["Swamp"] * 4, [BLANK] * 3 + [card]), 4), [1])
 
     def test_the_composition_counts_the_ghast_among_the_spells(self):
         counted = sim.classify_cards(

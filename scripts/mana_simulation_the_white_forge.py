@@ -55,8 +55,6 @@ these):
   None shuffles the library (the cards say shuffle): the Plains nearest the
   bottom is taken and the other cards keep their order. Which way that reads is
   unknown.
-- None of the seven cards a turn casts ever counts as a castable spell: reads
-  low.
 - No mulligan counts Forsaken Monument as a mana source (``never_counted``): it
   makes no mana itself, and adds to the taps of others.
 - Nor does one count Lotus Field as a source (owner decision 2026-12-29): beside
@@ -115,13 +113,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AddsToTaps, Category, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, Rock, Rules, Tapped)
+    AddsToTaps, Category, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="the-white-forge",
     colours="W",
     commander_cost="{3}{W}{W}",
-    rules=Rules(searches_are_spells=False),
     lands={
         "Plains": Land("W", 3, types="Basic Plains"),
         "Ancient Den": Land("W", 3),

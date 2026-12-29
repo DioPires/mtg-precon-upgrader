@@ -226,11 +226,9 @@ class Land:
     ``rank``: what the deck adds to its place in the land drop, which is 2 for
     each colour it makes and 10 when it would enter untapped; the highest is
     played. ``types``: the land types a rule or a search can name.
-    ``castable``: a spell // land card that counts as a castable spell too
-    while it is in the hand, at its front half's cost; it is played as the
-    land alone. ``published``: where the
-    composition counts it, among the lands or, a spell // land card, among the
-    spells; a game does not read it.
+    ``published``: where the composition counts it, among the lands or, a
+    spell // land card, which is played as the land alone, among the spells; a
+    game does not read it.
 
     ``richer``: the one mana it taps for in place of ``makes`` while a
     condition holds: every colour of ``makes`` and more, {C} being below any
@@ -299,7 +297,6 @@ class Land:
     rank: int
     entry: Entry = Untapped()
     types: str = ""
-    castable: bool = False
     published: Category = Category.LANDS
     richer: tuple[str, NeedsLand | NeedsOtherMana | NeedsArtifact | EnteredOrLand] | None = None
     placed_as: str | None = None
@@ -319,11 +316,10 @@ class Land:
 class NeverPlayed:
     """A card with a land face that the deck never plays, as a land or as a
     spell: it stays in the hand, where it counts as no land (for a mulligan,
-    for the card a paid one bottoms, in the kept hand's count of lands) and as
-    no castable spell, and no search or fetch land finds it. The composition
-    counts it among the lands."""
+    for the card a paid one bottoms, in the kept hand's count of lands), and no
+    search or fetch land finds it. The composition counts it among the lands."""
     # What a Land says, none of it read in a game.
-    makes, rank, entry, types, castable, published, creature = "", 0, Untapped(), "", False, Category.LANDS, False
+    makes, rank, entry, types, published, creature = "", 0, Untapped(), "", Category.LANDS, False
     richer, placed_as, could, grants, only_for, back, placed_ungranted = None, None, "", None, None, "", False
     turns, stands_as, gives_up, given_up_as = None, "", 0, None
 
@@ -371,8 +367,8 @@ class Fetch:
     rank: int
     untapped_from: int = 1
     choice: ScarcestColour | MissingColours | None = None
-    # Itself it makes nothing, enters untapped, has no type and is no spell and no creature.
-    makes, entry, types, castable, published, creature = "", Untapped(), "", False, Category.LANDS, False
+    # Itself it makes nothing, enters untapped, has no type and is no creature.
+    makes, entry, types, published, creature = "", Untapped(), "", Category.LANDS, False
     richer, placed_as, could, grants, only_for, back, placed_ungranted = None, None, "", None, None, "", False
     turns, stands_as, gives_up, given_up_as = None, "", 0, None
 
@@ -426,11 +422,8 @@ class AddsToTaps(Rock):
 @dataclass(frozen=True, kw_only=True)
 class ManaCreature:
     """What a creature that makes mana, or an Aura that does (``LandAura``), is
-    counted as, whatever it makes, each fact as a Rock's or a Land's of that
-    name. ``castable``: whether it counts as a castable spell while it is in
-    the hand. ``published``: where the composition counts it, among the rocks
-    or the spells; a game does not read it."""
-    castable: bool = True
+    counted as, whatever it makes. ``published``: where the composition counts
+    it, among the rocks or the spells; a game does not read it."""
     published: Category = Category.SPELLS
 
 
@@ -493,9 +486,8 @@ class LandAura(ManaCreature):
     paid for it: a floor); which land it enchants decides nothing, each being
     untapped by then and none leaving. The tap is the land's and for the land's
     own mana: a {C} that the Aura adds is no tap for {C} (``AddsToTaps``).
-    While no such land is out, tapped or not, it stays in the hand, where it is
-    a castable spell by its cost alone (reads high) unless it is not
-    ``castable``. Refused where a land it may enchant makes no mana of its own,
+    While no such land is out, tapped or not, it stays in the hand and is no
+    castable spell. Refused where a land it may enchant makes no mana of its own,
     leaves (``turns``) or waits for other mana (``NeedsOtherMana``), which the
     mana of the Aura on that land is not, and in a deck where a land gives up
     others: the Aura would go with the land."""
@@ -536,13 +528,6 @@ class LandSearch:
     finds: str
     goes: tuple[Goes, ...]
     choice: ScarcestColour | MissingColours | None = None
-
-
-@dataclass(frozen=True)
-class Rules:
-    """How the simulation plays where the decks' modules differ: a choice,
-    not a fact of a card. No default: each deck states each."""
-    searches_are_spells: bool   # a land search in the hand counts as a castable spell
 
 
 class Figure(Enum):
@@ -619,7 +604,6 @@ class ManaDeck:
     deck_id: str
     colours: str
     commander_cost: str
-    rules: Rules
     lands: Mapping[str, Land | Fetch | NeverPlayed]
     rocks: Mapping[str, Rock]
     searches: Mapping[str, LandSearch]
@@ -644,9 +628,6 @@ class ManaDeck:
             object.__setattr__(self, table, MappingProxyType(dict(getattr(self, table))))
         if not self.colours or self.colours != "".join(c for c in "WUBRG" if c in self.colours):
             raise self.refusal(f"{self.colours!r} is no list of colours in the order WUBRG")
-        rules = self.rules
-        if not (isinstance(rules, Rules) and type(rules.searches_are_spells) is bool):
-            raise self.refusal(f"{rules} is not read")
         self.check_typed_cost("the commander", self.commander_cost)
         if type(self.casts_commander) is not bool:
             raise self.refusal(f"casts_commander={self.casts_commander!r} is not read")
@@ -667,7 +648,7 @@ class ManaDeck:
                 or isinstance(land.makes, str) and len(land.makes.split()) > 1    # read below
                 or isinstance(land.makes, PerType))
             if not (makes_one and type(land.rank) is int and isinstance(land.types, str)
-                    and type(land.castable) is bool and type(land.creature) is bool
+                    and type(land.creature) is bool
                     and type(land.placed_ungranted) is bool and isinstance(land.stands_as, str)
                     and land.published in (Category.LANDS, Category.SPELLS)):
                 raise self.refusal(f"{name}: {land} is not read")
@@ -758,7 +739,6 @@ class ManaDeck:
                      and not (creature.grows and creature.per)
                      and (is_spaced(creature.makes) or not (creature.grows or creature.spent_on))
                      and isinstance(creature.spent_on, str) and is_spaced(creature.spent_on))
-                    and type(creature.castable) is bool
                     and creature.published in (Category.ROCKS, Category.SPELLS)):
                 raise self.refusal(f"{name}: {creature} is not read")
             if isinstance(creature, AddsToLands) and not (self.reads_mana(creature.makes) and is_spaced(creature.makes)
@@ -947,7 +927,7 @@ class ManaDeck:
                             for card in (*self.lands.values(), *self.creatures.values())))
 
     def reads_back(self, land: Land) -> bool:
-        if (land.types or land.castable or land.published is not Category.LANDS or land.richer or land.placed_as
+        if (land.types or land.published is not Category.LANDS or land.richer or land.placed_as
                 or land.could or land.grants or land.only_for):
             return False
         return (isinstance(land.makes, str) and land.makes.split() == [land.makes]
@@ -1346,6 +1326,11 @@ class Restricted(NamedTuple):
     kinds: tuple[str, ...]
 
 
+# A line below the first in the text of a card with Spree, a mode with its cost: "+ {2}{R} — Untap all ..."
+SPREE_MODE = re.compile(r"\+ ((?:\{[^{}\s]+\})+) — ")
+SYMBOLS = re.compile(r"(?:\{[^{}]+\})+")
+
+
 class CardFacts:
     """What the card data says of a run's cards, whatever plays them, and which
     of them its games play as lands."""
@@ -1369,12 +1354,12 @@ class CardFacts:
 
 
 class Cards(CardFacts):
-    """The costs and kinds of a run's cards, read off the card data when a game
-    first asks and kept. Of costs, as printed: what a mana card costs and, apart
-    from it, what a castable spell costs (a mana creature's and a land search's
-    that count as spells are kept as both)."""
+    """The costs and kinds of a run's cards. The costs of the whole decklist
+    are read here, before any game (``read_costs``), and nowhere else; a kind
+    when a game first asks."""
 
-    def __init__(self, deck: ManaDeck, metadata: dict, land_set: set[str], restricted: "tuple[Restricted, ...]" = (),
+    def __init__(self, deck: ManaDeck, metadata: dict, land_set: set[str], decklist: Iterable[str],
+                 restricted: "tuple[Restricted, ...]" = (),
                  spent_on: Mapping[int, tuple[str, ...]] = MappingProxyType({})):
         super().__init__(metadata, land_set)
         self.deck, self.restricted = deck, restricted
@@ -1383,9 +1368,11 @@ class Cards(CardFacts):
         self.shut: dict[str, int] = {}          # the marks of the mana that does not pay for a card
         self.counted = {mana: each.counted for each in restricted for mana in (each.of_kind, each.of_none)}
         self.printed: dict[str, Cost] = {}
-        self.spells: dict[str, Cost | None] = {}
+        self.spells: dict[str, tuple[Cost, ...]] = {}
         self.eminence = (cost_of(deck.parse_mana_cost(deck.eminence)),) if deck.eminence else ()
-        self.declared = {*deck.rocks, *deck.searches, *deck.creatures, *deck.reducers, *deck.payoffs}
+        self.declared = {*deck.lands, *deck.rocks, *deck.searches, *deck.creatures, *deck.reducers, *deck.payoffs}
+        for name in dict.fromkeys(decklist):
+            self.read_costs(name)
 
     def colours(self, name: str) -> int:
         """The bits of a creature card's colours; none for another card."""
@@ -1424,35 +1411,44 @@ class Cards(CardFacts):
         card in no other table, with a cost that takes mana."""
         if name in self.declared or name in self.land_set or not self.is_a(name, self.deck.deploys):
             return False
-        cost = self.spell(name)
-        return cost is not None and cost.total > 0 and {"Instant", "Sorcery"}.isdisjoint(self.types(name))
+        return (any(cost.total > 0 for cost in self.spells[name])
+                and {"Instant", "Sorcery"}.isdisjoint(self.types(name)))
 
-    def printed_cost(self, name: str) -> Cost:
-        """What a mana card costs. A blank cost stops the run rather than
-        being read as free."""
-        if name not in self.printed:
-            cost = (self.metadata.get(name, {}).get("mana_cost") or "").strip()
-            if not cost:
-                raise ValueError(f"{name}: no mana cost in the card data")
-            self.printed[name] = cost_of(self.deck.parse_mana_cost(cost))
-        return self.printed[name]
+    def read_costs(self, name: str):
+        """Read what a card costs, off the card data: ``printed``, as a mana
+        card is cast, and ``spells``, as a castable spell, each cost one that
+        casts it: the front half's, and for a card with Spree that with each of
+        its modes. ``spells`` holds none for a card whose front face is a land
+        or whose cost neither takes mana nor holds {X}, one paid with life
+        alone included (a known limit). A cost that does not read whole, a
+        Spree mode's included, stops the run, naming the card, and so does a
+        mana card with none, rather than being read as free."""
+        self.spells[name] = ()
+        if "Land" in self.types(name):
+            return
+        card = self.metadata.get(name, {})
+        cost = card.get("mana_cost") or ""
+        text = [line.lstrip() for line in (card.get("oracle_text") or "").strip().splitlines()]
+        if not cost.strip() and name in self.declared.union(self.deck.deployed_mana).difference(self.deck.lands):
+            raise ValueError(f"{name}: no mana cost in the card data")
+        front = self.read_cost(name, cost)
+        self.printed[name], ways = cost_of(front), [front]
+        if text and text[0].startswith("Spree"):
+            modes = [SPREE_MODE.match(line) for line in text[1:]]
+            if not (modes and all(modes)):
+                raise ValueError(f"{name}: the cost of a Spree mode does not read in the card data")
+            ways = [self.read_cost(name, mode[1] + cost) for mode in modes]
+        self.spells[name] = tuple([cost_of(way) for way in ways if cost.strip() and (way["total"] or way["X"])])
 
-    def spell(self, name: str) -> Cost | None:
-        """What a card that counts as a castable spell costs: no land (but one
-        declared ``castable``), mana creature declared not to be, rock or
-        (Rules.searches_are_spells) land search, with a cost that takes mana or
-        holds {X}. None for any other card, one paid with life alone included
-        (a known limit)."""
-        if name not in self.spells:
-            cost = self.metadata.get(name, {}).get("mana_cost")
-            if (not cost or name in self.deck.lands and not self.deck.lands[name].castable or name in self.deck.rocks
-                    or name in self.deck.searches and not self.deck.rules.searches_are_spells
-                    or name in self.deck.creatures and not self.deck.creatures[name].castable):
-                self.spells[name] = None
-            else:
-                symbols = self.deck.parse_mana_cost(cost)
-                self.spells[name] = cost_of(symbols) if symbols["total"] or symbols["X"] else None
-        return self.spells[name]
+    def read_cost(self, name: str, cost: str) -> dict:
+        try:
+            symbols = self.deck.parse_mana_cost(cost)
+        except ValueError as unread:
+            raise ValueError(f"{name}: {unread}") from None
+        # The parser passes over what is no symbol, and a front half with none would read as free.
+        if cost.strip() and not SYMBOLS.fullmatch(cost.partition("//")[0].strip()):
+            raise ValueError(f"{name}: {cost} does not read as a mana cost")
+        return symbols
 
 
 def type_line_fault(entry) -> str | None:
@@ -1471,8 +1467,8 @@ def type_line_fault(entry) -> str | None:
 
 def mana_cost_fault(entry: Mapping) -> str | None:
     """What is wrong with the mana cost in a card's entry in the card data, for
-    this engine, or None: one that is there is a text. A blank or missing one
-    is left to its readers (``Cards.printed_cost``, ``Cards.spell``)."""
+    this engine, or None: one that is there is a text. What it says is read by
+    ``Cards.read_costs``."""
     if "mana_cost" in entry and not isinstance(entry["mana_cost"], str):
         return "the mana cost in the card data is not text"
     return None
@@ -1739,7 +1735,7 @@ class Game:
                 self.cast_creature(name)
         for name, off in self.engine.reducers.items():
             if (name in self.hand and name not in self.others
-                    and (left := self.cast(name, self.cards.printed_cost(name))) is not None):
+                    and (left := self.cast(name, self.cards.printed[name])) is not None):
                 self.others.append(name)
                 self.offs += off,
                 self.point(left)
@@ -1752,7 +1748,7 @@ class Game:
             self.deploy()
         for name in tuple(self.hand):
             if (name in self.deck.payoffs and name not in self.payoffs
-                    and (left := self.cast(name, self.cards.printed_cost(name))) is not None):
+                    and (left := self.cast(name, self.cards.printed[name])) is not None):
                 self.payoffs.append(name)
                 self.point(left)
 
@@ -1794,7 +1790,7 @@ class Game:
         yield from ([name for name in self.hand if name in self.deck.searches] if self.deck.searches_as_held
                     else self.deck.searches)
         yield from sorted((name for name in self.hand if name in self.deck.creatures),
-                          key=lambda name: (self.cards.printed_cost(name).total, name))
+                          key=lambda name: (self.cards.printed[name].total, name))
 
     def cast_rock(self, name: str):
         if (left := self.cast(name, self.engine.rock_costs[name])) is None:
@@ -1815,7 +1811,7 @@ class Game:
 
     def cast_creature(self, name: str):
         """A mana creature, or an Aura that has a land to enchant."""
-        if self.has_a_land_for(name) and (left := self.cast(name, self.cards.printed_cost(name))) is not None:
+        if self.has_a_land_for(name) and (left := self.cast(name, self.cards.printed[name])) is not None:
             self.creatures.append(name)
             self.cast_on.append(self.turn)
             self.point(left)
@@ -1841,13 +1837,13 @@ class Game:
     def deploy(self):
         """The cards cast for their kind alone, the cheapest first, ties broken
         by name."""
-        printed = {name: self.cards.spell(name) for name in self.hand if self.cards.is_deployed(name)}
+        printed = {name: self.cards.printed[name] for name in self.hand if self.cards.is_deployed(name)}
         for name in sorted((name for name in self.hand if name in printed),
                            key=lambda name: (self.cards.price(name, printed[name], self.offs).total, name)):
             self.cast_deployed(name)
 
     def cast_deployed(self, name: str):
-        if (left := self.cast(name, self.cards.printed_cost(name))) is not None:
+        if (left := self.cast(name, self.cards.printed[name])) is not None:
             self.others.append(name)
             self.point(left + self.tapped_for(self.engine.makes.get(name, ())))
 
@@ -1866,7 +1862,7 @@ class Game:
 
     def cast_search(self, name: str):
         """Cast it if it can be paid: one with nothing to find stays in the hand."""
-        search, cost = self.deck.searches[name], self.cards.printed_cost(name)
+        search, cost = self.deck.searches[name], self.cards.printed[name]
         if (not self.engine.of_types[search.finds].isdisjoint(self.library)
                 and (left := self.cast(name, cost)) is not None):
             self.point(left + self.search(search))
@@ -2495,7 +2491,8 @@ class ManaEngine(Simulation):
         """What ``_deal`` takes beside a decklist, off card data that
         ``check_card_data`` passed. Two copies of a card whose mana is all of
         one colour, or of a land of two faces, stop here, before the first
-        shuffle. A card declared ``NeverPlayed`` is no land in a game."""
+        shuffle, and so does a cost that does not read (``Cards.read_costs``).
+        A card declared ``NeverPlayed`` is no land in a game."""
         for name in self.deck.of_one_colour:
             if decklist.count(name) > 1:
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: the mana of one "
@@ -2505,7 +2502,7 @@ class ManaEngine(Simulation):
                 raise self.deck.refusal(f"{name} is in the decklist {decklist.count(name)} times: one copy alone can "
                                         "be played as one of two faces")
         played = {name for name in land_set if not isinstance(self.deck.lands.get(name), NeverPlayed)}
-        return Cards(self.deck, metadata, played, self.restricted, self.spent_on)
+        return Cards(self.deck, metadata, played, decklist, self.restricted, self.spent_on)
 
     def new_game(self, library: list[str], cards: Cards) -> Game:
         return Game(self, library, cards)
@@ -2520,15 +2517,15 @@ class ManaEngine(Simulation):
     # Statistics
 
     def castable(self, game: Game) -> bool:
-        """Whether a point of the turn pays for a spell in the hand then. Every
-        cost in that hand is read, so one that is not priced stops the run
-        beside a payable one; a card with no cost is passed over."""
-        for point in game.points:
-            costs = [(card, game.cards.price(card, cost, point.offs)) for card in point.hand
-                     if (cost := game.cards.spell(card)) is not None]
-            if any(game.cards.pay(card, point.pool, cost) is not None for card, cost in costs):
-                return True
-        return False
+        """Whether a point of the turn pays for a spell in the hand then, at
+        any of its costs. A card with no cost is passed over, and an Aura with
+        no land to enchant by the end of the turn. A land that a search put out
+        late counts for the turn's earlier points too, which moves no figure:
+        the search was a castable spell."""
+        cards = game.cards
+        return any(cards.pay(card, point.pool, cards.price(card, cost, point.offs)) is not None
+                   for point in game.points for card in point.hand if game.has_a_land_for(card)
+                   for cost in cards.spells[card])
 
     def play(self, game: Game, record: dict) -> None:
         """A turn is read at its points: the total and each colour at their own
