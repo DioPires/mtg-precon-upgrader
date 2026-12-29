@@ -1,0 +1,11 @@
+import pathlib,sys
+p=pathlib.Path(sys.argv[1]); s=p.read_text()
+s=s.replace('''    if leaf == "ManaEngine.run_simulation": return "record keeping"\n''','''    if leaf == "ManaEngine.run_simulation": return "record keeping"\n    if raw.startswith("blood$mana") and re.search(r"clone\\(\\)|to_owned\\(\\)|append_copy|\\.push\\(", line): return "copies, inlined"\n''')
+s=s.replace('''import collections, pathlib, re, sys\n''','''import collections, pathlib, re, statistics, sys\n''')
+s=s.replace('''    pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])''','')
+s=s.replace('''R, ENG = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])''','''DIRS, ENG = [pathlib.Path(d) for d in sys.argv[1].split(",")], pathlib.Path(sys.argv[2])\ndef files(deck): return sorted(p for d in DIRS for p in d.glob(f"{deck}_run*.txt"))''')
+s=s.replace('''sorted(R.glob(f"{deck}_run*.txt"))''','''files(deck)''').replace('''R.glob("*_run*.txt")''','''files("*")''')
+s=s.replace('''table[k][deck] = (c[k] / t, min(shares), max(shares))''','''table[k][deck] = (statistics.median(shares), c[k] / t)''')
+s=s.replace('''share of samples, all runs (least to most of a run); samples: "''','''median over runs of the share of a run's samples (share of all samples pooled); samples: "''')
+s=s.replace('''f"{row.get(d,(0,0,0))[0]:7.1%} ({row.get(d,(0,0,0))[1]:.1%} to {row.get(d,(0,0,0))[2]:.1%})"''','''f"{row.get(d,(0,0))[0]:8.1%} ({row.get(d,(0,0))[1]:5.1%})"''')
+p.write_text(s)

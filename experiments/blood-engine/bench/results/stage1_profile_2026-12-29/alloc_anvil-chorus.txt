@@ -1,0 +1,52 @@
+profile mana.main  cpu=apple-arm64  mode=hybrid  def=024b50cd  std=default (ok)
+run (med of 2 +1w): wall 1078.83ms  instrumentation rss 18.8MiB  text 517.4KiB  stripped 618.5KiB  load 39.83/18
+pmu: insns n/a  cycles n/a  ipc n/a  br-miss n/a  l1d n/a  dtlb n/a  llc n/a
+stalls & mem: fe n/a  be n/a  stlf n/a  allocs 23.28M  buf-copies 4.03M  regime=UNKNOWN
+
+STATIC FUNCTIONS (top 2 of 15, objdump=/Library/Developer/CommandLineTools/usr/bin/llvm-objdump)
+  8588B  vec=1B  frame=1104B  spills=86  traps=28  mana.by_value
+  1600B  vec=1B  frame=32B  spills=0  traps=19  std.radix_msd_scatter_finish
+
+FINDINGS (15 total, 54 objects)
+ 1. LoopTrap mana.by_value (engine.blood) count=26: __blood_trap_bounds (fn_bir_checked=0)
+    fix: slice src[start..end] once before loop or add requires bound
+ 2. LoopTrap std.merge_idx_bidir (std/slice.blood) count=19: __blood_trap_bounds (bir_checked=0)
+    fix: slice src[start..end] once before loop or add requires bound
+ 3. LoopTrap std.merge_idx_bidir (std/slice.blood) count=19: __blood_trap_bounds (bir_checked=0)
+    fix: slice src[start..end] once before loop or add requires bound
+ 4. LoopTrap std.merge_idx_bidir (std/slice.blood) count=19: __blood_trap_bounds (bir_checked=0)
+    fix: slice src[start..end] once before loop or add requires bound
+  ... (+11 more; pass --json for full list)
+ALLOC: allocs 23.28M  bytes 3961.4MiB (178.4 B/alloc)  buf-copies 4.03M  runtime-sites=15  static-relocs=15
+RUNTIME ALLOC SITES (15):
+  1151.2MiB  1946508x  elem=80B  mana-engine:mana.castable (engine.blood:412)  <- mana_engine_mana.castable
+  740.1MiB  1000000x  elem=152B  mana-engine:mana.Game.point (game.blood:323)  <- mana_engine_mana.Game.point
+  337.3MiB  114825x  elem=24B  clone<Buf_Str> (deals.blood:36)  <- mana_engine_mana.Dealer.deal
+  230.1MiB  3586971x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  227.2MiB  1085617x  elem=24B  clone<Buf_Str> (game.blood:323)  <- mana_engine_mana.Game.point
+  209.3MiB  1000000x  elem=24B  clone<Buf_Str> (game.blood:232)  <- mana_engine_mana.Game.play_turn
+  184.2MiB  3381201x  elem=1B  clone<Str>
+  170.0MiB  2604826x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  145.3MiB  835062x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  94.6MiB  1855470x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.pool]
+  68.7MiB  1126157x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  64.1MiB  1126157x  elem=8B  clone<Buf_u64> (pay.blood:57)  <- mana_engine_mana.pay_symbols
+  62.7MiB  308358x  elem=24B  mana-engine:mana.Game.draw (game.blood:79)  <- mana_engine_mana.Game.draw
+  55.5MiB  771317x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.Game.best_land
+  40.0MiB  3840x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+STATIC ALLOC RELOCS (15):
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.ManaEngine.bottom_cards (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.castable (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)

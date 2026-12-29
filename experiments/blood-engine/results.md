@@ -187,6 +187,22 @@ On 2026-12-28, but for the row that says otherwise. Raw output not kept, but the
 | Profile (`sample`) | most time in `std.str_eq`, `std.seek` and `std.hash_bytes` | string comparison, map lookup and string hashing; no shares noted |
 | One request on a loaded machine, twice | 1.3 s and 9.7 s wall, 1.2 to 1.4 s CPU both times | the binary alone |
 
+## Between stages: stage 1's profile and the probes for stage 1b
+
+Taken 2026-12-29 on commit `f7ee7534`, binary `0914dc2b`, to decide what stage 1b changes. Raw files, the scripts that made them and how each was produced: `bench/results/stage1_profile_2026-12-29/` (its `README.md`). The figures below are that folder's, quoted from the run's report and not yet recomputed here; stage 1b's first step recomputes them from the raw files and replaces this note.
+
+| What | Figure (anvil-chorus / zada-hedron-grinder / broodfire-hatchery) | n, load | Raw |
+|---|---|---|---|
+| Share of samples in name lookup (string compare, hash, map seek) | 46 / 44 / 41% | 16 runs a deck, 51 to 84 | `shares.txt`, `sample/`, `sample2/` |
+| Share in allocating, freeing and dropping | 18 / 22 / 17% | the same | the same |
+| Share in copies | 11 / 12 / 11% | the same | the same |
+| Share in payment logic | 7 / 6 / 13% | the same | the same |
+| Allocations a game | about 220, 41 to 42 kB | 1 | `heap_counts.txt`, `alloc_*.txt` |
+| Unchanged source with `--lto thin`, change in cycles | -6.5 to -7.6% | 5, 53 to 97 | `build_flags_run1.jsonl` |
+| Experiment: library and hand as `u8` ids, two readers by id, CPU | 1.34 to 0.80 s / 1.17 to 0.66 s / 1.50 to 0.97 s | 5, 48 to 55 | `ids_experiment_run1.jsonl`, `ids_experiment.diff` |
+| Lookup by kind of table | `Map<str>` 6.3 ns, `Map<u32>` 1.4 ns, `Vec[id]` 0.28 ns | 5, 36 | `probe_lookups.txt` |
+| Threads probe, 16 jobs over one shared table, wall | about 0.8 s at 1 thread, 0.06 to 0.08 s at 16 | 3, 36 | `probe_threads.txt` |
+
 ## Gains so far
 
 One row a stage and deck, against stage 0 (Python as it is) and against the stage before; a later stage adds its rows and changes none. Python's figures are those of the same pairs (run 2). Ratios are medians of the paired ratios. Memory is medians of peaks: on one core Python's one process; then Blood's Python process and its binary, read apart, and the most the two can have held at once (the median of each sample's sum). What they held at once was not measured.
