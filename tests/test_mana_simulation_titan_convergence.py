@@ -124,9 +124,8 @@ class LandAndRockReadingTests(unittest.TestCase):
     def test_extraplanar_lens_adds_nothing_when_no_wastes_was_exiled(self):
         # The kept seven: Scavenger Grounds, Reliquary Tower, Buried Ruin
         # (each {C}), Extraplanar Lens and three fillers; turn 4 draws a
-        # Wastes. Turn 3: the three lands pay for the Lens, with no Wastes to
-        # exile: 3. Turn 4: the Wastes adds {C} and nothing more, as no
-        # Wastes was exiled: 4.
+        # Wastes. The Lens waits for two Wastes (OrderOfPlayTests) and one
+        # comes: 3 on turn 3, and the Wastes adds {C} and nothing more: 4.
         stats = pinned_game(["Scavenger Grounds", "Reliquary Tower", "Buried Ruin", "Extraplanar Lens"]
                             + [FILLER] * 3,
                             rest=[FILLER] * 8 + ["Wastes", FILLER, FILLER, FILLER])
@@ -566,6 +565,216 @@ class MonolithLoopTests(unittest.TestCase):
         stats = self.game(["Wastes"] * 6 + ["Forsaken Monument"], [COSTLY])
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
                          ([1, 2, 3, 4, 5, 12, 14], [0, 0, 0, 0, 0, 0, 1]))
+
+
+class OrderOfPlayTests(unittest.TestCase):
+    """The order a player takes, where the module took a worse one (owner
+    decision 2026-12-29). Wastes, Scavenger Grounds, Reliquary Tower and
+    Buried Ruin make {C}. No draw below is a card the board can cast unless
+    the comment names it."""
+
+    def game(self, seven, draws=(), bottom=()):
+        return pinned_game(seven, rest=[*bottom, *[COSTLY] * (12 - len(draws)), *reversed(draws)])
+
+    def test_an_urzas_land_is_played_first_beside_planar_nexus(self):
+        # Planar Nexus is "every nonbasic land type", Mine and Power-Plant
+        # included; Urza's Tower then makes {C}{C}{C}. Turn 1: the Nexus.
+        # Turn 2: the Tower, 4. Turns 3 and 4: a Wastes each.
+        stats = self.game(["Planar Nexus", "Wastes", "Wastes", "Urza's Tower"] + [COSTLY] * 3)
+        self.assertEqual(mana(stats, 4), [1, 4, 5, 6])
+
+    def test_the_third_urzas_land_is_played_before_ancient_tomb(self):
+        # Turns 1 to 4: two Wastes, then the Tower and the Power Plant, one
+        # each. Turn 5 draws Ancient Tomb ({C}{C}); the Mine completes the
+        # three: 2 + 3 + 2 + 2 = 9. Turn 6: the Tomb, 11.
+        stats = self.game(["Wastes", "Wastes", "Urza's Mine", "Urza's Power Plant", "Urza's Tower"] + [COSTLY] * 2,
+                          [COSTLY] * 4 + ["Ancient Tomb"])
+        self.assertEqual(mana(stats, 6), [1, 2, 3, 4, 9, 11])
+
+    def test_a_bauble_is_cracked_on_the_turn_it_is_cast(self):
+        # Wayfarer's Bauble {1}, "{2}, {T}, Sacrifice", is no creature: it can
+        # be tapped at once. Turn 3 draws it and three Wastes pay both; the
+        # Wastes it finds, at the library's bottom, enters tapped. Turn 4: 4.
+        stats = self.game(["Wastes"] * 3 + [COSTLY] * 4, [COSTLY] * 2 + ["Wayfarer's Bauble"], ["Wastes"])
+        self.assertEqual(mana(stats, 5), [1, 2, 3, 4, 4])
+
+    def test_a_held_vault_is_not_tapped_to_cast_a_bauble(self):
+        # Turn 1: a Wastes pays the Vault, 3; the Bauble waits. Turn 2: two
+        # Wastes and the Vault, 5; a Wastes casts the Bauble. Turn 3: three
+        # and the Vault, 6, and two Wastes crack the Bauble. Turn 4: 4.
+        stats = self.game(["Wastes"] * 3 + ["Mana Vault", "Wayfarer's Bauble"] + [COSTLY] * 2, (), ["Wastes"])
+        self.assertEqual((mana(stats, 4), milestones(stats)), ([3, 5, 6, 4], ([3], [])))
+
+    def test_a_held_vault_is_not_tapped_to_crack_a_bauble(self):
+        # Turn 2 draws the Bauble: one of two Wastes casts it, and the other
+        # is short of the {2}. Turns 3 and 4 as above.
+        stats = self.game(["Wastes"] * 3 + ["Mana Vault"] + [COSTLY] * 3, [COSTLY, "Wayfarer's Bauble"], ["Wastes"])
+        self.assertEqual((mana(stats, 4), milestones(stats)), ([3, 5, 6, 4], ([3], [])))
+
+    def test_the_loop_cracks_a_bauble_the_board_cannot(self):
+        # Turns 1 and 2: the Nexus and a Wastes. Turn 3 draws Ancient Tomb: 4
+        # cast the Monolith, 1 and 3. Turn 4: the Nexus, two Wastes and the
+        # Tomb, 5, pay the Monument; the Monolith makes four and starts the
+        # loop; three pay the Lens, which exiles a Wastes, and the last one
+        # the Bauble just drawn. The loop cracks it: 5 + 3 + 1 + 2, Emrakul's
+        # 13 and the commander's 6, 30. Turn 5: the Nexus 2, the Tomb 3, the
+        # Wastes left and the one found 3 each, Buried Ruin 2 and the
+        # Monolith 4: 17.
+        stats = self.game(["Planar Nexus", "Wastes", "Wastes", "Basalt Monolith", "Extraplanar Lens",
+                           "Forsaken Monument", COSTLY],
+                          ["Buried Ruin", "Buried Ruin", "Ancient Tomb", "Wayfarer's Bauble", "Buried Ruin"],
+                          ["Wastes"])
+        self.assertEqual(mana(stats, 5), [1, 2, 4, 30, 17])
+
+    def test_extraplanar_lens_waits_for_a_second_wastes(self):
+        # Turn 3: a Wastes and two other lands could pay the Lens ({3}), which
+        # would exile the only Wastes. Turn 4 draws the second: four lands
+        # pay it and one Wastes is exiled. Turn 5 draws a third: two Wastes
+        # at two each and the two other lands, 6.
+        stats = self.game(["Wastes", "Scavenger Grounds", "Reliquary Tower", "Extraplanar Lens"] + [COSTLY] * 3,
+                          [COSTLY] * 3 + ["Wastes", "Wastes"])
+        self.assertEqual(mana(stats, 5), [1, 2, 3, 4, 6])
+
+    def test_extraplanar_lens_is_never_cast_with_one_wastes(self):
+        # The same hand, no other Wastes: the three lands stay.
+        stats = self.game(["Wastes", "Scavenger Grounds", "Reliquary Tower", "Extraplanar Lens"] + [COSTLY] * 3)
+        self.assertEqual(mana(stats, 5), [1, 2, 3, 3, 3])
+
+    def test_a_lens_paid_for_by_the_loop_does_not_exile_the_only_wastes(self):
+        # "You may exile target land you control." Turn 1: Ancient Tomb casts
+        # Sol Ring, 3, which cast Basalt Monolith, 3. Turn 2: the Tomb, the
+        # Wastes and the Ring, 5, and the Monolith, 8; the 5 cast Forsaken
+        # Monument and the Monolith starts the loop: 5, the Lens 3, Emrakul 13
+        # and the commander 6, 27. Turn 3 plays Scavenger Grounds: the Tomb 3,
+        # the Wastes 2, the Grounds 2, the Ring 3 and the Monolith 4, 14.
+        stats = self.game(["Ancient Tomb", "Wastes", "Sol Ring", COSTLY, "Extraplanar Lens"] + MONOLITH_AND_MONUMENT,
+                          ["Buried Ruin", "Buried Ruin", "Scavenger Grounds"])
+        self.assertEqual(mana(stats, 3), [3, 27, 14])
+
+    def test_the_land_that_adds_the_most_mana_is_played_first(self):
+        # The Nexus, then the Tower: 1, 4. Turn 3 draws Urza's Workshop ({C}
+        # for each Urza's land), the third, which adds three; the Mine in the
+        # hand would add two: 1 + 3 + 3 = 7. Turn 4: the Mine's two and one
+        # more from the Workshop, 10.
+        stats = self.game(["Planar Nexus", "Urza's Tower", "Urza's Mine"] + [COSTLY] * 4,
+                          [COSTLY] * 2 + ["Urza's Workshop"])
+        self.assertEqual(mana(stats, 4), [1, 4, 7, 10])
+
+    def test_an_urzas_land_is_played_before_a_wastes_beside_the_workshop(self):
+        # Turn 1: the Workshop, 1. Turn 2: Urza's Cave makes one and the
+        # Workshop two, 3. Turn 3: a Wastes, 4.
+        stats = self.game(["Urza's Workshop", "Urza's Cave", "Wastes"] + [COSTLY] * 4)
+        self.assertEqual(mana(stats, 3), [1, 3, 4])
+
+    def test_scorched_ruins_wait_while_a_wastes_adds_more(self):
+        # Turns 1 and 2: Ancient Tomb and Eldrazi Temple, 2 and 4. Turn 3: the
+        # Ruins would take the place of both, 4; the Wastes makes 5. Turn 4:
+        # the Ruins for the Wastes and one of the others, 2 + 4.
+        stats = self.game(["Ancient Tomb", "Eldrazi Temple", "Wastes", "Scorched Ruins"] + [COSTLY] * 3)
+        self.assertEqual(mana(stats, 4), [2, 4, 5, 6])
+
+    def test_scorched_ruins_go_last_where_another_land_makes_as_much(self):
+        # Turns 1 and 2: Ancient Tomb and a Wastes, 3. Turn 3: the Ruins, for
+        # both, would make 4, the second Wastes makes 4 too. Turn 4: the Ruins
+        # for the two Wastes, 2 + 4, Zhulodok.
+        stats = self.game(["Ancient Tomb", "Wastes", "Wastes", "Scorched Ruins"] + [COSTLY] * 3)
+        self.assertEqual((mana(stats, 4), milestones(stats)), ([2, 3, 4, 6], ([4], [])))
+
+    def test_scorched_ruins_go_after_a_land_that_makes_nothing(self):
+        # Turns 1 and 2: the Temple and the Tomb, 4. Turn 3: Eye of Ugin, no
+        # mana, or the Ruins for both, 4 either way. Turn 4: the Ruins for the
+        # Eye and one of the others, 2 + 4.
+        stats = self.game(["Ancient Tomb", "Eldrazi Temple", "Eye of Ugin", "Scorched Ruins"] + [COSTLY] * 3)
+        self.assertEqual(mana(stats, 4), [2, 4, 4, 6])
+
+    def test_a_wastes_left_untapped_on_the_lenss_cast_turn_makes_one_more_for_the_monument(self):
+        # Turn 1: a Wastes casts Sol Ring, 2, and one casts the Bauble. Turn 2:
+        # the Tomb, the Wastes and the Ring, 5, cast Thran Dynamo ({4},
+        # {C}{C}{C}) and Worn Powerstone ({3}): 1, too little to crack the
+        # Bauble. Turn 3 draws the Monument: two Wastes, the Tomb, the Ring,
+        # the Dynamo and the Powerstone, 11. The Lens costs 3 and exiles one
+        # of the Wastes that pay for it; four pay Hedron Archive ({C}{C}): 6;
+        # five the Monument. The one left is the other Wastes', which now
+        # makes two: they crack the Bauble. Turn 4: the Tomb, two Wastes, the
+        # Ring, the Powerstone and the Archive at 3, the Dynamo at 4: 22.
+        stats = self.game(["Extraplanar Lens", "Thran Dynamo", "Worn Powerstone", "Hedron Archive",
+                           "Sol Ring", "Wastes", "Wastes"],
+                          ["Wayfarer's Bauble", "Ancient Tomb", "Forsaken Monument"], ["Wastes"])
+        self.assertEqual(mana(stats, 4), [2, 5, 11, 22])
+
+    def test_mirrorpool_is_played_after_an_untapped_land(self):
+        # "This land enters tapped." Turn 1: Buried Ruin, 1. Turn 2:
+        # Mirrorpool, tapped: 1. Turn 3: 2. (Mirrorpool first: 0, 2, 2.)
+        stats = self.game(["Mirrorpool", "Buried Ruin"] + [COSTLY] * 5)
+        self.assertEqual(mana(stats, 3), [1, 1, 2])
+
+    def test_gemstone_caverns_exiles_a_card_that_makes_no_mana(self):
+        # "If you do, exile a card from your hand": Titan's Presence ({3}),
+        # not the dearer Forsaken Monument. Turns 1 to 4: the Caverns and a
+        # Wastes each, 5 on turn 4, which cast the Monument. Turn 5: four
+        # Wastes at two each and the Caverns' one of a colour, 9.
+        with patch.object(sim.random, "random", return_value=0.0):
+            stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 4 + ["Forsaken Monument", "Titan's Presence"])
+        self.assertEqual(mana(stats, 5), [2, 3, 4, 5, 9])
+
+    def test_gemstone_caverns_exiles_the_dearest_of_two_mana_cards(self):
+        # Nothing else is there: the Monument ({5}) goes and Sol Ring ({1})
+        # stays. Turn 1: the Caverns and a Wastes, 2; the Ring, 3. Turns 2 to
+        # 4: 3, 4 and 5 lands and the Ring's two.
+        with patch.object(sim.random, "random", return_value=0.0):
+            stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 4 + ["Forsaken Monument", "Sol Ring"])
+        self.assertEqual(mana(stats, 5), [3, 5, 6, 7, 7])
+
+    def test_a_rock_that_pays_for_a_doubler_too_is_cast_before_it(self):
+        # Turn 3 draws Sol Ring beside Extraplanar Lens: one of three Wastes
+        # casts the Ring, 4, which pay the Lens. Turn 4: three Wastes at two
+        # each and the Ring, 8, both milestones.
+        stats = self.game(["Wastes"] * 4 + ["Extraplanar Lens"] + [COSTLY] * 2, [COSTLY] * 2 + ["Sol Ring"])
+        self.assertEqual((mana(stats, 4), milestones(stats)), ([1, 2, 4, 8], ([4], [4])))
+
+    def test_a_vault_goes_first_where_the_lands_still_pay_for_the_doubler(self):
+        # Turn 2: two Wastes cast Mind Stone. Turn 3 draws Mana Vault: three
+        # Wastes and the Stone, 4, pay for both it and the Lens. The Vault
+        # first: 3 and its three, 6, Zhulodok (the Lens first: 4). The Lens is
+        # paid by the rest. Turn 4: three Wastes, 6, and the Stone, 7.
+        stats = self.game(["Wastes"] * 4 + ["Mind Stone", "Extraplanar Lens", COSTLY], [COSTLY] * 2 + ["Mana Vault"])
+        self.assertEqual((mana(stats, 4), milestones(stats)), ([1, 2, 6, 7], ([3], [4])))
+
+    def test_a_rock_that_costs_more_than_it_makes_goes_after_a_doubler_paid_for_anyway(self):
+        # Non-e2e: a game's record holds each turn's highest point, which here
+        # is before the first cast in either order. The points of one turn,
+        # the lands all Wastes, a filler drawn.
+        cases = (
+            # The Monument leaves two Wastes, now 4; the Stone costs 2, makes 2.
+            ("Mind Stone", 7, [7, 4, 4]),
+            # The Monument leaves three Wastes, now 6; the Powerstone costs 3
+            # and enters tapped.
+            ("Worn Powerstone", 8, [8, 6, 3]),
+        )
+        set_up_the_deck()
+        for rock, wastes, points in cases:
+            with self.subTest(rock):
+                state = sim.GameState([FILLER])
+                state.battlefield_lands, state.hand = ["Wastes"] * wastes, [rock, "Forsaken Monument"]
+                state.play_turn()
+                self.assertEqual([available for available, _ in state.points], points)
+
+    def test_a_vault_does_not_go_before_a_doubler(self):
+        # Turn 3 draws Mana Vault: the three Wastes pay the Lens and the
+        # Vault, which would be tapped for it, waits. Turn 4: three Wastes, 6;
+        # the Vault, 8.
+        stats = self.game(["Wastes"] * 4 + ["Extraplanar Lens"] + [COSTLY] * 2, [COSTLY] * 2 + ["Mana Vault"])
+        self.assertEqual(mana(stats, 4), [1, 2, 3, 8])
+
+    def test_a_rock_that_enters_tapped_goes_after_the_doubler(self):
+        # Turn 1: Ancient Tomb, 2. Turn 2: a Wastes, 3; the Lens waits. Turn 3
+        # draws Worn Powerstone ({3}, "enters tapped", {C}{C}) and plays the
+        # second Wastes: 4 pay one of the two, and the Powerstone makes no
+        # mana this turn to pay for the Lens, so the Lens is cast. Turn 4: the
+        # Tomb and a Wastes at two, 4, cast the Powerstone. Turn 5: 6.
+        stats = self.game(["Ancient Tomb", "Wastes", "Wastes", "Extraplanar Lens"] + [COSTLY] * 3,
+                          [COSTLY] * 2 + ["Worn Powerstone"])
+        self.assertEqual(mana(stats, 5), [2, 3, 4, 4, 6])
 
 
 class LandTableTests(unittest.TestCase):

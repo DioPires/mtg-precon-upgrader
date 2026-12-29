@@ -2925,10 +2925,10 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
     def test_titan_convergence_bottoms_the_land_its_land_drop_ranks_lowest(self):
         # Seven lands over ten Probe Blanks (the bottomed land is never
         # drawn): Scorched Ruins, Eye of Ugin, Urza's Mine and four Wastes.
-        # On turn 1's empty battlefield titan-convergence's land drop scores
-        # Scorched Ruins -1 (it enters only by sacrificing two untapped
-        # lands, and none are out), Eye of Ugin 0 (it adds no mana), Urza's
-        # Mine and Wastes 3 (one mana each without Tron). Scorched Ruins goes,
+        # On turn 1's empty battlefield titan-convergence's land drop ranks
+        # Scorched Ruins last (it enters only by sacrificing two untapped
+        # lands, and none are out), then Eye of Ugin (it adds no mana), then
+        # Urza's Mine and Wastes (one mana each without Tron). The Ruins go,
         # though it taps for four; the fallback this replaced, which ranked lands
         # by the mana they add on an empty battlefield, bottomed Eye of Ugin
         # (no mana) and kept Scorched Ruins, Urza's Mine and the four Wastes.
@@ -2948,6 +2948,25 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
             (dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"]),
              [stats["mana_by_turn"][turn][0] for turn in range(1, 11)]),
             ({2: 1}, {6: 1}, [1, 2, 3, 4, 5, 5, 5, 5, 5, 5]))
+
+    def test_titan_convergence_bottoms_mirrorpool_before_an_untapped_land(self):
+        # Mirrorpool ("This land enters tapped."), Buried Ruin and five Wastes
+        # over ten Probe Blanks. On turn 1's empty battlefield Mirrorpool adds
+        # no mana that turn and the others one, so it goes. Kept: the Wastes on
+        # turns 1-5 and Buried Ruin, untapped, on turn 6: 1 to 6, then 6 (with
+        # Buried Ruin gone, Mirrorpool enters tapped on turn 6: 5).
+        module = importlib.import_module("mana_simulation_titan_convergence")
+        land_card = {"type_line": "Land", "mana_cost": "", "cmc": 0.0,
+                     "oracle_text": "", "colors": []}
+        seven = ["Mirrorpool", "Buried Ruin"] + ["Wastes"] * 5
+        metadata = dict({name: land_card for name in seven}, **{self.BLANK: self.BLANK_CARD})
+        decklist = seven + [self.BLANK] * 10
+        bad = self._bad(decklist, [self.BLANK] * 7)
+        stats = self._titan_run(module, decklist, metadata,
+                                self._deals(bad, bad, (seven, [self.BLANK] * 10)))
+        self.assertEqual(
+            (dict(stats["mulligan_attempts"]), [stats["mana_by_turn"][turn][0] for turn in range(1, 11)]),
+            ({2: 1}, [1, 2, 3, 4, 5, 6, 6, 6, 6, 6]))
 
 
 class ManaSimGemstoneCavernsTests(unittest.TestCase):

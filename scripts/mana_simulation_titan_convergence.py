@@ -26,6 +26,36 @@ played from the hand has none and makes {C}, to which the Monument adds. The
 one mana of a colour is pooled with the {C} and pays any cost: every printed
 mana cost of the deck and its commander with {C} in it has a generic part too,
 which that mana can pay.
+Order of play (owner decision 2026-12-29). The land played is the one with which
+the lands make the most mana that turn, so an Urza's Mine, Power Plant or Tower
+goes first beside Planar Nexus, which is all three, or as the third of them, and
+an Urza's land before a Wastes beside Urza's Workshop; at the same mana the
+two-mana lands, the Nexus and the Workshop go before the rest, and Scorched
+Ruins last: a turn later the other land is there to be sacrificed. The rule
+looks at this turn's mana only, which has two limits, both reading low. Where
+Extraplanar Lens is cast on the turn the Ruins wait, it can cost more than the
+wait gains: with Ancient Tomb, a Wastes and Mind Stone out, a second Wastes on
+turn 3 lets the Lens exile one, and turn 4 makes five, where the Ruins on turn 3
+would have made six. And the Ruins do not wait for a land that adds nothing at
+once: with Ancient Tomb and a Wastes out they go before Eye of Ugin or
+Mirrorpool for four mana on turns 3 and 4, where the other land first and the
+Ruins for it and the Wastes would have made three and then six.
+Mirrorpool, tapped, adds none that turn and goes after every land that adds
+some: it costs its turn whenever it is played, so the mana is taken first. It
+cuts both ways: with nothing to spend the first turns' mana on, Mirrorpool first
+would have cost nothing. A paid mulligan of a hand of lands bottoms the one this
+order puts last, so Mirrorpool before a land that makes mana at once. Extraplanar
+Lens is held until two Wastes are out, one to exile and one to double, and is
+never cast if two never come; paid for by the loop below before that, it exiles
+nothing. A rock is cast before the Monument or the Lens if only its own mana pays
+for both, or if both can be paid for anyway and it makes more than it costs; Mana
+Vault and Basalt Monolith never go first to pay for the amplifier, which would
+use up their one tap. Wayfarer's Bauble is cracked on the turn it is cast if the
+mana is there. Gemstone Caverns exiles the dearest card that makes no mana, a
+mana card only if the hand has no other nonland card. Stated limits, both read
+low: Thespian's Stage makes {C} and never becomes a copy of a better land ({2},
+{T}); Scorched Ruins sacrifices the lands that make least by themselves, so
+Planar Nexus, one mana, can go although it completes the Urza's lands.
 Wayfarer's Bauble moves a Wastes from the library onto the battlefield, the
 one nearest the library's bottom, so that the cards drawn before it stay the
 same; with none in the library it is not cracked. The library is not shuffled
@@ -36,15 +66,14 @@ Mana Vault and Basalt Monolith ("doesn't untap during your untap step") need
 not be tapped on the turn they are cast (owner decisions 2026-12-29): each is
 kept untapped, its {C}{C}{C} counted at every point, until a cost needs it. The
 other sources pay first, and what a tapped one has left over is gone at the
-turn's end; one is tapped for Wayfarer's Bauble too where the others fall short
-(reads low). Zhulodok counts as cast on the first turn a point reaches his six
-mana, theirs included, and that turn spends the kept ones. Later turns with six
-mana spend them too, on whatever is cast then. Two kept together always make
-six, so both are spent. Until then the same three mana count in every turn's
-total and for every castable spell, though a spell would have used them up
-(both read high). The Vault's upkeep ({4}: untap it) and the Monolith's {3}
-without Forsaken Monument are not paid (a floor), and the Vault's damage is not
-read.
+turn's end; none is tapped to cast or crack Wayfarer's Bauble. Zhulodok counts
+as cast on the first turn a point reaches his six mana, theirs included, and
+that turn spends the kept ones. Later turns with six mana spend them too, on
+whatever is cast then. Two kept together always make six, so both are spent.
+Until then the same three mana count in every turn's total and for every
+castable spell, though a spell would have used them up (both read high). The
+Vault's upkeep ({4}: untap it) and the Monolith's {3} without Forsaken Monument
+are not paid (a floor), and the Vault's damage is not read.
 Basalt Monolith beside Forsaken Monument makes four for three, any amount of
 {C} (owner decision 2026-12-29). The loop starts at the first point of a turn
 at which both are out and three mana are there, an untapped Monolith's own
@@ -199,6 +228,8 @@ UGIN_MANA = 3
 MONOLITH = "Basalt Monolith"
 MONOLITH_UNTAP_COST = 3
 
+LENS_WASTES = 2  # Extraplanar Lens: one Wastes to exile, one that then makes two
+
 COMMANDER_COST = 6  # Zhulodok, Void Gorger {5}{C}
 
 # The nonland cards the module plays
@@ -349,6 +380,7 @@ class GameState:
         self.battlefield_rocks: list[str] = []
         self.has_forsaken = False
         self.has_lens = False
+        self.lens_doubles = False  # it was out when the turn began: on its cast turn it adds nothing
         self.ugin_out = False
         self.loop = False  # Basalt Monolith and Forsaken Monument make any amount of mana this turn
         self.paid_by_loop: list[str] = []  # the spells it has paid for: castable, their cost counted
@@ -379,45 +411,49 @@ class GameState:
     def _is_land(self, name: str) -> bool:
         return name in _land_set
 
-    def _land_priority(self, name: str) -> int:
-        """Higher = play first."""
-        # Scorched Ruins needs 2+ lands to sac
+    def _lands_with(self, name: str) -> list[str]:
+        """The lands out once ``name`` is played: Scorched Ruins takes the
+        place of the two that make least."""
+        lands = list(self.battlefield_lands)
         if name == "Scorched Ruins":
-            return 5 if len(self.battlefield_lands) >= 2 else -1
+            for _ in range(2):
+                lands.remove(min(lands, key=lambda land: self._land_mana(land, lands)))
+        return [*lands, name]
 
-        # Tron-completing piece
-        if name in TRON_PIECES:
-            types_on_board = set()
-            for l in self.battlefield_lands:
-                if l in TRON_PIECES:
-                    types_on_board.add(l)
-                if l == "Planar Nexus":
-                    types_on_board.update(TRON_PIECES)
-            if name not in types_on_board and len(types_on_board) >= 2:
-                return 10  # completing Tron
+    def _land_priority(self, name: str) -> tuple[int, int]:
+        """Higher = play first: the mana all the lands then make this turn,
+        then a place among the lands that make the same."""
+        # Scorched Ruins needs 2+ lands to sac
+        if name == "Scorched Ruins" and len(self.battlefield_lands) < 2:
+            return -1, -1
+
+        lands = self._lands_with(name)
+        mana = sum(self._land_mana(land, lands) for land in lands)
+        if name in ENTERS_TAPPED:
+            mana -= self._land_mana(name, lands)
 
         # 2-mana lands
         if name in ("Ancient Tomb", "Eldrazi Temple", "Ugin's Labyrinth"):
-            return 8
-
+            place = 8
         # Planar Nexus (enables Tron with 1 piece)
-        if name == "Planar Nexus":
-            has_any_tron = any(l in TRON_PIECES for l in self.battlefield_lands)
-            return 7 if has_any_tron else 4
-
+        elif name == "Planar Nexus":
+            place = 7 if any(land in TRON_PIECES for land in self.battlefield_lands) else 4
         # Urza's Workshop scales with Urza lands
-        if name == "Urza's Workshop":
-            return 6
+        elif name == "Urza's Workshop":
+            place = 6
+        # Scorched Ruins wait: next turn the other land is there to sacrifice
+        elif name == "Scorched Ruins":
+            place = -1
+        # 0-mana utility lands are the lowest but for them
+        elif name in ZERO_MANA_LANDS:
+            place = 0
+        else:
+            place = 3  # default 1-mana land
+        return mana, place
 
-        # 0-mana utility lands are lowest
-        if name in ZERO_MANA_LANDS:
-            return 0
-
-        return 3  # default 1-mana land
-
-    def _land_mana(self, name: str) -> int:
-        """The mana a land on the battlefield makes on this board."""
-        return land_base_mana(name, self.battlefield_lands, self.has_forsaken, self.has_lens, self.caverns_lucky)
+    def _land_mana(self, name: str, lands: list[str]) -> int:
+        """The mana a land makes beside ``lands``, itself among them."""
+        return land_base_mana(name, lands, self.has_forsaken, self.lens_doubles, self.caverns_lucky)
 
     def available(self) -> int:
         """The mana spendable now, the held rocks' included."""
@@ -447,7 +483,7 @@ class GameState:
         as the pool covers. The costs paid this turn tapped the others."""
         makes = [rock_mana(name, self.has_forsaken) for name in self.battlefield_rocks
                  if not ROCK_DEFS[name]["burst"]]  # a Worn Powerstone cast this turn comes after the Monument
-        makes += [self._land_mana(name) for name in self.battlefield_lands
+        makes += [self._land_mana(name, self.battlefield_lands) for name in self.battlefield_lands
                   if name not in ZERO_MANA_LANDS and name not in self.lands_entered_tapped
                   and not (name == "Gemstone Caverns" and self.caverns_lucky)]
         return sum(total <= self.pool for total in itertools.accumulate(sorted(makes)))
@@ -459,10 +495,9 @@ class GameState:
             self.pool += self._untapped_for_c()
             self.has_forsaken = True
         elif name == "Extraplanar Lens":
-            # Imprint: exile a Wastes, if one is on the battlefield. Only then
-            # does each other Wastes make one more mana; with none, the Lens
-            # adds nothing.
-            if "Wastes" in self.battlefield_lands:
+            # Imprint: exile a Wastes, which the card allows and does not ask
+            # for, only where another is left to make one more mana.
+            if self.battlefield_lands.count("Wastes") >= LENS_WASTES:
                 self.battlefield_lands.remove("Wastes")
                 self.has_lens = True
         elif name == UGIN:
@@ -490,6 +525,7 @@ class GameState:
         own mana is left to pay_with_the_loop."""
         self.points = []
         self.loop = False
+        self.lens_doubles = self.has_lens
         self.spent = 0
         # Move pending lands (entered tapped last turn) to battlefield
         self.battlefield_lands.extend(self.pending_lands)
@@ -507,18 +543,10 @@ class GameState:
         hand_lands.sort(reverse=True)
 
         for priority, land_name in hand_lands:
-            if priority < 0:
+            if priority < (0, 0):
                 continue  # can't play (e.g. Scorched Ruins with <2 lands)
             self.hand.remove(land_name)
-            if land_name == "Scorched Ruins":
-                # Sacrifice 2 untapped lands
-                sac_count = min(2, len(self.battlefield_lands))
-                for _ in range(sac_count):
-                    if self.battlefield_lands:
-                        # Sac lowest-value land
-                        worst = min(self.battlefield_lands, key=self._land_mana)
-                        self.battlefield_lands.remove(worst)
-            self.battlefield_lands.append(land_name)
+            self.battlefield_lands = self._lands_with(land_name)
             if land_name in ENTERS_TAPPED:
                 self.lands_entered_tapped.append(land_name)
             break
@@ -545,24 +573,24 @@ class GameState:
             self.enter(UGIN)
             self._point()
 
-        # Crack baubles on battlefield (costs 2); with no Wastes in the library
-        # to find, one is not cracked
-        for bname in list(self.battlefield_baubles):
-            fetch = LAND_FETCH_DEFS[bname]
-            if self.available() >= fetch["crack_cost"] and fetch["fetches"] in self.library:
-                self._pay(fetch["crack_cost"])
-                self.crack(bname)
-                self._point()
-
-        # Deploy baubles from hand (costs 1, no immediate mana — investment)
+        # Deploy baubles from hand (costs 1), never by tapping a held rock
         for card in list(self.hand):
             if card in LAND_FETCH_DEFS:
                 fetch = LAND_FETCH_DEFS[card]
-                if self.available() >= fetch["cmc"]:
+                if self.pool >= fetch["cmc"]:
                     self._pay(fetch["cmc"])
                     self.hand.remove(card)
                     self.enter(card)
                     self._point()
+
+        # Crack baubles (costs 2, nor by a held rock), one just cast too: no
+        # creature, so its {T} does not wait; with no Wastes in the library to find, one is not cracked
+        for bname in list(self.battlefield_baubles):
+            fetch = LAND_FETCH_DEFS[bname]
+            if self.pool >= fetch["crack_cost"] and fetch["fetches"] in self.library:
+                self._pay(fetch["crack_cost"])
+                self.crack(bname)
+                self._point()
 
         # A turn with the commander's six mana spends the held rocks
         if max(available for available, _ in self.points) >= COMMANDER_COST:
@@ -582,7 +610,7 @@ class GameState:
             if tapped_lands[land]:
                 tapped_lands[land] -= 1
                 continue
-            total += self._land_mana(land)
+            total += self._land_mana(land, self.battlefield_lands)
 
         for rock_name in self.battlefield_rocks:
             if not ROCK_DEFS[rock_name]["burst"]:
@@ -591,23 +619,28 @@ class GameState:
         return total
 
     def _get_castable_from_hand(self, available_mana: int) -> list[tuple[str, int]]:
-        """Return sorted list of castable rocks/amplifiers from hand."""
-        castable = []
+        """Return the castable rocks and amplifiers of the hand, in the order
+        they are cast, each group by its mana for its cost: the rocks that go
+        before the amplifiers, the amplifiers, the other rocks. Beside the
+        dearest castable amplifier a rock goes first if both can be paid for
+        and it makes more than it costs (Sol Ring, Mana Vault), or if only its
+        own mana pays for both. For that second case a held rock (its one tap
+        would go to the amplifier) and one that enters tapped count for none."""
+        amplifiers = {card: AMPLIFIER_DEFS[card]["cmc"] for card in self.hand if card in AMPLIFIER_DEFS}
+        if self.battlefield_lands.count("Wastes") < LENS_WASTES:
+            amplifiers.pop("Extraplanar Lens", None)
+        castable = [(card, cmc, 10.0) for card, cmc in amplifiers.items() if cmc <= available_mana]
+        dearest = max((cmc for _, cmc, _ in castable), default=math.inf)
         for card in self.hand:
-            if card in ROCK_DEFS:
-                cmc = ROCK_DEFS[card]["cmc"]
-                if cmc <= available_mana:
-                    rock = ROCK_DEFS[card]
-                    # Priority: output-per-cost ratio
-                    ratio = rock["mana"] / max(cmc, 1)
-                    castable.append((card, cmc, ratio))
-            elif card in AMPLIFIER_DEFS:
-                cmc = AMPLIFIER_DEFS[card]["cmc"]
-                if cmc <= available_mana:
-                    # Amplifiers get high priority (they boost future turns)
-                    castable.append((card, cmc, 10.0))
+            if card in ROCK_DEFS and ROCK_DEFS[card]["cmc"] <= available_mana:
+                rock = ROCK_DEFS[card]
+                rank = rock["mana"] / rock["cmc"]
+                at_once = 0 if rock["burst"] or rock.get("tapped") else rock_mana(card, self.has_forsaken)
+                left = available_mana - rock["cmc"]
+                if rock["mana"] > rock["cmc"] if left >= dearest else left + at_once >= dearest:
+                    rank += 10.0
+                castable.append((card, rock["cmc"], rank))
 
-        # Sort by ratio descending
         castable.sort(key=lambda x: x[2], reverse=True)
         return [(name, cmc) for name, cmc, _ in castable]
 
@@ -732,11 +765,11 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
                 state.hand.remove("Gemstone Caverns")
                 state.battlefield_lands.append("Gemstone Caverns")
                 state.caverns_lucky = True
-                # Exile worst card (highest CMC non-land)
+                # Exile the dearest nonland card, a mana card only if no other is there
                 if state.hand:
                     non_lands = [c for c in state.hand if not state._is_land(c)]
                     if non_lands:
-                        worst = max(non_lands, key=lambda c: metadata.get(c, {}).get("cmc", 0))
+                        worst = max(non_lands, key=lambda c: (c not in MANA_CARDS, metadata.get(c, {}).get("cmc", 0)))
                         state.hand.remove(worst)
                     elif state.hand:
                         state.hand.remove(state.hand[-1])

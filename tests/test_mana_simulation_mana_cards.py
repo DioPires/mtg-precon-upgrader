@@ -775,8 +775,7 @@ class UginTests(unittest.TestCase):
     "{C}{C}. Spend this mana only to cast colorless Eldrazi spells"; Forsaken
     Monument {5} "Whenever you tap a permanent for {C}, add an additional
     {C}." (a loyalty ability taps nothing); Hedron Archive {4} {C}{C};
-    Wayfarer's Bauble {1}, cracked for {2} from the next turn, its Wastes
-    entering tapped; Wastes {C}."""
+    Wayfarer's Bauble {1}, cracked for {2}, its Wastes entering tapped; Wastes {C}."""
 
     def game(self, *args, **kwargs):
         return game("titan-convergence", *args, **kwargs)
@@ -790,10 +789,10 @@ class UginTests(unittest.TestCase):
         self.assertEqual(mana(self.game(["Wastes"] * 6 + [UGIN]), 8), [1, 2, 3, 4, 5, 6, 6, 6])
 
     def test_his_mana_counts_the_turn_he_is_cast(self):
-        # T7: seven Wastes pay him; {1} of his {C}{C}{C} pays the Bauble just
-        # drawn. T8: 10, of which 2 crack it for a tapped Wastes. T9: 11.
+        # T7: seven Wastes pay him; his {C}{C}{C} pays {1} for the Bauble just
+        # drawn and {2} to crack it for a tapped Wastes. T8 and T9: 11.
         stats = self.game(["Wastes"] * 6 + [UGIN], ["Wastes"] + [FILLER] * 5 + ["Wayfarer's Bauble"], ["Wastes"])
-        self.assertEqual(mana(stats, 9), [1, 2, 3, 4, 5, 6, 7, 10, 11])
+        self.assertEqual(mana(stats, 9), [1, 2, 3, 4, 5, 6, 7, 11, 11])
 
     def test_forsaken_monument_adds_nothing_to_his_mana(self):
         # T5: the Monument. T6: six Wastes, 12, pay Ugin. T7: seven Wastes,
