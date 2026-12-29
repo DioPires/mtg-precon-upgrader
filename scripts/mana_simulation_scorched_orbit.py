@@ -149,7 +149,7 @@ DECK = ManaDeck(
     deck_id="scorched-orbit",
     colours="WUBRG",
     commander_cost="{1}{B}{R}{G}",
-    rules=Rules(searches_a_turn=None, searches_are_spells=True),
+    rules=Rules(searches_are_spells=True),
     # Each land has the engine's own place in the land drop, but for Command
     # Tower, which goes before any other.
     lands={

@@ -97,7 +97,7 @@ DECK = ManaDeck(
     # The assumed creatures by turn, from turn 1; the last number from then on.
     commander_less=LessPerCreature("{1}", counted=("Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"),
                                    assumed=(0, 0, 1, 1, 2, 2, 2)),
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),
         "Forest": Land("G", 0, types="Basic Forest"),

@@ -34,7 +34,7 @@ DECK = ManaDeck(
     deck_id="anvil-chorus",
     colours="W",
     commander_cost="{3}{W}",
-    rules=Rules(searches_a_turn=3, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     lands={
         "Plains": Land("W", 3, types="Basic Plains"),
         "Castle Ardenvale": Land("W", 2, NeedsLand("Plains")),

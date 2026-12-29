@@ -134,7 +134,7 @@ DECK = ManaDeck(
     commander="Eladamri, Korvecdal",
     colours="G",
     commander_cost="{1}{G}{G}",
-    rules=Rules(searches_a_turn=4, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     lands={
         "Snow-Covered Forest": Land("G", 3, types="Basic Forest"),
         "Nykthos, Shrine to Nyx": Land("G", 1),

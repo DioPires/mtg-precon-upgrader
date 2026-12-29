@@ -542,7 +542,6 @@ class LandSearch:
 class Rules:
     """How the simulation plays where the decks' modules differ: a choice,
     not a fact of a card. No default: each deck states each."""
-    searches_a_turn: int | None     # land searches cast a turn, at most; None: no limit
     searches_are_spells: bool   # a land search in the hand counts as a castable spell
 
 
@@ -595,8 +594,7 @@ class ManaDeck:
     ``deploys`` whose cost takes mana, the cheapest first, then ``payoffs``,
     the cards named, in the order the hand holds them, each once a game.
     ``searches_as_held``: every copy of a search is tried, in the order the hand
-    holds them and not the order written, until as many are cast as
-    ``Rules.searches_a_turn`` allows; for a deck with no ``cast_order``.
+    holds them and not the order written; for a deck with no ``cast_order``.
     ``never_counted``: the rocks, mana creatures and cards of ``deployed_mana``
     that no mulligan counts as a mana source (``Simulation.should_mulligan``),
     each with the reason.
@@ -647,8 +645,7 @@ class ManaDeck:
         if not self.colours or self.colours != "".join(c for c in "WUBRG" if c in self.colours):
             raise self.refusal(f"{self.colours!r} is no list of colours in the order WUBRG")
         rules = self.rules
-        if not (isinstance(rules, Rules) and (rules.searches_a_turn is None or is_count(rules.searches_a_turn))
-                and type(rules.searches_are_spells) is bool):
+        if not (isinstance(rules, Rules) and type(rules.searches_are_spells) is bool):
             raise self.refusal(f"{rules} is not read")
         self.check_typed_cost("the commander", self.commander_cost)
         if type(self.casts_commander) is not bool:
@@ -1731,15 +1728,13 @@ class Game:
             self.hand.remove(land)
             self.play_land(land)
         self.point(self.floating + self.pool())
-        searched, limit = 0, self.deck.rules.searches_a_turn
         for name in self.mana_cards():
             if name not in self.hand:
                 continue
             if name in self.deck.rocks:
                 self.cast_rock(name)
             elif name in self.deck.searches:
-                if limit is None or searched < limit:
-                    searched += self.cast_search(name)
+                self.cast_search(name)
             else:
                 self.cast_creature(name)
         for name, off in self.engine.reducers.items():
@@ -1869,13 +1864,12 @@ class Game:
             self.hand.remove(name)
         return left
 
-    def cast_search(self, name: str) -> bool:
-        """Whether it was cast: one with nothing to find stays in the hand."""
+    def cast_search(self, name: str):
+        """Cast it if it can be paid: one with nothing to find stays in the hand."""
         search, cost = self.deck.searches[name], self.cards.printed_cost(name)
-        if self.engine.of_types[search.finds].isdisjoint(self.library) or (left := self.cast(name, cost)) is None:
-            return False
-        self.point(left + self.search(search))
-        return True
+        if (not self.engine.of_types[search.finds].isdisjoint(self.library)
+                and (left := self.cast(name, cost)) is not None):
+            self.point(left + self.search(search))
 
     def search(self, search: LandSearch) -> Pool:
         """Resolve a land search; returns the mana of the lands it lets us

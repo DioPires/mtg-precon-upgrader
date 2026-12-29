@@ -129,7 +129,7 @@ DECK = ManaDeck(
     deck_id="eternal-harvest",
     colours="BG",
     commander_cost="{2}{B}{G}",
-    rules=Rules(searches_a_turn=2, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     # In the land drop a land of both colours goes before a Forest that is a
     # Swamp too (1), Urborg before both (4), and a land of {C}, which makes {B}
     # beside Urborg, after every other land of black there (-1).

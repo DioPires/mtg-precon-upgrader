@@ -53,7 +53,7 @@ DECK = ManaDeck(
     commander="Baylen, the Haymaker",
     colours="WUBRG",      # Birds of Paradise makes all five
     commander_cost="{R}{G}{W}",
-    rules=Rules(searches_a_turn=1, searches_are_spells=True),
+    rules=Rules(searches_are_spells=True),
     lands={
         "Plains": Land("W", 0, types="Basic Plains"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

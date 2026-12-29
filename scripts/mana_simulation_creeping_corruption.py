@@ -82,7 +82,7 @@ DECK = ManaDeck(
     commander="Atraxa, Praetors' Voice",
     colours="WUBG",
     commander_cost="{G}{W}{U}{B}",
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Swamp": Land("B", 0, types="Basic Swamp"),

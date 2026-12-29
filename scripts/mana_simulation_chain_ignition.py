@@ -116,7 +116,7 @@ DECK = ManaDeck(
     colours="UR",
     commander_cost="{1}{U}{R}",
     casts_commander=True,
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
+    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         "Island": Land("U", 0, types="Basic Island"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

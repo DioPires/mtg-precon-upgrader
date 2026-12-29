@@ -73,7 +73,7 @@ DECK = ManaDeck(
     commander="Zada, Hedron Grinder",
     colours="R",
     commander_cost="{3}{R}",
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
+    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         # First of the untapped lands that make {R}, by its rank.
         "Mountain": Land("R", 1, types="Basic Mountain"),

@@ -121,7 +121,7 @@ DECK = ManaDeck(
     deck_id="the-white-forge",
     colours="W",
     commander_cost="{3}{W}{W}",
-    rules=Rules(searches_a_turn=None, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     lands={
         "Plains": Land("W", 3, types="Basic Plains"),
         "Ancient Den": Land("W", 3),

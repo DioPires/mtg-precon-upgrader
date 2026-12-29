@@ -57,7 +57,7 @@ DECK = ManaDeck(
     deck_id="tidal-legion",
     colours="U",
     commander_cost="{1}{U}{U}",
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
+    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         # First of the untapped lands that make {U}, by its rank.
         "Island": Land("U", 1, types="Basic Island"),

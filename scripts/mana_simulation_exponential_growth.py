@@ -125,7 +125,7 @@ DECK = ManaDeck(
     deck_id="exponential-growth",
     colours="UG",
     commander_cost="{1}{G}{U}",
-    rules=Rules(searches_a_turn=3, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     # Each land has the engine's own place in the land drop, but for Fabled
     # Passage: that of an untapped land of both colours.
     lands={

@@ -92,7 +92,7 @@ DECK = ManaDeck(
     deck_id="hoard-and-bleed",
     colours="BR",
     commander_cost="{3}{B}{R}",
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),   # no search: neither says anything
+    rules=Rules(searches_are_spells=False),   # no search: it says nothing
     lands={
         "Swamp": Land("B", 0, types="Basic Swamp"),
         "Mountain": Land("R", 0, types="Basic Mountain"),

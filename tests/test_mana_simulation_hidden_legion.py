@@ -1175,13 +1175,13 @@ class SearchTests(unittest.TestCase):
     """Nature's Lore, Three Visits ({1}{G}): each puts a Forest card onto the
     battlefield."""
 
-    def test_one_land_search_is_cast_a_turn(self):
+    def test_two_land_searches_are_cast_in_one_turn(self):
         # T1: a Forest pays Sol Ring: {C}{C}, 2. T2: two Forests and Sol Ring,
-        # 4; a {C} and a Forest pay one search; the {C} and the Forest left
-        # would pay the other: it waits. T3: the third Forest, 4 and Sol Ring, 6 (7 had
-        # both been cast on T2); the other search. T4, no land: 7.
+        # 4; a {C} and a Forest pay one search, the {C} and the Forest left the
+        # other. T3: the third Forest, two found and Sol Ring, 7 (6 had one
+        # waited). T4, no land: 7.
         stats = drawn_game(["Forest"] * 3 + ["Sol Ring", "Nature's Lore", "Three Visits"], bottom=["Forest"] * 3)
-        self.assertEqual(by_turn(stats, "mana_by_turn", 4), [2, 4, 6, 7])
+        self.assertEqual(by_turn(stats, "mana_by_turn", 4), [2, 4, 7, 7])
 
     def test_a_search_finds_no_other_basic(self):
         # T1 the Mountain, T2 the Forest: {R}{G} would pay the search. The

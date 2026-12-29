@@ -155,7 +155,7 @@ DECK = ManaDeck(
     commander="Kwia Vigorbloom",
     colours="WUBRG",
     commander_cost="{3}{G}{W}{W}",
-    rules=Rules(searches_a_turn=None, searches_are_spells=True),
+    rules=Rules(searches_are_spells=True),
     # Each land has the engine's own place in the land drop, but for Command
     # Tower, before the others of both colours, Plaza of Heroes, whose counted
     # colours its rank takes off (a place of {C}), and the two spell // land

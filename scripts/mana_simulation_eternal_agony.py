@@ -108,7 +108,7 @@ DECK = ManaDeck(
     deck_id="eternal-agony",
     colours="BR",
     commander_cost="{2}{B}{R}",
-    rules=Rules(searches_a_turn=1, searches_are_spells=False),
+    rules=Rules(searches_are_spells=False),
     # In the land drop a land of one colour has the place of one of none (-2
     # takes back what the engine gives the colour), so a Mountain that is a
     # Swamp too goes before it, and placed_as="C" keeps the lands of {C} and
