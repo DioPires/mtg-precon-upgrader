@@ -32,8 +32,8 @@ The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 2026-11-30): the pool is looked at after the land drop and after each card
 paid for, Vivi last; the turn's total and each colour are the highest over those
 points, and Vivi and "a spell castable" count when payable at one of them.
-The module pays a generic cost with {C} first, then {U}, then {R}, then mana
-of either colour.
+The module pays a generic cost with {C} first, then Cavern of Souls' mana
+(CavernOfSoulsTests), then {U}, then {R}, then mana of either colour.
 """
 
 import copy
@@ -273,16 +273,20 @@ class ReflectingPoolTests(unittest.TestCase):
     def test_the_pool_reads_the_types_a_land_could_produce_not_what_it_is_counted_as(self):
         # Cavern of Souls: "{T}: Add {C}." and "{T}: Add one mana of any
         # color. Spend this mana only to cast a creature spell of the chosen
-        # type": the module counts its mana as {C} (kept), yet it could
-        # produce every colour, so the Pool beside it makes {U} or {R}.
-        # Riptide Laboratory could produce {C} only: the Pool makes {C}.
-        # Turn 2, both lands out untapped: (mana, blue, red).
+        # type": it could produce every colour, so the Pool beside it makes
+        # {U} or {R}, and both lands count for each colour. Riptide Laboratory
+        # could produce {C} only: the Pool makes {C}. Turn 2, both lands out
+        # untapped: (mana, blue, red). The Pool's own mana has no restriction:
+        # beside the Cavern it is the {U} of Arcane Denial {1}{U}, an instant,
+        # and the one free colour of Prismari Charm {U}{R}, which needs two.
         cavern = pinned_game([POOL, "Cavern of Souls"] + [RUN_FILLER] * 5)
         lab = pinned_game([POOL, "Riptide Laboratory"] + [RUN_FILLER] * 5)
         self.assertEqual(
             ((cavern["mana_by_turn"][2], cavern["u_by_turn"][2], cavern["r_by_turn"][2]),
              (lab["mana_by_turn"][2], lab["u_by_turn"][2], lab["r_by_turn"][2])),
-            (([2], [1], [1]), ([2], [0], [0])))
+            (([2], [2], [2]), ([2], [0], [0])))
+        self.assertEqual([castable([POOL, "Cavern of Souls", spell], 2)
+                          for spell in ("Arcane Denial", "Prismari Charm")], [[0, 1], [0, 0]])
 
 
 class CascadeBluffsTests(unittest.TestCase):
@@ -454,15 +458,81 @@ class CommanderTests(unittest.TestCase):
 
 
 class CavernOfSoulsTests(unittest.TestCase):
-    """"{T}: Add {C}." and any colour for a creature spell of the chosen type.
-    Kept reading (owner, 2026-12-28): {C} for every spell."""
+    """"As this land enters, choose a creature type. / {T}: Add {C}. / {T}: Add
+    one mana of any color. Spend this mana only to cast a creature spell of the
+    chosen type". The type is Wizard, Vivi's (owner, 2026-12-29): {U} or {R} for
+    her and for a Wizard creature, {C} for any other spell. Riptide Laboratory
+    makes {C} (played twice here, made up: the deck has one)."""
 
-    def test_its_colours_pay_for_no_creature(self):
-        # Beside Riptide Laboratory ({C}): Harmonic Prodigy {1}{R}, a Wizard,
-        # is not castable; nor, with an Island, is Vivi, a Wizard. (By the
-        # card, Wizard chosen, both are: reads low.)
-        self.assertEqual(castable(["Cavern of Souls", "Riptide Laboratory", "Harmonic Prodigy"], 3), [0, 0, 0])
-        self.assertEqual(played(["Cavern of Souls", "Riptide Laboratory", "Island"])[1]["commander_castable_turn"], [])
+    def test_its_colour_pays_a_wizard_creature_spell_and_no_other(self):
+        # T1 the Cavern, T2 and T3 {C} each: 1, 2 and 3 mana, one of them {U}
+        # or {R} for a Wizard creature alone.
+        for spell, want in (
+                ("Harmonic Prodigy", [0, 1, 1]),            # Human Wizard, {1}{R}
+                ("Samut, Tyrant of Naktamun", [0, 1, 1]),   # legendary Human Wizard, {1}{U}
+                ("Trinket Mage", [0, 0, 1]),                # Human Wizard, {2}{U}
+                ("Veyran, Voice of Duality", [0, 0, 0]),    # Efreet Wizard, {1}{U}{R}: one mana is not both
+                ("Geist of Saint Thalia", [0, 0, 0]),       # Spirit Cleric creature, {1}{U}
+                ("Tandem Lookout", [0, 0, 0]),              # Human Scout creature, {2}{U}
+                ("Wizard's Staff", [0, 0, 0]),              # Equipment, {1}{U}
+                ("Arcane Denial", [0, 0, 0]),               # instant, {1}{U}
+                ("Lightning Bolt", [0, 0, 0])):             # instant, {R}
+            with self.subTest(spell=spell):
+                figures, stats = played(["Cavern of Souls", "Riptide Laboratory", "Riptide Laboratory", spell], last=3)
+                self.assertEqual((figures, [stats["castable_spell_by_turn"][t] for t in (1, 2, 3)]),
+                                 ([(1, 1, 1), (2, 1, 1), (3, 1, 1)], want))
+
+    def test_it_pays_either_colour_of_vivi(self):
+        # T1 the Island or Mountain, T2 the Cavern, T3 {C}: the Cavern is the
+        # other colour of Vivi {1}{U}{R}, cast on T3; T4 the three lands and
+        # Mox Amber beside her, 4. With {C} twice the Cavern is one colour of
+        # her two: never.
+        for land, want in (("Island", ([3], [1, 2, 3, 4])), ("Mountain", ([3], [1, 2, 3, 4])),
+                           ("Riptide Laboratory", ([], [1, 2, 3, 3]))):
+            with self.subTest(beside=land):
+                figures, stats = played(["Cavern of Souls", land, "Riptide Laboratory", "Mox Amber"])
+                self.assertEqual((stats["commander_castable_turn"], [mana for mana, _, _ in figures]), want)
+
+    def test_it_pays_generic_mana_after_colourless_and_before_a_mountain(self):
+        # T2: the Cavern and one other land; Sol Ring {1}, drawn, adds
+        # {C}{C}: 3. Beside a Mountain the Cavern pays the Ring, and {R}{C}{C}
+        # pay Chaos Warp {2}{R}, an instant. Beside Riptide Laboratory its {C}
+        # does, and the Cavern's {U} and {C}{C} pay Trinket Mage {2}{U}. (Each
+        # Ring paid by the other land: neither spell.)
+        for land, spell in (("Mountain", "Chaos Warp"), ("Riptide Laboratory", "Trinket Mage")):
+            with self.subTest(beside=land):
+                figures, stats = played(["Cavern of Souls", land, spell], [BLANK, "Sol Ring"], last=2)
+                self.assertEqual(([mana for mana, _, _ in figures],
+                                  [stats["castable_spell_by_turn"][t] for t in (1, 2)]), ([1, 3], [0, 1]))
+
+    def test_a_basic_goes_down_before_it_and_pays_a_one_mana_spell(self):
+        # A player plays the basic first, and so does the land drop: on T1 it
+        # pays Brainstorm {U} or Lightning Bolt {R}, which the Cavern never
+        # could. T2 the Cavern.
+        for basic, spell, figures in (("Island", "Brainstorm", [(1, 1, 0), (2, 2, 1)]),
+                                      ("Mountain", "Lightning Bolt", [(1, 0, 1), (2, 1, 2)])):
+            with self.subTest(basic=basic):
+                seen, stats = played(["Cavern of Souls", basic, spell], last=2)
+                self.assertEqual((seen, stats["castable_spell_by_turn"][1]), (figures, 1))
+
+    def test_it_goes_down_before_a_land_that_makes_colourless_alone(self):
+        # T1 the Island, which pays Sol Ring {1}: {C}{C}, 2. T2 the Cavern: 4,
+        # and {U}, the Cavern's {R} and {C} pay Vivi {1}{U}{R}. T3 Riptide
+        # Laboratory: 5. (The Laboratory on T2: no {R}, and Vivi on T3.)
+        figures, stats = played(["Island", "Cavern of Souls", "Riptide Laboratory", "Sol Ring"], last=3)
+        self.assertEqual((stats["commander_castable_turn"], [mana for mana, _, _ in figures]), ([2], [2, 4, 5]))
+
+    def test_it_goes_down_before_a_reflecting_pool_with_nothing_to_copy(self):
+        # Reflecting Pool with no other land out makes nothing. T1 the Cavern:
+        # 1. T2 the Pool, {U} or {R}: 2. (The Pool first: 0.)
+        self.assertEqual(played(["Cavern of Souls", POOL], last=2)[0], [(1, 1, 1), (2, 2, 2)])
+
+    def test_it_goes_down_before_a_land_that_would_enter_tapped(self):
+        # Turbulent Springs {U} or {R}, tapped with fewer than three other
+        # lands out. T1 the Cavern, the one untapped land. T2 the Springs,
+        # tapped: 1. T3: 2. (The Springs first: 0, then 2.)
+        self.assertEqual(played(["Cavern of Souls", "Turbulent Springs"], last=3)[0],
+                         [(1, 1, 1), (1, 1, 1), (2, 2, 2)])
 
 
 class RiverpyreVergeTests(unittest.TestCase):
@@ -525,7 +595,9 @@ class CascadeBluffsReadingTests(unittest.TestCase):
 
     def test_colourless_mana_and_a_source_that_comes_later_do_not(self):
         cases = {
-            "Cavern of Souls, {C} here": ([BLUFFS, "Cavern of Souls"], [(1, 0, 0), (2, 0, 0)]),
+            # T2 the Cavern, which counts for both colours. Its coloured mana
+            # casts creature spells alone and pays no {U/R} of an ability.
+            "Cavern of Souls": ([BLUFFS, "Cavern of Souls"], [(1, 0, 0), (2, 1, 1)]),
             "Sol Ring": ([BLUFFS, "Sol Ring"], [(2, 0, 0), (3, 0, 0)]),
             # Read before the Petal, which is gone on T2.
             "Lotus Petal": ([BLUFFS, "Lotus Petal"], [(2, 1, 1), (1, 0, 0)]),
@@ -703,10 +775,9 @@ class LandEntryTests(unittest.TestCase):
                 self.assertEqual(played([first], [BLANK, "Sulfur Falls"], last=2)[0][1][0], mana)
 
     def test_a_colourless_land_still_reads_colourless(self):
-        # Riptide Laboratory "{T}: Add {C}."; Cavern of Souls' coloured mana
-        # only casts creatures of the chosen type (the module's kept {C}).
-        # Both in the kept seven: turns 1 and 2 make 1 and 2, neither colour.
-        stats = pinned_game(["Riptide Laboratory", "Cavern of Souls"] + [RUN_FILLER] * 5)
+        # Riptide Laboratory "{T}: Add {C}.", twice in the kept seven (made
+        # up: the deck has one): turns 1 and 2 make 1 and 2, neither colour.
+        stats = pinned_game(["Riptide Laboratory"] * 2 + [RUN_FILLER] * 5)
         self.assertEqual((by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "u_by_turn", (1, 2)),
                           by_turn(stats, "r_by_turn", (1, 2))),
                          ([[1], [2]], [[0], [0]], [[0], [0]]))
@@ -735,8 +806,8 @@ class LandEntryTests(unittest.TestCase):
 class LandOrderTests(unittest.TestCase):
     """The land drop's order, written lowest first: the four spell // land
     cards; a land that would enter tapped before one that would not; then the
-    fewer colours, Riverpyre Verge and Cascade Bluffs always as two; the Delta
-    after every other; a tie goes to the later name. Frostboil Snarl is
+    fewer colours, Riverpyre Verge and Cascade Bluffs always as two, Cavern of
+    Souls between none and one; the Delta after every other; a tie goes to the later name. Frostboil Snarl is
     tapped in both lists: no neighbour of it there is an Island or Mountain
     card."""
 
@@ -744,7 +815,7 @@ class LandOrderTests(unittest.TestCase):
     ORDER = [
         LABORATORY, PEAK, SPRINGS, STONEFORGE,
         SNARL, "Stormcarved Coast", "Sulfur Falls", "Turbulent Springs",
-        "Cavern of Souls", POOL, "Riptide Laboratory",
+        POOL, "Riptide Laboratory", "Cavern of Souls",
         "Island", "Mountain", OTAWARA,
         BLUFFS, "City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence",
         "Riverglide Pathway // Lavaglide Pathway", VERGE, "Shivan Reef", "Spirebluff Canal", "Steam Vents",
@@ -757,7 +828,7 @@ class LandOrderTests(unittest.TestCase):
     LATE_ORDER = [
         LABORATORY, PEAK, SPRINGS, STONEFORGE,
         SNARL, "Spirebluff Canal",
-        "Cavern of Souls", "Riptide Laboratory",
+        "Riptide Laboratory", "Cavern of Souls",
         "Island", "Mountain", OTAWARA,
         BLUFFS, "City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence", POOL,
         "Riverglide Pathway // Lavaglide Pathway", VERGE, "Shivan Reef", "Steam Vents", "Stormcarved Coast",

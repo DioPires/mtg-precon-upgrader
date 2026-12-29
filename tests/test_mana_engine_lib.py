@@ -851,8 +851,8 @@ class LandTextTests(unittest.TestCase):
                          [[1, 2], [1, 2], [0, 1]])
 
     def test_a_land_that_copies_takes_what_a_land_could_make_beside_its_mana(self):
-        # chain-ignition's Cavern of Souls makes {C}, which a copy never is
-        # beside a colour. T1 the Cave, {U}, with no Marsh out. T2 the Mirror:
+        # hoard-and-bleed's The Mycosynth Gardens makes {C}, which a copy
+        # never is beside a colour. T1 the Cave, {U}, with no Marsh out. T2 the Mirror:
         # the Cave's {U}, its {B} that is not there, and the {R} it could
         # make: U 2, B 1, R 1.
         lands = {"Cave": engine.Land("U", 0, richer=("UB", engine.NeedsLand("Marsh")), could="R"),
@@ -2744,11 +2744,11 @@ class CardDataTests(unittest.TestCase):
         # commander named is the deck's: the engine reads its type line for
         # this mana. "A creature spell of the chosen type" is one of the type
         # the owner chose, listed here, which is the commander's too.
-        # A mana card of that wording with nothing declared keeps
-        # another reading, which its deck's docstring says; listed by hand.
+        # A mana card with a "Spend this mana only" and nothing declared would
+        # keep another reading; there is none.
         text = re.compile(r"\{T\}: Add \{(\w)\}\.\n\{T\}: Add one mana of any color\. "
                           r"Spend this mana only to cast (?:an? )?(\w+(?: \w+)?) spells?( of the chosen type)?[,.]")
-        chosen = {"hidden-legion": "Dragon", "zada-hedron-grinder": "Goblin"}
+        chosen = {"chain-ignition": "Wizard", "hidden-legion": "Dragon", "zada-hedron-grinder": "Goblin"}
         found, unread = {}, set()
         for deck_id in DECKS:
             deck = deck_module(deck_id).DECK
@@ -2770,7 +2770,7 @@ class CardDataTests(unittest.TestCase):
         self.assertEqual((found, unread), ({
             ("creeping-corruption", "The Seedcore"): False, ("verdant-tide", "Delighted Halfling"): True,
             ("stampede-acres", "Delighted Halfling"): True, ("hidden-legion", "Cavern of Souls"): True,
-            ("zada-hedron-grinder", "Cavern of Souls"): True}, {("chain-ignition", "Cavern of Souls")}))
+            ("zada-hedron-grinder", "Cavern of Souls"): True, ("chain-ignition", "Cavern of Souls"): True}, set()))
 
     def test_every_plains_of_anvil_chorus_is_basic(self):
         # Archaeomancer's Map and Stoic Farmer find a "basic Plains card"; the

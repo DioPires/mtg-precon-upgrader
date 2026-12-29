@@ -1130,18 +1130,16 @@ PAY_LIFE = "kept: the 3 life is paid only while fewer than six lands are out (DE
 ANY_COLOUR = ("any colour read as all five; the table reads one of the commander's colours (the fleet's "
               "convention: the others pay nothing in the deck), so the two differ only in colours outside them; "
               "found by the guard, not a plan row")
-POOL_RESTRICTED = ("its kept {C}-only reading of a land whose coloured mana is restricted; the Pool copies those "
-                   "colours, as the card reads (CR 106.7: what a land could produce)")
 ACCEPTED_DIFFERENCES = {
     ("broodfire-hatchery", "Birds of Paradise"): {
         "reads": {"mana": ["WUBRG"], "from": "next", "taps": True}, "why": ANY_COLOUR},
     ("stampede-acres", "Birds of Paradise"): {
         "reads": {"mana": ["WUBRG"], "from": "next", "taps": True}, "why": ANY_COLOUR},
     ("chain-ignition", "Reflecting Pool"): {
-        "values": {"after Cavern of Souls": (2, 2, 1, 1, 0), "after Cascade Bluffs": (2, 2, 2, 2, 0)},
-        "why": "beside Cavern of Souls: " + POOL_RESTRICTED + "; beside the Pathway: the Pathway's kept flexible "
-               "U/R reading, which the Pool copies; beside Cascade Bluffs the module reads as the table (the Pool "
-               "is the coloured source the Bluffs' kept reading needs), which the Bluffs' stand-in cannot show"},
+        "values": {"after Cascade Bluffs": (2, 2, 2, 2, 0)},
+        "why": "beside the Pathway: the Pathway's kept flexible U/R reading, which the Pool copies; beside Cascade "
+               "Bluffs the module reads as the table (the Pool is the coloured source the Bluffs' kept reading "
+               "needs), which the Bluffs' stand-in cannot show"},
     ("creeping-corruption", "Reflecting Pool"): {
         "values": {"after The Seedcore": (2, 2, 1, 1, 1, 1, 0)},
         "why": "beside The Seedcore: the colour figures count the Seedcore as {C} (its colours pay for Phyrexian "
@@ -1183,7 +1181,6 @@ ACCEPTED_DIFFERENCES = {
     ("chain-ignition", "Cascade Bluffs"): {
         "reads": {"mana": ["C"], "board": ["gate:atLeast:Basic:1:UR"]},
         "why": "kept: {C} alone, one mana of U or R while another coloured source is untapped (here: a basic)"},
-    ("chain-ignition", "Cavern of Souls"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only (restricted colours)"},
     ("chain-ignition", "Riverglide Pathway // Lavaglide Pathway"): {
         "reads": {"mana": ["UR"]}, "why": "kept: a flexible U/R source every turn"},
     ("creeping-corruption", "Agadeem's Awakening // Agadeem, the Undercrypt"): {

@@ -7,6 +7,37 @@ mana is there, then Vivi, once a game, from the mana the rocks leave: in some
 games a turn after the published one, the first that could pay for her. The
 other spells in the hand are read as payable or not.
 
+Cavern of Souls makes {C}, or one mana of any colour, {U} or {R} here, for a
+creature spell of its chosen type, Wizard here (the owner's reading): Vivi, and
+each Wizard creature, read off the front half of the type line. For every other
+cost, a rock's among them, it is colourless, so it pays generic right after {C}.
+Reflecting Pool copies its colours for any spell, as the card says; Cascade
+Bluffs, whose {U/R} pays for no spell, gets none of them. What this misreads:
+- The {U} and {R} figures count it as each: reads high on a turn with no such
+  spell to cast.
+- No payment looks ahead to the next cost. Once it has paid a rock's generic,
+  its colour is gone: reads low. (A Mountain, then the Cavern, Trinket Mage in
+  the hand, Sol Ring drawn on turn 2: the Cavern pays the Ring and the Mage waits
+  for turn 3, where the Mountain could have paid the Ring and the Cavern the
+  Mage's {U}.) And Vivi's {U} or {R} takes a land that makes it for any spell
+  before the Cavern, which then pays only a generic cost or another Wizard:
+  reads low beside Mox Amber.
+  (Cavern, Sol Ring, Mox Amber and Mana Drain in the hand; Frostboil Snarl drawn
+  on turn 2, a Mountain on turn 3: she takes the Snarl, the Mountain and {C},
+  and the Drain waits for turn 4, where the Cavern could have paid her {U}, and
+  the Snarl and the Mox the Drain.)
+- The land drop and a paid mulligan place it below an Island and above a land
+  that makes {C} alone, since a player plays the basic first: after every
+  untapped land that makes a colour but the four spell // land cards, and after
+  Cascade Bluffs; before Riptide Laboratory, a Reflecting Pool with nothing to
+  copy, those four and any land that would enter tapped. A paid mulligan bottoms
+  it before an Island. Each land that goes down first delays its colour: reads
+  low. (Cavern, two Islands and Harmonic Prodigy in the hand: the second Island
+  goes down on turn 2 and the Prodigy waits for turn 3, where the Cavern could
+  have paid its {R}.)
+- Polluted Delta counts it as {U} and as {R}, one of each, so it finds the land
+  it would find beside a colourless land.
+
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - Cascade Bluffs makes {C}, or one mana of {U} or {R} while another source of
@@ -14,9 +45,6 @@ these):
   turn's cards begin to be cast (the card: {C}, or two mana for one of {U} or
   {R} paid in). Reads low: the second mana's colour, and a source that comes
   later in the turn.
-- Cavern of Souls makes {C} alone: its mana of any colour is for creature
-  spells of one chosen type. Reads low: Vivi is a Wizard, as are others here.
-  Reflecting Pool copies those colours all the same, as the card says.
 - Riverpyre Verge and Cascade Bluffs are placed in the land drop as lands of
   both colours, and Polluted Delta counts them as such, also while they make
   {R} or {C} alone: before an Island that would open their colours.
@@ -77,10 +105,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Category, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsInHand, NeedsLand,
-    NeedsOtherLands, NeedsOtherMana, Rock, Rules, ScarcestColour, Tapped)
+    NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, Rules, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="chain-ignition",
+    commander="Vivi Ornitier",
     colours="UR",
     commander_cost="{1}{U}{R}",
     casts_commander=True,
@@ -106,7 +135,8 @@ DECK = ManaDeck(
         "Cascade Bluffs": Land("C", 0, richer=("UR", NeedsOtherMana("UR")), placed_as="UR"),
         "Reflecting Pool": Land(Copies(), 0),
         "Otawara, Soaring City": Land("U", 0),
-        "Cavern of Souls": Land("C", 0, could="UR"),
+        # 4 for its two colours, less 3: below a land of one colour (2) and above a colourless one (0).
+        "Cavern of Souls": Land("C", -3, only_for=OnlyFor("UR", "Wizard Creature", counted=True)),
         "Riptide Laboratory": Land("C", 0),
         # Played after every other land; tapped, the Stoneforge stands below its fellows at the same rank.
         "Sink into Stupor // Soporific Springs": Land("U", -10),
@@ -142,4 +172,4 @@ _run_chunk = ENGINE.run_chunk
 merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
-    ENGINE.main("Chain Ignition", "Vivi Ornitier")
+    ENGINE.main("Chain Ignition", DECK.commander)
