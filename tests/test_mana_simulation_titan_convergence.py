@@ -322,6 +322,13 @@ class WayfarersBaubleTests(unittest.TestCase):
                             rest=[FILLER] * 8 + ["Wastes"] + [FILLER] * 3)
         self.assertEqual(mana(stats, 5), [1, 2, 3, 3, 3])
 
+    def test_the_mulligan_counts_it_as_a_source(self):
+        # One Wastes beside the Bauble: two sources, the first hand is kept.
+        # Beside a filler in its place: one, and both mulligans are taken.
+        found = [dict(pinned_game(["Wastes", card] + [FILLER] * 5)["mulligan_attempts"])
+                 for card in ("Wayfarer's Bauble", FILLER)]
+        self.assertEqual(found, [{0: 1}, {2: 1}])
+
     def test_it_takes_the_wastes_nearest_the_librarys_bottom(self):
         # The library is not shuffled after a search (the module's notes), so
         # which Wastes is taken is a choice: the last one the game would
@@ -527,6 +534,19 @@ class MonolithLoopTests(unittest.TestCase):
         self.assertEqual((mana(stats, 7), self.castable(stats, 7)),
                          ([1, 2, 3, 4, 5, 22, 18], [0, 0, 0, 0, 0, 1, 1]))
 
+    def test_cascade_is_ready_on_a_loop_turn_that_records_six_mana(self):
+        # Turn 1: Ancient Tomb casts Mana Vault: 1 and 3. Turn 2: the Tomb, a
+        # Wastes and the Vault, 6, Zhulodok's; they cast the Monument. Turn 3:
+        # the Tomb 3 and the Wastes 2; Mirrorpool enters tapped (Scorched
+        # Ruins, for both lands, would make their 5 again and wait). They cast
+        # the Monolith just drawn: 2 and its 4, six, start the loop, which pays
+        # {1} each for the Top and the Key, 5 with the Monolith: the turn
+        # records six and has any amount, cascade's seven included.
+        stats = self.game(["Ancient Tomb", "Wastes", "Mana Vault", "Forsaken Monument", "Mirrorpool",
+                           "Eye of Ugin", "Scorched Ruins"],
+                          ["Sensei's Divining Top", "Voltaic Key", "Basalt Monolith"])
+        self.assertEqual((mana(stats, 3), milestones(stats)), ([4, 6, 6], ([2], [3])))
+
     def test_ugin_paid_for_by_the_loop_makes_his_mana_from_the_next_turn(self):
         # The game above with Ugin ({7}; his 0 makes {C}{C}{C}) in place of
         # both spells. Turn 3: the board has the last Wastes' 2 and the
@@ -725,6 +745,13 @@ class OrderOfPlayTests(unittest.TestCase):
             stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 4 + ["Forsaken Monument", "Sol Ring"])
         self.assertEqual(mana(stats, 5), [3, 5, 6, 7, 7])
 
+    def test_gemstone_caverns_exiles_a_land_from_a_hand_of_lands(self):
+        # Six Wastes beside the Caverns: one is exiled. Turns 1 to 5: the
+        # Caverns and a Wastes each, 6 on turn 5, and no sixth Wastes.
+        with patch.object(sim.random, "random", return_value=0.0):
+            stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 6)
+        self.assertEqual(mana(stats, 7), [2, 3, 4, 5, 6, 6, 6])
+
     def test_a_rock_that_pays_for_a_doubler_too_is_cast_before_it(self):
         # Turn 3 draws Sol Ring beside Extraplanar Lens: one of three Wastes
         # casts the Ring, 4, which pay the Lens. Turn 4: three Wastes at two
@@ -775,6 +802,25 @@ class OrderOfPlayTests(unittest.TestCase):
         stats = self.game(["Ancient Tomb", "Wastes", "Wastes", "Extraplanar Lens"] + [COSTLY] * 3,
                           [COSTLY] * 2 + ["Worn Powerstone"])
         self.assertEqual(mana(stats, 5), [2, 3, 4, 4, 6])
+
+
+class CurveOutTests(unittest.TestCase):
+    """A game curves out when a spell in the hand is castable on each of turns
+    1 to 4. Titan's Presence {3} is the one spell; a Wastes casts Mana Vault on
+    turn 1, 3 mana, and the two make 4 until Mind Stone ({2}, {C}) is drawn:
+    the Vault, tapped for it, is spent, and the next turn makes 2."""
+
+    def game(self, stone_on):
+        draws = [COSTLY] * (stone_on - 1) + ["Mind Stone"]
+        stats = pinned_game(["Wastes", "Mana Vault", "Titan's Presence"] + [COSTLY] * 4,
+                            rest=[COSTLY] * (12 - len(draws)) + list(reversed(draws)))
+        return [stats["castable_spell_by_turn"][t] for t in range(1, 6)], stats["curve_out_games"]
+
+    def test_a_turn_4_with_nothing_castable_breaks_the_curve(self):
+        self.assertEqual(self.game(stone_on=3), ([1, 1, 1, 0, 0], 0))
+
+    def test_a_turn_5_with_nothing_castable_does_not(self):
+        self.assertEqual(self.game(stone_on=4), ([1, 1, 1, 1, 0], 1))
 
 
 class LandTableTests(unittest.TestCase):

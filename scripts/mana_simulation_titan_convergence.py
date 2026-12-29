@@ -92,9 +92,16 @@ the module does not play does. What it would draw or cascade into is not
 modelled (a floor). A cost reduction is not either, so the record counts a card
 that costs less at its printed cost (Metalwork Colossus at 11; reads high).
 Kept stand-ins (read high): Ugin's Labyrinth always makes {C}{C}; Urza's
-Workshop scales with Urza's lands without counting artifacts. Darksteel
-Monolith makes no mana and is not a rock here (its {0} cast is not modelled,
-a floor).
+Workshop scales with Urza's lands without counting artifacts; Shrine of the
+Forsaken Gods' second {C}, for colourless spells alone, also pays to crack the
+Bauble and to untap the Monolith. Darksteel Monolith makes no mana and is not a
+rock here (its {0} cast is not modelled, a floor). Not read either, floors too:
+what untaps a mana source (Voltaic Key), copies one or its ability (Echoes of
+Eternity, Rings of Brighthearth) or makes a mana trigger happen once more
+(Echoes of Eternity, the Monument's and the Lens's); what gives a land a mana
+ability (Emrakul, the Exigent Doom); what is sacrificed for mana (Krark-Clan
+Ironworks, Glaring Fleshraker's tokens); and the cards a card draws, plays off
+the library, searches for or returns (Mystic Forge, Urza's Cave, Buried Ruin).
 
 The reading (spendable mana, owner-approved 2026-11-30): a turn's mana is read
 at its points, after the land drop and after each card or crack paid for, each
@@ -140,8 +147,8 @@ NUM_TURNS = 10
 #   full for every card but Ugin, rocks included, which reads high:
 #   can_pay_ugin)
 # - Gemstone Caverns: 1, {C}, or one mana of a colour with its luck counter
-# - Ugin's Labyrinth: 2 (imprint trivial; a stand-in that reads high when the
-#   hand holds no colourless card of mana value 7 or more)
+# - Ugin's Labyrinth: 2, as if it always exiled a card (a stand-in that reads
+#   high when the hand holds no colourless card of mana value 7 or more)
 # - Ancient Tomb: 2 ({C}{C}); ranked with the two-mana lands
 # - Scorched Ruins: 4 (it enters only by sacrificing two lands)
 # - Shrine of the Forsaken Gods: 1 until 7 lands, then 2
@@ -193,8 +200,8 @@ TRON_PIECES = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower"}
 URZA_LANDS = {"Urza's Mine", "Urza's Power Plant", "Urza's Tower", "Urza's Cave", "Urza's Workshop", "Planar Nexus"}
 
 # --- Rock definitions ---
-# (name, cmc, mana_per_turn, is_burst)
-# is_burst: does not untap, so its mana is there once (Mana Vault, Basalt Monolith)
+# cmc: its mana value; mana: what it makes for a tap
+# burst: does not untap, so its mana is there once (Mana Vault, Basalt Monolith)
 # tapped: enters tapped, so no mana the turn it is cast (Worn Powerstone)
 
 ROCK_DEFS = {
@@ -345,9 +352,8 @@ def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, 
         else:
             base = 1
     elif name == "Urza's Workshop":
-        # Metalcraft trivial (3+ artifacts). Produces mana = number of Urza lands in play.
-        urza_count = sum(1 for l in battlefield_lands if l in URZA_LANDS)
-        base = max(1, urza_count)  # at least 1
+        # One for each Urza's land out, itself among them, its metalcraft not checked
+        base = sum(1 for l in battlefield_lands if l in URZA_LANDS)
     elif name == "Wastes" and has_lens:
         base = 2
 
@@ -355,9 +361,6 @@ def land_base_mana(name: str, battlefield_lands: list[str], has_forsaken: bool, 
     # Caverns with its luck counter (one mana of a colour instead) is not
     if has_forsaken and not (name == "Gemstone Caverns" and caverns_lucky):
         base += 1
-
-    # Extraplanar Lens only affects Wastes (handled above with has_lens)
-    # Forsaken Monument already applied above
 
     return base
 
@@ -393,8 +396,7 @@ class GameState:
         # Lands that entered tapped this turn (ENTERS_TAPPED): on the
         # battlefield, no mana until next turn.
         self.lands_entered_tapped: list[str] = []
-        # Each turn's points: (the mana spendable then, the hand then).
-        self.mana_per_turn: list[list[tuple[int, tuple[str, ...]]]] = []
+        # This turn's points: (the mana spendable then, the hand then).
         self.points: list[tuple[int, tuple[str, ...]]] = []
 
     def draw(self, n: int = 1):
@@ -404,9 +406,8 @@ class GameState:
 
     def opening_hand_stats(self) -> dict:
         lands = sum(1 for c in self.hand if self._is_land(c))
-        rocks = sum(1 for c in self.hand if c in ROCK_DEFS)
-        fetchers = sum(1 for c in self.hand if c in LAND_FETCH_DEFS)
-        return {"lands": lands, "rocks": rocks, "sources": lands + rocks + fetchers}
+        rocks = sum(1 for c in self.hand if c in ROCK_DEFS or c in LAND_FETCH_DEFS)
+        return {"lands": lands, "sources": lands + rocks}
 
     def _is_land(self, name: str) -> bool:
         return name in _land_set
@@ -520,9 +521,10 @@ class GameState:
         self.pending_lands.append(LAND_FETCH_DEFS[name]["fetches"])
 
     def play_turn(self):
-        """Simulate one turn: untap, draw, play land, cast rocks/amplifiers,
-        record the turn's points. What the loop pays for beyond the board's
-        own mana is left to pay_with_the_loop."""
+        """Simulate one turn: untap, draw, play a land, cast the rocks and
+        amplifiers, then Ugin, then Wayfarer's Bauble and crack it, with a
+        point after each. What the loop pays for beyond the board's own mana
+        is left to pay_with_the_loop."""
         self.points = []
         self.loop = False
         self.lens_doubles = self.has_lens
@@ -596,9 +598,6 @@ class GameState:
         if max(available for available, _ in self.points) >= COMMANDER_COST:
             self.held = []
 
-        # The turn's record: its points
-        self.mana_per_turn.append(self.points)
-
     def _total_mana(self) -> int:
         """Calculate the turn's mana from all sources but the held rocks, read
         after the land drop. A land that entered tapped this turn is on the
@@ -645,7 +644,7 @@ class GameState:
         return [(name, cmc) for name, cmc, _ in castable]
 
 
-# Global set for fast land lookups (populated in main)
+# The decklist's lands, for fast lookups (filled by run_simulation)
 _land_set: set[str] = set()
 
 
@@ -765,14 +764,13 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
                 state.hand.remove("Gemstone Caverns")
                 state.battlefield_lands.append("Gemstone Caverns")
                 state.caverns_lucky = True
-                # Exile the dearest nonland card, a mana card only if no other is there
-                if state.hand:
-                    non_lands = [c for c in state.hand if not state._is_land(c)]
-                    if non_lands:
-                        worst = max(non_lands, key=lambda c: (c not in MANA_CARDS, metadata.get(c, {}).get("cmc", 0)))
-                        state.hand.remove(worst)
-                    elif state.hand:
-                        state.hand.remove(state.hand[-1])
+                # Exile the dearest nonland card, a mana card only if no other is there; of a hand of lands, the last
+                non_lands = [c for c in state.hand if not state._is_land(c)]
+                if non_lands:
+                    dearest = max(non_lands, key=lambda c: (c not in MANA_CARDS, metadata.get(c, {}).get("cmc", 0)))
+                    state.hand.remove(dearest)
+                else:
+                    state.hand.pop()
 
         # Simulate turns
         zhulodok_turn = None
@@ -784,7 +782,7 @@ def run_simulation(decklist: list[str], metadata: dict, num_games: int = NUM_GAM
             # a castable spell is met when one point reaches it. On a turn with
             # the loop one point has any amount, and the total is what was
             # spent where that is more than the board's own highest point.
-            points = state.mana_per_turn[-1]
+            points = state.points
             total = max(available for available, _ in points)
             if state.loop:
                 commander_cost = COMMANDER_COST if zhulodok_turn is None else 0

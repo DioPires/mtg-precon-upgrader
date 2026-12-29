@@ -2978,7 +2978,8 @@ class ManaSimGemstoneCavernsTests(unittest.TestCase):
     which a player is not the starting player in three seats of four, so a
     kept hand holding the Caverns begins with it on the battlefield when
     random.random() is below 0.75 (the simulation always takes the "may"),
-    and the module exiles the hand's non-land of highest mana value. The roll
+    and the module exiles the hand's nonland card of highest mana value, one
+    that makes mana only if every nonland card does. The roll
     is made only for a kept hand holding the Caverns, once whatever its
     outcome, so both thresholds draw the same random numbers and only games
     with a roll in [0.5, 0.75) change."""
