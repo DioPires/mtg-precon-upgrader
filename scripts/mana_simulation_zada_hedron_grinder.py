@@ -6,6 +6,22 @@ A turn casts, each when the mana is there, Sol Ring if it is in the hand, then
 Zada, then the payoffs, five of the spells she copies. "Engine ready" is a
 turn that ends with three or more payoffs cast.
 
+Cavern of Souls makes {C}, or one mana of any colour, {R} here, for a creature
+spell of its chosen type, Goblin here (the owner's reading): Zada, and each
+Goblin creature, read off the front half of the type line (Boggart Shenanigans
+is no creature; Fable of the Mirror-Breaker is one by its back alone). For every
+other cost, Sol Ring's and the payoffs' among them, it is colourless, so it pays
+generic right after {C}. The {R} figure counts it as {R}: reads high on a turn
+with no Goblin to cast. Zada's {R} takes a land that makes {R} for any spell
+before the Cavern, which then pays no payoff: "engine ready" reads low, and the
+payoff, still in the hand, can make the next turn's castable figure read high.
+(The Cavern, Kher Keep, Buried Ruin, Expedite, Crimson Wisps and Ancestral Anger
+in the opening hand. Turn 1 the Cavern, whose {C} pays none of the three. Turn 2
+the Mountain, just drawn, pays Expedite; turn 3, with Kher Keep, Crimson Wisps.
+Turn 4, with Buried Ruin, a {C} pays Sol Ring, just drawn, and Zada takes the
+Mountain and three {C}. The Anger, the third payoff, waits for turn 5, where the
+Cavern could have paid Zada's {R} and the Mountain the Anger on turn 4.)
+
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - Zada is cast on the first turn that pays for her out of what Sol Ring, cast
@@ -16,8 +32,6 @@ these):
   "target creature"): "engine ready" reads high.
 - The card that Expedite, Crimson Wisps, Fists of Flame and Ancestral Anger
   draw and the Treasure of Ancestors' Aid are not read (floors).
-- Cavern of Souls makes {R} for any spell (the card: {C}, or any colour for a
-  creature spell of the chosen type; reads high).
 - Valakut Awakening // Valakut Stoneforge is played as its land only, the last
   land drop made and the first land a paid mulligan bottoms. In the hand it is
   a castable spell, at {2}{R}.
@@ -49,10 +63,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Land, ManaDeck, ManaEngine, NeedsLand, PayoffsCast, Rock, Rules, Tapped)
+    AtMostOtherLands, Land, ManaDeck, ManaEngine, NeedsLand, OnlyFor, PayoffsCast, Rock, Rules, Tapped)
 
 DECK = ManaDeck(
     deck_id="zada-hedron-grinder",
+    commander="Zada, Hedron Grinder",
     colours="R",
     commander_cost="{3}{R}",
     rules=Rules(most_lands=7, searches_a_turn=1, searches_are_spells=False),   # no search: the last two say nothing
@@ -60,7 +75,7 @@ DECK = ManaDeck(
         # First of the untapped lands that make {R}, by its rank.
         "Mountain": Land("R", 1, types="Basic Mountain"),
         "Sokenzan, Crucible of Defiance": Land("R", 0),
-        "Cavern of Souls": Land("R", 0),
+        "Cavern of Souls": Land("C", 0, only_for=OnlyFor("R", "Goblin Creature", counted=True)),
         "Castle Embereth": Land("R", 0, NeedsLand("Mountain")),
         "Arena of Glory": Land("R", 0, NeedsLand("Mountain")),
         "Den of the Bugbear": Land("R", 0, AtMostOtherLands(1)),
@@ -92,4 +107,4 @@ _run_chunk = ENGINE.run_chunk
 merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
-    ENGINE.main("Hedron Storm", "Zada, Hedron Grinder")
+    ENGINE.main("Hedron Storm", DECK.commander)

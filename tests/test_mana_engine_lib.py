@@ -2402,7 +2402,7 @@ class CardDataTests(unittest.TestCase):
         # another reading, which its deck's docstring says; listed by hand.
         text = re.compile(r"\{T\}: Add \{(\w)\}\.\n\{T\}: Add one mana of any color\. "
                           r"Spend this mana only to cast (?:an? )?(\w+(?: \w+)?) spells?( of the chosen type)?[,.]")
-        chosen = {"hidden-legion": "Dragon"}
+        chosen = {"hidden-legion": "Dragon", "zada-hedron-grinder": "Goblin"}
         found, unread = {}, set()
         for deck_id in DECKS:
             deck = deck_module(deck_id).DECK
@@ -2423,8 +2423,8 @@ class CardDataTests(unittest.TestCase):
                         self.assertEqual(deck.commander, deck_data(deck_id)["commander"])
         self.assertEqual((found, unread), ({
             ("creeping-corruption", "The Seedcore"): False, ("verdant-tide", "Delighted Halfling"): True,
-            ("stampede-acres", "Delighted Halfling"): True, ("hidden-legion", "Cavern of Souls"): True}, {
-            ("chain-ignition", "Cavern of Souls"), ("zada-hedron-grinder", "Cavern of Souls")}))
+            ("stampede-acres", "Delighted Halfling"): True, ("hidden-legion", "Cavern of Souls"): True,
+            ("zada-hedron-grinder", "Cavern of Souls"): True}, {("chain-ignition", "Cavern of Souls")}))
 
     def test_every_plains_of_anvil_chorus_is_basic(self):
         # Archaeomancer's Map and Stoic Farmer find a "basic Plains card"; the

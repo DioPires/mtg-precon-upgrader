@@ -6,9 +6,8 @@ Bugbear "If you control two or more other lands, this land enters tapped. /
 {T}: Add {R}."; Arena of Glory and Castle Embereth "This land enters tapped
 unless you control a Mountain. / {T}: Add {R}."; Kher Keep "{T}: Add {C}.";
 Buried Ruin "{T}: Add {C}."; Spinerock Knoll "This land enters tapped. / {T}:
-Add {R}."; Sokenzan, Crucible of Defiance "{T}: Add {R}.". Cavern of Souls is
-read as {R} (its coloured mana only casts creatures of the chosen type; the
-module's stated reading, restricted mana left out of the mana-table fix).
+Add {R}."; Sokenzan, Crucible of Defiance "{T}: Add {R}."; Cavern of Souls {C},
+or {R} for a Goblin creature spell (CavernTests).
 """
 
 import importlib
@@ -303,6 +302,58 @@ class LandOrderTests(unittest.TestCase):
         # T1 Buried Ruin: the Castle would enter tapped. T2 the Castle, tapped
         # beside it: 1. T3: 2.
         self.assertEqual(turns(held_game(["Castle Embereth", "Buried Ruin"]), "mana_by_turn", 3), [1, 1, 2])
+
+
+class CavernTests(unittest.TestCase):
+    """Cavern of Souls: "As this land enters, choose a creature type. / {T}: Add
+    {C}. / {T}: Add one mana of any color. Spend this mana only to cast a
+    creature spell of the chosen type". The type is Goblin, Zada's: {R} for her
+    and for a Goblin creature, {C} for any other spell. Kher Keep and Buried
+    Ruin make {C}, Mountain {R}."""
+
+    def test_its_red_pays_a_goblin_creature_spell_and_no_other(self):
+        # T1 Cavern (a red land before the colourless ones), T2 and T3 the
+        # other two: 1, 2 and 3 mana, {R} once and for a Goblin creature
+        # alone. A spell is castable from the turn its mana value is there.
+        for spell, castable in (
+                ("Goblin Lackey", [1, 1, 1]),           # Goblin creature, {R}
+                ("Goblin Recruiter", [0, 1, 1]),        # Goblin creature, {1}{R}
+                ("Pashalik Mons", [0, 0, 1]),           # legendary Goblin creature, {2}{R}
+                ("Conspicuous Snoop", [0, 0, 0]),       # Goblin creature, {R}{R}
+                ("Harmonic Prodigy", [0, 0, 0]),        # Human creature, {1}{R}
+                ("Boggart Shenanigans", [0, 0, 0]),     # Kindred Enchantment, a Goblin, {2}{R}
+                # {2}{R}, an enchantment by its front face, a Goblin creature by its back
+                ("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki", [0, 0, 0]),
+                ("Goblin Bombardment", [0, 0, 0]),      # enchantment, {1}{R}
+                ("Gamble", [0, 0, 0])):                 # sorcery, {R}
+            with self.subTest(spell=spell):
+                stats = held_game(["Cavern of Souls", "Kher Keep", "Buried Ruin", spell])
+                self.assertEqual((turns(stats, "mana_by_turn", 3), games(stats, "castable_spell_by_turn", 3)),
+                                 ([1, 2, 3], castable))
+
+    def test_it_pays_no_red_for_a_payoff(self):
+        # T1: the Mountain pays Expedite {R}. T2: its {R} pays Crimson Wisps
+        # {R}, and the Cavern's {C} pays no Ancestral Anger {R}, which the
+        # Mountain pays on T3, the third payoff. T4: nothing left to cast.
+        stats = held_game(["Mountain", "Cavern of Souls", "Expedite", "Crimson Wisps", "Ancestral Anger"])
+        self.assertEqual((games(stats, "engine_ready_by_turn", 4), games(stats, "castable_spell_by_turn", 4)),
+                         ([0, 0, 1, 1], [1, 1, 1, 0]))
+
+    def test_it_pays_zada_and_the_red_figure_counts_it(self):
+        # T1: the Cavern pays Sol Ring {1}: {C}{C}, 2. T2: Cavern, Kher Keep
+        # and the Ring, 4, the Cavern's the one {R}: Zada {3}{R}. Expedite {R},
+        # an instant, is never castable.
+        stats = held_game(["Cavern of Souls", "Kher Keep", "Sol Ring", "Expedite"])
+        self.assertEqual((stats["commander_castable_turn"], turns(stats, "mana_by_turn", 3),
+                          turns(stats, "r_by_turn", 3), games(stats, "castable_spell_by_turn", 3)),
+                         ([2], [2, 4, 4], [1, 1, 1], [0, 0, 0]))
+
+    def test_it_pays_generic_mana_before_a_mountain_does(self):
+        # T1 Mountain, T2 Cavern: 2. Sol Ring drawn: the Cavern's {C} pays it,
+        # and {R}{C}{C} pay Chaos Warp {2}{R}, an instant. (The Mountain spent
+        # on the Ring: no {R}.)
+        stats = held_game(["Mountain", "Cavern of Souls", "Chaos Warp"], [BLANK, "Sol Ring"])
+        self.assertEqual((turns(stats, "mana_by_turn", 2), games(stats, "castable_spell_by_turn", 2)), ([1, 3], [0, 1]))
 
 
 class SpendableManaTests(unittest.TestCase):
