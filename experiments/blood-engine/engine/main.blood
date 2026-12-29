@@ -1,0 +1,71 @@
+/// The mana engine's command line: a wire request on stdin, its records on
+/// stdout, each chunk's loop time on stderr (adapter/wire.py is the contract).
+namespace mana
+
+/// Why a request is not played; the message is stderr's last line.
+pub struct Refusal {
+    pub message: str
+}
+
+priv const REFUSED: u8 = 2
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try {
+        let text = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        let request = std.json.decode_bytes<mana.wire.Request>(text.view_of())?
+        let response = answer(move request)?
+        std.sys.Stdio.write_out(response)?
+        0
+    } catch {
+        Refusal { message } => {
+            std.sys.Stdio.eprintln(message)
+            REFUSED
+        },
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("stdin or stdout failed")
+            1
+        },
+        bad => {
+            std.sys.Stdio.eprintln(bad.format())
+            REFUSED
+        },
+    }
+}
+
+/// Plays the request's chunks in order; the response's text.
+priv fn answer(move request: mana.wire.Request) -> str needs { std.sys.Stdio } fails { Refusal } {
+    let metadata: Map<str, mana.wire.Card> = Map.new()
+    for card in request.cards {
+        check_new(metadata, "cards", card.name)?
+        metadata.insert(card.name.clone(), card.clone())
+    }
+    let engine = ManaEngine.new(ManaDeck.of(request.deck)?)?
+    let out = std.json.Writer.new()
+    out.begin_object()
+    out.key("chunks")
+    out.begin_array()
+    for index in 0..request.chunks.len() {
+        let chunk = request.chunks[index]
+        let dealer = Dealer.new(chunk.deals)
+        let records: Vec<Record> = []
+        let start = std.perf.now_ns()
+        if request.mode is .PerGame {
+            for _ in 0..chunk.games {
+                records.push(engine.run_simulation(request.decklist, metadata, mut dealer, 1)?)
+            }
+        } else {
+            records.push(engine.run_simulation(request.decklist, metadata, mut dealer, chunk.games)?)
+        }
+        let loop_ns = std.perf.now_ns() - start
+        dealer.check_used()?
+        std.sys.Stdio.eprintln("chunk $index loop_ns $loop_ns")
+        out.begin_array()
+        for record in records {
+            record.write(mut out)
+        }
+        out.end_array()
+    }
+    out.end_array()
+    out.end_object()
+    out.finish()
+}

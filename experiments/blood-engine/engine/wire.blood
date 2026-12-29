@@ -1,0 +1,136 @@
+/// The wire request (adapter/wire.py, whose docstring is the contract): one
+/// struct here is one dataclass there. An unknown key is refused, and a missing
+/// one unless its type is an `Option`.
+namespace mana.wire
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+pub enum Mode { PerGame, Chunk }
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "snake_case", deny_unknown_fields)
+pub enum Entry {
+    Untapped
+    Tapped
+    /// Land types, one blank between two.
+    NeedsLand { types: str, count: u64 }
+    NeedsOtherLands { count: u64 }
+    AtMostOtherLands { count: u64 }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Land {
+    pub name: str
+    /// Mana as text, a word a mana: "W", "RGW", "C".
+    pub makes: str
+    pub rank: i64
+    pub entry: Entry
+    pub types: str
+    pub castable: bool
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Rock {
+    pub name: str
+    pub cost: str
+    pub makes: str
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+pub enum Goes { Tapped, Battlefield, Hand, Wait }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct LandSearch {
+    pub name: str
+    pub finds: str
+    pub goes: Vec<Goes>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Creature {
+    pub name: str
+    pub makes: str
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Rules {
+    pub most_lands: u64
+    pub searches_a_turn: u64
+    pub searches_are_spells: bool
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct PayoffsCast {
+    /// The record's key.
+    pub name: str
+    pub least: u64
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ManaDeck {
+    pub deck_id: str
+    pub colours: str
+    pub commander_cost: str
+    pub rules: Rules
+    pub lands: Vec<Land>
+    pub rocks: Vec<Rock>
+    pub searches: Vec<LandSearch>
+    pub creatures: Vec<Creature>
+    pub casts_commander: bool
+    pub payoffs: Vec<str>
+    pub figures: Vec<PayoffsCast>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct BackFace {
+    pub type_line: Option<str>
+}
+
+/// One name's entry in the card data; `.None` is a key the entry lacks.
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Card {
+    pub name: str
+    pub type_line: Option<str>
+    pub mana_cost: Option<str>
+    pub cmc: Option<f64>
+    pub oracle_text: Option<str>
+    pub colors: Option<Vec<str>>
+    pub layout: Option<str>
+    pub back_face: Option<BackFace>
+}
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "snake_case", deny_unknown_fields)
+pub enum Deals {
+    /// The libraries as shuffled, one a deal: positions in the decklist, the
+    /// last one the library's top.
+    Given { orders: Vec<Vec<u64>> }
+    Seeded { seed: u64 }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Chunk {
+    pub games: u64
+    pub deals: Deals
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Request {
+    pub mode: Mode
+    pub deck: ManaDeck
+    pub cards: Vec<Card>
+    pub decklist: Vec<str>
+    pub chunks: Vec<Chunk>
+}

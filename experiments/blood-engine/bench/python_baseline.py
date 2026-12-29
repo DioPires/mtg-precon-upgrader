@@ -20,7 +20,10 @@ import os
 import platform
 import statistics
 import sys
+import tempfile
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -34,6 +37,44 @@ def positive(text: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError("must be 1 or more")
     return number
+
+
+@contextmanager
+def results_file(parser: argparse.ArgumentParser, path: Path | None) -> Iterator[Callable[[dict], None]]:
+    """What writes a run's report to ``path``, or nowhere without one. The file
+    is made here, before the run measures, so a path that is there already, a
+    run's that is still on among them, is refused at the start. The report can
+    be written again as it grows, each time whole to a file beside ``path`` that
+    then takes its place: a write that fails leaves the report before it. A run
+    that stops before its first leaves no file."""
+    if path is None:
+        yield lambda report: None
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.touch(exist_ok=False)
+    except FileExistsError:
+        parser.error(f"argument --json: {path} is there already, and a results file is never overwritten: "
+                     "give the run a name of its own")
+
+    def write(report: dict) -> None:
+        # A new file at a name nothing has: what stands beside ``path`` stays.
+        file = tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=f"{path.name}.", suffix=".part", delete=False)
+        try:
+            with file:
+                file.write(json.dumps(report, indent=1) + "\n")
+                file.flush()
+                os.fchmod(file.fileno(), path.stat().st_mode)       # made readable by its owner alone
+                os.fsync(file.fileno())
+            os.replace(file.name, path)
+        except BaseException:
+            Path(file.name).unlink(missing_ok=True)
+            raise
+    try:
+        yield write
+    finally:
+        if path.stat().st_size == 0:
+            path.unlink()
 
 
 def load(exporter, sim, deck_id: str) -> tuple[list[str], dict]:
@@ -129,14 +170,7 @@ def show(result: dict) -> None:
     print("  " + ", ".join(f"{key} {value}" for key, value in result["figures"].items()), flush=True)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Time the Python mana engine as the exporter runs it")
-    parser.add_argument("--deck", action="append", choices=DECKS, help="Deck to time; repeatable (default: all three)")
-    parser.add_argument("--games", type=positive, default=100_000, help="Games a run (default: 100000)")
-    parser.add_argument("--reps", type=positive, default=5, help="Timed runs of each kind (default: 5)")
-    parser.add_argument("--json", type=Path, metavar="OUT", help="Also write every sample to this file")
-    args = parser.parse_args()
-
+def bench(args: argparse.Namespace, write: Callable[[dict], None]) -> None:
     # Imports the engine and every deck's mana module.
     start = time.perf_counter()
     import export_simulation_results as exporter
@@ -162,9 +196,19 @@ def main():
         report["decks"].append(result)
 
     if args.json:
-        args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(report, indent=2) + "\n")
+        write(report)
         print(f"\nWritten: {args.json}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Time the Python mana engine as the exporter runs it")
+    parser.add_argument("--deck", action="append", choices=DECKS, help="Deck to time; repeatable (default: all three)")
+    parser.add_argument("--games", type=positive, default=100_000, help="Games a run (default: 100000)")
+    parser.add_argument("--reps", type=positive, default=5, help="Timed runs of each kind (default: 5)")
+    parser.add_argument("--json", type=Path, metavar="OUT", help="Also write every sample to this new file")
+    args = parser.parse_args()
+    with results_file(parser, args.json) as write:
+        bench(args, write)
 
 
 if __name__ == "__main__":

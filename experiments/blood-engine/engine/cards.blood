@@ -1,0 +1,98 @@
+/// A run's cards: `Cards` and `type_line_fault` of mana_engine_lib.py.
+namespace mana
+
+/// The costs of a run's cards, read off the card data when a game first asks
+/// and kept: what a mana card costs and, apart from it, what a castable spell
+/// costs. The declaration and the card data, which Python's `Cards` holds, are
+/// passed to each function. `Cards.kinds` is not here: no deck of this port
+/// reads a kind.
+pub struct Cards {
+    pub land_set: Set<str>
+    priv may_be: Map<str, Map<u64, u64>>
+    priv printed: Map<str, Cost>
+    priv spells: Map<str, Option<Cost>>
+}
+
+pub fn Cards.new(move land_set: Set<str>) -> Cards {
+    Cards { land_set, may_be: Map.new(), printed: Map.new(), spells: Map.new() }
+}
+
+/// What a card of this cost takes; no deck of this port has a discounted kind.
+pub fn price(deck: ManaDeck, _name: str, cost: Cost, _offs: Vec<Cost>) -> view Cost from { cost } {
+    assert deck.discounted.is_empty()
+    cost
+}
+
+/// `pay` for a card, or for the commander under the name the deck gives it.
+/// What restricted mana may be for that spell is read first: none here.
+pub fn Cards.pay(mut cards: Cards, name: str, pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
+    if !cards.may_be.contains(name) {
+        cards.may_be.insert(name.clone(), Map.new())
+    }
+    assert at(cards.may_be, name).is_empty()
+    pay(pool, cost)
+}
+
+/// What a mana card costs. A blank cost is refused rather than read as free.
+pub fn Cards.printed_cost(mut cards: Cards, deck: ManaDeck, metadata: Map<str, mana.wire.Card>, name: str) -> view Cost from { cards } fails { Refusal } {
+    if !cards.printed.contains(name) {
+        let read = printed_text(metadata, name).trim_view()
+        if read.is_empty() {
+            fail Refusal { message: "$name: no mana cost in the card data" }
+        }
+        let cost = cost_of(deck.parse_mana_cost(read)?)
+        cards.printed.insert(name.clone(), cost)
+    }
+    at(cards.printed, name)
+}
+
+/// What a card that counts as a castable spell costs: no land (but one declared
+/// `castable`), rock or (`Rules.searches_are_spells`) land search, with a cost
+/// that takes mana or holds {X}. `.None` for any other card.
+pub fn Cards.spell(mut cards: Cards, deck: ManaDeck, metadata: Map<str, mana.wire.Card>, name: str) -> view Option<Cost> from { cards } fails { Refusal } {
+    if !cards.spells.contains(name) {
+        let read = printed_text(metadata, name)
+        let spell: Option<Cost> = .None
+        if !(read.is_empty() || cards.land_set.contains(name) && !at(deck.lands, name).castable
+            || deck.rocks.contains(name)
+            || deck.searches.contains(name) && !deck.rules.searches_are_spells
+            || deck.creatures.contains(name) && !at(deck.creatures, name).castable) {
+            let symbols = deck.parse_mana_cost(read)?
+            if symbols.total != 0 || symbols.x {
+                spell = .Some(cost_of(symbols))
+            }
+        }
+        cards.spells.insert(name.clone(), spell)
+    }
+    at(cards.spells, name)
+}
+
+/// The value under a name the table holds; a name it lacks stops the program.
+pub fn at<V>(table: Map<str, V>, name: str) -> view V from { table } {
+    let values: [V] = table.values_view()
+    values[table.index_of_opt(name) ?? values.len()]
+}
+
+priv fn printed_text(metadata: Map<str, mana.wire.Card>, name: str) -> view str from { metadata } {
+    if metadata.get_view(name) is .Some(card) && card.mana_cost is .Some(cost) {
+        return cost
+    }
+    ""
+}
+
+/// What a card's entry in the card data lacks, or `.None`: it and its back
+/// face, where it has one, each have a type line with a front half.
+pub fn type_line_fault(metadata: Map<str, mana.wire.Card>, name: str) -> Option<str> {
+    let .Some(card) = metadata.get_view(name) else { return .Some("no type line in the card data") }
+    if !has_type_line(card.type_line) {
+        return .Some("no type line in the card data")
+    }
+    if card.back_face is .Some(back) && !has_type_line(back.type_line) {
+        return .Some("no type line in the card data for its back face")
+    }
+    .None
+}
+
+priv fn has_type_line(type_line: Option<str>) -> bool {
+    type_line is .Some(line) && !front_half(line).trim_view().is_empty()
+}

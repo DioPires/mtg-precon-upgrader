@@ -1,0 +1,66 @@
+/// Where a chunk's library orders come from.
+namespace mana
+
+pub enum Deals {
+    /// Recorded orders, each the positions of a permutation of the decklist.
+    Given { orders: Vec<Vec<u64>> }
+    /// This program's own shuffles, all off the one generator.
+    Seeded { rng: std.rand.Rng }
+}
+
+/// A chunk's deals as its games take them.
+pub struct Dealer {
+    priv deals: Deals
+    priv dealt: u64
+}
+
+pub fn Dealer.new(deals: mana.wire.Deals) -> Dealer {
+    let source: Deals = match deals {
+        .Given { orders } => .Given(orders.clone()),
+        .Seeded { seed } => .Seeded(std.rand.seeded(seed)),
+    }
+    Dealer { deals: source, dealt: 0 }
+}
+
+/// The next library: `Game.__init__`'s copy of the decklist, shuffled.
+pub fn Dealer.deal(mut dealer: Dealer, decklist: Vec<str>) -> Vec<str> fails { Refusal } {
+    let next = dealer.dealt
+    dealer.dealt += 1
+    if dealer.deals is .Given(orders) {
+        let .Some(order) = orders.get_view(next) else {
+            fail Refusal { message: "no deal is left for a game: ${orders.len()} are given" }
+        }
+        check_order(order, next, decklist.len())?
+        return [decklist[position].clone() for position in order]
+    }
+    let library = decklist.clone()
+    if dealer.deals is .Seeded(seeded) {
+        let rng = seeded.clone()
+        rng.shuffle(mut library)
+        dealer.deals = .Seeded(rng)
+    }
+    library
+}
+
+/// Refuses deals that the chunk's games left unused.
+pub fn Dealer.check_used(dealer: Dealer) fails { Refusal } {
+    if dealer.deals is .Given(orders) && dealer.dealt < orders.len() {
+        fail Refusal { message: "${orders.len() - dealer.dealt} of ${orders.len()} deals are left once the games are played" }
+    }
+}
+
+priv fn check_order(order: Vec<u64>, deal: u64, cards: u64) fails { Refusal } {
+    if order.len() != cards {
+        fail Refusal { message: "deal $deal holds ${order.len()} positions for a decklist of $cards cards" }
+    }
+    let dealt: Vec<bool> = Vec.filled(cards, false)
+    for position in order {
+        if position >= cards {
+            fail Refusal { message: "deal $deal: position $position is not in a decklist of $cards cards" }
+        }
+        if dealt[position] {
+            fail Refusal { message: "deal $deal holds position $position twice" }
+        }
+        dealt[position] = true
+    }
+}
