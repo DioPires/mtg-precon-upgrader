@@ -598,6 +598,8 @@ n = 1 each, 2026-12-29, the binary `6ce3437c`. Each raw file starts with its com
 | Rebuild after two comments of the source changed, by 12:57, `--lto thin`, from a copy in a scratch folder | sha1 `6ce3437c47b6f49b2d1526b7f54f66cced41bdda`, the one measured | not timed | 33 | raw output not kept |
 | Which tests `-k LABEL` picks, 13:01 | 96 of 548 for each of the four labels | | | `collected_by_label_run3.txt` |
 | Quick 2, the same as Quick, after the first review (tests and comments alone changed), 13:01 to 13:03 | 548 passed | 80.15 s | 30 before, 26 after | raw output not kept |
+| Quick 3, all four binaries, 13:11 to 13:12, after the third review (documents alone changed since Quick 2) | 548 passed | 51.25 s | 3 | raw output not kept |
+| Rebuild from the commit, 13:13: `engine-1b/` of `5406b85f` unpacked by `git archive` into an empty folder and built with `--lto thin` | sha1 `6ce3437c47b6f49b2d1526b7f54f66cced41bdda`, the one measured; the entry's commit written by the following commit | not timed | 3 | raw output not kept |
 
 How the one-line edits of run 3 fail their test. Each of the five tests has one that its comparison of the records catches. Leaving out the `clear` of the payoffs' hand, of the lands found, of what a mulligan bottoms or of its other sources never gets that far in these tests' games: the card left over is not where `remove` looks for it, and its assertion stops the program first (a game in which the card left over is also in the zone searched would go on with the wrong card; by reading, not run). For those four, run 2's edit with that assertion left out shows that the comparison would catch the list otherwise.
 

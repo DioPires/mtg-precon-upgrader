@@ -52,7 +52,7 @@ STAGES = {
                  EXPERIMENT / "engine-1b" / "build" / "ids" / "mana-engine",
                  "05f511b16b2d8556a92670f293950b9a38ccfde4"),
     # Lists kept from game to game, not made anew.
-    "buffers": Stage("PENDING", EXPERIMENT / "engine-1b", ("--lto", "thin"),
+    "buffers": Stage("5406b85f", EXPERIMENT / "engine-1b", ("--lto", "thin"),
                      EXPERIMENT / "engine-1b" / "build" / "buffers" / "mana-engine",
                      "6ce3437c47b6f49b2d1526b7f54f66cced41bdda"),
 }
