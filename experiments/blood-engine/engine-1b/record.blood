@@ -38,8 +38,7 @@ pub struct Record {
 pub fn Record.new(deck: ManaDeck) -> Record {
     let colours: Vec<ColourRecord> = []
     for place in 0..deck.colours.len() {
-        let letter = std.text.from_scalar(std.text.ascii_lower(deck.colours.byte(place)).to_u32())
-        colours.push(ColourRecord { bit: bit(deck.colours.byte(place)), letter, by_turn: lists(), without: counts(NUM_TURNS) })
+        colours.push(ColourRecord { bit: bit(deck.colours.byte(place)), letter: small_letter(deck.colours, place), by_turn: lists(), without: counts(NUM_TURNS) })
     }
     let figures: Map<str, Map<u64, u64>> = Map.new()
     for key in deck.figures.keys_view() {
@@ -57,6 +56,23 @@ pub fn Record.new(deck: ManaDeck) -> Record {
         tapped_land_turns: counts(2),
         figures,
     }
+}
+
+/// Whether the record of every deck of `colours` has `key`: Python's `standard_record`.
+pub fn is_standard_key(colours: str, key: str) -> bool {
+    for place in 0..colours.len() {
+        let letter = small_letter(colours, place)
+        if key == "${letter}_by_turn" || key == "zero_${letter}_by_turn" { return true }
+    }
+    match key {
+        "mana_by_turn" | "hand_land_counts" | "mulligan_attempts" | "commander_castable_turn" => true,
+        "commander_by_turn" | "castable_spell_by_turn" | "curve_out_games" | "tapped_land_turns" => true,
+        _ => false,
+    }
+}
+
+priv fn small_letter(colours: str, place: u64) -> str {
+    std.text.from_scalar(std.text.ascii_lower(colours.byte(place)).to_u32())
 }
 
 priv fn lists() -> Map<u64, Vec<u64>> {

@@ -22,19 +22,34 @@ pub fn bit(symbol: u8) -> u64 {
     }
 }
 
-/// The mana a declaration's text writes.
-pub fn pool_of(makes: str) -> Vec<u64> fails { Refusal } {
+/// The bits of the deck's colours.
+priv fn ManaDeck.colour_bits(deck: ManaDeck) -> u64 {
+    let colours: [u8] = deck.colours
+    let bits: u64 = 0
+    for colour in colours {
+        bits |= bit(colour)
+    }
+    bits
+}
+
+/// The mana a declaration's text writes: one or more, each a word, "C" or some of
+/// the deck's colours, none twice, since two of one bit added would make another's.
+pub fn ManaDeck.pool_of(deck: ManaDeck, makes: str) -> Vec<u64> fails { Refusal } {
+    let colours = deck.colour_bits()
     let pool: Vec<u64> = []
     for word in makes.words_views() {
         let mana: u64 = 0
         let symbols: [u8] = word
         for symbol in symbols {
-            if bit(symbol) == 0 {
+            if word != "C" && colours & bit(symbol) == 0 || mana & bit(symbol) != 0 {
                 fail Refusal { message: "makes: \"$makes\" is no mana" }
             }
             mana += bit(symbol)
         }
         pool.push(mana)
+    }
+    if pool.is_empty() {
+        fail Refusal { message: "makes: \"$makes\" is no mana" }
     }
     pool
 }
@@ -140,6 +155,26 @@ pub fn cost_of(symbols: Symbols) -> Cost {
         hybrid.push(bits)
     }
     Cost { generic: symbols.generic, pips, hybrid }
+}
+
+/// A cost that the declaration writes: symbols and nothing else, one half, no {X},
+/// which would count 0, and no hybrid symbol that no colour of the deck pays.
+pub fn ManaDeck.typed_cost(deck: ManaDeck, text: str) -> Cost fails { Refusal } {
+    let read = ""
+    for symbol in symbols_of(text) {
+        read.push("{$symbol}")
+    }
+    if text.is_empty() || read != text || text.contains("//") || text.contains("{X}") {
+        fail Refusal { message: "cost: \"$text\" is no mana cost" }
+    }
+    let cost = cost_of(deck.parse_mana_cost(text)?)
+    let colours = deck.colour_bits()
+    for either in cost.hybrid {
+        if either & colours == 0 {
+            fail Refusal { message: "cost: \"$text\" holds a hybrid symbol of which neither colour is the deck's" }
+        }
+    }
+    cost
 }
 
 /// What stands before the first "//".

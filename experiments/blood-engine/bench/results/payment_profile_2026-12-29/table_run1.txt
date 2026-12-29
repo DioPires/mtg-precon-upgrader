@@ -1,0 +1,46 @@
+Commands, from the repository root, the folders as in shares.txt; what table.py prints before its own table, which is shares.txt, is cut:
+
+== uv run python experiments/blood-engine/bench/results/payment_profile_2026-12-29/scripts/table.py SCRATCH/payment/sample experiments/blood-engine/engine-1b
+THE LEDGER'S ROWS: median over runs of the row's share of a run's samples
+  lookups: lists, tables, names                          20.6%   15.4%   13.4%
+  copies                                                 14.3%   16.4%   11.0%
+  payment                                                 9.4%   13.0%   21.1%
+  record keeping                                          8.1%    8.1%   12.7%
+  sets with places for keys (tapped lands, records)       2.6%    3.3%    2.4%
+  shuffle                                                 9.5%   12.7%    7.9%
+  JSON, both ways, start and exit                         5.5%    6.3%    9.7%
+  allocate, free, drop                                    0.8%    0.9%    0.5%
+  sorts (mulligan, creatures)                             0.0%    0.2%    0.0%
+  ids and tables made                                     0.0%    0.2%    0.1%
+  game logic and other inlined code                      29.0%   25.0%   20.5%
+  the column added up                                    99.9%  101.4%   99.2%
+
+== uv run python experiments/blood-engine/bench/results/payment_profile_2026-12-29/scripts/table.py SCRATCH/payment/sample_lto experiments/blood-engine/engine-1b
+THE LEDGER'S ROWS: median over runs of the row's share of a run's samples
+  lookups: lists, tables, names                           2.4%    3.7%    1.4%
+  copies                                                  9.7%   11.1%    9.0%
+  payment                                                 8.3%   10.7%   19.2%
+  record keeping                                         12.5%   14.8%   17.7%
+  sets with places for keys (tapped lands, records)       2.5%    2.8%    1.9%
+  shuffle                                                 0.0%    0.0%    0.0%
+  JSON, both ways, start and exit                         6.0%    7.1%    8.3%
+  allocate, free, drop                                    0.2%    0.2%    0.2%
+  sorts (mulligan, creatures)                             0.0%    0.0%    0.0%
+  ids and tables made                                     0.1%    0.1%    0.1%
+  game logic and other inlined code                      57.7%   49.2%   41.7%
+  the column added up                                    99.2%   99.7%   99.5%
+
+== uv run python experiments/blood-engine/bench/results/payment_profile_2026-12-29/scripts/table.py SCRATCH/ids/sample SCRATCH/ids/source
+THE LEDGER'S ROWS: median over runs of the row's share of a run's samples
+  lookups: lists, tables, names                           9.6%    5.9%    5.2%
+  copies                                                 15.0%   15.5%   12.4%
+  payment                                                14.8%   14.4%   25.7%
+  record keeping                                          4.6%    4.7%    7.9%
+  sets with places for keys (tapped lands, records)       1.4%    1.6%    1.2%
+  shuffle                                                 5.5%    5.8%    4.1%
+  JSON, both ways, start and exit                         3.0%    2.8%    5.3%
+  allocate, free, drop                                   30.4%   34.8%   24.7%
+  sorts (mulligan, creatures)                             0.1%    0.2%    0.1%
+  ids and tables made                                     0.0%    0.0%    0.0%
+  game logic and other inlined code                      15.0%   13.4%   12.4%
+  the column added up                                    99.3%   99.2%   99.0%

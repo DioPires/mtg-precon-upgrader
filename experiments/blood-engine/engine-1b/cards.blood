@@ -26,9 +26,15 @@ pub fn price(deck: ManaDeck, _card: mana.ids.CardId, cost: Cost, _offs: Vec<Cost
 
 /// `pay` for a card or for the commander: Python's `Cards.pay`, which first reads
 /// what restricted mana may be for that spell. No deck of this port has any.
-pub fn ManaEngine.pay(engine: ManaEngine, pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
+pub fn ManaEngine.pay(engine: ManaEngine, pool: Vec<u64>, cost: Cost, mut left: Vec<u64>) -> bool {
     assert engine.restricted.is_empty()
-    pay(pool, cost)
+    pay(pool, cost, mut left)
+}
+
+/// `payable`, likewise.
+pub fn ManaEngine.payable(engine: ManaEngine, pool: Vec<u64>, cost: Cost, mut left: Vec<u64>) -> bool {
+    assert engine.restricted.is_empty()
+    payable(pool, cost, mut left)
 }
 
 /// What a mana card costs. A blank cost is refused rather than read as free.

@@ -1,0 +1,505 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate6.py .
+Settings: as run 3's (mutations_payment_23f8ea9b_run3.txt), each mutant a copy of engine-1b/ (the source of 11f21cb3) with one place changed. Every mutant of run 3 again, the reader's written for the reader as it is now, and one or more for each check of the declaration's mana, colours and costs. "OTHER": here mostly a request that must be refused and was played, or was refused for another reason.
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["payment"]
+run.STAGES.clear()
+run.STAGES["stage1"] = run.Stage(commit="f7ee7534", folder=Path(os.environ["MUT_EXP"]) / "engine", flags=(),
+                                 binary=Path(os.environ["MUT_EXP"]) / "engine" / "mana-engine", sha1="0914dc2b4ec2a3483313b11c9c8d7ba7c621e138")
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate6.py
+"""python mutate6.py REPO: each mutation in a scratch copy of engine-1b/, against the tests named, every case of them run
+(no -x), and against the whole of test_paying.py and test_wire.py; the cases of the first, and those of the second that write what
+Python's declaration refuses, are listed last with how many mutations fail each. For each case that fails: whether an assertion of the test failed (on the records, or on a figure read off
+them), or the program had stopped. "expected: none" marks an edit that no test here can tell."""
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"
+def pays(name): return T + "test_paying.py::test_" + name
+COLOURED, HYBRID, GENERIC = pays("coloured_symbols_are_paid_scarcest_first"), pays("hybrid_symbols_are_paid_after_the_coloured_ones"), pays("generic_takes_the_mana_that_does_least")
+ORDER, SPELL = pays("what_is_left_stands_in_the_order_generic_takes_it"), pays("a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next")
+CARD, COMMANDER = pays("a_card_that_cannot_be_paid_leaves_the_pool_to_the_next"), pays("a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells")
+WHOLE, PARITY = pays("a_hand_is_priced_whole_before_its_first_spell_is_paid"), T + "test_parity.py"
+STORAGE, REFUSALS = T + "test_storage_between_games.py::test_", T + "test_refusals.py::test_"
+C, D, E, WIRE = "cost.blood", "record.blood", "engine.blood", T + "test_wire.py::test_the_binary_refuses_"
+FIGURE = WIRE + "a_figure_named_as_a_key_of_every_record"
+MANA, COLOURS, COST = WIRE + "what_is_no_mana_of_the_deck", WIRE + "colours_that_are_no_list_in_order", WIRE + "a_declared_cost_that_is_none_of_the_deck_s"
+CLEAR = ("pay.blood", "    left.clear()\n", "")
+READ = "        for card in point.hand {\n            let _ = cards.spell(engine.deck, tables, card)?\n"
+REST = ("engine.blood", "engine.payable(point.pool, price(", "engine.payable(if left.is_empty() { point.pool.clone() } else { left.clone() }, price(")
+# One line of the source changed or left out, but for those named "moved:"; every check of the engine stands.
+M = {
+ "pool-of-the-payment-before-kept:spell": ([CLEAR], SPELL),
+ "pool-of-the-payment-before-kept:card": ([CLEAR], CARD),
+ "pool-of-the-payment-before-kept:commander": ([CLEAR], COMMANDER),
+ "size-not-tested": ([("pay.blood", "    if pool.len() < cost.total() {\n", "    if false {\n")], HYBRID),
+ "hybrid-not-counted-in-the-size": ([("pay.blood", "    if pool.len() < cost.total() {\n", "    if pool.len() < cost.total() - cost.hybrid.len() {\n")], HYBRID),
+ "scarcest-by-sources-alone": ([("pay.blood", "sources(left, colour).to_f64() / needed[colour].to_f64()", "sources(left, colour).to_f64()")], COLOURED),
+ "scarcest-by-the-need-at-first": ([("pay.blood", "/ needed[colour].to_f64()", "/ cost.pips[colour].to_f64()")], COLOURED),
+ "scarcest-not-sought": ([("pay.blood", "if fewest is .Some(least) && ratio >= least { continue }", "if fewest is .Some(_) { continue }")], COLOURED),
+ "scarcest-the-last-of-equals": ([("pay.blood", "ratio >= least { continue }", "ratio > least { continue }")], pays("of_two_colours_as_scarce_the_first_is_paid_first")),
+ "source-the-last-of-equals": ([("pay.blood", "order >= least { continue }", "order > least { continue }")], pays("of_two_sources_as_good_the_first_pays")),
+ "source-the-first-of-all:coloured": ([("pay.blood", "if best is .Some(_) && order >= least { continue }", "if best is .Some(_) { continue }")], COLOURED),
+ "source-the-first-of-all:hybrid": ([("pay.blood", "if best is .Some(_) && order >= least { continue }", "if best is .Some(_) { continue }")], HYBRID),
+ "last-mana-put-in-the-place-of-the-one-taken": ([("pay.blood", "    left.try_remove(place).is_some()\n", "    (left.swap_remove(place) catch { _ => 0 }) > 0\n")], pays("the_mana_that_pays_leaves_the_others_as_they_stood")),
+ "hybrid-by-one-of-its-colours": ([("pay.blood", "if !take(mut left, either) {", "if !take(mut left, 1 << either.trailing_zeros()) {")], HYBRID),
+ "hybrid-unpaid-let-through": ([("pay.blood", "if !take(mut left, either) {", "if !take(mut left, either) && false {")], HYBRID),
+ "hybrid-in-the-other-order": ([("cost.blood", "        hybrid.push(bits)\n", "        let _ = hybrid.insert(0, bits) catch { _ => () }\n")], HYBRID),
+ "moved:hybrid-before-the-coloured": ([("pay.blood", "    for either in cost.hybrid {\n        if !take(mut left, either) {\n            return false\n        }\n    }\n    true\n", "    true\n"),
+    ("pay.blood", "    let needed = cost.pips\n", "    for either in cost.hybrid {\n        if !take(mut left, either) {\n            return false\n        }\n    }\n    let needed = cost.pips\n")], HYBRID),
+ "left-not-sorted": ([("pay.blood", "    left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) }\n", "")], GENERIC),
+ "left-sorted-for-generic-alone": ([("pay.blood", "    left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) }\n", "    if cost.generic > 0 { left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) } }\n")], ORDER),
+ "generic-colourless-last": ([("pay.blood", "(width, colours != COLOURLESS,", "(width, colours == COLOURLESS,")], GENERIC),
+ "generic-width-not-read": ([("pay.blood", "(width, colours != COLOURLESS,", "(0, colours != COLOURLESS,")], GENERIC),
+ "generic-one-colour-as-it-stands": ([("pay.blood", "if width == 1 { colours } else { 0 })", "0)")], GENERIC),
+ "generic-wider-by-its-colours": ([("pay.blood", "if width == 1 { colours } else { 0 })", "colours)")], GENERIC),
+ "generic-equals-the-other-way-round": ([("pay.blood", "    left.sort_by {", "    left.reverse()\n    left.sort_by {")], GENERIC),
+ "generic-not-taken": ([("pay.blood", "    left.drop_front(cost.generic)\n", "")], GENERIC),
+ "generic-takes-the-dearest": ([("pay.blood", "    left.drop_front(cost.generic)\n", "    left.truncate(left.len() - cost.generic)\n")], GENERIC),
+ "castable:hand-not-priced-first": ([("engine.blood", "            let _ = cards.spell(engine.deck, tables, card)?\n", "            let _ = card\n")], WHOLE),
+ "castable:the-turn-s-last-hand-priced-first": ([("engine.blood", READ, READ.replace("point.hand", "game.hand"))], REFUSALS + "an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays"),
+ "castable:pool-of-the-last-point": ([("engine.blood", "engine.payable(point.pool, price(", "engine.payable(game.points.last().pool, price(")], STORAGE + "a_turn_is_read_at_its_own_points"),
+ "search:the-mana-out-gathered-in-left": ([("game.blood", "mut scratch.found, mut scratch.out)", "mut scratch.found, mut scratch.left)")], pays("what_a_search_leaves_is_kept_while_it_finds_its_land")),
+ "search:made-before-left": ([("game.blood", "    game.search(engine, tables, card, mut scratch)\n    game.point(engine, scratch.left, scratch.made)\n", "    game.search(engine, tables, card, mut scratch)\n    game.point(engine, scratch.made, scratch.left)\n")], STORAGE + "a_point_holds_what_is_left_and_then_what_was_made"),
+ "rock:made-before-left": ([("game.blood", "    scratch.made.append_copy(game.rock_makes(tables, card))\n    game.point(engine, scratch.left, scratch.made)\n", "    scratch.made.append_copy(game.rock_makes(tables, card))\n    game.point(engine, scratch.made, scratch.left)\n")], pays("a_rock_s_mana_stands_after_what_its_cost_leaves")),
+ "creature:next-point-not-from-left": ([("game.blood", "            game.creatures.push(card)\n            game.point(engine, scratch.left, [])\n", "            game.creatures.push(card)\n            game.point(engine, scratch.made, [])\n")], ORDER),
+ "payoff:next-point-not-from-left": ([("game.blood", "                game.payoffs.push(card)\n                game.point(engine, scratch.left, [])\n", "                game.payoffs.push(card)\n                game.point(engine, scratch.made, [])\n")], T + "test_numbered_cards.py::test_payoffs_are_cast_as_they_stand_in_the_hand"),
+ "commander:next-point-not-from-left": ([("game.blood", "            }\n            game.point(engine, scratch.left, [])\n", "            }\n            game.point(engine, scratch.made, [])\n")], STORAGE + "the_payoffs_and_the_commander_cast_in_a_game_do_not_stay"),
+ "cast:an-unpaid-card-leaves-the-hand": ([("game.blood", "    if paid {\n", "    if paid || true {\n")], STORAGE + "a_search_finds_a_land_of_its_own_library"),
+ "nothing-paid-from-an-empty-pool": ([("pay.blood", "    if pool.len() < cost.total() {\n", "    if pool.is_empty() || pool.len() < cost.total() {\n")], pays("a_cost_of_no_mana_is_paid_from_an_empty_pool")),
+ "a-mana-taken-at-least": ([("pay.blood", "    left.drop_front(cost.generic)\n", "    left.drop_front(std.num.max(1, cost.generic))\n")], pays("a_phyrexian_symbol_takes_no_mana")),
+ "coloured-unpaid-let-through": ([("pay.blood", "if !take(mut left, 1 << scarcest) {", "if !take(mut left, 1 << scarcest) && false {")], COLOURED),
+ "the-last-mana-taken-for-the-one-found": ([("pay.blood", "    left.try_remove(place).is_some()\n", "    left.try_remove(left.len() - 1).is_some()\n")], pays("the_mana_that_pays_leaves_the_others_as_they_stood")),
+ "a-colour-s-symbols-counted-once": ([("cost.blood", "{ mut count => count += 1 }", "{ mut count => count = 1 }")], COLOURED),
+ "generic-one-at-least": ([("pay.blood", "    left.drop_front(cost.generic)\n", "    left.drop_front(std.num.max(1, cost.generic))\n")], GENERIC),
+ "paid-from-what-the-payment-before-left:spell": ([REST], SPELL),
+ "paid-from-what-the-payment-before-left:commander": ([REST], COMMANDER),
+ "x-counted-one": ([("cost.blood", "            result.x = true\n", "            result.generic += 1\n")], pays("a_cost_of_no_mana_is_paid_from_an_empty_pool")),
+ "unstable-sort": ([("pay.blood", "    left.sort_by {", "    left.sort_unstable_by {")], GENERIC),
+ "commander-probe:pool-of-the-last-point": ([("engine.blood", "engine.payable(point.pool, point.commander,", "engine.payable(game.points.last().pool, point.commander,")], T + "test_storage_between_games.py::test_a_turn_pays_from_its_own_last_point"),
+ "reader:a-symbol-twice-summed": ([(C, "if word != \"C\" && colours & bit(symbol) == 0 || mana & bit(symbol) != 0 {", "if word != \"C\" && colours & bit(symbol) == 0 {")], MANA),
+ "reader:colourless-beside-a-colour": ([(C, "colours & bit(symbol) == 0 ||", "(colours | COLOURLESS) & bit(symbol) == 0 ||")], MANA),
+ "reader:any-colour-for-the-deck-s": ([(C, "colours & bit(symbol) == 0 ||", "COLOURED & bit(symbol) == 0 ||")], MANA),
+ "reader:a-word-s-letters-not-checked": ([(C, "if word != \"C\" && colours & bit(symbol) == 0 || mana & bit(symbol) != 0 {", "if false {")], MANA),
+ "reader:no-mana-let-through": ([(C, "    if pool.is_empty() {\n", "    if false {\n")], MANA),
+ "land:more-than-one-mana-let-through": ([(E, "        if pool.len() > 1 {\n", "        if false {\n")], WIRE + "a_land_of_more_than_one_mana"),
+ "land:two-mana-let-through": ([(E, "        if pool.len() > 1 {\n", "        if pool.len() > 2 {\n")], WIRE + "a_land_of_more_than_one_mana"),
+ "colours:none-let-through": ([(E, "if deck.colours.is_empty() || deck.colours != in_order {", "if deck.colours != in_order {")], COLOURS),
+ "colours:another-order-let-through": ([(E, "|| deck.colours != in_order {", "|| deck.colours.len() != in_order.len() {")], COLOURS),
+ "colours:not-held-against-the-list": ([(E, "|| deck.colours != in_order {", "{")], COLOURS),
+ "figure:a-colour-s-key-let-through": ([(D, "if key == \"${letter}_by_turn\" || key ==", "if key ==")], FIGURE),
+ "figure:a-colour-s-zero-key-let-through": ([(D, " || key == \"zero_${letter}_by_turn\" {", " {")], FIGURE),
+ "figure:four-keys-let-through": ([(D, "| \"commander_castable_turn\" => true,", "| \"commander_castable_turn\" => false,")], FIGURE),
+ "figure:the-other-four-let-through": ([(D, "| \"tapped_land_turns\" => true,", "| \"tapped_land_turns\" => false,")], FIGURE),
+ "figure:no-key-looked-for": ([(E, "        if is_standard_key(deck.colours, figure.name) {\n", "        if false {\n")], FIGURE),
+ "cost:nothing-let-through": ([(C, "if text.is_empty() || read != text", "if read != text")], COST),
+ "cost:other-text-let-through": ([(C, "|| read != text ||", "||")], COST),
+ "cost:two-halves-let-through": ([(C, "|| text.contains(\"//\") ||", "||")], COST),
+ "cost:x-let-through": ([(C, " || text.contains(\"{X}\") {", " {")], COST),
+ "cost:a-hybrid-of-other-colours-let-through": ([(C, "        if either & colours == 0 {\n", "        if false {\n")], COST),
+ "cost:the-commander-s-not-checked": ([(E, "deck.typed_cost(deck.commander_cost)?", "cost_of(deck.parse_mana_cost(deck.commander_cost)?)")], COST),
+ "cost:a-rock-s-not-checked": ([(E, "deck.typed_cost(rock.cost)?", "cost_of(deck.parse_mana_cost(rock.cost)?)")], COST),
+}
+UNTOLD = {
+ "none:one-colour-mana-not-tested": ([("pay.blood", "    assert bits_of(pool) & ONE_COLOUR == 0\n", "")], T),
+}
+def pytest(env, *arguments):
+    return subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-rf", "-k", "mutant", "-p", "mutplug",
+                           "-p", "no:cacheprovider", *arguments], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+caught, failed = 0, {}
+runs = {**M, **UNTOLD}
+for name in sys.argv[2:] or list(runs):
+    edits, test = runs[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run(["zsh", str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "COLUMNS": "300", "BLOOD_PARITY_GAMES": "320"}
+    r = pytest(env, test)
+    for line in pytest(env, T + "test_paying.py", T + "test_wire.py").stdout.splitlines():
+        if line.startswith("FAILED"): failed.setdefault(line.partition(" - ")[0].split("::")[1], []).append(name)
+    lines = r.stdout.splitlines()
+    caught += r.returncode == 1
+    print(f"{name}: {test.removeprefix(T) or 'every test'}: {lines[-1] if lines else r.stderr[-200:]}")
+    for line in lines:
+        if line.startswith("FAILED"):
+            case, _, why = line.partition(" - ")
+            how = "the records differ" if why.startswith("AssertionError: assert not {") else "THE PROGRAM STOPPED" if "BloodError" in why else "OTHER"
+            print(f"    {how}: {case.split('::')[1]} | {why[:150]}", flush=True)
+print(f"{caught} of {len(sys.argv[2:] or runs)} caught")
+cases = [line.split("::")[1] for line in pytest(env, "--collect-only", T + "test_paying.py", *(T + "test_wire.py::test_the_binary_refuses_" + name for name in ("what_is_no_mana_of_the_deck", "a_land_of_more_than_one_mana", "colours_that_are_no_list_in_order", "a_declared_cost_that_is_none_of_the_deck_s", "a_figure_named_as_a_key_of_every_record"))).stdout.splitlines() if "::" in line]
+print(f"test_paying.py and the five of test_wire.py that the declaration refuses, {len(cases)} cases, each with how many of these edits fail it, and the first two:")
+for case in cases: print(f"    {len(failed.get(case, []))} {case}: {', '.join(failed.get(case, [])[:2])}")
+--- output
+Tue Dec 29 14:25:53 UTC 2026
+14:25  up 12 days,  5:26, 14 users, load averages: 47.35 39.45 28.28
+pool-of-the-payment-before-kept:spell: test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next: 1 failed, 1 passed, 2 deselected in 0.22s
+    the records differ: test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-nothing-left-over] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+pool-of-the-payment-before-kept:card: test_paying.py::test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next: 2 failed, 2 deselected in 0.11s
+    the records differ: test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-{W}{R}-1] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [6], 4: [6], ...}, {1: [5], 2: [14], 3: [6], 4: [6], ...}), 'w_by_turn': ({1: [1...2]
+    the records differ: test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-{R}{R}-0] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [4], 3: [5], 4: [6], ...}, {1: [5], 2: [14], 3: [6], 4: [6], ...}), 'w_by_turn': ({1: [1...: 
+pool-of-the-payment-before-kept:commander: test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells: 1 failed, 1 passed, 2 deselected in 0.10s
+    the records differ: test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[mutant-{R}{R}-0] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+size-not-tested: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 7 failed, 7 deselected in 0.55s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-its-second-colour] | AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [1], 3: [1], 4: [1], ...}, {1: [1], 2: [2], 3: [2], 4: [2], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-neither-colour] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-from-the-source-of-the-fewest-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-counted-in-what-a-cost-takes] | AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [1], 3: [1], 4: [1], ...}, {1: [1], 2: [2], 3: [2], 4: [2], ...}), 'castable_spell_by_turn': 
+hybrid-not-counted-in-the-size: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 1 failed, 6 passed, 7 deselected in 0.29s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-counted-in-what-a-cost-takes] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+scarcest-by-sources-alone: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 1 failed, 5 passed, 6 deselected in 0.32s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-needs] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+scarcest-by-the-need-at-first: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 1 failed, 5 passed, 6 deselected in 0.41s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-still-needs] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+scarcest-not-sought: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 2 failed, 4 passed, 6 deselected in 0.29s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-the-scarcest-colour-first] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-still-needs] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+scarcest-the-last-of-equals: test_paying.py::test_of_two_colours_as_scarce_the_first_is_paid_first: 1 failed, 1 deselected in 0.26s
+    the records differ: test_of_two_colours_as_scarce_the_first_is_paid_first[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [5], 4: [5], ...}, {1: [3], 2: [4], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [0]...g_
+source-the-last-of-equals: test_paying.py::test_of_two_sources_as_good_the_first_pays: 1 failed, 1 deselected in 0.24s
+    the records differ: test_of_two_sources_as_good_the_first_pays[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+source-the-first-of-all:coloured: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 1 failed, 5 passed, 6 deselected in 0.27s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-from-the-source-of-the-fewest-colours] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+source-the-first-of-all:hybrid: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 1 failed, 6 passed, 7 deselected in 0.31s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-from-the-source-of-the-fewest-colours] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+last-mana-put-in-the-place-of-the-one-taken: test_paying.py::test_the_mana_that_pays_leaves_the_others_as_they_stood: 1 failed, 1 deselected in 0.24s
+    the records differ: test_the_mana_that_pays_leaves_the_others_as_they_stood[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [6], 3: [6], 4: [6], ...}, {1: [3], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...r_
+hybrid-by-one-of-its-colours: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 3 failed, 4 passed, 7 deselected in 0.25s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-its-second-colour] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+hybrid-unpaid-let-through: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 2 failed, 5 passed, 7 deselected in 0.24s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-neither-colour] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+hybrid-in-the-other-order: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 2 failed, 5 passed, 7 deselected in 0.25s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+moved:hybrid-before-the-coloured: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 1 failed, 6 passed, 7 deselected in 0.24s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+left-not-sorted: test_paying.py::test_generic_takes_the_mana_that_does_least: 6 failed, 3 passed, 9 deselected in 0.40s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [1].....
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool] | AssertionError: assert not {'mana_by_turn': ({1: [17], 2: [19], 3: [19], 4: [19], ...}, {1: [17], 2: [18], 3: [19], 4: [19], ...}), 'g_by_turn': ...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+left-sorted-for-generic-alone: test_paying.py::test_what_is_left_stands_in_the_order_generic_takes_it: 1 failed, 1 deselected in 0.18s
+    the records differ: test_what_is_left_stands_in_the_order_generic_takes_it[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [6], 4: [6], ...}, {1: [3], 2: [6], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [2]...: 
+generic-colourless-last: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 7 passed, 9 deselected in 0.31s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+generic-width-not-read: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 7 passed, 9 deselected in 0.35s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+generic-one-colour-as-it-stands: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 7 passed, 9 deselected in 0.30s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [1].....
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+generic-wider-by-its-colours: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 7 passed, 9 deselected in 0.28s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool] | AssertionError: assert not {'mana_by_turn': ({1: [17], 2: [19], 3: [19], 4: [19], ...}, {1: [17], 2: [18], 3: [19], 4: [19], ...}), 'g_by_turn': ...: 
+generic-equals-the-other-way-round: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 7 passed, 9 deselected in 0.37s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool] | AssertionError: assert not {'mana_by_turn': ({1: [17], 2: [19], 3: [19], 4: [19], ...}, {1: [17], 2: [18], 3: [19], 4: [19], ...}), 'g_by_turn': ...: 
+generic-not-taken: test_paying.py::test_generic_takes_the_mana_that_does_least: 8 failed, 1 passed, 9 deselected in 0.32s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool] | AssertionError: assert not {'mana_by_turn': ({1: [17], 2: [19], 3: [19], 4: [19], ...}, {1: [18], 2: [19], 3: [19], 4: [19], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [5], 2: [6], 3: [6], 4: [6], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-after-the-symbols] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [4], 3: [5], 4: [5], ...}, {1: [3], 2: [5], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [1]...: 
+generic-takes-the-dearest: test_paying.py::test_generic_takes_the_mana_that_does_least: 8 failed, 1 passed, 9 deselected in 0.31s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [1].....
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool] | AssertionError: assert not {'mana_by_turn': ({1: [17], 2: [19], 3: [19], 4: [19], ...}, {1: [17], 2: [18], 3: [19], 4: [19], ...}), 'g_by_turn': ...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-after-the-symbols] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [5], 4: [5], ...}, {1: [3], 2: [4], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [1]...: 
+castable:hand-not-priced-first: test_paying.py::test_a_hand_is_priced_whole_before_its_first_spell_is_paid: 1 failed, 1 deselected in 0.20s
+    OTHER: test_a_hand_is_priced_whole_before_its_first_spell_is_paid[mutant] | assert (0, '{"chunks...0,"2":0}}]]}') == (2, '')
+castable:the-turn-s-last-hand-priced-first: test_refusals.py::test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays: 1 failed, 1 deselected in 0.21s
+    THE PROGRAM STOPPED: test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays[mutant] | run.BloodError: exit 2: mana_simulation_anvil_chorus: {2/W} in {2/W} is not priced here: this module reads numbers, {X}, W, two-colour hybrid sy...
+castable:pool-of-the-last-point: test_storage_between_games.py::test_a_turn_is_read_at_its_own_points: 1 failed, 1 deselected in 0.21s
+    the records differ: test_a_turn_is_read_at_its_own_points[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 0, 3: 0, 4: 0, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...})}
+search:the-mana-out-gathered-in-left: test_paying.py::test_what_a_search_leaves_is_kept_while_it_finds_its_land: 1 failed, 1 deselected in 0.19s
+    the records differ: test_what_a_search_leaves_is_kept_while_it_finds_its_land[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+search:made-before-left: test_storage_between_games.py::test_a_point_holds_what_is_left_and_then_what_was_made: 1 failed, 1 deselected in 0.21s
+    the records differ: test_a_point_holds_what_is_left_and_then_what_was_made[mutant] | AssertionError: assert not {'w_by_turn': ({1: [0], 2: [2], 3: [3], 4: [3], ...}, {1: [0], 2: [1], 3: [3], 4: [3], ...}), 'castable_spell_by_turn': ({1
+rock:made-before-left: test_paying.py::test_a_rock_s_mana_stands_after_what_its_cost_leaves: 1 failed, 1 deselected in 0.19s
+    the records differ: test_a_rock_s_mana_stands_after_what_its_cost_leaves[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [5], 3: [5], 4: [5], ...}, {1: [2], 2: [4], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [0]...r_
+creature:next-point-not-from-left: test_paying.py::test_what_is_left_stands_in_the_order_generic_takes_it: 1 failed, 1 deselected in 0.21s
+    the records differ: test_what_is_left_stands_in_the_order_generic_takes_it[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [6], 3: [6], 4: [6], ...}, {1: [3], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [2]...: 
+payoff:next-point-not-from-left: test_numbered_cards.py::test_payoffs_are_cast_as_they_stand_in_the_hand: 1 failed, 1 deselected in 0.19s
+    the records differ: test_payoffs_are_cast_as_they_stand_in_the_hand[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 0, ...}, {1: 1, 2: 1, 3: 0, 4: 0, ...}), 'engine_ready_by_turn': ({1: 0, 
+commander:next-point-not-from-left: test_storage_between_games.py::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay: 1 failed, 1 deselected in 0.21s
+    the records differ: test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 2, 2: 2, 3: 0, 4: 1, ...}, {1: 2, 2: 2, 3: 0, 4: 1, ...}), 'engine_ready_by_turn': ({1: 0, 
+cast:an-unpaid-card-leaves-the-hand: test_storage_between_games.py::test_a_search_finds_a_land_of_its_own_library: 1 failed, 1 deselected in 0.25s
+    the records differ: test_a_search_finds_a_land_of_its_own_library[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [3, 3], ...}, {1: [1, 1], 2: [2, 2], 3: [2, 2], 4: [2, 2], ...}...2]
+nothing-paid-from-an-empty-pool: test_paying.py::test_a_cost_of_no_mana_is_paid_from_an_empty_pool: 1 failed, 1 deselected in 0.19s
+    the records differ: test_a_cost_of_no_mana_is_paid_from_an_empty_pool[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+a-mana-taken-at-least: test_paying.py::test_a_phyrexian_symbol_takes_no_mana: 1 failed, 1 deselected in 0.19s
+    the records differ: test_a_phyrexian_symbol_takes_no_mana[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [5], 3: [5], 4: [5], ...}, {1: [2], 2: [4], 3: [5], 4: [5], ...}), 'w_by_turn': ({1: [1]...: 
+coloured-unpaid-let-through: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 2 failed, 4 passed, 6 deselected in 0.23s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-needs] | AssertionError: assert not {'commander_castable_turn': ([], [1]), 'commander_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...})}
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-too-few-of-a-colour] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+the-last-mana-taken-for-the-one-found: test_paying.py::test_the_mana_that_pays_leaves_the_others_as_they_stood: 1 failed, 1 deselected in 0.19s
+    the records differ: test_the_mana_that_pays_leaves_the_others_as_they_stood[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [6], 3: [6], 4: [6], ...}, {1: [3], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...r_
+a-colour-s-symbols-counted-once: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 2 failed, 4 passed, 6 deselected in 0.22s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-too-few-mana] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-too-few-of-a-colour] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+generic-one-at-least: test_paying.py::test_generic_takes_the_mana_that_does_least: 1 failed, 8 passed, 9 deselected in 0.14s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-none] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...g_
+paid-from-what-the-payment-before-left:spell: test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next: 1 failed, 1 passed, 2 deselected in 0.19s
+    the records differ: test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-nothing-taken] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+paid-from-what-the-payment-before-left:commander: test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells: 1 failed, 1 passed, 2 deselected in 0.08s
+    the records differ: test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[mutant-{W}{R}-1] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+x-counted-one: test_paying.py::test_a_cost_of_no_mana_is_paid_from_an_empty_pool: 1 failed, 1 deselected in 0.19s
+    the records differ: test_a_cost_of_no_mana_is_paid_from_an_empty_pool[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+unstable-sort: test_paying.py::test_generic_takes_the_mana_that_does_least: 1 failed, 8 passed, 9 deselected in 0.28s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool] | AssertionError: assert not {'mana_by_turn': ({1: [17], 2: [19], 3: [19], 4: [19], ...}, {1: [17], 2: [18], 3: [19], 4: [19], ...}), 'g_by_turn': ...: 
+commander-probe:pool-of-the-last-point: test_storage_between_games.py::test_a_turn_pays_from_its_own_last_point: 1 failed, 1 deselected in 0.19s
+    the records differ: test_a_turn_pays_from_its_own_last_point[mutant] | AssertionError: assert not {'commander_castable_turn': ([2], [3]), 'commander_by_turn': ({1: 0, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 1, 4: 1, ...})
+reader:a-symbol-twice-summed: test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck: 6 failed, 21 passed, 27 deselected in 0.33s
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-in-the-second-mana] | assert 'makes: "C RWR" is more than one mana\n' in (None, 'makes: "C RWR" is no mana\n')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-in-the-second-mana] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-in-the-second-mana] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+reader:colourless-beside-a-colour: test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck: 6 failed, 21 passed, 27 deselected in 0.32s
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-colourless-or-white] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-red-or-colourless] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-colourless-or-white] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-red-or-colourless] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-colourless-or-white] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-red-or-colourless] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+reader:any-colour-for-the-deck-s: test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck: 6 failed, 21 passed, 27 deselected in 0.43s
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-a-colour-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-one-of-two-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-a-colour-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-one-of-two-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-a-colour-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-one-of-two-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+reader:a-word-s-letters-not-checked: test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck: 21 failed, 6 passed, 27 deselected in 0.41s
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-colourless-twice] | AssertionError: assert (101, '') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-in-the-second-mana] | assert 'makes: "C RWR" is more than one mana\n' in (None, 'makes: "C RWR" is no mana\n')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-colourless-or-white] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-red-or-colourless] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-a-colour-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-one-of-two-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-colourless-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-in-the-second-mana] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-colourless-or-white] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-red-or-colourless] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-a-colour-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-one-of-two-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-colourless-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-in-the-second-mana] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-colourless-or-white] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-red-or-colourless] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-a-colour-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-one-of-two-outside-the-deck-s] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+reader:no-mana-let-through: test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck: 6 failed, 21 passed, 27 deselected in 0.44s
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-blanks] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-blanks] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-blanks] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+land:more-than-one-mana-let-through: test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana: 2 failed, 2 deselected in 0.20s
+    OTHER: test_the_binary_refuses_a_land_of_more_than_one_mana[mutant-W R] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_land_of_more_than_one_mana[mutant-C C C] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+land:two-mana-let-through: test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana: 1 failed, 1 passed, 2 deselected in 0.19s
+    OTHER: test_the_binary_refuses_a_land_of_more_than_one_mana[mutant-W R] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+colours:none-let-through: test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order: 1 failed, 3 passed, 4 deselected in 0.21s
+    OTHER: test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-none] | assert 'makes: "W" is no mana\n' in (None, 'colours: "" is no list of colours in the order WUBRG\n')
+colours:another-order-let-through: test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order: 1 failed, 3 passed, 4 deselected in 0.20s
+    OTHER: test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-in-another-order] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+colours:not-held-against-the-list: test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order: 3 failed, 1 passed, 4 deselected in 0.21s
+    OTHER: test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-white-twice] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-red-twice-in-a-row] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-in-another-order] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+figure:a-colour-s-key-let-through: test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record: 1 failed, 9 passed, 10 deselected in 0.22s
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-w_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+figure:a-colour-s-zero-key-let-through: test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record: 1 failed, 9 passed, 10 deselected in 0.23s
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-zero_r_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+figure:four-keys-let-through: test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record: 4 failed, 6 passed, 10 deselected in 0.26s
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-mana_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-hand_land_counts] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-mulligan_attempts] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-commander_castable_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+figure:the-other-four-let-through: test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record: 4 failed, 6 passed, 10 deselected in 0.28s
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-commander_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-castable_spell_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-curve_out_games] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-tapped_land_turns] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+figure:no-key-looked-for: test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record: 10 failed, 10 deselected in 0.27s
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-w_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-zero_r_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-mana_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-hand_land_counts] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-mulligan_attempts] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-commander_castable_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-commander_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-castable_spell_by_turn] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-curve_out_games] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-tapped_land_turns] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:nothing-let-through: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 2 failed, 14 passed, 16 deselected in 0.28s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:other-text-let-through: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 6 failed, 10 passed, 16 deselected in 0.37s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-no-braces] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-blank-between] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-brace-left-open] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-no-braces] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-blank-between] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-brace-left-open] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:two-halves-let-through: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 2 failed, 14 passed, 16 deselected in 0.27s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-two-halves-in-a-symbol] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-two-halves-in-a-symbol] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:x-let-through: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 2 failed, 14 passed, 16 deselected in 0.26s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-x] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-x] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:a-hybrid-of-other-colours-let-through: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 2 failed, 14 passed, 16 deselected in 0.30s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-hybrid-of-other-colours] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-hybrid-of-other-colours] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:the-commander-s-not-checked: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 8 failed, 8 passed, 16 deselected in 0.36s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-no-braces] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-blank-between] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-brace-left-open] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-two-halves] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-two-halves-in-a-symbol] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-x] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-hybrid-of-other-colours] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+cost:a-rock-s-not-checked: test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s: 8 failed, 8 passed, 16 deselected in 0.32s
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-nothing] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-no-braces] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-blank-between] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-brace-left-open] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-two-halves] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-two-halves-in-a-symbol] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-x] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+    OTHER: test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-hybrid-of-other-colours] | assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+none:one-colour-mana-not-tested: every test: 192 passed, 356 deselected in 5.59s
+69 of 70 caught
+test_paying.py and the five of test_wire.py that the declaration refuses, 96 cases, each with how many of these edits fail it, and the first two:
+    4 test_coloured_symbols_are_paid_scarcest_first[mutant-from-the-source-of-the-fewest-colours]: size-not-tested, source-the-first-of-all:coloured
+    3 test_coloured_symbols_are_paid_scarcest_first[mutant-the-scarcest-colour-first]: size-not-tested, scarcest-not-sought
+    4 test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-needs]: size-not-tested, scarcest-by-sources-alone
+    4 test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-still-needs]: size-not-tested, scarcest-by-the-need-at-first
+    3 test_coloured_symbols_are_paid_scarcest_first[mutant-too-few-mana]: size-not-tested, nothing-paid-from-an-empty-pool
+    4 test_coloured_symbols_are_paid_scarcest_first[mutant-too-few-of-a-colour]: size-not-tested, nothing-paid-from-an-empty-pool
+    14 test_of_two_colours_as_scarce_the_first_is_paid_first[mutant]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    13 test_of_two_sources_as_good_the_first_pays[mutant]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    17 test_the_mana_that_pays_leaves_the_others_as_they_stood[mutant]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    3 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-its-second-colour]: size-not-tested, hybrid-by-one-of-its-colours
+    3 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-neither-colour]: size-not-tested, hybrid-unpaid-let-through
+    3 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed]: size-not-tested, hybrid-in-the-other-order
+    10 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    4 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-from-the-source-of-the-fewest-colours]: size-not-tested, source-the-first-of-all:coloured
+    4 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols]: size-not-tested, hybrid-by-one-of-its-colours
+    3 test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-counted-in-what-a-cost-takes]: size-not-tested, hybrid-not-counted-in-the-size
+    9 test_generic_takes_the_mana_that_does_least[mutant-colourless-first]: left-not-sorted, generic-colourless-last
+    15 test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    9 test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three]: left-not-sorted, generic-width-not-read
+    13 test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    13 test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    16 test_generic_takes_the_mana_that_does_least[mutant-among-equals-in-a-long-pool]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    14 test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    14 test_generic_takes_the_mana_that_does_least[mutant-after-the-symbols]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    12 test_generic_takes_the_mana_that_does_least[mutant-none]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    16 test_what_is_left_stands_in_the_order_generic_takes_it[mutant]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    14 test_a_rock_s_mana_stands_after_what_its_cost_leaves[mutant]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    7 test_what_a_search_leaves_is_kept_while_it_finds_its_land[mutant]: size-not-tested, castable:pool-of-the-last-point
+    3 test_a_cost_of_no_mana_is_paid_from_an_empty_pool[mutant]: size-not-tested, nothing-paid-from-an-empty-pool
+    9 test_a_phyrexian_symbol_takes_no_mana[mutant]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    5 test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-nothing-taken]: size-not-tested, nothing-paid-from-an-empty-pool
+    8 test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-nothing-left-over]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    14 test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-{W}{R}-1]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    14 test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-{R}{R}-0]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    6 test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[mutant-{W}{R}-1]: size-not-tested, hybrid-unpaid-let-through
+    8 test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[mutant-{R}{R}-0]: pool-of-the-payment-before-kept:spell, pool-of-the-payment-before-kept:card
+    1 test_a_hand_is_priced_whole_before_its_first_spell_is_paid[mutant]: castable:hand-not-priced-first
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-colourless-twice]: reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-white-twice]: reader:a-symbol-twice-summed, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-in-the-second-mana]: reader:a-symbol-twice-summed, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-colourless-or-white]: reader:colourless-beside-a-colour, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-red-or-colourless]: reader:colourless-beside-a-colour, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-a-colour-outside-the-deck-s]: reader:any-colour-for-the-deck-s, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-one-of-two-outside-the-deck-s]: reader:any-colour-for-the-deck-s, reader:a-word-s-letters-not-checked
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-nothing]: reader:no-mana-let-through
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-lands-blanks]: reader:no-mana-let-through
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-colourless-twice]: reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-white-twice]: reader:a-symbol-twice-summed, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-in-the-second-mana]: reader:a-symbol-twice-summed, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-colourless-or-white]: reader:colourless-beside-a-colour, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-red-or-colourless]: reader:colourless-beside-a-colour, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-a-colour-outside-the-deck-s]: reader:any-colour-for-the-deck-s, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-one-of-two-outside-the-deck-s]: reader:any-colour-for-the-deck-s, reader:a-word-s-letters-not-checked
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-nothing]: reader:no-mana-let-through
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-rocks-blanks]: reader:no-mana-let-through
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-colourless-twice]: reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-white-twice]: reader:a-symbol-twice-summed, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-in-the-second-mana]: reader:a-symbol-twice-summed, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-colourless-or-white]: reader:colourless-beside-a-colour, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-red-or-colourless]: reader:colourless-beside-a-colour, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-a-colour-outside-the-deck-s]: reader:any-colour-for-the-deck-s, reader:a-word-s-letters-not-checked
+    2 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-one-of-two-outside-the-deck-s]: reader:any-colour-for-the-deck-s, reader:a-word-s-letters-not-checked
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-nothing]: reader:no-mana-let-through
+    1 test_the_binary_refuses_what_is_no_mana_of_the_deck[mutant-creatures-blanks]: reader:no-mana-let-through
+    2 test_the_binary_refuses_a_land_of_more_than_one_mana[mutant-W R]: land:more-than-one-mana-let-through, land:two-mana-let-through
+    1 test_the_binary_refuses_a_land_of_more_than_one_mana[mutant-C C C]: land:more-than-one-mana-let-through
+    1 test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-white-twice]: colours:not-held-against-the-list
+    1 test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-red-twice-in-a-row]: colours:not-held-against-the-list
+    2 test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-in-another-order]: colours:another-order-let-through, colours:not-held-against-the-list
+    1 test_the_binary_refuses_colours_that_are_no_list_in_order[mutant-none]: colours:none-let-through
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-nothing]: cost:nothing-let-through, cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-no-braces]: cost:other-text-let-through, cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-blank-between]: cost:other-text-let-through, cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-brace-left-open]: cost:other-text-let-through, cost:the-commander-s-not-checked
+    1 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-two-halves]: cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-two-halves-in-a-symbol]: cost:two-halves-let-through, cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-x]: cost:x-let-through, cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-commander-a-hybrid-of-other-colours]: cost:a-hybrid-of-other-colours-let-through, cost:the-commander-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-nothing]: cost:nothing-let-through, cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-no-braces]: cost:other-text-let-through, cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-blank-between]: cost:other-text-let-through, cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-brace-left-open]: cost:other-text-let-through, cost:a-rock-s-not-checked
+    1 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-two-halves]: cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-two-halves-in-a-symbol]: cost:two-halves-let-through, cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-x]: cost:x-let-through, cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[mutant-rock-a-hybrid-of-other-colours]: cost:a-hybrid-of-other-colours-let-through, cost:a-rock-s-not-checked
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-w_by_turn]: figure:a-colour-s-key-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-zero_r_by_turn]: figure:a-colour-s-zero-key-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-mana_by_turn]: figure:four-keys-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-hand_land_counts]: figure:four-keys-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-mulligan_attempts]: figure:four-keys-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-commander_castable_turn]: figure:four-keys-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-commander_by_turn]: figure:the-other-four-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-castable_spell_by_turn]: figure:the-other-four-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-curve_out_games]: figure:the-other-four-let-through, figure:no-key-looked-for
+    2 test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[mutant-tapped_land_turns]: figure:the-other-four-let-through, figure:no-key-looked-for
+exit 0
+Tue Dec 29 14:30:31 UTC 2026
+14:30  up 12 days,  5:31, 14 users, load averages: 27.41 34.43 29.45

@@ -1,0 +1,16 @@
+Command, from the repository root, b.sh and mutplug.py of mutations_payment_5fd7533b_run1.txt and the script below in one scratch folder: uv run python FOLDER/mutate4.py . nothing-paid-from-an-empty-pool a-mana-taken-at-least
+Settings: as run 1, whose script this is with two mutants more; only those two are run.
+--- mutate4.py, the lines added
+ "nothing-paid-from-an-empty-pool": ([("pay.blood", "    if pool.len() < cost.total() {\n", "    if pool.is_empty() || pool.len() < cost.total() {\n")], pays("a_cost_of_no_mana_is_paid_from_an_empty_pool")),
+ "a-mana-taken-at-least": ([("pay.blood", "    left.drop_front(cost.generic)\n", "    left.drop_front(std.num.max(1, cost.generic))\n")], pays("a_phyrexian_symbol_takes_no_mana")),
+--- output
+Tue Dec 29 13:29:47 UTC 2026
+13:29  up 12 days,  4:30, 14 users, load averages: 9.27 7.21 11.17
+nothing-paid-from-an-empty-pool: test_paying.py::test_a_cost_of_no_mana_is_paid_from_an_empty_pool: 1 failed, 1 deselected in 0.20s
+    the records differ: test_a_cost_of_no_mana_is_paid_from_an_empty_pool[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [1], 3: [1], 4: [1], ...}, {1: [0], 2: [0], 3: [0], 4: [0], ...}), 'castable_spell_by_turn': 
+a-mana-taken-at-least: test_paying.py::test_a_phyrexian_symbol_takes_no_mana: 1 failed, 1 deselected in 0.20s
+    the records differ: test_a_phyrexian_symbol_takes_no_mana[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [5], 3: [5], 4: [5], ...}, {1: [2], 2: [4], 3: [5], 4: [5], ...}), 'w_by_turn': ({1: [1]...: 
+2 of 2 caught
+exit 0
+Tue Dec 29 13:29:52 UTC 2026
+13:29  up 12 days,  4:30, 14 users, load averages: 10.53 7.50 11.25

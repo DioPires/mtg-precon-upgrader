@@ -1,5 +1,7 @@
 /// Payment (`generic_order` to `pay_symbols` of mana_engine_lib.py, whose
-/// docstrings give the rules and their known limits).
+/// docstrings give the rules and their known limits). It makes no list: it works
+/// in `left`, a list of the caller's that it fills anew, and only reads the pool,
+/// so a payment that fails partway leaves nothing to undo.
 namespace mana
 
 /// The place of a mana among those that pay generic (`pay`).
@@ -17,44 +19,38 @@ priv fn symbol_order(mana: u64) -> (u64, bool) {
     ((mana & (COLOURED | COLOURLESS)).popcount(), mana >= RESTRICTED)
 }
 
-/// What is left after `cost`, or `.None` when this rule cannot pay it: the
-/// coloured and hybrid symbols first, then generic, in `generic_order`.
-pub fn pay(pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
-    if pool.len() < cost.total() {
-        return .None
+/// Whether this rule can pay `cost`; then `left` holds what is left of `pool`:
+/// the coloured and hybrid symbols are paid first, then generic, in
+/// `generic_order`, in which the rest stands. Where it cannot, `left` holds
+/// nothing of use.
+pub fn pay(pool: Vec<u64>, cost: Cost, mut left: Vec<u64>) -> bool {
+    if !payable(pool, cost, mut left) {
+        return false
     }
-    let group: u64 = 0
-    for mana in pool {
-        if mana & ONE_COLOUR != 0 {
-            group = mana
-            break
-        }
-    }
-    let colours: Vec<u64> = [0]
-    for symbol in WUBRG {
-        if group & bit(symbol) != 0 {
-            colours.push(bit(symbol))
-        }
-    }
-    for colour in colours {
-        let of_colour = [if mana & ONE_COLOUR != 0 { colour } else { mana } for mana in pool]
-        if pay_symbols(of_colour, cost) is .Some(rest) {
-            let left = [if mana != 0 { mana } else { group } for mana in rest]
-            left.sort_by_key { mana => generic_order(mana) }
-            left = left.slice(cost.generic, left.len())
-            assert group == 0
-            return .Some(left)
-        }
-    }
-    .None
+    // Stable, and without a list of its own up to 256 mana.
+    left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) }
+    left.drop_front(cost.generic)
+    true
 }
 
-/// What is left after the coloured and hybrid symbols of `cost`, or `.None`:
-/// each coloured symbol in turn, the colour with the fewest sources for what it
-/// still needs first, from the source of the fewest colours; then each hybrid
-/// symbol. Among equals the first.
-priv fn pay_symbols(pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
-    let left = pool.clone()
+/// The answer of `pay` alone, for a caller that spends nothing; `left` holds
+/// nothing of use. Any mana pays generic, so once the symbols are paid the pool's
+/// size, tested first, says the rest.
+pub fn payable(pool: Vec<u64>, cost: Cost, mut left: Vec<u64>) -> bool {
+    if pool.len() < cost.total() {
+        return false
+    }
+    assert bits_of(pool) & ONE_COLOUR == 0
+    left.clear()
+    left.append_copy(pool)
+    pay_symbols(mut left, cost)
+}
+
+/// Takes the coloured and hybrid symbols of `cost` out of `left`, or says that it
+/// cannot: each coloured symbol in turn, the colour with the fewest sources for
+/// what it still needs first, from the source of the fewest colours; then each
+/// hybrid symbol. Among equals the first.
+priv fn pay_symbols(mut left: Vec<u64>, cost: Cost) -> bool {
     let needed = cost.pips
     let symbols: u64 = 0
     for need in needed {
@@ -65,49 +61,47 @@ priv fn pay_symbols(pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
         let fewest: Option<f64> = .None
         for colour in 0..5 {
             if needed[colour] == 0 { continue }
-            let ratio = sources(left, colour).len().to_f64() / needed[colour].to_f64()
+            let ratio = sources(left, colour).to_f64() / needed[colour].to_f64()
             if fewest is .Some(least) && ratio >= least { continue }
             fewest = .Some(ratio)
             scarcest = colour
         }
-        if sources(left, scarcest).is_empty() {
-            return .None
+        if !take(mut left, 1 << scarcest) {
+            return false
         }
-        let paid = first_by_symbol_order(sources(left, scarcest))
-        remove_mana(mut left, paid)
         needed[scarcest] -= 1
     }
     for either in cost.hybrid {
-        let fits = [mana for mana in left if mana & either != 0]
-        if fits.is_empty() {
-            return .None
-        }
-        remove_mana(mut left, first_by_symbol_order(fits))
-    }
-    .Some(left)
-}
-
-priv fn sources(left: Vec<u64>, colour: u64) -> Vec<u64> {
-    [mana for mana in left if mana & (1 << colour) != 0]
-}
-
-/// The first of the lowest `symbol_order`; `fits` holds one or more.
-priv fn first_by_symbol_order(fits: Vec<u64>) -> u64 {
-    let best = fits[0]
-    let least = symbol_order(best)
-    for place in 1..fits.len() {
-        let order = symbol_order(fits[place])
-        if order < least {
-            best = fits[place]
-            least = order
+        if !take(mut left, either) {
+            return false
         }
     }
-    best
+    true
 }
 
-/// Takes the first mana equal to `paid` out.
-priv fn remove_mana(mut left: Vec<u64>, paid: u64) {
-    let place = left.index_of(paid) ?? left.len()
-    assert place < left.len()
-    let _ = left.try_remove(place)
+/// How many of `left` make this colour.
+priv fn sources(left: Vec<u64>, colour: u64) -> u64 {
+    let found: u64 = 0
+    for mana in left {
+        if mana & (1 << colour) != 0 {
+            found += 1
+        }
+    }
+    found
+}
+
+/// Takes out one mana that may be one of `colours`, the first of the lowest
+/// `symbol_order`, or says that there is none.
+priv fn take(mut left: Vec<u64>, colours: u64) -> bool {
+    let best: Option<u64> = .None
+    let least = symbol_order(0)
+    for place in 0..left.len() {
+        if left[place] & colours == 0 { continue }
+        let order = symbol_order(left[place])
+        if best is .Some(_) && order >= least { continue }
+        best = .Some(place)
+        least = order
+    }
+    let .Some(place) = best else { return false }
+    left.try_remove(place).is_some()
 }

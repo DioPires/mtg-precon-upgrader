@@ -43,6 +43,13 @@ The binary's side
 - Refused by a binary that holds cards as numbers (``engine-1b/``; Python and
   stage 1 play it): a decklist of more than 256 different names, before the
   chunk's first game and after every fault below that is found there.
+- Refused since ``payment`` (the binaries listed before it play it), as Python's
+  declaration refuses it, or the adapter, before anything is played: ``colours`` that
+  are none, twice there or not in the order WUBRG; a ``makes`` that holds no
+  mana, or a word that is not "C" or some of the deck's colours, none twice; a
+  land of more than one mana; a declared cost that is not symbols alone, has
+  two halves or {X}, or holds a hybrid symbol of no colour of the deck; and a
+  figure named as a key that every record of the deck has.
 - Refused as Python refuses them, with its message or one that holds the same
   card name or ``{symbol}``: a land with no entry in ``lands``, before the
   chunk's first game (``ManaEngine.land``); a decklist card that ``cards``

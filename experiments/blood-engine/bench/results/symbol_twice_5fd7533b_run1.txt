@@ -1,0 +1,194 @@
+Commands, zsh, from the repository root: uv run --with pytest python twice.py; uv run --with pytest python -m pytest --no-header -v -k 'twice and payment' experiments/blood-engine/tests/test_wire.py
+Settings: BLOOD_PARITY_GAMES counts for nothing here; binary payment sha1 5fd7533bde7913577471d6448fb35edbe7824f7f
+--- twice.py
+"""python twice.py: what each listed binary does with a request whose land, rock or creature makes a mana that names a
+symbol twice: the request of test_wire.py's test, one game."""
+import sys
+from dataclasses import replace
+sys.path[:0] = ["experiments/blood-engine/adapter", "experiments/blood-engine/tests", "scripts"]
+import run
+from test_wire import request
+for label, stage in run.STAGES.items():
+    for table in ("lands", "rocks", "creatures"):
+        for makes in ("CC", "WW", "C RWR"):
+            whole = request(); first, *others = getattr(whole.deck, table)
+            done = run.answered(replace(whole, deck=replace(whole.deck, **{table: [replace(first, makes=makes), *others]})), label)
+            last = [line for line in done.stderr.splitlines() if not line.startswith("chunk ")][:2]
+            print(f"{label} {stage.sha1[:8]} {table} {makes!r}: exit {done.returncode}, {len(done.stdout)} bytes on stdout; stderr: {last}")
+--- output
+Tue Dec 29 13:50:14 UTC 2026
+13:50  up 12 days,  4:50, 14 users, load averages: 10.43 7.87 7.73
+stage1 0914dc2b lands 'CC': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b lands 'WW': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b lands 'C RWR': exit 0, 853 bytes on stdout; stderr: []
+stage1 0914dc2b rocks 'CC': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b rocks 'WW': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b rocks 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b creatures 'CC': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b creatures 'WW': exit 0, 852 bytes on stdout; stderr: []
+stage1 0914dc2b creatures 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d lands 'CC': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d lands 'WW': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d lands 'C RWR': exit 0, 853 bytes on stdout; stderr: []
+lto 24d00a1d rocks 'CC': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d rocks 'WW': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d rocks 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d creatures 'CC': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d creatures 'WW': exit 0, 852 bytes on stdout; stderr: []
+lto 24d00a1d creatures 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 lands 'CC': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 lands 'WW': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 lands 'C RWR': exit 0, 853 bytes on stdout; stderr: []
+ids 05f511b1 rocks 'CC': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 rocks 'WW': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 rocks 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 creatures 'CC': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 creatures 'WW': exit 0, 852 bytes on stdout; stderr: []
+ids 05f511b1 creatures 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c lands 'CC': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c lands 'WW': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c lands 'C RWR': exit 0, 853 bytes on stdout; stderr: []
+buffers 6ce3437c rocks 'CC': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c rocks 'WW': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c rocks 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c creatures 'CC': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c creatures 'WW': exit 0, 852 bytes on stdout; stderr: []
+buffers 6ce3437c creatures 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b lands 'CC': exit 101, 0 bytes on stdout; stderr: ['blood trap: assertion_failed in mana-engine:mana.payable at pay.blood:43', 'backtrace:']
+payment 5fd7533b lands 'WW': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b lands 'C RWR': exit 0, 853 bytes on stdout; stderr: []
+payment 5fd7533b rocks 'CC': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b rocks 'WW': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b rocks 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b creatures 'CC': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b creatures 'WW': exit 0, 852 bytes on stdout; stderr: []
+payment 5fd7533b creatures 'C RWR': exit 0, 852 bytes on stdout; stderr: []
+============================= test session starts ==============================
+collecting ... collected 206 items / 195 deselected / 11 selected
+
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-card-twice] PASSED [  9%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-position-twice] PASSED [ 18%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-colourless-twice] FAILED [ 27%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-white-twice] FAILED [ 36%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-in-the-second-mana] FAILED [ 45%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-colourless-twice] FAILED [ 54%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-white-twice] FAILED [ 63%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-in-the-second-mana] FAILED [ 72%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-colourless-twice] FAILED [ 81%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-white-twice] FAILED [ 90%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-in-the-second-mana] FAILED [100%]
+
+=================================== FAILURES ===================================
+E   AssertionError: assert (101, '') == (2, '')
+      
+      At index 0 diff: 101 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      +     101,
+            '',
+        )
+experiments/blood-engine/tests/test_wire.py:458: AssertionError: assert (101, '') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:458: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-colourless-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-white-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-in-the-second-mana]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-colourless-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-white-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-in-the-second-mana]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-colourless-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-white-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-in-the-second-mana]
+================= 9 failed, 2 passed, 195 deselected in 0.10s ==================
+exit 1
+Tue Dec 29 13:50:15 UTC 2026
+13:50  up 12 days,  4:50, 14 users, load averages: 10.56 7.93 7.75

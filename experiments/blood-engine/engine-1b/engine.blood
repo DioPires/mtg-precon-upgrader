@@ -68,11 +68,14 @@ pub struct ManaDeck {
 
 /// The wire's tables by name, in the order written.
 pub fn ManaDeck.of(deck: mana.wire.ManaDeck) -> ManaDeck fails { Refusal } {
-    let colours: [u8] = deck.colours
-    for colour in colours {
-        if bit(colour) & COLOURED == 0 {
-            fail Refusal { message: "colours: \"${deck.colours}\" is no list of colours" }
+    let in_order = ""
+    for place in 0..5 {
+        if deck.colours.contains("WUBRG"[place..place + 1]) {
+            in_order.push("WUBRG"[place..place + 1])
         }
+    }
+    if deck.colours.is_empty() || deck.colours != in_order {
+        fail Refusal { message: "colours: \"${deck.colours}\" is no list of colours in the order WUBRG" }
     }
     let lands: Map<str, Land> = Map.new()
     for land in deck.lands {
@@ -103,6 +106,9 @@ pub fn ManaDeck.of(deck: mana.wire.ManaDeck) -> ManaDeck fails { Refusal } {
     let figures: Map<str, u64> = Map.new()
     for figure in deck.figures {
         check_new(figures, "figures", figure.name)?
+        if is_standard_key(deck.colours, figure.name) {
+            fail Refusal { message: "figures: ${figure.name} is a key of every record of the deck" }
+        }
         figures.insert(figure.name.clone(), figure.least)
     }
     ManaDeck {
@@ -176,7 +182,7 @@ pub struct ManaEngine {
 }
 
 pub fn ManaEngine.new(move deck: ManaDeck) -> ManaEngine fails { Refusal } {
-    let commander = cost_of(deck.parse_mana_cost(deck.commander_cost)?)
+    let commander = deck.typed_cost(deck.commander_cost)?
     let makes: Map<str, Vec<u64>> = Map.new()
     let rock_costs: Map<str, Cost> = Map.new()
     let mulligan_sources: Set<str> = Set.new()
@@ -184,22 +190,26 @@ pub fn ManaEngine.new(move deck: ManaDeck) -> ManaEngine fails { Refusal } {
     of_types.insert("Basic", deck.lands_of("Basic"))
     for name in deck.lands.keys_view() {
         let land = at(deck.lands, name)
-        makes.insert(name.clone(), pool_of(land.makes)?)
+        let pool = deck.pool_of(land.makes)?
+        if pool.len() > 1 {
+            fail Refusal { message: "makes: \"${land.makes}\" is more than one mana" }
+        }
+        makes.insert(name.clone(), pool)
         if land.entry is .NeedsLand { types, .. } {
             of_types.insert(types.clone(), deck.lands_of(types))
         }
     }
     for name in deck.rocks.keys_view() {
         let rock = at(deck.rocks, name)
-        makes.insert(name.clone(), pool_of(rock.makes)?)
-        rock_costs.insert(name.clone(), cost_of(deck.parse_mana_cost(rock.cost)?))
+        makes.insert(name.clone(), deck.pool_of(rock.makes)?)
+        rock_costs.insert(name.clone(), deck.typed_cost(rock.cost)?)
         if rock.keeps {
             mulligan_sources.insert(name.clone())
         }
     }
     for name in deck.creatures.keys_view() {
         let creature = at(deck.creatures, name)
-        makes.insert(name.clone(), pool_of(creature.makes)?)
+        makes.insert(name.clone(), deck.pool_of(creature.makes)?)
         if creature.keeps {
             mulligan_sources.insert(name.clone())
         }
@@ -415,16 +425,13 @@ priv fn ManaEngine.deal(engine: ManaEngine, move before: Game, decklist: Vec<man
 /// Whether a point of the turn pays for a spell in the hand then. Every cost in
 /// that hand is read, so one that is not priced is refused beside a payable one;
 /// a card with no cost is passed over.
-priv fn castable(engine: ManaEngine, tables: Tables, game: Game, mut cards: Cards) -> bool fails { Refusal } {
+priv fn castable(engine: ManaEngine, tables: Tables, game: Game, mut cards: Cards, mut left: Vec<u64>) -> bool fails { Refusal } {
     for point in game.points.now() {
-        let costs: Vec<Cost> = []
         for card in point.hand {
-            if cards.spell(engine.deck, tables, card)? is .Some(cost) {
-                costs.push(price(engine.deck, card, cost, point.offs).to_owned())
-            }
+            let _ = cards.spell(engine.deck, tables, card)?
         }
-        for cost in costs {
-            if engine.pay(point.pool, cost).is_some() {
+        for card in point.hand {
+            if cards.spell(engine.deck, tables, card)? is .Some(cost) && engine.payable(point.pool, price(engine.deck, card, cost, point.offs), mut left) {
                 return true
             }
         }
@@ -484,7 +491,7 @@ pub fn ManaEngine.run_simulation(engine: ManaEngine, decklist: Vec<str>, metadat
             let paying: u64 = 0
             if commander_turn is .None {
                 for point in game.points.now() {
-                    if engine.pay(point.pool, point.commander).is_some() {
+                    if engine.payable(point.pool, point.commander, mut scratch.left) {
                         paying += 1
                     }
                 }
@@ -493,7 +500,7 @@ pub fn ManaEngine.run_simulation(engine: ManaEngine, decklist: Vec<str>, metadat
                 commander_turn = .Some(t)
             }
             add(mut record.commander_by_turn, t, commander_turn.is_some())
-            let castable = castable(engine, tables, game, mut cards)?
+            let castable = castable(engine, tables, game, mut cards, mut scratch.left)?
             add(mut record.castable_spell_by_turn, t, castable)
             curve_out = curve_out && (castable || t > 4)
             if record.tapped_land_turns.contains(t) {

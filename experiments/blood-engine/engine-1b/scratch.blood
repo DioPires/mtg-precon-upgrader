@@ -95,6 +95,10 @@ pub struct Scratch {
     /// The mana of the battlefield (`pool`), of the lands of a search (`search`) or
     /// of a rock just cast (`cast_rock`).
     pub made: Vec<u64>
+    /// The pool that a payment takes its mana from (`pay`): what is left, until
+    /// the turn's next point holds it. A payment that is only tried (`payable`)
+    /// works in it too.
+    pub left: Vec<u64>
     /// What a paid mulligan bottoms, and those it chooses from (`bottom_cards`).
     pub bottom: Vec<mana.ids.CardId>
     pub ranked: Vec<(i64, mana.ids.CardId)>
@@ -103,5 +107,5 @@ pub struct Scratch {
 }
 
 pub fn Scratch.new() -> Scratch {
-    Scratch { in_hand: [], creatures: [], held: [], found: [], out: [], made: [], bottom: [], ranked: [], others: [], keyed: [] }
+    Scratch { in_hand: [], creatures: [], held: [], found: [], out: [], made: [], left: [], bottom: [], ranked: [], others: [], keyed: [] }
 }

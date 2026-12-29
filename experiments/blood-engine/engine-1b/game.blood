@@ -245,12 +245,12 @@ pub fn Game.play_turn(mut game: Game, engine: ManaEngine, tables: Tables, mut ca
 
     assert engine.reducers.is_empty()
     if engine.deck.casts_commander && !game.commander_out {
-        if engine.pay(game.points.last().pool, game.points.last().commander) is .Some(left) {
+        if engine.pay(game.points.last().pool, game.points.last().commander, mut scratch.left) {
             game.commander_out = true
             for rock in game.rocks {
                 assert !tables.rocks.row(rock).needs_commander
             }
-            game.point(engine, left, [])
+            game.point(engine, scratch.left, [])
         }
     }
     assert engine.deck.deploys.is_empty()
@@ -259,9 +259,9 @@ pub fn Game.play_turn(mut game: Game, engine: ManaEngine, tables: Tables, mut ca
     for card in scratch.held {
         if tables.payoffs.at(card) && !game.payoffs.contains(card) {
             let cost = cards.printed_cost(engine.deck, tables, card)?
-            if game.cast(engine, card, cost) is .Some(left) {
+            if game.cast(engine, card, cost, mut scratch.left) {
                 game.payoffs.push(card)
-                game.point(engine, left, [])
+                game.point(engine, scratch.left, [])
             }
         }
     }
@@ -310,30 +310,32 @@ priv fn Game.cast_mana_card(mut game: Game, engine: ManaEngine, tables: Tables, 
         return
     }
     if tables.rocks.at(card).is_some() {
-        game.cast_rock(engine, tables, card, mut scratch.made)
+        game.cast_rock(engine, tables, card, mut scratch)
     } else if tables.searches.at(card).is_some() {
         if searched < engine.deck.rules.searches_a_turn && game.cast_search(engine, tables, mut cards, card, mut scratch)? {
             searched += 1
         }
     } else {
         let cost = cards.printed_cost(engine.deck, tables, card)?
-        if game.cast(engine, card, cost) is .Some(left) {
+        if game.cast(engine, card, cost, mut scratch.left) {
             game.creatures.push(card)
-            game.point(engine, left, [])
+            game.point(engine, scratch.left, [])
         }
     }
 }
 
-priv fn Game.cast_rock(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId, mut made: Vec<u64>) {
-    let .Some(left) = game.cast(engine, card, tables.rock_costs.row(card)) else { return }
+priv fn Game.cast_rock(mut game: Game, engine: ManaEngine, tables: Tables, card: mana.ids.CardId, mut scratch: Scratch) {
+    if !game.cast(engine, card, tables.rock_costs.row(card), mut scratch.left) {
+        return
+    }
     let rock = tables.rocks.row(card)
     assert !rock.once
     game.rocks.push(card)
     assert !rock.tapped
     assert !rock.is_signet
-    made.clear()
-    made.append_copy(game.rock_makes(tables, card))
-    game.point(engine, left, made)
+    scratch.made.clear()
+    scratch.made.append_copy(game.rock_makes(tables, card))
+    game.point(engine, scratch.left, scratch.made)
 }
 
 /// What the commander costs beside the cards out now.
@@ -350,15 +352,15 @@ priv fn Game.point(mut game: Game, engine: ManaEngine, left: Vec<u64>, made: Vec
     game.points.add(left, made, game.hand, game.offs, move commander)
 }
 
-/// Pay for a card in the hand from the turn's last point; what is left, or
-/// `.None` when it stays in the hand.
-priv fn Game.cast(mut game: Game, engine: ManaEngine, card: mana.ids.CardId, cost: Cost) -> Option<Vec<u64>> {
+/// Pay for a card in the hand from the turn's last point: whether it was cast,
+/// and then what is left, in `left`. Otherwise it stays in the hand.
+priv fn Game.cast(mut game: Game, engine: ManaEngine, card: mana.ids.CardId, cost: Cost, mut left: Vec<u64>) -> bool {
     let price = price(engine.deck, card, cost, game.offs)
-    let left = engine.pay(game.points.last().pool, price)
-    if left.is_some() {
+    let paid = engine.pay(game.points.last().pool, price, mut left)
+    if paid {
         remove(mut game.hand, card)
     }
-    left
+    paid
 }
 
 /// Whether it was cast: one with nothing to find stays in the hand.
@@ -367,9 +369,11 @@ priv fn Game.cast_search(mut game: Game, engine: ManaEngine, tables: Tables, mut
     if !holds_any(game.library, tables.finds.at(card)) {
         return false
     }
-    let .Some(left) = game.cast(engine, card, cost) else { return false }
+    if !game.cast(engine, card, cost, mut scratch.left) {
+        return false
+    }
     game.search(engine, tables, card, mut scratch)
-    game.point(engine, left, scratch.made)
+    game.point(engine, scratch.left, scratch.made)
     true
 }
 

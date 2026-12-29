@@ -434,3 +434,101 @@ def test_the_binary_refuses(broken, message, label):
         run.run_blood(broken, label)
     assert refused.value.returncode == run.REFUSED
     assert message in refused.value.message.splitlines()[-1]
+
+
+# Built before the checks below, and kept as built: they play each of these
+# requests.
+UNCHECKED = {"stage1", "lto", "ids", "buffers"}
+
+
+def refusal(broken, label) -> str | None:
+    """The binary's message; nothing of one built before the checks."""
+    done = run.answered(broken, label)
+    if label in UNCHECKED:
+        assert done.returncode == 0
+        return None
+    assert (done.returncode, done.stdout) == (run.REFUSED, "")
+    return done.stderr
+
+
+def with_first(table, **changed):
+    whole = request()
+    first, *others = getattr(whole.deck, table)
+    return replace(whole, deck=replace(whole.deck, **{table: [replace(first, **changed), *others]}))
+
+
+# Python's declaration refuses each request below (``ManaDeck.__post_init__`` of
+# mana_engine_lib.py), so it is written into the wire's.
+
+
+@pytest.mark.parametrize("makes", [
+    pytest.param("CC", id="colourless-twice"),      # 64 if summed: the mark of mana that is all of one colour
+    pytest.param("WW", id="white-twice"),           # 2 if summed: blue
+    pytest.param("C RWR", id="in-the-second-mana"),
+    pytest.param("CW", id="colourless-or-white"),
+    pytest.param("RC", id="red-or-colourless"),
+    pytest.param("G", id="a-colour-outside-the-deck-s"),
+    pytest.param("WG", id="one-of-two-outside-the-deck-s"),
+    pytest.param("", id="nothing"),
+    pytest.param("  ", id="blanks"),
+])
+@pytest.mark.parametrize("table", ["lands", "rocks", "creatures"])
+def test_the_binary_refuses_what_is_no_mana_of_the_deck(table, makes, label):
+    # ``ManaDeck.reads_mana``.
+    message = refusal(with_first(table, makes=makes), label)
+    assert message in (None, f'makes: "{makes}" is no mana\n')
+
+
+@pytest.mark.parametrize("makes", ["W R", "C C C"])
+def test_the_binary_refuses_a_land_of_more_than_one_mana(makes, label):
+    # Python plays a land of two mana, and of no more; the adapter sends neither.
+    message = refusal(with_first("lands", makes=makes), label)
+    assert message in (None, f'makes: "{makes}" is more than one mana\n')
+
+
+@pytest.mark.parametrize("colours", [
+    pytest.param("WRW", id="white-twice"),
+    pytest.param("WRR", id="red-twice-in-a-row"),
+    pytest.param("RW", id="in-another-order"),
+    pytest.param("", id="none"),
+])
+def test_the_binary_refuses_colours_that_are_no_list_in_order(colours, label):
+    # No coloured symbol stands in the costs, which a deck of no colours could
+    # not read.
+    whole = request(cards={**CARDS, SWORDS: {**CARDS[SWORDS], "mana_cost": "{1}"}})
+    message = refusal(replace(whole, deck=replace(whole.deck, colours=colours, commander_cost="{4}")), label)
+    assert message in (None, f'colours: "{colours}" is no list of colours in the order WUBRG\n')
+
+
+COSTS = [
+    pytest.param("", "is no mana cost", id="nothing"),
+    pytest.param("3W", "is no mana cost", id="no-braces"),
+    pytest.param("{3} {W}", "is no mana cost", id="a-blank-between"),
+    pytest.param("{3}{W", "is no mana cost", id="a-brace-left-open"),
+    pytest.param("{W} // {R}", "is no mana cost", id="two-halves"),
+    pytest.param("{W//R}", "is no mana cost", id="two-halves-in-a-symbol"),
+    pytest.param("{X}{W}", "is no mana cost", id="x"),
+    pytest.param("{G/U}", "holds a hybrid symbol of which neither colour is the deck's", id="a-hybrid-of-other-colours"),
+]
+
+
+@pytest.mark.parametrize("cost, message", COSTS)
+@pytest.mark.parametrize("field", ["commander", "rock"])
+def test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s(field, cost, message, label):
+    # ``ManaDeck.check_typed_cost``.
+    if field == "commander":
+        broken = request()
+        broken = replace(broken, deck=replace(broken.deck, commander_cost=cost))
+    else:
+        broken = with_first("rocks", cost=cost)
+    assert refusal(broken, label) in (None, f'cost: "{cost}" {message}\n')
+
+
+@pytest.mark.parametrize("name", [
+    "w_by_turn", "zero_r_by_turn", "mana_by_turn", "hand_land_counts", "mulligan_attempts", "commander_castable_turn",
+    "commander_by_turn", "castable_spell_by_turn", "curve_out_games", "tapped_land_turns"])
+def test_the_binary_refuses_a_figure_named_as_a_key_of_every_record(name, label):
+    # ``standard_record``, whose keys hold the deck's colours. The binaries before
+    # write the key twice, which the adapter refuses to read.
+    message = refusal(with_first("figures", name=name), label)
+    assert message in (None, f"figures: {name} is a key of every record of the deck\n")

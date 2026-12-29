@@ -1,0 +1,153 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest --no-header -v -s -k payment experiments/blood-engine/tests/test_refusals.py experiments/blood-engine/tests/test_numbered_cards.py experiments/blood-engine/tests/test_storage_between_games.py experiments/blood-engine/tests/test_paying.py experiments/blood-engine/tests/test_shadow.py experiments/blood-engine/tests/test_seeded.py experiments/blood-engine/tests/test_wire.py experiments/blood-engine/tests/test_stages.py
+Settings: BLOOD_PARITY_GAMES is not set (100,000 games a deck); binary payment sha1 23f8ea9b064b646916362d7be2228d092714a55e
+Tue Dec 29 14:00:55 UTC 2026
+14:00  up 12 days,  5:01, 14 users, load averages: 19.43 16.31 12.20
+============================= test session starts ==============================
+collecting ... collected 770 items / 635 deselected / 135 selected
+
+experiments/blood-engine/tests/test_refusals.py::test_a_card_that_no_game_draws_refuses_nothing[payment-an-unpriced-spell] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_card_that_no_game_draws_refuses_nothing[payment-a-blank-mana-card] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[payment-] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[payment-  ] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[payment-None] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[payment-] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[payment-  ] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[payment-None] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_creature_and_a_payoff[payment-a-mana-creature] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_creature_and_a_payoff[payment-a-payoff] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_search_passed_over_as_a_spell_is_refused_once_it_is_to_be_cast[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_cost_on_an_ordinary_land_is_not_read[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_cost_on_a_castable_land_is_read_once_a_game_holds_it[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_rock_s_cost_in_the_card_data_is_not_read[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_rock_s_unpriced_cost_in_the_declaration_is_refused_before_any_chunk[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named[payment-Swords to Plowshares-Path to Exile-{2/W}] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named[payment-Path to Exile-Swords to Plowshares-{S}] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_mana_card_is_named_before_an_unpriced_spell[payment] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[payment-two-lands-with-no-entry-the-first-by-name] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[payment-two-cards-with-no-type-line-the-first-in-the-decklist] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[payment-a-land-with-no-entry-before-a-card-with-no-type-line] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_refusal_in_the_second_chunk_leaves_no_output[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_of_one_rank_the_last_by_name_is_played[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_of_one_rank_the_first_by_name_is_bottomed[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_mana_creatures_of_one_cost_the_first_by_name_is_cast[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom[payment-the-last-by-name] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom[payment-the-first-by-name] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed[payment-held0-castable0] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed[payment-held1-castable1] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_rocks_are_cast_in_the_declaration_s_order[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_searches_are_cast_in_the_declaration_s_order[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_payoffs_are_cast_as_they_stand_in_the_hand[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_mana_card_whose_cost_was_read_is_still_no_spell[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_search_takes_the_copy_nearest_to_the_bottom[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_the_land_drop_takes_the_first_copy_in_the_hand[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_two_copies_are_one_card[payment-Expedite-ready0] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_two_copies_are_one_card[payment-Crimson Wisps-ready1] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_card_that_the_decklist_does_not_hold_changes_nothing[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_decklist_of_as_many_names_as_a_byte_has_values_is_played[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_name_that_only_the_card_data_hold_does_not_count[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_decklist_of_one_name_more_is_refused[payment] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_too_many_names_are_refused_after_every_fault_that_python_names[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_mana_creatures_of_a_game_do_not_stay[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_finds_nothing_in_the_library_of_the_game_before[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_weighs_the_lands_out_in_its_own_game[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_finds_a_land_of_its_own_library[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_adds_its_own_lands_mana_alone[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_adds_the_mana_of_each_land_it_puts_out[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_land_drop_is_a_land_still_in_the_hand[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_payoff_is_cast_from_the_hand_of_its_own_game[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_turn_is_read_at_its_own_points[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_turn_pays_from_its_own_last_point[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_point_holds_what_is_left_and_then_what_was_made[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_land_found_tapped_adds_no_mana_that_turn[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[payment-spells] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[payment-lands] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[payment-lands-before-a-rock] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[payment-other-sources] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulliganed_seven_does_not_stay_in_the_hand[payment] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_long_games_and_short_ones_in_turn[payment-anvil-chorus] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_long_games_and_short_ones_in_turn[payment-zada-hedron-grinder] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_long_games_and_short_ones_in_turn[payment-broodfire-hatchery] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[payment-from-the-source-of-the-fewest-colours] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[payment-the-scarcest-colour-first] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[payment-scarce-for-what-it-needs] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[payment-scarce-for-what-it-still-needs] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[payment-too-few-mana] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[payment-too-few-of-a-colour] PASSED
+experiments/blood-engine/tests/test_paying.py::test_of_two_colours_as_scarce_the_first_is_paid_first[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_of_two_sources_as_good_the_first_pays[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_the_mana_that_pays_leaves_the_others_as_they_stood[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-its-second-colour] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-neither-colour] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-in-the-order-printed] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-in-the-order-printed-a-known-limit] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-from-the-source-of-the-fewest-colours] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-after-the-coloured-symbols] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[payment-counted-in-what-a-cost-takes] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-colourless-first] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-one-colour-before-two] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-two-colours-before-three] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-of-one-colour-in-the-order-of-the-colours] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-among-equals-as-they-stand] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-among-equals-in-a-long-pool] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-as-many-as-the-cost-says] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-after-the-symbols] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[payment-none] PASSED
+experiments/blood-engine/tests/test_paying.py::test_what_is_left_stands_in_the_order_generic_takes_it[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_rock_s_mana_stands_after_what_its_cost_leaves[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_what_a_search_leaves_is_kept_while_it_finds_its_land[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_cost_of_no_mana_is_paid_from_an_empty_pool[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_phyrexian_symbol_takes_no_mana[payment] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[payment-nothing-taken] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[payment-nothing-left-over] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[payment-{W}{R}-1] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[payment-{R}{R}-0] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[payment-{W}{R}-1] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[payment-{R}{R}-0] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_hand_is_priced_whole_before_its_first_spell_is_paid[payment] PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[payment-anvil-chorus] 
+payment, anvil-chorus: 38 tests, 47 runs replayed: 41 records, 6 refusals
+PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[payment-zada-hedron-grinder] 
+payment, zada-hedron-grinder: 26 tests, 104 runs replayed: 103 records, 1 refusals
+PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[payment-broodfire-hatchery] 
+payment, broodfire-hatchery: 25 tests, 31 runs replayed: 30 records, 1 refusals
+PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seed_gives_its_record_and_another_seed_another[broodfire-hatchery-payment] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seeded_chunk_is_its_games_merged[broodfire-hatchery-payment] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seed_gives_its_record_and_another_seed_another[zada-hedron-grinder-payment] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seeded_chunk_is_its_games_merged[zada-hedron-grinder-payment] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seed_gives_its_record_and_another_seed_another[anvil-chorus-payment] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seeded_chunk_is_its_games_merged[anvil-chorus-payment] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_s_answer_is_read_in_python_s_shape[payment] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-unknown-field] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-unknown-field-of-a-land] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-unknown-field-of-an-entry-rule] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-unknown-field-of-a-card] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-missing-field] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-missing-field-of-a-land] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-card-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-position-out-of-range] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-position-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-position-left-out] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-deal-left-unused] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-deal-missing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[payment-card-without-an-entry] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-colourless-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-lands-in-the-second-mana] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-colourless-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-rocks-in-the-second-mana] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-colourless-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_mana_that_names_a_symbol_twice[payment-creatures-in-the-second-mana] PASSED
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[payment] PASSED
+
+===================== 135 passed, 635 deselected in 3.91s ======================
+exit 0
+Tue Dec 29 14:00:59 UTC 2026
+14:00  up 12 days,  5:01, 14 users, load averages: 19.40 16.36 12.24

@@ -236,6 +236,7 @@ One row a change, each against its predecessor only: the last change kept before
 | 1, `--lto thin` | `stage1`, `lto` | -7.6% | -7.9% | -6.7% | -7.5% | -8.0% | -6.8% | kept |
 | 2, cards by number | `lto`, `ids` | -58.3% | -57.9% | -52.7% | -58.1% | -57.7% | -52.7% | kept |
 | 3, lists kept from game to game (run 2) | `ids`, `buffers` | -12.5% | -11.1% | -8.7% | -10.5% | -11.2% | -8.7% | kept |
+| 4, payment without building lists (run 4) | `buffers`, `payment` | -35.8% | -37.8% | -37.9% | -35.3% | -37.9% | -37.3% | kept |
 
 ### Change 0, the harness: stage 1 against itself
 
@@ -534,7 +535,7 @@ What is left is payment's (change 4) and the records' (change 5). The 1.2 copies
 
 What this table leaves with `buffers` is more than the counters gave above: 117.9, 126.4 and 136.3 allocations a game, with the few of a chunk or the process 118.1, 126.7 and 136.5, against 106.8, 113.9 and 124.1. The difference is one site, `pay.blood:57`, the copy of the pool at the start of `pay_symbols`: 11.3, 12.7 and 12.5 a game, each a buffer copy, which only the unoptimised build makes. Counted with the same counters, three builds of `buffers`: `--dev` 118.1, 126.7 and 136.5 allocations and 11.3, 12.7 and 13.7 copies, the profile's figures; `--release`, and no flag, which is the same binary, 106.8, 113.9 and 124.1 and 0.0, 0.0 and 1.2. `--lto thin` changes no count, in `ids` or in `buffers`. n = 1 (counts), 12:59 to 13:01, load 44 at the start. Raw, with the scripts: `allocations_buffers_dev_run1.txt`, `allocations_ids_buffers_no_lto_run1.txt`.
 
-**What could be carried over.** Every place where a list used again, or a value beside it, could take something from one game, turn or step to the next. Python makes each of these lists anew, but the ones cleared at a turn's start. "Emptied" is `clear()`, which keeps the buffer. Lines are those of `engine-1b/`. The last column: the change, and the test that catches it (raw, `mutations_buffers_6ce3437c_run1.txt` and `_run2.txt`); tests with no file named are those of `test_storage_between_games.py`. Where run 1's change stopped the program, or left it without a deal, before any record was compared, run 2 has one that plays to the end and fails on the records: rows marked *. Run 3 has one-line changes alone, with every check of the engine as it is.
+**What could be carried over.** Every place where a list used again, or a value beside it, could take something from one game, turn or step to the next. Python makes each of these lists anew, but the ones cleared at a turn's start. "Emptied" is `clear()`, which keeps the buffer. Lines are those of `engine-1b/` at `5406b85f`. The last column: the change, and the test that catches it (raw, `mutations_buffers_6ce3437c_run1.txt` and `_run2.txt`); tests with no file named are those of `test_storage_between_games.py`. Where run 1's change stopped the program, or left it without a deal, before any record was compared, run 2 has one that plays to the end and fails on the records: rows marked *. Run 3 has one-line changes alone, with every check of the engine as it is.
 
 | Site | `buffers` | A change that its test catches |
 |---|---|---|
@@ -621,6 +622,254 @@ No coverage run: of the Python measured, only a new entry of the table in `adapt
 |---|---|
 | A trial build of the source, before its last edits, against `ids`, 100,000 games a deck, n = 1, 12:11, load 81 | the same bytes; cycles 1.95 to 1.75, 1.76 to 1.59 and 2.59 to 2.29 billion (anvil-chorus, zada-hedron-grinder, broodfire-hatchery) |
 | `play_turn`'s loop over the mana creatures written over the list and not by index | it builds, to another sha1 of the same size; not timed |
+
+### Change 4, payment without building lists: `payment`
+
+**Kept**: a gain in cycles and in CPU time on all three decks, a loss on none. Change 5 is built on `payment` and compared with it.
+
+`engine-1b/`: the source of `buffers` with payment done in one list that the run keeps (`left`, in `scratch.blood`; `README.md`, Labelled binaries). `buffers` (binary `6ce3437c`) before, `payment` (binary `11f21cb3`) now, both `--lto thin`. Raw: `compare_stages_buffers_payment_run4.json`, in which `payment` has no commit yet ("PENDING"): the sha1 ties it to its source. 2026-12-29, 14:30 to 14:34, load 27 at the start, under the limit of 35; 100,000 games a deck in 16 chunks, one process on one core, n = 30 pairs of each kind a deck, after a warm-up. Each ratio is the median of the paired ratios with its 95% interval.
+
+**Three builds.** The binary's reader played declarations that Python's `ManaDeck` refuses. The adapter sends none of them, so no figure or record here was touched, but a request written by hand got an answer. Two reviews' findings, each closed with a build of its own; the three differ in nothing but the reader, which runs once a request, before the first game:
+
+- `5fd7533b`, the first: `pool_of` added the bits of a mana's symbols, so "CC" was 64, the mark of ONE_COLOUR mana, and "WW" was blue. It stopped on "CC" in a land (exit 101, the assertion of `payable`, `pay.blood:43`) and played the rest; every binary before it plays all of them.
+- `23f8ea9b`, the second: a symbol twice in one mana is refused. 3 lines added and 2 removed, all in `cost.blood`. Raw: `symbol_twice_5fd7533b_run1.txt`, `symbol_twice_23f8ea9b_run1.txt`.
+- `11f21cb3`, the third: every check of the declaration's mana, colours and written costs, below. Beside the second, 38 lines added and 4 removed in `cost.blood`, 19 and 9 in `engine.blood`, 18 and 2 in `record.blood` (the keys, and the letter in a colour's keys now made in one function). Raw, 59 requests on every listed binary, beside what Python says of each: `refused_text_23f8ea9b_run1.txt` (the second plays the 50 new ones, stopping on none) and `refused_text_11f21cb3_run1.txt` (all 59 refused, exit 2, the message naming the text).
+
+The figures are the third build's unless a line names another.
+
+**Python's checks of the declaration's mana, colours and written costs, one by one** (`mana_engine_lib.py`; the other checks of a declaration, on names, types, ranks and counts, were not gone through). Ten read what is on the wire:
+
+| Python | What it refuses | The binary |
+|---|---|---|
+| `:485`, `colours` | none; one twice; not in the order WUBRG | `engine.blood:77`. New for these: only a letter outside WUBRG was refused |
+| `:491`, the commander's cost (`check_typed_cost`, `:794`) | text that is not symbols alone, nothing, two halves, {X} | `cost.blood:167`, new |
+| `:491`, the same (`:796`) | a hybrid symbol of which neither colour is the deck's | `cost.blood:173`, new |
+| `:572`, a rock's cost | the same as the commander's | the same lines, new |
+| `:825`, a symbol in a cost | one that is not priced | `cost.blood:132`, as before |
+| `:507`, a land's mana (`reads_mana`, `:652`) | no mana; a word that is not "C" or some of the deck's colours, none twice | `cost.blood:44`, `:51`. New: no mana, "CW", another deck's colour |
+| `:507`, `:523`, how many mana a land makes | three or more; two, but in a deck and land that it plays | `engine.blood:194`, new, any but one: the adapter sends no land of two (`land_of`) |
+| `:561`, a rock's mana (`reads_mana`) | as a land's | the same lines |
+| `:584`, a creature's mana (`reads_mana`) | as a land's | the same lines |
+| `:632`, a figure's key (`standard_record`) | a key that every record of the deck's colours has | `engine.blood:109`, new; the binaries before wrote the key twice, which the adapter refuses to read |
+
+Seventeen read what the wire has no field for. They are the adapter's alone: `carried` refuses a field that is not at its default and a card of another type, `land_of` a land whose mana is no text. They are mana that is no text (`Copies`, and `PerType`'s mana, `:696`); `richer` and its condition's mana (`:729`); `placed_as` (`:740`); `could` (`:755`); `grants` (`:761`); `back` (`:705`); `only_for` (`:768`); `placed_ungranted` (`:748`); `creature` beside two mana (`:548`); the lands a `ScarcestColour` counts (`:723`); a `Signet`'s two colours (`:567`); `AddsToLands`' mana (`:589`); `one_colour`, its mana (`:594`) and that one card alone has it (`:603`); `commander_less` (`:663`); what `reducers` and `eminence` take off (`:617`); `deployed_mana` (`:621`).
+
+What the binary's reader still does otherwise than Python, and why it stands (the adapter's Python side is the validator): `README.md`, What the binary checks of a request.
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.6416 (0.6350 to 0.6609) | 1.0169 (0.9957 to 1.0244) | gain | 0.6469 (0.6382 to 0.6590) | 1.0099 (0.9927 to 1.0279) | gain | 18 to 27, median 22 |
+| zada-hedron-grinder | 0.6216 (0.6127 to 0.6279) | 1.0008 (0.9924 to 1.0079) | gain | 0.6214 (0.6165 to 0.6267) | 1.0063 (0.9933 to 1.0147) | gain | 21 to 35, median 31 |
+| broodfire-hatchery | 0.6214 (0.6155 to 0.6333) | 0.9855 (0.9749 to 1.0070) | gain | 0.6267 (0.6173 to 0.6384) | 0.9870 (0.9774 to 1.0013) | gain | 16 to 28, median 20 |
+
+The other figures, before and now: medians of the 30 samples of each side.
+
+| Deck | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1.69 and 1.09 | 0.40 and 0.26 s | 0.42 and 0.28 s | 0.6499 (0.6364 to 0.6696) | 1.0138 (0.9690 to 1.0278) | 19.8 and 20.1 MiB | 1.0164 (0.9620 to 1.0339) | 7.66 and 4.41 | 0.5760 (0.5759 to 0.5762) |
+| zada-hedron-grinder | 1.59 and 0.99 | 0.38 and 0.24 s | 0.47 and 0.34 s | 0.6300 (0.6035 to 0.6913) | 1.0505 (0.9465 to 1.1185) | 19.5 and 20.2 MiB | 1.0260 (1.0007 to 1.0600) | 7.37 and 4.11 | 0.5575 (0.5572 to 0.5576) |
+| broodfire-hatchery | 2.30 and 1.43 | 0.56 and 0.35 s | 0.59 and 0.38 s | 0.6284 (0.6190 to 0.6480) | 0.9826 (0.9615 to 1.0304) | 50.3 and 51.3 MiB | 0.9883 (0.9413 to 1.0347) | 9.07 and 5.46 | 0.6016 (0.6014 to 0.6021) |
+
+Run 3, of the same build with 20 pairs in place of 30 by an oversight (14:13 to 14:15, load 13 at the start; `compare_stages_buffers_payment_run3.json`), was followed by run 4 for that reason alone:
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.6462 (0.6328 to 0.6526) | 1.0033 (0.9819 to 1.0481) | gain | 0.6519 (0.6377 to 0.6594) | 1.0079 (0.9878 to 1.0337) | gain | 12 to 17, median 15 |
+| zada-hedron-grinder | 0.6174 (0.5885 to 0.6336) | 1.0186 (0.9936 to 1.0471) | gain | 0.6217 (0.6025 to 0.6346) | 1.0218 (0.9966 to 1.0460) | gain | 14 to 16, median 15 |
+| broodfire-hatchery | 0.6329 (0.6259 to 0.6457) | 0.9941 (0.9806 to 1.0155) | gain | 0.6348 (0.6300 to 0.6481) | 0.9917 (0.9799 to 1.0155) | gain | 15 to 26, median 23 |
+
+**The second build, `23f8ea9b`, apart.** Superseded; its raw files are kept. Raw: `compare_stages_buffers_payment_run2.json`, 13:51 to 13:54, load 13 at the start, n = 30 pairs of each kind a deck. Its verdicts are the same.
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.6389 (0.6231 to 0.6552) | 0.9970 (0.9867 to 1.0120) | gain | 0.6429 (0.6322 to 0.6523) | 0.9963 (0.9916 to 1.0128) | gain | 12 to 14, median 13 |
+| zada-hedron-grinder | 0.6085 (0.5973 to 0.6217) | 0.9989 (0.9751 to 1.0155) | gain | 0.6138 (0.5983 to 0.6258) | 1.0036 (0.9737 to 1.0193) | gain | 9 to 12, median 10 |
+| broodfire-hatchery | 0.6241 (0.6174 to 0.6351) | 1.0064 (0.9926 to 1.0190) | gain | 0.6258 (0.6180 to 0.6358) | 1.0055 (0.9963 to 1.0207) | gain | 7 to 9, median 8 |
+
+The other figures, before and now: medians of the 30 samples of each side.
+
+| Deck | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1.81 and 1.14 | 0.44 and 0.28 s | 0.48 and 0.30 s | 0.6342 (0.6240 to 0.6631) | 0.9895 (0.9805 to 1.0233) | 20.0 and 20.0 MiB | 0.9943 (0.9644 to 1.0273) | 7.68 and 4.42 | 0.5760 (0.5758 to 0.5766) |
+| zada-hedron-grinder | 1.44 and 0.88 | 0.35 and 0.21 s | 0.37 and 0.23 s | 0.6169 (0.5996 to 0.6341) | 1.0039 (0.9737 to 1.0239) | 19.4 and 19.4 MiB | 1.0016 (0.9343 to 1.0453) | 7.37 and 4.11 | 0.5573 (0.5570 to 0.5577) |
+| broodfire-hatchery | 2.21 and 1.37 | 0.53 and 0.33 s | 0.56 and 0.35 s | 0.6391 (0.6225 to 0.6536) | 1.0081 (0.9882 to 1.0198) | 47.4 and 45.2 MiB | 0.9711 (0.9317 to 1.0009) | 9.07 and 5.46 | 0.6018 (0.6013 to 0.6021) |
+
+**The first build, `5fd7533b`, apart.** Superseded; its raw files are kept. Raw: `compare_stages_buffers_payment_run1.json`, 13:22 to 13:25, load 3.7 at the start, n = 30 pairs of each kind a deck. Its verdicts are the same.
+
+| Deck | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 0.6543 (0.6506 to 0.6558) | 1.0022 (0.9966 to 1.0097) | gain | 0.6534 (0.6501 to 0.6585) | 1.0074 (1.0010 to 1.0126) | gain | 2.9 to 3.7, median 3.2 |
+| zada-hedron-grinder | 0.6218 (0.6190 to 0.6237) | 1.0023 (0.9930 to 1.0064) | gain | 0.6239 (0.6195 to 0.6307) | 1.0014 (0.9881 to 1.0125) | gain | 3.0 to 4.0, median 3.6 |
+| broodfire-hatchery | 0.6346 (0.6318 to 0.6363) | 0.9982 (0.9949 to 1.0036) | gain | 0.6343 (0.6317 to 0.6391) | 0.9979 (0.9920 to 1.0039) | gain | 2.8 to 4.4, median 3.0 |
+
+The other figures, before and now: medians of the 30 samples of each side.
+
+| Deck | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1.50 and 0.98 | 0.35 and 0.23 s | 0.35 and 0.24 s | 0.6614 (0.6570 to 0.6648) | 1.0071 (1.0017 to 1.0139) | 17.8 and 17.7 MiB | 0.9939 (0.9895 to 0.9939) | 7.64 and 4.40 | 0.5759 (0.5758 to 0.5759) |
+| zada-hedron-grinder | 1.34 and 0.83 | 0.32 and 0.20 s | 0.32 and 0.20 s | 0.6308 (0.6262 to 0.6388) | 0.9990 (0.9870 to 1.0118) | 17.8 and 17.7 MiB | 0.9956 (0.9921 to 0.9965) | 7.36 and 4.10 | 0.5573 (0.5573 to 0.5575) |
+| broodfire-hatchery | 2.03 and 1.28 | 0.48 and 0.30 s | 0.49 and 0.32 s | 0.6483 (0.6403 to 0.6563) | 0.9960 (0.9870 to 1.0039) | 39.3 and 39.2 MiB | 0.9962 (0.9938 to 0.9980) | 9.05 and 5.44 | 0.6015 (0.6014 to 0.6015) |
+
+- Cycles and CPU time agree on every deck. Every answer has stage 1's bytes.
+- Every control of run 4 holds 1, as run 2's do. Three of run 1 leave it out, all anvil-chorus's, though both sides are one binary: CPU time (1.0074), wall time (1.0071) and instructions (1.00002). The smallest gain in cycles, anvil-chorus's, is 35.8% (35.4, 36.1 and 34.6% in runs 3, 2 and 1). On each deck the four runs' intervals for the change in cycles overlap; the load was 27, 13, 13 and 4 at the start.
+- Peak memory: no difference that run 4 can tell on two decks; on zada-hedron-grinder 2.6% more, 0.07 to 6.0%, which run 3, of the same binaries, and the runs of the two builds before do not show. In run 1, at the lowest load, 0.4 to 0.6% less, 0.1 MiB. The peak is the answer's text and the records.
+- **Against the plan's estimate**, 8 to 15% for this change in stage 1's CPU: about 12, 13 and 15% (anvil-chorus, zada-hedron-grinder, broodfire-hatchery), from the medians of four changes' runs multiplied and not measured in one. Of the change before it is 35 to 38%, where 28 to 37% of the samples stood inside payment in the profile of `ids`: `castable`'s list of costs was made outside it, and change 3 had made the whole smaller.
+- **What the gain is of**: the lists, and three steps that go with them, not measured apart. `castable` and the count of points that pay for the commander ask `payable`, which does not sort or take generic, since any mana pays it and the pool's size says the rest. `take` finds the source and removes it in one walk. The loop over the colours of ONE_COLOUR mana is gone: these decks have none.
+
+**Allocations a game**, from an instrumented build and not from the two binaries timed: the method, request and counters of changes 2 and 3, `--lto thin` on both sides, n = 1 (counts), 14:25, load 46. It gave stage 1's answer byte for byte. Raw, with the script: `allocations_payment_11f21cb3_run1.txt` (the two earlier builds' counts are the same to the last one: `allocations_payment_23f8ea9b_run1.txt`, `allocations_payment_5fd7533b_run1.txt`); before: `allocations_buffers_6ce3437c_run1.txt`.
+
+| Deck | Allocations, before and now | Bytes, before and now | Buffer copies, before and now |
+|---|---|---|---|
+| anvil-chorus | 106.8 and 0.24 | 17,177 and 486 | 0.0 and 0.0 |
+| zada-hedron-grinder | 113.9 and 0.26 | 18,204 and 488 | 0.0 and 0.0 |
+| broodfire-hatchery | 124.1 and 0.35 | 19,242 and 1,329 | 1.2 and 0.0 |
+
+**Whether a game after the first allocates**: payment makes no list any more, but its kept list can still grow, and the aim is not reached to the letter. More than 99% of the games after a chunk's first allocate nothing; a few hundred of 99,984 do. Counted around each game in another instrumented build, whose answer is stage 1's byte for byte; n = 1 (counts), 14:25, load 47. Raw, with the scripts: `allocations_by_game_payment_11f21cb3_run1.txt` (the two earlier builds' counts are the same: `allocations_by_game_payment_23f8ea9b_run1.txt`, `allocations_by_game_payment_5fd7533b_run1.txt`).
+
+| Allocations in 100,000 games | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Before and after the games: tables, ids, the record, the answer | 13,904 | 14,064 | 16,160 |
+| In the 16 first games | 1,810 | 1,992 | 2,548 |
+| In the later games, the records' lists as they grow (change 5) | 3,696, in 265 games | 3,697, in 304 | 10,736, in 300 |
+| In the later games, a card's cost when a game first reads it | 4,662, in 247 games | 5,616, in 254 | 5,347, in 245 |
+| In the later games, all else: inferred, kept lists that grow past what they held, `left` among them; not told apart | 255, in 112 games | 249, in 123 | 352, in 168 |
+| All | 24,327 | 25,618 | 35,143 |
+
+"All" is 16 more than the table above: this build's own count, one list a chunk.
+
+`left` grows where `payable` copies the pool into it: 47, 48 and 48 times in 100,000 games, about three a chunk (`allocation_sites_buffers_payment_run1.txt`, lines 453, 576 and 706). In which games was not told apart, so it is not shown that payment allocates nothing after a chunk's first game.
+
+**Where it allocated**: the sites of `buffers`, a game: count and bytes, over 100,000 games a deck, from `blood profile --alloc`, whose counts are those of an unoptimised build, n = 1 (counts), 13:33 to 13:34, on the first build. Raw, with the script: `allocation_sites_buffers_payment_run1.txt`. Each report lists the 60 largest sites of a whole process and no more, so it cannot be made to agree with the counters to the last allocation. Lines are those of `buffers`.
+
+| Site in `buffers` | anvil-chorus | zada-hedron-grinder | broodfire-hatchery | With `payment` |
+|---|---|---|---|---|
+| `engine.blood:423`, the costs that `castable` lists | 17.3, 9,895 B | 18.4, 11,006 B | 17.8, 10,363 B | gone: read from the memo |
+| the same line, their hybrid symbols | none | none | 1.2, 39 B | gone |
+| `pay.blood:91`, the sources of a colour | 35.9, 2,413 B | 40.5, 2,613 B | 50.2, 3,215 B | gone: counted |
+| `pay.blood:40` and `:42`, the pool with a colour chosen, and back | 26.0, 1,783 B | 25.7, 1,677 B | 26.6, 1,804 B | gone |
+| `pay.blood:81`, the mana that fits a hybrid symbol | none | none | 0.1, 8 B | gone |
+| `pay.blood:43`, the keys of the sort | 8.4, 1,524 B | 8.5, 1,269 B | 7.5, 1,354 B | gone: compared, not kept |
+| `pay.blood:33`, the colours to try | 11.3, 720 B | 12.7, 814 B | 12.5, 799 B | gone |
+| `pay.blood:57`, the copy of the pool: the unoptimised build alone | 11.3, 672 B | 12.7, 696 B | 12.5, 742 B | copied into `left` |
+| `pay.blood:44`, what is left after generic | 7.8, 357 B | 7.9, 339 B | 7.8, 332 B | gone: taken off the front |
+| the records, as they grow | 0.04, 419 B | 0.04, 419 B | 0.1, 1,259 B | left: change 5 |
+| all else, once a chunk or a process, or a card's first cost | 0.2, 235 B | 0.2, 236 B | 0.3, 406 B | left |
+| Whole process, `buffers` | 118.1, 18,018 B | 126.7, 19,069 B | 136.5, 20,321 B | |
+| Whole process, `payment` | 0.2, 655 B | 0.3, 657 B | 0.4, 1,666 B | |
+
+Without the copy at `pay.blood:57`, which `blood build` takes out by itself, the counts of `buffers` are the counters' 106.8, 113.9 and 124.1.
+
+**What could differ once the lists are gone.** Every place where payment's answer, or what it leaves, could be another than Python's. Lines are those of `engine-1b/` with this change; Python's of `mana_engine_lib.py`. The last column: the change of one place, and the test that catches it, in `test_paying.py` unless another file is named (raw, all of them on the third build: `mutations_payment_11f21cb3_run4.txt`; on the second, `mutations_payment_23f8ea9b_run3.txt`; on the first, `mutations_payment_5fd7533b_run1.txt`, `_run2.txt`).
+
+| Site | Python | `payment` | A change that its test catches |
+|---|---|---|---|
+| `pay.blood:44`, the pool | a new list at each payment, so one that fails has changed nothing | copied into `left`, emptied first; the pool is only read | not emptied, so that the payment tried before is still in it; or what the one before left taken for the pool (`engine.blood:434`): a spell, a card and a commander that cannot be paid (three tests) |
+| `pay.blood:40`, too few mana | tested first | the same | left out, or a hybrid symbol not counted: hybrid symbols. A colour's symbols counted once as the cost is read: coloured symbols, too few mana |
+| `pay.blood:69`, a coloured symbol that nothing left makes | ends it: None | ends it: false | let through: coloured symbols, too few of a colour |
+| `pay.blood:64`, the scarcest colour | sources over what the colour still needs | the same, sources counted | by the sources alone, by the need at first, or the first colour that needs any: coloured symbols |
+| `pay.blood:65`, equals among colours | `min` keeps the first, W to G | the first stays unless one is lower | the last of equals: of two colours as scarce |
+| `pay.blood:101`, equals among sources | `min` keeps the first as they stand | the same | the last of equals: of two sources as good. The first of all, whatever its colours: coloured symbols; hybrid symbols |
+| `pay.blood:106`, the source taken out | `list.remove` takes the first mana equal to it: it is that one, since equal mana stand equal in the order and the first was chosen | removed at its place, the others move up | the last mana put into its place, or the last mana taken out for it: the others as they stood |
+| `pay.blood:74`, hybrid symbols | after the coloured, as printed; one that cannot be paid ends it | the same | before the coloured; in the other order; by one of the two colours; unpaid and let through: hybrid symbols |
+| `pay.blood:31`, the order generic is taken in | `left.sort(key=generic_order)`, in place and stable; also when the cost has no generic | the same, by a comparison of two mana | not sorted; colourless last; width not read; one colour as it stands; wider mana by its colours; equals the other way round, or sorted by the library's unstable sort: generic. Sorted for generic alone: the order of what is left |
+| `pay.blood:32`, generic taken | a slice from that number on | dropped from the front | not taken, or taken from the other end: generic. One at least: generic, none; a Phyrexian symbol |
+| `pay.blood:39`, `payable` without generic | `pay`, and whether it answers | the pool's size, then the symbols | the size rows above; an empty pool refused: a cost of no mana |
+| `pay.blood:9`, `:19`, restricted mana | rebuilt for the spell, and back | none in these decks: `assert` | not tried |
+| `pay.blood:43`, ONE_COLOUR mana | each colour tried | none in these decks: `assert`, now before the symbols are tried; stage 1's stood after a payment that held. No request reaches it: a mana text gives only sums of different symbols, 32 at most, since `pool_of` refuses a symbol named twice and "C" beside a colour (`cost.blood:44`) | the assertion left out: no test can tell, for want of such mana. The reader's checks left out one by one: `test_wire.py`, what is no mana of the deck |
+| Phyrexian symbols and {X} | take no mana (`cost.blood`, unchanged) | the same | one mana at least: a Phyrexian symbol. {X} counted 1: a cost of no mana, where no turn has any |
+| `engine.blood:431`, a hand is priced whole | the list of costs is built before the first is paid | read once for every card, then once more for each payment, off the memo | not read first: a hand is priced whole. The turn's last hand read first: `test_refusals.py`, a later point's hand |
+| `engine.blood:434`, each point's own pool | the same | the same | the last point's pool: `test_storage_between_games.py`, the turn's own points |
+| `engine.blood:494`, the points that pay for the commander | `pay` at each point, until a turn has one | `payable` in the same list as the spells, before them; each point's own pool | the last point's pool: `test_storage_between_games.py`, its own last point. What it leaves taken for a spell's pool: a commander that cannot be paid |
+| `left` between the callers | none is shared | a payment that passes the test of size empties it, then fills it. One that fails the test returns before that and `left` holds what it held; no caller reads `left` after `false`. A cast's rest is copied into the next point before anything else is paid | the rows of a failed payment above |
+| `game.blood:375`, a search between its payment and its point | its own list | `left` waits while the search gathers in `found`, `out` and `made` | the mana out gathered in `left`: what a search leaves |
+| `game.blood:338`, `:376`: what is left, then what was made | joined in that order | the same | the other way round: a rock's mana; `test_storage_between_games.py`, a point holds what is left |
+| `game.blood:253`, `:264`, `:322`: the next point | from what is left | from `left` | from another list of the turn: creatures, the order of what is left; `test_numbered_cards.py`, payoffs; `test_storage_between_games.py`, the commander |
+| `game.blood:360`, a card that is not paid for | stays in the hand | the same | leaves it: `test_storage_between_games.py`, a land of its own library |
+
+Whether the sort is stable shows only in a pool of more than 16 mana. Read, not run: Blood 0.0.26's `sort_unstable_by` sorts up to 16 elements by insertion, which keeps equals in order, and longer lists by partition (`SORT_UNSTABLE_INSERTION` in the library's `std/slice.blood`; `blood show std.SORT_UNSTABLE_INSERTION`, `std.sort_unstable_core_by`). Run: from {U/B}, {W/U} and fifteen {C}, a cost of {16} leaves the {W/U}, as Python does; with the unstable sort it leaves the other, and the case fails. No deck here was looked at for a pool as large.
+
+**Profile of `payment`**: `payment_profile_2026-12-29/` (its `README.md` has the method, what differs from the profile of `ids`, and more rows). It is of the first build and was not taken again: the second and the third add checks of the declaration alone, made once a request, as the engine is built, before the first game; making the ids and tables, once a chunk, is 0.0 to 0.2% of the samples. Medians of 16 runs a deck of the share of samples, on a build without link-time optimisation; `ids` in brackets, so changes 3 and 4 together. Where a row holds several causes they are added within each run before the median is taken (`table_run1.txt`).
+
+| Cause | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Lookups: lists searched, tables read, names | 20.6% (9.6%) | 15.4% (5.9%) | 13.4% (5.2%) |
+| Copies | 14.3% (15.0%) | 16.4% (15.5%) | 11.0% (12.4%) |
+| Payment | 9.4% (14.8%) | 13.0% (14.4%) | 21.1% (25.7%) |
+| Record keeping | 8.1% (4.6%) | 8.1% (4.7%) | 12.7% (7.9%) |
+| u64-keyed sets (tapped, records) | 2.6% (1.4%) | 3.3% (1.6%) | 2.4% (1.2%) |
+| Shuffle | 9.5% (5.5%) | 12.7% (5.8%) | 7.9% (4.1%) |
+| JSON, both ways, start and exit | 5.5% (3.0%) | 6.3% (2.8%) | 9.7% (5.3%) |
+| Allocate, free, drop | 0.8% (30.4%) | 0.9% (34.8%) | 0.5% (24.7%) |
+| Sorts (mulligan, creatures) | 0.0% (0.1%) | 0.2% (0.2%) | 0.0% (0.1%) |
+| Ids and tables made, once a chunk | 0.0% (0.0%) | 0.2% (0.0%) | 0.1% (0.0%) |
+| Game logic and other inlined code | 29.0% (15.0%) | 25.0% (13.4%) | 20.5% (12.4%) |
+| The column added up; medians need not make 100% | 99.9% (99.3%) | 101.4% (99.2%) | 99.2% (99.0%) |
+| Anywhere inside payment, whatever the cause; not in the sum | 9.9% (27.9%) | 14.0% (28.0%) | 22.0% (37.4%) |
+
+No single cause is large any more. Change 5's part is record keeping, 8 to 13% here and 12 to 18% in the build with `--lto thin`, and whatever of the sets, 2 to 3% in either, is the records' and not the tapped lands': the samples do not tell the two apart.
+
+The builds, 14:25, load 44 before, 46 after, each from a copy of the source in a folder of its own; raw, with the script and the sha1 of each source file: `builds_payment_11f21cb3_run1.txt`. `--lto thin`, output name `mana-engine`: `11f21cb3`, 648,328 bytes, twice with the usual build cache and once with one empty at the start. The other two likewise, of the same size, each three times one sha1: `builds_payment_23f8ea9b_run1.txt`, `builds_payment_5fd7533b_run1.txt`.
+
+### Correctness runs of change 4
+
+n = 1 each, 2026-12-29, the binary `11f21cb3`, one run after another. Each raw file starts with its command.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `-k payment test_same_records.py`, 100,000 games a deck, 14:15 | 3 passed; every answer the same bytes, in one request and in a request a chunk | 10.82 s | 20 before, 18 after | `same_records_11f21cb3_run1.txt` |
+| Refusal cases, cards by number, storage between games, paying, shadow run, seeded, wire and the table of the binaries, `-k payment`, the tests' own few games, 14:15 to 14:16 | 185 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 2.16 s | 18 before, 17 after | `refusals_payment_paying_storage_shadow_seeded_wire_11f21cb3_run1.txt` |
+| Full parity, `-k payment test_parity.py`, 100,000 games a deck, 14:16 to 14:23 | 4 passed, every test of the file that runs a binary | 446.54 s, beside other sessions' work | 17 before, 41 after | `parity_867d9008_11f21cb3_run1.txt` |
+| Quick, every test file, all five binaries, parity and same records at 320 games a deck, 14:23 to 14:25 | 1,124 passed | 109.37 s | 41 before, 44 after | `quick_all_labels_11f21cb3_run1.txt` |
+| The same again, by the session that had the change reviewed, before the second review (time not recorded) | 1,124 passed | 84.74 s | 26 | raw output not kept |
+| Which tests `-k LABEL` picks, `--collect-only`, 14:25 | 192 of 1,124 for each of the five labels | | | `collected_by_label_run6.txt` |
+| The 59 requests that Python or the adapter refuses, every binary, 14:25 | `payment` refuses all of them, and the 59 tests pass; the earlier binaries play them | under 2 s | 47 | `refused_text_11f21cb3_run1.txt` |
+| The same on the second build, 14:12, before the third's source was written | it plays 50 and refuses the 9 with a symbol twice: 50 of the 59 tests fail | under 2 s | 12 | `refused_text_23f8ea9b_run1.txt` |
+| Mutations 4, 14:25 to 14:30: every mutant of run 3 again, the reader's written for the reader as it is now, and 21 more, for each check above that is the binary's and new: 69 runs of 64 distinct edits, each against one named test; and one edit that no test is expected to tell, against every test | the 69 all caught, 45 by the comparison of the records. Of the other 24, two change when a cost is read (as in run 3) and 22 let through what must be refused: the binary plays it, or refuses it for a later fault | 278 s | 47 before, 27 after | `mutations_payment_11f21cb3_run4.txt` |
+
+Run 4 ends with how many edits fail each case of `test_paying.py` and each of the 59 requests above: none is without one. "Colourless twice" is refused by two of the reader's tests and "two halves" outside a symbol by two of the cost's, so of the edits of one line only the one that leaves the whole test of the letters out lets the first through, and the one that leaves out a field's check the second.
+
+The second build, `23f8ea9b`. The first two runs, and the parity run's first seconds, overlapped with the counts of allocations; no conclusion rests on their times.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `-k payment test_same_records.py`, 100,000 games a deck, 14:00 | 3 passed; every answer the same bytes, in one request and in a request a chunk | 15.36 s | 20 before, 19 after | `same_records_23f8ea9b_run1.txt` |
+| Refusal cases, cards by number, storage between games, paying, shadow run, seeded, wire and the table of the binaries, `-k payment`, the tests' own few games, 14:00 | 135 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 3.91 s | 19 | `refusals_payment_paying_storage_shadow_seeded_wire_23f8ea9b_run1.txt` |
+| Full parity, `-k payment test_parity.py`, 100,000 games a deck, 14:00 to 14:04 | 4 passed, every test of the file that runs a binary | 194.36 s | 19 before, 15 after | `parity_867d9008_23f8ea9b_run1.txt` |
+| Quick, every test file, all five binaries, parity and same records at 320 games a deck, 14:04 to 14:05 | 874 passed | 55.96 s | 15 before, 9 after | `quick_all_labels_23f8ea9b_run1.txt` |
+| Which tests `-k LABEL` picks, `--collect-only`, 14:04 | 142 of 874 for each of the five labels | | | `collected_by_label_run5.txt` |
+| A mana that names a symbol twice, in a land, a rock and a creature, every binary, 14:00 | `payment` refuses all nine; the earlier binaries play them | under 1 s | 19 | `symbol_twice_23f8ea9b_run1.txt` |
+| Mutations 3, 13:57 to 14:00: every mutant of runs 1 and 2 again and ten runs more, each against one named test, every case of it, every check of the engine as it is: 48 runs of 43 distinct edits; and one edit that no test is expected to tell, against every test | the 48 all caught, 45 by the comparison of the records. Of the other three, two change when a cost is read (one lets the binary play what Python refuses, one makes it refuse what Python plays) and one is the reader's check left out, whose nine cases the binary plays or, once, stops on | 173 s | 15 before, 19 after | `mutations_payment_23f8ea9b_run3.txt` |
+| A draft of that script, 13:54 to 13:57 | the same, but that the commander's probe was run against every test: 18 failed | not timed | 14 after | raw output not kept |
+
+Run 3 also plays the whole of `test_paying.py` on each mutant and ends with how many fail each case: none of the 37 is without one. The cases that no mutant of runs 1 and 2 had failed for its own reason have one now: too few of a colour (a coloured symbol unpaid and let through), too few mana (a colour's symbols counted once: two checks refuse that cost, so no edit of one of them alone lets it through), generic with none to pay (one at least), and a spell and a commander's spell after a failed payment that took nothing they need (what the payment before left, taken for the pool). Leaving out the test of size, or refusing an empty pool, fails most of the cases for another reason: the second rock is then cast, or the first is not.
+
+One edit is to more than one line, the hybrid symbols moved before the coloured: two loops change places, and an edit of one line that tried a hybrid symbol early would leave it to be paid again where it stands. Of the four in runs 1 and 2, the last mana put into the place of the one taken is one line now (`swap_remove`), and so are the hybrid symbols in the other order, turned round where a cost is read (`cost_of`). The pool turned round before the sort is one line added: the sort's own line sees two mana and not where they stand, so no edit of it turns equals round in a short pool.
+
+The first build, `5fd7533b`, whose source lacks the reader's check alone:
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `-k payment test_same_records.py`, 100,000 games a deck, 13:30 | 3 passed; every answer the same bytes, in one request and in a request a chunk | 11.03 s | 10 before, 9 after | `same_records_5fd7533b_run1.txt` |
+| Refusal cases, cards by number, storage between games, paying, shadow run, seeded, wire and the table of the binaries, `-k payment`, the tests' own few games, 13:30 | 125 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 1.86 s | 9 | `refusals_payment_paying_storage_shadow_seeded_wire_5fd7533b_run1.txt` |
+| Full parity, `-k payment test_parity.py`, 100,000 games a deck, 13:30 to 13:32 | 4 passed, every test of the file that runs a binary | 133.03 s | 9 before, 6 after | `parity_867d9008_5fd7533b_run1.txt` |
+| Mutations of `engine-1b/`, each run against one named test, every case of it, every check of the engine as it is, 13:28 to 13:29: 36 runs of 33 distinct edits, and 2 that no test is expected to tell, each against every test | the 36 all caught, 34 by the comparison of the records; the other two change when a cost is read, and one let the binary play what Python refuses, the other made it refuse what Python plays. No assertion of the engine fired first. The 2 told by none | 72 s | 9 before, 10 after | `mutations_payment_5fd7533b_run1.txt` |
+| Mutations 2, 13:29: two edits for the costs that take no mana, one of whose tests was made stronger first | both caught by the comparison of the records | 5 s | 9 before, 11 after | `mutations_payment_5fd7533b_run2.txt` |
+| An earlier set of the first script, 13:27 | two edits did not build; the hand not priced first passed both tests it was given, in which an earlier point had read the cost or the first card was itself unpriced: a case in which no earlier point has was written in the place of one | not timed | 10 after | raw output not kept |
+| Which tests `-k LABEL` picks, `--collect-only`, 13:37 | 132 of 824 for each of the five labels | | | `collected_by_label_run4.txt` |
+| Quick, every test file, all five binaries, parity and same records at 320 games a deck, 13:36 to 13:37 | 824 passed | 61.01 s | 3 | raw output not kept |
+| The same again, by the session that reviewed the change, 13:55 | 824 passed | 66.02 s | 7 | raw output not kept |
+
+No coverage run: of the Python measured, only a new entry of the table in `adapter/run.py` changed.
+
+### One-off measurements of change 4
+
+2026-12-29, raw output not kept; no figure of a table above rests on them.
+
+| What | Result |
+|---|---|
+| Requests on `11f21cb3` that the limits in `README.md` (What the binary checks of a request) name, one game each | a figure named `w_by_turn` beside the commander's cost "3W": the binary names the figure, Python the cost. A land of "C C C" before one of "G": the binary names the first, Python the second. "X", a line break and "Y" as a rock's mana: a message of two lines. Two {C} parted by a vertical tab, U+001C, U+00A0 or U+2028: refused, where Python and the adapter read them; by a tab or a line feed: played. A rock's {18446744073709551615}{1}: exit 101, `integer_overflow` at `cost.blood:123`; with {W}, at `:139`; {18446744073709551616}: refused; Python and the adapter read all three |
+| Three ways to sort what is left, 100,000 games a deck, n = 5 each in turn, 13:19, load 6: `sort_by_key` on Python's three values packed in one number; on a tuple of the three; `sort_by`, which compares two mana | no difference that n = 5 shows: medians of 1.03 to 1.10, 0.87 to 0.89 and 1.32 to 1.39 billion cycles (anvil-chorus, zada-hedron-grinder, broodfire-hatchery). The tuple as a key allocates its keys, 0.81 allocations a game in all against 0.24 for the other two (anvil-chorus). `sort_by` was taken: it keeps Python's tuple |
+| What the library says of its sorts, read with `blood show` inside `engine-1b/`, 13:19 and 13:49 | `sort_by` allocates nothing up to 256 items (`SORT_STACK_MAX`), `sort_by_key` with an integer key nothing up to 32; `sort_unstable_by` sorts by insertion up to 16. No count was made at those limits |
 
 ## Gains so far
 
