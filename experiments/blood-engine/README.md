@@ -2,7 +2,7 @@
 
 ## What this is
 
-The run-time path of `scripts/mana_engine_lib.py` at commit `867d9008`, ported line for line to Blood 0.0.26 for three decks: anvil-chorus, zada-hedron-grinder and broodfire-hatchery. Names stay the keys, as in Python. Contract: `adapter/wire.py`. Each file in `engine/` holds the part of the Python module it is named after. It is an experiment that measures the difference in run time: nothing outside this folder uses it, and the exporter still calls Python. Every measured figure, by stage, with its raw file: [`results.md`](results.md). What follows: [`roadmap.md`](roadmap.md).
+The run-time path of `scripts/mana_engine_lib.py` at commit `867d9008`, ported line for line to Blood 0.0.26 for three decks: anvil-chorus, zada-hedron-grinder and broodfire-hatchery. Names stay the keys, as in Python. Contract: `adapter/wire.py`. Each file in `engine/` holds the part of the Python module it is named after. `engine-1b/` is the same engine written for Blood, change by change (stage 1b): today its games hold and read cards as numbers. It is an experiment that measures the difference in run time: nothing outside this folder uses it, and the exporter still calls Python. Every measured figure, by stage, with its raw file: [`results.md`](results.md). What follows: [`roadmap.md`](roadmap.md).
 
 ## Build and run
 
@@ -27,17 +27,25 @@ stdout: the records. stderr: `chunk INDEX loop_ns NANOSECONDS` per chunk (wall t
 
 ## Labelled binaries
 
-`STAGES` in `adapter/run.py` lists every binary that the tests and benchmarks can run: label, the commit it is built from, the source folder in that commit, the build flags, the path of the built file, its sha1. Whatever runs a binary takes a label (default `stage1`), never a path of its own. `engine/` is frozen. Today there are two:
+`STAGES` in `adapter/run.py` lists every binary that the tests and benchmarks can run: label, the commit it is built from, the source folder in that commit, the build flags, the path of the built file, its sha1. Whatever runs a binary takes a label (default `stage1`), never a path of its own. `engine/` is frozen. Today there are three:
 
 | Label | Source | Flags | sha1 | What it is |
 |---|---|---|---|---|
 | `stage1` | `engine/` at `f7ee7534` | none | `0914dc2b` | stage 1, line for line |
 | `lto` | the same | `--lto thin` | `24d00a1d` | stage 1b, change 1: kept |
+| `ids` | `engine-1b/` at the commit that `STAGES` names | `--lto thin` | `05f511b1` | stage 1b, change 2: cards by number, kept |
 
 - Whatever starts a binary gets its path from `binary_of` in `adapter/run.py`, which hashes the file, once a process and again when its time or size has changed, and raises unless its sha1 is the recorded one. So another file fails every test that would run it, as the binary under test or as the one compared with, and `bench/compare.py` and `bench/compare_stages.py` refuse to time it. Both write each label's commit, flags and sha1 into their report, and check the sha1 again after each deck.
 - The check runs before the clocks: in `compare_stages.py` before each sample's; in `compare.py` in the Blood side's own process, before its timed part. `compare.py`'s whole-process figures count all of that process, so for Blood they hold one hash of the binary: 0.45 ms for its 650,392 bytes (`python -m timeit`, best of 7 times 200, 2026-12-29, load 79, raw output not kept).
-- The parity, same-records, refusal, shadow, seeded and wire tests run every listed binary, so an entry in the table is all that a new one needs. `-k LABEL` picks one.
-- A change of stage 1b is one commit. Its binary is built from that commit, not from the working tree, into `engine-1b/build/LABEL/`, which git ignores; the commit that follows adds its entry to `STAGES`, since a commit cannot hold its own hash. So the change before and the change now stand side by side, and any of them can be built again.
+- The parity, same-records, refusal, shadow, seeded and wire tests run every listed binary, so an entry in the table is all that a new one needs. `-k LABEL` picks one; no file or test name may hold a label, or that name's tests of every binary come with it (`bench/results/collected_by_label_run1.txt`: 74 tests a label).
+- A change of stage 1b is one commit, and its entry in `STAGES` lands with the source: the sha1 is that of the binary built from the working tree and measured, the commit is written `"PENDING"`, since a commit cannot hold its own hash. Then the binary is built again from that commit by the recipe below, into `engine-1b/build/LABEL/`, which git ignores; it must have the recorded sha1; and the commit that follows writes the hash into the entry. So the change before and the change now stand side by side, and any of them can be built again.
+
+What `engine-1b/` has beside stage 1's files, since change 2:
+
+- `ids.blood`: `CardId`, one byte, and `Names`, the one place where a name becomes an id and back. A run numbers the different names of its decklist in the order of the names, so the smaller id has the smaller name and every tie that Python breaks by name is broken by comparing ids. Copies of a card are one id. More than 256 different names are refused; 257 to 65,536 would need a two-byte id, and no Commander deck has more than 100. `Table` is a row for each card of the run, read by id; an integer is no id to the compiler.
+- `tables.blood`: `Tables`, what a game reads of the declaration and the card data, copied by id at the start of each run of the simulation, inside the chunk's timer: once a chunk in the mode "chunk", which the benchmark times, and once a game in "per_game". That is after the checks that stage 1 makes before the first game. Costs are not among them: `Cards` holds two tables, what a mana card costs and what a castable spell costs, each filled for a card when a game first asks, as in Python.
+
+Names are left where the request is read and checked (`engine.blood`), and in what a refusal says.
 
 From the repository root, with the entry's commit, folder, flags and label (`lto`: `commit=f7ee7534 folder=engine label=lto flags=(--lto thin)`):
 
@@ -52,14 +60,14 @@ mkdir -p "$out"
 shasum "$out/mana-engine"
 ```
 
-The file's name must stay `mana-engine`: the same source built under another name has another sha1, while the folders of the source and of the output change nothing (checked on 2026-12-29 with `f7ee7534`: `0914dc2b` from two folders, another hash under another name). The builds are reproducible, so the recorded sha1 also tells a binary built anew: `lto` gave `24d00a1d` from two source folders with the usual build cache and from a third with an empty one, and `stage1` its `0914dc2b` with either (`bench/results/builds_f7ee7534_run1.txt`).
+The file's name must stay `mana-engine`: the same source built under another name has another sha1, while the folders of the source and of the output change nothing (checked on 2026-12-29 with `f7ee7534`: `0914dc2b` from two folders, another hash under another name). The builds are reproducible, so the recorded sha1 also tells a binary built anew: `lto` gave `24d00a1d` from two source folders with the usual build cache and from a third with an empty one, and `stage1` its `0914dc2b` with either (`bench/results/builds_f7ee7534_run1.txt`); `ids` its `05f511b1` likewise, built from the working tree before its commit (`bench/results/builds_ids_05f511b1_run1.txt`).
 
 ## How to run everything
 
 From the repository root. The tests need every listed binary (Labelled binaries), except those of the adapter alone and the ones named `test_python_*`.
 
 ```bash
-# Quick tests: every file, parity at 320 games a deck. 78 s with two binaries listed, at a load average of 55 to 59.
+# Quick tests: every file, parity at 320 games a deck. 90 s with three binaries listed, at a load average of 32 to 41.
 BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q experiments/blood-engine/tests
 
 # Full parity: 100,000 games a deck. 13 min 8 s at a load average of 105 at its start and 125 at its end.
@@ -70,6 +78,9 @@ uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_sam
 
 # When a cost is read and which fault a refusal names (in the quick tests too). Under 1 s.
 uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_refusals.py
+
+# Ties and orders, copies, the number of names (in the quick tests too). Under 1 s.
+uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_numbered_cards.py
 
 # Blood against Blood, beside a control: 100,000 games, a warm-up and 20 pairs a deck, the fewest that give a verdict.
 # 5 min at a load average of 5 to 9.
@@ -98,9 +109,10 @@ uv run --with coverage python -m coverage report --rcfile=experiments/blood-engi
 
 ## How correctness is shown
 
-- **Parity** (`tests/test_parity.py`): Python plays the exporter's 16 seeded chunks, 100,000 games a deck, and each library is copied as it is shuffled. Blood gets the same libraries. Its records equal Python's game by game (one record a game) and chunk by chunk (one record a chunk, the mode the benchmark times), and the merged record has the fingerprint of `bench/results/python_baseline_867d9008.json`. One built order covers a branch that seeded games rarely reach: a paid mulligan whose hand is all lands, the one to bottom neither first nor last in it. Last full run, on `stage1` (sha1 `0914dc2b...`), the binary the benchmark timed, chosen by its label, 2026-12-29 09:40 to 09:45, together with the same-records test: 15 passed in 265.19 s (`bench/results/parity_867d9008_0914dc2b_run6.txt`). On `lto` (sha1 `24d00a1d...`), 2026-12-29 10:19 to 10:23: 4 passed in 260.91 s, every test of the file that runs a binary (`bench/results/parity_867d9008_24d00a1d_run1.txt`). Earlier runs: `results.md`, Correctness runs. Python's games are played again for each label.
-- **Same records as stage 1** (`tests/test_same_records.py`): every listed binary plays the benchmark's 16 seeded chunks, 100,000 games a deck, off its own shuffles, in one request and in a request a chunk; its records must equal stage 1's exactly. It covers what parity does not: Blood's generator, and several chunks in one process. Whether the answers are the same bytes is printed, not required. `lto` gives stage 1's records, and its answers byte for byte (`bench/results/same_records_24d00a1d_run1.txt`). `stage1`'s own case compares it with itself and shows nothing of it; the mutations below show what the test sees.
+- **Parity** (`tests/test_parity.py`): Python plays the exporter's 16 seeded chunks, 100,000 games a deck, and each library is copied as it is shuffled. Blood gets the same libraries. Its records equal Python's game by game (one record a game) and chunk by chunk (one record a chunk, the mode the benchmark times), and the merged record has the fingerprint of `bench/results/python_baseline_867d9008.json`. One built order covers a branch that seeded games rarely reach: a paid mulligan whose hand is all lands, the one to bottom neither first nor last in it. Last full run, on `stage1` (sha1 `0914dc2b...`), the binary the benchmark timed, chosen by its label, 2026-12-29 09:40 to 09:45, together with the same-records test: 15 passed in 265.19 s (`bench/results/parity_867d9008_0914dc2b_run6.txt`). On `lto` (sha1 `24d00a1d...`), 2026-12-29 10:19 to 10:23: 4 passed in 260.91 s, every test of the file that runs a binary (`bench/results/parity_867d9008_24d00a1d_run1.txt`); on `ids` (sha1 `05f511b1...`), 11:07 to 11:12: the same 4 passed in 316.85 s (`bench/results/parity_867d9008_05f511b1_run1.txt`). Earlier runs: `results.md`, Correctness runs. Python's games are played again for each label.
+- **Same records as stage 1** (`tests/test_same_records.py`): every listed binary plays the benchmark's 16 seeded chunks, 100,000 games a deck, off its own shuffles, in one request and in a request a chunk; its records must equal stage 1's exactly. It covers what parity does not: Blood's generator, and several chunks in one process. Whether the answers are the same bytes is printed, not required. `lto` gives stage 1's records, and its answers byte for byte (`bench/results/same_records_24d00a1d_run1.txt`); so does `ids` (`bench/results/same_records_05f511b1_run1.txt`). `stage1`'s own case compares it with itself and shows nothing of it; the mutations below show what the test sees.
 - **Refusals** (`tests/test_refusals.py`): made-up declarations and card data, played through Python and every listed binary: whether each refuses, the card or symbol named, and the records where none does. A cost is priced only when a game first reads it, so a fault that no game reaches refuses nothing; beside each case that refuses nothing stands one in which the same card is read and refused. The cases: an unpriced spell and a blank mana card that no game draws; an unpriced card that is only in a later point's hand, once the first point pays; a blank cost under each of the two readers, `Cards.printed_cost` (a search, a mana creature, a payoff) and `Cards.spell`; a blank search that is first passed over as a spell and refused a turn later, as the card to cast; an unpriced cost on an ordinary land, on a land declared castable, and on a rock, in its card data (not read) and in its declaration (refused as the engine is built); two faults at once, six cases; a refusal in the second chunk of a request, after the first was played, as its timer line on stderr says. `printed_cost` has a fourth reader, the cast of a mana creature, that is never the first to read: the turn's sort of the creatures reads each before. Two of them are reached in a way of their own. The later point: a search puts a castable land into the hand after the turn's land drop, and the next turn plays it before any point is priced. The rock's declaration: Python refuses it before there is an engine for the adapter to read, so the fault is put into the request.
+- **Cards by number** (`tests/test_numbered_cards.py`): small libraries, played through Python and every listed binary, on what a number could decide otherwise than a name: the land drop's tie, the mana creatures', the bottomed land's; the orders that no name decides, each in a case where the name's order gives another record (the land that a search finds, the spell that is bottomed, the rocks, the searches, the payoffs); two copies of a payoff; which of two copies a search and the land drop take; a card that is in `cards` and not in the decklist; the two costs of one card. A decklist of 256 different names is played, with a 257th in `cards` too, one of 257 refused by the binaries that number cards, after the faults that Python finds, and played by stage 1. A decklist name with no card entry is a case of the wire test.
 - **Shadow run** (`tests/test_shadow.py`): the three decks' own hand-worked tests run unchanged, and each of their calls of `run_simulation` is played again by Blood on the same cards and libraries. Where Python raises, Blood must refuse and name the same card, symbol or field. Replayed, and asserted deck by deck once each comparison has held: anvil-chorus 47 runs (41 records, 6 refusals), zada-hedron-grinder 104 (103, 1), broodfire-hatchery 31 (30, 1).
 - **Wire** (`tests/test_wire.py`): the adapter refuses a fourth deck and every declaration the port does not play, a land of two mana among them; an answer of the binary that breaks the contract is refused before any of it is used (`decoded` in `adapter/run.py`, which the parity test and the benchmark share; what each key of a record must hold is the table in `invariants` there, and what it leaves out follows this list); the binary refuses an unknown or missing field, a deal that is not a permutation of the decklist, deals left over or missing, a card twice and a card without an entry.
 - **Seeded deals** (`tests/test_seeded.py`): one seed gives one record, another seed another, and a chunk's record is its games' merged.
@@ -159,6 +171,22 @@ On 2026-12-29, for the checks added before stage 1b, raw output not kept. The Bl
 | `STAGES`: another sha1 recorded; the hash or the file not checked; a file replaced after its check not hashed again; `run_blood`, `answered` or either benchmark starting a binary without the check; a label not handed on from `compare.py` to its sides' processes, or from a side to the binary | `tests/test_stages.py`, every test that runs a binary, `tests/test_bench.py`; the file replaced after its check: `tests/test_compare_stages.py` |
 | Stage 1's file with one byte changed, `-k` another label | same records, all three decks |
 | `compare_stages.py`: `before` always first, the change always first, both orders in step, the warm-up counted, a ratio inverted, the control read off the change, cycles read off another line, peak memory in another unit or of another kind, wall time and CPU time mixed up, a 90% or a 98% interval, a verdict at 19 pairs and none at 20, the mean for the median, a touching interval taken for a gain or a loss, gain and loss swapped, CPU time deciding, other records let through, from the first sample or a later one, other bytes of the same records refused or not told | the test of each in `tests/test_compare_stages.py` |
+
+For cards by number, 2026-12-29: each a one-place change of a copy of `engine-1b/`, built and listed under a label of its own, against the one test named: 40 runs of 36 distinct edits, all caught. Raw, with the script: `bench/results/mutations_ids_05f511b1_run2.txt` (`_run1.txt`: the first 36 runs, 32 edits, on the tests before the first review). Two edits more after the second review, both caught: `_run3.txt`, `_run4.txt`.
+
+| Mutation | What failed |
+|---|---|
+| Ids in the decklist's order, not the names' | `test_numbered_cards.py`: the land drop's tie, the creatures', the bottomed land's; parity |
+| A tie left to the hand's order: the land drop (`best_land`), the creatures (`mana_creatures`), the bottomed lands (`bottom_cards`); the land drop's given to the first by name | `test_numbered_cards.py`: the case of each |
+| An order by id where no name decides: rocks, searches, the lands a search finds (and the last of the best for the first), equal spells to bottom, payoffs | `test_numbered_cards.py`: the case of each; the seeded games at 320 a deck had let the equal spells pass (raw output not kept) |
+| The hand priced in the ids' order (`castable`) | refusals: the two unpriced cards |
+| One memo for both costs: a mana card's cost taken for a spell's; a spell's reading taken for a mana card's | `test_numbered_cards.py`: the search that is no spell (the seeded games at 320 a deck had let it pass, raw output not kept); refusals: the search passed over as a spell |
+| Each of the 13 tables of `Tables` built one card off; the decklist numbered one card off | parity, each |
+| The last of two copies taken, by a search or by the land drop | `test_numbered_cards.py`: the case of each |
+| The names of the card data counted toward the limit; a card beside the decklist refused | `test_numbered_cards.py`: the case of each |
+| Tables numbered by the card data's names, the library by the decklist's: every table; the printed costs alone | `test_numbered_cards.py`: the card beside the decklist (every table: the engine stops for want of a deal; the costs: other records than without the card) |
+| A number for each copy, not each name | `test_numbered_cards.py`: two copies are one card |
+| The limit at 255 or 257 names, or on cards and not names; names counted before the type lines are checked | `test_numbered_cards.py`: the case of each |
 
 ### Coverage
 
@@ -258,7 +286,7 @@ In parallel the largest Blood process is far smaller than the largest Python wor
 
 ## Limits
 
-- The port follows the Python engine part for part, with names as keys. What still differs is the languages' own: static types, ownership (copies where Python shares a reference), string hashing (Python keeps a string's hash) and JSON at the boundary; and the few steps listed under "Python idioms that needed another shape".
+- Stage 1's port (`engine/`) follows the Python engine part for part, with names as keys. What still differs is the languages' own: static types, ownership (copies where Python shares a reference), string hashing (Python keeps a string's hash) and JSON at the boundary; and the few steps listed under "Python idioms that needed another shape".
 - End to end, the two sides prepare differently. Python builds the engine's tables once, at import, outside the figures; Blood builds them in every process, inside them. The exporter's parallel workers each start an interpreter, receive every card's data and check the declaration again; a Blood process receives its deck's cards only.
 - Timed runs use each side's own shuffle (Python's `random.shuffle`, Blood's `std.rand`), so the figures include the generators. Python's shuffles are 8.1% (7.9 to 8.4) of its loop's CPU for anvil-chorus, 8.8% (8.6 to 9.2) for zada-hedron-grinder and 7.1% (6.8 to 7.3) for broodfire-hatchery: median and range of 5 repeats, measured apart by `bench/shuffle_share.py` at a load average of 54 to 161 (`bench/results/shuffle_share_867d9008_run1.json`). What Blood's own shuffles cost was not separated.
 - No test shows that the binaries' check stays before the benchmarks' clocks.
@@ -304,6 +332,19 @@ In parallel the largest Blood process is far smaller than the largest Python wor
 - A feature no deck here has: Python's test stays as an `assert`; the code after it is not written. Tables that are always empty hold names only. Left out as nothing reaches them: `Cards.kinds`, `counted`, `eminence`, `declared` and `restricted`, `could_make`, `commander_off`, `of_none`, `Game.turn`, `find`'s `colours_first`.
 - The generator of a `Seeded` chunk is cloned out of its enum, used and put back at each deal, since a matched payload cannot be changed in place.
 
+### Cards by number: a typed id and tables read by it
+
+Those marked * rest on small programs or trial edits of 2026-12-29 whose output was not kept.
+
+- * `@derive(Copy, Eq, Ord, Hash, std.arena.Ordinal) pub struct CardId { priv raw: u8 }` in a namespace of its own: the compiler refuses an integer where a card is expected, and `CardId { raw: .. }` anywhere else. `std.arena.Arena<CardId, T>` is then a list that only a `CardId` reads. One way in is left open: `std.arena.Ordinal.of`, by which the library makes ids; past the byte's end it stops the program (`requires_violation in std.arena.narrow_u8`), it does not wrap round.
+- * `Arena.at` clones the row; `Arena.at_view` hands out a view. A row read through `Table.row` allocates nothing (1,000 reads, 0 by `std.perf.heap_allocs`; `results.md`, One-off measurements of change 2).
+- A struct with a `priv` field and one function that makes it (`Names.table`) is what keeps every table as long as the run's names and in their order. The closure's type, `read: str -> T`, is enough for the compiler to find `T`.
+- * An alias is no way to a shorter name: `pub type Rows<T> = ...` is a syntax error, and `type CardSet = Table<bool>` is refused for want of a `where` rule. The type is written out, or wrapped in a struct.
+- * `assert false` ends a function that returns a view; `std.unreachable()` does not exist, and `loop { assert false }` is refused (`infinite_loop_without_type`).
+- `LenderKilled` again: what games read (`Tables`) and what they fill (`Cards`, `mut`) are two parameters, for a view out of a struct cannot be used in a call that takes the struct `mut`.
+- With ids, `Copy` values take the place of owned strings: the `.clone()` of a name, the views kept beside a zone and the places held in the hand for want of them all went.
+- A build with `--symbols --lto thin` has function names and no source lines, so what is inlined cannot be told apart in its samples; `--symbols` alone has both.
+
 ### JSON, stdin, timing
 
 - `@std.Json(deny_unknown_fields)` refuses an unknown key at every depth. A missing or null key is refused unless its type is an `Option`, which reads both as `.None`. Repeated keys, trailing text, fractions for integers, negative numbers for `u64` and invalid UTF-8 are refused. Checked key by key on the built binary.
@@ -318,6 +359,7 @@ In parallel the largest Blood process is far smaller than the largest Python wor
 - A build after an edit takes about 1 to 4 s of wall time on a loaded machine (1.3 to 1.6 s of CPU); the first took 2.5 s (6 s of CPU); an unchanged one 0.02 s. Two builds of the same source and output name are byte-identical. (Measured once on 2026-12-28, raw output not kept.)
 - The binary is about 650 kB.
 - `--lto thin` on unchanged source takes 7 to 8% off the cycles and the CPU time and 8 to 9% off the instructions, with the same answers byte for byte; the binary is no larger (648,296 bytes against 650,392), and no allocation is removed. 30 pairs a deck (`results.md`, Change 1).
+- Cards as one-byte ids and tables read by id, in place of names and maps, take 53 to 58% off the cycles and the CPU time, 14 to 19% off the allocations and 30 to 32% off the bytes allocated, with the same answers byte for byte. 20 pairs a deck (`results.md`, Change 2).
 - A process that plays one game takes about 2.4 ms of CPU and 2.5 MiB (median of 40, load average 126; wall 6 to 7 ms; measured on 2026-12-28, raw output not kept). One process a chunk costs little: the median CPU of the parallel figure is 0.2 to 6.4% above that of the one-core one, where Python's pool adds 8.8 to 13.7%.
 - The JSON outside the binary is mostly Python's `json.loads` of the response: 0.06 s of CPU for 4.2 MB, 0.18 s for 12.3 MB (broodfire-hatchery, five colours). Building and encoding the request takes under 0.001 s, `merge_stats` 0.005 to 0.012 s; the checks of `decoded` add about 0.07 s at 12.3 MB (measured once on 2026-12-28, raw output not kept). The binary's wall time outside its loops (it starts, decodes the request and writes the response) was 0.02 to 0.08 s for anvil-chorus, 0.01 to 0.03 s for zada-hedron-grinder and 0.03 to 0.19 s for broodfire-hatchery over the 7 timed one-core samples.
 - Memory grows with the games in a request: the binary holds the response's text, which it writes in one piece at the end, and the records of the chunk it is playing, which it adds to that text and drops before the next chunk. 100,000 games of anvil-chorus peak at 20 MiB as 16 chunks and at 39 MiB as one (the 39 measured once on 2026-12-28, raw output not kept), 6,250 games at 6.4 MiB.

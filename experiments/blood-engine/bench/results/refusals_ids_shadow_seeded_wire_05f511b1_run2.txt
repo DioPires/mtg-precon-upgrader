@@ -1,0 +1,82 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest --no-header -v -s -k 'ids and not lto and not stage1' experiments/blood-engine/tests/test_refusals.py experiments/blood-engine/tests/test_ids.py experiments/blood-engine/tests/test_shadow.py experiments/blood-engine/tests/test_seeded.py experiments/blood-engine/tests/test_wire.py experiments/blood-engine/tests/test_stages.py
+Settings: BLOOD_PARITY_GAMES is not set (100,000 games a deck); binary ids sha1 05f511b16b2d8556a92670f293950b9a38ccfde4
+Tue Dec 29 11:07:12 UTC 2026
+11:07  up 12 days,  2:07, 15 users, load averages: 34.58 35.97 34.14
+============================= test session starts ==============================
+collecting ... collected 287 items / 223 deselected / 64 selected
+
+experiments/blood-engine/tests/test_refusals.py::test_a_card_that_no_game_draws_refuses_nothing[ids-an-unpriced-spell] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_card_that_no_game_draws_refuses_nothing[ids-a-blank-mana-card] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[ids-] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[ids-  ] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[ids-None] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[ids-] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[ids-  ] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[ids-None] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_creature_and_a_payoff[ids-a-mana-creature] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_creature_and_a_payoff[ids-a-payoff] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_search_passed_over_as_a_spell_is_refused_once_it_is_to_be_cast[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_cost_on_an_ordinary_land_is_not_read[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_cost_on_a_castable_land_is_read_once_a_game_holds_it[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_rock_s_cost_in_the_card_data_is_not_read[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_rock_s_unpriced_cost_in_the_declaration_is_refused_before_any_chunk[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named[ids-Swords to Plowshares-Path to Exile-{2/W}] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named[ids-Path to Exile-Swords to Plowshares-{S}] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_mana_card_is_named_before_an_unpriced_spell[ids] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[ids-two-lands-with-no-entry-the-first-by-name] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[ids-two-cards-with-no-type-line-the-first-in-the-decklist] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[ids-a-land-with-no-entry-before-a-card-with-no-type-line] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_refusal_in_the_second_chunk_leaves_no_output[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_lands_of_one_rank_the_last_by_name_is_played[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_lands_of_one_rank_the_first_by_name_is_bottomed[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_mana_creatures_of_one_cost_the_first_by_name_is_cast[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom[ids-the-last-by-name] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom[ids-the-first-by-name] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed[ids-held0-castable0] PASSED
+experiments/blood-engine/tests/test_ids.py::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed[ids-held1-castable1] PASSED
+experiments/blood-engine/tests/test_ids.py::test_rocks_are_cast_in_the_declaration_s_order[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_searches_are_cast_in_the_declaration_s_order[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_payoffs_are_cast_as_they_stand_in_the_hand[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_a_mana_card_whose_cost_was_read_is_still_no_spell[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_two_copies_are_one_card[ids-Expedite-ready0] PASSED
+experiments/blood-engine/tests/test_ids.py::test_two_copies_are_one_card[ids-Crimson Wisps-ready1] PASSED
+experiments/blood-engine/tests/test_ids.py::test_a_card_that_the_decklist_does_not_hold_changes_nothing[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_a_decklist_of_as_many_names_as_a_byte_has_values_is_played[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_a_decklist_of_one_name_more_is_refused[ids] PASSED
+experiments/blood-engine/tests/test_ids.py::test_too_many_names_are_refused_after_every_fault_that_python_names[ids] PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[ids-anvil-chorus] 
+ids, anvil-chorus: 38 tests, 47 runs replayed: 41 records, 6 refusals
+PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[ids-zada-hedron-grinder] 
+ids, zada-hedron-grinder: 26 tests, 104 runs replayed: 103 records, 1 refusals
+PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[ids-broodfire-hatchery] 
+ids, broodfire-hatchery: 25 tests, 31 runs replayed: 30 records, 1 refusals
+PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seed_gives_its_record_and_another_seed_another[zada-hedron-grinder-ids] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seeded_chunk_is_its_games_merged[zada-hedron-grinder-ids] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seed_gives_its_record_and_another_seed_another[anvil-chorus-ids] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seeded_chunk_is_its_games_merged[anvil-chorus-ids] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seed_gives_its_record_and_another_seed_another[broodfire-hatchery-ids] PASSED
+experiments/blood-engine/tests/test_seeded.py::test_a_seeded_chunk_is_its_games_merged[broodfire-hatchery-ids] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_s_answer_is_read_in_python_s_shape[ids] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-unknown-field] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-unknown-field-of-a-land] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-unknown-field-of-an-entry-rule] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-unknown-field-of-a-card] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-missing-field] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-missing-field-of-a-land] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-card-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-position-out-of-range] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-position-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-position-left-out] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-deal-left-unused] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-deal-missing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[ids-card-without-an-entry] PASSED
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[ids] PASSED
+
+====================== 64 passed, 223 deselected in 1.88s ======================
+exit 0
+Tue Dec 29 11:07:14 UTC 2026
+11:07  up 12 days,  2:07, 15 users, load averages: 32.45 35.50 33.99

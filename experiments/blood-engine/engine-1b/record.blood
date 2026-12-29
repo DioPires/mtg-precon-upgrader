@@ -1,0 +1,120 @@
+/// What a run returns: `new_record` of mana_engine_lib.py, the one contract
+/// that the exporter and the tests read, with the response that carries it.
+namespace mana
+
+/// One of the deck's colours: the turn's highest count of it, one a game, and
+/// the games with none of it that turn.
+pub struct ColourRecord {
+    pub bit: u64
+    /// Its small letter, which its two keys hold.
+    priv letter: str
+    pub by_turn: Map<u64, Vec<u64>>
+    pub without: Map<u64, u64>
+}
+
+/// By turn (1 to NUM_TURNS): lists hold one figure a game, integers count games.
+pub struct Record {
+    /// The turn's highest total.
+    pub mana_by_turn: Map<u64, Vec<u64>>
+    pub colours: Vec<ColourRecord>
+    /// Lands in the kept hand -> games.
+    pub hand_land_counts: Map<u64, u64>
+    /// Mulligans taken -> games.
+    pub mulligan_attempts: Map<u64, u64>
+    /// Its first payable turn, games with one only.
+    pub commander_castable_turn: Vec<u64>
+    /// Payable by that turn.
+    pub commander_by_turn: Map<u64, u64>
+    /// A spell in the hand payable that turn.
+    pub castable_spell_by_turn: Map<u64, u64>
+    /// A castable spell on each of turns 1-4.
+    pub curve_out_games: u64
+    /// The land drop entered tapped.
+    pub tapped_land_turns: Map<u64, u64>
+    /// The deck's own figures, by key.
+    pub figures: Map<str, Map<u64, u64>>
+}
+
+pub fn Record.new(deck: ManaDeck) -> Record {
+    let colours: Vec<ColourRecord> = []
+    for place in 0..deck.colours.len() {
+        let letter = std.text.from_scalar(std.text.ascii_lower(deck.colours.byte(place)).to_u32())
+        colours.push(ColourRecord { bit: bit(deck.colours.byte(place)), letter, by_turn: lists(), without: counts(NUM_TURNS) })
+    }
+    let figures: Map<str, Map<u64, u64>> = Map.new()
+    for key in deck.figures.keys_view() {
+        figures.insert(key.clone(), counts(NUM_TURNS))
+    }
+    Record {
+        mana_by_turn: lists(),
+        colours,
+        hand_land_counts: Map.new(),
+        mulligan_attempts: Map.new(),
+        commander_castable_turn: [],
+        commander_by_turn: counts(NUM_TURNS),
+        castable_spell_by_turn: counts(NUM_TURNS),
+        curve_out_games: 0,
+        tapped_land_turns: counts(2),
+        figures,
+    }
+}
+
+priv fn lists() -> Map<u64, Vec<u64>> {
+    let by_turn: Map<u64, Vec<u64>> = Map.new()
+    for t in 1..=NUM_TURNS {
+        by_turn.insert(t, [])
+    }
+    by_turn
+}
+
+priv fn counts(turns: u64) -> Map<u64, u64> {
+    let by_turn: Map<u64, u64> = Map.new()
+    for t in 1..=turns {
+        by_turn.insert(t, 0)
+    }
+    by_turn
+}
+
+/// One more game under `number`: Python's `Counter`.
+pub fn count(mut counter: Map<u64, u64>, number: u64) {
+    let _ = counter.update_or_insert(number, { => 1 }, { mut games => games += 1 })
+}
+
+/// One more game on turn `t` where `held`.
+pub fn add(mut by_turn: Map<u64, u64>, t: u64, held: bool) {
+    let _ = by_turn.modify(t) { mut games => games += if held { 1 } else { 0 } }
+}
+
+pub fn Record.write(record: Record, mut out: std.json.Writer) {
+    out.begin_object()
+    write_lists(mut out, "mana_by_turn", record.mana_by_turn)
+    for colour in record.colours {
+        write_lists(mut out, "${colour.letter}_by_turn", colour.by_turn)
+        write_counts(mut out, "zero_${colour.letter}_by_turn", colour.without)
+    }
+    write_counts(mut out, "hand_land_counts", record.hand_land_counts)
+    write_counts(mut out, "mulligan_attempts", record.mulligan_attempts)
+    out.field("commander_castable_turn", record.commander_castable_turn)
+    write_counts(mut out, "commander_by_turn", record.commander_by_turn)
+    write_counts(mut out, "castable_spell_by_turn", record.castable_spell_by_turn)
+    out.field_u64("curve_out_games", record.curve_out_games)
+    write_counts(mut out, "tapped_land_turns", record.tapped_land_turns)
+    for key in record.figures.keys_view() {
+        write_counts(mut out, key, at(record.figures, key))
+    }
+    out.end_object()
+}
+
+priv fn write_lists(mut out: std.json.Writer, key: str, by_turn: Map<u64, Vec<u64>>) {
+    out.key(key)
+    out.begin_object()
+    by_turn.for_each { t, figures => out.field("$t", figures) }
+    out.end_object()
+}
+
+priv fn write_counts(mut out: std.json.Writer, key: str, counted: Map<u64, u64>) {
+    out.key(key)
+    out.begin_object()
+    counted.for_each { number, games => out.field_u64("$number", games) }
+    out.end_object()
+}

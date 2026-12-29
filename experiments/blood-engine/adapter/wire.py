@@ -40,6 +40,9 @@ The binary's side
   "deal" in the message, a deal that is not a permutation of the decklist's
   positions (one out of range or twice, a length that differs), a game that
   finds no deal left, and deals left once a chunk's games are played.
+- Refused by a binary that holds cards as numbers (``engine-1b/``; Python and
+  stage 1 play it): a decklist of more than 256 different names, before the
+  chunk's first game and after every fault below that is found there.
 - Refused as Python refuses them, with its message or one that holds the same
   card name or ``{symbol}``: a land with no entry in ``lands``, before the
   chunk's first game (``ManaEngine.land``); a decklist card that ``cards``

@@ -61,28 +61,28 @@ def library(hand: list[str], draws: list[str], bottom: list[str]) -> list[str]:
     return [*hand, *draws, *bottom][::-1]
 
 
-def python_plays(engine, cards: dict, decklist: list[str], libraries: list[list[str]]) -> dict:
-    """A game for each library, dealt as it stands."""
+def python_plays(engine, cards: dict, decklist: list[str], libraries: list[list[str]], games: int) -> dict:
+    """The games, each library dealt as it stands."""
     deals = iter(libraries)
     with patch.object(mana_engine_lib.random, "shuffle", lambda dealt: dealt.__setitem__(slice(None), next(deals))):
-        return engine.run_simulation(decklist, cards, len(libraries))
+        return engine.run_simulation(decklist, cards, games)
 
 
 def play(label: str, engine, cards: dict, *chunks: list[list[str]], refused: set[str] = frozenset(),
-         decklist: list[str] | None = None) -> list[dict]:
-    """The chunks, each a library a game, through Python and through one request
-    to the label's binary: both play them to the same records, or, where
-    ``refused`` names something, both refuse and name that, after as many chunks
-    played. Python's records."""
+         decklist: list[str] | None = None, games: int | None = None) -> list[dict]:
+    """The chunks, each a library a game (or ``games`` games, for those that take
+    mulligans), through Python and through one request to the label's binary:
+    both play them to the same records, or, where ``refused`` names something,
+    both refuse and name that, after as many chunks played. Python's records."""
     records, error = [], None
     decklist = decklist or chunks[0][0]
     try:
         for libraries in chunks:
-            records.append(python_plays(engine, cards, decklist, libraries))
+            records.append(python_plays(engine, cards, decklist, libraries, games or len(libraries)))
     except ValueError as raised:
         error = raised
     request = wire.build_request(engine, decklist, cards, [
-        wire.Chunk(games=len(libraries), deals=wire.given(decklist, libraries)) for libraries in chunks], "chunk")
+        wire.Chunk(games=games or len(libraries), deals=wire.given(decklist, libraries)) for libraries in chunks], "chunk")
     if refused:
         assert error is not None, "Python plays it"
         assert named(str(error), decklist) == refused

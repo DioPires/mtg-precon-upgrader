@@ -47,6 +47,10 @@ STAGES = {
     "lto": Stage("f7ee7534", EXPERIMENT / "engine", ("--lto", "thin"),
                  EXPERIMENT / "engine-1b" / "build" / "lto" / "mana-engine",
                  "24d00a1dc191b97505a92a9b7b5bf6ea796c1c33"),
+    # Cards by number, not by name.
+    "ids": Stage("PENDING", EXPERIMENT / "engine-1b", ("--lto", "thin"),
+                 EXPERIMENT / "engine-1b" / "build" / "ids" / "mana-engine",
+                 "05f511b16b2d8556a92670f293950b9a38ccfde4"),
 }
 
 

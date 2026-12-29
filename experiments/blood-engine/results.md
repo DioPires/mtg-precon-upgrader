@@ -234,6 +234,7 @@ One row a change, each against its predecessor only: the last change kept before
 |---|---|---|---|---|---|---|---|---|
 | 0, the harness | `stage1`, `stage1` | none: it measures the noise | | | | | | in place |
 | 1, `--lto thin` | `stage1`, `lto` | -7.6% | -7.9% | -6.7% | -7.5% | -8.0% | -6.8% | kept |
+| 2, cards by number | `lto`, `ids` | -58.3% | -57.9% | -52.7% | -58.1% | -57.7% | -52.7% | kept |
 
 ### Change 0, the harness: stage 1 against itself
 
@@ -294,7 +295,7 @@ The binary `0914dc2b`, n = 1 each, 2026-12-29. Inside: pytest's wall time.
 
 ### Change 1, flags only: `--lto thin`
 
-**Kept**: a gain in cycles on all three decks, a loss on none. The changes after it are built with `--lto thin`. Each is built on the last one kept and compared with it, today `lto`; a rejected change is skipped.
+**Kept**: a gain in cycles on all three decks, a loss on none. The changes after it are built with `--lto thin`. Each is built on the last one kept and compared with it; a rejected change is skipped.
 
 Stage 1's source, unchanged (commit `f7ee7534`): `stage1` (binary `0914dc2b`, no flags) before, `lto` (binary `24d00a1d`, `--lto thin`) now. Raw: `compare_stages_stage1_lto_run1.json`. 2026-12-29, 10:25 to 10:39, 100,000 games a deck in 16 chunks, one process on one core, n = 30 pairs of each kind a deck after a warm-up (30 and not 20: under this machine's load 20 can miss an effect under 5%). Load: 20 at the start, after a wait of 2 min for it to fall from 35; it rose again during the run. Each ratio is the median of the paired ratios with its 95% interval.
 
@@ -349,6 +350,106 @@ n = 1 each, 2026-12-29. Each row names its command (pytest's arguments, files un
 | Full parity 1, `-k lto test_parity.py`, 100,000 games a deck, 10:19 to 10:23 | 4 passed, every test of the file that runs a binary. The file itself shows neither the label nor the games: its name, with the binary's sha1, and its 261 s are what tie it to `lto` at full size | 260.91 s | 53 before, 34 after | `parity_867d9008_24d00a1d_run1.txt` |
 | Quick, every test file, `stage1` and `lto` both played (no `-k`), parity and same records at 320 games a deck, 10:16 to 10:18 | 272 passed | 77.94 s | 59 before, 55 after | raw output not kept |
 | Quick, under `coverage`, 10:40 to 10:42, the same | 272 passed; 858 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 228, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 13 data files unread, as before | 102.38 s | 42 before, 37 after | raw output not kept |
+
+### Change 2, cards by number: `ids`
+
+**Kept**: a gain in cycles on all three decks, a loss on none. Change 3 is built on `ids` and compared with it.
+
+`engine-1b/`: stage 1's source with a card held as a one-byte id wherever a game holds one, every table a game reads read by id, and the two cost memos by id (`README.md`, Labelled binaries). `lto` (binary `24d00a1d`) before, `ids` (binary `05f511b1`, `--lto thin`) now. Raw: `compare_stages_lto_ids_run1.json`, in which `ids` has no commit yet ("PENDING"): the sha1 ties it to its source. 2026-12-29, 11:17 to 11:24, 100,000 games a deck in 16 chunks, one process on one core, n = 20 pairs of each kind a deck after a warm-up. Load: 16 at the start, after a wait of 4 min for it to fall from 43; it rose again during the run. Each ratio is the median of the paired ratios with its 95% interval.
+
+| Deck | Run | Cycles, change | Cycles, control | Verdict | CPU, change | CPU, control | Verdict | Load |
+|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1 | 0.4171 (0.4062 to 0.4232) | 1.0087 (0.9934 to 1.0242) | gain | 0.4186 (0.4086 to 0.4237) | 1.0086 (0.9937 to 1.0231) | gain | 15 to 21, median 17 |
+| zada-hedron-grinder | 1 | 0.4209 (0.4127 to 0.4248) | 0.9999 (0.9773 to 1.0105) | gain | 0.4230 (0.4161 to 0.4285) | 0.9942 (0.9838 to 1.0162) | gain | 18 to 32, median 27 |
+| broodfire-hatchery | 1 | 0.4734 (0.4677 to 0.4804) | 0.9973 (0.9896 to 1.0045) | gain | 0.4726 (0.4705 to 0.4814) | 0.9906 (0.9758 to 1.0064) | gain | 24 to 75, median 29 |
+
+The other figures, before and now: medians of the 20 samples of each side.
+
+| Deck | Run | Cycles, billion | CPU | Wall | Wall, change | Wall, control | Peak memory | Peak memory, change | Instructions, billion | Instructions, change |
+|---|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1 | 4.60 and 1.88 | 1.09 and 0.45 s | 1.12 and 0.46 s | 0.4262 (0.4095 to 0.4302) | 1.0029 (0.9909 to 1.0232) | 19.6 and 20.1 MiB | 1.0072 (0.9786 to 1.0474) | 19.36 and 9.16 | 0.4732 (0.4730 to 0.4732) |
+| zada-hedron-grinder | 1 | 4.28 and 1.78 | 1.04 and 0.44 s | 1.37 and 0.51 s | 0.3851 (0.3681 to 0.3986) | 1.0298 (0.9486 to 1.1077) | 20.6 and 19.9 MiB | 0.9965 (0.9487 to 1.0166) | 17.12 and 8.77 | 0.5126 (0.5125 to 0.5127) |
+| broodfire-hatchery | 1 | 5.37 and 2.53 | 1.32 and 0.63 s | 1.63 and 0.77 s | 0.4684 (0.4449 to 0.5004) | 0.9995 (0.9740 to 1.0641) | 53.3 and 52.7 MiB | 0.9987 (0.9700 to 1.0003) | 20.11 and 10.50 | 0.5220 (0.5218 to 0.5221) |
+
+- Cycles and CPU time agree on every deck. Every answer has stage 1's bytes.
+- **What the gain is of**: ids and three small simplifications made with them, together. No run tells them apart.
+  - The lookup, by name at each payment, of what restricted mana may pay for that spell is gone. It was a memo by name whose every entry was empty, and stage 1 stopped the program on one that was not: no deck of the port restricts mana. `ManaEngine.pay` asserts instead that the engine holds no restricted mana.
+  - The copy of a mana card's cost at each cast is gone; the cost is read where the memo holds it. Nothing changes a cost once it is read. It had been copied because the memo was borrowed by a call that also changed it, and the call no longer does. It arguably belongs to change 4.
+  - The refusal, inside a game, of a land with no entry is gone. Every land of the decklist is checked for one before the first game, and no other land comes into a game.
+- Payment's lists, the copies of zones at each point and the records are as in stage 1: changes 3 to 5. `castable` still builds a list of the hand's costs, without the place in the hand that stage 1 kept beside each.
+- Peak memory: no difference that this run can tell; each deck's interval holds 1. The peak is the answer's text and the records, which hold no cards.
+- Cycles fell by more than instructions (52.7 to 58.3% against 47.8 to 52.7%).
+- **Against the plan's estimate**, 50 to 65% of stage 1's CPU for this change. In that unit, from the medians of two runs (`stage1` to `lto`, `lto` to `ids`; not measured in one run): 53.8, 53.1 and 49.2% of stage 1's CPU, at the low end, broodfire-hatchery just under it. What is left after both changes is 0.39, 0.39 and 0.44 of stage 1's CPU.
+- **Against the trial** (`ids_experiment_run1.jsonl`, n = 5). Its library and hand held ids, a card's cost and the hand's lands were read by id and every other table by name, and it also removed `castable`'s list of costs, which is change 4's and still here. With thin LTO, CPU against stage 1: -44.1, -46.2 and -38.7%, where the two changes together now give -61.3, -61.1 and -55.9%. The two differ in more than one thing (the restricted mana's lookups, the copies of costs and how a zone is held as well), so the comparison does not say which of them the difference is. (Without LTO the trial had -40.3, -43.3 and -35.3%.)
+
+Allocations a game, from an instrumented build and not from the two binaries timed: the source of `ids` with the edit of `allocations_stage1_lto_run1.txt`, `--lto thin`. The benchmark's request, 100,000 games a deck, n = 1 (counts), 11:12, load 38 before, 39 after. It gave stage 1's answer byte for byte. Raw, with the script: `allocations_ids_05f511b1_run1.txt`; before: `allocations_stage1_lto_run1.txt`.
+
+| Deck | Allocations, before and now | Bytes, before and now | Buffer copies, before and now |
+|---|---|---|---|
+| anvil-chorus | 221.6 and 179.2 (-19%) | 40,697 and 27,539 (-32%) | 29.0 and 29.0 |
+| zada-hedron-grinder | 219.3 and 182.8 (-17%) | 41,892 and 28,322 (-32%) | 28.9 and 28.9 |
+| broodfire-hatchery | 225.5 and 194.5 (-14%) | 42,290 and 29,522 (-30%) | 30.1 and 30.1 |
+
+Copies of zones are as many as before, and smaller.
+
+**Profile of `ids`**: `ids_profile_2026-12-29/` (its `README.md` has the shares beside stage 1's and the method; the categories are defined in its `scripts/classify_ids2.py`). Not quite stage 1's method: 400,000 games a run and not 100,000; one of anvil-chorus's 16 runs holds no samples; and the shares are of a build without LTO, as stage 1's were, not of the binary timed. Lookups fell from 46.3, 43.9 and 40.3% of the samples to 9.6, 5.9 and 5.2%: names 0.0, 1.3 and 0.0%, lists of cards searched 4.7, 1.5 and 2.6%, tables read 5.1, 2.7 and 2.6%. (These replace the first split, 8.8, 5.3 and 4.7%, whose script put some samples under the wrong lookup or under none: `shares.txt`, its first line.) The largest shares are now allocation (30.4, 34.8 and 24.7%), payment (14.8, 14.4 and 25.7%) and copies (15.0, 15.5 and 12.4%); by phase, `castable` has 37.1, 36.6 and 40.4%.
+
+**Orders.** Where stage 1 compares or sorts names, or leans on an order, and what `ids` does. Where the last column names a change, a test catches it (`README.md`, Checks shown to fail; raw, `mutations_ids_05f511b1_run2.txt`). Lines are those of `engine/`; those of `engine-1b/` in brackets where a row was added after the first review.
+
+| Site | Stage 1 | `ids` | A change that its test catches |
+|---|---|---|---|
+| `game.blood:260`, `best_land` | highest rank, then the last name | rank, then the largest id | tie by hand order; tie to the first name; ids in the decklist's order |
+| `game.blood:278`, `mana_creatures` | cost, then name | cost, then id | tie by hand order; ids in the decklist's order |
+| `engine.blood:330`, `bottom_cards` | lands by rank, then name | rank, then id | tie by hand order; ids in the decklist's order |
+| `engine.blood:352`, `by_value` | highest mana value, equal ones as in the hand | the same, stable sort | equal ones by id |
+| `game.blood:210`, rocks cast | the declaration's order (`Map`) | a list of ids in that order, `rock_order` | the list sorted by id |
+| `game.blood:213`, searches cast | the same | `search_order` | the list sorted by id |
+| `game.blood:232`, payoffs cast | the hand's order | the same | by id |
+| `game.blood:377`, `find` | a set of names in the library's order, the first of the best | a list of ids in that order, each once | by id; the last of the best |
+| `engine.blood:410`, `castable` | costs read in the hand's order | the same | by id |
+| `engine.blood:359`, `check_type_lines` | each name once, in the decklist's order | unchanged, on names, before any id is made | names counted before it |
+| `engine.blood:434`, the land check | names sorted | unchanged, on names | none here: the code is stage 1's, whose mutation is in `README.md` |
+| `game.blood:399` and `:424` (`:395`, `:421`), the copy that `find` takes | the first in the library, the nearest to the bottom | the same | the last copy: another card is drawn next |
+| `game.blood:265` (`:261`), the copy that the land drop takes | the first in the hand | the same | the last copy: the hand's order changes, and with it the first unpriced cost, whose symbol a refusal names (neither engine names the card there) |
+| `game.blood:332` (`:328`), the copy that `cast` takes from the hand, and `engine.blood:393` (`:397`), the copy that bottoming takes from it | the first in the hand | the same | none of their own: both go through `remove`, the function that `find` calls, and the change caught there (the last copy) is made in `remove` itself |
+| `engine.blood:332` (`:335`), `by_value` on mulligan sources that are no lands | equal ones as in the hand | the same, stable sort | none of its own: the function is that of the spells above |
+| `engine.blood:183` to `:205` (`:185` to `:207`), `ManaEngine.new` checks what lands, rocks and creatures make | the declaration's order | unchanged, on names, before any request is played | none here: the code is stage 1's |
+| `engine.blood:488` (`:493`), `record.blood:45` and `:102`, a record's figures | the declaration's order (`Map`) | unchanged, on names | none here: the code is stage 1's |
+
+`contains` in `find` keeps a card from being listed twice, as the set did. Without it the first of the best is the same, so no test can tell.
+
+The builds, 11:12, load 39 before, 41 after, each from a copy of the source in a folder of its own; raw, with the script and the sha1 of each source file: `builds_ids_05f511b1_run1.txt`. `--lto thin`, output name `mana-engine`: `05f511b1`, 648,328 bytes, twice with the usual build cache and once with one empty at the start.
+
+### Correctness runs of change 2
+
+n = 1 each, 2026-12-29, the binary `05f511b1`. Each raw file starts with its command. In two, marked *, that first line was corrected after the run: it had quoted the command wrongly. Their output is untouched. `test_ids.py` is the name that `test_numbered_cards.py` had until the first review: with it `-k ids` picked every binary's tests of that file.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Same records as stage 1, `-k ids test_same_records.py`, 100,000 games a deck, 11:06 to 11:07 | 3 passed; every answer the same bytes | 17.04 s | 36 before, 33 after | `same_records_05f511b1_run1.txt` * |
+| Refusal cases, cards by number, shadow run, seeded, wire and the table of the binaries, `-k 'ids and not lto and not stage1'` on `test_refusals.py`, `test_ids.py`, `test_shadow.py`, `test_seeded.py`, `test_wire.py` and `test_stages.py`, the tests' own few games, 11:07 | 64 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 1.86 s | 33 before, 33 after | `refusals_ids_shadow_seeded_wire_05f511b1_run1.txt` * |
+| The same again, 11:07, for the command line that run 1 had quoted wrongly | the same | 1.88 s | 33 before, 32 after | `refusals_ids_shadow_seeded_wire_05f511b1_run2.txt` |
+| The same, `-k ids`, 11:48, after the first review: the test file renamed, three cases more | 67 passed; the same shadow run | 2.03 s | 32 before, 32 after | `refusals_ids_shadow_seeded_wire_05f511b1_run3.txt` |
+| Which tests `-k LABEL` picks, `--collect-only`, 11:48 | 74 of 386 for `stage1`, for `lto` and for `ids`, the same 74 but for the label | | | `collected_by_label_run1.txt` |
+| Full parity 1, `-k ids test_parity.py`, 100,000 games a deck, 11:07 to 11:12 | 4 passed, every test of the file that runs a binary | 316.85 s | 32 before, 39 after | `parity_867d9008_05f511b1_run1.txt` |
+| Mutations of `engine-1b/`, each run against one named test, 11:29 to 11:30: 36 runs of 32 distinct edits (ids in the decklist's order against four tests; rocks and searches sorted by id, one edit, against two) | all caught | 54 s | 39 before, 35 after | `mutations_ids_05f511b1_run1.txt` |
+| Two of these edits against parity at 320 games a deck, before they had a test of their own, by 11:06: equal spells bottomed by id; a mana card's cost taken for a spell's | 3 passed each time: not caught | 3.71 and 1.79 s | not recorded | raw output not kept |
+| Mutations 2, 11:47 to 11:48, after the first review: the 36 runs again and 4 more edits (the last copy taken by `find`, and by the land drop; the card data's names counted toward the limit; a card beside the decklist refused), 40 runs of 36 distinct edits | all caught | 60 s | 35 before, 33 after | `mutations_ids_05f511b1_run2.txt` |
+| Quick, every test file, `stage1`, `lto` and `ids` all played, parity and same records at 320 games a deck, 11:32 to 11:33 | 377 passed | 90.29 s | 32 before, 41 after | raw output not kept |
+| Quick, under `coverage`, 11:33 to 11:36, the same | 377 passed; 858 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 228, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 14 data files unread, as before | 141.85 s | 41 before, 59 after | raw output not kept |
+| Quick 2, all three binaries, 11:50 to 11:51, after the first review (tests alone changed, so no new coverage run) | 386 passed | 73.20 s | 28 before, 25 after | raw output not kept |
+| Mutations 3, 11:57 to 11:58, after the second review (the test of a card beside the decklist now also compares the binary's records with and without it): the four edits that run 2 added, and a new one, every table numbered by the card data and the library by the decklist | all caught; the new one by the engine's stop for want of a second deal, before the comparison | 7 s | 22 before, 22 after | `mutations_ids_05f511b1_run3.txt` |
+| Mutations 4, 11:58, for that comparison: the table of printed costs alone numbered by the card data | caught, by the comparison | 1 s | 22 before, 22 after | `mutations_ids_05f511b1_run4.txt` |
+| Quick 3, all three binaries, 11:58 to 11:59, after the second review (tests alone changed) | 386 passed | 67.13 s | 22 before, 22 after | raw output not kept |
+
+### One-off measurements of change 2
+
+2026-12-29, raw output not kept; no figure of a table above rests on them.
+
+| What | Result |
+|---|---|
+| 1,000 reads of a row through `Table.row`, in a small program, `std.perf.heap_allocs` before and after, n = 1 | 0 allocations |
+| Trial profiles of `ids` at 100,000 games, 2 runs a deck, once of a build with LTO and once without, load 41 to 46 | dropped: of the 6 runs without LTO, 2 held samples (512 of zada-hedron-grinder, 218 of broodfire-hatchery); those with LTO held 134, 373 and 792 a deck. The kept profile plays 400,000 |
 
 ## Gains so far
 
