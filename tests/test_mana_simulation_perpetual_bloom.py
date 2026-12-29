@@ -1,12 +1,15 @@
 """scripts/mana_simulation_perpetual_bloom.py through its public functions.
 
-Expected values are read off the card texts (data/card-metadata.json,
-2026-11-27): the enters-tapped and colour conditions of the lands, what each
-mana creature makes, the one-pool casting order, and the spell // land cards
-played as backup lands (DEC-471, the tidal-legion pattern).
+Expected values are worked by hand from the card texts (data/card-metadata.json,
+2026-11-27) and from the module's stated rules. The land drop: an untapped land
+before a tapped one, then two points for each colour it makes, Command Tower
+three more; equal ranks go by name, last name first; the two spell // land
+cards last (DEC-471). The turn's mana cards: rocks, Three Visits, Utopia
+Sprawl, then the mana creatures by mana value, from one pool.
 """
 
 import importlib
+import itertools
 import json
 import unittest
 from pathlib import Path
@@ -15,177 +18,13 @@ from unittest.mock import patch
 sim = importlib.import_module("scripts.mana_simulation_perpetual_bloom")
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
-G, W, C, GW = frozenset("G"), frozenset("W"), frozenset("C"), frozenset("GW")
+DECK = [card["name"] for card in json.loads(
+    (ROOT / "data" / "commanders" / "perpetual-bloom" / "deck.json").read_text())["decklist"]
+    for _ in range(card.get("quantity", 1))]
 WITCH = "Witch Enchanter // Witch-Blessed Meadow"
 BALA = "Bala Ged Recovery // Bala Ged Sanctuary"
 BOVINE, SAGE = "Transdimensional Bovine", "Somberwald Sage"
 FILLER = "Swords to Plowshares"   # an instant: never a land drop or a mana card here
-
-
-def state(hand, lands=(), rocks=(), dorks=(), library=(FILLER,) * 5):
-    """A game state with this board (every land entered on turn 0, every mana
-    creature ready from turn 1) and ``library`` drawn from its end."""
-    names = set(hand) | set(lands) | set(rocks) | {d for d in dorks} | set(library)
-    land_set = {n for n in names if sim.is_land_card(METADATA[n])} | (sim.MDFC_LANDS & names)
-    st = sim.GameState(list(library), METADATA, land_set)
-    st.library = list(library)
-    st.hand = list(hand)
-    st.battlefield_lands = list(lands)
-    st.land_turns = [0] * len(lands)
-    st.battlefield_rocks = list(rocks)
-    st.battlefield_dorks = [{"name": d, "ready_turn": 1} for d in dorks]
-    return st
-
-
-class LandRuleTests(unittest.TestCase):
-    def test_enters_tapped_rules(self):
-        cases = [
-            # "unless you control two or fewer other lands"
-            ("Razorverge Thicket", ["Plains", "Forest"], 40, False),
-            ("Razorverge Thicket", ["Plains", "Forest", "Command Tower"], 40, True),
-            # "unless you control two or more other lands"
-            ("Overgrown Farmland", ["Plains"], 40, True),
-            ("Overgrown Farmland", ["Plains", "Forest"], 40, False),
-            # "unless you control a Forest or a Plains"; a fetch counts as the basic it finds
-            ("Sunpetal Grove", ["Command Tower"], 40, True),
-            ("Sunpetal Grove", ["Plains"], 40, False),
-            ("Sunpetal Grove", ["Windswept Heath"], 40, False),
-            # "unless you control a Plains": Temple Garden is one; Verdant Catacombs ("a Swamp or
-            # Forest card") finds only a Forest among basics, Flooded Strand ("a Plains or Island card") a Plains
-            ("Castle Ardenvale", ["Forest"], 40, True),
-            ("Castle Ardenvale", ["Temple Garden"], 40, False),
-            ("Castle Ardenvale", ["Verdant Catacombs"], 40, True),
-            ("Castle Ardenvale", ["Flooded Strand"], 40, False),
-            # "unless you control two or more basic lands": Temple Garden is not basic
-            ("Canopy Vista", ["Plains"], 40, True),
-            ("Canopy Vista", ["Plains", "Forest"], 40, False),
-            ("Canopy Vista", ["Plains", "Temple Garden"], 40, True),
-            # Witch-Blessed Meadow: 3 life paid below six lands and while 13+ life; Sanctuary always tapped
-            (WITCH, [], 40, False),
-            (WITCH, ["Plains"] * 6, 40, True),
-            (WITCH, [], 12, True),
-            (BALA, [], 40, True),
-        ]
-        for name, lands, life, want in cases:
-            with self.subTest(land=name, lands=lands, life=life):
-                self.assertEqual(sim.land_enters_tapped(name, lands, life), want)
-
-    def test_conditional_colours(self):
-        cases = [
-            # Hushwood Verge: {G}; {W} only with a Forest or a Plains
-            ("Hushwood Verge", [], False, [G]),
-            ("Hushwood Verge", ["Command Tower"], False, [G]),
-            ("Hushwood Verge", ["Plains"], False, [GW]),
-            # Gathering Place: {C}; {G}/{W} the turn it entered or with a basic land
-            ("Gathering Place", ["Temple Garden"], False, [C]),
-            ("Gathering Place", ["Temple Garden"], True, [GW]),
-            ("Gathering Place", ["Forest"], False, [GW]),
-        ]
-        for name, lands, entered, want in cases:
-            with self.subTest(land=name, lands=lands, entered=entered):
-                self.assertEqual(sim.compute_land_sources(name, lands, entered), want)
-
-
-class CreatureManaTests(unittest.TestCase):
-    def test_what_each_mana_creature_makes(self):
-        green, both = {"permanent_colors": {"G"}}, {"permanent_colors": {"G", "W"}}
-        cases = [
-            # "For each color among permanents you control, add one mana of that color."
-            ("Bloom Tender", green, 1, [G]),
-            ("Bloom Tender", both, 1, [W, G]),
-            ("Faeburrow Elder", both, 1, [W, G]),
-            # "{G} equal to the number of counters on her": one more each first main phase
-            ("Jadzia Dax, Living Legacy", green, 3, [G, G, G]),
-            # "two mana of any one color" / "three mana of any one color ... only to cast creature spells"
-            (BOVINE, green, 1, [GW | {BOVINE}] * 2),
-            (SAGE, green, 1, [GW | {SAGE, sim.CREATURES_ONLY}] * 3),
-        ]
-        for name, board, turns_ready, want in cases:
-            with self.subTest(card=name, board=board["permanent_colors"]):
-                self.assertEqual(sim.dork_sources(name, board, turns_ready), want)
-
-    def test_tender_reads_the_colours_of_the_permanents_out(self):
-        # Bloom Tender alone: green (itself). Beside Faeburrow Elder (green and
-        # white): {W}{G}, and the Elder {W}{G}.
-        alone = state([], dorks=["Bloom Tender"]).compute_mana_pool(2).sources
-        both = state([], dorks=["Bloom Tender", "Faeburrow Elder"]).compute_mana_pool(2).sources
-        self.assertEqual((sorted(map(sorted, alone)), sorted(map(sorted, both))),
-                         ([["G"]], [["G"], ["G"], ["W"], ["W"]]))
-
-
-class TurnTests(unittest.TestCase):
-    def test_one_mana_pays_once(self):
-        # Forest and Plains, no land drop; Arcane Signet ({2}) takes both and
-        # adds one G/W, which pays Llanowar Elves ({G}); Elvish Mystic waits.
-        st = state(["Arcane Signet", "Llanowar Elves", "Elvish Mystic"], lands=["Forest", "Plains"])
-        st.play_turn(2)
-        self.assertEqual((st.battlefield_rocks, [d["name"] for d in st.battlefield_dorks],
-                          "Elvish Mystic" in st.hand), (["Arcane Signet"], ["Llanowar Elves"], True))
-
-    def test_generic_is_paid_with_colourless_first(self):
-        # Forest, Plains and Sol Ring: Arcane Signet's {2} takes Sol Ring's
-        # {C}{C}, so the Forest's {G} and the Signet's G/W pay Avacyn's Pilgrim
-        # and Llanowar Elves ({G} each).
-        st = state(["Arcane Signet", "Avacyn's Pilgrim", "Llanowar Elves"], lands=["Forest", "Plains"],
-                   rocks=["Sol Ring"])
-        st.play_turn(2)
-        self.assertEqual([d["name"] for d in st.battlefield_dorks], ["Avacyn's Pilgrim", "Llanowar Elves"])
-
-    def test_a_summoning_sick_creature_makes_no_mana(self):
-        # Through run_simulation (drawn_game, below): Llanowar Elves and
-        # Elvish Mystic ({G} each, "{T}: Add {G}.") beside one Forest; a
-        # Plains drawn on turn 2. Turn 1: the Forest's {G} pays the Elves
-        # (the module's order), which add nothing that turn: the Mystic waits
-        # (1). Turn 2: Forest, Plains and the Elves (3) pay the Mystic, which
-        # adds nothing: 3. Turn 3 (no land): Forest, Plains, the Elves and
-        # the Mystic, 4. (Elves making mana the turn they enter would cast
-        # both on turn 1 and give 4 on turn 2.)
-        stats = drawn_game(["Forest", "Llanowar Elves", "Elvish Mystic"], draws=[HERD, "Plains"])
-        self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3)], [1, 3, 4])
-
-    def test_spell_land_cards_are_played_only_with_no_other_land(self):
-        with_plains = state([WITCH, "Plains"])
-        with_plains.play_turn(1)
-        meadow = state([WITCH])
-        meadow.play_turn(1)
-        sanctuary = state([BALA])
-        sanctuary.play_turn(1)
-        self.assertEqual(
-            ((with_plains.battlefield_lands, WITCH in with_plains.hand, with_plains.life),
-             (meadow.battlefield_lands, meadow.tapped_lands, meadow.life),
-             (sanctuary.battlefield_lands, sanctuary.tapped_lands, sanctuary.life)),
-            ((["Plains"], True, 40), ([WITCH], set(), 37), ([BALA], {0}, 40)))
-
-    def test_a_searched_land_is_not_the_land_drop(self):
-        # No land in hand; Three Visits puts Canopy Vista (no basic out:
-        # tapped) onto the battlefield. No land was played that turn.
-        st = state(["Three Visits"], lands=["Temple Garden", "Command Tower"],
-                   library=["Canopy Vista"] + [FILLER] * 5)
-        st.play_turn(2)
-        self.assertEqual((st.battlefield_lands[-1], 2 in st.tapped_lands, st.land_drop_idx),
-                         ("Canopy Vista", True, None))
-
-    def test_the_tapped_land_drop_figure_counts_only_the_land_drop(self):
-        # run_simulation's turn-1/2 figure (etbTapped), one pinned game each:
-        # the seven dealt are the deck's last seven, the draws the cards above
-        # them, Canopy Vista at the bottom. (A) Turn 1 Temple Garden; turn 2
-        # Forest, untapped, then Three Visits puts Canopy Vista tapped (one
-        # basic out). (B) Turn 1 Temple Garden and Sol Ring; turn 2 no land,
-        # Three Visits puts Canopy Vista tapped (no basic out). Neither turn's
-        # land drop entered tapped: 0 and 0 in both. (C) The seven hold Canopy
-        # Vista and Sol Ring: turn 1's land drop is the Vista, tapped ("unless
-        # you control two or more basic lands": none out); turn 2 has no land
-        # drop: 1 and 0.
-        def figure(seven, bottom=("Canopy Vista",)):
-            order = list(bottom) + [FILLER] * 12 + seven
-            with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                return sim.run_simulation(list(order), METADATA, 1)["tapped_land_turns"]
-
-        self.assertEqual(
-            (figure(["Temple Garden", "Forest", "Three Visits"] + [FILLER] * 4),
-             figure(["Temple Garden", "Sol Ring", "Three Visits"] + [FILLER] * 4),
-             figure(["Canopy Vista", "Sol Ring"] + [FILLER] * 5, bottom=())),
-            ({1: 0, 2: 0}, {1: 0, 2: 0}, {1: 1, 2: 0}))
 
 
 def one_game(seven, metadata=METADATA, bottom=()):
@@ -211,6 +50,665 @@ def drawn_game(seven, draws=(), filler=HERD, bottom=(), metadata=METADATA):
     order = list(bottom) + list(reversed(later)) + list(seven) + [filler] * (7 - len(seven))
     with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
         return sim.run_simulation(list(order), metadata, 1)
+
+
+def played(seven, draws=(), last=1, bottom=()):
+    """The same game after turns 1 to ``last``."""
+    later = list(draws) + [HERD] * (15 - len(draws))
+    order = list(bottom) + list(reversed(later)) + list(seven) + [HERD] * (7 - len(seven))
+    land_set = {card for card in order if "Land" in METADATA[card]["type_line"]}
+    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.commander_mulligan(list(order), METADATA, land_set)
+    for turn in range(1, last + 1):
+        game.play_turn(turn)
+    return game
+
+
+def held(*args, **more):
+    """The hand of the same game after turns 1 to ``last``, but for its Storm
+    Herds."""
+    return [card for card in played(*args, **more).hand if card != HERD]
+
+
+def turns(stats, figure, last):
+    """A figure of a one-game record on turns 1 to ``last``."""
+    by_turn = stats[figure]
+    return [by_turn[t][0] if isinstance(by_turn[t], list) else by_turn[t] for t in range(1, last + 1)]
+
+
+MANA, WHITE, GREEN, CASTABLE = "mana_by_turn", "w_by_turn", "g_by_turn", "castable_spell_by_turn"
+FETCH_LANDS = ["Windswept Heath", "Prismatic Vista", "Verdant Catacombs", "Flooded Strand"]
+TOWER, CANYONS, TOWNSHIP = "Command Tower", "Winding Canyons", "Gavony Township"
+GARDEN, VISTA, FARMLAND = "Temple Garden", "Canopy Vista", "Overgrown Farmland"
+TENDER, ELDER, JADZIA = "Bloom Tender", "Faeburrow Elder", "Jadzia Dax, Living Legacy"
+SPRAWL, VISITS = "Utopia Sprawl", "Three Visits"
+
+
+MADE = (MANA, WHITE, "u_by_turn", "b_by_turn", "r_by_turn", GREEN)
+
+
+class LandRuleTests(unittest.TestCase):
+    """How each land enters and what it makes, played as the land drop: one
+    that enters tapped makes nothing that turn."""
+
+    def test_lands_that_ask_for_other_lands(self):
+        # The lands named are drawn on turns 1, 2, ..., so each is that turn's
+        # land drop. The last turn's mana: every land's, or all but the last
+        # one's where it enters tapped.
+        thicket, grove, castle = "Razorverge Thicket", "Sunpetal Grove", "Castle Ardenvale"
+        cases = [
+            # "unless you control two or fewer other lands"
+            (["Plains", "Forest", thicket], 3), (["Plains", "Forest", TOWER, thicket], 3),
+            # "unless you control two or more other lands"
+            (["Plains", FARMLAND], 1), (["Plains", "Forest", FARMLAND], 3),
+            # "unless you control a Forest or a Plains"
+            ([TOWER, grove], 1), (["Plains", grove], 2), (["Forest", grove], 2), ([GARDEN, grove], 2),
+            # "unless you control a Plains"
+            (["Forest", castle], 1), ([GARDEN, castle], 2),
+            # "unless you control two or more basic lands": Temple Garden is none
+            (["Plains", VISTA], 1), (["Plains", "Forest", VISTA], 3), (["Plains", GARDEN, VISTA], 2),
+            # Witch-Blessed Meadow: "you may pay 3 life. If you don't, it enters tapped": paid while five or fewer
+            # other lands are out. Bala Ged Sanctuary: "This land enters tapped."
+            ([WITCH], 1), (["Plains"] * 5 + [WITCH], 6), (["Plains"] * 6 + [WITCH], 6), (["Forest", BALA], 1),
+            (["Plains", "Forest", BALA], 2),
+        ]
+        for lands, mana in cases:
+            with self.subTest(lands=lands):
+                self.assertEqual(turns(drawn_game([], draws=lands), MANA, len(lands))[-1], mana)
+
+    def test_each_land_as_the_first_and_as_the_fourth(self):
+        # Turn 1's mana, 0 for a land that enters tapped with nothing out; turn
+        # 2's (mana, {W}, {U}, {B}, {R}, {G}), nothing drawn since; turn 4's
+        # mana after three Winding Canyons, 3 where it enters tapped. The deck
+        # pays {G} and {W} alone, so what makes any colour counts as these two.
+        both, white, green, none = (1, 1, 0, 0, 0, 1), (1, 1, 0, 0, 0, 0), (1, 0, 0, 0, 0, 1), (1, 0, 0, 0, 0, 0)
+        cases = {
+            **dict.fromkeys([GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", "Wooded Bastion", TOWER,
+                             "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes", *FETCH_LANDS], (1, both, 4)),
+            "Razorverge Thicket": (1, both, 3), FARMLAND: (0, both, 4), "Sunpetal Grove": (0, both, 3),
+            VISTA: (0, both, 3), "Castle Ardenvale": (0, white, 3), WITCH: (1, white, 4), BALA: (0, green, 3),
+            **dict.fromkeys(["Plains", "Eiganjo, Seat of the Empire"], (1, white, 4)),
+            **dict.fromkeys(["Forest", "Boseiju, Who Endures", "Hushwood Verge"], (1, green, 4)),
+            **dict.fromkeys(["Gathering Place", CANYONS, TOWNSHIP], (1, none, 4))}
+        got = {}
+        for land in cases:
+            first, fourth = drawn_game([], draws=[land]), drawn_game([], draws=[CANYONS] * 3 + [land])
+            got[land] = (turns(first, MANA, 1)[0], tuple(turns(first, figure, 2)[1] for figure in MADE),
+                         turns(fourth, MANA, 4)[3])
+        self.assertEqual(got, cases)
+        deck = json.loads((ROOT / "data" / "commanders" / "perpetual-bloom" / "deck.json").read_text())
+        names = {card["name"] for card in deck["decklist"]}
+        self.assertEqual(set(cases), {name for name in names if "Land" in METADATA[name]["type_line"]})
+
+    def test_what_each_land_makes(self):
+        # One (mana, {W}, {G}) on turn 4, untapped, after three Winding Canyons
+        # ({C} each); Plaza of Heroes' colour counted ("only to cast a
+        # legendary spell"); Wooded Bastion as one mana of either colour (a
+        # stand-in: "{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}").
+        both = [GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", "Wooded Bastion", TOWER, FARMLAND,
+                "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes", *FETCH_LANDS]
+        cases = {**dict.fromkeys(both, (4, 1, 1)), "Boseiju, Who Endures": (4, 0, 1), "Forest": (4, 0, 1),
+                 "Eiganjo, Seat of the Empire": (4, 1, 0), "Plains": (4, 1, 0), TOWNSHIP: (4, 0, 0)}
+        got = {}
+        for land in cases:
+            stats = drawn_game([], draws=[CANYONS] * 3 + [land])
+            got[land] = tuple(turns(stats, figure, 4)[-1] for figure in (MANA, WHITE, GREEN))
+        self.assertEqual(got, cases)
+
+    def test_a_fetch_land_stands_as_the_basic_lands_it_can_find(self):
+        # Never cracked (a stand-in): untapped from turn 1, one mana of {G} or
+        # {W}, and for what asks for a Forest, a Plains or a basic land the
+        # basic it can find: Windswept Heath ("a Forest or Plains card") and
+        # Prismatic Vista ("a basic land card") either, Verdant Catacombs ("a
+        # Swamp or Forest card") a Forest, Flooded Strand ("a Plains or Island
+        # card") a Plains. Turn 2 beside it: Sunpetal Grove (a Forest or a
+        # Plains) untapped, 2; Castle Ardenvale (a Plains), 2 or 1; Hushwood
+        # Verge's {W} (a Forest or a Plains) and its own, 2. Utopia Sprawl (a
+        # Forest), cast on turn 1, adds its {W} on turn 2: 2 or 1.
+        plains = {"Windswept Heath": 2, "Prismatic Vista": 2, "Verdant Catacombs": 1, "Flooded Strand": 2}
+        forest = {"Windswept Heath": 2, "Prismatic Vista": 2, "Verdant Catacombs": 2, "Flooded Strand": 1}
+        for fetch in FETCH_LANDS:
+            with self.subTest(fetch=fetch):
+                alone = drawn_game([], draws=[fetch])
+                self.assertEqual([turns(alone, figure, 2) for figure in (MANA, WHITE, GREEN)], [[1, 1]] * 3)
+                grove, castle, verge = (drawn_game([], draws=[fetch, land])
+                                        for land in ("Sunpetal Grove", "Castle Ardenvale", "Hushwood Verge"))
+                sprawl = drawn_game([SPRAWL], draws=[fetch])
+                self.assertEqual((turns(grove, MANA, 2)[1], turns(castle, MANA, 2)[1], turns(verge, WHITE, 2)[1],
+                                  turns(sprawl, MANA, 2)[1]), (2, plains[fetch], 2, forest[fetch]))
+
+    def test_two_fetch_lands_are_two_basic_lands(self):
+        # Canopy Vista ("unless you control two or more basic lands") on turn
+        # 3 after two fetch lands: untapped.
+        for pair in (["Verdant Catacombs", "Flooded Strand"], ["Windswept Heath", "Prismatic Vista"]):
+            with self.subTest(pair=pair):
+                self.assertEqual(turns(drawn_game([], draws=[*pair, VISTA]), MANA, 3), [1, 2, 3])
+
+    def test_a_fetch_land_takes_no_land_from_the_library(self):
+        # Turn 1 Flooded Strand; the library's one Plains is drawn on turn 2:
+        # two lands (the card: turn 1's Strand finds it, and a Storm Herd is
+        # drawn instead: one).
+        self.assertEqual(turns(drawn_game(["Flooded Strand"], draws=[HERD, "Plains"]), MANA, 2), [1, 2])
+
+    def test_hushwood_verge(self):
+        # "{T}: Add {G}." and "{T}: Add {W}. Activate only if you control a
+        # Forest or a Plains." Turn 2's {W} and {G}, beside the land of turn 1:
+        # Command Tower is neither.
+        cases = {TOWER: (1, 2), "Plains": (2, 1), "Forest": (1, 2), GARDEN: (2, 2)}
+        got = {}
+        for land in cases:
+            stats = drawn_game([], draws=[land, "Hushwood Verge"])
+            got[land] = (turns(stats, WHITE, 2)[1], turns(stats, GREEN, 2)[1])
+        self.assertEqual(got, cases)
+
+    def test_a_land_found_later_in_the_turn_gives_the_verge_nothing(self):
+        # A floor the module states: Boseiju ({G}), Hushwood Verge and Winding
+        # Canyons ({C}) on turns 1 to 3; Three Visits, drawn on turn 3, is paid
+        # by Boseiju's {G}, the first out, and the {C}, and finds Temple Garden,
+        # a Forest Plains. Left: the Verge's {G} and the Garden: one {W} (the
+        # card: the Verge can make {W} now: two). Turn 4: the Verge's and the
+        # Garden's.
+        game = dict(seven=["Boseiju, Who Endures", CANYONS], draws=[HERD, "Hushwood Verge", VISITS], bottom=[GARDEN])
+        stats = drawn_game(**game)
+        self.assertEqual((turns(stats, MANA, 4), turns(stats, WHITE, 4)), ([1, 2, 3, 4], [0, 0, 1, 2]))
+        self.assertEqual(held(**game, last=3), [])
+
+    def test_gathering_place(self):
+        # "{T}: Add {C}." and "{T}: Add {G} or {W}. Activate only if this land
+        # entered this turn or if you control a basic land." The mana, {W} and
+        # {G} of turns 1 to 3, the lands drawn on turns 1 and 2.
+        place = "Gathering Place"
+        cases = [
+            # Alone: a colour on turn 1, {C} after.
+            ([place], ([1, 1, 1], [1, 0, 0], [1, 0, 0])),
+            # A Plains from turn 2: a colour on every turn.
+            ([place, "Plains"], ([1, 2, 2], [1, 2, 2], [1, 1, 1])),
+            # Temple Garden, no basic land: a colour on turn 2, as it enters, {C} on turn 3.
+            ([GARDEN, place], ([1, 2, 2], [1, 2, 1], [1, 2, 1])),
+            # A fetch land stands as a basic one.
+            ([place, "Flooded Strand"], ([1, 2, 2], [1, 2, 2], [1, 2, 2])),
+            # Turn 2, entering beside a basic land: both hold, one mana.
+            (["Forest", place], ([1, 2, 2], [0, 1, 1], [1, 2, 2])),
+        ]
+        for lands, want in cases:
+            with self.subTest(lands=lands):
+                stats = drawn_game([], draws=lands)
+                self.assertEqual(tuple(turns(stats, figure, 3) for figure in (MANA, WHITE, GREEN)), want)
+
+    def test_gathering_place_is_placed_as_it_enters(self):
+        # In the hand it counts for the turn it would enter: {G} or {W}, two
+        # colours, above a Plains. Turn 1: {G} (off a Plains, none).
+        self.assertEqual(turns(drawn_game(["Gathering Place", "Plains"]), GREEN, 2), [1, 1])
+
+    def test_the_spell_land_cards_are_played_last(self):
+        # Turn 1 the Enchanter's land, before the Recovery's, which enters
+        # tapped on turn 2 (no other land in the hand); turn 3 a Plains. With a
+        # Plains and a tapped Overgrown Farmland in the hand from the start,
+        # these come first: {W}, then the Plains alone.
+        backup = drawn_game([WITCH, BALA], draws=[HERD, HERD, "Plains"])
+        self.assertEqual((turns(backup, MANA, 3), turns(backup, GREEN, 3), backup["tapped_land_turns"]),
+                         ([1, 1, 3], [0, 0, 1], {1: 0, 2: 1}))
+        others = drawn_game([WITCH, BALA, "Plains", FARMLAND])
+        self.assertEqual((turns(others, MANA, 5), others["tapped_land_turns"]), ([1, 1, 3, 3, 4], {1: 0, 2: 1}))
+
+    def test_a_spell_land_card_is_a_spell_in_the_hand(self):
+        # Witch Enchanter ({3}{W}) is castable off four lands, Bala Ged
+        # Recovery ({2}{G}) off three; both stay in the hand until then.
+        cases = [(WITCH, [0, 0, 0, 1]), (BALA, [0, 0, 1, 1])]
+        for card, want in cases:
+            with self.subTest(card=card):
+                stats = drawn_game([card, "Plains", "Forest", "Plains", "Forest"])
+                self.assertEqual(turns(stats, CASTABLE, 4), want)
+
+    def test_the_order_of_the_land_drop(self):
+        # Each pair in the opening hand, and turn 1's (mana, {W}, {G}), which
+        # the other land would not give.
+        cases = [
+            (["Forest", "Brushland"], (1, 1, 1)),               # two colours before one
+            (["Plains", "Forest"], (1, 1, 0)),                  # equal ranks: the last by name
+            ([CANYONS, "Forest"], (1, 0, 1)),                   # a colour before none
+            ([FARMLAND, CANYONS], (1, 0, 0)),                   # an untapped {C} before a tapped land of two colours
+            (["Boseiju, Who Endures", "Eiganjo, Seat of the Empire"], (1, 1, 0)),
+        ]
+        for hand, want in cases:
+            with self.subTest(hand=hand):
+                stats = drawn_game(hand)
+                self.assertEqual(tuple(turns(stats, figure, 1)[0] for figure in (MANA, WHITE, GREEN)), want)
+
+    def test_a_land_drop_takes_the_higher_of_two_lands(self):
+        # Turn 1, nothing out; the order written lowest first. The two spell //
+        # land cards; those that enter tapped, of {W} and then of both colours;
+        # untapped, of {C} (Plaza of Heroes read as one), of one colour, of
+        # both; Command Tower. A tie goes to the later name.
+        order = [BALA, WITCH, "Castle Ardenvale", VISTA, FARMLAND, "Sunpetal Grove", TOWNSHIP, "Plaza of Heroes",
+                 CANYONS, "Boseiju, Who Endures", "Eiganjo, Seat of the Empire", "Forest", "Hushwood Verge", "Plains",
+                 "Bountiful Promenade", "Brushland", "Flooded Strand", "Forbidden Orchard", "Gathering Place",
+                 "Horizon Canopy", "Mana Confluence", "Prismatic Vista", "Razorverge Thicket", GARDEN,
+                 "Verdant Catacombs", "Windswept Heath", "Wooded Bastion", TOWER]
+        for lower, higher in zip(order, order[1:]):
+            for hand in ([lower, higher], [higher, lower]):
+                with self.subTest(hand=hand):
+                    self.assertEqual(held(hand), [lower])
+        self.assertEqual(len(set(order)), 28)
+        # On a later turn, untapped by then, among the others by the same rule:
+        # the hand, and the one of its lands left after the turns that play the
+        # others.
+        for hand, left in (([GARDEN, GARDEN, "Sunpetal Grove"], "Sunpetal Grove"),
+                           (["Plains", "Plains", "Castle Ardenvale"], "Castle Ardenvale"),
+                           (["Plains", "Castle Ardenvale", "Boseiju, Who Endures"], "Boseiju, Who Endures"),
+                           (["Flooded Strand", "Flooded Strand", VISTA, "Brushland"], "Brushland")):
+            with self.subTest(hand=hand):
+                self.assertEqual(held(hand, last=len(hand) - 1), [left])
+        # Turn 7 beside six Plains the Enchanter's land too enters tapped, and
+        # is played before the Recovery's all the same.
+        self.assertEqual(held([WITCH, BALA], ["Plains"] * 6, last=7), [BALA])
+
+    def test_command_tower_is_played_before_another_land_of_two_colours(self):
+        # Temple Garden is the later by name. The Tower first: Utopia Sprawl
+        # (a Forest) waits for turn 2 and adds on turn 3 (the Garden first:
+        # cast on turn 1, 3 mana on turn 2).
+        self.assertEqual(turns(drawn_game([TOWER, GARDEN, SPRAWL]), MANA, 3), [1, 2, 3])
+
+    def test_the_published_composition(self):
+        # 34 lands by their front face; the two rocks; the rest spells, the
+        # two spell // land cards, Utopia Sprawl and Three Visits among them.
+        deck = json.loads((ROOT / "data" / "commanders" / "perpetual-bloom" / "deck.json").read_text())
+        classified = sim.classify_cards(sim.build_decklist(deck), METADATA)
+        self.assertEqual({key: len(cards) for key, cards in classified.items()},
+                         {"lands": 34, "rocks": 2, "spells": 63})
+        self.assertEqual(sorted(classified["rocks"]), ["Arcane Signet", "Sol Ring"])
+        self.assertLessEqual({WITCH, BALA, SPRAWL, VISITS, SAGE}, set(classified["spells"]))
+
+
+class ThreeVisitsTests(unittest.TestCase):
+    """{1}{G}: "Search your library for a Forest card, put it onto the
+    battlefield, then shuffle." The module's choice: one that enters untapped
+    first, then the most colours no land out makes, then the most colours,
+    then the last by name."""
+
+    def test_which_forest_it_finds(self):
+        # Cast on turn 2 off the two lands; the library's Forest cards, from
+        # the bottom up; {W} on turns 1 to 3 shows the find.
+        cases = [
+            # One basic land out: the Vista would enter tapped: the Forest, though the Vista has the missing {W}.
+            (["Forest", CANYONS], ["Forest", VISTA], [1, 2, 3], [0, 0, 0]),
+            # Two out: the Vista enters untapped, with the missing {W}.
+            (["Forest", "Forest"], ["Forest", VISTA], [1, 2, 3], [0, 1, 1]),
+            # The Tower makes both colours: the Garden, of two colours, before a Forest, of one.
+            ([TOWER, CANYONS], ["Forest", GARDEN], [1, 2, 3], [1, 1, 2]),
+            ([TOWER, CANYONS], [GARDEN, "Forest"], [1, 2, 3], [1, 1, 2]),
+            # Nothing that enters untapped: the tapped Vista, which makes its mana from turn 3.
+            (["Forest", CANYONS], [VISTA], [1, 2, 3], [0, 0, 1]),
+        ]
+        for lands, library, mana, white in cases:
+            with self.subTest(lands=lands, library=library):
+                stats = drawn_game([*lands, VISITS], bottom=library)
+                self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3)), (mana, white))
+
+    def test_temple_garden_before_canopy_vista_wherever_they_lie(self):
+        # Plains and Forest out: both would enter untapped and make the same
+        # colours. The later name, the Garden, is taken. One of the two is
+        # turn 3's draw: the Garden is gone by then (three lands), the Vista is
+        # not (four, untapped beside two basic lands).
+        for bottom, drawn, want in ((VISTA, GARDEN, 3), (GARDEN, VISTA, 4)):
+            with self.subTest(drawn=drawn):
+                stats = drawn_game(["Plains", "Forest", VISITS], draws=[HERD, HERD, drawn], bottom=[bottom])
+                self.assertEqual(turns(stats, MANA, 3), [1, 2, want])
+
+    def test_the_found_land_pays_for_the_next_card(self):
+        # Turn 2: two Forests pay it; the third Forest, untapped, pays
+        # Llanowar Elves ({G}), which add {G} on turn 3: 4.
+        stats = drawn_game(["Forest", "Forest", VISITS], draws=[HERD, "Llanowar Elves"], bottom=["Forest"])
+        self.assertEqual(turns(stats, MANA, 3), [1, 2, 4])
+
+    def test_with_nothing_to_find_it_is_not_cast(self):
+        # Turn 2's two Forests pay for one of Three Visits and Bloom Tender
+        # ({1}{G}). A library with no Forest card: the Tender is cast, 3 on
+        # turns 3 and 4. A fetch land is no Forest card, though it can stand as
+        # a Forest on the battlefield; nor is a Plains. With one Forest: three
+        # lands on turn 3 cast the Tender, 4 on turn 4.
+        cases = [([], [1, 2, 3, 3]), (FETCH_LANDS, [1, 2, 3, 3]), (["Plains"], [1, 2, 3, 3]),
+                 (["Forest"], [1, 2, 3, 4])]
+        for library, want in cases:
+            with self.subTest(library=library):
+                stats = drawn_game(["Forest", "Forest", VISITS, TENDER], bottom=library)
+                self.assertEqual(turns(stats, MANA, 4), want)
+
+
+class UtopiaSprawlTests(unittest.TestCase):
+    """{G}: "Enchant Forest / As this Aura enters, choose a color. / Whenever
+    enchanted Forest is tapped for mana, its controller adds an additional one
+    mana of the chosen color." The module: any land out that is a Forest, or
+    stands as one, tapped or not; {W}; from the turn after it is cast."""
+
+    def test_each_land_it_enchants_adds_a_white_mana_from_the_next_turn(self):
+        # Turn 1 the land, which pays {G}; from turn 2 one mana more, {W}.
+        for land, white in (("Forest", 0), (GARDEN, 1), ("Windswept Heath", 1), ("Prismatic Vista", 1),
+                            ("Verdant Catacombs", 1)):
+            with self.subTest(land=land):
+                stats = drawn_game([land, SPRAWL])
+                self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3), turns(stats, GREEN, 3)),
+                                 ([1, 2, 2], [white, white + 1, white + 1], [1, 1, 1]))
+
+    def test_a_forest_that_entered_tapped(self):
+        # Turn 1 Brushland; turn 2 Canopy Vista enters tapped (no basic land)
+        # and is enchanted, Brushland paying {G}: 1. Turn 3: both and {W}, 3.
+        stats = drawn_game([SPRAWL], draws=["Brushland", VISTA])
+        self.assertEqual((turns(stats, MANA, 3), stats["tapped_land_turns"]), ([1, 1, 3], {1: 0, 2: 1}))
+
+    def test_the_turn_it_is_cast_adds_nothing(self):
+        # A floor the module states. Two Forests, the Sprawl drawn on turn 2:
+        # one Forest pays, the other's {G} is left, no {W} (the card: the
+        # other Forest, enchanted and tapped then, adds {W}). Turn 3: 3, {W} 1.
+        stats = drawn_game(["Forest", "Forest"], draws=[HERD, SPRAWL])
+        self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3)), ([1, 2, 3], [0, 0, 1]))
+
+    def test_it_waits_for_a_forest_and_counts_as_castable(self):
+        # No Forest out: Flooded Strand stands as a Plains, the others are no
+        # basic type. It stays in the hand: one mana each turn. It counts as a
+        # castable spell off that land's {G} all the same, by its cost alone
+        # (a kept reading, high: the card needs a Forest to enchant).
+        for land in ("Flooded Strand", "Brushland", TOWER):
+            with self.subTest(land=land):
+                stats = drawn_game([land, SPRAWL])
+                self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 1, 1], [1, 1, 1]))
+        # A Forest on turn 2: cast then, and gone from the hand.
+        stats = drawn_game(["Brushland", SPRAWL], draws=[HERD, "Forest"])
+        self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 2, 3], [1, 1, 0]))
+
+    def test_it_is_cast_after_three_visits_and_before_the_creatures(self):
+        # Turn 1 Winding Canyons; turn 2 a Forest: Three Visits takes both and
+        # finds a Forest, whose {G} pays the Sprawl, not Llanowar Elves. Turn
+        # 3: three lands and {W}, 4.
+        stats = drawn_game([VISITS, SPRAWL, "Llanowar Elves"], draws=[CANYONS, "Forest"], bottom=["Forest"])
+        self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3)), ([1, 2, 4], [0, 0, 1]))
+        # Turn 1 a Forest: the Sprawl. Turn 2: two Forests and {W}, 3.
+        stats = drawn_game(["Forest", "Forest", "Llanowar Elves", SPRAWL])
+        self.assertEqual((turns(stats, MANA, 2), turns(stats, WHITE, 2)), ([1, 3], [0, 1]))
+
+
+class CreatureManaTests(unittest.TestCase):
+    """What each mana creature makes, from the turn after it is cast."""
+
+    def test_a_creature_of_one_mana(self):
+        # {G} each, off a Forest on turn 1. Turn 2's (mana, {W}, {G}): the
+        # Forest's {G}, and Birds "one mana of any color", Pilgrim {W}, the
+        # Elves and the Mystic {G}.
+        cases = {"Birds of Paradise": (2, 1, 2), "Avacyn's Pilgrim": (2, 1, 1), "Llanowar Elves": (2, 0, 2),
+                 "Elvish Mystic": (2, 0, 2), "Fyndhorn Elves": (2, 0, 2)}
+        got = {}
+        for card in cases:
+            stats = drawn_game(["Forest", card])
+            got[card] = tuple(turns(stats, figure, 2)[1] for figure in (MANA, WHITE, GREEN))
+        self.assertEqual(got, cases)
+
+    def test_the_elves_make_one_green_mana_whatever_is_out(self):
+        # Two of the three beside Faeburrow Elder, Command Tower, Temple Garden
+        # and a Forest: cast on turns 1, 2 and 3, the Elder ({1}{G}{W}) off
+        # five mana. Turn 4's: three lands, a {G} each and the Elder's {W}{G};
+        # {W} from the Tower, the Garden and the Elder, {G} from all.
+        for pair in itertools.combinations(["Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves"], 2):
+            with self.subTest(pair=pair):
+                stats = drawn_game([TOWER, GARDEN, "Forest", *pair, ELDER])
+                self.assertEqual((turns(stats, MANA, 4), [turns(stats, figure, 4)[3] for figure in (WHITE, GREEN)]),
+                                 ([1, 3, 5, 7], [3, 6]))
+
+    def test_the_signet_makes_either_colour(self):
+        # "Add one mana of any color in your commander's color identity": two
+        # Forests cast it on turn 2; turn 3's {W} is its own.
+        stats = drawn_game(["Forest", "Forest", "Arcane Signet"])
+        self.assertEqual([turns(stats, figure, 3)[2] for figure in MADE], [3, 1, 0, 0, 0, 3])
+
+    def test_jadzia_grows(self):
+        # "At the beginning of your first main phase, put a +1/+1 counter on
+        # Jadzia Dax, then add an amount of {G} equal to the number of counters
+        # on her." Two Forests cast her on turn 2; nothing that turn; 1 on turn
+        # 3, 2 on turn 4, ... 8 on turn 10, beside the two Forests.
+        stats = drawn_game(["Forest", "Forest", JADZIA])
+        self.assertEqual((turns(stats, MANA, 10), turns(stats, GREEN, 10), turns(stats, WHITE, 10)),
+                         ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [0] * 10))
+
+    def test_one_mana_of_each_colour_out(self):
+        # "For each color among permanents you control, add one mana of that
+        # color." Command Tower and Temple Garden cast the Tender on turn 2:
+        # {G} (itself) on turn 3, which with the lands casts Faeburrow Elder
+        # ({1}{G}{W}). Turn 4: the lands, and {W}{G} each: 6, {W} 4. A white
+        # card the module does not cast (Soul Warden) is not read: a floor.
+        stats = drawn_game([TOWER, GARDEN, TENDER, "Soul Warden"], draws=[HERD] * 2 + [ELDER])
+        self.assertEqual((turns(stats, MANA, 4), turns(stats, WHITE, 4)), ([1, 2, 3, 6], [1, 2, 2, 4]))
+
+    def test_the_creatures_are_cast_by_mana_value_and_then_in_the_modules_order(self):
+        # Each pair in the hand on the turn whose lands pay for one of the two:
+        # the first is cast. The next turn's (mana, {W}, {G}) shows which: the
+        # lands and what the first makes.
+        two, three = [TOWER, CANYONS], [TOWER, CANYONS, TOWNSHIP]
+        cases = [
+            (["Forest"], ["Birds of Paradise", "Avacyn's Pilgrim"], (2, 1, 2)),
+            (["Forest"], ["Avacyn's Pilgrim", "Delighted Halfling"], (2, 1, 1)),
+            (["Forest"], ["Delighted Halfling", "Llanowar Elves"], (2, 1, 2)),
+            (three, [TENDER, SAGE], (4, 1, 2)),
+            (three, [SAGE, BOVINE], (6, 4, 4)),
+        ]
+        for lands, pair, want in cases:
+            for hand in (pair, pair[::-1]):
+                with self.subTest(hand=hand):
+                    stats = drawn_game(hand, draws=lands)
+                    turn = len(lands) + 1 - (pair[0] == TENDER)
+                    self.assertEqual(tuple(turns(stats, figure, turn)[-1] for figure in (MANA, WHITE, GREEN)), want)
+        # Jadzia ({1}{G}) before the Tender: turn 4 has her second {G}.
+        for hand in ([JADZIA, TENDER], [TENDER, JADZIA]):
+            with self.subTest(hand=hand):
+                self.assertEqual(turns(drawn_game(hand, draws=two), MANA, 4), [1, 2, 3, 5])
+
+    def test_two_neighbours_of_the_cast_order_and_mana_for_one(self):
+        # Of each two neighbours (but Sol Ring, below), on the first turn whose
+        # lands pay for either, the cheaper drawn on it so that it could not be
+        # cast before: the first is cast, the second waits. Three Visits finds
+        # Canopy Vista, tapped, which pays nothing. Llanowar Elves, the Mystic
+        # and the Fyndhorn Elves make the same.
+        order = ["Arcane Signet", VISITS, SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling",
+                 "Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves", JADZIA, TENDER, SAGE, ELDER, BOVINE]
+        value = {**dict.fromkeys(order[2:9], 1), **dict.fromkeys([*order[:2], JADZIA, TENDER], 2),
+                 **dict.fromkeys(order[11:], 3)}
+        for first, second in zip(order, order[1:]):
+            turn = max(value[first], value[second])
+            waits, drawn = sorted((second, first), key=value.get, reverse=True)
+            with self.subTest(first=first, second=second):
+                self.assertEqual(held([*["Forest", GARDEN, FARMLAND][:turn], waits], [HERD] * (turn - 1) + [drawn],
+                                      last=turn, bottom=[VISTA]), [second])
+
+    def test_sol_ring_is_cast_before_the_signet(self):
+        # Turn 1 Overgrown Farmland, tapped; turn 2 it and a Forest. One mana
+        # pays the Ring; the other and its {C}{C} are the turn's highest, 3,
+        # and pay the Signet: 2. (The Signet first: 2, then its one, then 2.)
+        stats = drawn_game([FARMLAND, "Arcane Signet", "Sol Ring"], draws=[HERD, "Forest"])
+        self.assertEqual(turns(stats, MANA, 3), [0, 3, 5])
+
+    def test_which_mana_cards_count_as_a_castable_spell(self):
+        # On the first turn whose lands pay for it, no other spell in the hand
+        # castable: the lands of the turns before pay for none. The two rocks
+        # count for none (a floor).
+        cards = {**dict.fromkeys(["Sol Ring", "Arcane Signet"], [0, 0, 0]),
+                 **dict.fromkeys([SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling",
+                                  "Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves"], [1, 0, 0]),
+                 **dict.fromkeys([VISITS, JADZIA, TENDER], [0, 1, 0]),
+                 **dict.fromkeys([SAGE, ELDER, BOVINE], [0, 0, 1])}
+        for card, want in cards.items():
+            with self.subTest(card=card):
+                stats = drawn_game(["Forest", GARDEN, FARMLAND, card], bottom=["Forest"])
+                self.assertEqual(turns(stats, CASTABLE, 3), want)
+
+    def test_cards_that_make_mana_and_are_not_cast(self):
+        # Floors the module states: Prosperous Innkeeper's Treasure ({1}{G}),
+        # Radagast's {2} off ({2}{G}{G}), Green Sun's Zenith's find ({X}{G}).
+        # Lands alone, two Forests and two Plains, pay for each of them by turn
+        # 4: all three stay in the hand. Four mana would also pay for Kwia
+        # ({3}{G}{W}{W}) at {2} off, {1}{G}{W}{W}: she stays unpayable.
+        cards = ["Prosperous Innkeeper", "Radagast of Rhosgobel", "Green Sun's Zenith"]
+        game = dict(seven=["Forest"] * 2 + ["Plains"] * 2 + cards, bottom=["Llanowar Elves"])
+        stats = drawn_game(**game)
+        self.assertEqual((turns(stats, MANA, 5), turns(stats, "commander_by_turn", 5),
+                          sorted(held(**game, last=5))),
+                         ([1, 2, 3, 4, 4], [0, 0, 0, 0, 0], sorted(cards)))
+
+    def test_the_great_henge_is_priced_as_printed_and_not_cast(self):
+        # "This spell costs {X} less to cast, where X is the greatest power
+        # among creatures you control": {7}{G}{G} here, a floor. Four Forests,
+        # and Jadzia from turn 2: 7 mana on turn 5, when her three counters
+        # would make it 6; 9 on turn 7, castable then (Jadzia herself is, on
+        # turn 2). It is not cast: 10 on turn 8, without its {G}{G}.
+        henge = "The Great Henge"
+        game = dict(seven=["Forest"] * 4 + [JADZIA, henge])
+        stats = drawn_game(**game)
+        self.assertEqual((turns(stats, MANA, 8), turns(stats, CASTABLE, 8), held(**game, last=8)),
+                         ([1, 2, 4, 6, 7, 8, 9, 10], [0, 1, 0, 0, 0, 0, 1, 1], [henge]))
+
+
+class OnePoolTests(unittest.TestCase):
+
+    def test_one_mana_pays_once(self):
+        # Turn 1 Plains, turn 2 Forest: Arcane Signet ({2}) takes both and adds
+        # one mana of either colour, which pays Llanowar Elves ({G}); Elvish
+        # Mystic waits for turn 3: 4 then, 5 on turn 4.
+        hand = ["Plains", "Forest", "Arcane Signet", "Llanowar Elves", "Elvish Mystic"]
+        self.assertEqual((turns(drawn_game(hand), MANA, 4), held(hand, last=2), held(hand, last=3)),
+                         ([1, 2, 4, 5], ["Elvish Mystic"], []))
+
+    def test_generic_is_paid_with_colourless_first(self):
+        # Turn 1 Plains and Sol Ring. Turn 2 Forest: Arcane Signet, drawn then,
+        # takes Sol Ring's {C}{C}, so the Forest's {G} and the Signet's mana
+        # pay Avacyn's Pilgrim and Llanowar Elves ({G} each); the Plains' {W}
+        # is left beside them, so {W} was 2 at the point after the Signet (1,
+        # had it paid). Turn 3: two lands, {C}{C}, the Signet and both
+        # creatures, 7, of which {W} the Plains', the Signet's and the
+        # Pilgrim's.
+        game = dict(seven=["Plains", "Forest", "Sol Ring", "Avacyn's Pilgrim", "Llanowar Elves"],
+                    draws=[HERD, "Arcane Signet"])
+        stats = drawn_game(**game)
+        self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3), held(**game, last=2)),
+                         ([2, 4, 7], [1, 2, 3], []))
+
+    def test_a_summoning_sick_creature_makes_no_mana(self):
+        # Llanowar Elves and Elvish Mystic ({G} each, "{T}: Add {G}.") beside
+        # one Forest; a Plains drawn on turn 2. Turn 1: the Forest's {G} pays
+        # the Elves (the module's order), which add nothing that turn: the
+        # Mystic waits (1). Turn 2: Forest, Plains and the Elves (3) pay the
+        # Mystic, which adds nothing: 3. Turn 3 (no land): Forest, Plains, the
+        # Elves and the Mystic, 4. (Elves making mana the turn they enter would
+        # cast both on turn 1 and give 4 on turn 2.)
+        stats = drawn_game(["Forest", "Llanowar Elves", "Elvish Mystic"], draws=[HERD, "Plains"])
+        self.assertEqual(turns(stats, MANA, 3), [1, 3, 4])
+
+    def test_the_tapped_land_drop_figure_counts_only_the_land_drop(self):
+        # run_simulation's turn-1/2 figure (etbTapped), one pinned game each.
+        # (A) Turn 1 Temple Garden; turn 2 Forest, untapped, then Three Visits
+        # puts Canopy Vista tapped (one basic out). (B) Turn 1 Temple Garden
+        # and Sol Ring; turn 2 no land, Three Visits puts Canopy Vista tapped
+        # (no basic out). Neither turn's land drop entered tapped: 0 and 0 in
+        # both. (C) The seven hold Canopy Vista and Sol Ring: turn 1's land drop
+        # is the Vista, tapped ("unless you control two or more basic lands":
+        # none out); turn 2 has no land drop: 1 and 0. Beside each figure, the
+        # lands out on turn 2, those tapped and the land drop, by place.
+        cases = [([GARDEN, "Forest", VISITS], (0, 0), ([GARDEN, "Forest", VISTA], {2}, 1)),
+                 ([GARDEN, "Sol Ring", VISITS], (0, 0), ([GARDEN, VISTA], {1}, None)),
+                 ([VISTA, "Sol Ring"], (1, 0), ([VISTA], set(), None))]
+        for seven, tapped, out in cases:
+            with self.subTest(seven=seven):
+                bottom = [VISTA] * (VISITS in seven)
+                game = played(seven, last=2, bottom=bottom)
+                self.assertEqual((drawn_game(seven, bottom=bottom)["tapped_land_turns"],
+                                  (game.lands, game.tapped, game.land_drop)), ({1: tapped[0], 2: tapped[1]}, out))
+
+
+class MulliganTests(unittest.TestCase):
+    """A mulligan at one mana source or none (a land, Sol Ring, Arcane Signet)
+    and at six lands or more: the first free, the second one card to the
+    bottom, and what is drawn then is kept."""
+
+    # Six of the deck's spells, no source of mana, the dearest first.
+    SPELLS = [HERD, "Sunscorch Regent", "Well of Lost Dreams", "Emiel the Blessed", "The Gaffer", "Soul Warden"]
+
+    def kept(self, *hands):
+        """The game kept off the deck's 99 cards, each shuffle an order of them
+        that deals the next of these hands."""
+        deals = iter(hands)
+        land_set = {name for name in DECK if "Land" in METADATA[name]["type_line"]}
+
+        def shuffle(library):
+            hand = next(deals)
+            for card in hand:
+                library.remove(card)
+            library.extend(reversed(hand))
+        with patch.object(sim.random, "shuffle", shuffle):
+            game = sim.commander_mulligan(DECK, METADATA, land_set)
+        self.assertEqual(sorted(game.library + game.hand), sorted(DECK))
+        return game
+
+    def test_which_hands_are_kept(self):
+        # A hand that is not kept goes on to three Forests and four spells. Five
+        # lands are kept, six not; the spell // land cards and a fetch land are
+        # lands. A mana creature, Utopia Sprawl and Three Visits are no source.
+        spells = self.SPELLS
+        good = ["Forest"] * 3 + spells[:4]
+        cases = [
+            (["Plains"] * 5 + spells[:2], 0), (["Plains"] * 6 + [HERD], 1), (["Plains"] * 6 + ["Forest"], 1),
+            (["Plains"] * 4 + [WITCH, BALA, HERD], 1), (["Plains"] * 3 + [WITCH, BALA] + spells[:2], 0),
+            (["Windswept Heath", "Forest"] + spells[:5], 0), (["Forest", "Sol Ring"] + spells[:5], 0),
+            (["Sol Ring", "Arcane Signet"] + spells[:5], 0), (["Forest"] + spells, 1),
+            (["Forest", "Birds of Paradise", SPRAWL, VISITS, SAGE] + spells[:2], 1),
+            *((["Forest", card] + spells[:5], 1) for card in (
+                VISITS, SPRAWL, "Birds of Paradise", "Avacyn's Pilgrim", "Delighted Halfling", "Llanowar Elves",
+                "Elvish Mystic", "Fyndhorn Elves", JADZIA, TENDER, SAGE, ELDER, BOVINE)),
+        ]
+        for hand, mulligans in cases:
+            with self.subTest(hand=hand):
+                game = self.kept(hand, good)
+                self.assertEqual((game.mulligan_attempt, game.hand), (mulligans, good if mulligans else hand))
+
+    def test_what_a_paid_mulligan_bottoms(self):
+        # Two hands of seven lands, then the hand named, one card of it to the
+        # library's bottom. The dearest card that is no source (mana values:
+        # Storm Herd 10, Archangel of Thune 5, Three Visits and the Tender 2,
+        # Birds 1), the first of two alike; with none, a hand of five lands and
+        # both rocks gives up the land the land drop would play last on turn 1:
+        # the Recovery's, else the Enchanter's, else Overgrown Farmland
+        # (tapped), else Canyons ({C}; Plaza of Heroes, read as {C} here, is the
+        # first by name), else the Forest (one colour, the first by name).
+        rocks = ["Sol Ring", "Arcane Signet"]
+        cases = [
+            (["Forest"] * 3 + ["Birds of Paradise", "Archangel of Thune", HERD, VISITS], HERD),
+            (["Forest"] * 4 + ["Birds of Paradise", "Archangel of Thune", VISITS], "Archangel of Thune"),
+            (["Plains"] * 5 + [VISITS, TENDER], VISITS), (["Plains"] * 5 + [TENDER, VISITS], TENDER),
+            (["Plains"] * 5 + ["Sol Ring", "Birds of Paradise"], "Birds of Paradise"),
+            ([WITCH, BALA, "Forest", FARMLAND, CANYONS] + rocks, BALA),
+            (["Forest", WITCH, TOWER, FARMLAND, CANYONS] + rocks, WITCH),
+            (["Forest", "Brushland", TOWER, FARMLAND, CANYONS] + rocks, FARMLAND),
+            (["Forest", "Brushland", TOWER, "Gathering Place", CANYONS] + rocks, CANYONS),
+            (["Forest", "Brushland", TOWER, "Plaza of Heroes", CANYONS] + rocks, "Plaza of Heroes"),
+            (["Plains", "Brushland", TOWER, "Gathering Place", "Forest"] + rocks, "Forest"),
+        ]
+        for hand, bottom in cases:
+            with self.subTest(hand=hand):
+                game = self.kept(*[["Plains"] * 6 + ["Forest"]] * 2, hand)
+                left = list(hand)
+                left.remove(bottom)
+                self.assertEqual((game.mulligan_attempt, game.hand, game.library[0], len(game.library)),
+                                 (2, left, bottom, 93))
+
+
+class CommanderTests(unittest.TestCase):
+
+    def test_the_first_turn_that_pays_for_kwia(self):
+        # {3}{G}{W}{W}, six lands on six turns, the sixth drawn on turn 6: with
+        # {G} and {W}{W}; with one {W}; with no {G}; with a Tower for the {G}.
+        cases = [(["Plains", "Plains", "Forest", CANYONS, TOWNSHIP], "Forest", [6]),
+                 (["Plains", "Forest", "Forest", CANYONS, TOWNSHIP], "Forest", []),
+                 (["Plains"] * 5, "Plains", []), (["Plains"] * 5, TOWER, [6])]
+        for lands, sixth, want in cases:
+            with self.subTest(lands=[*lands, sixth]):
+                stats = drawn_game(lands, draws=[HERD] * 5 + [sixth])
+                self.assertEqual((stats["commander_castable_turn"], turns(stats, "commander_by_turn", 10)),
+                                 (want, [0] * 5 + [len(want)] * 5))
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -499,27 +997,31 @@ class LandEntryTests(unittest.TestCase):
 class HybridCostTests(unittest.TestCase):
     MIKEY = "Mikey & Leo, Chaos & Order"   # {G/W}{G/W}: each symbol is one mana, green or white
 
+    def castable(self, lands, card, metadata=METADATA):
+        """Whether ``card`` is castable off these lands, one a turn, on the
+        turn the last one comes out."""
+        return drawn_game([card], draws=lands, metadata=metadata)[CASTABLE][len(lands)]
+
     def test_a_hybrid_symbol_is_one_mana_of_either_colour(self):
-        cost = METADATA[self.MIKEY]["mana_cost"]
-        self.assertEqual(cost, "{G/W}{G/W}")
+        self.assertEqual(METADATA[self.MIKEY]["mana_cost"], "{G/W}{G/W}")
         cases = [
-            ([G, W], True), ([G, G], True), ([W, W], True), ([GW, C], False),
-            ([C, C], False), ([G], False), ([C, C, C, G], False), ([C, G, W], True),
+            (["Forest", "Plains"], 1), (["Forest", "Forest"], 1), (["Plains", "Plains"], 1), ([TOWER, CANYONS], 0),
+            ([CANYONS, TOWNSHIP], 0), (["Forest"], 0), ([CANYONS, TOWNSHIP, CANYONS, "Forest"], 0),
+            ([CANYONS, "Forest", "Plains"], 1),
         ]
-        for sources, want in cases:
-            with self.subTest(sources=[sorted(s) for s in sources]):
-                st = state([self.MIKEY])
-                self.assertEqual(sim.can_cast_from_hand(st, sim.ManaPool(sources)) == [self.MIKEY], want)
+        for lands, want in cases:
+            with self.subTest(lands=lands):
+                self.assertEqual(self.castable(lands, self.MIKEY), want)
 
     def test_a_hybrid_cost_counts_toward_the_total(self):
         self.assertEqual(sim.parse_mana_cost("{G/W}{G/W}")["total"], 2)
         self.assertEqual(sim.parse_mana_cost("{1}{G/W}")["total"], 2)
 
     def test_hybrid_and_coloured_pips_share_the_pool(self):
-        # {G}{G/W} needs a {G} and one more green or white; {W}{W} is not enough.
-        pips = sim.parse_mana_cost("{G}{G/W}")
-        self.assertEqual((sim.ManaPool([G, W]).can_cast(pips), sim.ManaPool([W, W]).can_cast(pips),
-                          sim.ManaPool([G, C]).can_cast(pips)), (True, False, False))
+        # A made-up {G}{G/W} creature needs a {G} and one more green or white.
+        metadata = {**METADATA, "Probe": {"type_line": "Creature", "mana_cost": "{G}{G/W}"}}
+        cases = [(["Forest", "Plains"], 1), (["Plains", "Plains"], 0), (["Forest", CANYONS], 0)]
+        self.assertEqual([(lands, self.castable(lands, "Probe", metadata)) for lands, _ in cases], cases)
 
 
 if __name__ == "__main__":

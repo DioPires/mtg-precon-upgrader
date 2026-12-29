@@ -968,6 +968,8 @@ class BlankManaCostTests(unittest.TestCase):
                  ("witherbloom-the-balancer", "Forest", ("Three Visits", "Bloom Tender", "Llanowar Elves")),
                  ("exponential-growth", "Forest", ("Nature's Lore", "Kodama's Reach", "Birds of Paradise",
                                                     "Kami of Whispered Hopes")),
+                 ("perpetual-bloom", "Forest", ("Three Visits", "Utopia Sprawl", "Birds of Paradise",
+                                                "Transdimensional Bovine")),
                  ("hidden-legion", "Forest", ("Manaweft Sliver", "Dragonlord's Servant", "Three Visits")))
         for deck_id, basic, cards in cases:
             for card in cards:

@@ -5,13 +5,13 @@ one mana that either of its colours pays; a Phyrexian symbol is paid with 2
 life, so it adds no mana; any other symbol ({C}, a colour outside the parser's
 colours, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow symbol)
 stops the module. The mana simulations do not import gate_tags_lib: of the 18
-with a cost parser, 1 has its own, perpetual-bloom, and anvil-chorus,
-broodfire-hatchery, chain-ignition, creeping-corruption, eternal-agony,
-eternal-harvest, exponential-growth, gathering-shadow, hidden-legion,
-hoard-and-bleed, scorched-orbit, stampede-acres, the-white-forge, tidal-legion,
+with a cost parser, none has its own: anvil-chorus, broodfire-hatchery,
+chain-ignition, creeping-corruption, eternal-agony, eternal-harvest,
+exponential-growth, gathering-shadow, hidden-legion, hoard-and-bleed,
+perpetual-bloom, scorched-orbit, stampede-acres, the-white-forge, tidal-legion,
 verdant-tide, witherbloom-the-balancer and zada-hedron-grinder share the one in
 scripts/mana_engine_lib.py, the engine they run on (it reads hybrid symbols for
-every deck on it: owner decision of 2026-12-27). titan-convergence's module has
+every deck on it: owner decision of 2026-12-27), each by its own colours. titan-convergence's module has
 no cost parser: it prices a spell by its mana value.
 """
 
@@ -170,6 +170,9 @@ class FleetCostTests(unittest.TestCase):
         self.assertEqual(modules - {NO_PARSER}, set(MODULE_COLOURS))
         self.assertIn(NO_PARSER, modules)
         self.assertFalse(hasattr(module(NO_PARSER), "parse_mana_cost"))
+        # The one parser, of the engine that plays the module's own deck.
+        self.assertEqual({name: module(name).parse_mana_cost for name in MODULE_COLOURS},
+                         {name: module(name).ENGINE.parse_mana_cost for name in MODULE_COLOURS})
 
     def test_every_deck_card_cost_is_read_by_its_deck_module(self):
         fleet = self.fleet_costs()
@@ -179,21 +182,11 @@ class FleetCostTests(unittest.TestCase):
                          {deck_id: sorted(rooms) for deck_id, rooms in self.ROOMS.items()})
         self.check_fleet(fleet)
 
-    def test_the_ramp_spell_costs_a_module_holds_are_read(self):
-        # The land-search sorceries' costs written in the modules (RAMP_DEFS),
-        # against the cards' mana values.
-        for name in MODULE_COLOURS:
-            ramp = getattr(module(name), "RAMP_DEFS", {})
-            for card, definition in ramp.items():
-                with self.subTest(module=name, card=card):
-                    pips = module(name).parse_mana_cost(definition["mana_cost"])
-                    self.assertEqual((definition["mana_cost"], pips["total"]),
-                                     (METADATA[card]["mana_cost"], METADATA[card]["cmc"]))
-
-    def test_each_deck_is_read_by_its_own_parser(self):
+    def test_each_deck_is_read_by_its_own_colours(self):
         # Control, through the fleet loop: one the-white-forge card given
-        # {U}{U} stops the-white-forge's parser, of {W} alone, naming the deck
-        # and the card; perpetual-bloom's parser would price it (two mana).
+        # {U}{U} is refused by the-white-forge's declaration, of {W} alone,
+        # naming the deck and the card; perpetual-bloom's, on the same engine,
+        # prices it (two mana). So the loop reads each deck by its own module.
         fleet = self.fleet_costs()
         card = next(iter(fleet["the-white-forge"]))
         fleet["the-white-forge"] = dict(fleet["the-white-forge"], **{card: ("{U}{U}", 2)})
