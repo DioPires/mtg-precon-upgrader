@@ -873,6 +873,55 @@ No coverage run: of the Python measured, only a new entry of the table in `adapt
 | Three ways to sort what is left, 100,000 games a deck, n = 5 each in turn, 13:19, load 6: `sort_by_key` on Python's three values packed in one number; on a tuple of the three; `sort_by`, which compares two mana | no difference that n = 5 shows: medians of 1.03 to 1.10, 0.87 to 0.89 and 1.32 to 1.39 billion cycles (anvil-chorus, zada-hedron-grinder, broodfire-hatchery). The tuple as a key allocates its keys, 0.81 allocations a game in all against 0.24 for the other two (anvil-chorus). `sort_by` was taken: it keeps Python's tuple |
 | What the library says of its sorts, read with `blood show` inside `engine-1b/`, 13:19 and 13:49 | `sort_by` allocates nothing up to 256 items (`SORT_STACK_MAX`), `sort_by_key` with an integer key nothing up to 32; `sort_unstable_by` sorts by insertion up to 16. No count was made at those limits |
 
+## The final-run harness
+
+`bench/compare.py` with several labels: Python and each binary in one run (`README.md`, Several binaries against Python: the schedule). The final run itself has not been made.
+
+### Correctness runs of the final run's harness
+
+n = 1 each, 2026-12-29. `compare.py` with several labels, before it was committed. "First version": on `4f11de5b`, `stage1` and `lto` listed. "Second": on `c35eec0b`, `ids` listed too. "Third": the same after its first review (the Williams order, the records compared chunk by chunk). "Fourth": the same after its second review (a side's peak read before its records are fingerprinted). "Fifth": the same after its third review (tests and wording; the harness's code as in the fourth but for a text in `METHOD`). Inside: pytest's wall time, unless a row says otherwise.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Quick, first version, every test file, parity and same records at 320 games a deck, from 11:40 | 279 passed | 85.85 s | 36 before, after not recorded | raw output not kept |
+| Quick, first version with one test fewer, from 11:34 | 278 passed | 106.97 s | 41 before, after not recorded | raw output not kept |
+| Quick, under `coverage`, first version with one test fewer, ended 11:38 | 278 passed; 890 statements, 1 missed: `bench/compare.py` 260, the order's reversal, for which the 279th test was written; the other five files 100% each; 16 data files unread | 149.58 s | not recorded before, 44 after | raw output not kept |
+| Quick, under `coverage`, second version, all three binaries, 12:13 to 12:17 | 396 passed; 894 statements, 2 missed: `bench/compare.py` 264, 99%, the lines that print the ratios against the first label; the other five files 100% each | 218.18 s | 75 before, 65 after | raw output not kept |
+| Quick, under `coverage`, third version, all three binaries, 12:32 to 12:36 | 420 passed; 900 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 270, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 17 data files unread | 273.28 s | 37 before, 42 after | raw output not kept |
+| Quick, under `coverage`, fourth version, all three binaries, 12:43 to 12:48 | 422 passed, before the version's last test edit (next row); 900 statements, 0 missed: the six files and their counts as in the third version, 100% each; 18 data files unread | 297.52 s | 25 before, 25 after | raw output not kept |
+| The tests that edit could touch (`test_bench.py`, `-k "williams or position or across or peak"`), fourth version, after the quick run. The edit took `assert [after[0, label] for label in range(1, count)] == python`, with its expected values, out of `test_what_the_process_before_is_across_the_groups`: it had not been asked for, had never been seen to fail, and its values for six to eight sides had been read off the function's own output | 23 passed | 21.94 s | not recorded | raw output not kept |
+| Quick, under `coverage`, fifth version, all three binaries, 12:56 to 13:00 | 422 passed; 900 statements, 0 missed: the six files and their counts as in the third version, 100% each; unread data files not counted | 253.58 s | 45 before, 40 after | raw output not kept |
+| Mutations of `bench/compare.py`, second version, each against one named test of `test_bench.py`: 21 runs | all caught | not recorded; ended 12:13 | not recorded before, 75 after | raw output not kept |
+| Mutations of `bench/compare.py`, third version, the same way, 12:28 to 12:31: 42 runs of 35 distinct edits | all caught | 202.53 s, the whole pass | 33 before, 42 after | raw output not kept |
+| Mutation of `bench/compare.py`, fourth version, 12:43: the records fingerprinted before the side's peak is read, 2 runs, against `test_a_side_s_peak_leaves_out_its_fingerprint` for Python and for Blood | both caught: the whole process's peak 0.06 MiB above the side's own, where the test asks for more than 1 | 2.99 s and 0.44 s | 34 before, after not recorded | raw output not kept |
+| The same mutation, fifth version, 12:55, 2 runs, against the same test, which now takes three samples a side and reads the largest gap | both caught: 0.06 MiB (65,536 bytes) for Python and for Blood | 22.67 s and 2.19 s | 49 before, 47 after | raw output not kept |
+| Mutation of `bench/compare.py`, fifth version, 12:55: an odd number of sides' second cycle not run backwards, 1 run, against `test_a_sample_out_of_bounds_is_void_and_the_run_fails`, which now reads three sides' order | caught, at the tenth sample | not recorded | not recorded before, 49 after | raw output not kept |
+
+### The harness on the five binaries
+
+n = 1 each, 2026-12-29, one run after another, on a machine that other sessions used. The harness as in the fifth version above, applied to `55b5aea3`, where `buffers` and `payment` are listed too, before its commit.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| Quick, every test file, all five binaries, parity and same records at 320 games a deck, 14:49 to 14:51 | 1,160 passed: the 1,124 before it and 36 more | 143.58 s | 9 before, 19 after | `quick_harness_55b5aea3_run1.txt` |
+| Quick, under `coverage`, the same, 14:52 to 14:56 | 1,160 passed; 900 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 270, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 15 data files unread, which can only hide lines | 230.88 s | 17 before, 27 after | `coverage_harness_55b5aea3_run1.txt` |
+| Quick again, by the session that applied the patch, 15:03 to 15:07, the staged change as committed | 1,160 passed | 244.93 s | 35 | raw output not kept |
+| Which tests `-k LABEL` picks, `--collect-only`, before 14:49 | 192 of 1,160 for each of the five labels | | | raw output not kept |
+| Mutations of `bench/compare.py`, every edit of the versions above again, each against one named test, 14:56 to 15:01: 45 runs of 36 distinct edits (the 47 runs above count the peak's two runs twice, once in the fourth version and once in the fifth) | all caught; every edit's place was still there, and each test passed on the script as it is | 285 s, the whole pass | 22 before, 37 after | `mutations_harness_55b5aea3_run1.txt` |
+
+### Small runs of the final run's harness
+
+Checks that the command works, not measurements to quote: 3,200 games a deck in 16 chunks, on a busy machine. 2026-12-29, n = the number of groups after a warm-up; medians, engine alone on one core, CPU. The ratios are medians of the paired ratios, the least and the most in brackets. Both ran before the order became a Williams design (a rotation, reversed every second cycle). No void sample in either. Raw output not kept.
+
+| Run | Deck | n | Python, s | Blood, s | Python / label | `stage1` / label | Load |
+|---|---|---|---|---|---|---|---|
+| `--labels stage1 lto`, from 11:38 | anvil-chorus | 6 | 0.447 | `stage1` 0.045, `lto` 0.043 | `stage1` 9.76 (9.37 to 11.67), `lto` 10.29 (10.09 to 11.89) | `lto` 1.06 (1.02 to 1.10) | 44 before |
+| the same | zada-hedron-grinder | 6 | 0.460 | `stage1` 0.040, `lto` 0.038 | `stage1` 11.30 (10.30 to 11.90), `lto` 11.81 (11.28 to 13.09) | `lto` 1.05 (1.01 to 1.15) | the same |
+| the same | broodfire-hatchery | 6 | 0.547 | `stage1` 0.049, `lto` 0.047 | `stage1` 10.81 (10.30 to 12.52), `lto` 11.56 (10.81 to 13.44) | `lto` 1.04 (0.94 to 1.16) | the same |
+| `--labels stage1 lto ids`, from 12:13, one deck | anvil-chorus | 8 | 0.459 | `stage1` 0.050, `lto` 0.044, `ids` 0.019 | `stage1` 9.20 (8.75 to 9.65), `lto` 10.52 (9.66 to 10.88), `ids` 24.05 (21.24 to 24.94) | `lto` 1.11 (1.09 to 1.24), `ids` 2.58 (2.36 to 2.85) | 75 before |
+
+Smoke run on the five binaries, 2026-12-29, 15:01 to 15:02, load 36 before and 49 after: `--labels stage1 lto ids buffers payment --games 32 --pairs 12`, the fewest games and groups that the command takes with six sides. **Not a measurement: at 32 games a Blood loop takes about a millisecond, and no figure of it is to be quoted.** It shows that the command and its report work: on all three decks 156 samples (13 groups of six sides in two layouts), each side twice at each of the six positions, `figures` for the five labels, `against_first` for the four after `stage1`, one set of 16 records for all five at every sample, 0 void samples. 69.86 s. Raw: `compare_867d9008_stage1b_smoke_run1.json`.
+
 ## Gains so far
 
 One row a stage and deck, against stage 0 (Python as it is) and against the stage before; a later stage adds its rows and changes none. Python's figures are those of the same pairs (run 2). Ratios are medians of the paired ratios. Memory is medians of peaks: on one core Python's one process; then Blood's Python process and its binary, read apart, and the most the two can have held at once (the median of each sample's sum). What they held at once was not measured.

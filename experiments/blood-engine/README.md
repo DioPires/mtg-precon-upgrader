@@ -90,6 +90,7 @@ From the repository root. The tests need every listed binary (Labelled binaries)
 
 ```bash
 # Quick tests: every file, parity at 320 games a deck. 56 to 109 s with five binaries listed, at a load average of 3 to 44.
+# That was before the final run's harness and its tests: with them 144 s at a load average of 9 to 19. What it took, run by run: results.md.
 BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q experiments/blood-engine/tests
 
 # Full parity: 100,000 games a deck. About 2 to 8 min a label at a load average of 6 to 53.
@@ -114,10 +115,15 @@ uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_pay
 # 5 min at a load average of 5 to 9.
 uv run python experiments/blood-engine/bench/compare_stages.py --before LABEL --now LABEL --json experiments/blood-engine/bench/results/compare_stages_BEFORE_NOW_runN.json
 
-# Against Python: 100,000 games, a warm-up and 7 pairs a deck and layout. 13 min at a load average of 33 to 103.
-# --label times another binary than stage1.
-# runN: the next free number.
+# Against Python: 100,000 games, stage1 alone, a warm-up and 4 groups a deck and layout, the defaults. (7 pairs, before
+# the groups had to be a multiple of 4: 13 min at a load average of 33 to 103.) runN: the next free number.
 uv run python experiments/blood-engine/bench/compare.py --json experiments/blood-engine/bench/results/compare_867d9008_0914dc2b_runN.json
+
+# The final run of stage 1b: Python, stage 1 and the binary of every change that passed its checks, in one run.
+# --labels: stage1 first, which the others are set against, then those labels, today lto, ids, buffers and payment.
+# --pairs GROUPS: chosen at the run, a multiple of twice the number of sides, Python one of them: with five labels
+# 12, 24, 36 and so on. Another number is refused.
+uv run python experiments/blood-engine/bench/compare.py --labels stage1 lto ids buffers payment --pairs GROUPS --json experiments/blood-engine/bench/results/compare_867d9008_stage1b_runN.json
 
 # The shuffles' share of Python's loop: 100,000 games, 5 repeats a deck.
 uv run python experiments/blood-engine/bench/shuffle_share.py --json experiments/blood-engine/bench/results/shuffle_share_867d9008_runN.json
@@ -146,7 +152,7 @@ uv run --with coverage python -m coverage report --rcfile=experiments/blood-engi
 - **Shadow run** (`tests/test_shadow.py`): the three decks' own hand-worked tests run unchanged, and each of their calls of `run_simulation` is played again by Blood on the same cards and libraries. Where Python raises, Blood must refuse and name the same card, symbol or field. Replayed, and asserted deck by deck once each comparison has held: anvil-chorus 47 runs (41 records, 6 refusals), zada-hedron-grinder 104 (103, 1), broodfire-hatchery 31 (30, 1).
 - **Wire** (`tests/test_wire.py`): the adapter refuses a fourth deck and every declaration the port does not play, a land of two mana among them; an answer of the binary that breaks the contract is refused before any of it is used (`decoded` in `adapter/run.py`, which the parity test and the benchmark share; what each key of a record must hold is the table in `invariants` there, and what it leaves out follows this list); the binary refuses an unknown or missing field, a deal that is not a permutation of the decklist, deals left over or missing, a card twice and a card without an entry; since `payment`, also what Python's declaration refuses for its mana, its colours, a cost it writes or a figure named as a key of the record, and a land of more than one mana (the ten checks: `results.md`, Change 4). The binaries before it play all of these, and the tests say so.
 - **Seeded deals** (`tests/test_seeded.py`): one seed gives one record, another seed another, and a chunk's record is its games' merged.
-- **Benchmark** (`tests/test_bench.py`, and `bench/compare.py` at each sample): Python's record must have the baseline's fingerprint, and Blood's figures must lie within 4 standard errors of Python's. `bench/compare_stages.py` (`tests/test_compare_stages.py`) holds each answer against the contract, and stops when any answer's records differ from the first's. Answers of the same records in other bytes are reported, not refused.
+- **Benchmark** (`tests/test_bench.py`, and `bench/compare.py` at each sample): at 100,000 games, the baseline's size, Python's merged record must have the baseline's fingerprint; at any other size it must only be the same at every sample. Blood's 16 records, chunk by chunk before the merge, must be the same at every sample and for every label, or the run stops; each label's figures must lie within 4 standard errors of Python's. `bench/compare_stages.py` (`tests/test_compare_stages.py`) holds each answer against the contract, and stops when any answer's records differ from the first's. Answers of the same records in other bytes are reported, not refused.
 
 `decoded` checks the answer's shape, its key set, each key's range and the relations the table lists. It does not establish that a record is one the engine could have produced. Relations across keys that it does not hold include: a colour's mana at most the turn's total; the hand land counts against the mulligans (broodfire-hatchery's six lands only after a paid mulligan, seven lands only without a paid mulligan); an upper limit on a turn's mana; the commander payable only with enough mana. The values themselves are established by the parity test, which compares every record in full with Python's.
 
@@ -252,9 +258,16 @@ For payment, 2026-12-29: each a change of one place in a copy of `engine-1b/`, e
 | A search's mana out gathered in the list that holds what is left; what was made put before what is left (search, rock) | paying: what a search leaves, a rock's mana; storage: a point holds what is left |
 | The next point not made from what is left: creature, payoff, commander; a card not paid for leaves the hand | paying: the order of what is left; `test_numbered_cards.py`: payoffs; storage: the commander, a land of its own library |
 
+For several labels in one run of `compare.py`, 2026-12-29: each a one-place change of `bench/compare.py`, against one named test of `tests/test_bench.py`: 47 runs of 36 distinct edits, all caught, raw output not kept; the 36 again with five binaries listed, 45 runs, all caught, raw with the script: `bench/results/mutations_harness_55b5aea3_run1.txt`.
+
+- The order: the sides in a ring instead of the design's row; the same row in every group; moved on the other way or by two; an odd number's second cycle not reversed, an even number's reversed; the row's steps swapped.
+- The samples: a label not handed on to its side's process; Blood's merged record told instead of its chunks; records held apart label by label; one layout's records in another shape; another group's sample; the records fingerprinted before the side's peak is read.
+- The figures: the warm-up counted; a group kept with one void sample, with the first or the last label's alone, or with any; only the first label's samples held against the bounds; positions counted twice; a label's figures read off the first one's samples; the ratio against the first label inverted, read off another figure or layout, or given for the first label itself; the mean for the median; another label's name printed.
+- The options: a label listed twice let through; a repeated `--labels` that drops the labels before it; more than one label for one side; a number of groups that is no multiple of 2 x sides, or of a wrong count of sides; another default; the binaries after the first not checked before the run or after a deck.
+
 ### Coverage
 
-From the quick tests, sides run by the benchmark in processes of their own included: `adapter/run.py`, `adapter/wire.py`, `bench/compare.py`, `bench/compare_stages.py`, `bench/python_baseline.py` and `bench/shuffle_share.py` 100% each (measured on 2026-12-29, raw output not kept).
+From the quick tests, sides run by the benchmark in processes of their own included: `adapter/run.py`, `adapter/wire.py`, `bench/compare.py`, `bench/compare_stages.py`, `bench/python_baseline.py` and `bench/shuffle_share.py` 100% each (measured on 2026-12-29, raw output not kept; with the final run's harness and five binaries listed: `bench/results/coverage_harness_55b5aea3_run1.txt`).
 
 Blood: not measured. `blood test` and `blood build` in 0.0.26 have no source coverage, and these checks drive the binary from outside. The nearest tool counts how often each function ran (below, Speed, size, tools).
 
@@ -270,11 +283,50 @@ It times a change of stage 1b against the one before (`--before`, `--now`). A sa
 - **What it can see.** Two reviewers' simulations, pairs drawn from each deck's pooled ratios and taken as independent, those of run 1 drawn from the ratios made symmetric (each log-ratio and its negative): estimates, not measurements. On run 1's ratios (load 3 to 5) a true gain in cycles at 20 pairs is called a gain about 58, 27 and 13% of the time at 1% (anvil-chorus, zada-hedron-grinder, broodfire-hatchery), 96, 87 and 63% at 2% and about 100% at 3% (drawn without making them symmetric, another reviewer's estimate for broodfire-hatchery at 2% is about 82%, not 63%); on run 2's (load 5 to 9) 43, 28 and 17% at 2%, 90, 53 and 48% at 3%, 99, 80 and 80% at 4% and 100, 95 and 96% at 5%. On run 1's, two identical binaries get a false verdict under 1% of the time a deck. So at loads like run 2's an effect under about 4 to 5% needs more pairs (`--pairs`) or a quieter machine, and "within the noise" on a small change is not evidence of no gain.
 - **Noise.** `stage1` against itself on 2026-12-29, 20 pairs a deck, load 5 to 9 (`bench/results/compare_stages_stage1_stage1_run2.json`): within the noise on all three decks, by cycles and by CPU time. The change's medians lie within 0.5% of 1 for both; the intervals, change and control, are 1.6 to 4.4% wide for cycles and 2.4 to 7.0% for CPU time. An earlier run at a load of 3 to 5, with the control always second, had narrower ones and one that left out 1 although both sides are one binary, which only the control kept from passing for a gain (`results.md`, Change 0).
 
-Left for the final run against Python: several Blood binaries in one run of `compare.py`, each paired with the same Python samples, the order of the labels rotated pair by pair. `compare.py` takes one label until then.
+## Several binaries against Python: the schedule
+
+`bench/compare.py --labels LABEL ...` times Python and every label listed in one run (one label, `stage1`, by default), for the final run of stage 1b. The sides are Python, then the labels as listed. In a group each side plays the same request once, in a process of its own; `--pairs` is the number of timed groups, by default 2 x sides. Each layout, one core and then parallel, starts with group 0, a warm-up.
+
+Who plays which deals: Python plays its own shuffles, from the exporter's 16 seeds; the Blood labels play their own generator's, from 16 seeds of theirs. So only the Blood labels share deals with one another, and their records are checked to be equal; Python's games are other games of the same decks, and the check between the two is one of sampling (4 standard errors).
+
+The order changes from group to group (`schedule`), by a Williams design: with k sides, the first row takes the sides 0, 1, k-1, 2, k-2 and so on, and each group's row moves every side on by one. For an odd k every second k groups run backwards. With `--labels stage1 lto`:
+
+| Group | 1st | 2nd | 3rd |
+|---|---|---|---|
+| 0, the warm-up | python | stage1 | lto |
+| 1 | stage1 | lto | python |
+| 2 | lto | python | stage1 |
+| 3 | lto | stage1 | python |
+| 4 | python | lto | stage1 |
+| 5 | stage1 | python | lto |
+| 6 | python | stage1 | lto |
+
+So in any 2 x k groups in a row each side stands twice at each position, and within the groups runs twice directly after each other side (counted for 2 to 8 sides, `tests/test_bench.py`). **`--pairs` must be a multiple of 2 x sides**, 4 with one label, 6 with two, 8 with three; any other number is refused. The report counts how often each side held each position in the groups that its figures come from (`positions`).
+
+What is left uneven is the step from one group to the next. With those steps counted too, the warm-up's into group 1 among them, in 2 x k groups:
+
+| Sides | How often a side runs directly after each other side |
+|---|---|
+| 2 | 2 times, and 2 times after itself |
+| 3 | 2 or 3 times; two of the three sides run once after themselves |
+| 4, 6, 8 | 4 times after one of the others, 2 times after each of the rest |
+| 5, 7 | 3 times after two of the others, 2 times after each of the rest |
+
+So some labels follow Python more often than others: with two labels the second 3 times and the first 2; with three the third 4 times and the others 2; with four the third and the fourth 3 times and the others 2; with five, today's table, the fourth (`buffers`) 4 times and the others 2. A multiple of these groups keeps the proportions. What following Python does to a sample is not measured.
+
+The harness sets no thread count yet: once a listed binary plays its chunks on threads (change 6) it must, before the final run.
+
+Per deck, the report holds:
+
+- `figures`, by label: Python against that label, as with one label: loop, engine alone, end to end, parallel and peak memory, with the ratio Python / label group by group for the times. For peak memory it gives both sides' figures and no ratio: the two sides' processes are not alike (Results, Peak memory).
+- `against_first`, by label after the first: the ratio first label / this label of the same figures, group by group, off the same groups. Above 1 this label is faster, or takes less memory, than the first, the same way round as Python / Blood; `compare_stages.py` divides the other way (now over before).
+- `samples`: every raw sample, the warm-up's too, with its `side`, `label`, group (`pair`) and `position`, and the `fingerprint` of its records: Python's merged, Blood's 16 before the merge (the `records_sha256` of `compare_stages.py`).
+
+A void sample leaves its group out for every side, so every ratio of a layout comes from the same groups. This is no verdict on a change: `compare_stages.py` gives that, by cycles and beside a control, which this run has not.
 
 ## Results
 
-`bench/compare.py`, 100,000 games, n = 7 pairs a deck and layout after one warm-up pair, 2026-12-29 00:03 to 00:15 UTC, Apple M5 Pro, 18 cores, Python 3.13.13, Blood 0.0.26, binary sha1 `0914dc2b`. Void samples: 0, which rests on one distinct comparison a deck: the seeds are fixed, so each side's record is the same at every sample. Each pair runs Python first, so effects of the order are not controlled. Every raw sample: `bench/results/compare_867d9008_0914dc2b_run2.json`.
+`bench/compare.py`, 100,000 games, n = 7 pairs a deck and layout after one warm-up pair, 2026-12-29 00:03 to 00:15 UTC, Apple M5 Pro, 18 cores, Python 3.13.13, Blood 0.0.26, binary sha1 `0914dc2b`. Void samples: 0, which rests on one distinct comparison a deck: the seeds are fixed, so each side's record is the same at every sample. Each pair ran Python first, as the script did then, so effects of the order are not controlled. Every raw sample: `bench/results/compare_867d9008_0914dc2b_run2.json`.
 
 This is run 2, on the final binary. After it, the benchmark scripts got argument checks and the no-overwrite rule, which change no timed region, and the adapter's `decoded`, which is inside Blood's end-to-end and parallel figures, got more checks: they add 0.002 to 0.003 s of CPU for anvil-chorus and zada-hedron-grinder and 0.005 to 0.007 s for broodfire-hatchery, under 0.5% of their CPU (measured once on 2026-12-29, raw output not kept; `results.md`, One-off measurements). Run 1 (`..._run1.json`, 2026-12-28, load 97 to 185) came before the adapter checked the binary's whole answer; its engine-alone CPU ratios are 10.3, 12.1 and 11.3, its end-to-end ones 9.8, 11.4 and 9.9. `results.md` has both side by side.
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Time the Blood port of the mana engine against the Python engine (plan step 5).
 
-    uv run python experiments/blood-engine/bench/compare.py [--label LABEL] [--decks ID ...] [--games N] [--pairs N] [--json OUT]
+    uv run python experiments/blood-engine/bench/compare.py [--labels LABEL ...] [--decks ID ...] [--games N] [--pairs N] [--json OUT]
 
 Both sides play the exporter's 16 chunks and merge their records by chunk
 index. Python's seeds are the exporter's. Blood shuffles by its own generator
 from 16 seeds of its own, so the two merged records differ by sampling only.
-The label is a binary of ``STAGES`` (adapter/run.py); one binary against another
-is ``compare_stages.py``'s.
+A label is a binary of ``STAGES`` (adapter/run.py). A run of several times each
+against Python and against the first listed, off the same samples; whether one
+change is a gain on the one before is ``compare_stages.py``'s to say.
 
 Figures, per deck
 - loop, one core (wall): Python, the time inside the 16 ``run_chunk`` calls, one
@@ -23,14 +24,18 @@ Figures, per deck
   chunk each, with the worker cap of ``run_parallel``.
 
 Each sample is a fresh process of this script (--side), which plays one side
-once. The pairs alternate Python and Blood; the first pair of each kind is a
-warm-up, kept in the raw samples and left out of the figures. CPU is user and
-system time, of the side's process and of the children it has waited for.
+once. In a group, Python and each label play once, in an order that changes from
+group to group (``schedule``). The groups are a multiple of twice the sides, so
+that each side is equally often at each position and directly after each other
+side. Group 0 of each layout is a warm-up, kept in the raw samples and left out
+of the figures. CPU is user and system time, of the side's process and of the
+children it has waited for.
 
-Python must give one record at every sample, the baseline's at 100,000 games,
-and Blood one record at every sample. A Blood sample whose figures miss Python's
-by more than 4 standard errors (``sanity``) is void: its pair is left out of the
-figures and the exit code is 1.
+Python must give one merged record at every sample, the baseline's at 100,000
+games, and Blood the same 16 records, chunk by chunk, at every sample, whatever
+the label. A Blood sample whose figures miss Python's by more than 4 standard
+errors (``sanity``) is void: its group is left out of the figures, for every
+side, and the exit code is 1.
 
 macOS only: the CPU's name is read through its ``sysctl``.
 """
@@ -59,17 +64,27 @@ BASELINE = EXPERIMENT / "bench" / "results" / "python_baseline_867d9008.json"
 BLOOD_SEED = 20261228           # chunk i's seed is this plus i
 MAXRSS_BYTES = 1 if sys.platform == "darwin" else 1024      # ru_maxrss: bytes on macOS, KiB on Linux
 STANDARD_ERRORS = 4
+PYTHON = "python"               # Python's side, beside the labels
+PEAKS = ("driver_peak_before_bytes", "driver_peak_bytes", "largest_child_peak_bytes", "children_peak_sum_bytes")
 LEAST_GAMES = 32                # 2 for each of the exporter's 16 chunks: each plays, and each has a sample variance
 
 METHOD = {
     "units": "wall_s and cpu_s in seconds (cpu_s: user + system); every *_bytes in bytes",
-    "driver_peak_bytes": "highest resident size of the side's own Python process, imports and card data included",
+    "driver_peak_bytes": "highest resident size of the side's own Python process, imports and card data included, "
+                         "read before its records are fingerprinted",
     "driver_peak_before_bytes": "the same, read just before the timed part",
     "largest_child_peak_bytes": "highest resident size of the largest child waited for; 0 with no child",
     "children_peak_sum_bytes": "sum of the peaks of all Blood processes; an upper bound of what they held at once",
     "whole_process": "the side's process as its parent's wait4 reads it, imports and loading included; the peak is "
-                     "the larger of its own and its children's",
-    "python_over_blood": "Python's figure divided by Blood's, pair by pair, void pairs left out",
+                     "the larger of its own and its children's. All three include the fingerprint of the records, "
+                     "and no figure of the comparison uses them",
+    "fingerprint": "sha256: of Python's merged record; of a Blood sample's 16 records in the chunks' order, before "
+                   "they are merged, as compare_stages.py's records_sha256",
+    "pair, position": "a sample's group, in which each side plays once, and its place in it, the first 1",
+    "positions": "per layout and side, how many of the groups in the figures had it 1st, 2nd and so on",
+    "python_over_blood": "Python's figure divided by the label's, group by group, void groups left out",
+    "against_first": "the first label's figure divided by this label's, off the same groups; engine_one_core: the CPU "
+                     "of both binaries",
     "sanity": f"|difference| <= {STANDARD_ERRORS} * se; for a mean se = sqrt(v1/n1 + v2/n2), v the sample variance; "
               "for a proportion se = sqrt(p(1-p)(1/n1 + 1/n2)), p = (k1+k2)/(n1+n2)",
 }
@@ -142,7 +157,7 @@ def blood_one_core(run, engine, decklist, metadata, games, binary):
     chunks, loop_ns = run.played(
         binary, run.wire.build_request(engine, decklist, metadata, blood_chunks(run, games), "chunk"))
     record = engine.merge_stats([record for [record] in chunks])
-    return record, {"loop_s": sum(loop_ns) / 1e9, "binaries": binaries}
+    return record, {"loop_s": sum(loop_ns) / 1e9, "binaries": binaries, "chunks": chunks}
 
 
 def python_parallel(run, engine, decklist, metadata, games):
@@ -153,12 +168,12 @@ def blood_parallel(run, engine, decklist, metadata, games, binary):
     from concurrent.futures import ThreadPoolExecutor
 
     def play(chunk):
-        [[record]], _ = run.played(binary, run.wire.build_request(engine, decklist, metadata, [chunk], "chunk"))
-        return record
+        [records], _ = run.played(binary, run.wire.build_request(engine, decklist, metadata, [chunk], "chunk"))
+        return records
     binaries = watch_binaries(run)
     with ThreadPoolExecutor(min(run.exporter.MANA_SIM_CHUNKS, os.cpu_count() or 4)) as pool:    # run_parallel's cap
-        records = list(pool.map(play, blood_chunks(run, games)))
-    return engine.merge_stats(records), {"binaries": binaries}
+        chunks = list(pool.map(play, blood_chunks(run, games)))
+    return engine.merge_stats([record for [record] in chunks]), {"binaries": binaries, "chunks": chunks}
 
 
 SIDES = {side.__name__: side for side in (python_one_core, blood_one_core, python_parallel, blood_parallel)}
@@ -187,12 +202,15 @@ def play_side(side: str, deck_id: str, games: int, label: str) -> dict:
     wall, cpu = time.perf_counter(), cpu_s()
     record, details = play(run, engine, decklist, metadata, games)
     wall, cpu = time.perf_counter() - wall, cpu_s() - cpu
+    # Blood's records before the merge, in which two chunks' differences can cancel.
+    # Fingerprinted below, once the peaks are read: its JSON text is no part of them.
+    records = details.pop("chunks", record)
     return {"wall_s": wall, "cpu_s": cpu, **details,
             "driver_peak_before_bytes": before,
             "driver_peak_bytes": peak_bytes(resource.getrusage(resource.RUSAGE_SELF)),
             "largest_child_peak_bytes": peak_bytes(resource.getrusage(resource.RUSAGE_CHILDREN)),
             "children_peak_sum_bytes": peak_sum(details.get("binaries", [])),
-            "fingerprint": python_baseline.fingerprint(record), "outcomes": outcomes(record)}
+            "fingerprint": python_baseline.fingerprint(records), "outcomes": outcomes(record)}
 
 
 # --- The comparison ---
@@ -201,16 +219,17 @@ def play_side(side: str, deck_id: str, games: int, label: str) -> dict:
 def sample(side: str, deck_id: str, games: int, label: str) -> dict:
     """One side played by a fresh process of this script, Blood's by the
     label's binary."""
+    binary = [] if label == PYTHON else ["--labels", label]
     load, start = os.getloadavg(), time.perf_counter()
     process = subprocess.Popen([sys.executable, __file__, "--side", side, "--decks", deck_id, "--games", str(games),
-                                "--label", label], stdout=subprocess.PIPE)
+                                *binary], stdout=subprocess.PIPE)
     with process.stdout as stdout:
         out = stdout.read()
     _, status, usage = os.wait4(process.pid, 0)
     process.returncode = os.waitstatus_to_exitcode(status)
     if process.returncode:
-        sys.exit(f"{deck_id}: {side} stopped with exit code {process.returncode}")
-    return {"side": side, "loadavg_before": load, "loadavg_after": os.getloadavg(), **json.loads(out),
+        sys.exit(f"{deck_id}: {side} ({label}) stopped with exit code {process.returncode}")
+    return {"side": side, "label": label, "loadavg_before": load, "loadavg_after": os.getloadavg(), **json.loads(out),
             "whole_process": {"wall_s": time.perf_counter() - start, "cpu_s": usage.ru_utime + usage.ru_stime,
                               "peak_bytes": peak_bytes(usage)}}
 
@@ -233,19 +252,25 @@ def sanity(python: dict, blood: dict) -> dict:
     return checks
 
 
+def read(found: dict, key: str) -> float:
+    return found["binaries"][0][key.removeprefix("binary.")] if key.startswith("binary.") else found[key]
+
+
+def ratio(pairs: list[tuple[dict, dict]], key: str, other_key: str) -> dict:
+    """The first sample's figure over the other's, pair by pair."""
+    return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])
+
+
 def compared(pairs: list[tuple[dict, dict]], python_key: str, blood_key: str) -> dict:
     """Both sides' samples of one figure, and the ratio of each pair."""
-    def read(found: dict, key: str) -> float:
-        return found["binaries"][0][key.removeprefix("binary.")] if key.startswith("binary.") else found[key]
-    python = [read(ours, python_key) for ours, _ in pairs]
-    blood = [read(theirs, blood_key) for _, theirs in pairs]
-    return {"python": python_baseline.summary(python), "blood": python_baseline.summary(blood),
-            "python_over_blood": python_baseline.summary([ours / theirs for ours, theirs in zip(python, blood)])}
+    return {"python": python_baseline.summary([read(python, python_key) for python, _ in pairs]),
+            "blood": python_baseline.summary([read(blood, blood_key) for _, blood in pairs]),
+            "python_over_blood": ratio(pairs, python_key, blood_key)}
 
 
 def figures_of(one_core: list[tuple[dict, dict]], parallel: list[tuple[dict, dict]]) -> dict:
-    """The deck's figures off the pairs that hold; none of a kind whose every
-    pair is void."""
+    """One label's figures on the deck, off Python's sample and its own in each
+    group that holds; none of a layout whose every group is void."""
     found = {}
     if one_core:
         alone = [blood["binaries"][0] for _, blood in one_core]
@@ -256,59 +281,111 @@ def figures_of(one_core: list[tuple[dict, dict]], parallel: list[tuple[dict, dic
                                            for key in ("wall_s", "cpu_s", "peak_bytes")}
     if parallel:
         found["parallel"] = {key: compared(parallel, key, key) for key in ("wall_s", "cpu_s")}
-    peaks = ("driver_peak_before_bytes", "driver_peak_bytes", "largest_child_peak_bytes", "children_peak_sum_bytes")
     found["peak_memory"] = {
-        layout: {side: {key: python_baseline.summary([pair[place][key] for pair in pairs]) for key in peaks}
+        layout: {side: {key: python_baseline.summary([pair[place][key] for pair in pairs]) for key in PEAKS}
                  for place, side in enumerate(("python", "blood"))}
         for layout, pairs in (("one_core", one_core), ("parallel", parallel)) if pairs}
     return found
 
 
-def bench_deck(deck_id: str, games: int, pairs: int, label: str) -> dict:
+def against_first(one_core: list[tuple[dict, dict]], parallel: list[tuple[dict, dict]]) -> dict:
+    """The ratios of the same figures, the first label's over another's, off
+    their samples in each group that holds."""
+    found = {}
+    if one_core:
+        found["loop_one_core"] = {"wall_s": ratio(one_core, "loop_s", "loop_s")}
+        found["engine_one_core"] = {"cpu_s": ratio(one_core, "binary.cpu_s", "binary.cpu_s")}
+        found["end_to_end_one_core"] = {key: ratio(one_core, key, key) for key in ("wall_s", "cpu_s")}
+        found["peak_memory_one_core"] = {key: ratio(one_core, key, key) for key in PEAKS}
+    if parallel:
+        found["parallel"] = {key: ratio(parallel, key, key) for key in ("wall_s", "cpu_s")}
+        found["peak_memory_parallel"] = {key: ratio(parallel, key, key) for key in PEAKS}
+    return found
+
+
+def schedule(sides: list[str], number: int) -> list[str]:
+    """The sides in the order in which they play in the group of this number: a
+    Williams design. The first row takes the sides 0, 1, k-1, 2, k-2 and so on of
+    the k there are, and each group's moves every side on by one. For an odd k
+    every second k groups run backwards. So any 2 * k groups in a row have each
+    side twice at each position, and twice directly after each other side."""
+    k = len(sides)
+    first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]
+    row = [sides[(each + number) % k] for each in first]
+    return row[::-1] if k % 2 and number // k % 2 else row
+
+
+def results_of(groups: dict[str, list[dict]], labels: list[str]) -> dict:
+    """What a deck's groups of each layout, samples by side, say: off all but the
+    first, the warm-up, and those with a void sample, whichever label's."""
+    held = {layout: [group for group in played[1:] if not any(group[label]["void"] for label in labels)]
+            for layout, played in groups.items()}
+    sides = [PYTHON, *labels]
+
+    def beside(first: str, other: str) -> dict[str, list[tuple[dict, dict]]]:
+        return {layout: [(group[first], group[other]) for group in kept] for layout, kept in held.items()}
+    return {"positions": {layout: {side: [sum(group[side]["position"] == place for group in kept)
+                                          for place in range(1, len(sides) + 1)] for side in sides}
+                          for layout, kept in held.items()},
+            "figures": {label: figures_of(**beside(PYTHON, label)) for label in labels},
+            "against_first": {label: against_first(**beside(labels[0], label)) for label in labels[1:]}}
+
+
+def bench_deck(deck_id: str, games: int, pairs: int, labels: list[str]) -> dict:
     baseline = json.loads(BASELINE.read_text())
     expected = {"python": None, "blood": None}
     if games == baseline["games"]:
         expected["python"] = next(each["fingerprint"] for each in baseline["decks"] if each["deck"] == deck_id)
-    samples, held = [], {"one_core": [], "parallel": []}
-    for layout, kept in held.items():
+    samples, groups = [], {"one_core": [], "parallel": []}
+    for layout in groups:
         for number in range(pairs + 1):
-            pair = []
-            for language in expected:
+            group = {}
+            for position, label in enumerate(schedule([PYTHON, *labels], number), 1):
+                language = "python" if label == PYTHON else "blood"
                 played = sample(f"{language}_{layout}", deck_id, games, label)
                 expected[language] = expected[language] or played["fingerprint"]
                 if played["fingerprint"] != expected[language]:
-                    sys.exit(f"{deck_id}: {played['side']} gave another record: {played['fingerprint']}, "
+                    sys.exit(f"{deck_id}: {played['side']} ({label}) gave another record: {played['fingerprint']}, "
                              f"not {expected[language]}")
-                played.update(pair=number, warm_up=number == 0)
-                pair.append(played)
-            python, blood = pair
-            blood["sanity"] = sanity(python["outcomes"], blood["outcomes"])
-            blood["void"] = [key for key, check in blood["sanity"].items() if not check["held"]]
-            samples += pair
-            if number and not blood["void"]:
-                kept.append((python, blood))
+                played.update(pair=number, position=position, warm_up=number == 0)
+                group[label] = played
+            for blood in (group[label] for label in labels):
+                blood["sanity"] = sanity(group[PYTHON]["outcomes"], blood["outcomes"])
+                blood["void"] = [key for key, check in blood["sanity"].items() if not check["held"]]
+            samples += group.values()
+            groups[layout].append(group)
     return {"deck": deck_id, "fingerprints": expected,
             "void_samples": sum(bool(each.get("void")) for each in samples),
-            "figures": figures_of(**held), "samples": samples}
+            **results_of(groups, labels), "samples": samples}
 
 
 def show(result: dict) -> None:
     print(f"\n{result['deck']}: {result['void_samples']} void samples")
-    for name, figure in result["figures"].items():
-        for key, timing in figure.items():
-            if name == "peak_memory":
-                for side, peaks in timing.items():
-                    print(f"  {name} {key} {side}: " + ", ".join(
-                        f"{each} {peak['median'] / 2**20:.1f} MiB" for each, peak in peaks.items()))
-            elif "python" in timing:
-                ratio = timing["python_over_blood"]
-                print(f"  {name} {key}: " + ", ".join(
-                    f"{side} median {timing[side]['median']:.3f} min {timing[side]['min']:.3f}"
-                    for side in ("python", "blood"))
-                    + f"; ratio min {ratio['min']:.2f} median {ratio['median']:.2f} max {ratio['max']:.2f}")
-            else:
-                print(f"  {name} {key}: median {timing['median']:.3f} min {timing['min']:.3f}")
+    for layout, counts in result["positions"].items():
+        print(f"  {layout}, groups with each side 1st, 2nd and so on: "
+              + ", ".join(f"{side} {'/'.join(map(str, places))}" for side, places in counts.items()))
+    for label, figures in result["figures"].items():
+        for name, figure in figures.items():
+            for key, timing in figure.items():
+                if name == "peak_memory":
+                    for side, peaks in timing.items():
+                        print(f"  {label}: {name} {key} {side}: " + ", ".join(
+                            f"{each} {peak['median'] / 2**20:.1f} MiB" for each, peak in peaks.items()))
+                elif "python" in timing:
+                    print(f"  {label}: {name} {key}: " + ", ".join(
+                        f"{side} median {timing[side]['median']:.3f} min {timing[side]['min']:.3f}"
+                        for side in ("python", "blood")) + f"; {spread(timing['python_over_blood'])}")
+                else:
+                    print(f"  {label}: {name} {key}: median {timing['median']:.3f} min {timing['min']:.3f}")
+    for label, figures in result["against_first"].items():
+        for name, figure in figures.items():
+            for key, found in figure.items():
+                print(f"  {next(iter(result['figures']))} over {label}: {name} {key}: {spread(found)}")
     sys.stdout.flush()
+
+
+def spread(ratio: dict) -> str:
+    return f"ratio min {ratio['min']:.2f} median {ratio['median']:.2f} max {ratio['max']:.2f}"
 
 
 def printed(*command: str) -> str:
@@ -365,10 +442,10 @@ def games_argument(text: str) -> int:
 
 
 def bench(args: argparse.Namespace, write: Callable[[dict], None]) -> None:
-    report = {**machine(), "binaries": binaries([args.label]), "games": args.games, "pairs": args.pairs,
+    report = {**machine(), "binaries": binaries(args.labels), "games": args.games, "pairs": args.pairs,
               "method": METHOD}
-    bench_decks(report, args.decks, [args.label],
-                lambda deck_id: bench_deck(deck_id, args.games, args.pairs, args.label), show, write)
+    bench_decks(report, args.decks, args.labels,
+                lambda deck_id: bench_deck(deck_id, args.games, args.pairs, args.labels), show, write)
     if args.json:
         print(f"\nWritten: {args.json}")
     voided = {each["deck"]: each["void_samples"] for each in report["decks"] if each["void_samples"]}
@@ -381,17 +458,30 @@ def main():
     parser = argparse.ArgumentParser(description="Time the Blood port of the mana engine against the Python engine")
     parser.add_argument("--decks", nargs="+", choices=python_baseline.DECKS, default=python_baseline.DECKS,
                         metavar="ID", help="Decks to time (default: all three)")
-    parser.add_argument("--label", choices=run.STAGES, default=run.STAGE_1,
-                        help=f"The Blood binary to time (default: {run.STAGE_1})")
+    parser.add_argument("--labels", nargs="+", action="extend", choices=run.STAGES, metavar="LABEL",
+                        help="The Blood binaries to time, each against Python and against the first: of "
+                             f"{', '.join(run.STAGES)} (default: {run.STAGE_1})")
     parser.add_argument("--games", type=games_argument, default=100_000,
                         help=f"Games a run, {LEAST_GAMES} or more (default: 100000)")
-    parser.add_argument("--pairs", type=python_baseline.positive, default=7, help="Timed pairs (default: 7)")
+    parser.add_argument("--pairs", type=python_baseline.positive,
+                        help="Timed groups, in each of which Python and every label play once: a multiple of twice "
+                             "the number of sides, Python one of them (default: twice)")
     parser.add_argument("--json", type=Path, metavar="OUT",
                         help="Also write every sample to this new file")
     parser.add_argument("--side", choices=SIDES, help="Internal: play one side of one deck once and print its sample")
     args = parser.parse_args()
+    args.labels = args.labels or [run.STAGE_1]
+    if len(set(args.labels)) < len(args.labels):
+        parser.error("argument --labels: a label is there twice")
+    if args.side and len(args.labels) > 1:
+        parser.error("argument --side: one label, not more")
+    balanced = 2 * len([PYTHON, *args.labels])      # the least that has each side equally often at each position
+    args.pairs = args.pairs or balanced
+    if args.pairs % balanced:
+        parser.error(f"argument --pairs: must be a multiple of {balanced}, twice the number of sides, so that each "
+                     "is equally often at each position and after each other")
     if args.side:
-        print(json.dumps(play_side(args.side, args.decks[0], args.games, args.label)))
+        print(json.dumps(play_side(args.side, args.decks[0], args.games, args.labels[0])))
         return
     with python_baseline.results_file(parser, args.json) as write:
         bench(args, write)

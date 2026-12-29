@@ -1,0 +1,170 @@
+Command, from the repository root, the script below in a scratch folder: uv run python FOLDER/mutate_harness.py .
+Settings: the tree as in quick_harness_55b5aea3_run1.txt; each test first on compare.py as it is, then each edit in a scratch copy.
+--- mutate_harness.py
+"""python mutate_harness.py REPO: each edit of bench/compare.py in a scratch copy of the experiment, against the one test
+of tests/test_bench.py named. "caught": pytest's exit code 1 and its "1 failed"; the first line of what failed beside it."""
+import shutil, subprocess, sys, tempfile
+from pathlib import Path
+REPO = Path(sys.argv[1]).resolve(); TOP = Path(tempfile.mkdtemp()).resolve(); COPY = TOP / "experiments" / "blood-engine"
+shutil.copytree(REPO / "experiments" / "blood-engine", COPY, ignore=shutil.ignore_patterns("results", "__pycache__"))
+(COPY / "bench" / "results").symlink_to(REPO / "experiments" / "blood-engine" / "bench" / "results")
+for name in ("scripts", "data", "tests"):
+    (TOP / name).symlink_to(REPO / name)
+path = COPY / "bench" / "compare.py"; whole = path.read_text()
+E="test_each_label_s_samples_are_its_binary_s_at_every_position"; C="test_the_command_line_reports_every_figure_of_every_deck"
+V="test_a_sample_out_of_bounds_is_void_and_the_run_fails"; R="test_labels_and_groups_that_do_not_fit_are_refused"
+A="test_every_listed_binary_is_timed_on_the_same_records"; O="test_the_order_of_the_sides_is_a_williams_design"
+B="test_each_side_is_as_often_at_each_position_and_after_each_other"; G="test_one_void_sample_leaves_its_group_out_for_every_side"
+F="test_the_figures_come_from_the_samples_they_name"; U="test_a_label_is_set_against_the_first_by_the_samples_of_one_group"
+L="test_labels_of_other_records_are_not_compared"; X="test_what_the_process_before_is_across_the_groups"
+VOID='not any(group[label]["void"] for label in labels)'
+M=[
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",O+"[PAB-order1]"),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",B+"[5]"),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row[::-1] if number // k % 2 else row",O+"[PABC-order2]"),
+("dict.fromkeys((step, k - step))","dict.fromkeys((k - step, step))",O+"[PABCD-order3]"),
+("first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]","first = list(range(k))",B+"[4]"),
+("first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]","first = list(range(k))",E),
+("sides[(each + number) % k]","sides[each % k]",A),
+("sides[(each + number) % k]","sides[(each - number) % k]",O+"[PABCD-order3]"),
+("sides[(each + number) % k]","sides[(each + 2 * number) % k]",X+"[5-others3-itself3]"),
+('["--labels", label]','["--labels", "stage1"]',"test_the_label_reaches_the_side_s_process"),
+('details.pop("chunks", record)','(details.pop("chunks", record), record)[1]',L+"[chunks-that-cancel]"),
+("expected[language] = expected[language] or played[\"fingerprint\"]\n                if played[\"fingerprint\"] != expected[language]:",
+ "expected[label] = expected.get(label) or played[\"fingerprint\"]\n                if played[\"fingerprint\"] != expected[label]:",L+"[other-deals]"),
+('"chunks": chunks}\n\n\ndef python_parallel','"chunks": [chunks]}\n\n\ndef python_parallel',A),
+('nargs="+", action="extend"','nargs="+"',R+"[twice-in-two-options]"),
+('nargs="+", action="extend"','nargs="+"',R+"[two-options-add-up]"),
+("if args.side and len(args.labels) > 1:","if False:",R+"[a-side-of-two]"),
+("if len(set(args.labels)) < len(args.labels):","if False:",R+"[twice]"),
+("if args.pairs % balanced:","if False:",R+"[1-groups]"),
+("balanced = 2 * len([PYTHON, *args.labels])","balanced = len([PYTHON, *args.labels])",R+"[9-groups]"),
+(VOID,VOID.replace("any","all"),G),
+(VOID,'not group[labels[0]]["void"]',G),(VOID,'not group[labels[-1]]["void"]',G),
+("for group in played[1:] if","for group in played if",G),("for group in played[1:] if","for group in played if",E),
+(VOID,"True",V),
+('if not check["held"]]','if not check["held"] and blood is group[labels[0]]]',V),
+('["position"] == place for','["position"] <= place for',G),
+("beside(PYTHON, label))","beside(PYTHON, labels[0]))",G),("beside(PYTHON, label))","beside(PYTHON, labels[0]))",E),
+("beside(labels[0], label))","beside(label, labels[0]))",G),("beside(labels[0], label))","beside(label, labels[0]))",E),
+("for label in labels[1:]}}","for label in labels}}",A),
+("group[label] = played\n","group[label] = played if number != 3 else groups[layout][2][label]\n",E),
+('return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])',
+ 'return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs]) | {"median": statistics.fmean([read(first, key) / read(other, other_key) for first, other in pairs])}',U),
+('return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])',
+ 'return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs]) | {"median": statistics.fmean([read(first, key) / read(other, other_key) for first, other in pairs])}',F),
+('ratio(one_core, "loop_s", "loop_s")','ratio(one_core, "wall_s", "wall_s")',U),
+('ratio(one_core, "binary.cpu_s", "binary.cpu_s")','ratio(one_core, "cpu_s", "cpu_s")',U),
+('found["parallel"] = {key: ratio(parallel','found["parallel"] = {key: ratio(one_core',U),
+("{next(iter(result['figures']))} over","{label} over",E),
+("bench_decks(report, args.decks, args.labels,","bench_decks(report, args.decks, args.labels[:1],","test_a_binary_that_changes_during_the_run_writes_no_results[the-second]"),
+("binaries(args.labels)","binaries(args.labels[:1])","test_nothing_runs_without_the_recorded_binary[the-second]"),
+("args.pairs = args.pairs or balanced","args.pairs = args.pairs or 2 * balanced",C),
+# The records fingerprinted before the side's peak is read; the peak test takes the largest gap of three samples.
+*(((('    records = details.pop("chunks", record)\n', '    told = python_baseline.fingerprint(details.pop("chunks", record))\n'),
+    ('"fingerprint": python_baseline.fingerprint(records)', '"fingerprint": told')), None,
+   f"test_a_side_s_peak_leaves_out_its_fingerprint[{side}]") for side in ("python", "blood")),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",V),
+]
+caught = 0; gone = []
+def played(test):
+    done = subprocess.run(["uv", "run", "--with", "pytest", "python", "-B", "-m", "pytest", "-q", "-x", "--no-header", "-p",
+                           "no:cacheprovider", str(COPY / "tests" / "test_bench.py") + "::" + test], cwd=REPO, capture_output=True, text=True)
+    return done.returncode, done.stdout.splitlines()
+for test in dict.fromkeys(test for _, _, test in M):
+    code, lines = played(test)
+    print("as it is:", test, "|", lines[-1], flush=True)
+    assert code == 0, lines
+for number, (old, new, test) in enumerate(M, 1):
+    edits = old if new is None else ((old, new),)
+    text = whole
+    if any(whole.count(a) != 1 for a, _ in edits):
+        gone.append(number); print(number, "ANCHOR GONE", edits, flush=True); continue
+    for a, b in edits:
+        text = text.replace(a, b)
+    path.write_text(text)
+    code, lines = played(test)
+    hit = code == 1 and lines[-1].startswith("1 failed")
+    caught += hit
+    why = next((line for line in lines if line.startswith("E ")), "-").replace(str(TOP), "COPY")
+    print(number, "caught" if hit else f"*** NOT CAUGHT, exit {code}", "|", test, "|", edits[-1][1][-70:].replace("\n", " "), "|", why[:130], flush=True)
+path.write_text(whole); shutil.rmtree(TOP)
+print("caught", caught, "of", len(M), "; distinct edits", len({(str(old), new) for old, new, _ in M}), "; anchors gone", gone, flush=True)
+--- output
+Tue Dec 29 14:56:22 UTC 2026
+14:56  up 12 days,  5:57, 15 users, load averages: 21.62 20.78 22.34
+as it is: test_the_order_of_the_sides_is_a_williams_design[PAB-order1] | 1 passed in 0.04s
+as it is: test_each_side_is_as_often_at_each_position_and_after_each_other[5] | 1 passed in 0.04s
+as it is: test_the_order_of_the_sides_is_a_williams_design[PABC-order2] | 1 passed in 0.04s
+as it is: test_the_order_of_the_sides_is_a_williams_design[PABCD-order3] | 1 passed in 0.04s
+as it is: test_each_side_is_as_often_at_each_position_and_after_each_other[4] | 1 passed in 0.04s
+as it is: test_each_label_s_samples_are_its_binary_s_at_every_position | 1 passed in 9.43s
+as it is: test_every_listed_binary_is_timed_on_the_same_records | 1 passed in 16.58s
+as it is: test_what_the_process_before_is_across_the_groups[5-others3-itself3] | 1 passed in 0.04s
+as it is: test_the_label_reaches_the_side_s_process | 1 passed in 0.22s
+as it is: test_labels_of_other_records_are_not_compared[chunks-that-cancel] | 1 passed in 0.52s
+as it is: test_labels_of_other_records_are_not_compared[other-deals] | 1 passed in 0.51s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[twice-in-two-options] | 1 passed in 0.11s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[two-options-add-up] | 1 passed in 0.14s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[a-side-of-two] | 1 passed in 0.11s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[twice] | 1 passed in 0.11s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[1-groups] | 1 passed in 0.11s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[9-groups] | 1 passed in 0.11s
+as it is: test_one_void_sample_leaves_its_group_out_for_every_side | 1 passed in 0.04s
+as it is: test_a_sample_out_of_bounds_is_void_and_the_run_fails | 1 passed in 4.64s
+as it is: test_a_label_is_set_against_the_first_by_the_samples_of_one_group | 1 passed in 0.04s
+as it is: test_the_figures_come_from_the_samples_they_name | 1 passed in 0.04s
+as it is: test_a_binary_that_changes_during_the_run_writes_no_results[the-second] | 1 passed in 4.54s
+as it is: test_nothing_runs_without_the_recorded_binary[the-second] | 1 passed in 0.06s
+as it is: test_the_command_line_reports_every_figure_of_every_deck | 1 passed in 7.35s
+as it is: test_a_side_s_peak_leaves_out_its_fingerprint[python] | 1 passed in 9.13s
+as it is: test_a_side_s_peak_leaves_out_its_fingerprint[blood] | 1 passed in 1.21s
+1 caught | test_the_order_of_the_sides_is_a_williams_design[PAB-order1] | return row | E       AssertionError: assert ['PAB', 'ABP'...', 'BPA', ...] == ['PAB', 'ABP'...', 'APB', ...]
+2 caught | test_each_side_is_as_often_at_each_position_and_after_each_other[5] | return row | E           AssertionError: assert Counter({(0, ...4, (4, 0): 4}) == {(0, 1): 2, (...0, 4): 2, ...}
+3 caught | test_the_order_of_the_sides_is_a_williams_design[PABC-order2] | return row[::-1] if number // k % 2 else row | E       AssertionError: assert ['PACB', 'ABP..., 'CPBA', ...] == ['PACB', 'ABP..., 'ABPC', ...]
+4 caught | test_the_order_of_the_sides_is_a_williams_design[PABCD-order3] | dict.fromkeys((k - step, step)) | E       AssertionError: assert ['PDACB', 'AP... 'BCADP', ...] == ['PADBC', 'AB... 'CBDAP', ...]
+5 caught | test_each_side_is_as_often_at_each_position_and_after_each_other[4] | first = list(range(k)) | E           AssertionError: assert Counter({(0, ...6, (3, 0): 6}) == {(0, 1): 2, (...1, 0): 2, ...}
+6 caught | test_each_label_s_samples_are_its_binary_s_at_every_position | first = list(range(k)) | E       AssertionError: assert [('one_core',...'large'), ...] == [('one_core',...'large'), ...]
+7 caught | test_every_listed_binary_is_timed_on_the_same_records | sides[each % k] | E       AssertionError: assert {'one_core': ... 0, 12], ...}} == {'one_core': ..., 2, 2], ...}}
+8 caught | test_the_order_of_the_sides_is_a_williams_design[PABCD-order3] | sides[(each - number) % k] | E       AssertionError: assert ['PADBC', 'DP... 'CBDAP', ...] == ['PADBC', 'AB... 'CBDAP', ...]
+9 caught | test_what_the_process_before_is_across_the_groups[5-others3-itself3] | sides[(each + 2 * number) % k] | E       assert {(2, 2, 2, 3), (2, 2, 3, 3)} == {(2, 2, 3, 3)}
+10 caught | test_the_label_reaches_the_side_s_process | ["--labels", "stage1"] | E       assert ({'started': ...', ...}, None) == ({}, 'anvil-c... exit code 2')
+11 caught | test_labels_of_other_records_are_not_compared[chunks-that-cancel] | (details.pop("chunks", record), record)[1] | E       AssertionError: assert ({'started': ...h-O', ...}, 0) == ({}, 1)
+12 caught | test_labels_of_other_records_are_not_compared[other-deals] | erprint"]                 if played["fingerprint"] != expected[label]: | E       AssertionError: assert ({'started': ...h-O', ...}, 0) == ({}, 1)
+13 caught | test_every_listed_binary_is_timed_on_the_same_records | "chunks": [chunks]}   def python_parallel | E       AssertionError: anvil-chorus: blood_parallel (stage1) gave another record: 9d7635f54c1a446c3efa99ff8692f8a7d7b18b201abc9ac
+14 caught | test_labels_and_groups_that_do_not_fit_are_refused[twice-in-two-options] | nargs="+" | E       AssertionError: assert (0, 'started:...s 40.2 MiB\n') == (2, '')
+15 caught | test_labels_and_groups_that_do_not_fit_are_refused[two-options-add-up] | nargs="+" | E       AssertionError: assert (0, 'started:...s 40.8 MiB\n') == (2, '')
+16 caught | test_labels_and_groups_that_do_not_fit_are_refused[a-side-of-two] | if False: | E       assert (0, '{"wall_s...nt": 22}}}\n') == (2, '')
+17 caught | test_labels_and_groups_that_do_not_fit_are_refused[twice] | if False: | E       AssertionError: assert (0, 'started:...0 max 1.00\n') == (2, '')
+18 caught | test_labels_and_groups_that_do_not_fit_are_refused[1-groups] | if False: | E       AssertionError: assert (0, 'started:...9 max 0.99\n') == (2, '')
+19 caught | test_labels_and_groups_that_do_not_fit_are_refused[9-groups] | balanced = len([PYTHON, *args.labels]) | E       AssertionError: assert (0, 'started:...9 max 1.00\n') == (2, '')
+20 caught | test_one_void_sample_leaves_its_group_out_for_every_side | not all(group[label]["void"] for label in labels) | E       AssertionError: assert {'one_core': ...': [1, 1, 0]}} == {'one_core': ...': [1, 0, 0]}}
+21 caught | test_one_void_sample_leaves_its_group_out_for_every_side | not group[labels[0]]["void"] | E       AssertionError: assert {'one_core': ...': [1, 1, 0]}} == {'one_core': ...': [1, 0, 0]}}
+22 caught | test_one_void_sample_leaves_its_group_out_for_every_side | not group[labels[-1]]["void"] | E       AssertionError: assert {'one_core': ...': [1, 0, 0]}} == {'one_core': ...': [1, 0, 0]}}
+23 caught | test_one_void_sample_leaves_its_group_out_for_every_side | for group in played if | E       AssertionError: assert {'one_core': ...': [1, 0, 1]}} == {'one_core': ...': [1, 0, 0]}}
+24 caught | test_each_label_s_samples_are_its_binary_s_at_every_position | for group in played if | E       AssertionError: assert {'one_core': ...[2, 2, 3, 2]}} == {'one_core': ...[2, 2, 2, 2]}}
+25 caught | test_a_sample_out_of_bounds_is_void_and_the_run_fails | True | E       AssertionError: assert {'stage1': {'...8896]}}, ...}} == {'stage1': {'..._memory': {}}}
+26 caught | test_a_sample_out_of_bounds_is_void_and_the_run_fails | if not check["held"] and blood is group[labels[0]]] | E       assert "void samples...grinder': 14}" == "void samples...grinder': 28}"
+27 caught | test_one_void_sample_leaves_its_group_out_for_every_side | ["position"] <= place for | E       AssertionError: assert {'one_core': ...': [1, 1, 1]}} == {'one_core': ...': [1, 0, 0]}}
+28 caught | test_one_void_sample_leaves_its_group_out_for_every_side | beside(PYTHON, labels[0])) | E       AssertionError: assert {'plain': [{'...od': [10.0]}]} == {'plain': [{'...blood': [5]}]}
+29 caught | test_each_label_s_samples_are_its_binary_s_at_every_position | beside(PYTHON, labels[0])) | E       AssertionError: assert {'plain': [1.....0, 1.0, ...]} == {'plain': [1,...2, 2, 2, ...]}
+30 caught | test_one_void_sample_leaves_its_group_out_for_every_side | beside(label, labels[0])) | E       AssertionError: assert ('blank', {'m...ples': [2.0]}) == ('blank', {'m...ples': [0.5]})
+31 caught | test_each_label_s_samples_are_its_binary_s_at_every_position | beside(label, labels[0])) | E       AssertionError: assert {'large': {'m...0, 2.0, ...]}} == {'large': {'m...5, 0.5, ...]}}
+32 caught | test_every_listed_binary_is_timed_on_the_same_records | for label in labels}} | E       AssertionError: assert (['stage1', '...', 'payment']) == (['stage1', '...', 'payment'])
+33 caught | test_each_label_s_samples_are_its_binary_s_at_every_position | group[label] = played if number != 3 else groups[layout][2][label]  | E       AssertionError: assert [('one_core',...'large'), ...] == [('one_core',...'large'), ...]
+34 caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | read(first, key) / read(other, other_key) for first, other in pairs])} | E       AssertionError: assert {'median': 2...., 0.125, 6.0]} == {'median': 1.....5, 0.125, 6]}
+35 caught | test_the_figures_come_from_the_samples_they_name | read(first, key) / read(other, other_key) for first, other in pairs])} | E       AssertionError: assert {'median': 13...5, 8.0, 30.0]} == {'median': 8....5, 8.0, 30.0]}
+36 caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | ratio(one_core, "wall_s", "wall_s") | E       AssertionError: assert {'loop_one_co..., 18.0]}, ...} == {'loop_one_co...25, 18]}, ...}
+37 caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | ratio(one_core, "cpu_s", "cpu_s") | E       AssertionError: assert {'loop_one_co..., 18.0]}, ...} == {'loop_one_co...25, 18]}, ...}
+38 caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | found["parallel"] = {key: ratio(one_core | E       AssertionError: assert {'loop_one_co..., 18.0]}, ...} == {'loop_one_co...25, 18]}, ...}
+39 caught | test_each_label_s_samples_are_its_binary_s_at_every_position | {label} over | E       assert '\n  plain over large: loop_one_core wall_s: ratio min 0.12 median 1.00 max 8.00\n' in 'started: 2026-12-29T15:00:0
+40 caught | test_a_binary_that_changes_during_the_run_writes_no_results[the-second] | bench_decks(report, args.decks, args.labels[:1], | E       AssertionError: assert {'started': '...-Mach-O', ...} == {}
+41 caught | test_nothing_runs_without_the_recorded_binary[the-second] | binaries(args.labels[:1]) | E       AssertionError: assert ({}, 'anvil-c...ild and run)') == ({}, 'lto: /p...ild and run)')
+42 caught | test_the_command_line_reports_every_figure_of_every_deck | args.pairs = args.pairs or 2 * balanced | E       assert (320, 8, True) == (320, 4, True)
+43 caught | test_a_side_s_peak_leaves_out_its_fingerprint[python] | "fingerprint": told | E       assert 65536 > 1048576
+44 caught | test_a_side_s_peak_leaves_out_its_fingerprint[blood] | "fingerprint": told | E       assert 49152 > 1048576
+45 caught | test_a_sample_out_of_bounds_is_void_and_the_run_fails | return row | E       AssertionError: assert ['python', 's...'python', ...] == ['python', 's...'python', ...]
+caught 45 of 45 ; distinct edits 36 ; anchors gone []
+exit 0
+Tue Dec 29 15:01:07 UTC 2026
+15:01  up 12 days,  6:01, 14 users, load averages: 37.37 26.93 24.23
