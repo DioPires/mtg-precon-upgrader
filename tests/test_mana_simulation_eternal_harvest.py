@@ -29,7 +29,7 @@ card texts in the same file (2026-12-21):
 - Bojuka Bog: "This land enters tapped." and "{T}: Add {B}." Agadeem, the
   Undercrypt (the land face of Agadeem's Awakening // Agadeem, the
   Undercrypt): "you may pay 3 life. If you don't, it enters tapped." and
-  "{T}: Add {B}."; the module never pays (its kept reading). Takenuma,
+  "{T}: Add {B}."; the module always pays, as for a shock land. Takenuma,
   Abandoned Mire: "{T}: Add {B}." Boseiju, Who Endures: "{T}: Add {G}."
 - Hall of Echoes: "{T}: Add {C}."
 - Meren of Clan Nel Toth costs {2}{B}{G}. Sol Ring {1}: "{T}: Add {C}{C}.";
@@ -485,22 +485,27 @@ class OneColourLandTests(unittest.TestCase):
                 stats = drawn_game(hand)
                 self.assertEqual([turn(stats, t) for t in (1, 2, 3)], want)
 
-    def test_bojuka_bog_and_agadeem_keep_the_place_of_a_tapped_land_of_one_colour(self):
-        # Hall of Echoes (untapped, {C}) on turn 1, the land tapped on turn 2:
-        # {C} on both turns. Underground Mortuary (tapped, {B} or {G}) on turn
-        # 1, the land on turn 2: the Mortuary's one mana. Castle Locthwain
-        # ("enters tapped unless you control a Swamp", {B}), tapped on turn 1:
-        # a tie, the later name, the Castle; turn 2 draws and plays the Swamp,
-        # {B}{B}; turn 3 the land, tapped: still two. (The land on turn 1
-        # would leave the Castle for turn 3, untapped beside the Swamp: three.)
-        cases = {"Hall of Echoes": ([], [(1, 0, 0), (1, 0, 0), (2, 1, 0)]),
-                 "Underground Mortuary": ([], [(0, 0, 0), (1, 1, 1), (2, 2, 1)]),
-                 "Castle Locthwain": ([FILLER, "Swamp"], [(0, 0, 0), (2, 2, 0), (2, 2, 0)])}
-        for land in ("Bojuka Bog", AGADEEM):
-            for other, (draws, want) in cases.items():
-                with self.subTest(land=land, other=other):
-                    stats = drawn_game([land, other], draws)
-                    self.assertEqual([turn(stats, t) for t in (1, 2, 3)], want)
+    def test_bojuka_bog_has_the_place_of_a_tapped_land_of_one_colour_and_agadeem_of_an_untapped_one(self):
+        # The Bog. Hall of Echoes (untapped, {C}) on turn 1, the Bog tapped on
+        # turn 2: {C} on both turns. Underground Mortuary (tapped, {B} or {G})
+        # on turn 1, the Bog on turn 2: the Mortuary's one mana. Castle
+        # Locthwain ("enters tapped unless you control a Swamp", {B}), tapped
+        # on turn 1: a tie, the later name, the Castle; turn 2 draws and plays
+        # the Swamp, {B}{B}; turn 3 the Bog, tapped: still two. (The Bog on
+        # turn 1 would leave the Castle for turn 3, untapped beside the Swamp:
+        # three.) Agadeem goes before each of the three, {B} on turn 1: the
+        # Hall's {C} on turn 2; the Mortuary, tapped on turn 2; the Swamp on
+        # turn 2 and the Castle, untapped beside it, on turn 3.
+        cases = {("Bojuka Bog", "Hall of Echoes"): ([], [(1, 0, 0), (1, 0, 0), (2, 1, 0)]),
+                 ("Bojuka Bog", "Underground Mortuary"): ([], [(0, 0, 0), (1, 1, 1), (2, 2, 1)]),
+                 ("Bojuka Bog", "Castle Locthwain"): ([FILLER, "Swamp"], [(0, 0, 0), (2, 2, 0), (2, 2, 0)]),
+                 (AGADEEM, "Hall of Echoes"): ([], [(1, 1, 0), (2, 1, 0), (2, 1, 0)]),
+                 (AGADEEM, "Underground Mortuary"): ([], [(1, 1, 0), (1, 1, 0), (2, 2, 1)]),
+                 (AGADEEM, "Castle Locthwain"): ([FILLER, "Swamp"], [(1, 1, 0), (2, 2, 0), (3, 3, 0)])}
+        for (land, other), (draws, want) in cases.items():
+            with self.subTest(land=land, other=other):
+                stats = drawn_game([land, other], draws)
+                self.assertEqual([turn(stats, t) for t in (1, 2, 3)], want)
 
     def test_verdant_catacombs_counts_each_of_them(self):
         # A Swamp and a Forest in the library, no Overgrown Tomb. Takenuma,
@@ -724,7 +729,7 @@ class LandDropTests(unittest.TestCase):
     def test_a_tapped_land_of_both_colours_goes_before_a_tapped_land_of_one(self):
         # Both enter tapped, T1 and T2 (no Swamp for the Castle). T2 shows the
         # first: {B} or {G}. Hagra Mauling has a later name than the Glade.
-        for land in (HAGRA, CRYPT, BOG, AGADEEM, CASTLE):
+        for land in (HAGRA, CRYPT, BOG, CASTLE):
             with self.subTest(land=land):
                 self.assertEqual(on(played(["Deathcap Glade", land]), 1, 2), [(0, 0, 0), (1, 1, 1)])
 
@@ -782,8 +787,8 @@ class LandsOutTests(unittest.TestCase):
 
     def test_the_lands_that_enter_tapped(self):
         # No basic land: Vernal Fen would enter tapped on every turn.
-        self.assertEqual(self.lands_out([HAGRA, BOG, MORTUARY, AGADEEM, VERNAL_FEN, CRYPT, BLANK]),
-                         [VERNAL_FEN, MORTUARY, HAGRA, CRYPT, BOG, AGADEEM])
+        self.assertEqual(self.lands_out([HAGRA, BOG, MORTUARY, VERNAL_FEN, CRYPT, BLANK, BLANK]),
+                         [VERNAL_FEN, MORTUARY, HAGRA, CRYPT, BOG])
 
     def test_the_place_of_every_land(self):
         # Every land of the deck, the first to be played first, with nothing
@@ -798,21 +803,21 @@ class LandsOutTests(unittest.TestCase):
                 "Blooming Marsh"]
         no_colour = [STRONGHOLD, PHYREXIAN_TOWER, MARKET, HALL]
         for out, places in (
-                ([], [CATACOMBS, URBORG, *both, TAKENUMA, "Swamp", "Forest", ARBOR, BOSEIJU, *no_colour,
-                      CEMETERY, VERNAL_FEN, MORTUARY, "Turbulent Fen", "Deathcap Glade", HAGRA, CRYPT, CASTLE, BOG,
-                      AGADEEM]),
+                ([], [CATACOMBS, URBORG, *both, TAKENUMA, "Swamp", "Forest", ARBOR, BOSEIJU, AGADEEM,
+                      *no_colour, CEMETERY, VERNAL_FEN, MORTUARY, "Turbulent Fen", "Deathcap Glade", HAGRA, CRYPT,
+                      CASTLE, BOG]),
                 ([URBORG], [CATACOMBS, CEMETERY, *both, "Forest", BOSEIJU, TAKENUMA, "Swamp", ARBOR, CASTLE,
-                            *no_colour, VERNAL_FEN, MORTUARY, "Turbulent Fen", "Deathcap Glade", HAGRA, CRYPT, BOG,
-                            AGADEEM]),
+                            AGADEEM, *no_colour, VERNAL_FEN, MORTUARY, "Turbulent Fen", "Deathcap Glade", HAGRA,
+                            CRYPT, BOG]),
                 (["Swamp", "Forest"], [CATACOMBS, URBORG, CEMETERY, VERNAL_FEN, "Undergrowth Stadium", MIRE,
                                        TOMB, "Nurturing Peatland", "Llanowar Wastes", "Deathcap Glade", PATHWAY,
                                        "Command Tower", "Blooming Marsh", TAKENUMA, "Swamp", "Forest", ARBOR, CASTLE,
-                                       BOSEIJU, *no_colour, MORTUARY, "Turbulent Fen", HAGRA, CRYPT, BOG, AGADEEM]),
+                                       BOSEIJU, AGADEEM, *no_colour, MORTUARY, "Turbulent Fen", HAGRA, CRYPT, BOG]),
                 (["Swamp", "Swamp", "Forest"], [
                     CATACOMBS, URBORG, CEMETERY, VERNAL_FEN, "Undergrowth Stadium", MIRE, "Turbulent Fen", TOMB,
                     "Nurturing Peatland", "Llanowar Wastes", "Deathcap Glade", PATHWAY, "Command Tower", TAKENUMA,
-                    "Swamp", "Forest", ARBOR, CASTLE, BOSEIJU, *no_colour, MORTUARY, "Blooming Marsh", HAGRA, CRYPT,
-                    BOG, AGADEEM])):
+                    "Swamp", "Forest", ARBOR, CASTLE, BOSEIJU, AGADEEM, *no_colour, MORTUARY, "Blooming Marsh", HAGRA,
+                    CRYPT, BOG])):
             self.assertEqual(DECK_LANDS - set(places), set(out) & {URBORG})
             for first, second in zip(places, places[1:]):
                 with self.subTest(out=out, first=first, second=second):
@@ -851,7 +856,7 @@ class LandTests(unittest.TestCase):
         both = ("Blooming Marsh", "Command Tower", "Llanowar Wastes", "Nurturing Peatland", TOMB, MIRE,
                 "Undergrowth Stadium")
         makes = {"Swamp": (1, 1, 0), URBORG: (1, 1, 0), TAKENUMA: (1, 1, 0), PATHWAY: (1, 1, 0),
-                 "Forest": (1, 0, 1), BOSEIJU: (1, 0, 1), **dict.fromkeys(both, (1, 1, 1)),
+                 AGADEEM: (1, 1, 0), "Forest": (1, 0, 1), BOSEIJU: (1, 0, 1), **dict.fromkeys(both, (1, 1, 1)),
                  HALL: (1, 0, 0), MARKET: (1, 0, 0), PHYREXIAN_TOWER: (1, 0, 0), STRONGHOLD: (1, 0, 0)}
         for land, want in makes.items():
             with self.subTest(land=land):
@@ -894,10 +899,8 @@ class LandTests(unittest.TestCase):
                 self.assertEqual(on(played([], draws), len(draws), len(draws) + 1), want)
 
     def test_a_land_that_enters_tapped_always_does(self):
-        # T3, two Swamps out: nothing from it, and its mana on T4. Agadeem's 3
-        # life would buy it untapped: never paid, the module's kept reading.
-        for land, want in ((AGADEEM, (3, 3, 0)), (HAGRA, (3, 3, 0)), (BOG, (3, 3, 0)), (CRYPT, (3, 3, 0)),
-                           (MORTUARY, (3, 3, 1))):
+        # T3, two Swamps out: nothing from it, and its mana on T4.
+        for land, want in ((HAGRA, (3, 3, 0)), (BOG, (3, 3, 0)), (CRYPT, (3, 3, 0)), (MORTUARY, (3, 3, 1))):
             with self.subTest(land=land):
                 self.assertEqual(on(played(["Swamp", "Swamp"], [BLANK, BLANK, land]), 3, 4), [(2, 2, 0), want])
 

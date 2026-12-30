@@ -17,12 +17,11 @@ these):
   creature; Svyelun and Kopala are never cast): reads low. The turn's land is
   played before he is cast.
 - Sink into Stupor // Soporific Springs is played as its land only, the last
-  land drop made and the first land a paid mulligan bottoms. Its 3 life is
-  paid while at most five other lands are out, else it enters tapped (the
-  card: "you may pay 3 life"): reads low. In the hand it is a castable spell,
-  at {1}{U}{U}.
-- Life is not tracked: neither those 3 nor Cephalid Coliseum's damage (reads
-  high, slightly).
+  land drop made and the first land a paid mulligan bottoms. In the hand
+  it is a castable spell, at {1}{U}{U}.
+- Life is not tracked: the 3 life of Soporific Springs is always paid, so it
+  enters untapped, and Cephalid Coliseum's damage is not counted: reads high,
+  slightly.
 - What the lands do beside making one mana is not read (floors): Three Tree
   City's {2} ability, Ash Barrens' landcycling, Lonely Sandbar's cycling,
   Command Beacon's, Fountainport's and Cephalid Coliseum's sacrifices,
@@ -51,7 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsLand, PayoffsCast, Rock, Tapped)
+    Land, ManaDeck, ManaEngine, NeedsCommander, NeedsLand, PayoffsCast, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="tidal-legion",
@@ -72,8 +71,7 @@ DECK = ManaDeck(
         "Three Tree City": Land("C", 0),
         # Real lands first: this is a spell too. The rank puts it, untapped,
         # after a land of {U} that enters tapped.
-        "Sink into Stupor // Soporific Springs": Land(
-            "U", -11, AtMostOtherLands(5)),
+        "Sink into Stupor // Soporific Springs": Land("U", -11),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

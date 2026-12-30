@@ -13,8 +13,6 @@ these):
 - Twilight Mire ("{T}: Add {C}. {B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}.")
   is one free {B} or {G}, a kept reading: reads high (with no other mana of
   either colour it makes {C} alone) or low (with a {B} it would make {G}{G}).
-- Agadeem, the Undercrypt never pays its 3 life, so it always enters tapped, a
-  kept reading: reads low.
 - Turbulent Fen enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
 - Agadeem's Awakening and Hagra Mauling are played as the lands on their backs
@@ -64,12 +62,12 @@ these):
   reads low.
 - Undergrowth Stadium always enters untapped ("unless you have two or more
   opponents"): a four-player game.
-- Life is not tracked: Overgrown Tomb's 2 life is always paid, so it enters
-  untapped, Birthing Pod's {G/P} is 2 life and no mana, and what Verdant
-  Catacombs, Llanowar Wastes and Nurturing Peatland take is not counted: reads
-  high, slightly. The {C} that Llanowar Wastes can make instead is not read:
-  no cost here asks for {C}, and a mana of either colour pays what {C} would.
-  Neutral, but for the damage it would save.
+- Life is not tracked: the 2 life of Overgrown Tomb and the 3 of Agadeem, the
+  Undercrypt are always paid, so they enter untapped, Birthing Pod's {G/P} is 2
+  life and no mana, and what Verdant Catacombs, Llanowar Wastes and Nurturing
+  Peatland take is not counted: reads high, slightly. The {C} that Llanowar
+  Wastes can make instead is not read: no cost here asks for {C}, and a mana of
+  either colour pays what {C} would. Neutral, but for the damage it would save.
 - No other card is cast, so the mana and the cards that the rest would add are
   not read (floors): the mana of Ashnod's Altar, Phyrexian Altar and Priest of
   Forgotten Gods for the creatures they sacrifice, that of the creature tokens
@@ -138,7 +136,7 @@ DECK = ManaDeck(
         "Castle Locthwain": Land("B", 0, NeedsLand("Swamp")),
         "Bojuka Bog": Land("B", 0, Tapped()),
         "Crypt of Agadeem": Land("B", 0, Tapped()),
-        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", 0, Tapped()),
+        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", 0),
         "Hagra Mauling // Hagra Broodpit": Land("B", 0, Tapped()),
         "Command Tower": Land("BG", 1),
         "Llanowar Wastes": Land("BG", 1),

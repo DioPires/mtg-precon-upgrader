@@ -313,21 +313,18 @@ class RivendellTests(unittest.TestCase):
 class SinkIntoStuporTests(unittest.TestCase):
     """Sink into Stupor {1}{U}{U}, an instant // Soporific Springs: "As this
     land enters, you may pay 3 life. If you don't, it enters tapped. {T}: Add
-    {U}." Kept reading (owner, 2026-12-27): the life is paid while fewer than
-    six lands are out; in the hand it is a castable spell too."""
+    {U}." The life is always paid; in the hand it is a castable spell too."""
 
-    def test_the_life_is_paid_beside_five_lands(self):
-        # T6: the sixth land, untapped: 6. In the hand it is castable from
-        # T3's three Islands to T5.
-        stats = held_game(["Island"] * 5 + [SINK])
-        self.assertEqual((turns(stats, "mana_by_turn", 7), turns(stats, "castable_spell_by_turn", 7)),
-                         ([1, 2, 3, 4, 5, 6, 6], [0, 0, 1, 1, 1, 0, 0]))
-
-    def test_it_is_not_paid_beside_six(self):
-        # T7: the seventh land, tapped: 6. T8: 7.
-        stats = held_game(["Island"] * 5 + [SINK], ["Island"])
-        self.assertEqual((turns(stats, "mana_by_turn", 8), turns(stats, "castable_spell_by_turn", 8)),
-                         ([1, 2, 3, 4, 5, 6, 6, 7], [0, 0, 1, 1, 1, 1, 0, 0]))
+    def test_the_life_is_paid_whatever_lands_are_out(self):
+        # The sixth land, on T6: 6. The seventh, an Island drawn on T1, on T7:
+        # 7. In the hand it is castable from T3's three Islands to the turn
+        # before.
+        for draws, mana, castable in (([], [1, 2, 3, 4, 5, 6, 6], [0, 0, 1, 1, 1, 0, 0]),
+                                      (["Island"], [1, 2, 3, 4, 5, 6, 7], [0, 0, 1, 1, 1, 1, 0])):
+            with self.subTest(draws=draws):
+                stats = held_game(["Island"] * 5 + [SINK], draws)
+                self.assertEqual((turns(stats, "mana_by_turn", 7), turns(stats, "castable_spell_by_turn", 7)),
+                                 (mana, castable))
 
     def test_it_is_played_after_a_land_that_enters_tapped(self):
         # T1 Lonely Sandbar, tapped: 0. T2 Soporific Springs, untapped: 2.

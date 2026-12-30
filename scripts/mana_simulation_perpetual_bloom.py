@@ -75,19 +75,17 @@ these):
 - Witch Enchanter // Witch-Blessed Meadow and Bala Ged Recovery // Bala Ged
   Sanctuary are mana sources for a mulligan, not among its five lands, and,
   with no other land in the hand, lands for the land drop, the Meadow first; in
-  the hand they are castable spells. The Meadow pays its 3 life, and enters
-  untapped, while five or fewer other lands are out, and enters tapped as a
-  later land: reads low.
+  the hand they are castable spells.
 - The land drop has one order for the other lands, whatever colour or untapped
   mana the turn needs: a land that would enter untapped before one that would
   not; then one of both colours, Command Tower first among those, one of one
   colour, one of {C}; among equals the later name. So Razorverge Thicket can
   wait and then enter tapped: reads low.
 - Bountiful Promenade is always untapped: four players, so three opponents.
-- Life is not tracked: Temple Garden's 2 life is always paid, and what the
-  Meadow, Horizon Canopy, Mana Confluence, Brushland and the fetch lands take
-  is not counted. Reads high, slightly. Brushland's {C} is not read: no cost
-  here asks for {C}.
+- Life is not tracked: Temple Garden's 2 life and the Meadow's 3 are always
+  paid, so they enter untapped, and what Horizon Canopy, Mana Confluence,
+  Brushland and the fetch lands take is not counted. Reads high, slightly.
+  Brushland's {C} is not read: no cost here asks for {C}.
 - Bloom Tender and Faeburrow Elder count the colours of the mana creatures out
   as the turn starts, and of no other permanent: the Tender makes {G}, and {W}
   too only beside the Elder. Soul Warden and the other white permanents are not
@@ -184,8 +182,7 @@ DECK = ManaDeck(
         "Castle Ardenvale": Land("W", 0, NeedsLand("Plains")),
         "Winding Canyons": Land("C", 0),
         "Gavony Township": Land("C", 0),
-        "Witch Enchanter // Witch-Blessed Meadow": Land(
-            "W", -13, AtMostOtherLands(5)),
+        "Witch Enchanter // Witch-Blessed Meadow": Land("W", -13),
         "Bala Ged Recovery // Bala Ged Sanctuary": Land("G", -14, Tapped()),
     },
     rocks={

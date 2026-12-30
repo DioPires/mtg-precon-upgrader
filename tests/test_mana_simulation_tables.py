@@ -1128,7 +1128,6 @@ class DeckGuard:
 STANDING_FETCH = "kept: a standing fetch land, never cracked, one mana of the colours it can find"
 NEVER_CAST_HENGE = ("the module never casts The Great Henge, so its {T}: Add {G}{G} never counts (a floor); "
                     "found by the guard, not a plan row")
-PAY_LIFE = "kept: the 3 life is paid only while fewer than six lands are out (DEC-471)"
 ANY_COLOUR = ("any colour read as all five; the table reads one of the commander's colours (the fleet's "
               "convention: the others pay nothing in the deck), so the two differ only in colours outside them; "
               "found by the guard, not a plan row")
@@ -1151,10 +1150,6 @@ ACCEPTED_DIFFERENCES = {
         "values": {"after The Mycosynth Gardens": (2, 2, 1, 1, 0)},
         "why": "beside The Mycosynth Gardens the module reads the card (its {1}, {T}: any colour counts, CR 106.7 "
                "ignores costs); the table nets that ability away and has no field for what a land could produce"},
-    ("tidal-legion", "Sink into Stupor // Soporific Springs"): {
-        "values": {"after six Islands": (6, 7, 7)}, "why": PAY_LIFE},
-    ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow"): {
-        "values": {"after six Plains": (6, 7, 7, 0, 0, 0, 0)}, "why": PAY_LIFE},
     ("titan-convergence", "Ugin's Labyrinth"): {
         "values": {"drop, nothing to imprint": (2, 2, 0)}, "why": "kept: always {C}{C} (the imprint read as met)"},
     ("titan-convergence", "Urza's Workshop"): {
@@ -1178,16 +1173,12 @@ ACCEPTED_DIFFERENCES = {
         "why": "kept: {C} alone, one mana of U or R while another coloured source is untapped (here: a basic)"},
     ("chain-ignition", "Riverglide Pathway // Lavaglide Pathway"): {
         "reads": {"mana": ["UR"]}, "why": "kept: a flexible U/R source every turn"},
-    ("creeping-corruption", "Agadeem's Awakening // Agadeem, the Undercrypt"): {
-        "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
     ("creeping-corruption", "The Seedcore"): {
         "reads": {"mana": ["C"]},
         "why": "kept: the colour figures count it as {C}; its any colour pays for Phyrexian creature spells only "
                "(tests/test_mana_simulation_mana_cards.py)"},
     ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
-    ("eternal-harvest", "Agadeem's Awakening // Agadeem, the Undercrypt"): {
-        "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
     ("exponential-growth", "Simic Growth Chamber"): {
         "reads": {"mana": ["G", "U"], "entry": "tapped"}, "why": "kept: its return of a land is not played"},
     ("gathering-shadow", "Chrome Mox"): {
@@ -1276,11 +1267,12 @@ ACCEPTED_DIFFERENCES = {
 # its generic mana); "coloured": the hand's fillers are a sorcery of the
 # deck's colours (coloured_filler).
 EXTRA_BOARDS = {
-    # G1/G3: the kept readings' boards.
+    # A land whose 3 life is paid, as a late land: it enters untapped.
     ("tidal-legion", "Sink into Stupor // Soporific Springs"): [
         {"probe": "after six Islands", "after": ["Island"] * 6}],
     ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow"): [
         {"probe": "after six Plains", "after": ["Plains"] * 6}],
+    # G1/G3: the kept readings' boards.
     ("titan-convergence", "Ugin's Labyrinth"): [
         {"probe": "drop, nothing to imprint", "after": [], "coloured": True}],
     ("titan-convergence", "Urza's Workshop"): [

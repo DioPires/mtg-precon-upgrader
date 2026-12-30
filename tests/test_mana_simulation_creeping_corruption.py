@@ -185,13 +185,12 @@ class LandTests(unittest.TestCase):
                           on(played(["Swamp", "Island", "Forest"], [BLANK] * 3 + [MOOR]), 4)),
                          ([(2, 0, 1, 1, 0)], [(4, 1, 1, 2, 1)]))
 
-    def test_agadeem_always_enters_tapped(self):
-        # Kept: "As this land enters, you may pay 3 life. If you don't, it
-        # enters tapped. {T}: Add {B}.": never paid. Tapped on T1 and T2 beside
-        # nothing else, mana from the turn after.
+    def test_agadeem_always_enters_untapped(self):
+        # "As this land enters, you may pay 3 life. If you don't, it enters
+        # tapped. {T}: Add {B}.": always paid. {B} on T1, {B}{B} from T2 on.
         stats = played([AGADEEM, AGADEEM])
         self.assertEqual((on(stats, 1, 2, 3), stats["tapped_land_turns"]),
-                         ([(0, 0, 0, 0, 0), (1, 0, 0, 1, 0), (2, 0, 0, 2, 0)], {1: 1, 2: 1}))
+                         ([(1, 0, 0, 1, 0), (2, 0, 0, 2, 0), (2, 0, 0, 2, 0)], {1: 0, 2: 0}))
 
     def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
         # A made-up land at the bottom of the library, which no draw reaches.
@@ -214,23 +213,23 @@ class LandTests(unittest.TestCase):
 class LandDropTests(unittest.TestCase):
     """The ranks (module docstring above): 18 an untapped land of four
     colours; 16 Reflecting Pool making three; 15 a fetch land; 14, 12 and 10 an
-    untapped land of two colours, of one and of none; 8, 6, 4 and 2 a tapped
-    land of four, three, two colours and of one."""
+    untapped land of two colours, of one and of none; 8, 6 and 4 a tapped land
+    of four, three and two colours."""
 
     def test_each_rank_goes_before_the_next(self):
         # Blooming Marsh, "This land enters tapped unless you control two or
-        # fewer other lands.", drawn on T4, and Agadeem on T5. The Delta finds
-        # Breeding Pool. T1 to T5 one mana more each, T6 to T9 a tapped land
-        # each: T10 (no land) nine lands.
+        # fewer other lands.", drawn on T4. The Delta finds Breeding Pool. T1 to
+        # T5 one mana more each, T6 to T8 a tapped land each: T9 (no land)
+        # eight lands.
         hand = ["Command Tower", DELTA, "Watery Grave", "Swamp", BASTION]
-        draws = ["Path of Ancestry", CITADEL, BLANK, "Blooming Marsh", AGADEEM]
+        draws = ["Path of Ancestry", CITADEL, BLANK, "Blooming Marsh"]
         for held in (hand, hand[::-1]):
             with self.subTest(hand=held):
                 self.assertEqual(lands_out(held, draws, ["Breeding Pool"]),
                                  ["Command Tower", "Breeding Pool", "Watery Grave", "Swamp", BASTION,
-                                  "Path of Ancestry", CITADEL, "Blooming Marsh", AGADEEM])
-                self.assertEqual(mana(played(held, draws, ["Breeding Pool"]), *range(1, 11)),
-                                 [1, 2, 3, 4, 5, 5, 6, 7, 8, 9])
+                                  "Path of Ancestry", CITADEL, "Blooming Marsh"])
+                self.assertEqual(mana(played(held, draws, ["Breeding Pool"]), *range(1, 10)),
+                                 [1, 2, 3, 4, 5, 5, 6, 7, 8])
 
     def test_reflecting_pool_ranks_by_what_it_would_make(self):
         # T1: the Heath (15; the Pool alone, 10) finds Indatha Triome, {W},
@@ -266,7 +265,8 @@ class LandDropTests(unittest.TestCase):
                 (["Blooming Marsh", "Botanical Sanctum", "Breeding Pool"], [], [],
                  ["Breeding Pool", "Botanical Sanctum", "Blooming Marsh"]),
                 (["Overgrown Tomb", "Razorverge Thicket"], [], [], ["Razorverge Thicket", "Overgrown Tomb"]),
-                (["Forest", "Island", "Swamp"], [], [], ["Swamp", "Island", "Forest"]),
+                ([AGADEEM, "Forest", "Island", "Swamp", BASTION], [], [],
+                 ["Swamp", "Island", "Forest", AGADEEM, BASTION]),
                 # No colour: the Pool, then the Seedcore; beside it the Pool
                 # makes four.
                 ([NEXUS, BASTION, SEEDCORE], [], [], [SEEDCORE, BASTION, NEXUS]),
@@ -276,7 +276,7 @@ class LandDropTests(unittest.TestCase):
                 # Three colours, tapped.
                 (["Indatha Triome", CITADEL, "Zagoth Triome"], [], [], ["Zagoth Triome", CITADEL, "Indatha Triome"]),
                 # Two colours, tapped: beside the Path, one land, the Moor.
-                (["Path of Ancestry", MOOR, AGADEEM], [], [], ["Path of Ancestry", MOOR, AGADEEM])):
+                (["Path of Ancestry", MOOR], [], [], ["Path of Ancestry", MOOR])):
             with self.subTest(hand=hand):
                 self.assertEqual(lands_out(hand, draws, bottom), want)
 
@@ -873,10 +873,10 @@ class MulliganTests(unittest.TestCase):
                 (["Swamp", "Island", "Forest", "Overgrown Tomb", LLANOWAR, BIRDS, TENDER], TENDER),
                 (["Swamp", "Island", "Forest", "Overgrown Tomb", LLANOWAR, BIRDS, HIERARCH], LLANOWAR),
                 # Five lands: the one the land drop ranks last on an empty
-                # battlefield, the earlier name among equals: Agadeem (2); the
-                # Moor (tapped, 4); Karn's Bastion, before the Pool, which
-                # copies nothing yet (10 each).
-                (["Swamp", "Island", AGADEEM, CITADEL, POOL, LLANOWAR, BIRDS], AGADEEM),
+                # battlefield, the earlier name among equals: the Citadel
+                # (tapped, 6; Agadeem, 12); the Moor (tapped, 4); Karn's
+                # Bastion, before the Pool, which copies nothing yet (10 each).
+                (["Swamp", "Island", AGADEEM, CITADEL, POOL, LLANOWAR, BIRDS], CITADEL),
                 (["Swamp", "Island", MOOR, CITADEL, POOL, LLANOWAR, BIRDS], MOOR),
                 (["Swamp", POOL, BASTION, DELTA, "Brushland", LLANOWAR, BIRDS], BASTION)):
             with self.subTest(seven=seven):

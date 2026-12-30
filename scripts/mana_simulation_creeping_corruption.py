@@ -28,13 +28,14 @@ these):
   cost here asks for {C}. Alone it makes nothing.
 - Turbulent Moor enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
-- Agadeem, the Undercrypt always enters tapped: the 3 life is never paid.
-  Reads low. In the hand Agadeem's Awakening is a castable spell too.
+- Agadeem's Awakening is played as the land on its back alone, Agadeem, the
+  Undercrypt; in the hand it is a castable spell too.
 - Exotic Orchard makes {W}, {U}, {B} or {G} whatever the opponents' lands:
   reads high.
-- Life is not tracked: the 2 life of a shock land is always paid, so it enters
-  untapped, and what the fetch lands, the pain lands, City of Brass and Elves
-  of Deep Shadow take is not counted: reads high, slightly.
+- Life is not tracked: the 2 life of a shock land and the 3 of Agadeem are
+  always paid, so they enter untapped, and what the fetch lands, the pain
+  lands, City of Brass and Elves of Deep Shadow take is not counted: reads
+  high, slightly.
 - The {C} that a pain land (Llanowar Wastes, Yavimaya Coast, Underground
   River, Caves of Koilos, Brushland) can make instead is not read: no cost
   here asks for {C}.
@@ -110,7 +111,7 @@ DECK = ManaDeck(
         "Inkmoth Nexus": Land("C", 0),
         "The Seedcore": Land("C", 0, types="Sphere", only_for=OnlyFor("WUBG", "Phyrexian Creature")),
         "Reflecting Pool": Land(Copies(), 0),
-        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", 0, Tapped()),
+        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", 0),
         # Before an untapped land of two colours, after one of three or four.
         "Polluted Delta": Fetch("Island Swamp", 5, choice=MissingColours()),
         "Flooded Strand": Fetch("Plains Island", 5, choice=MissingColours()),

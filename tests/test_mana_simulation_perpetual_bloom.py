@@ -109,10 +109,9 @@ class LandRuleTests(unittest.TestCase):
             (["Forest", castle], 1), ([GARDEN, castle], 2),
             # "unless you control two or more basic lands": Temple Garden is none
             (["Plains", VISTA], 1), (["Plains", "Forest", VISTA], 3), (["Plains", GARDEN, VISTA], 2),
-            # Witch-Blessed Meadow: "you may pay 3 life. If you don't, it enters tapped": paid while five or fewer
-            # other lands are out. Bala Ged Sanctuary: "This land enters tapped."
-            ([WITCH], 1), (["Plains"] * 5 + [WITCH], 6), (["Plains"] * 6 + [WITCH], 6), (["Forest", BALA], 1),
-            (["Plains", "Forest", BALA], 2),
+            # Witch-Blessed Meadow: "you may pay 3 life. If you don't, it enters tapped": always paid. Bala Ged
+            # Sanctuary: "This land enters tapped."
+            ([WITCH], 1), (["Plains"] * 6 + [WITCH], 7), (["Forest", BALA], 1), (["Plains", "Forest", BALA], 2),
         ]
         for lands, mana in cases:
             with self.subTest(lands=lands):
@@ -301,9 +300,6 @@ class LandRuleTests(unittest.TestCase):
                            (["Flooded Strand", "Flooded Strand", VISTA, "Brushland"], "Brushland")):
             with self.subTest(hand=hand):
                 self.assertEqual(held(hand, last=len(hand) - 1), [left])
-        # Turn 7 beside six Plains the Enchanter's land too enters tapped, and
-        # is played before the Recovery's all the same.
-        self.assertEqual(held([WITCH, BALA], ["Plains"] * 6, last=7), [BALA])
 
     def test_command_tower_is_played_before_another_land_of_two_colours(self):
         # Temple Garden is the later by name. The Tower first: Utopia Sprawl

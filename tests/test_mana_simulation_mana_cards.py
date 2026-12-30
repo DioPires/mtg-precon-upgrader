@@ -937,6 +937,43 @@ class LegendaryCreatureLandTests(unittest.TestCase):
                                  ([payable], [1, 2, 3, 4, 5, 6, 6, 7]))
 
 
+class PayThreeLifeLandTests(unittest.TestCase):
+    """The lands with "you may pay 3 life. If you don't, it enters tapped." in
+    the nine decks that run one, all but The Black Gate the land face of a
+    spell card: the life is always paid, as every shock land's is, and not
+    counted. Each makes one mana; so does a basic land."""
+
+    AGADEEM, MEADOW = "Agadeem's Awakening // Agadeem, the Undercrypt", "Witch Enchanter // Witch-Blessed Meadow"
+    SPRINGS = "Sink into Stupor // Soporific Springs"
+    DECKS = (("anvil-chorus", "Emeria's Call // Emeria, Shattered Skyclave", "Plains"),
+             ("anvil-chorus", "Razorgrass Ambush // Razorgrass Field", "Plains"), ("anvil-chorus", MEADOW, "Plains"),
+             ("chain-ignition", "Hydroelectric Specimen // Hydroelectric Laboratory", "Island"),
+             ("chain-ignition", "Pinnacle Monk // Mystic Peak", "Island"), ("chain-ignition", SPRINGS, "Island"),
+             ("creeping-corruption", AGADEEM, "Swamp"), ("eternal-harvest", AGADEEM, "Swamp"),
+             ("gathering-shadow", "The Black Gate", "Swamp"), ("hoard-and-bleed", "Fell the Profane", "Swamp"),
+             ("perpetual-bloom", MEADOW, "Plains"), ("tidal-legion", SPRINGS, "Island"),
+             ("verdant-tide", "Disciple of Freyalise // Garden of Freyalise", FOREST))
+
+    def test_every_deck_that_runs_one_is_named(self):
+        # No game shows a deck left out of DECKS: its land is played nowhere
+        # below.
+        text = "you may pay 3 life. If you don't, it enters tapped"
+        self.assertEqual(sorted((path.parent.name, entry["name"])
+                                for path in (ROOT / "data" / "commanders").glob("*/deck.json")
+                                for entry in json.loads(path.read_text())["decklist"]
+                                if text in json.dumps(METADATA[entry["name"]])),
+                         sorted((deck_id, land) for deck_id, land, _ in self.DECKS))
+
+    def test_it_enters_untapped_early_and_late(self):
+        # Drawn on the turn named, that turn's only land. T1, nothing out: one
+        # mana, and one on T2. T8, seven basic lands out: 8, and 8 on T9.
+        for deck_id, land, basic in self.DECKS:
+            for seven, draws, want in (([], [land], [1, 1]),
+                                       ([basic] * 5, [FILLER] * 5 + [basic] * 2 + [land], [1, 2, 3, 4, 5, 6, 7, 8, 8])):
+                with self.subTest(deck=deck_id, land=land, turn=len(draws)):
+                    self.assertEqual(mana(game(deck_id, seven, draws), len(want)), want)
+
+
 class LandEntryTests(unittest.TestCase):
     """stampede-acres and broodfire-hatchery. Clifftop Retreat "enters tapped
     unless you control a Mountain or a Plains"; Rootbound Crag "a Mountain or
