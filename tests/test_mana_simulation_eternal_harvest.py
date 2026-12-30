@@ -12,9 +12,10 @@ card texts in the same file (2026-12-21):
 - Crypt of Agadeem, Hagra Broodpit (the land face of Hagra Mauling // Hagra
   Broodpit): "This land enters tapped." and "{T}: Add {B}."
 - Darkbore Pathway: front face "{T}: Add {B}.", back face "{T}: Add {G}.";
-  one face is played, and it stays that face. The face is the goldfish's
-  rule (approved plan): the one that adds a commander colour ({B} or {G})
-  the lands on the battlefield lack, the front face on a tie.
+  one face is played, and it stays that face: the one that adds a commander
+  colour ({B} or {G}) the lands on the battlefield lack; on a tie the one
+  whose colour fewer of the hand's other lands make, else the front (owner
+  decision 2026-12-30).
 - Sakura-Tribe Elder ({1}{G}): "Search your library for a basic land card,
   put that card onto the battlefield tapped". Simulacrum Shaper ({1}{G}{G}):
   the same search, "onto the battlefield tapped".
@@ -428,9 +429,10 @@ class UrborgTests(unittest.TestCase):
                             ["Swamp", "Forest"] + [FILLER] * 12)
         self.assertEqual((turn(elder, 2), turn(elder, 3)), ((2, 2, 1), (3, 3, 2)))
 
-    def test_the_pathway_keeps_the_goldfish_s_rule_beside_urborg(self):
-        # Urborg and Boseiju are out, both colours: a tie, the front face, {B}
-        # (a floor: the back, a Swamp too, would make {B} or {G}).
+    def test_the_pathway_is_its_front_beside_urborg_with_no_land_in_the_hand(self):
+        # Urborg and Boseiju are out, both colours, and no land is left in the
+        # hand: a tie, the front face, {B} (a floor: the back, a Swamp too,
+        # would make {B} or {G}).
         stats = drawn_game([URBORG, "Boseiju, Who Endures"], [FILLER, FILLER, PATHWAY])
         self.assertEqual(turn(stats, 3), (3, 3, 1))
 
@@ -639,9 +641,10 @@ class LandDropTests(unittest.TestCase):
         self.assertEqual(on(played([CATACOMBS, URBORG], bottom=["Forest"]), 1, 2), [(1, 0, 1), (2, 2, 1)])
 
     def test_urborg_goes_after_a_land_of_both_colours_and_before_a_forest(self):
-        # T1 the other, the Pathway as its front, {B}. T2 Urborg: {B}{B}.
+        # T1 the other, the Pathway as its back, {G}, since Urborg in the hand
+        # makes {B}. T2 Urborg: {B}, and {B} from the other too.
         for land, want in (("Command Tower", [(1, 1, 1), (2, 2, 1)]), (TOMB, [(1, 1, 1), (2, 2, 1)]),
-                           ("Blooming Marsh", [(1, 1, 1), (2, 2, 1)]), (PATHWAY, [(1, 1, 0), (2, 2, 0)]),
+                           ("Blooming Marsh", [(1, 1, 1), (2, 2, 1)]), (PATHWAY, [(1, 0, 1), (2, 2, 1)]),
                            ("Forest", [(1, 1, 0), (2, 2, 1)])):
             with self.subTest(land=land):
                 self.assertEqual(on(played([URBORG, land]), 1, 2), want)
@@ -927,7 +930,8 @@ class DryadArborRuleTests(unittest.TestCase):
 
 class PathwayFaceTests(unittest.TestCase):
     """"{T}: Add {B}." or, on its back, "{T}: Add {G}.": the face whose colour
-    the lands out lack, the front when they lack both or neither."""
+    the lands out lack; when they lack both or neither, the one that fewer of
+    the hand's other lands make, else the front."""
 
     def test_the_face_is_the_colour_the_lands_out_lack(self):
         self.assertEqual(on(played([PATHWAY, HALL]), 1), [(1, 1, 0)])                     # both lacking
@@ -937,9 +941,10 @@ class PathwayFaceTests(unittest.TestCase):
         self.assertEqual(on(played(["Swamp", "Forest"], [BLANK, BLANK, PATHWAY]), 3), [(3, 2, 1)])
 
     def test_in_the_hand_it_is_a_land_of_both_colours(self):
-        # T1: before the Swamp, two missing colours to one: its front, {B}.
-        # (After the Swamp, its back: (2, 1, 1).)
-        self.assertEqual(on(played([PATHWAY, "Swamp"]), 1, 2), [(1, 1, 0), (2, 2, 0)])
+        # T1: before the Swamp, two missing colours to one: its back, {G}, since
+        # the hand makes {B}; before a Forest its front. (After the Swamp: (1, 1, 0).)
+        self.assertEqual(on(played([PATHWAY, "Swamp"]), 1, 2), [(1, 0, 1), (2, 1, 1)])
+        self.assertEqual(on(played([PATHWAY, "Forest"]), 1, 2), [(1, 1, 0), (2, 1, 1)])
 
     def test_urborg_leaves_it_the_face_it_was_played_as(self):
         # T1 the front, {B}; T2 Urborg: {B}{B}. As its back, played on T2

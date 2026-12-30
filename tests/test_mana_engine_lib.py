@@ -2969,7 +2969,8 @@ class TwoFacesTests(unittest.TestCase):
     PathwayFaceTests in _eternal_agony.py, PathwayFaceTests in
     _eternal_harvest.py) show less: faces of other mana than one colour each,
     a creature that adds another colour, a face of {C} beside a land that
-    copies, a second copy."""
+    copies, a land of colours that count for no place in the hand, a second
+    copy."""
 
     LANDS = {"Field": engine.Land("W"), "Lake": engine.Land("U")}
 
@@ -2989,6 +2990,18 @@ class TwoFacesTests(unittest.TestCase):
                 metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"}}
                 stats = made_up_game(deck, dealt(out, ["Blank"] * len(out) + ["Gate"]), metadata)
                 self.assertEqual(figures(stats, [len(out) + 1], "WUG"), [want])
+
+    def test_a_land_placed_as_colourless_makes_no_colour_in_the_hand(self):
+        # T1 the Gate, {W} // {U}: with a Field, {W}, in the hand its back;
+        # with the Core, whose {W} counts for no place, its front.
+        core = engine.Land("W", only_for=engine.OnlyFor("WG", "Elf"), placed_as_colourless=True)
+        deck = engine.ManaDeck("probe-deck", "WUG", "{9}", commander="Queen", rocks={}, searches={},
+                               lands={**self.LANDS, "Gate": engine.Land("W", back="U"), "Core": core})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Queen": {"type_line": "Creature"}}
+        for held, want in (("Field", (1, 0, 1, 0)), ("Core", (1, 1, 0, 0))):
+            with self.subTest(held=held):
+                self.assertEqual(figures(made_up_game(deck, dealt(["Gate", held]), metadata), [1], "WUG"), [want])
 
     def test_the_colours_counted_are_those_the_lands_out_make_themselves(self):
         # The Grove makes {G}: the back of {G} // {W}. The Dryad {W}, out from T1, adds a {U} to the Field, which is

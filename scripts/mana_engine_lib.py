@@ -249,13 +249,11 @@ class Land:
     you don't, it enters tapped"), which is always paid; read among the lands a
     fetch land can find alone (``LandPlace.found``).
     ``back``: the one mana of the other face of a land // land card, played as
-    one of them for the game: the one that makes the more colours that no land
-    out makes then, the front (``makes``) among equals. What the rocks and the
-    creatures out make is not counted. In the hand it counts as a land of the
-    colours of both. It has no type a search could name, and no other mana of
-    its own. A land that copies takes the mana of the face that is out alone.
-    A second copy in the decklist stops the run, since the engine keeps one
-    face for the card.
+    one of them for the game (``Game.choose_face`` says which; ``makes`` is the
+    front). In the hand it counts as a land of the colours of both. It has no
+    type a search could name, and no other mana of its own. A land that copies
+    takes the mana of the face that is out alone. A second copy in the decklist
+    stops the run, since the engine keeps one face for the card.
     ``creature``: a land that is a creature too. It makes no mana the turn it
     enters, which is no entering tapped: like any land it enters by its own
     rule, or tapped where the fetch land (``Fetch``) or the search
@@ -1631,9 +1629,27 @@ class Game:
         return made
 
     def choose_face(self, name: str) -> Pool:
-        """The mana of the face a land of two faces is played as (``back``)."""
+        """The mana of the face a land of two faces is played as (``back``),
+        its card no longer in the hand: the one of the more colours that no land
+        out makes; of equals the one whose colours the fewer lands in the hand
+        make; else the front (owner decision 2026-12-30). A land in the hand
+        makes the colours that the order (``LandPlace``) counts for it: a fetch
+        land its find's, another land of two faces those of both, a spell //
+        land card its land's. Nothing else in the hand is read, nor what the
+        rocks and the creatures out make."""
         out = self.colours_out()
-        return max(self.engine.faces[name], key=lambda face: (face[0] & COLOURED & ~out).bit_count())
+        held = [self.colours_held(card, out) for card in self.hand if card in self.cards.land_set]
+        return max(self.engine.faces[name], key=lambda face: (
+            (face[0] & COLOURED & ~out).bit_count(), -sum(face[0] & colours != 0 for colours in held)))
+
+    def colours_held(self, name: str, out: int) -> int:
+        """The bits of the colours that the order counts for a land in the
+        hand, beside lands that make the colours ``out``."""
+        land = self.engine.land(name)
+        found = self.would_find(land, out) if isinstance(land, Fetch) else name
+        if found is None or self.deck.lands[found].placed_as_colourless:
+            return 0
+        return bits_of(self.would_make(found)) & COLOURED
 
     def tapped_for(self, made: Pool) -> Pool:
         """What one tap for ``made`` makes in all (``AddsToTaps``)."""

@@ -48,10 +48,10 @@ these):
   later in the turn.
 - Riverglide Pathway // Lavaglide Pathway is played as one face for the game:
   the one whose colour the lands out do not make then (the rocks are not
-  counted), the front, {U}, when they lack both or neither, whatever the hand
-  holds (owner decision 2026-12-30). Reads low: the Pathway on turn 1 and an
-  Island on turn 2 make {U}{U} and no {R}. Reflecting Pool copies that face
-  alone.
+  counted); when they lack both or neither, the one whose colour fewer of the
+  hand's other lands make, else the front, {U} (owner decision 2026-12-30). The
+  hand's spells are not read, so with an Island and Brainstorm, {U}, it is {R}
+  on turn 1: reads low. Reflecting Pool copies that face alone.
 - Turbulent Springs enters untapped with three other lands out (the card: with
   eight or more lands among the opponents). Training Center enters untapped
   (three opponents). Exotic Orchard makes {U} or {R} whatever the opponents'

@@ -19,10 +19,10 @@ these):
   alone; in the hand each is a castable spell too.
 - Darkbore Pathway is played as one face for the game: the one whose colour the
   lands out do not make then (Twilight Mire makes both; the rocks and the
-  creatures are not counted), the front, {B}, when they lack both or neither,
-  whatever the hand holds: the Pathway on turn 1 and a Swamp on turn 2 make
-  {B}{B} and no {G}. Beside Urborg and a land of green too, though its back
-  would make {B} or {G}. Both read low.
+  creatures are not counted) or, when they lack both or neither, the one whose
+  colour fewer of the hand's other lands make, else the front, {B} (owner
+  decision 2026-12-30). The hand's spells are not read; nor, beside Urborg and a
+  land of green, that the back would make {B} or {G}. Both read low.
 - Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
   land types."): every land out makes {B} beside its own mana from the turn
   Urborg enters, and one that makes only {C} makes {B} alone (no cost here asks

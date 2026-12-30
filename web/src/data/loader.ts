@@ -369,7 +369,8 @@ import type { DeckTierBLoops } from './tierB';
 // v269 -> v270 (2026-12-30): one land order for the land drop, a fetch land's find, a land search and the paid mulligan's bottomed land in the mana simulations (owner decisions 2026-12-30): seventeen decks move, creeping-corruption commander by turn 3 20.8% to 24.0% and castable on turn 1 35.4% to 48.8%, scorched-orbit by turn 4 73.1% to 71.1%; no grade and no goldfish figure moves
 // v270 -> v271 (2026-12-30): a land that makes no mana where it stands is not played as usable this turn in the mana simulations (owner decision 2026-12-30): five decks, eternal-agony commander by turn 4 77.3% to 77.6% and health 72.4 to 72.5
 // v271 -> v272 (2026-12-30): chain-ignition's Riverglide Pathway is read by its faces (owner decision 2026-12-30): commander by turn 3 83.3% to 82.9%, no red source on turn 1 13.2% to 19.3%
-const STORAGE_PREFIX = 'gv1-deck-data-v272:';
+// v272 -> v273 (2026-12-30): a Pathway whose faces tie takes the colour its hand's other lands do not make (owner decision 2026-12-30): chain-ignition commander by turn 3 82.9% to 83.2%, eternal-agony by turn 4 77.6% to 78.0%, eternal-harvest 73.5% to 73.9%
+const STORAGE_PREFIX = 'gv1-deck-data-v273:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

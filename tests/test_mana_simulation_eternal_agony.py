@@ -3,10 +3,10 @@
 Expected values are read off the card texts (data/card-metadata.json,
 2026-12-21):
 - Blightstep Pathway // Searstep Pathway: front face "{T}: Add {B}.", back
-  face "{T}: Add {R}."; one face is played, and it stays that face. The face
-  is the goldfish's rule (approved mana-table plan): the one that adds a
-  commander colour ({B} or {R}) the lands on the battlefield lack, the front
-  face on a tie.
+  face "{T}: Add {R}."; one face is played, and it stays that face: the one
+  that adds a commander colour ({B} or {R}) the lands on the battlefield lack;
+  on a tie the one whose colour fewer of the hand's other lands make, else the
+  front (owner decision 2026-12-30).
 - Mount Doom: "{T}, Pay 1 life: Add {B} or {R}." Exotic Orchard: "Add one
   mana of any color that a land an opponent controls could produce", read as
   the commander's colours, {B} or {R}, as the approved plan reads it in every
@@ -416,9 +416,10 @@ class UrborgTests(unittest.TestCase):
                 charm = drawn_game([URBORG, land, "Mountain", "Rakdos Charm"])
                 self.assertEqual((turn(charm, 2), charm["castable_spell_by_turn"][2]), ((2, 2, 1), 1))
 
-    def test_the_pathway_keeps_the_goldfish_s_rule_beside_urborg(self):
-        # Urborg and a Mountain are out, both colours: a tie, the front face,
-        # {B} (a floor: the back, a Swamp too, would make {B} or {R}).
+    def test_the_pathway_is_its_front_beside_urborg_with_no_land_in_the_hand(self):
+        # Urborg and a Mountain are out, both colours, and no land is left in
+        # the hand: a tie, the front face, {B} (a floor: the back, a Swamp
+        # too, would make {B} or {R}).
         self.assertEqual(turn(drawn_game([URBORG, "Mountain"], [FILLER, FILLER, PATHWAY]), 3), (3, 3, 1))
 
     def test_the_colours_of_each_turn_with_urborg_out(self):
@@ -788,7 +789,8 @@ class LandTests(unittest.TestCase):
 
 class PathwayFaceTests(unittest.TestCase):
     """"{T}: Add {B}." or, on its back, "{T}: Add {R}.": the face whose colour
-    the lands out lack, the front when they lack both or neither."""
+    the lands out lack; when they lack both or neither, the one that fewer of
+    the hand's other lands make, else the front."""
 
     def test_the_face_is_the_colour_the_lands_out_lack(self):
         self.assertEqual(on(played([PATHWAY, ASH]), 1), [(1, 1, 0)])                        # both lacking
@@ -811,8 +813,8 @@ class PathwayFaceTests(unittest.TestCase):
 
     def test_in_the_hand_it_is_a_land_of_both_colours(self):
         # T1: the Pathway before the Swamp, two missing colours to one: its
-        # front, {B}. (After the Swamp, its back: (2, 1, 1).)
-        self.assertEqual(on(played([PATHWAY, "Swamp"]), 1, 2), [(1, 1, 0), (2, 2, 0)])
+        # back, {R}, since the hand makes {B}. (After the Swamp: (1, 1, 0).)
+        self.assertEqual(on(played([PATHWAY, "Swamp"]), 1, 2), [(1, 0, 1), (2, 1, 1)])
         # T3, both colours there: after Haunted Ridge, untapped with two lands
         # out and of a later name.
         stats = played(["Swamp", "Mountain", RIDGE], [BLANK, BLANK, PATHWAY])

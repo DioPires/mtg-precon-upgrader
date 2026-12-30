@@ -535,18 +535,42 @@ class CavernOfSoulsTests(unittest.TestCase):
 class PathwayTests(unittest.TestCase):
     """Riverglide Pathway, "{T}: Add {U}." // Lavaglide Pathway, "{T}: Add
     {R}.": the face it is played as stays (owner decision 2026-12-30). The
-    order chooses it: the colour that no land out makes, the front where both
-    are missing or neither. In the hand it is a land of both."""
+    order chooses it: the colour that no land out makes; where both are missing
+    or neither, the one that fewer of the hand's other lands make, else the
+    front. In the hand it is a land of both."""
 
     def test_the_face_it_is_played_as_is_the_one_it_keeps(self):
-        # T1 the Pathway, two missing colours to one, {U}; T2 the other land.
-        # No {R} from then on.
-        for other in (OTAWARA, "Island"):
-            with self.subTest(beside=other):
-                self.assertEqual(played([PATHWAY, other], last=3)[0], [(1, 1, 0), (2, 2, 0), (2, 2, 0)])
-        # Lightning Bolt {R} is never paid; Brainstorm {U} is at once.
-        self.assertEqual([castable([PATHWAY, OTAWARA, spell], 2) for spell in ("Lightning Bolt", "Brainstorm")],
-                         [[0, 0], [1, 1]])
+        # T1 the Pathway, two missing colours to one, {U}; T2 the Mountain
+        # drawn, T3 none: {U} from it each turn. No land in the hand: the front.
+        self.assertEqual(played([PATHWAY], [BLANK, "Mountain"], last=3)[0], [(1, 1, 0), (2, 1, 1), (2, 1, 1)])
+        self.assertEqual(played([PATHWAY], [BLANK, "Island"], last=3)[0], [(1, 1, 0), (2, 2, 0), (2, 2, 0)])
+
+    def test_of_two_missing_colours_the_one_the_hand_does_not_make(self):
+        # T1 the Pathway. The colours of the other lands held: an Island's
+        # {U}; Polluted Delta's find's; Soporific Springs', the land of a spell;
+        # {U} of two to {R} of one. The Delta would find the Island, {U}, not
+        # Turbulent Springs, an Island Mountain that enters tapped on turn 1.
+        for held, library, want in (
+                (["Island"], [], (1, 0, 1)), ([OTAWARA], [], (1, 0, 1)), ([SPRINGS], [], (1, 0, 1)),
+                (["Polluted Delta"], ["Island"], (1, 0, 1)), (["Island", "Mountain", OTAWARA], [], (1, 0, 1)),
+                (["Polluted Delta"], ["Island", "Turbulent Springs"], (1, 0, 1)),
+                (["Mountain"], [], (1, 1, 0)), ([STONEFORGE], [], (1, 1, 0)), (["Island", "Mountain"], [], (1, 1, 0)),
+                (["Polluted Delta"], [], (1, 1, 0)), (["Riptide Laboratory"], [], (1, 1, 0)),
+                (["Cavern of Souls"], [], (1, 1, 0))):
+            for hand in ([PATHWAY, *held], [*held, PATHWAY]):
+                with self.subTest(hand=hand, library=library):
+                    self.assertEqual(played(hand, [], library, last=1)[0], [want])
+        # Lightning Bolt {R} is paid at once, Brainstorm {U} by the Island.
+        self.assertEqual([castable([PATHWAY, "Island", spell], 2) for spell in ("Lightning Bolt", "Brainstorm")],
+                         [[1, 1], [0, 1]])
+
+    def test_of_two_colours_out_the_one_the_hand_does_not_make(self):
+        # T1 the Mountain, T2 the Island, T3 the Pathway, of two colours, with
+        # an Island or a Mountain held.
+        for held, want in (("Island", (3, 1, 2)), ("Mountain", (3, 2, 1))):
+            with self.subTest(held=held):
+                self.assertEqual(played(["Island", "Mountain"], [BLANK, BLANK, PATHWAY], last=3)[0][-1], (3, 2, 1))
+                self.assertEqual(played(["Island", "Mountain", held], [BLANK, BLANK, PATHWAY], last=3)[0][-1], want)
 
     def test_the_face_that_makes_the_missing_colour(self):
         # Drawn on the turn after the lands named: beside {U} the back, beside

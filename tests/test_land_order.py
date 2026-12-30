@@ -119,9 +119,10 @@ class OneOrderTests(unittest.TestCase):
             ("no {C} beside a granted colour", "eternal-harvest", [
                 "Urborg, Tomb of Yawgmoth", "High Market", "Swamp", "Swamp", "Vernal Fen"], [], [],
              ["Urborg, Tomb of Yawgmoth", "Swamp", "Swamp", "Vernal Fen", "High Market"], 4, "4 B4 G1"),
-            # {B} on one face, {R} on the other: two colours in the hand, one once it is out.
+            # {B} on one face, {R} on the other: two colours in the hand, one once it is out,
+            # {R}, since the Swamp in the hand makes {B}.
             ("both faces of a Pathway", "eternal-agony", [BLIGHTSTEP, "Swamp"], [], [], [BLIGHTSTEP, "Swamp"], 2,
-             "2 B2"))
+             "2 B1 R1"))
 
     def test_a_spell_land_card_among_the_real_lands(self):
         # Soporific Springs, {U}, "you may pay 3 life".
@@ -304,16 +305,19 @@ def makes(here, there):
     return {"colours": (here.replace("C", ""), there.replace("C", "")), "kinds": (here, there)}
 
 
+FACE = {"by the hand": (True, False)}    # here a land of two faces breaks its tie by the hand; there, the front
 IDLE = {"usable": (False, True)}    # untapped, with no mana to make yet: there, played ahead of a tapped land
 POOL = {**makes(ANY, ""), **IDLE}
 READ_APART = {
     "chain-ignition": {
         "Cascade Bluffs": makes("C", "URC"), "Riverpyre Verge": makes("R", "UR"), "Reflecting Pool": POOL,
-        "Cavern of Souls": {"colours": ("", "UR")}},                              # for a few spells alone
+        "Cavern of Souls": {"colours": ("", "UR")},                               # for a few spells alone
+        "Riverglide Pathway // Lavaglide Pathway": FACE},
     "creeping-corruption": {"Reflecting Pool": POOL},
     "eternal-agony": {
         "Tainted Peak": makes("C", "BRC"), "Graven Cairns": makes("C", "BRC"),
-        "Cabal Coffers": {**makes("", "B"), **IDLE}},
+        "Cabal Coffers": {**makes("", "B"), **IDLE}, "Blightstep Pathway // Searstep Pathway": FACE},
+    "eternal-harvest": {"Darkbore Pathway": FACE},
     "gathering-shadow": {"Gloomlake Verge": makes("U", "UB")},
     "hidden-legion": {"Reflecting Pool": POOL},
     "hoard-and-bleed": {
@@ -347,8 +351,9 @@ def letters(mana):
 
 
 def order(read):
-    """The land played and the land that it finds, by a reading of the board:
-    the order of LandPlace, and of its find, written out. A reading maps a
+    """The land played and the land that it finds, or the face it is played as,
+    by a reading of the board: the order of LandPlace, of its find and of the
+    faces (Game.choose_face), written out. A reading maps a
     card, a term and where the card is (the number of a land out, "hand", or
     the fetch land that would find it) to a value."""
     out = {colour for (_, _, where), colours in read.items() if isinstance(where, int) for colour in colours}
@@ -370,16 +375,29 @@ def order(read):
             return False, -1, True, 0, 0, name
         return *place(land, name, read[name, "usable", land], True), name
 
+    def face(land):
+        held = {name: read.get((name, "colours", "hand")) for name in playable - {land}}
+        held |= {name: read[find, "colours", name] if (find := found(name)) else ""
+                 for name, colours in held.items() if colours is None}
+        return max(read[land, "faces", "hand"], key=lambda colour: (
+            colour not in out, read[land, "by the hand", "hand"] and -sum(
+                read[name, "copies", "hand"] for name in held if colour in held[name])))
+
     playable = {name for (name, term, _), value in read.items() if term == "played" and value}
     land = max(playable, key=in_hand, default=None)
-    fetches = land in playable and (land, "usable", "hand") not in read
-    return (land, found(land) if fetches else None), {name: in_hand(name) for name in playable}
+    with_it = None
+    if (land, "faces", "hand") in read:
+        with_it = face(land)
+    elif land in playable and (land, "usable", "hand") not in read:
+        with_it = found(land)
+    return (land, with_it), {name: in_hand(name) for name in playable}
 
 
 class LandDrop:
     """One land drop of a game, the same hand and board read by both
     simulators; ``played`` is the land that this one plays. ``here`` and
-    ``there``, the goldfish's: the land, and the land that it finds."""
+    ``there``, the goldfish's: the land, and the land that it finds or the face
+    it is played as."""
 
     def __init__(self, deck_id, game, played, profiles, keep, commander):
         self.game, self.profiles, self.keep, self.identity = game, profiles, keep, IDENTITY[deck_id]
@@ -396,6 +414,12 @@ class LandDrop:
         there = self.goldfish_plays(game.hand)
         self.here = played, game.would_find(game.deck.lands[played], game.colours_out()) if self.fetch(played) else None
         self.there = there, self.goldfish_finds(there, game.library) if self.fetch(there) else None
+        if played in game.engine.faces:
+            with patch.object(game, "hand", [card for card in game.hand if card != played]):
+                self.here = played, letters(engine.bits_of(game.choose_face(played)))
+        if there and profiles[there]["landFaces"]:
+            self.there = there, word(set().union(*exporter.put_land_onto_battlefield(
+                there, game.turn, False, [*self.permanents], [*self.lands], profiles, self.identity)["manaAtoms"]))
         self.read, self.goldfish = self.reading(), self.goldfish_reading()
         grants = {name: (types, 0) for name, (types, _) in game.engine.grants.items()}
         with patch.object(game.engine, "grants", grants):
@@ -435,6 +459,10 @@ class LandDrop:
                 len(game.lands) >= deck.land(name).gives_up)
             if not read[name, "played", "hand"]:
                 continue
+            read[name, "copies", "hand"] = game.hand.count(name)
+            if name in deck.faces:
+                read[name, "faces", "hand"] = [letters(engine.bits_of(face)) for face in deck.faces[name]]
+                read[name, "by the hand", "hand"] = True
             if not self.fetch(name):
                 mana(name, "hand")
                 read[name, "usable", "hand"] = read[name, "kinds", "hand"] != "" and not (
@@ -465,6 +493,10 @@ class LandDrop:
             read[name, "played", "hand"] = self.goldfish_plays([name]) == name
             if not read[name, "played", "hand"]:
                 continue
+            read[name, "copies", "hand"] = self.game.hand.count(name)
+            if self.profiles[name]["landFaces"]:
+                read[name, "faces", "hand"] = [word(set().union(*face)) for face in self.profiles[name]["landFaces"]]
+                read[name, "by the hand", "hand"] = False
             if not self.fetch(name):
                 mana(name, "hand", colours_of(self.profiles[name]))
                 read[name, "usable", "hand"], read[name, "a real land", "hand"] = usable(name), True
@@ -517,7 +549,8 @@ class BothSimulatorsTests(unittest.TestCase):
     the lands of READ_APART otherwise. On every board, whatever is played, the
     two read nothing else apart, each chooses by the order from what it reads,
     and this order, with all of that read as the goldfish reads it, gives the
-    goldfish's choice, the land that a fetch land finds with it. Not compared:
+    goldfish's choice, the land that a fetch land finds and the face of a land
+    of two with it. Not compared:
     the lands a search spell finds and those a paid mulligan bottoms."""
     goldfish = {}   # each deck's card profiles, compiled once, what stays in the hand and its commander
 
@@ -581,9 +614,11 @@ class BothSimulatorsTests(unittest.TestCase):
     def test_each_listed_cause_is_there(self):
         """One game a cause, played from the hand, the draws and the library:
         the turn, and the land that each simulator plays on it, a fetch land
-        with the land that it finds. A cause that is gone comes off the list."""
+        with the land that it finds, a land of two faces with its face. A cause that is gone comes off the list."""
         cavern, pool, tower, forest = "Cavern of Souls", "Reflecting Pool", "Command Tower", "Snow-Covered Forest"
         nykthos, growth, mire = "Nykthos, Shrine to Nyx", "Simic Growth Chamber", "Bloodstained Mire"
+        riverglide, blightstep = "Riverglide Pathway // Lavaglide Pathway", "Blightstep Pathway // Searstep Pathway"
+        darkbore = "Darkbore Pathway"
         games = (
             ("chain-ignition", "Cascade Bluffs", ["Cascade Bluffs", "Mountain"], [], [], 1, "Mountain",
              "Cascade Bluffs"),
@@ -638,6 +673,10 @@ class BothSimulatorsTests(unittest.TestCase):
              (mire, "Swamp"), (mire, "Blood Crypt")),
             ("scorched-orbit", "a fetch land by its find", [tower, mire, "Mountain"], [], ["Swamp", "Blood Crypt"], 2,
              "Mountain", (mire, "Blood Crypt")),
+            # Both colours missing, that of the front in the hand.
+            ("chain-ignition", riverglide, [riverglide, "Island"], [], [], 1, (riverglide, "R"), (riverglide, "U")),
+            ("eternal-agony", blightstep, [blightstep, "Swamp"], [], [], 1, (blightstep, "R"), (blightstep, "B")),
+            ("eternal-harvest", darkbore, [darkbore, "Swamp"], [], [], 1, (darkbore, "G"), (darkbore, "B")),
             # Two causes at once: the Pool's {U} and {R}, and the life that Steam Vents costs.
             ("chain-ignition", "the Pool and a find", [tower, pool], [BLANK, "Polluted Delta"],
              ["Island", "Steam Vents"], 2, pool, ("Polluted Delta", "Steam Vents")),
