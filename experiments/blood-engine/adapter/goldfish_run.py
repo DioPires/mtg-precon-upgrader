@@ -19,7 +19,7 @@ STAGES = {
                      "87212baa3f4d4af40cdcc580175acd6edba62a95"),
     # zada-hedron-grinder's game beside it. Its first two binaries, "zada" and "zada-2", did less than Python at some
     # places (results-stage2.md, "Step 2, after its first review"); their source has no commit.
-    ZADA: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    ZADA: run.Stage("0d4fe4a6", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                     run.EXPERIMENT / "goldfish" / "build" / "zada-3" / "goldfish",
                     "d2910bcb8afa4c34303e830abed6331c9a4fc851"),
 }
