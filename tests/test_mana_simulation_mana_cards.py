@@ -394,12 +394,11 @@ class HiddenLegionTests(unittest.TestCase):
         stats = self.game(["Forest"] * 2 + ["Manaweft Sliver"])
         self.assertEqual((mana(stats, 3), mana(stats, 3, "w_by_turn")), ([1, 2, 3], [0, 0, 1]))
 
-    def test_manaweft_sliver_gives_no_other_sliver_its_mana(self):
-        # A floor (owner decision): the card gives Realmwalker the ability
-        # too. T3: three Forests and the Sliver, 4, pay Realmwalker. T4: 4 (5
-        # on the cards).
+    def test_manaweft_sliver_gives_a_changeling_its_mana(self):
+        # T3: three Forests and the Sliver, 4, pay Realmwalker, a Sliver by
+        # changeling. T4, no land: it taps too, 5.
         stats = self.game(["Forest"] * 3 + ["Manaweft Sliver", "Realmwalker"])
-        self.assertEqual(mana(stats, 4), [1, 2, 4, 4])
+        self.assertEqual(mana(stats, 4), [1, 2, 4, 5])
 
     def test_manaweft_sliver_is_cast_before_priest_of_titania(self):
         # The mana creatures go by mana value, then name. T2: two Forests pay

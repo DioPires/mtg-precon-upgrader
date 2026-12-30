@@ -207,7 +207,8 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # "converts": a filter land's, a Signet's) is used or not as makes the most:
 # every way to pay for each such permanent with a mana that another one made
 # is played out, the total and each colour at the highest of all, and a rock
-# with one has it on the turn it is cast. Each table field
+# with one has it on the turn it is cast, as the one creature with one does
+# (Three Tree Mascot: no {T}). Each table field
 # reads as its _about defines it; a board term
 # that makes more mana replaces the card's own mana, one of equal size and one
 # mana joins its colours (the goldfish's reading, M4 and M5). The rules the
@@ -1200,11 +1201,12 @@ ACCEPTED_DIFFERENCES = {
         "why": "The Ur-Dragon's eminence casts it a turn before its printed mana value"},
     ("hidden-legion", "Three Tree Mascot"): {
         # Cast on turn 1 for {1} (The Ur-Dragon's eminence) from the first
-        # land; one mana of any colour from turn 2. Turn 2: Forest, Island,
-        # Mascot (3): W 1, U 2, B 1, R 1, G 2; turn 3: Mountain too (4): W 1,
-        # U 2, B 1, R 2, G 2.
-        "values": {"cast": (3, 4, 1, 2, 1, 1, 2, 1, 2, 1, 2, 2)},
-        "why": "kept: a mana creature making one mana of any colour (the card only turns {1} into one)"},
+        # land, so "{1}: Add one mana of any color", once a turn, is there on
+        # turn 2, which the probe reads as its cast turn: Forest and Island, 2
+        # and no more: each as it is or turned into any one colour: W 1, U 2,
+        # B 1, R 1, G 2. Turn 3: Mountain too, 3: W 1, U 2, B 1, R 2, G 2.
+        "values": {"cast": (2, 3, 1, 2, 1, 1, 2, 1, 2, 1, 2, 2)},
+        "why": "The Ur-Dragon's eminence casts it a turn before its printed mana value"},
     ("perpetual-bloom", "Utopia Sprawl"): {
         "reads": {"board": ["gate:anyType:Forest:W"], "from": "now"},
         # The module's stated floor: no {W} the turn it is cast. Turn 2: two
@@ -1305,7 +1307,8 @@ NOT_PROBED = {
 # ACCEPTED_DIFFERENCES, and the NO_LEGEND rows are here. The entries after
 # those are readings of the change of 2026-12-22:
 # tests/test_mana_simulation_mana_cards.py pins the Farmer's and the Temple's on
-# games that show them; the other three are floors.
+# games that show them, and test_mana_simulation_hidden_legion.py Manaweft
+# Sliver's (2026-12-30); the other three are floors.
 NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary creature' is always read unmet (the "
              "guard supplies no legendary creature beside a land, and the deck's commander is not out when the land "
              "enters on any probe), so the two agree on every probe")
@@ -1345,6 +1348,9 @@ KEPT_NOT_PROBED = {
     ("the-white-forge", "Forsaken Monument"): (
         "adds nothing to a {C} source left unspent on the turn it is cast (a floor); its probes pay its exact cost "
         "and leave none"),
+    ("hidden-legion", "Manaweft Sliver"): (
+        "gives each other Sliver creature it casts, every changeling creature among them, a tap for one mana of any "
+        "colour, as the card says; the table reads its own tap alone, and its cast probe supplies no other creature"),
     ("titan-convergence", "Eldrazi Temple"): (
         "its second {C} does not pay for Ugin, Eye of the Storms, no Eldrazi, and is read in full for every other "
         "cast (reads high); a land's probe holds no Ugin"),

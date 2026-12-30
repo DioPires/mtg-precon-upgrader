@@ -13416,7 +13416,12 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                    "mana into {G} or {U} (read low).",
                                    "(each counts, whether or not it makes mana",
                                    "no other creature (reads low): The Great Henge."],
-            "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core."],
+            "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core.",
+                              "Neither this mulligan nor the mana simulation's casts Three Tree Mascot, whose "
+                              "ability turns a mana into one of any colour, so a source whose cost requires a colour "
+                              "that the hand's lands and its other castable sources do not make, or make too little "
+                              "of, is one that it cannot cast (reads low: Plains, Plains, the Mascot and Priest of "
+                              "Titania)."],
             "verdant-tide": ["(reads low beside it)"],
             "eternal-agony": ["and two others are two sources without it: Cabal Coffers.",
                               "Cabal Coffers makes {B} as a Swamp: it is still no source there (reads low", "does not count it as one: Mana Vault.",
@@ -13470,6 +13475,32 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             names = " / ".join(SubstituteFleetTests().deck_context(deck_id)[1]["profiles"])
             with self.subTest(deck_id):
                 self.assertEqual([name for name in sorted(named) if name in text and name not in names], [])
+
+    def test_no_mulligan_of_hidden_legion_casts_a_source_with_the_mascots_mana(self):
+        # Plains, Plains, Three Tree Mascot and Priest of Titania ({1}{G}): the
+        # cards cast the Mascot, and turn 2's {W}{W} pays the Priest, one of
+        # them turned into {G}. Neither mulligan does. With Arcane Signet
+        # ({2}, no colour asked for; one mana of any colour) both cast it on
+        # turn 2, and the Priest on turn 3 with its {G}. A colour made, but too
+        # little of it: Plains, Plains, Forest and the Mascot pay Elvish
+        # Archdruid ({1}{G}{G}) on turn 3 by the cards, a {W} turned into the
+        # second {G}. Neither mulligan does. Non-e2e: a game shows of these
+        # sources only which card a paid mulligan bottoms.
+        deck, context = SubstituteFleetTests().deck_context("hidden-legion")
+        decklist = [entry["name"] for entry in deck["decklist"] for _ in range(entry.get("quantity", 1))]
+        module = importlib.import_module("mana_simulation_hidden_legion")
+        cards = module.ENGINE.cards_of(decklist, FLEET_METADATA, {
+            name for name in decklist if "Land" in FLEET_METADATA[name]["type_line"]})
+        for others, castable in ((["Priest of Titania"], set()),
+                                 (["Priest of Titania", "Arcane Signet"], {"Arcane Signet", "Priest of Titania"}),
+                                 (["Forest", "Elvish Archdruid"], set())):
+            hand = ["Plains", "Plains", "Three Tree Mascot", *others]
+            library = ["Atarka, World Render"] * 20
+            game = module.ENGINE.new_game(list(library), cards)
+            game.hand = list(hand)
+            with self.subTest(others=others):
+                self.assertEqual((exporter.goldfish_castable_sources(hand, library, context),
+                                  module.ENGINE.castable_sources(game)), (castable, castable))
 
     def test_every_deck_s_text_states_the_order_of_the_bottom_once(self):
         # The three groups of spells, then the lands; the two pointers in the

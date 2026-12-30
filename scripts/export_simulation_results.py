@@ -11501,6 +11501,12 @@ MULLIGAN_READINGS = {
                      "simulation make {C}, and Rakdos Signet one mana of either colour with its {1} not paid, where "
                      "they turn a mana into {B}{R}: no source counted here costs a coloured mana, so no hand reads "
                      "otherwise for them.",
+    "hidden-legion": "Neither this mulligan nor the mana simulation's casts Three Tree Mascot, whose ability turns a "
+                     "mana into one of any colour, so a source whose cost requires a colour that the hand's lands and "
+                     "its other castable sources do not make, or make too little of, is one that it cannot cast "
+                     "(reads low: Plains, Plains, the Mascot and Priest of Titania). Manaweft Sliver is read for its "
+                     "own mana alone here, and the mana simulation's mulligan counts no other source that is a Sliver "
+                     "creature. Neither decides whether a hand is kept, only which card a paid mulligan bottoms.",
     "hoard-and-bleed": "Shadowblood Ridge, whose mana costs {1}, makes one mana here as the only land, where the card "
                        "and the mana simulation make none (reads high). The Mycosynth Gardens makes {C} alone here, "
                        "where they can also turn a mana into one of any colour: no source of the deck costs a "
@@ -14020,7 +14026,10 @@ def export_hidden_legion(metadata: dict) -> dict:
     result["specialMetrics"]["urDragonCastable"] = {
         "description": ("Probability The Ur-Dragon's cost ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's "
                         "Servant and {W}{U}{B}{R}{G} while Morophon is on the battlefield) is payable at one "
-                        "point of the turn from the mana spendable then; the simulation does not cast it"),
+                        "point of the turn from the mana spendable then; the simulation does not cast it. The tap "
+                        "for mana that Manaweft Sliver gives each Sliver creature is counted for the creatures "
+                        "the simulation casts, changelings among them; the other Slivers and the tokens it never "
+                        "casts or makes add none (reads low)"),
         "byTurn": ur_castable,
     }
     result["specialMetrics"]["changelingsInPlay"] = {

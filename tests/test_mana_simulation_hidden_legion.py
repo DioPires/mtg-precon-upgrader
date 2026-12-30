@@ -793,12 +793,12 @@ class ManaCreatureTests(unittest.TestCase):
     def test_an_elf_counter_counts_elves_only(self):
         # T2 Manaweft Sliver (the Priest, at {2} too, comes after it by name),
         # T3, four mana, the counter. T4, no land: three Forests, the Sliver's
-        # one mana and the counter's: one, or two beside a Sliver of a made-up
-        # Elf type.
+        # one mana and the counter's: one, or two beside a Sliver that is an
+        # Elf too, made up.
         counters = ("Priest of Titania", "Elvish Archdruid", "Wirewood Channeler")
         cases = {(counter, type_line): mana for counter in counters
-                 for type_line, mana in (("Creature — Sliver", 5), ("Creature — Human Druid", 5),
-                                         ("Creature — Elf Warrior", 6))}
+                 for type_line, mana in (("Creature — Sliver", 5), ("Creature — Sliver Druid", 5),
+                                         ("Creature — Sliver Elf", 6))}
         got = {(counter, type_line): by_turn(drawn_game(["Forest"] * 3 + [counter, "Manaweft Sliver"],
                                                         metadata=probe("Manaweft Sliver", type_line=type_line)),
                                              "mana_by_turn", 4)[3] for counter, type_line in cases}
@@ -809,12 +809,12 @@ class ManaCreatureTests(unittest.TestCase):
         # Priest's {G}, 3: Dragonlord's Servant ({1}{R}: Dragon spells cost
         # {1} less). T4, 3 mana: Three Tree Mascot drawn, a changeling: {2}
         # less eminence and the Servant, nothing: cast, and T4 stays at 3 (the
-        # Priest does not count it, nor does it tap). T5: {R}, {G}, the
-        # Priest's two and the Mascot's one, 5.
+        # Priest does not count it). T5: {R}, {G} and the Priest's two, 4: the
+        # Mascot turns one of them into another colour and adds none.
         stats = drawn_game(["Mountain", "Forest", "Priest of Titania", "Dragonlord's Servant"],
                            draws=[ATARKA] * 3 + ["Three Tree Mascot"])
         self.assertEqual((by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5)),
-                         ([1, 2, 3, 3, 5], [0, 0, 0, 1, 1]))
+                         ([1, 2, 3, 3, 4], [0, 0, 0, 1, 1]))
 
     def test_bloom_tender_counts_no_colour_of_a_card_that_is_no_creature(self):
         # T2 the Tender, T3 Firdoch Core, made blue here: an artifact, not a
@@ -828,10 +828,124 @@ class ManaCreatureTests(unittest.TestCase):
     def test_mana_creatures_are_cast_by_their_printed_cost(self):
         # T2, two Forests: the Priest and the Mascot drawn cost {2} each as
         # printed, and the Priest's name comes first; the Mascot, {1} after
-        # eminence, waits for T3.
+        # eminence, waits for T3. T4, no land: two Forests and {G} for each
+        # Elf, the Priest and the Mascot, 4.
         stats = drawn_game(["Forest", "Forest", "Priest of Titania"], draws=[ATARKA, "Three Tree Mascot"])
         self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "changelings_by_turn", 4)),
-                         ([1, 2, 3, 5], [0, 0, 1, 1]))
+                         ([1, 2, 3, 4], [0, 0, 1, 1]))
+
+
+class SliverAndMascotTests(unittest.TestCase):
+    """Manaweft Sliver {1}{G}, "Creature — Sliver": "Sliver creatures you
+    control have "{T}: Add one mana of any color."" Three Tree Mascot {2},
+    "Artifact Creature — Shapeshifter": "Changeling (This card is every
+    creature type.) / {1}: Add one mana of any color. Activate only once each
+    turn." Every changeling creature is a Sliver: Changeling Outcast {B},
+    Realmwalker {2}{G}; Firdoch Core {3}, a Kindred Artifact, is no creature.
+    The Ur-Dragon's eminence takes {1} off the Mascot, Realmwalker and the
+    Core. A creature taps from the turn after it is cast (CR 302.6); the
+    Mascot's ability has no {T}. No land is
+    drawn beyond the ones a game names."""
+
+    def read(self, stats, last):
+        """The mana of turns 1 to ``last``, and each turn's five colours."""
+        return by_turn(stats, "mana_by_turn", last), [colours(stats, t) for t in range(1, last + 1)]
+
+    def test_a_sliver_cast_before_it_taps_on_the_turn_it_is_cast(self):
+        # T1 Swamp: the Outcast. T2 Forest: both lands pay the Sliver, and the
+        # Outcast, out since T1, taps at once: one mana of any colour, the
+        # turn's only {W}. The Sliver itself does not: {W} once. T3: {B}, {G}
+        # and one of any colour from each of the two.
+        stats = drawn_game(["Swamp", "Forest", "Changeling Outcast", "Manaweft Sliver"])
+        self.assertEqual(self.read(stats, 3), ([1, 2, 4], [(0, 0, 1, 0, 0), (1, 1, 1, 1, 1), (2, 2, 3, 2, 3)]))
+
+    def test_a_sliver_cast_after_it_taps_from_the_next_turn(self):
+        # T2 the Sliver. T3: three Forests and its mana; two Forests pay
+        # Realmwalker ({1}{G}), which leaves {G} and its mana: {W} once, so
+        # Realmwalker makes none yet. T4, no land: three Forests and two.
+        stats = drawn_game(["Forest"] * 3 + ["Manaweft Sliver", "Realmwalker"])
+        self.assertEqual(self.read(stats, 4), (
+            [1, 2, 4, 5], [(0, 0, 0, 0, 1), (0, 0, 0, 0, 2), (1, 1, 1, 1, 4), (2, 2, 2, 2, 5)]))
+
+    def test_only_a_sliver_creature_is_given_the_tap(self):
+        # T2 the Sliver, T3 the Core at {2}, a Sliver and no creature. T4, no
+        # land: three Forests, the Sliver's mana and the Core's own one, 5 (6
+        # were it given another). Dragonlord's Servant ({1}{R}), T3, is a
+        # creature, a Goblin Shaman, and no Sliver. T4, no land: {R}, {G} and
+        # the Sliver's, 3.
+        core = drawn_game(["Forest"] * 3 + ["Manaweft Sliver", "Firdoch Core"])
+        servant = drawn_game(["Mountain", "Forest", "Manaweft Sliver", "Dragonlord's Servant"])
+        self.assertEqual((by_turn(core, "mana_by_turn", 4), by_turn(servant, "mana_by_turn", 4)),
+                         ([1, 2, 4, 5], [1, 2, 3, 3]))
+
+    def test_the_mascot_turns_a_lands_mana_into_any_colour_once_a_turn(self):
+        # T1 Forest: the Mascot, which leaves nothing to pay {1}. T2: two
+        # Forests: 2 mana, never 3, one of them of any colour. T3: 3, and
+        # still one: once a turn.
+        stats = drawn_game(["Forest"] * 3 + ["Three Tree Mascot"])
+        self.assertEqual(self.read(stats, 3), ([1, 2, 3], [(0, 0, 0, 0, 1), (1, 1, 1, 1, 2), (1, 1, 1, 1, 3)]))
+
+    def test_the_mascot_converts_on_the_turn_it_is_cast(self):
+        # No {T}, so no summoning sickness. Drawn on T2: one Forest pays it,
+        # the other its {1}: {W} on T2.
+        stats = drawn_game(["Forest"] * 2, draws=[ATARKA, "Three Tree Mascot"])
+        self.assertEqual(self.read(stats, 2), ([1, 2], [(0, 0, 0, 0, 1), (1, 1, 1, 1, 2)]))
+
+    def test_the_mascots_mana_casts_a_card(self):
+        # T1 Forest: the Mascot. T2: two Forests, one turned into the {B} of
+        # Changeling Outcast: two changelings out.
+        stats = drawn_game(["Forest"] * 2 + ["Three Tree Mascot", "Changeling Outcast"])
+        self.assertEqual(by_turn(stats, "changelings_by_turn", 2), [1, 2])
+
+    def test_the_mascot_converts_for_one_of_the_cards_of_a_turn(self):
+        # T1 Plains: the Mascot at {1}. T2: {W}{W}, one of them turned into the
+        # {G} of Priest of Titania ({1}{G}). T3, no land: {W}{W} and her
+        # {G}{G}, two Elves, 4. Changeling Outcast ({B}) and Taurean Mauler
+        # ({1}{R} after the eminence) each want a colour that only the Mascot
+        # makes, and 4 pay for both: one of the two is cast. T4, no land: 5
+        # with a third Elf, and the other is cast.
+        stats = drawn_game(["Plains"] * 2 + ["Three Tree Mascot", "Priest of Titania", "Changeling Outcast",
+                                             "Taurean Mauler"])
+        self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "changelings_by_turn", 4)),
+                         ([1, 2, 4, 5], [1, 1, 2, 3]))
+
+    def test_the_mascots_mana_pays_for_a_spell_once(self):
+        # Made-up spells of the hand off two Forests and the Mascot, T2: {W}{G}
+        # is castable, {W}{W} is not (one use), and {W}{G}{G} is not: the mana
+        # it makes is the one that paid {1}, which its own output cannot be.
+        got = {cost: by_turn(drawn_game(["Forest"] * 2 + ["Three Tree Mascot", "Probe"], metadata=probe(
+            "Probe", type_line="Sorcery", mana_cost=cost)), "castable_spell_by_turn", 2)[1]
+               for cost in ("{W}{G}", "{W}{W}", "{W}{G}{G}")}
+        self.assertEqual(got, {"{W}{G}": 1, "{W}{W}": 0, "{W}{G}{G}": 0})
+
+    def test_a_creatures_mana_pays_for_the_mascots_ability(self):
+        # Priest of Titania made up at {B}. T1 Swamp: the Priest. T2, no land:
+        # {B} and her {G}, of which one pays the Mascot ({1}). T3: {B}, and
+        # {G}{G} for two Elves. A made-up {W}{B}{G} is castable: the Swamp's
+        # is the only {B}, so one of the Priest's two pays the {1} for {W}.
+        # {W}{U}{B} is not.
+        got = {}
+        for cost in ("{W}{B}{G}", "{W}{U}{B}"):
+            cards = probe("Probe", type_line="Sorcery", mana_cost=cost)
+            cards["Priest of Titania"] = {**cards["Priest of Titania"], "mana_cost": "{B}", "cmc": 1}
+            stats = drawn_game(["Swamp", "Priest of Titania", "Three Tree Mascot", "Probe"], metadata=cards)
+            got[cost] = self.read(stats, 3)[0], colours(stats, 3), stats["castable_spell_by_turn"][3]
+        self.assertEqual(got, {"{W}{B}{G}": ([1, 2, 3], (1, 1, 2, 1, 3), 1),
+                               "{W}{U}{B}": ([1, 2, 3], (1, 1, 2, 1, 3), 0)})
+
+    def test_beside_the_sliver_the_mascot_taps_and_converts(self):
+        # T1 Forest: the Mascot. T2: two Forests pay the Sliver, and the
+        # Mascot, a Sliver out since T1, taps for one mana of any colour. T3,
+        # no land: {G}{G}, one of any colour from each, and one {G} turned
+        # into any: 4, three of them {W}. A made-up {W}{W}{W}{G} is castable
+        # on T3, {W}{W}{W}{W} is not.
+        got = {}
+        for cost in ("{W}{W}{W}{G}", "{W}{W}{W}{W}"):
+            stats = drawn_game(["Forest"] * 2 + ["Three Tree Mascot", "Manaweft Sliver", "Probe"],
+                               metadata=probe("Probe", type_line="Sorcery", mana_cost=cost))
+            got[cost] = self.read(stats, 3), stats["castable_spell_by_turn"][3]
+        mana = [1, 2, 4], [(0, 0, 0, 0, 1), (1, 1, 1, 1, 2), (3, 3, 3, 3, 4)]
+        self.assertEqual(got, {"{W}{W}{W}{G}": (mana, 1), "{W}{W}{W}{W}": (mana, 0)})
 
 
 class OneColourTests(unittest.TestCase):

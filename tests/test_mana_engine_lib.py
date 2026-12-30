@@ -10,7 +10,7 @@ _eternal_harvest.py, _exponential_growth.py, _gathering_shadow.py,
 _hidden_legion.py, _hoard_and_bleed.py, _perpetual_bloom.py,
 _scorched_orbit.py, _stampede_acres.py, _the_white_forge.py, _tidal_legion.py,
 _verdant_tide.py, _witherbloom_the_balancer.py, _zada_hedron_grinder.py,
-_mana_cards.py and _tables.py); forty-nine things no deck's cards show whole
+_mana_cards.py and _tables.py); fifty things no deck's cards show whole
 (what a land that copies takes of a land whose richer mana is not there, and of
 one that could make more beside it, which mana pays a filter land, a land's mana
 for spells of a kind that the land order leaves out, which cards out are an
@@ -54,7 +54,10 @@ restricted, and each of these four beside a land that leaves, is never played,
 gives up others or makes three mana, a card that adds to a tap and two searches
 in one turn, the Aura beside each condition of a land's other mana too, what a
 hand that draws nothing can cast from each kind of land and of source, which
-decides its mulligan) are played here on made-up decks, and which cards are
+decides its mulligan, a card that gives the creatures of a kind a tap for mana
+where it is none of them, held twice, or gives {C} or two mana, beside a cost
+reducer of the kind, and a tap so given that pays the ability of the creature
+that has it) are played here on made-up decks, and which cards are
 lands on the decks themselves, two of them with a card added or its data
 damaged.
 """
@@ -3471,6 +3474,88 @@ class ConversionTests(unittest.TestCase):
                 self.assertEqual(self.played(hand, turns=(2,), commander=cost, creatures=sage)[1], [payable])
 
 
+class GivesTapTests(unittest.TestCase):
+    """A card that gives each creature of a kind a tap for mana (GivesTap) and
+    a creature that turns a mana into another with no tap (Conversion.taps),
+    where hidden-legion's Manaweft Sliver and Three Tree Mascot (their games:
+    SliverAndMascotTests in tests/test_mana_simulation_hidden_legion.py) show
+    less: that giver is a Sliver itself, in the deck once, gives one mana of any
+    colour, and the deck's cost reducer that is one costs six. Made up, each
+    {1}: the Keeper, a Human that gives Bees a tap; the Drone and the Queen,
+    Bees, of which the Queen takes {1} off Dragons; the Comb, a Bee and no
+    creature; the Smith, a Bee, "{1}: Add {W}." once a turn."""
+
+    METADATA = {"Wood": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"}, "Bait": BAIT, **{
+        name: {"type_line": line, "mana_cost": "{1}", "cmc": 1} for name, line in (
+            ("Keeper", "Creature — Human"), ("Drone", "Creature — Bee"), ("Queen", "Creature — Bee Noble"),
+            ("Comb", "Kindred Artifact — Bee"), ("Smith", "Creature — Bee Artificer"), ("Monument", "Artifact"))}}
+
+    def played(self, hand, draws=(), turns=(1, 2, 3), gives="G", takes="{1}", land="G", **more):
+        """By turn: (mana, white, green)."""
+        deck = engine.ManaDeck("probe-deck", "WG", "{9}", lands={"Wood": engine.Land(land)}, searches={}, **{
+            "rocks": {}, "discounted": "Dragon", "reducers": {"Queen": "{1}"}, "deploys": "Bee", "creatures": {
+                "Keeper": engine.GivesTap(gives, "Bee"),
+                "Smith": engine.Creature("", converts=engine.Conversion(takes, "W", taps=False))}, **more})
+        return figures(made_up_game(deck, dealt([*hand, "Bait"], draws), self.METADATA), turns, "WG")
+
+    def test_each_creature_of_the_kind_taps_and_the_giver_is_none(self):
+        # T1 the Wood pays the Keeper, T2 two Woods the third card. T3, no
+        # land: two Woods, and {G} for a Bee that is a creature.
+        for third, mana in (("Blank", 2), ("Drone", 3), ("Queen", 3), ("Comb", 2)):
+            with self.subTest(third=third):
+                self.assertEqual(self.played(["Wood", "Wood", "Keeper", third], turns=(3,)), [(mana, 0, mana)])
+
+    def test_a_second_giver_gives_no_second_tap(self):
+        # The Wood made {W}. T1 the Keeper, T2 the Drone. T3 another Keeper is
+        # drawn: two {W} and the Drone's {G}; a {W} pays it (generic takes {W}
+        # before {G}), and {G} is there once, on T4 too.
+        self.assertEqual(self.played(["Wood", "Wood", "Keeper", "Drone"], ["Blank", "Blank", "Keeper"], (3, 4),
+                                     land="W"), [(3, 2, 1), (3, 2, 1)])
+
+    def test_a_giver_has_the_creatures_tap_once_it_is_paid_for(self):
+        # T1 the Smith. T2 the Keeper is drawn: two Woods, {W} for one of them
+        # by the Smith's {1}; one pays the Keeper, and the Smith's tap makes it
+        # two again (three, were it there before). T3, no land: three.
+        self.assertEqual(self.played(["Wood", "Wood", "Smith"], ["Blank", "Keeper"]),
+                         [(1, 0, 1), (2, 1, 2), (3, 1, 3)])
+
+    def test_a_tap_given_pays_for_the_ability_of_its_creature(self):
+        # The Wood made {C}, and the Smith's ability {G/W}, which {C} does not
+        # pay. T1 the Keeper, T2 the Smith. T3: {C} and the {G} of the Smith's
+        # own tap, which its ability turns into {W}.
+        self.assertEqual(self.played(["Wood", "Keeper", "Smith"], takes="{G/W}", land="C"),
+                         [(1, 0, 0), (1, 0, 0), (2, 1, 1)])
+
+    def test_the_tap_given_makes_what_the_card_says(self):
+        # T3 beside two Woods, for the Drone: {W}{G}; or {C}, and one more
+        # beside a Monument (T1; T2 the other two) that adds {C} to a tap for
+        # {C}.
+        self.assertEqual(self.played(["Wood", "Wood", "Keeper", "Drone"], turns=(3,), gives="W G"), [(4, 1, 3)])
+        more = {"rocks": {"Monument": engine.AddsToTaps("{1}", "C")},
+                "creatures": {"Keeper": engine.GivesTap("C", "Bee")}}
+        self.assertEqual([self.played(["Wood", "Wood", *cards], turns=(3,), **more) for cards in (
+            ["Keeper", "Drone"], ["Keeper", "Drone", "Monument"])], [[(3, 0, 2)], [(4, 0, 2)]])
+
+    def test_a_creature_of_the_kind_with_mana_of_its_own_stops_the_run(self):
+        # It has one {T} for the two. Declared as a mana creature, a rock or a
+        # deployed card; read off the card data, so before the first shuffle.
+        # The Comb, no creature, is given no tap.
+        keeper = {"Keeper": engine.GivesTap("G", "Bee")}
+        for label, card, facts in (
+                ("a creature", "Drone", {"creatures": {**keeper, "Drone": engine.Creature("G")}}),
+                ("one that counts colours", "Drone", {"creatures": {**keeper, "Drone": engine.CreatureColours()}}),
+                ("a rock", "Drone", {"creatures": keeper, "rocks": {"Drone": engine.Rock("{1}", "C")}}),
+                ("a deployed card", "Drone", {"creatures": keeper, "deployed_mana": {"Drone": "C"}}),
+                ("no creature", "Comb", {"creatures": keeper, "deployed_mana": {"Comb": "C"}})):
+            with self.subTest(label):
+                if card == "Comb":
+                    self.assertEqual(self.played(["Wood", "Wood", "Keeper", card], turns=(3,), **facts), [(3, 0, 2)])
+                else:
+                    with self.assertRaisesRegex(ValueError, "mana_simulation_probe_deck: Drone is a Bee creature with "
+                                                            "mana of its own, which Keeper gives a tap for mana"):
+                        self.played(["Wood", "Wood", "Keeper", card], **facts)
+
+
 class AddsToLandsTests(unittest.TestCase):
     """A creature that adds mana to a land's tap (AddsToLands), where
     eternal-agony's Crypt Ghast (its games: CryptGhastTests and
@@ -3806,6 +3891,25 @@ class CardDataTests(unittest.TestCase):
                         self.assertEqual(creature, engine.Creature(said[1], grows=True))
         self.assertEqual(found, {("perpetual-bloom", "Jadzia Dax, Living Legacy"): "G"})
 
+    def test_a_tap_given_and_a_conversion_with_no_tap_are_what_the_cards_say(self):
+        # "Sliver creatures you control have "{T}: Add one mana of any color.""
+        # and "{1}: Add one mana of any color. Activate only once each turn.",
+        # any colour being the deck's. Both ways, over the creatures declared.
+        gives = re.compile(r'(\w+) creatures you control have "\{T\}: Add one mana of any color\."')
+        converts = re.compile(r"(?m)^(\{1\}): Add one mana of any color\. Activate only once each turn\.$")
+        found = {}
+        for deck_id, colours in DECKS.items():
+            for name, creature in deck_module(deck_id).DECK.creatures.items():
+                given, said = (text.search(METADATA[name]["oracle_text"]) for text in (gives, converts))
+                if given or said or isinstance(creature, engine.GivesTap) or getattr(creature, "converts", None):
+                    found[deck_id, name] = creature
+                    with self.subTest(deck=deck_id, card=name):
+                        self.assertEqual(creature, engine.GivesTap(colours, given[1]) if given else engine.Creature(
+                            "", converts=engine.Conversion(said[1], colours, taps=False)))
+        self.assertEqual({key: type(creature) for key, creature in found.items()}, {
+            ("hidden-legion", "Manaweft Sliver"): engine.GivesTap,
+            ("hidden-legion", "Three Tree Mascot"): engine.Creature})
+
     def test_several_mana_of_one_colour_are_what_the_card_says(self):
         # "{T}: Add three mana of any one color. Spend this mana only to cast
         # creature spells.": how many, of the commander's colours, and the kind
@@ -4135,6 +4239,7 @@ class CardDataTests(unittest.TestCase):
             kinds |= {word for card in (*deck.lands.values(), *deck.creatures.values())
                       if getattr(card, "only_for", None) for word in card.only_for.kind.split()}
             kinds |= {word for card in deck.creatures.values() for word in getattr(card, "spent_on", "").split()}
+            kinds |= {card.kind for card in deck.creatures.values() if isinstance(card, engine.GivesTap)}
             self.assertEqual(kinds - {""} - types, set(), deck_id)
 
     def test_what_comes_off_a_cost_is_what_the_card_says(self):
@@ -4258,6 +4363,7 @@ class DeclarationTests(unittest.TestCase):
         givers = {name: card for name, card in no_copies_no_grant.items()
                   if not (card.richer or card.converts) and name != "Cairn"}
         sieve = self.GOOD["lands"]["Sieve"].converts
+        untapped = engine.Conversion("{1}", "WG", taps=False)
         lotus = engine.Land("W W W", engine.Tapped(), gives_up=2)
 
         def adds(lands=givers, creatures=None, **facts):
@@ -4394,6 +4500,7 @@ class DeclarationTests(unittest.TestCase):
                f"Odd Land: creature=True is not read beside {counting}: these counts read no land")
               for label, counting, change in (
                 ("a creature that counts a kind", "Elder", {"creatures": {"Elder": engine.Creature("G", per="Elf")}}),
+                ("a card that gives a kind a tap", "Keeper", {"creatures": {"Keeper": engine.GivesTap("G", "Elf")}}),
                 ("a creature of the creatures' colours", "Tender", {"creatures": {"Tender": engine.CreatureColours()}}),
                 ("a commander that costs less for each creature", "commander_less", {
                     "creatures": {"Druid": engine.Creature("G")}, **less("{1}", ("Druid",))}),
@@ -4535,6 +4642,31 @@ class DeclarationTests(unittest.TestCase):
             *((f"a rock that converts a mana with {field}", rock("{2}", makes, converts=sieve, **{field: value}),
                "Odd Rock: Rock(") for makes in ("", "C") for field, value in (
                   ("once", True), ("tapped", True), ("needs", engine.NeedsCommander()))),
+            *((f"a {card} whose ability has no tap", facts, "is not read: it takes one mana") for card, facts in (
+                ("land", land("C", converts=engine.Conversion("{1}", "W", taps=False))),
+                ("rock", rock("{2}", "C", converts=engine.Conversion("{1}", "W", taps=False))))),
+            *((f"a creature that {label}", creature(*facts, converts=converts, **more),
+               "Odd Druid: Creature(") for label, facts, converts, more in (
+                ("converts a mana by a tap", ("",), engine.Conversion("{1}", "W"), {}),
+                ("converts with taps=1", ("",), engine.Conversion("{1}", "W", taps=1), {}),
+                ("converts with taps=0", ("",), engine.Conversion("{1}", "W", taps=0), {}),
+                ("takes two mana", ("",), engine.Conversion("{2}", "W", taps=False), {}),
+                ("makes another colour of it", ("",), engine.Conversion("{1}", "U", taps=False), {}),
+                ("converts by no Conversion", ("",), "{1}", {}),
+                ("converts by a Conversion not filled in", ("",), engine.Conversion, {}),
+                ("makes mana beside a conversion", ("G",), untapped, {}),
+                ("counts a kind beside a conversion", ("", "Elf"), untapped, {}),
+                *((f"has {field} beside a conversion", ("",), untapped, {field: value}) for field, value in (
+                    ("one_colour", True), ("grows", True), ("spent_on", "Elf"),
+                    ("only_for", engine.OnlyFor("G", "Elf")))))),
+            *((f"a card that gives {kind!r} a tap for {makes!r}", {"creatures": {
+                "Odd Druid": engine.GivesTap(makes, kind)}}, "Odd Druid: GivesTap(") for makes, kind in (
+                  *((makes, "Bee") for makes in ("", " ", "U", " G", "G ", "G  W", ("G",), None)),
+                  *(("G", kind) for kind in ("", " ", "Bee Elf", " Bee", ("Bee",), None)))),
+            ("a card that gives a tap not filled in", {"creatures": {"Odd Druid": engine.GivesTap}}, "Odd Druid"),
+            ("two cards that give a tap", {"creatures": {
+                "Odd Druid": engine.GivesTap("G", "Bee"), "Keeper": engine.GivesTap("W", "Elf")}},
+             "Odd Druid and Keeper: one card alone can give creatures a tap for mana"),
             *((f"a creature that adds {makes!r} to lands of {types!r}", {"creatures": {
                 "Odd Druid": engine.AddsToLands(makes, types)}}, "is not read: it adds mana of the deck to land types "
                "of the deck, one blank between two mana or two types and no other")
@@ -4885,7 +5017,11 @@ class DeclarationTests(unittest.TestCase):
             "Monk": engine.Creature("W C", grows=True, spent_on="Cleric"),
             "Channeler": engine.Creature("WG", "Elf", True),
             "Halfling": engine.Creature("C", only_for=engine.OnlyFor("G", "Legendary"))}}
+        # A card that gives a tap, beside a creature that converts with none.
+        given = {"creatures": {**self.GOOD["creatures"], "Keeper": engine.GivesTap("WG C", "Elf"), "Smith":
+                               engine.Creature("", converts=engine.Conversion("{G/W}", "W C", taps=False))}}
         for label, change in (("as it is", {}), ("no kind discounted", no_discount), ("no kind deployed", no_deploys),
+                              ("a tap given, and a conversion with none", given),
                               ("lands that are creatures", dryads),
                               ("lands that leave or stay in the hand", leaving),
                               ("a land that asks how it stands, an Aura and a creature that grows", gated),

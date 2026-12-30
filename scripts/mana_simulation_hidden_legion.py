@@ -15,9 +15,11 @@ right after {C}: for Nameless Inversion and Firdoch Core, changelings that are
 no creature spells, for the rocks and land searches, and for each mana creature
 but Three Tree Mascot. The colour figures count it as every colour: reads high
 on a turn with no such spell to cast. Reads low once it has paid another card's
-generic: no payment looks ahead to the next cost (from the Cavern, Plains and
-Mountain, Dragonlord's Servant takes the Mountain and the Cavern, and
-Changeling Outcast's {B} waits a turn, where the Plains could have paid).
+generic: until Three Tree Mascot has been cast, no payment looks ahead to the
+next cost (from the Cavern, Plains and Mountain, Dragonlord's Servant takes the
+Mountain and the Cavern, and Changeling Outcast's {B} waits a turn, where the
+Plains could have paid). From then on every choice of the mana that pays stays
+open (mana_engine_lib.Cards.pay).
 Reflecting Pool copies any colour from it, for any spell, as the cards say.
 A fetch land and a land search count the Cavern's five colours as made, though
 no other spell gets them, so beside it no land they find brings a new colour:
@@ -53,14 +55,23 @@ these):
   land (the cards say shuffle): the other cards are drawn in the order they
   were dealt in.
 - Fellwar Stone makes the five colours, whatever the opponents' lands.
-- Three Tree Mascot stands as a creature that makes one mana of any colour (the
-  card turns {1} into it: reads high), and no mulligan counts it as a mana
-  source (``never_counted``; owner decision 2026-12-29). Manaweft Sliver
-  makes its own mana only, not what it gives the other Slivers, every changeling
-  among them (a floor).
+- Three Tree Mascot and Manaweft Sliver read as printed (owner decision
+  2026-12-27, question 8). The Mascot turns a mana into one of any colour, once
+  a turn, with no tap, from the turn it is cast (``Conversion``), and no
+  mulligan counts it as a mana source (``never_counted``; owner decision
+  2026-12-29). The Sliver gives each Sliver creature on the battlefield, itself
+  and every changeling creature among them, a tap for one mana of any colour
+  (``GivesTap``): the Mascot, Morophon and the changelings this module casts,
+  but for Firdoch Core, no creature. It reads low by each creature that is
+  never cast here: Hatchery Sliver, Cloudshredder Sliver, Sinew Sliver,
+  Predatory Sliver, Sliver Hivelord, Sliver Legion and Sliver Overlord, and the
+  tokens of Springleaf Parade, Thrumming Hivepool and Maskwood Nexus; by the
+  haste that cards never cast here give (Cloudshredder Sliver, the Hivepool);
+  and by the creatures that the Nexus or Mirror Entity's ability makes Slivers.
 - Wirewood Channeler's mana is all of one colour, chosen as it is spent. The
   engine's payment looks ahead neither for that colour nor for which mana
-  pays, so it misses some legal sequences of a turn (mana_engine_lib.pay).
+  pays, so it misses some legal sequences of a turn (mana_engine_lib.pay),
+  but not once Three Tree Mascot has been cast, as above.
   With Plains, Island, Command Tower, two Forests, Priest of Titania, Elvish
   Archdruid and the Channeler out, Changeling Outcast's {B} is paid by the
   Tower, and the mana left makes {B} or {R}, not both: The Ur-Dragon is not
@@ -101,8 +112,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    Copies, Creature, CreatureColours, Fetch, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor,
-    Rock, Tapped)
+    Conversion, Copies, Creature, CreatureColours, Fetch, Figure, GivesTap, Goes, Land, LandSearch, ManaDeck,
+    ManaEngine, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="hidden-legion",
@@ -160,8 +171,8 @@ DECK = ManaDeck(
         "Elvish Archdruid": Creature("G", per="Elf"),
         "Wirewood Channeler": Creature("WUBRG", per="Elf", one_colour=True),
         "Bloom Tender": CreatureColours(),
-        "Three Tree Mascot": Creature("WUBRG"),
-        "Manaweft Sliver": Creature("WUBRG"),
+        "Three Tree Mascot": Creature("", converts=Conversion("{1}", "WUBRG", taps=False)),
+        "Manaweft Sliver": GivesTap("WUBRG", "Sliver"),
     },
     discounted="Dragon",
     eminence="{1}",
