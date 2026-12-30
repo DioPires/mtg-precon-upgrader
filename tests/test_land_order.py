@@ -309,8 +309,7 @@ POOL = {**makes(ANY, ""), **IDLE}
 READ_APART = {
     "chain-ignition": {
         "Cascade Bluffs": makes("C", "URC"), "Riverpyre Verge": makes("R", "UR"), "Reflecting Pool": POOL,
-        "Cavern of Souls": {"colours": ("", "UR")},                               # for a few spells alone
-        "Riverglide Pathway // Lavaglide Pathway": {"colours": ("UR", "U", "R")}},    # out: there, one face
+        "Cavern of Souls": {"colours": ("", "UR")}},                              # for a few spells alone
     "creeping-corruption": {"Reflecting Pool": POOL},
     "eternal-agony": {
         "Tainted Peak": makes("C", "BRC"), "Graven Cairns": makes("C", "BRC"),
@@ -422,7 +421,7 @@ class LandDrop:
         def mana(name, where, entered=True):
             made = game.land_makes(name, entered) if where == "out" else game.would_make(name)
             colourless = made and (name in deck.colourless_too or name in deck.copies and any(
-                deck.could_make[other] & engine.COLOURLESS for other in game.lands))
+                game.could_make(other) & engine.COLOURLESS for other in game.lands))
             kinds = letters(engine.bits_of(made) | engine.COLOURLESS * bool(colourless))
             read[name, "colours", where] = "" if lands[name].placed_as_colourless else kinds.replace("C", "")
             if where != "out":
@@ -585,15 +584,12 @@ class BothSimulatorsTests(unittest.TestCase):
         with the land that it finds. A cause that is gone comes off the list."""
         cavern, pool, tower, forest = "Cavern of Souls", "Reflecting Pool", "Command Tower", "Snow-Covered Forest"
         nykthos, growth, mire = "Nykthos, Shrine to Nyx", "Simic Growth Chamber", "Bloodstained Mire"
-        pathway, otawara = "Riverglide Pathway // Lavaglide Pathway", "Otawara, Soaring City"
         games = (
             ("chain-ignition", "Cascade Bluffs", ["Cascade Bluffs", "Mountain"], [], [], 1, "Mountain",
              "Cascade Bluffs"),
             ("chain-ignition", "Riverpyre Verge", ["Riverpyre Verge", tower], [], [], 1, tower, "Riverpyre Verge"),
             ("chain-ignition", cavern, [cavern, "Mountain"], [], [], 1, "Mountain", cavern),
             ("chain-ignition", pool, [tower, pool, "Mountain"], [], [], 2, pool, "Mountain"),
-            # Its front face, {U}, is out in the goldfish, and {R} missing.
-            ("chain-ignition", pathway, [pathway, otawara, "Mountain"], [], [], 2, otawara, "Mountain"),
             ("creeping-corruption", pool, [tower, pool, "Swamp"], [], [], 2, pool, "Swamp"),
             ("eternal-agony", "Tainted Peak", ["Tainted Peak", "Swamp"], [], [], 1, "Swamp", "Tainted Peak"),
             ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),

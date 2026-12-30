@@ -46,8 +46,12 @@ these):
   turn's cards begin to be cast (the card: {C}, or two mana for one of {U} or
   {R} paid in). Reads low: the second mana's colour, and a source that comes
   later in the turn.
-- Riverglide Pathway // Lavaglide Pathway makes {U} or {R} each turn (the card:
-  the colour of the face it was played as): reads high.
+- Riverglide Pathway // Lavaglide Pathway is played as one face for the game:
+  the one whose colour the lands out do not make then (the rocks are not
+  counted), the front, {U}, when they lack both or neither, whatever the hand
+  holds (owner decision 2026-12-30). Reads low: the Pathway on turn 1 and an
+  Island on turn 2 make {U}{U} and no {R}. Reflecting Pool copies that face
+  alone.
 - Turbulent Springs enters untapped with three other lands out (the card: with
   eight or more lands among the opponents). Training Center enters untapped
   (three opponents). Exotic Orchard makes {U} or {R} whatever the opponents'
@@ -131,7 +135,7 @@ DECK = ManaDeck(
         "Mana Confluence": Land("UR"),
         "Shivan Reef": Land("URC"),
         "Fiery Islet": Land("UR"),
-        "Riverglide Pathway // Lavaglide Pathway": Land("UR"),
+        "Riverglide Pathway // Lavaglide Pathway": Land("U", back="R"),
         "Riverpyre Verge": Land("R", richer=("UR", NeedsLand("Island Mountain"))),
         "Cascade Bluffs": Land("C", richer=("UR", NeedsOtherMana("UR"))),
         "Reflecting Pool": Land(Copies()),

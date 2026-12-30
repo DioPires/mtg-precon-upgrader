@@ -13,8 +13,9 @@ these):
 - Blightstep Pathway // Searstep Pathway is played as one face for the game:
   the one whose colour the lands out do not make then (Tainted Peak beside a
   Swamp makes both; the rocks and Crypt Ghast's extra {B} are not counted),
-  the front, {B}, when they lack both or neither. Beside Urborg and a land of
-  red too, though its back would make {B} or {R}: reads low.
+  the front, {B}, when they lack both or neither, whatever the hand holds: the
+  Pathway on turn 1 and a Swamp on turn 2 make {B}{B} and no {R}. Beside Urborg
+  and a land of red too, though its back would make {B} or {R}. Both read low.
 - Graven Cairns makes {C}, or {B} beside Urborg: its filter ability, which
   turns a {B} or a {R} into two mana of either, is not played. Reads low.
 - Rakdos Signet ("{1}, {T}: Add {B}{R}."): on the turn it is cast one mana

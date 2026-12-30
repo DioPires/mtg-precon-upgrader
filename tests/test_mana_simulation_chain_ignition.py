@@ -58,6 +58,7 @@ SPRINGS = "Sink into Stupor // Soporific Springs"
 PEAK = "Pinnacle Monk // Mystic Peak"
 LABORATORY = "Hydroelectric Specimen // Hydroelectric Laboratory"
 OTAWARA = "Otawara, Soaring City"
+PATHWAY = "Riverglide Pathway // Lavaglide Pathway"
 BLUFFS, VERGE, SNARL = "Cascade Bluffs", "Riverpyre Verge", "Frostboil Snarl"
 
 
@@ -531,6 +532,39 @@ class CavernOfSoulsTests(unittest.TestCase):
                          [(1, 1, 1), (1, 1, 1), (2, 2, 2)])
 
 
+class PathwayTests(unittest.TestCase):
+    """Riverglide Pathway, "{T}: Add {U}." // Lavaglide Pathway, "{T}: Add
+    {R}.": the face it is played as stays (owner decision 2026-12-30). The
+    order chooses it: the colour that no land out makes, the front where both
+    are missing or neither. In the hand it is a land of both."""
+
+    def test_the_face_it_is_played_as_is_the_one_it_keeps(self):
+        # T1 the Pathway, two missing colours to one, {U}; T2 the other land.
+        # No {R} from then on.
+        for other in (OTAWARA, "Island"):
+            with self.subTest(beside=other):
+                self.assertEqual(played([PATHWAY, other], last=3)[0], [(1, 1, 0), (2, 2, 0), (2, 2, 0)])
+        # Lightning Bolt {R} is never paid; Brainstorm {U} is at once.
+        self.assertEqual([castable([PATHWAY, OTAWARA, spell], 2) for spell in ("Lightning Bolt", "Brainstorm")],
+                         [[0, 0], [1, 1]])
+
+    def test_the_face_that_makes_the_missing_colour(self):
+        # Drawn on the turn after the lands named: beside {U} the back, beside
+        # {R} or both the front. T3 or T4, no land: the same mana.
+        for out, want in ((["Island"], (2, 1, 1)), (["Mountain"], (2, 1, 1)), (["Island", "Mountain"], (3, 2, 1)),
+                          (["Island", "Island"], (3, 2, 1))):
+            with self.subTest(out=out):
+                turn = len(out) + 1
+                self.assertEqual(played(out, [BLANK] * len(out) + [PATHWAY], last=turn + 1)[0][-2:], [want, want])
+
+    def test_reflecting_pool_copies_the_face_that_is_out_alone(self):
+        # "Any type that a land you control could produce": Riverglide Pathway
+        # on the battlefield has no {R}. T1 its {U}, T2 the Pool's. Beside an
+        # Island it is Lavaglide Pathway, and the Pool makes {U} or {R}.
+        self.assertEqual(played([PATHWAY, POOL], last=2)[0], [(1, 1, 0), (2, 2, 0)])
+        self.assertEqual(played(["Island"], [BLANK, PATHWAY, POOL], last=3)[0], [(1, 1, 0), (2, 1, 1), (3, 2, 2)])
+
+
 class RiverpyreVergeTests(unittest.TestCase):
     """"{T}: Add {R}. {T}: Add {U}. Activate only if you control an Island or
     a Mountain." One mana, {R} or, beside a land of either type, {U} or {R}.
@@ -828,7 +862,7 @@ class LandOrderTests(unittest.TestCase):
         BLUFFS, "Riptide Laboratory", "Cavern of Souls"]
     COLOURED = [
         "Island", "Mountain", OTAWARA, VERGE,
-        *TWO_COLOURS, "Riverglide Pathway // Lavaglide Pathway", "Spirebluff Canal", "Steam Vents",
+        *TWO_COLOURS, PATHWAY, "Spirebluff Canal", "Steam Vents",
         "Training Center", "Shivan Reef"]
     ORDER = [*REAL[:2], STONEFORGE, *REAL[2:], LABORATORY, PEAK, SPRINGS, *COLOURED]
 
@@ -845,7 +879,7 @@ class LandOrderTests(unittest.TestCase):
         LABORATORY, PEAK, SPRINGS,
         "Riptide Laboratory", "Cavern of Souls",
         "Island", "Mountain", OTAWARA, VERGE,
-        *TWO_COLOURS, "Riverglide Pathway // Lavaglide Pathway", "Steam Vents", "Stormcarved Coast",
+        *TWO_COLOURS, PATHWAY, "Steam Vents", "Stormcarved Coast",
         "Training Center", "Turbulent Springs",
         BLUFFS, POOL, "Shivan Reef"]
 
@@ -893,9 +927,12 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual(self.held(["Polluted Delta", *hand], ["Island"], 2), [lower])
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
-        # Either of the two held six times.
+        # Either of the two held six times, but for the Pathway: a second copy
+        # stops the run.
         for lower, higher in zip(self.BOTTOM_ORDER, self.BOTTOM_ORDER[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
+                if seven.count(PATHWAY) > 1:
+                    continue
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     self.assertEqual(bottomed(seven), (2, lower, 6))
 

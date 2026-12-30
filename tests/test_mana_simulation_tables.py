@@ -1135,11 +1135,6 @@ ACCEPTED_DIFFERENCES = {
         "reads": {"mana": ["WUBRG"], "from": "next", "taps": True}, "why": ANY_COLOUR},
     ("stampede-acres", "Birds of Paradise"): {
         "reads": {"mana": ["WUBRG"], "from": "next", "taps": True}, "why": ANY_COLOUR},
-    ("chain-ignition", "Reflecting Pool"): {
-        "values": {"after Cascade Bluffs": (2, 2, 2, 2, 0)},
-        "why": "beside the Pathway: the Pathway's kept flexible U/R reading, which the Pool copies; beside Cascade "
-               "Bluffs the module reads as the table (the Pool is the coloured source the Bluffs' kept reading "
-               "needs), which the Bluffs' stand-in cannot show"},
     ("hoard-and-bleed", "Reflecting Pool"): {
         "values": {"after The Mycosynth Gardens": (2, 2, 1, 1, 0)},
         "why": "beside The Mycosynth Gardens the module reads the card (its {1}, {T}: any colour counts, CR 106.7 "
@@ -1161,8 +1156,6 @@ ACCEPTED_DIFFERENCES = {
     ("chain-ignition", "Cascade Bluffs"): {
         "reads": {"mana": ["C"], "board": ["gate:atLeast:Basic:1:UR"]},
         "why": "kept: {C} alone, one mana of U or R while another coloured source is untapped (here: a basic)"},
-    ("chain-ignition", "Riverglide Pathway // Lavaglide Pathway"): {
-        "reads": {"mana": ["UR"]}, "why": "kept: a flexible U/R source every turn"},
     ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
     ("exponential-growth", "Simic Growth Chamber"): {

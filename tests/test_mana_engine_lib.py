@@ -30,9 +30,10 @@ makes, or two cards for spells of two kinds, or that casts the commander, whose
 front face says whether it may, a rock that enters tapped beside a land that
 waits for other mana, a land that is a creature that a search or a fetch land
 puts out, that a land waits for or that makes either of two colours, a land of
-two faces of any mana, a land of two mana of one colour or of none, mana for
-each land of several types, a Signet beside mana that is of neither of its
-colours, mana that creatures add to lands of several types, a hybrid cost with
+two faces of any mana or with a face of {C} beside a land that copies, a land
+of two mana of one colour or of none, mana for each land of several types, a
+Signet beside mana that is of neither of its colours, mana that creatures add
+to lands of several types, a hybrid cost with
 one colour of the deck, a commander payable on one turn and not on the next,
 the place of the commander and the payoffs among the turn's other casts, a
 payoff held twice, which cards are a creature on top of the library, a land
@@ -2962,11 +2963,13 @@ class BesideTheOtherPartsTests(unittest.TestCase):
 
 
 class TwoFacesTests(unittest.TestCase):
-    """A land played as one of two faces (Land.back), where eternal-agony's and
-    eternal-harvest's (their games: PathwayTests and PathwayFaceTests in
-    tests/test_mana_simulation_eternal_agony.py, PathwayFaceTests in
+    """A land played as one of two faces (Land.back), where chain-ignition's,
+    eternal-agony's and eternal-harvest's (their games: PathwayTests in
+    tests/test_mana_simulation_chain_ignition.py, PathwayTests and
+    PathwayFaceTests in _eternal_agony.py, PathwayFaceTests in
     _eternal_harvest.py) show less: faces of other mana than one colour each,
-    a creature that adds another colour, a second copy."""
+    a creature that adds another colour, a face of {C} beside a land that
+    copies, a second copy."""
 
     LANDS = {"Field": engine.Land("W"), "Lake": engine.Land("U")}
 
@@ -3003,6 +3006,26 @@ class TwoFacesTests(unittest.TestCase):
                             "Bait": BAIT, "Dryad": {"type_line": "Creature", "mana_cost": "{W}", "cmc": 1}}
                 order = dealt([*hand, "Bait"], ["Blank", "Gate"])
                 self.assertEqual(figures(made_up_game(deck, order, metadata), [2], "WUG"), [want])
+
+    def test_the_face_that_is_not_out_is_no_kind_of_mana_for_a_land_that_copies(self):
+        # The Gate, {C} // {W}: T1 its back, {W}. T2 the Mirror would make
+        # {W} alone, as the Plot does, the later name. (With the {C} of the
+        # other face it would be of two kinds, before the Plot.) Beside the
+        # Field the Gate is its front: the Mirror's {W} and {C} on T3.
+        deck = engine.ManaDeck("probe-deck", "WU", "{9}", rocks={}, searches={}, lands={
+            "Gate": engine.Land("C", back="W"), "Mirror": engine.Land(engine.Copies()), "Field": engine.Land("W"),
+            "Plot": engine.Land("W")})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"},
+                    "Bait": BAIT}
+        for hand, draws, want in ((["Gate", "Mirror", "Plot"], [], ["Gate", "Plot", "Mirror"]),
+                                  (["Field", "Mirror"], ["Gate", "Plot"], ["Field", "Gate", "Mirror", "Plot"])):
+            with self.subTest(hand=hand):
+                order = dealt([*hand, "Bait"], ["Blank", *draws])
+                with patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    game = engine.ManaEngine(deck).commander_mulligan(list(order), metadata, set(deck.lands))
+                for turn in range(1, 6):
+                    game.play_turn(turn)
+                self.assertEqual(game.lands, want)
 
     def test_two_copies_stop_the_run_before_the_first_shuffle(self):
         # Two of them out could each be another face; the engine reads one. No
@@ -3704,8 +3727,7 @@ class CardDataTests(unittest.TestCase):
 
     def test_the_two_faces_of_a_land_make_what_the_card_says(self):
         # A modal card of two lands, "{T}: Add {B}." and "{T}: Add {R}.": the
-        # front is ``makes``, the back ``back``. One declared otherwise keeps
-        # another reading, which its deck's docstring says; listed by hand.
+        # front is ``makes``, the back ``back``. None is declared otherwise.
         found, unread = {}, set()
         for deck_id in DECKS:
             for name, land in deck_module(deck_id).DECK.lands.items():
@@ -3717,9 +3739,9 @@ class CardDataTests(unittest.TestCase):
                                          ("modal_dfc", f"{{T}}: Add {{{land.makes}}}.", f"{{T}}: Add {{{land.back}}}."))
                 elif card.get("layout") == "modal_dfc" and card["type_line"].split(" // ")[0] == "Land":
                     unread.add((deck_id, name))
-        self.assertEqual((found, unread), ({("eternal-agony", "Blightstep Pathway // Searstep Pathway"): "R",
-                                            ("eternal-harvest", "Darkbore Pathway"): "G"}, {
-            ("chain-ignition", "Riverglide Pathway // Lavaglide Pathway")}))
+        self.assertEqual((found, unread), ({("chain-ignition", "Riverglide Pathway // Lavaglide Pathway"): "R",
+                                            ("eternal-agony", "Blightstep Pathway // Searstep Pathway"): "R",
+                                            ("eternal-harvest", "Darkbore Pathway"): "G"}, set()))
 
     def test_a_land_that_is_a_creature_is_one_on_its_front_face(self):
         # Both ways: "Land Creature — Forest Dryad" makes no mana the turn it
@@ -4320,10 +4342,9 @@ class DeclarationTests(unittest.TestCase):
             ("another face on a land that copies", beside(no_copies, engine.Copies(), back="G"), "Odd Land: back="),
             ("another face on a land that makes a mana for each land", beside(
                 no_copies, engine.PerType("W", "Meadow"), back="G"), "Odd Land: back="),
-            *((f"a land that copies beside {made}", {"lands": {**self.GOOD["lands"], "Odd Land": odd}},
-               "Copies() is not read beside a land of two faces or one that makes a mana for each land of a type")
-              for made, odd in (("a land of two faces", engine.Land("W", back="G")),
-                                ("a mana for each land", engine.Land(engine.PerType("W", "Meadow"))))),
+            ("a land that copies beside a mana for each land", {"lands": {
+                **self.GOOD["lands"], "Odd Land": engine.Land(engine.PerType("W", "Meadow"))}},
+             "Copies() is not read beside a land that makes a mana for each land of a type"),
             ("a land that makes a mana for each land, not filled in", beside(no_copies, engine.PerType),
              "Odd Land: Land(makes="),
             *((f"a land that makes {makes}", beside(no_copies, makes), "is not read: it is one mana of the deck, "

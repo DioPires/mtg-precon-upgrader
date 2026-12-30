@@ -253,8 +253,9 @@ class Land:
     out makes then, the front (``makes``) among equals. What the rocks and the
     creatures out make is not counted. In the hand it counts as a land of the
     colours of both. It has no type a search could name, and no other mana of
-    its own. A deck declares no land that copies beside it, and a second copy in
-    the decklist stops the run, since the engine keeps one face for the card.
+    its own. A land that copies takes the mana of the face that is out alone.
+    A second copy in the decklist stops the run, since the engine keeps one
+    face for the card.
     ``creature``: a land that is a creature too. It makes no mana the turn it
     enters, which is no entering tapped: like any land it enters by its own
     rule, or tapped where the fetch land (``Fetch``) or the search
@@ -680,10 +681,10 @@ class ManaDeck:
             if land.turns is not None and not (is_count(land.turns) and 1 < land.turns <= NUM_TURNS):
                 raise self.refusal(f"{name}: turns={land.turns!r} is not read: it is a whole number of turns, 2 or "
                                    f"more and at most the {NUM_TURNS} of a game")
-            if isinstance(land.makes, Copies) and any(isinstance(other.makes, PerType) or other.back
+            if isinstance(land.makes, Copies) and any(isinstance(other.makes, PerType)
                                                       for other in self.lands.values()):
-                raise self.refusal(f"{name}: {land.makes} is not read beside a land of two faces or one that makes a "
-                                   "mana for each land of a type")
+                raise self.refusal(f"{name}: {land.makes} is not read beside a land that makes a mana for each land of "
+                                   "a type")
         for name, rock in self.rocks.items():
             if not (isinstance(rock, Rock) and self.reads_mana(rock.makes) and type(rock.once) is bool
                     and rock.published in (Category.ROCKS, Category.SPELLS)
@@ -1490,7 +1491,7 @@ class Game:
         if name in self.engine.copies:
             types = 0
             for other in self.lands:
-                types |= self.engine.could_make[other]
+                types |= self.could_make(other)
             types = types & COLOURED or types
             made = (types,) if types else ()
         elif name in self.faces:
@@ -1512,6 +1513,11 @@ class Game:
             if brought:
                 return (bits_of(made) & COLOURED | brought,)
         return made
+
+    def could_make(self, name: str) -> int:
+        """The bits of the mana a land out could produce, for one that copies:
+        of a land of two faces, what the face it was played as makes."""
+        return bits_of(self.faces[name]) if name in self.faces else self.engine.could_make[name]
 
     def would_make(self, name: str) -> Pool:
         """The mana of a land that would come out now, read with it out: a land
@@ -1556,7 +1562,7 @@ class Game:
         paid ``mulligan``, whether or not it would make mana."""
         engine, made = self.engine, self.would_make(name)
         colourless_too = made != () and (name in engine.colourless_too or name in engine.copies and any(
-            engine.could_make[other] & COLOURLESS for other in self.lands))
+            self.could_make(other) & COLOURLESS for other in self.lands))
         key = name, made, tapped, out, colourless_too, fetch, mulligan
         if (place := self.cards.places.get(key)) is None:
             land, kinds = self.deck.lands[name], bits_of(made) & (COLOURED | COLOURLESS) | COLOURLESS * colourless_too
