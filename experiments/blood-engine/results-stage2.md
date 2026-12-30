@@ -2,7 +2,7 @@
 
 The ledger of stage 2, in the form of `results.md`. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows.
 
-How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, an Apple M5 Pro, macOS 27.3, Python 3.13.13. It was busy in most of them, and quiet in run 4 of the benchmark, whose figures are the ones to quote (load 6 to 20). Python's goldfish is `scripts/export_simulation_results.py` as at commit `4f11de5b`, unchanged at `6bc140d2`. Raw files are under `bench/results/`, unless a heading says otherwise. The Blood goldfish: step 1, at the end.
+How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, an Apple M5 Pro, macOS 27.3, Python 3.13.13. It was busy in most of them, and less so in run 4 of the benchmark, whose figures are the ones to quote for anvil-chorus (load 6 to 15 on one core, 9 to 20 with 16 processes); zada-hedron-grinder's are run 6's, of the binary `zada-3` (load 5 to 31 on one core, 7 to 23 with 16 processes). Python's goldfish is `scripts/export_simulation_results.py` as at commit `4f11de5b`, unchanged at `6bc140d2`. Raw files are under `bench/results/`, unless a heading says otherwise. The Blood goldfish: steps 1 and 2, at the end.
 
 "The export's games" are the 10,000 games a deck of `compute_goldfish_section`: 16 chunks of 625, seeds 14599011 to 14599026.
 
@@ -837,7 +837,9 @@ The rule of the plan is that no work is removed before step 5. `anvil` gave Pyth
 
 **This departs from the plan's words**, "no work is removed before step 5". It rests on a reading of the owner's decision 3, put to the owner on 2026-12-30. The owner's answer, 2026-12-30: yes, the policy holds. The passes below stay left out, and run 4's figures stand as those of the port under this policy.
 
-The passes known to be left out or made together with others are below, with their size. **The list is not claimed to be complete.** What `anvil-2` restored (the table above) stays restored. Steps a game, a step being one element of a pass, from `goldfish_lines_run1.txt`:
+The passes known to be left out or made together with others are below, with their size. **The list is not claimed to be complete.** What `anvil-2` restored (the table above) stays restored. **Corrected 2026-12-30: it did not.** The binaries `zada` and `zada-2` of step 2 again stopped at the first open slot of an assembly line with no tutor, as `anvil` had; `zada-3` asks every slot, as Python does. Both make the library's set. The hand's set a second time, one of the two that `anvil-2` made, is left out since (Step 2, after its first review).
+
+Steps a game, a step being one element of a pass, from `goldfish_lines_run1.txt`. **Corrected 2026-12-30:** that file counts the times that a line is run, which is not always the elements that a pass takes: counted at the pass itself the lands' grants are 1,279 and not 750, the mana sorted again 409 and not 320; most others are within a tenth. Those counts are in the table of "What the port does not repeat, counted" (Step 2, after its first review):
 
 | Pass | Exporter | Steps a game |
 |---|---|---|
@@ -856,6 +858,8 @@ The passes known to be left out or made together with others are below, with the
 | every permanent looked at to tap those that paid | 8845 | 80, where the port taps them as it goes through the mana (`Pool.spend`) |
 
 **What repeating them would cost is not measured. An estimate, from stand-ins: 14% more instructions, 10% more CPU time.** They are of a third binary with loops that only read a flag of each permanent (`goldfish_work_run2.txt`), not the passes themselves, which could cost more or less. It had loops for the first review's list, and none for the rows of 5133, 5277, 5271, 7308 and 8845, some 1,350 steps. The other way round, the port goes through the permanents once for each reducer where Python counts the names out once (5521), and Python sorts the hand to put one card to the bottom (0.3 times a game) where the port looks for the first.
+
+**Not to be used for what is left out now (added 2026-12-30):** the 10% is of stand-ins, for this deck and for a shorter list than the present one, so it bounds nothing for either deck. The present list is "What the port does not repeat, counted" (Step 2, after its first review); what repeating it would cost is not measured.
 
 ### The same checks on the new binary
 
@@ -915,7 +919,7 @@ Raw: `goldfish_profile_run2.txt`, with its scripts and all 16 call graphs beside
 
 ### The benchmark, run 4
 
-Raw: `goldfish_compare_run4` (`.json` holds every sample), 01:36:13 to 01:45:58 UTC. The same benchmark as run 2 but for the memory of the pool's processes, read as each ends: 10,000 games in 16 chunks, four sides in turn, a warm-up round left out, n = 10 a side and layout. **The machine was quiet**: load 6 as it began, 6 to 15 before a sample on one core, 9 to 20 with 16 processes, on 18 cores. On one core wall time is 2% above CPU time.
+Raw: `goldfish_compare_run4` (`.json` holds every sample), 01:36:13 to 01:45:58 UTC. The same benchmark as run 2 but for the memory of the pool's processes, read as each ends: 10,000 games in 16 chunks, four sides in turn, a warm-up round left out, n = 10 a side and layout. **The machine was quiet**: load 6 as it began, 6 to 15 before a sample on one core, 9 to 20 with 16 processes, on 18 cores. On one core wall time is 2% above CPU time. (Added 2026-12-30: by the rule set since, a round is quiet where every sample was taken at a load under 18; so are all ten on one core, and eight with 16 processes, load 9 to 16, whose wall time end to end on Blood's own shuffles is 2.3x (2.1x to 2.6x) over pinned and 1.6x (1.5x to 2.0x) over patched Python: `goldfish_quiet_rounds_run2.txt`.)
 
 Median (least to most); a multiple is pinned Python over the side, round by round, and the patched Python over it below that.
 
@@ -962,7 +966,7 @@ One core:
 
 ### Which figure to quote
 
-Of run 4, on a quiet machine; less CPU time, by the median of ten pairs:
+Of run 4, at a load of 6 to 20; less CPU time, by the median of ten pairs:
 
 | | Over pinned Python | Over patched Python |
 |---|---|---|
@@ -974,7 +978,7 @@ Of run 4, on a quiet machine; less CPU time, by the median of ten pairs:
 | the same, 16 processes | 23x | 16x |
 
 - **Like for like is the first row.** The second kind is not lighter games: they have 1.1% more payment questions and 0.1% to 0.8% more of the other three counts (`goldfish_counts_run1.txt`: 59.2 questions a game against 58.5), and the games themselves take the same time (0.155 s of wall time against 0.158). The difference is 4.6 MB of libraries that the first kind reads.
-- All of it is for the port under the policy above, which leaves out some of Python's bookkeeping: repeating that would cost some 10% more CPU time by an estimate from stand-ins, not by a measurement.
+- All of it is for the port under the policy above, which leaves out some of Python's bookkeeping: repeating that would cost some 10% more CPU time by an estimate from stand-ins, not by a measurement. (Added 2026-12-30: that estimate bounds nothing for the present list, which is longer: "What the port does not repeat, counted" (Step 2, after its first review).)
 - **Not run 2's 186x**: that was the first binary, which also left out the five passes restored since, on a loaded machine, where Python loses more than Blood (26.8 CPU s for the games that take 21.5 here).
 - **Memory is worse on one core**: up to 1.5x that of either Python (an upper bound), as the asking Python holds all 10,000 records. With 16 processes it is 5.5x less than the pinned Python's and 5.4x less than the patched one's, which have 16 interpreters.
 
@@ -1040,3 +1044,680 @@ This round is a measure of the same: a port with no wrong game took one more rou
 
 - **Not run again here**: parity on the export's 10,000 games and on the 100,000 further ones, the patched Python's, the reach, the mutations, the coverage, the profile and every benchmark. Their figures are those of the runs above, made in the worktree where step 1 was written, on a binary of the same sha1.
 - In `goldfish_blood_run1.txt`, and in `goldfish_reference_run3.txt` of step 0, the folder that pytest prints as its `rootdir` was cut to `...` afterwards; the header of each says so. Nothing else in them was changed.
+
+## Step 2: zada-hedron-grinder's whole game in Blood
+
+2026-12-30, base `068e6d37`, working tree, Blood 0.0.26. The binary `zada-2` of `adapter/goldfish_run.py`: `goldfish/`, built with `--lto thin`, sha1 `c51a2fca92d37df930ca900ec68a48353299b1b7`, 3,536 lines of Blood (2,552 in step 1). It plays both decks. One core; no threads. **`zada-3` has taken its place**: the same games, and more of Python's work done again (Step 2, after its first review, where the checks, the benchmark and the sizes are its own); what follows here is of `zada-2`, unless it says otherwise. The policy of step 1 holds: equal in every decision, no dictionary bookkeeping.
+
+What the deck needs beside anvil-chorus: combo lines and assembly lines that cost mana, their tutors and recursion, the haste that a piece needs, payments that keep a line payable and who stays home for one, mana as a spell is cast, a commander who copies spells and the tokens of those spells, a land that enters by how many others there are.
+
+### The plan's list
+
+| | Check | Result | Raw |
+|---|---|---|---|
+| 1 | Parity: the export's 10,000 games | 10,000 of 10,000 records equal, for each deck; the games' sha256 `2462abb52735b6c6caa91480d29d0d79b75ecebc3c93e0cd188a8fd74837fcb0` (zada-hedron-grinder) and step 1's `5792c86f...ef534ab` (anvil-chorus) | `goldfish_blood_run4.txt`, 11:07 to 11:10 UTC |
+| 1 | Parity: 100,000 further games, 160 chunks of 625 off the seeds 14599027 to 14599186 | 100,000 of 100,000 equal, for each deck | `goldfish_parity_run3` (zada-hedron-grinder), `run4` (anvil-chorus), 11:10 to 11:11 UTC |
+| 1 | The same 100,000 of zada-hedron-grinder on the patched Python | records and libraries are the pinned Python's | `goldfish_parity_patched_run2` |
+| 2 | Fidelity: questions (count and CRC-32) and four counts of work, game by game | equal in all 220,000 | the first two rows |
+| 3 | The published `goldfish` and `comboAssembly` sections | equal, as JSON text, for each deck | `goldfish_blood_run4.txt` |
+| 4 | Reach | below | `goldfish_reach_tests_run5`, `goldfish_reach_left_run3.txt` |
+| 5 | The binary's own shuffles, 10,000 games a deck | 143 figures of zada-hedron-grinder and 133 of anvil-chorus, each mean within 5 standard errors of Python's | `goldfish_blood_run4.txt` |
+| 6 | The exporter's own whole-game tests on the binary's games | 33 of 33, below | `goldfish_replayed_run1.txt` |
+| 7 | Refusals | below | `goldfish_tests_run11.txt` |
+| 8 | Fields that do not vary | none, below | `goldfish_parity_run3` |
+| 9 | An edit for each order-sensitive place | below | `mutations_goldfish_step2_run1.txt` |
+
+- Work of zada-hedron-grinder's 10,000 games: 688,246 questions, 1,198,778 searches, 869,122 pool readings, 329,723 pricings of the combo lines, 649,783 of an assembly line.
+- Beside them, 2,400 decks drawn at random off zada-hedron-grinder's tables, ten games each: records, digests and counts of work are Python's in all 23,960 games of 2,396; four decks of `at_random` (282, 303, 313, 575) were left out, whose payments take Python more than a minute: they were not run on either side to the end, so the dearest payment searches of this generator are untested in Blood (`goldfish_random_decks_run3.txt`).
+
+### Two counters that were wrong while every game was right
+
+Both were found by decks drawn at random, not by the 10,000 games of either deck, whose counters were all equal. No record was wrong in either.
+
+| Counter | What was wrong | Why the deck's games did not show it | What fails now when it is put back |
+|---|---|---|---|
+| `match`, too low | The check that a payment keeps the lines was left out when any of a line's costs was nothing. Python tries a line's costs in order, so it searches for those before the free one | Inferred from the equal counts: where a cost of its lines is free, it is the first asked | 180: `test_a_deck_drawn_at_random`, `at_random-21` |
+| `refresh_pool`, too high | The commander's own spell was copied, where she is in the decklist too and is cast from the hand | She is not in her own decklist | 153: `test_a_deck_drawn_at_random`, `at_random-20` |
+
+What that says of the parity games: they hold what the deck shows. The rest is held by tables that no deck has, and those have to be drawn so that the new parts meet (`with_lines`, `short_of_a_colour`): plain random values seldom make a payment that takes what a line needs.
+
+**The commander's own spell is never copied: that is Python's rule**, not a simplification of the port: `scripts/export_simulation_results.py` 10165, `and chosen != commander_name`.
+
+### Payments that keep a line
+
+Python asks for another payment than the preferred one (`GoldfishManaPool._payments`) where the preferred one would take the mana of a line that is payable now (`goldfish_payments_run1.txt`):
+
+| Games | Entries | Payments tried | Most in one entry |
+|---|---|---|---|
+| The export's 10,000 | 45 | 45 | 1 |
+| The 100,000 further | 429 | 446 | 2 |
+| 40 random decks, `at_random`, 400 games | 10, in 5 decks | 56 | 31 |
+| 43, `with_lines`, 430 games | 3, in 3 | 5 | 2 |
+| 42, `short_of_a_colour`, 420 games | 169, in 19 | 588 | 14 |
+
+- The branches of `pay`, over the export's 10,000 games and over the tests' (`goldfish_reach_zada-hedron-grinder_run2`, `goldfish_reach_tests_run5`): the preferred payment keeps the lines, or there are none, 108,886 and 167,676 times; it does not, and no payment could, since spell and line cannot be paid together, 5,384 and 1,945; `_payments` is read 45 and 323 times, and gives a payment 45 and 322 times.
+- In each of the entries of the table some payment keeps the lines. That none does, though each line could be paid beside the spell, is a game built by hand (`test_no_payment_keeps_each_of_two_lines`): {W} and {U}, a line for each, and a spell of {1}. Two others built by hand: `test_a_payment_that_keeps_a_line_takes_one_large_attacker_before_two_small_ones`, and `test_a_way_to_complete_a_line_that_a_later_one_betters_is_left_out`, of the lines' costs.
+- **Every side of the branches of `pay`, `_keeps`, `_payments` and `_preference` that an accepted table can take is taken** by those games (`goldfish_reach_tests_run5`). What is left: one-shot mana and one-colour activations, which the encoder refuses; and the empty loops of a cost of no mana or a pool of none, which do not get there.
+
+### Reach
+
+Of 1,675 conditions of Python's goldfish 741 are read by zada-hedron-grinder's 10,000 games and the games of the binary's tests together (`goldfish_reach_zada-hedron-grinder_run2`, `goldfish_reach_tests_run5`: 320 games of the export, 100 random decks of each kind, the games by hand, the replayed tests). 108 that the deck's own games leave without one of their outcomes have it in the tests' games. **329 never take one, each with its reason, none unexplained** (`goldfish_reach_left_run3.txt`, written by `goldfish_step2_scripts/left.py`):
+
+| Why | Conditions |
+|---|---|
+| a value of a card, a land's entry or a cost that is refused | 119 |
+| another engine, a held activation, combat modifiers, haste sources: refused | 104 |
+| a reducer of another kind: refused | 37 |
+| a combo or assembly line with a start piece, an extra cost, creatures, feeders, an Equipment's haste, the commander in a slot, or no piece: refused | 19 |
+| impossible, as the reason beside each says | 50 |
+
+- What the deck's 10,000 games do not take and only the tests' games do, among them: a creature that stays home because its mana keeps a line payable (0 turns of theirs, 76 of the tests'), mana of a creature that could attack in the list of payments, and a payment that the pool cannot make.
+
+### The exporter's own tests
+
+`goldfish_test_inventory_run6`, 11:06 UTC: of the exporter's 430 whole-game tests (19,092 games) 23 deal their own game and need nothing that the port refuses (9 in step 1), 224 games; 10 take what Python's generator deals (4,836 games). `tests/test_goldfish_replayed.py` runs all 33 unchanged on `zada-2`, and the 16 of step 1 on `anvil-2` too: the exporter's literals judge the binary's record first, and then it is held to Python's. 49 pass (`goldfish_replayed_run1.txt`); two of them play 4,500 games, a process each, and run only at the export's 10,000 games.
+
+| The other 397 | Tests | Games |
+|---|---|---|
+| replace a function inside the game | 237 | 1,535 |
+| need what no deck of the three has | 144 | 12,420 |
+| need what broodfire-hatchery has: 12 its combat modifiers, 3 its lands, 1 The Great Henge | 16 | 77 |
+
+An error of the inventory itself, found on this run and mended before it: it took a card cast from the graveyard, which has no use to compare, for a fault, and eight of the exporter's tests failed under it.
+
+### Fields that do not vary
+
+- Over the 100,000 further games every figure of zada-hedron-grinder's is seen not to be zero, `comboLethal` in 6,313 games and the two assembly lines in 4,692 and 15,271. `comboLethal` was the one that anvil-chorus left.
+- What 320 games show of each of its 58 tables' fields: `goldfish_fields_run4`. With the field emptied, no record and no trace changes for `cards.colours`, `is_creature`, `is_legendary`, `mana_delay`, `library_land`, `library_basic`, `library_types`, `tap_used`, `early` and `combo_lines.pieces.cast_from_hand`: all but `mana_delay`, `tap_used` and the last change anvil-chorus's (`goldfish_fields_run3`), and the tests' random decks and built cases hold all of them.
+
+### Refusals and bounds
+
+- **The features still refused are refused twice**: by the encoder, by Python's name and path, one test a kind (`test_refused` and `LINES_REFUSED` in `tests/test_goldfish_tables.py`), and by the binary, as a word that the wire does not have, one a word (`tests/test_goldfish_blood.py`). Among them mana of the two ranks that the port does not have: 1.5, kept back (`manaReserve`; on the wire `mana_reserve`, or a `rank` of 1.5), and 2, one-shot (`manaOnce`, `mana_once`).
+- **What broodfire-hatchery needs of them** (`goldfish_refused_broodfire_run1.txt`, its set-up put to the encoder):
+
+| Refused now | Held by |
+|---|---|
+| mana kept back, the rank 1.5 (`manaReserve`) | High Market |
+| fetch lands (`landCrack`) | Windswept Heath, Bloodstained Mire, Flooded Strand, Wooded Foothills |
+| a hybrid symbol in a cost | Raph & Mikey, Troublemakers |
+| a creature only at a devotion (`conditionalCreature`, `creatureDevotion`) | Xenagos, God of Revels |
+| what draws as a creature enters (`CREATURE_ENTRY_TRIGGERS`), and a reducer by the greatest power | The Great Henge |
+| the hatch engine, haste sources, combat modifiers (ten kinds of them) | the deck's engine tables |
+| haste by an Equipment for a combo line's piece | its combo line |
+
+- One-shot mana (rank 2), a cost with {X}, activations of one colour and the engines of other decks are in none of the three decks.
+- **Sums are bounded by the adapter alone.** What a game can add up (a spell with a line that it keeps payable, `dearest`; the creatures that a spell is copied for, `most_copies`) is at most 2^31 - 1 by the check `together` of `adapter/goldfish_tables.py`, when a request is made and again when it is sent. A deck exactly at each bound plays as Python's does, 200 games, and one more is refused (`test_a_deck_at_the_bound_of_a_games_sums`). **A request written by hand, past the adapter, is held to the bound of each value but not of these two sums.** What then happens depends on the sum, which was put wrongly here before (2026-12-30, corrected):
+
+| Sum of the generic mana of a line's pieces in the hand | The adapter | The binary |
+|---|---|---|
+| to 2^31 - 1 | sends it | plays it |
+| 2^31 to 2^32 - 1 | refuses it | plays it, and rightly: a `Cost` counts in 32 bits without a sign (`mana.blood`). Seen for 2^31, 2^32 - 2 and 2^32 - 1: the pool is asked for that very sum (`test_a_line_past_what_the_adapter_sends_that_32_bits_hold`) |
+| 2^32 and more | refuses it | stops on Blood's overflow check in `Cost.plus`: exit status 101, nothing on stdout, `blood trap: integer_overflow in goldfish:goldfish.Cost.plus` first on stderr. A refusal ends with status 2 and one line of its own |
+
+The tokens count in 64 bits, so the adapter's bound is the only one that a game can meet: to pass 2^64 they would have to be copied for longer than a test can run (inferred).
+
+### Violating cases
+
+266 one-line edits of the Blood source, each built and run against `tests/test_goldfish_blood.py` at 320 games up to the first test that fails (`mutations_goldfish_step2_run1.txt`, 11:52 to 12:19 UTC, the edits in `goldfish_step2_scripts/edits.py`): the 111 of step 1's whose line still stands, and 155 new ones, of `holds.blood`, `lines.blood`, `payments.blood` and what else this step wrote, with each sort made unstable and three of them turned round. The control, no edit, passes. **255 fail**: 239 at an assertion, 9 as the binary refuses a good request or stops, 7 as the adapter refuses the answer. 11 change nothing that an accepted table can show:
+
+| Edit | Why nothing shows it |
+|---|---|
+| 103: the order of convoke's ways, unstable | no two keys are equal |
+| 192, 241: the order of a line's ways, and of the kinds of mana in `payments.blood`, unstable | their keys can be equal, but the lists seen in these games were left in their order all the same. That `sort_by` keeps the order of equals is what the library's documentation says of it, and was not tested here on a long list of them (it is now: both fail, Step 2, after its first review). The same two with the list turned round first (263 to 265, the order of casts among them) fail |
+| 108: a source's count of mana not cleared as the board is read | a card makes the same number of mana at every reading |
+| 126: the attackers' mana left in the pool after combat | they are tapped, so the reading that follows leaves it out |
+| 154: a spell copied without the commander out | such a spell waits for her in the hand, and she never leaves |
+| 167: who stays home, asked with nothing held | it is a loop over nothing |
+| 181, 259: a hold with no cost at all, in the check and in the trace | a line is held only where it can be paid now, so it has a cost |
+| 194: a line's piece with no way to have it | the search for a way over it then finds none, with the same answer |
+| 249: what the kinds left could still pay | it only ends a search that finds nothing |
+
+154 (153 since), 167, 194 and 249 change how much is done, which no game shows; which check sees each: Step 2, after its first review, "Violating cases" (added 2026-12-30).
+
+- The rank of an attacker's mana after combat, which nothing showed in step 1, fails now (66: a cost is asked for after combat).
+- Seven of the new edits passed when first tried (133, 184, 190, 196, 208, 230, 232; raw output not kept). Each fails now: a game by hand was added for a way that a later one betters, and five random decks picked for what they show (`FURTHER` in `tests/test_goldfish_blood.py`).
+- **The exporter's own tests that came with this deck**, alone, on the 155 new edits: each of the 15 short ones fails on 2 to 51 of them; 14 on a literal of their own, for 1 to 15 edits. `test_zada_publishes_valakut_awakening_as_a_land` holds the binary only by its difference from Python's record (`mutations_goldfish_step2_run2.txt`).
+- **The adapter and the bench**: 30 edits, against the tests that need no binary: 26 failed (`mutations_goldfish_step2_run3.txt`). For the other four, 18, 22, 29 and 30, a test each was written, and they fail now (`mutations_goldfish_step2_run4.txt`): haste for two pieces past the bound, a dict that is the only value to its types, a key of a line that the tables do not hold, and which fields of a line are looked at.
+
+### anvil-chorus on the new binary
+
+The first binary of step 2, `zada` (sha1 `02de3363288a1f22f050dba04f0d0848eb0b9669`, milestone A's), took more time for anvil-chorus than `anvil-2`. 100,000 games, 20 rounds in turn, the whole process but for the games' own wall time, over `anvil-2`:
+
+| | `zada` | `zada-2` |
+|---|---|---|
+| Instructions | +7.3% (+7.1% to +7.4%) | +1.8% (+1.5% to +1.9%) |
+| Cycles | +6.8% (+1.4% to +10.4%) | +3.4% (-1.5% to +7.4%) |
+| CPU time | +6.5% (+1.7% to +9.6%), more in 20 of 20 rounds | +2.9% (-1.7% to +7.1%), more in 19 of 20 |
+| The games' wall time | +11.6% (-38.9% to +49.6%), more in 14 of 20 rounds | +8.0% (-21% to +56%), more in 15 of 20 |
+| Peak memory | +0.7% | +1.2% |
+| Raw, load as a round starts | `goldfish_pairs_anvil_run1.txt`, 17.4 to 32.2 | `goldfish_pairs_anvil_run2.txt`, 20.7 to 27.9; its first round began at 27.9, above the 25 that `README.md` asks for: an exception |
+
+The load was above the cores' 18 in most rounds, and the wall time scatters with it (that the load is the cause is inferred): only the first three rows say something of the binaries.
+
+**Cause, measured** by putting one place back at a time and counting instructions, which load does not move (`goldfish_ablations_run1.txt`):
+
+| One place at a time, in `zada-2` | anvil-chorus, over `zada-2` | over `anvil-2` | zada-hedron-grinder, over `zada-2` |
+|---|---|---|---|
+| `zada-2` as it stands | | +1.8% | |
+| the sources that a payment may use looked up by `Vec.contains`, a call, in place of a loop written out | **+3.6%** | +5.4% | +1.8% |
+| a combo line's zones made as sets for an assembly line too, which reads neither | +0.8% | +2.6% | +0.8% |
+| `Pool.pay_each_pip` not marked for inlining: the compiler calls it, once it has a second caller | +0.8% | +2.6% | +0.6% |
+| those three together | **+5.2%** | +7.1% | +3.3% |
+| *without* the pass for mana as a spell is cast | -0.9% | +0.8% | other games |
+| *without* the question who stays home | -0.2% | +1.5% | -0.7% |
+
+- So 5.3 of the 7.1 points that these three runs give `zada` over `anvil-2` (7.08 less 1.77; 7.3 in the pairs above) were how three places were written, most of it one call in the innermost loop. The figures are measured; that the compiler does not put a longer function in place once it has a second caller, and what it does with the loop, is inferred from them. `zada-2` is `zada` without them; none is a change of what is asked or decided, and the answers to 100,000 games of anvil-chorus (`anvil-2` and both binaries) and of zada-hedron-grinder (`zada`, `zada-2`) are the same byte for byte.
+- For zada-hedron-grinder `zada-2` retires 3.3% fewer instructions than `zada` (20 of 20 rounds) and takes 2.8% less CPU time (17 of 20; `goldfish_pairs_zada_run1.txt`).
+- Of the 1.8% that are left, 0.9 are work that Python has and `anvil-2` left out: a look at each permanent, as a spell is cast, for mana that it adds. The rest is not attributed; the question who stays home is 0.2 of it. Left for the speed step.
+
+### Where the binary's time goes
+
+Raw: `goldfish_profile_run3.txt`, 11:41 to 11:42 UTC, load 16 to 9, with its 16 call graphs (`goldfish_profile_run3/`); the scripts are in `goldfish_step2_scripts/`. macOS `sample` at 1 ms, 8 fresh processes a build, 100,000 games each; the share of a run's samples, median (least to most):
+
+| | `--lto thin`, as listed, 18,017 samples | without it, 19,454 samples |
+|---|---|---|
+| The assembly lines priced | 28% (26% to 28%) | 27% (25% to 29%) |
+| The search for a payment | 22% (21% to 23%) | 21% (19% to 23%) |
+| The combo lines priced | 14% (13% to 15%) | 16% (15% to 18%) |
+| The board read for mana | 8% (7% to 9%) | 8% (6% to 8%) |
+| The zones as sets, for both kinds of line | 5% (5% to 6%) | 8% (6% to 8%) |
+| Reductions of a spell's cost | 3% (3% to 4%) | in the rest |
+| The rest of a game | 16% (15% to 17%) | 17% (15% to 18%) |
+
+- **Nearly half of the time is what the lines cost** (47%), and most of that the hand and the library made into sets at each pricing, 65 times a game for the assembly lines: the same place as in step 1, and the first for the speed step.
+- The search for another payment is under 0.1%.
+
+Allocations (`goldfish_allocations_run4.txt`): 5.5 a game after a chunk's first, 1.7 kB, in 35% of the games (anvil-chorus: 1.57, 1.3 kB, 14%); 29 to 45 in the first game of a chunk, and 365 in one chunk's. By site, of 54,500 copies of a list in the 10,000 games: 14,089 are of a card list as a card is cast (`Game.cast_one`), the most of any one list; 22,818 of a pool's two lists, for a payment that is tried on the copy (`Pool.keeps`, `Game.loses_hold`); 15,486 of the holds' two (`Game.pay`); 2,156 of the attackers (`Game.keep_home`).
+
+### The benchmark
+
+**Of `zada-2`; run 6, of `zada-3` and on a quieter machine, is the one to quote (Step 2, after its first review).** Raw: `goldfish_compare_run5` (`.json` holds every sample), 11:20 to 11:38 UTC, started at a load of 31.4, above the 25 that `README.md` asks for (an exception), `bench/goldfish_compare.py` as in step 1's run 4: zada-hedron-grinder's 10,000 games of the export in 16 chunks, four sides in turn, a warm-up round left out, n = 10 a side and layout. Before the timing each side played the games and gave Python's records; the patched Python was let in on its 100,000 further games. Load before a sample: 6 to 25 on one core, 7 to 43 with 16 processes, on 18 cores.
+
+Median (least to most); a multiple is pinned Python over the side, round by round, and the patched Python over it below that.
+
+One core:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 36.16 (34.19 to 52.25) | 26.85 (23.81 to 31.20) | 0.300 (0.281 to 0.326) | 0.352 (0.322 to 0.377) |
+| over pinned | | 1.44x (1.23x to 1.93x) | 126x (106x to 171x) | 107x (93x to 151x) |
+| over patched | |  | 88x (81x to 102x) | 77x (72x to 84x) |
+| End to end, CPU s | 36.16 (34.19 to 52.25) | 26.85 (23.81 to 31.20) | 1.043 (0.928 to 1.181) | 2.573 (2.294 to 2.782) |
+| over pinned | | 1.44x (1.23x to 1.93x) | 37x (30x to 53x) | 15x (13x to 22x) |
+| over patched | |  | 27x (24x to 28x) | 11x (10x to 12x) |
+| End to end, wall s | 36.91 (34.24 to 66.21) | 27.55 (23.85 to 42.46) | 1.089 (0.929 to 2.134) | 2.774 (2.295 to 3.226) |
+| over pinned | | 1.43x (1.14x to 2.4x) | 37x (23x to 66x) | 15x (12x to 27x) |
+| over patched | |  | 26x (20x to 30x) | 11x (8.8x to 13x) |
+| End to end, peak memory, MiB, Blood's two processes summed, an upper bound | 70.5 (64.6 to 73.4) | 70.3 (64.4 to 71.2) | 106.5 (105.6 to 109.2) | 175.6 (172.6 to 178.2) |
+| over pinned | | 1.0x (-1.1x to 1.1x) | -1.5x (-1.6x to -1.5x) | -2.5x (-2.7x to -2.4x) |
+| over patched | |  | -1.5x (-1.7x to -1.5x) | -2.5x (-2.8x to -2.5x) |
+| Peak memory of what plays, MiB | 57.7 (50.2 to 58.7) | 57.7 (51.8 to 58.0) | 9.9 (9.4 to 10.7) | 41.0 (40.5 to 41.9) |
+| over pinned | | 1.0x (-1.2x to 1.1x) | 5.7x (5.0x to 6.3x) | 1.4x (1.2x to 1.4x) |
+| over patched | |  | 5.8x (4.8x to 6.2x) | 1.4x (1.2x to 1.4x) |
+
+16 processes, a chunk each:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 51.04 (47.04 to 51.83) | 36.10 (34.54 to 37.62) | 0.374 (0.365 to 0.396) | 0.419 (0.408 to 0.449) |
+| over pinned | | 1.41x (1.33x to 1.45x) | 134x (127x to 141x) | 118x (112x to 124x) |
+| over patched | |  | 95x (89x to 101x) | 86x (81x to 90x) |
+| End to end, CPU s | 51.05 (47.04 to 51.84) | 36.10 (34.54 to 37.63) | 1.801 (1.714 to 1.862) | 3.463 (3.283 to 3.558) |
+| over pinned | | 1.41x (1.33x to 1.45x) | 28x (27x to 30x) | 14x (14x to 15x) |
+| over patched | |  | 20x (19x to 21x) | 10x (10x to 11x) |
+| End to end, wall s | 7.43 (3.73 to 13.07) | 5.27 (3.45 to 6.59) | 1.476 (1.337 to 1.558) | 3.105 (2.861 to 3.435) |
+| over pinned | | 1.40x (1.07x to 2.0x) | 4.9x (2.8x to 8.4x) | 2.4x (1.30x to 4.2x) |
+| over patched | |  | 3.6x (2.6x to 4.7x) | 1.65x (1.21x to 2.1x) |
+| End to end, peak memory, MiB, the processes summed, an upper bound | 754.8 (751.9 to 756.1) | 752.8 (751.5 to 756.3) | 145.7 (144.1 to 148.4) | 211.0 (208.9 to 213.3) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 5.2x (5.1x to 5.2x) | 3.6x (3.5x to 3.6x) |
+| over patched | |  | 5.2x (5.1x to 5.2x) | 3.6x (3.5x to 3.6x) |
+| Peak memory of what plays, MiB, summed | 690.0 (687.2 to 690.9) | 687.1 (686.1 to 687.6) | 52.6 (51.4 to 53.2) | 81.1 (80.0 to 82.1) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 13x (13x to 13x) | 8.5x (8.4x to 8.6x) |
+| over patched | |  | 13x (13x to 13x) | 8.5x (8.4x to 8.6x) |
+
+### Which figure to quote for this deck
+
+Less CPU time, by the median of ten pairs:
+
+| | Over pinned Python | Over patched Python |
+|---|---|---|
+| **The engine on the same games** (Python's own libraries, read from the request), one core | **107x** | **77x** |
+| the same, 16 processes | 118x | 86x |
+| The engine as an export would run it (its own shuffles: other games off the same seeds), one core | 126x | 88x |
+| the same, 16 processes | 134x | 95x |
+| End to end as an export would run it, one core | 37x | 27x |
+| the same, 16 processes | 28x | 20x |
+
+- **Like for like is the first row**: 36.16 s of Python's CPU time against 0.352 s. anvil-chorus's was 107x and 72x (step 1).
+- End to end in wall time, as an export would run it: 1.09 s on one core against 36.9 s (37x; 23x to 66x, load 6 to 25), 1.48 s with 16 processes against 7.4 s. **That last is no figure to quote, 4.9x over pinned and 3.6x over patched Python** (corrected 2026-12-30): it goes with the load. That the load is its cause is inferred, not measured, though it stood here as a fact. The two rounds that began at a load of 7 to 12 give 2.8x and 4.0x over pinned, 2.6x and 2.8x over patched; the eight at 17 to 43 give 3.6x to 8.4x. Python's 16 processes need the cores for longer than Blood's, so they may lose more to others' work (inferred). **One process is the better layout** here too: 26% less wall time and 42% less CPU time than 16.
+- **Most of what is left is Python's**: 71% of Blood's end-to-end CPU time on one core (69% to 73%), 79% with 16 processes; on Python's games 86% and 88%.
+- **Memory is worse on one core**: 1.5x that of either Python by the median, up to 1.7x in a round, as the asking Python holds all 10,000 records. With 16 processes it is 5.2x less by the median. Both are upper bounds of what is held at once: the peaks of the processes added, each at its own time (two for Blood on one core, 17 for each side with 16).
+
+### What the port does not repeat for this deck
+
+**This table's sizes are wrong, and `zada-2` left out more than it lists (corrected 2026-12-30).** They count the times that a line is run (`goldfish_lines_run2.txt`, 200 games), and a pass over two lines, or a loop's last look, more than once: the hybrid symbols are 1,113 a game in that file and not 2,450, the pieces looked at for the hand's 974 and not 2,070. The table to read is "What the port does not repeat, counted" (Step 2, after its first review). As it stood:
+
+By the policy of step 1; the list is not claimed to be complete. Steps a game, a step being one element of a pass (`goldfish_lines_run2.txt`, 200 games):
+
+| Pass | Exporter | Steps a game |
+|---|---|---|
+| *New with this deck* | | |
+| ten kinds of hybrid symbol counted in each cost that is compared, all none | 7317 | 2,450 |
+| the pieces in the hand as a set of their own, for each combo line | 7591 | 2,070 |
+| the permanents by name a second time, for each pricing of the combo lines | 7526 | 330 |
+| what fills each slot of an assembly line, for a tutor that would spend it, and the search for objects that no line asks for | 7702 to 7712 | 480 |
+| a graveyard counted, creatures that a line needs, a piece that has to be cast last, an extra cost | 7530, 7537 to 7545, 7589, 7595 | 3,080 |
+| *Step 1's list, in this deck* | | |
+| the lands' grants | 6966 | 1,300 |
+| board terms, Urza's grant, "each land is" | 7130, 7245, 7254 | 740 |
+| the names out and the pool's sources, for improvise | 5622, 9676 | 900 |
+| activations of one colour | 5133 to 5137 | 1,910 |
+| the groups of the mana that a payment uses | 5277 | 410 |
+| first spells of a turn, creatures' entry triggers | 5705, 8821 | 190 |
+| mana that ends, landfall, one-shot mana, land fetches, haste, once or twice a turn | 9924, 8248, 8933, 9119, 10519, 10584 | 500 |
+| the turn's record, one pass for each figure, and the attackers read again | 7738 to 7743, 10566, 10586, 10754 | 840, where the port makes one pass |
+| the mana left after the pips sorted again | 5271 | 920 sorted, where the port goes twice through the order it has |
+| a reference to each permanent that the pool has read | 7308 | 280 |
+| every permanent looked at to tap those that paid | 8845 | 110 |
+
+- Mana as a spell is cast (10137) was on step 1's list and is done now, for both decks.
+- What repeating them would cost was not measured. Step 1's estimate, 10% more CPU time, was of stand-ins and of the other deck; this deck's list is longer.
+
+### What broodfire-hatchery would take
+
+**Inferred.** What zada-hedron-grinder took, against the estimate of 0.3 to 0.5 of step 1, the upper end the likelier:
+
+| | Step 1 | Step 2 |
+|---|---|---|
+| To milestone A's report (the export's games equal, fidelity, other decks) | 77 min and more (20:04 UTC to its last run's end, 21:21) | 83 min (08:29 to 09:52 UTC) |
+| From the assignment to milestone B's report | 4 h 46 min | about 5 h 30 min (08:29 to 14:00 UTC), 4 h of it milestone B, most of that checks that run one after another |
+| Lines of Blood | 2,552 | 984 more, 147 replaced |
+| of adapter and bench | 520 | 490 more |
+| of tests | 980 | 870 more |
+| Reused as it was | | the harness, the trace, the merge, the benchmark, the profile, parity and reach; the shuffle, the board, convoke and the land searches |
+
+- By lines it was 0.4 of step 1, by time as long to milestone A and 1.2 of it in all: what the games do not show (the two counters above, the random decks that show them) took the time, not the writing.
+- Three places rest on it that no permanent leaves the battlefield, and have to be written again for a deck in which one does: `Pool.read_as_it_stands` (the board is as it was read if as many permanents are there, tapped as before), `Pool.refresh` (what a source has unspent is counted anew only for the permanents that are out) and `Board.places` (a permanent's place on the board is found by its id, and nothing moves one).
+- For broodfire-hatchery the statements beside are some 259 (29% of step 1's 892; zada-hedron-grinder's were 204). What it changes goes deeper into what stands: a rank that is not a whole number in Python (1.5), permanents that leave (fetch lands), creatures that come from the library (the hatch), several combats a turn. **Likely 0.5 to 0.8 of step 1's lines, some 1,300 to 2,000, and as long as this step or up to half longer**, with a few hours of checks at the end that run whole for three decks.
+
+### The tests as handed over
+
+- All goldfish tests at 320 games a deck, both binaries: 1,094 passed in 286.87 s (`goldfish_tests_run11.txt`, 13:55 to 14:00 UTC), after the last edit of source and tests.
+- Coverage (`goldfish_coverage_run10.txt`, 13:33 to 13:44 UTC, load 16 to 24, 1,094 passed): 100% of each goldfish file of `adapter/` and `bench/`, but `goldfish_trace.py` 99%, `goldfish_compare.py` 99% and `goldfish_parity.py` 95%, whose missed lines are `--same-as`: its test runs them from another checkout, which is not counted.
+- `tests/test_stages.py`: 7 pass and 7 fail, one for each binary of the mana engine, none of which is built where this was written (`goldfish_stages_run1.txt`). Nothing of the mana engine is changed.
+
+Runs that were cut short or replaced:
+
+- `goldfish_random_decks_run2.txt` was stopped by hand after eight minutes: Python was still at one deck, a payment of which has too many ways. Run 3 leaves out a deck that takes Python more than 60 s, and names it.
+- `goldfish_tests_run10.txt` (1,091 passed) came before three of the four tests of the adapter's edits.
+- The first run of the mutations of the source was stopped at the 45th edit, and gone on with once Python's games were kept from one edit to the next; that and two more until each edit was settled are not kept. `mutations_goldfish_step2_run1.txt` is of the whole list, in one go, on the tests as they stand.
+
+## Step 2, after its first review
+
+2026-12-30, base `068e6d37`, working tree. The binary `zada-3`: `goldfish/`, built with `--lto thin`, sha1 `d2910bcb8afa4c34303e830abed6331c9a4fc851`, 3,578 lines of Blood. It takes the place of `zada-2` (`c51a2fca...`), which is in no commit; what the sections above say of `zada-2` stays as its record. No game, no trace entry and no counter of any accepted table was wrong in `zada-2`: what changed is how much of Python's work is done again.
+
+### Work that `zada-2` left out
+
+It stopped in three places where Python goes on. None is a pass of bookkeeping, so the owner's answer on the policy does not cover them.
+
+| | Python, and `zada-3` | `zada-2` | Times a game: zada-hedron-grinder, anvil-chorus |
+|---|---|---|---|
+| A combo line's missing pieces | finds out where every one is (7594), then looks for ways to have each | stopped at the first with no way to have it: 312 a game (`goldfish_lines_run2.txt`) | 735 zones, none |
+| An assembly line's slots | asks each whether it is open (7687), then makes the library a set (7691), then looks for tutors | made the set as Python does, but stopped at the first open slot with no tutor | 229 slots; 89 slots |
+| An instant or a sorcery as it is cast | counts the creatures where the commander is out (10164), copied or not | counted them only for a spell that she copies | 2.8 counts, none |
+
+- **Held to Python's count, game by game**: `goldfish_step2_scripts/searches.py` builds the source with three counters of the trace put to these questions and counts Python's from outside. All 1,600 games of each deck are equal in all three (`goldfish_searches_run1.txt`, `run2`, 14:45 to 14:46 UTC). The same source made to stop early in one of the places differs from Python in 1,364, 1,600 and 1,268 of zada-hedron-grinder's games.
+- **What it costs**, 100,000 games, 20 rounds in turn, the whole process, over `zada-2`: zada-hedron-grinder +9.9% instructions (+9.7% to +10.0%), +7.3% cycles, +7.1% CPU time (+3.2% to +10.0%, more in 20 of 20 rounds; `goldfish_pairs_zada_run2.txt`, load 13 to 17). anvil-chorus is below.
+- How the library is searched is the port's own (a list gone through, or a set of bits), as the policy lets it be; how often is Python's.
+
+### Every early exit, beside Python's
+
+`goldfish_step2_scripts/exits.py` lists each line in the nine files of a game that has a `return`, `break` or `continue`, an `.any(`, an `&&` or an `||`, whatever stands behind it, with what Python does there, read by hand, and fails on a line with no verdict: 147 (`goldfish_exits_run2.txt`), and the three above, which are none any more. **Corrected:** `goldfish_exits_run1.txt` had 116. Its pattern took an `&&` or an `||` only before a call of some receivers, so 31 lines were not on it, `paid == 0 || augment(...)` (`pool.blood:513`) and `found && !holds.are_free()` (`pool.blood:239`) among them. All 31 have a verdict now, and none of them stops where Python goes on but `pool.blood:239`, whose row was there under `holds.blood:46`.
+
+**A test of the suite holds it**: `test_every_early_exit_has_a_verdict` runs the script on the source, which has to pass, and on the source changed in three places, which has to fail.
+
+**Corrected 2026-12-30: two of the three were not the early stops of `zada-2`.** They were a bare `break` put after a line. `zada-2` had no such line: it had one loop where Python has two, and the exits of the two forms are the same, line by line. With the two loops of `add_supplies` or of `assembly_costs` fused into one (which builds, and gives the same answers in 100,000 games of each deck) the script ended with 0, so the test did not guard what this section said it does (raw output not kept). **Corrected again: the fused forms are not `zada-2`'s functions.** They keep every exit line as it stands now. `zada-2`'s had other exit lines, on which the script failed before too, with no loops listed (raw output not kept); and its `assembly_costs` made the library's set once, at the first open slot, where the fused form makes it at each. Now:
+
+- The script lists every loop too, each `for`, `loop` and `while` by its text, and of each line how far in it is: 147 places, with the verdicts of before, and **132 loops** (`goldfish_exits_run4.txt`): 131 in rows of their own, and `pool.blood:409`, a `while` with an `&&`, which is one of the 147. Counted by the pattern that begins a line, or stands behind `= `, with `for`, `loop` or `while`. (133 stood here, of `goldfish_exits_run3.txt`: 131 and two messages of a refusal with the word "for" in them.) Seven verdicts had no reason beside them; each has one now.
+- The test's cases are the two searches fused into one loop, and the creatures counted for a copied spell alone. The script fails on each, and names the line that is gone. It fails on the two functions as `zada-2` had them as well (`goldfish_exits_seen_run1.txt`).
+- **What it still does not see**: work moved from one loop into another while both stay, or taken out of one; a refusal, by a `?` (9 lines of `game`, 5 of `deals`) or a `fail` (8 of `deals`), which ends the run and not a search; and what follows. **For work that no list of lines can show, `searches.py` is the guard**: it counts the zones, the slots and the creature counts of every game on both sides.
+
+**What neither sees**: work behind a plain `if` or `match` with none of those words; a range or a list that is shorter than Python's, and a step that is not there at all; where a function of the library stops inside (`contains`, `retain`). `searches.py` stays a script beside it: it builds nine binaries (four until 2026-12-30).
+
+Blood's line, and the exporter's in brackets:
+
+| Verdict | Places | |
+|---|---|---|
+| Restored | 3 | `lines` `add_supplies` (7594), `assembly_costs` (7687); `game` `copies_of` (10164) |
+| Python stops here too | 76 | `game` 119 (6746), 185 (6754), 208 (10682), 213 (10695), 224 (6811), 229 (6813), 240 (10022), 245 (10091), 262 (10094), 271 (10164), 286 (3298), 289 (9976), 290 (10001), 321 (9681), 343 (8876), 344 (9707), 403 (4736), 404 (4738), 411 (4688), 439 (7661), 450 (9447), 455 (9451), 463 (9466), 497 (10570), 499 (10570), 524 (10538); `casts` 12 (5548), 60 (5638), 62 (5638), 67 (5651), 83 (5594), 99 (5647), 101 (5649), 113 (5651); `lines` 95 (6002), 118 (7630), 145 (7341), 151 (7345), 157 (7347), 163 (7350), 182 (7587), 194 (7555), 206 (7575), 215 (7583), 232 (7554), 242 (7611), 246 (7630), 264 (7688), 272 (7697), 276 (7698); `payments` 161 (5322), 164 (5325), 182 (5365); `pool` 83 (7290), 104 (7249), 127 (7107), 240 (5104), 259 (5119), 267 (5119), 276 (5108), 282 (5355), 286 (5113), 332 (5078), 343 (5149), 347 (5151), 358 (5160), 365 (5178), 371 (5180), 383 (5187), 439 (5250), 442 (5265), 483 (5265), 510 (5258), 513 (5261), 515 (5262); `mana` 97 (7336) |
+| Nothing is passed over: the least of a sort kept, a comparison's fields, a value | 51 | `game` 137 (6671), 141 (6674), 156 (6722), 160 (6718), 162 (6717), 166 (6725), 226 (6816), 336 (9703), 379 (8209), 405 (4703), 407 (4712), 477 (2932), 542 (10531), 580 (7761); `casts` 123 (5653), 126 (5653), 127 (5653), 128 (5653), 129 (5653), 145 (5656), 176 (6895), 177 (6899), 179 (6897), 188 (6918), 191 (6920), 193 (6925), 194 (6927), 195 (6929), 196 (6931), 197 (6933); `holds` 46 (5119); `payments` 120 (5307), 148 (5305), 170 (5329); `pool` 87 (7295), 101 (7276), 121 (7276), 247 (8848), 312 (5196), 314 (5125), 316 (5126), 318 (5126), 333 (5082); `board` 63 (2922), 201 (4673), 249 (7801); `mana` 34, 60 (5311); `deals` 27, 65, 105 |
+| The same question by another structure: a list gone through where Python has a set or a dict | 16 | `game` 518 (10542); `casts` 84 (5594), 139 (5655); `lines` 43 (7523), 96 (6006); `payments` 99 (5305), 117 (5305), 188 (5363); `pool` 133 (10535), 353 (5155), 409 (5174), 412 (5174), 433 (5210), 454 (5271), 469 (5271); `board` 120 (5522) |
+| Left out | 3 | `pool` 239 (5104; the question itself is 5119's): where the first cost of every line to keep is nothing, Python asks the pool for it, 0.04 times a game; `board` 164 (4646) and 170 (4641): the lands' types and the legendary creatures listed before `any` stops, in the table below |
+| No caller | 1 | `board` 112, a function that nothing uses |
+
+### What the port does not repeat, counted
+
+Elements a game, each counted as the pass takes it from what it goes through, 320 games a deck (`goldfish_step2_scripts/passes.py`; `goldfish_passes_zada-hedron-grinder_run3.txt`, `goldfish_passes_anvil-chorus_run3.txt`; run 2 has the same counts to one place). Python's: the exporter's functions compiled again in memory with a count at every loop, comprehension, `set`, `list`, `sorted` and `sum`. The port's: a counter of the trace put to the loop that does the same, in a build of its own a row. Both must give the exporter's own games. Left out is Python's count less the port's, and nothing where the port's is the larger. **It is an inventory by counts of elements, not a measurement of work**: which loop of the port's stands beside a pass, and that none does, is by reading, and the totals are approximate (below, "The whole account"). It takes the place of step 1's table and of step 2's, whose sizes counted the times a line is run.
+
+| Pass | Exporter | zada-hedron-grinder: Python | the port | left out | anvil-chorus: Python | the port | left out |
+|---|---|---|---|---|---|---|---|
+| *Over a value that the encoder refuses unless it is empty* | | | | | | | |
+| ten kinds of hybrid symbol counted in each cost that is compared | 7317 | 1,026 | none | 1,026 | none | none | none |
+| the lands' grants, asked over the permanents for each land that is read | 6966 | 1,044 | none | 1,044 | 1,279 | none | 1,279 |
+| board terms, Urza's grant, 'each land is', at each reading of the board | 7130, 7245, 7254 | 621 | none | 621 | 744 | none | 744 |
+| 'each land is', as a land that asks for a land type enters | 4614 | 6.6 | none | 6.6 | 6.0 | none | 6.0 |
+| the names out, the reducers and the pool's sources, for improvise (for convoke the port has the last too) | 5622, 5623, 5629, 9676 | 802 | none | 802 | 799 | 0.14 | 799 |
+| the mana looked through for activations of one colour, at each try of a payment | 5133 | 523 | none | 523 | 409 | none | 409 |
+| the groups of the mana that a payment uses, and what of it was fixed | 5277 | 284 | none | 284 | 263 | none | 263 |
+| the choices of one-shot sources and of activations, the choice of none alone | 5165, 5166, 5231 | 203 | none | 203 | 145 | none | 145 |
+| a reducer's amount of each of six kinds, as a cost is reduced (the port: the generic one) | 5745 | 394 | 65.6 | 328 | 346 | 57.7 | 288 |
+| first spells of a turn, creatures' entry triggers, at each cast | 5705, 5706, 5714, 8820 | 186 | none | 186 | 227 | none | 227 |
+| mana that ends, landfall, one-shot mana, land fetches, haste, once or twice a turn | 9923, 8247, 8248, 8932, 9118, 10519, 10584 | 509 | none | 509 | 583 | none | 583 |
+| one-shot mana again, for what of a pool lasts | 5072 | 23.1 | none | 23.1 | 23.8 | none | 23.8 |
+| a combo line with a start piece looked for | 7530 | 262 | none | 262 | none | none | none |
+| the pieces of a line in the graveyard counted, for one cast from there | 7595 | 726 | none | 726 | none | none | none |
+| the pieces in the hand as a set of their own, for a tutor that is fed | 7591 | 848 | none | 848 | none | none | none |
+| a line's pieces as a set, for a card that its ways would take | 7641, 7643 | 140 | none | 140 | none | none | none |
+| what fills each slot of an assembly line, for a card that its tutors would take | 7702, 7703, 7704, 7708, 7709, 7712, 7713 | 278 | none | 278 | none | none | none |
+| *Kept, sorted or gone through in another way* | | | | | | | |
+| the permanents by name, for each pricing of the combo lines | 7523, 7526 | 561 | 278 | 283 | none | none | none |
+| the hand as a set, for each pricing of an assembly line | 7686, 7691 | 687 | 349 | 337 | 238 | 119 | 118 |
+| the turn's record | 7738, 7739, 7740, 7741, 7743 | 421 | 109 | 313 | 478 | 121 | 357 |
+| the attackers of a turn | 2921, 2932, 2943, 2945, 10534, 10559, 10565, 10566, 10571, 10572, 10573, 10576, 10586, 10600, 10754 | 557 | 136 | 422 | 621 | 147 | 474 |
+| the mana that a try of a payment may use, listed and sorted, and the rest of it for generic | 5210, 5246, 5252, 5253, 5267, 5270, 5271, 5276 | 3,636 | 3,751 | none | 2,773 | 2,848 | none |
+| the pool's mana by its source, for each payment looked for | 5154, 5157, 5160 | 513 | 175 | 338 | 402 | 137 | 266 |
+| what a payment uses and what it leaves | 5125, 5126, 5195 | 104 | 49.9 | 54.0 | 100 | 43.9 | 56.4 |
+| the board read for mana: who makes some, which, how much of it is new | 7090, 7200, 7243, 7249, 7257, 7293, 7299, 7301, 7302 | 954 | 337 | 617 | 1,096 | 392 | 704 |
+| a reference to each permanent that the pool has read | 7308 | 223 | none | 223 | 265 | none | 265 |
+| every permanent looked at to tap those that paid | 8845 | 95.6 | 24.7 | 70.9 | 83.1 | 27.4 | 55.6 |
+| a pool's sources and taps, listed anew for each pool made (the port: for a pool on trial) | 5029, 5030, 5031 | 317 | 32.1 | 285 | 316 | none | 316 |
+| a cost's seven kinds as a tuple, to compare it | 7316 | 718 | none | 718 | none | none | none |
+| the hand without its repeats, listed and gone through | 3296, 9974 | 230 | 119 | 111 | 155 | 79.2 | 75.5 |
+| the hand listed anew for each land that may be played, the commander's colours as a set | 6833, 6847, 6848 | 173 | none | 173 | 151 | none | 151 |
+| a land's colours put together from its mana (the encoder: once) | 4660 | 24.9 | none | 24.9 | 40.1 | none | 40.1 |
+| the hand gone through for a mulligan, and for the card to the bottom | 6666, 6669, 6715, 6717 | 29.1 | 14.6 | 14.6 | 24.3 | 12.2 | 12.2 |
+| the words of a spell's type line, for a reducer's filter (the encoder: once) | 3403 | 20.1 | none | 20.1 | 26.9 | none | 26.9 |
+| what a land that enters asks of the lands or permanents out | 4615, 4641, 4644, 4646 | 8.5 | 2.0 | 6.5 | 14.6 | 3.9 | 10.7 |
+| the card that a way uses, as a set of one | 7581, 7621, 7694 | 173 | none | 173 | none | none | none |
+| the holds that a payment has to keep | 5109, 5119 | 1.9 | 1.8 | 0.04 | none | none | none |
+| the list, made anew, that a loop goes through, beside the loop (added 2026-12-30, run 4) | 5524, 5706, 5714, 8845, 8932, 9118, 9923 | 421 | none | 421 | 582 | none | 582 |
+| *A question to the pool, no pass over a dictionary* | | | | | | | |
+| whether the pool still pays each cost of a hold, a cost of nothing among them | 5108, 5119 | 2.6 | 2.5 | 0.04 | none | none | none |
+| Left out, the passes together: superseded, without the row added | | | | 11,992 | | | 7,696 |
+| **Left out, the passes together** (run 4) | | | | **about 12,400** | | | **about 8,300** |
+| **and the sums of costs that the encoder makes once** (7619, below; run 4) | | | | **about 6,000** | | | none |
+
+**The whole account** (`goldfish_passes_zada-hedron-grinder_run4.txt`, `goldfish_passes_anvil-chorus_run4.txt`, 17:03 to 17:05 UTC). Each count is exact for its 320 games; which of the four a pass is in is by reading. So the parts are given to two or three figures:
+
+| Elements a game that Python goes through | zada-hedron-grinder | anvil-chorus | How it is told |
+|---|---|---|---|
+| **Left out** | **18,400** (47%) | **8,300** (46%) | |
+| - over a value that the encoder refuses unless it is empty | 7,800 | 4,800 | counted in Python; that the port has no such loop, by reading |
+| - kept, sorted or gone through in another way | 4,600 | 3,500 | counted on both sides where the port has a loop for it; which loop, by reading |
+| - the sums of costs that the encoder makes once | 6,000 | none | counted in Python: 662 costs, and the eight parts of each |
+| **Done differently: the port does other work in its place**, more or less, not counted | **2,200** | **1,000** | by reading |
+| - a cost's pips listed, once a question, 72.3 times a game for zada-hedron-grinder; the port lists them at each try of a payment that has mana enough, up to 121.9 | 670 | 490 | |
+| - the names out counted once for all reducers; the port goes through the permanents once for each | 540 | 400 | |
+| - the lands out, and the library for a land and then those found; the port, every permanent, and the library once | 50 | 120 | |
+| - the sums of costs of which the port keeps a running one | 910 | none | |
+| The same, element for element | 13,000 | 4,800 | by reading, `SAME` in the script |
+| What the port goes through too in the passes of the table above | 5,300 | 3,900 | the rest: counted on both sides, up to Python's count |
+| In passes of fewer than 20 elements, which nobody looked at | 150 | 150 | |
+| **Together** | 38,978 | 18,127 | counted |
+
+**The list is not claimed to be complete, and no figure of it says what the work would cost**: an element of one pass is not worth one of another.
+
+**Superseded:** what stood here gave 21,507 and 6,366 elements as "in passes that the port makes too". 6,892 of zada-hedron-grinder's are the sums of mana costs, most of which it does not make; 421 and 582 are lists made only to be gone through once more, which it does not make either; and 1,260 and 1,002 are done differently.
+
+**Corrected.** The first count (`goldfish_passes_*_run1.txt`) gave 10,553 and 6,880 left out, from Python's side alone:
+
+- It took for left out what the port does. A payment that has to keep a line's cost asks the pool for it in the port as in Python: 2.57 costs a game in Python and 2.52 in the port, where 2.6 were given as left out. The mana left after a payment's pips is gone through by the port too; it goes through more than Python in a try of a payment.
+- It took a pass for the whole of a row where Python has two (4614 and 4615), and it did not see some passes at all (a cost made a tuple), or of a row only some (the attackers, the board read for mana, the names out, the pool's mana by its source).
+
+**Left out and not bookkeeping.** Two sums of mana costs. Put to the owner on 2026-12-30 and accepted the same day; they stay left out:
+
+| | Exporter | zada-hedron-grinder | anvil-chorus |
+|---|---|---|---|
+| What a way to a combo line's piece costs, added up from its card, its use and its parts. Python does so in the game, for each way that it finds; the encoder does it once, as the tables are made | 7619 | 221 sums of three costs, 5,298 additions | none |
+| What the ways chosen so far cost, with the line's cards in the hand. Python adds it up from the first at each step of the search; the port keeps a running sum | 7339, 7637 | 103 sums, 807 additions; 0.2 sums and 4 additions more for a line that lacks nothing | none |
+
+The second is another order of adding, not less of it: the port makes 160 sums of two costs a game for the same, 55 as it takes a way and 105 of the cards in the hand, which it adds up for a line that then lacks a piece too.
+
+Beside them, a question to the pool that is not asked: whether it pays a cost of nothing, 0.04 times a game for zada-hedron-grinder (5119; "5104, 5108" stood here, which are the lines around it). Python's pool answers it before it looks for a payment (5147): no decision, no question of the trace and no counter depends on it. Named to the owner on 2026-12-30 with the other figures, and left out.
+
+- On step 1's list and done since `zada`: mana as a spell is cast (10137).
+- Where the port does more than Python: the permanents gone through once for each reducer, where Python counts the names out once (5521); and all the permanents for the colours of the lands that are out, for each land that may be played, where Python has the lands in a list of their own (6830).
+- **What repeating them would cost is not measured.** Step 1's estimate, 10% more CPU time, was of stand-ins, for anvil-chorus, and for less than this list.
+
+### The same checks on the new binary
+
+| Check | Result | Raw |
+|---|---|---|
+| Parity and fidelity, the export's 10,000 games of each deck | all records, questions (count and CRC-32) and four counters equal; the games' sha256 `2462abb5...37fcb0` and `5792c86f...ef534ab`, as before | `goldfish_blood_run5.txt`, 14:18 to 14:19 UTC, load 6 |
+| The published `goldfish` and `comboAssembly` sections | equal, as JSON text, for each deck | the same |
+| The binary's own shuffles, 10,000 games a deck | 143 and 133 figures, each mean within 5 standard errors of Python's | the same |
+| Parity and fidelity, 100,000 further games of each deck | all equal | `goldfish_parity_run5` (zada-hedron-grinder), `run6` (anvil-chorus), 14:20 to 14:21 UTC |
+| The same 100,000 of zada-hedron-grinder on the patched Python | the pinned Python's records and libraries | `goldfish_parity_patched_run3` |
+| 2,400 decks drawn at random off zada-hedron-grinder's tables, ten games each | in 23,960 games of 2,396 every record, digest and count is Python's. The same four of `at_random` as before were not run on either side to the end | `goldfish_random_decks_run4.txt` |
+| The exporter's own whole-game tests | 49 pass: 33 on `zada-3`, 16 on `anvil-2` | `goldfish_replayed_run2.txt` |
+
+### anvil-chorus on `zada-3`
+
+100,000 games, 20 rounds in turn, the whole process but for the games' own wall time, over `anvil-2` (`goldfish_pairs_anvil_run3.txt`, load 14.7 to 22.0 as a round starts):
+
+| | `zada-2` | `zada-3` |
+|---|---|---|
+| Instructions | +1.8% (+1.5% to +1.9%) | +2.6% (+2.3% to +2.8%) |
+| Cycles | +2.2% (-6.8% to +14.1%), more in 13 of 20 rounds | +1.3% (-7.8% to +8.9%), more in 15 of 20 |
+| CPU time | +3.1% (-5.1% to +15.1%), more in 14 of 20 | +2.0% (-8.1% to +9.4%), more in 16 of 20 |
+| The games' wall time | +2.3% (-33% to +52%), more in 12 of 20 | +1.6% (-18% to +11%), more in 12 of 20 |
+| Peak memory | +0.9% | +0.6% |
+
+The answers of the three are the same byte for byte. `anvil-2` asked every slot and `zada-2` did not, so `zada-2`'s 1.8% was net of work left out. Each of the three functions as `zada-2` had it, in `zada-3` (`goldfish_ablations_run4.txt`):
+
+| Instructions, over `zada-3` | anvil-chorus | zada-hedron-grinder |
+|---|---|---|
+| `add_supplies`: where the missing pieces are | none | **-7.8%** |
+| `assembly_costs`: the slots asked | -0.9% | -1.3% |
+| `copies_of`: the creatures counted | +0.1% | -0.2% |
+| all three | -0.3% | -9.0%, which is `zada-2`'s count to 0.3% |
+
+- So most of it is the library gone through for some 420 pieces more a game.
+- The library's set is no part of the difference: `zada-2` made it as often as Python does. The sets made where the hand has no tutor for the first open slot, which nothing then reads, are 8% to 9% of the instructions for either deck (`goldfish_ablations_run3.txt`; again, 9.0% and 7.6%, in run 5, with the variant kept in the script): the first thing for the speed step.
+- The variants of `goldfish_ablations_run1.txt` give in `zada-3` what they gave in `zada-2`, within 0.3 points (`goldfish_ablations_run2.txt`).
+
+### Where the binary's time goes
+
+`goldfish_profile_run4.txt`, 14:47 to 14:48 UTC, load 26 to 16, as run 3; the listed build, 23,570 samples, beside run 3's of `zada-2`:
+
+| | `zada-3` | `zada-2` |
+|---|---|---|
+| The assembly lines priced | 26% (25% to 28%) | 28% (26% to 28%) |
+| The search for a payment | 20% (19% to 21%) | 22% (21% to 23%) |
+| The combo lines priced | 19% (17% to 20%) | 14% (13% to 15%) |
+| The board read for mana | 7% (7% to 9%) | 8% (7% to 9%) |
+| The zones as sets, for both kinds of line | 5% (5% to 6%) | 5% (5% to 6%) |
+| Reductions of a spell's cost | 3% (3% to 3%) | 3% (3% to 4%) |
+| The rest of a game | 15% (14% to 17%) | 16% (15% to 17%) |
+
+- Half of the time is what the lines cost (50%).
+- Allocations are as they were (`goldfish_allocations_run5.txt`): 5.5 a game after a chunk's first, 1.7 kB, in 35% of the games; the same lists by site.
+
+### The benchmark, run 6
+
+Raw: `goldfish_compare_run6` (`.json` holds every sample), 14:22 to 14:39 UTC, begun at a load of 16, under the 25 that `README.md` asks for. As run 5: zada-hedron-grinder's 10,000 games of the export in 16 chunks, four sides in turn, a warm-up round left out, n = 10 a side and layout; each side let in by its records. Load before a sample: 5 to 31 on one core, 7 to 23 with 16 processes, on 18 cores.
+
+Median (least to most); a multiple is pinned Python over the side, round by round, and the patched Python over it below that.
+
+One core:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 39.52 (34.07 to 47.99) | 29.42 (23.94 to 32.01) | 0.347 (0.302 to 0.365) | 0.390 (0.344 to 0.420) |
+| over pinned | | 1.42x (1.25x to 1.61x) | 123x (100x to 135x) | 109x (91x to 120x) |
+| over patched | |  | 84x (78x to 94x) | 74x (67x to 86x) |
+| End to end, CPU s | 39.52 (34.07 to 47.99) | 29.43 (23.94 to 32.02) | 1.090 (0.953 to 1.260) | 2.652 (2.302 to 2.862) |
+| over pinned | | 1.42x (1.25x to 1.61x) | 38x (29x to 44x) | 16x (13x to 18x) |
+| over patched | |  | 26x (23x to 29x) | 11x (10x to 12x) |
+| End to end, wall s | 40.63 (34.14 to 50.69) | 30.61 (23.98 to 33.98) | 1.130 (0.953 to 1.362) | 2.735 (2.305 to 3.088) |
+| over pinned | | 1.44x (1.21x to 1.65x) | 38x (27x to 44x) | 16x (12x to 18x) |
+| over patched | |  | 26x (22x to 30x) | 11x (10x to 13x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 68.3 (63.6 to 73.6) | 66.5 (64.4 to 72.6) | 108.5 (104.9 to 111.7) | 175.5 (172.5 to 177.8) |
+| over pinned | | 1.0x (-1.1x to 1.1x) | -1.6x (-1.7x to -1.5x) | -2.6x (-2.8x to -2.4x) |
+| over patched | |  | -1.6x (-1.7x to -1.5x) | -2.7x (-2.8x to -2.4x) |
+| Peak memory of what plays, MiB | 56.1 (50.1 to 58.2) | 56.2 (50.3 to 58.5) | 9.9 (9.3 to 10.8) | 41.3 (40.5 to 42.1) |
+| over pinned | | 1.0x (-1.2x to 1.1x) | 5.5x (4.9x to 6.2x) | 1.4x (1.2x to 1.4x) |
+| over patched | |  | 5.6x (5.0x to 6.2x) | 1.4x (1.2x to 1.4x) |
+
+16 processes, a chunk each:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 49.98 (48.25 to 52.05) | 35.12 (33.78 to 38.10) | 0.380 (0.351 to 0.441) | 0.417 (0.385 to 0.471) |
+| over pinned | | 1.41x (1.31x to 1.44x) | 130x (118x to 141x) | 120x (106x to 128x) |
+| over patched | |  | 96x (83x to 100x) | 85x (77x to 91x) |
+| End to end, CPU s | 49.99 (48.26 to 52.06) | 35.13 (33.78 to 38.10) | 1.617 (1.525 to 1.982) | 3.176 (2.924 to 3.405) |
+| over pinned | | 1.41x (1.31x to 1.44x) | 30x (26x to 33x) | 16x (14x to 17x) |
+| over patched | |  | 22x (18x to 23x) | 11x (10x to 12x) |
+| End to end, wall s | 4.11 (3.71 to 4.59) | 2.92 (2.51 to 3.73) | 1.244 (1.176 to 1.673) | 2.793 (2.528 to 3.042) |
+| over pinned | | 1.43x (1.0x to 1.66x) | 3.2x (2.4x to 3.9x) | 1.55x (1.29x to 1.79x) |
+| over patched | |  | 2.3x (1.56x to 2.7x) | 1.07x (-1.20x to 1.30x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 754.6 (717.7 to 755.6) | 751.4 (690.5 to 752.8) | 145.5 (142.8 to 149.1) | 205.8 (190.8 to 210.6) |
+| over pinned | | 1.0x (1.0x to 1.1x) | 5.2x (4.8x to 5.3x) | 3.7x (3.4x to 3.9x) |
+| over patched | |  | 5.2x (4.7x to 5.3x) | 3.6x (3.4x to 3.9x) |
+| Peak memory of what plays, MiB, added, an upper bound | 689.4 (669.7 to 690.5) | 685.6 (640.2 to 687.7) | 52.0 (51.5 to 53.2) | 79.8 (78.9 to 82.3) |
+| over pinned | | 1.0x (1.0x to 1.1x) | 13x (13x to 13x) | 8.6x (8.3x to 8.7x) |
+| over patched | |  | 13x (12x to 13x) | 8.6x (8.1x to 8.7x) |
+
+**Wall time is given with the load.** Measured: over pinned Python the ratio is higher in the loaded rounds with 16 processes, in both runs, and on one core in run 6, not on one core in run 5. That the load is the cause is inferred. One rule for every layout and run: a round is quiet where every sample of it, all four sides', was taken at a 1-minute load under 18, the machine's cores. End to end (`goldfish_step2_scripts/quiet.py`, `goldfish_quiet_rounds_run1.txt`), over pinned Python and over patched Python:
+
+| Run, layout | Rounds | Load before their samples | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| **Run 6, `zada-3`, one core** | **8 quiet** | 4.9 to 15.4 | **36x (27x to 41x), 25x (22x to 27x)** | 15x (12x to 17x), 11x (10x to 11x) |
+| | 2 not | 11 to 31 | 44x (43x to 44x), 29x (28x to 30x) | 18x (18x to 18x), 12x (11x to 13x) |
+| **Run 6, 16 processes** | **4 quiet** | 6.8 to 16.7 | **3.0x (2.7x to 3.6x), 2.4x (2.2x to 2.7x)** | 1.46x (1.32x to 1.59x), 1.18x (-1.08x to 1.30x) |
+| | 6 not | 17.5 to 23.3 | 3.2x (2.4x to 3.9x), 2.3x (1.6x to 2.6x) | 1.57x (1.29x to 1.79x), 1.07x (-1.20x to 1.14x) |
+| Run 5, `zada-2`, one core | 6 quiet | 5.9 to 16.5 | 37x (27x to 51x), 26x (21x to 30x) | 15x (12x to 22x), 10x (9x to 13x) |
+| | 4 not | 9.2 to 24.9 | 34x (23x to 66x), 26x (20x to 29x) | 16x (12x to 27x), 11x (10x to 13x) |
+| Run 5, 16 processes | 2 quiet | 7.2 to 11.8 | 2.8x and 4.0x, 2.6x and 2.8x | 1.30x and 2.00x, 1.21x and 1.40x |
+| | 8 not | 16.9 to 42.9 | 5.2x (3.6x to 8.4x), 3.75x (3.1x to 4.7x) | 2.45x (1.65x to 4.2x), 1.75x (1.45x to 2.1x) |
+
+**Corrected:** the table here had groups of another size for each layout, "the six quietest" rounds and "the four quietest", by no rule.
+
+Run 5 is an exception to the README's rule that a timed run starts at a load under 25: its load was 31.4 as it was started.
+
+### Which figure to quote for this deck, on `zada-3`
+
+Less CPU time, by the median of ten pairs, beside run 5's:
+
+| | Over pinned Python | Over patched Python | Run 5, `zada-2` |
+|---|---|---|---|
+| **The engine on the same games** (Python's own libraries, read from the request), one core | **109x** | **74x** | 107x and 77x |
+| the same, 16 processes | 120x | 85x | 118x and 86x |
+| The engine as an export would run it (its own shuffles: other games off the same seeds), one core | 123x | 84x | 126x and 88x |
+| the same, 16 processes | 130x | 96x | 134x and 95x |
+| End to end as an export would run it, one core | 38x | 26x | 37x and 27x |
+| the same, 16 processes | 30x | 22x | 28x and 20x |
+
+- **Like for like is the first row**: 39.52 s of Python's CPU time against 0.390 s.
+- **What the restored work costs is measured by the pair in turn, above: +7.1% CPU time, `zada-3` over `zada-2`.** Runs 5 and 6 do not measure it. On one core Blood's CPU time went from 0.352 s to 0.390 s and pinned Python's from 36.2 s to 39.5 s, so the ratio hardly moved. With 16 processes neither rose: Blood 0.419 s and 0.417 s, pinned Python 51.0 s and 50.0 s, at loads of 7 to 43 in run 5 and 7 to 23 in run 6. That the quieter machine hides the added work there is inferred.
+- **One process is the better layout**: 1.13 s of wall time on one core against 1.24 s with 16 processes, by the medians, and 33% less CPU time.
+- Most of what is left is Python's: 69% of Blood's end-to-end CPU time on one core (68% to 71%), 77% with 16 processes; on Python's games 85% and 87%.
+- **Memory is worse on one core**: 1.6x that of either Python by the median, up to 1.7x in a round; with 16 processes 5.2x less by the median. Both are upper bounds of what is held at once: the peaks of the processes added.
+
+### Reach, corrected
+
+The tests' games of Python counted again with the tests of this section (`goldfish_reach_tests_run6`, 15:23 to 15:32 UTC), and the reasons gone through again for two mistakes of the same kind: a word of a type line that the encoder lets pass, and a count that can be nothing (`goldfish_reach_left_run5.txt`):
+
+- **An outcome that was called impossible is reachable**: a card that is no permanent, targets a creature alone and is neither an instant nor a sorcery (10006, 10007). The encoder takes such a set-up, and the commander copies no such card. A built case has it, Expedite with the type line "Kindred": Python plays other games with it than with "Sorcery", and the binary plays them too (`test_a_card_that_targets_a_creature_and_is_no_instant_or_sorcery`; `zada-2` had it right as well, since the encoder asks both words).
+- **Three were called impossible for a wrong reason**, that the way to tap nothing for a spell is always there: a white creature that pays the {W} of a convoke cost takes that way out. What holds is that of the ways one is within no other, so one is always given (5653, 9703); and that the way that taps nothing is put into the list before the list is gone through (5644).
+- **Three were filed under what is refused, and are impossible for an accepted table and a refused one alike**: the mana looked through is never none (5133), one count of one-shot sources at least is tried, and with all of them the mana pays, as was just asked (5165, 5180), and there is always one choice of no activation (5231).
+- **A fourth has two reasons, and stays refused** (5166, the choices of so many one-shot sources; `goldfish_reach_left_run4.txt` called it impossible, by the first alone). That there is no choice is impossible. That every choice is tried and none pays is not: with a land and a one-shot source that has to pay, the choice of none ends so and the choice of one pays, which `goldfish_step2_scripts/once.py` counts in Python's own pool (`goldfish_reach_once_run1.txt`). What keeps it out is that the encoder refuses every card with one-shot mana, the only mana of rank 2. The other loop with a missing "exhausted" that was called impossible is (5172: with every creature the mana pays, as was just asked).
+- The other reasons hold as they stand.
+
+| Why, of the conditions that never take one of their outcomes | Before | Now |
+|---|---|---|
+| a value of a card, a land's entry or a cost that is refused | 119 | 116 |
+| another engine, a held activation, combat modifiers, haste sources: refused | 104 | 104 |
+| a reducer of another kind: refused | 37 | 37 |
+| a combo or assembly line of a kind that is refused, or with no piece | 19 | 19 |
+| impossible | 50 | 51 |
+| **Together**, none unexplained | 329 | **327** |
+
+### Refusals and bounds, held more closely
+
+- **A way by a bargain is refused twice**: a delivery of the exporter's with `route="bargain"` and `kinds=("bargain",)` by the encoder, by the name of the field, each field by itself (`LINES_REFUSED`), and the same two words on the wire by the binary (`LINE_FAULTS`), where only a value 1 was tried before.
+- **The bounds are worked out by hand now**, not by the function that they check (`test_a_deck_at_the_bound_of_a_games_sums`): 5 for the dearest card, 19 for the rest of a line and 2,147,483,623 for its first piece; 1 + 100 + 2,147,483,546 for tokens made once; and, new, a card that makes tokens and is copied: 101 + 101 x 21,262,213, where one token more is 101 more. A deck at each is played as Python plays it, one past it is refused with the sum in the refusal.
+- **The end of the binary is held to its status and its words**: a line of 2^31 and one of 2^32 - 1 mana is asked for by that sum, one of 2^32 ends with status 101, nothing on stdout, and `blood trap: integer_overflow in goldfish:goldfish.Cost.plus` first on stderr.
+- `sort_by` on more than sixteen equal keys: twenty-six tutors for one card, ten for two mana and sixteen for three, mixed, and twenty attackers of one kind keep their order (`test_ways_and_mana_of_equal_order_keep_the_order_they_were_in`). An unstable sort fails it in both places (below).
+
+### Violating cases
+
+All 276 edits of the source of `zada-3`, at 320 games a deck (`mutations_goldfish_step2_run8.txt`, 16:06 to 16:19 UTC, `goldfish_step2_scripts/edits.py`), and all 37 of the adapter and the bench (`mutations_goldfish_step2_run9.txt`, 16:19 to 16:53 UTC). An edit counts as shown only by a failed assertion of a test; what else ends a test is told apart by a plugin of pytest (`outcome.py`), and a test that was not collected, or whose fixture failed, shows nothing. The controls, no edit, pass.
+
+| | The source, 276 | The adapter and the bench, 37 |
+|---|---|---|
+| A test's assertion fails | **258** | **36** (37 stood here) |
+| Only an assertion of the harness fails, which a test calls | 0 | 1 (0 stood here) |
+| No assertion fails, and a test that ran is ended by an error: of the harness, which refuses the binary's answer, or of the binary | 8 | 0 |
+| Only modules that are not collected or fixtures that fail: the edit is shown by nothing (0: there was no such edit) | 0 | 0 |
+| No test fails, of those run: the test that reads the source's exits is left out (below) | 10 | 0 |
+
+- **The one by the harness** (corrected 2026-12-30): edit 28 is stopped in `bench/goldfish_fields.py`, whose tables refuse to have a field read that they do not hold, before the test compares a game. `outcome.py` took every `AssertionError` of a test's run for the test's own; it goes by the file that raises it now. Run again, the edit is told so (`mutations_goldfish_step2_run10.txt`). The other 36, and the 258, are the tests' own by what their lines say; they were not run again. The new `outcome.py` tells the control, edit 16 and edit 23 as run 8 did (`mutations_goldfish_step2_run11.txt`).
+- **The 8 by an error**: 49, 50 and 51 give an answer whose figures do not agree with one another, which the adapter's reader refuses; 92 gives a turn 0 that the answer may not have; 97 names one chunk sixteen times on stderr; with 23 and 24 the binary asks for a library more or less than the request holds, and refuses it; with 104 it stops on an assertion of its own.
+- **Two orders fail only since the tests of this section**: 192 and 241, the order of a line's ways and of the kinds of mana, unstable, on the lists of more than sixteen, mixed. So do 275 and 276, `Cost.plus` that wraps past 2^32, and one that stops at 2^31 - 1.
+- **The ten that no game shows**: 103, 108, 126, 167, 181, 194, 249 and 259 for the reason given in step 2's table; 153, its 154 there; and 155, the creatures counted for a permanent too as it is cast, which gives none all the same, and no counter of the trace counts it.
+- **Five of the ten change the work done, not only its order or a value that nothing reads** (added 2026-12-30): 153 and 155 count creatures where Python does not, 167 asks who stays home with nothing held, 194 goes on over a piece that no way supplies, 249 goes on with a search that finds nothing. The games are equal because the work has no result, and no counter of the trace sees it: this is the limit of the early exits' list above, not a proof that the edits are equal. Two checks beside the games see four of them:
+
+| Edit | What it changes | `searches.py`, by count, 1,600 games of zada-hedron-grinder (`goldfish_searches_run3.txt`) | `test_every_early_exit_has_a_verdict`, by the text of the line (`goldfish_exits_seen_run1.txt`) |
+|---|---|---|---|
+| 153 | creatures counted for a spell cast without the commander out | **yes**: the creature counts differ in 703 | yes |
+| 155 | creatures counted for a card that is no instant or sorcery | **yes**: the creature counts differ in 1,550 | yes |
+| 167 | with nothing held, the attackers' list copied and `loses_hold` called once more, which ends at once | no | yes |
+| 194 | a line gone on with past a piece that nothing gives haste, or that nothing supplies: so its missing pieces are looked for where Python has given the line up | **yes**: the zones differ in 1,545 | yes |
+| 249 | the walk over the payments gone on with where the kinds left hold too little mana | no | **no** |
+
+So **249 escapes both**, and 167 is held by its text alone: the same work written in other words, with a verdict, would pass. `mutate.py` leaves the test of the text out, as it fails on any edit of a listed line, whatever the edit does; of the other five of the ten it fails on 181 (its line) and passes 103, 108, 126 and 259. ("Nothing guards the work that these two change" stood here, which was wrong for 167.)
+
+**Corrected.** What stood here was wrong in three points:
+
+- **32 of 33 failures of two edits were no failures of a test.** In run 6 the edits 32 and 33, a bargain let in as a route and as a kind, dropped the field from the tables, and the way back from the tables to Python's set-up then had none to give, so test modules were not collected. The two put the field's constant back in the set-up now. The same was so for edit 3 in run 3, which is mended in the same way. In run 9 each of the three fails at an assertion.
+- **The lines of the 200 edits not run again were not all as in run 1.** 156 and 157 change the count of `copies_of`, which was written anew (`game.blood:274`), and 134 and 135 lie in `Tables.of`, which had changed. All 276 were run on `zada-3`'s source now; these four fail at an assertion.
+- In step 2's section "255 fail" adds three kinds: 239 at an assertion, 9 as the binary refuses or stops, 7 as the adapter refuses. Only the first is a test that shows the edit; of the other 16, eight are the eight above, seven fail at an assertion too now that a run goes on past an error, and one is of a line written anew since.
+
+Run 5 had 76 of the edits and the control: 64 failed, 11 and the control passed, and 206 was not built, for a slip in its own text (corrected 2026-12-30: "66 failed" stood here). Run 7 had the control and three of those again, 192, 206 and 241, on the tests of this section: the three fail. Run 6 had 13 of the adapter's.
+
+### Scripts that took a folder away
+
+`mutate.py`, `replayed.py` and `ablations.py` of `goldfish_step2_scripts/` deleted a folder that the caller named, and `mutate.py` read games that an earlier run had kept there. Each script makes a temporary folder of its own now and takes only that away, and reads no game that the run did not play itself; `allocs.sh`, `profile.sh` and `python_edits.py` too. Their commands in the raw files of before name the folder that they were given. The scripts kept with step 1 (`goldfish_profile_run2/scripts/` and the four folders of stage 1's profiles) were read for the same: none deletes a folder or reads a kept game; two write into a folder that the caller calls empty, over files of the same names.
+
+**Corrected.** Those two were `allocs.sh` and `profile.sh` of `goldfish_profile_run2/scripts/`, and `request.py` there and in `goldfish_step2_scripts/` wrote over a file that was there. `prof.py`, in both, put a deck's name into a path as it was given, so `../name` left the new folder, and took the sampler's file away without a look at how the sampler had ended. Now, in both folders: a deck is one that the repository has; an output that is there is refused (`open(..., "x")`, `set -o noclobber`); what is made on the way lies in a temporary folder of the script's own; and a sampler that fails, or writes nothing, stops the script. Each was seen: an output that is there, `../../escaped` for a deck, and `false` for the sampler. The four shell scripts were run to their end on `zada-3`'s source (raw output not kept). `allocs.sh` and `profile.sh` of step 1 take one argument less than their raw files say.
+
+**Further, 2026-12-30.** Both `prof.py` held the deck, the binary's end and the sampler's by `assert`, which `python -O` takes out, and opened `runs.jsonl` anew for each run, to add to it. They stop with a message now, and make that file once, as a new one. Under `python -O` a deck of no such name and a sampler that fails each stop them, and both were run to their end (raw output not kept). Both `profile.sh` make their folder OUT, and stop if it is there. `outcome.py` cut a message to 200 characters before the machine's paths were taken out, so the start of one was left in a line of `mutations_goldfish_step2_run8.txt`: the path goes first now, in the compiler's messages too, and that line is mended, as its header says. No other raw file of the step has such a path; `mutations_goldfish_step0_run5.txt` and `run7.txt` were read for the same and have none.
+
+### The tests as handed over, on `zada-3`
+
+| | Result | Raw |
+|---|---|---|
+| `tests/test_goldfish_blood.py` alone, after the last edit | 706 passed in 161 s | `goldfish_tests_run15.txt`, 2026-12-30, 17:23 to 17:25 UTC, load 19 to 24 |
+| **The folder's suite, at 320 games** | **1,111 passed in 306 s** | `goldfish_tests_run14.txt`, 2026-12-30, 17:09 to 17:15 UTC, load 32 to 14. `searches.py` was saved six seconds after it began: no test uses that script, so the run stands. After it only `exits.py`, `python_edits.py`, `searches.py`'s heading, a comment in `tests/test_goldfish_blood.py` and the new `seen.py` were changed, and the row above ran since |
+| The same before the last five cases | 1,106 passed in 284 s | `goldfish_tests_run12.txt`, 15:34 to 15:38 UTC, load 8 to 9 |
+| The folder's suite, at 320 games | 1,111 passed in 349 s | `goldfish_tests_run13.txt`, 16:25 to 16:31 UTC, load 13 to 17 |
+| The exporter's whole-game tests with the port behind them, at 10,000 games | 49 passed | `goldfish_replayed_run2.txt` |
+| Coverage of the `goldfish_*` Python, line by line, the suite as it was before its last five cases (1,106 passed); the Python that it covers has not changed since | 95% to 100% a file: `goldfish_parity.py` 95%, `goldfish_compare.py` and `goldfish_trace.py` 99%, the other nine 100% | `goldfish_coverage_run11.txt` |
+
+Seven of the coverage run's data files, of processes that a side started, could not be read back, as nine in run 10 and seven in run 9: what they covered is missing from the count, so it can only be too low.
+
+### Step 2 applied to the work branch
+
+2026-12-30, step 2 applied to commit `068e6d37`, which has step 1 in it. Source, adapter, scripts and tests are as handed over.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| `zada-3` built three times, 17:43 UTC | in place, from another folder into another, and with an empty cache: `d2910bcb8afa4c34303e830abed6331c9a4fc851`, the listed one, 697,509 bytes. `blood check` and `blood lint` find nothing (17:27, raw output not kept) | 10 s, all three | 47 before, 48 after | `goldfish_builds_d2910bcb_run1.txt` |
+| Quick, every test file, the mana engine's and the goldfish's, the seven binaries, `anvil-2` and `zada-3`, 320 games a deck, 17:28 to 17:42 UTC | 3,149 passed: the mana engine's 2,038 and the goldfish's 1,111, `test_every_early_exit_has_a_verdict` among them | 866.32 s | 27 before, 49 after | `goldfish_quick_all_labels_run3.txt` |
+| `searches.py`, 1,600 games of zada-hedron-grinder, 17:43 to 17:44 UTC | zones, slots and creature counts equal to Python's in every game; each of the three early stops shows, and of the five edits 153, 155 and 194, as in run 3 | 88 s | 48 before, 32 after | `goldfish_searches_run4.txt` |
+| The same of anvil-chorus, 17:44 to 17:45 UTC | equal in every game; of the early stops and the edits, the stop at the slots and 155 show, since the deck has no combo line and no copied spell | 59 s | 32 before, 34 after | `goldfish_searches_run5.txt` |
+
+- **Not run again here**: parity on the export's 10,000 games and on the 100,000 further ones, the patched Python's, the separate campaign of 2,400 random decks (the suite above draws its own, 40 of each kind for each binary and deck, and five picked by seed), the mutations, the coverage, the reach, the profile and every benchmark. Their figures are those of the runs above, on a binary of the same sha1.
+- The suite's time is no measure of speed: other work on the machine took its load from 27 to 49 meanwhile.

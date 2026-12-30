@@ -19,7 +19,8 @@ The request (``Request``)
   meaning of what is written the same.
 - ``trace``: "off"; "digest", each game's ``Work`` with no ``questions``; "full",
   with them.
-- ``tables``: goldfish_tables.py. All chunks are games of the one deck.
+- ``tables``: goldfish_tables.py. All chunks are games of the one deck. Its fields
+  of which that file says ``LEFT_OUT`` are not there when they say nothing.
 - ``chunks``: ``Deals``, one of three kinds. A library is an array of card
   numbers, its last the top, drawn first.
     ``Seeded``   ``games`` games that the binary shuffles for, by its own
@@ -89,7 +90,7 @@ from typing import Annotated, Literal
 import run
 import wire
 from goldfish_schema import Each, Whole, below, held, kind_of
-from goldfish_tables import Tables, canonical
+from goldfish_tables import Tables, canonical, on_the_wire
 from goldfish_trace import Work, digest_of
 
 VERSION = 1
@@ -206,8 +207,13 @@ def request_of(tables: Tables, chunks: list[Deals], trace: Trace = "off") -> Req
     return sendable(Request(trace=trace, tables=tables, chunks=chunks))
 
 
+def sent(request: Request) -> dict:
+    """``request``, once it is ``sendable``, as ``wire.encode`` is to write it."""
+    return {**vars(sendable(request)), "tables": on_the_wire(request.tables)}
+
+
 def encode(request: Request) -> str:
-    return wire.encode(sendable(request))
+    return wire.encode(sent(request))
 
 
 # --- Reading an answer ---
@@ -238,7 +244,8 @@ def game_fault(game: dict, tables: Tables, deals: Deals, index: int, trace: Trac
             "meaningfulBoard": int(turn["pressure"] >= threshold or turn["threats"] >= 2
                                    or (turn["commanderCast"] == 1 and turn["pressure"] >= threshold - 1)),
             "lethalProxy": int(turn["cumulativeDamage"] >= tables.lethal_damage),
-            "comboLethal": 0,                                               # no line is in the tables
+            # Once ready, for good; and never without a line.
+            "comboLethal": max(before["comboLethal"], min(turn["comboLethal"], int(bool(tables.combo_lines)))),
             "commanderCast": max(before["commanderCast"], min(turn["commanderCast"], 1)),   # she stays
         }
         for field, value in said.items():

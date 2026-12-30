@@ -124,8 +124,7 @@ pub fn CardSet.contains(set: CardSet, card: CardId) -> bool {
     set.words[(card.raw >> 6).to_u64()] >> (card.raw & 63) & 1 == 1
 }
 
-/// Makes the compiler keep a set that nothing reads: work of Python's that the port
-/// does too, until step 5 may leave it out.
-pub fn CardSet.keep(set: CardSet) {
-    for word in set.words { let _ = word.black_box() }
+pub fn CardSet.remove(mut set: CardSet, card: CardId) {
+    let word = (card.raw >> 6).to_u64()
+    set.words[word] &= ~(1u64 << (card.raw & 63))
 }

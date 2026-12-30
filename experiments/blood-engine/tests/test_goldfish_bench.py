@@ -23,6 +23,7 @@ import goldfish_fields
 import goldfish_parity
 import goldfish_reach
 import goldfish_reference
+import goldfish_run
 import goldfish_tables
 import goldfish_test_inventory
 import python_baseline
@@ -147,9 +148,10 @@ def test_a_counting_copy_that_plays_other_games_is_refused():
 
 def test_the_reach_of_the_games_of_tests(tmp_path):
     out = tmp_path / "reach.json"
-    # A game that the test plays from a hand and no library, of ten turns; what builds its deck is no game.
+    # A game that the test plays, on one binary, from a hand and no library, of ten turns; what builds its deck is no
+    # game.
     done = script("goldfish_reach.py", "--tests", BENCH.parent / "tests" / "test_goldfish_blood.py", "-k",
-                  "two_copies_of_a_reducer", "--json", out)
+                  f"two_copies_of_a_reducer and {goldfish_run.ZADA}", "--json", out)
     assert (done.returncode, done.stderr) == (0, "")
     report = json.loads(out.read_text())
     assert report["games"] == 1
@@ -254,6 +256,19 @@ def test_the_fields_that_a_decks_games_show(tmp_path):
     assert "  cards.cost.U: record 0, record or trace 0 (says nothing as it is)" in done.stdout
 
 
+def test_the_fields_that_a_decks_lines_have():
+    # Not reached end to end here: its games are 320 for each field (goldfish_fields_run4).
+    deck = goldfish_reference.load("zada-hedron-grinder")
+    tables = goldfish_tables.tables_of(deck.decklist, deck.context, deck.threshold)
+    changed = dict(goldfish_fields.variants(tables))
+    assert {field for field in changed if field.startswith("combo_lines")} == {"combo_lines", *(
+        f"combo_lines.{field}" for field in (
+            "ready", "haste_static", "haste_instants", "haste_instants.cost", "pieces.cost", "pieces.cast_from_hand",
+            "pieces.supplies", "pieces.supplies.cost", "pieces.supplies.role: all tutor",
+            "pieces.supplies.role: all recursion"))}
+    assert all(changed[field] != tables for field in changed if field.startswith("combo_lines"))
+
+
 # --- The inventory ---
 
 
@@ -298,6 +313,17 @@ def test_what_of_a_context_is_beyond_the_schema():
     context["assemblyLines"][0]["slots"][0]["isCommander"] = True
     assert goldfish_test_inventory.beyond(context) == {
         "reducer affinity", "reducer of another shape", "assembly slot that the commander fills"}
+    context = copy.deepcopy(goldfish_reference.load("zada-hedron-grinder").context)
+    assert goldfish_test_inventory.beyond(context) == set()
+    line, other = context["comboLines"][:2]
+    line["startPiece"], line["readyHaste"]["equip"] = line["pieces"][0], {"Lightning Greaves": {}}
+    way = next(way for ways in other["deliveries"].values() for way in ways)
+    way.update(role="permission", feeders=["Entomb"], use=None)
+    fetch = next(fetch for tutors in context["assemblyLines"][0]["fetches"] for fetch in tutors)
+    fetch["kinds"], fetch["use"]["extra"] = ("creature",), "discard"
+    assert goldfish_test_inventory.beyond(context) == {
+        "combo line startPiece", "combo line haste equip", "way to a piece feeders", "way to a piece by permission",
+        "tutor of an assembly line kinds", "tutor's use extra"}
 
 
 def test_an_inventory_of_failing_tests_is_no_inventory(tmp_path):

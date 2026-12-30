@@ -1,0 +1,28 @@
+Command, zsh, from the repository root: python3 -B experiments/blood-engine/bench/results/goldfish_step2_scripts/python_edits.py $W/py 18 22 29 30
+Settings: $W/py: a new folder; four tests are new since run 3
+Wed Dec 30 13:49:27 UTC 2026
+13:49  up 13 days,  4:50, 11 users, load averages: 31.69 23.50 22.11
+0
+    PASSES:
+    no edit
+    305 passed, 33 deselected in 82.96s (0:01:22)
+18
+    fails:
+    adapter/goldfish_tables.py: '+ len(line.ready) * total(' -> '+ total('
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[haste for two pieces past 2^31 - 1] - Failed: DID NOT RAISE Refused
+22
+    fails:
+    adapter/goldfish_schema.py: 'return all(same(keys[key], key) and same(found[key], each) for' -> 'return all(same(keys[key], key) for'
+    FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_a_dict_that_is_the_only_value_is_so_to_its_types - Failed: DID NOT RAISE Refused
+29
+    fails:
+    bench/goldfish_fields.py: 'use=closed(USE, each["use"])) for each in tutors]' -> 'use=each["use"]) for each in tutors]'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_a_key_of_a_line_or_of_its_tutor_that_the_tables_do_not_hold_cannot_be_read - Failed: DID NOT RAISE AssertionError
+30
+    fails:
+    bench/goldfish_fields.py: 'if tables.combo_lines:\n' -> 'if False:\n'
+    FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_the_fields_that_a_decks_lines_have - AssertionError: assert set() == {'combo_lines...es.cost', ...}
+4 edits, 0 of them survive
+Exit code: 0
+Wed Dec 30 13:55:12 UTC 2026
+13:55  up 13 days,  4:55, 11 users, load averages: 9.96 19.69 21.28

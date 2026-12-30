@@ -5,6 +5,9 @@ namespace goldfish
 /// symbol is its place here.
 pub const WUBRGC: [u8; 6] = b"WUBRGC"
 
+/// The symbols in the order of their letters, in which Python sorts them.
+priv const BCGRUW: [u64; 6] = [2, 5, 4, 3, 1, 0]
+
 /// Some of the six: what one mana may be, or the colours of a card.
 @derive(Copy, Eq)
 pub struct Colours {
@@ -50,6 +53,15 @@ pub fn Colours.without(colours: Colours, others: Colours) -> Colours {
     Colours { bits: colours.bits & ~others.bits }
 }
 
+/// By their letters, of two sets of as many: at the first letter that only one of them
+/// has, that one is less.
+pub fn Colours.cmp_by_letter(colours: Colours, others: Colours) -> Ordering {
+    for symbol in BCGRUW {
+        if colours.has(symbol) != others.has(symbol) { return if colours.has(symbol) { .Less } else { .Greater } }
+    }
+    .Equal
+}
+
 /// How many: 0 to 6.
 pub fn Colours.len(colours: Colours) -> u64 {
     colours.bits.popcount().to_u64()
@@ -66,9 +78,25 @@ pub struct Cost {
     pub total: u32
 }
 
-/// What a hold of an assembled line costs.
+/// What a line costs that has all its cards.
 pub fn Cost.nothing() -> Cost {
     Cost { generic: 0, pips: [0; 6], total: 0 }
+}
+
+/// Both together (`combine_mana_costs`). No sum that a game makes of its costs passes
+/// `MOST`: the adapter refuses tables of which one could (`dearest`).
+pub fn Cost.plus(cost: Cost, other: Cost) -> Cost {
+    let pips = cost.pips
+    for symbol in 0..6 { pips[symbol] += other.pips[symbol] }
+    Cost { generic: cost.generic + other.generic, pips, total: cost.total + other.total }
+}
+
+/// Whether it asks for no more than the other of any kind of mana.
+pub fn Cost.is_within(cost: Cost, other: Cost) -> bool {
+    for symbol in 0..6 {
+        if cost.pips[symbol] > other.pips[symbol] { return false }
+    }
+    cost.generic <= other.generic
 }
 
 /// With so much generic mana less, as far as there is any (`reduced_cost`).

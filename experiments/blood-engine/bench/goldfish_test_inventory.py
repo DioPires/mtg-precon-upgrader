@@ -15,10 +15,10 @@ holds:
 - never     a game holds what none of the three decks does: the encoder refuses it;
 - unpinned  a game's hand and library are not the test's: it takes what Python's
             generator gives, so there is no deal of the test's to replay;
-- later     a game holds what zada-hedron-grinder or broodfire-hatchery does, and
+- later     a game holds what one of the three decks does (broodfire-hatchery), and
             the schema does not yet;
 - schema    the encoder refuses for another reason;
-- now       every game replays under the schema of anvil-chorus.
+- now       every game replays.
 
 What is not seen: whether a test reads something beside the record (the library it
 passed, after the game), games played in another process (a pool's), and games of
@@ -46,7 +46,8 @@ import goldfish_reference
 import goldfish_tables
 from goldfish_reach import functions_of_a_game
 from goldfish_schema import Keys, Only, Refused, held, same
-from goldfish_tables import CONTEXT, COST, ENTRY, PROFILE, REDUCER, SEARCH, Unsupported
+from goldfish_tables import (COMBO_LINE, CONTEXT, COST, DELIVERY, ENTRY, FETCH, PROFILE, READY_HASTE, REDUCER,
+                             SEARCH, USE, Unsupported)
 
 exporter = goldfish_reference.exporter
 TESTS = [str(python_baseline.PROJECT_ROOT / "tests" / name)
@@ -57,7 +58,7 @@ IN_A_GAME = functions_of_a_game().keys()
 
 
 def beyond(context: dict) -> set[str]:
-    """The kinds of value of a context that anvil-chorus's schema refuses."""
+    """The kinds of value of a context that the schema refuses."""
     found = set()
 
     def compare(where: str, there: dict, schema: Keys) -> None:
@@ -84,10 +85,18 @@ def beyond(context: dict) -> set[str]:
     for entry in (context["spellCostReducers"] or {"reducers": {}})["reducers"].values():
         tried(f"reducer {entry['amount'] if isinstance(entry['amount'], str) else 'of another shape'}", entry, REDUCER)
     for line in context["assemblyLines"]:
-        if any(line["fetches"]):
-            found.add("assembly line that a tutor fills")
+        for fetch in (fetch for tutors in line["fetches"] for fetch in tutors):
+            compare("tutor of an assembly line", fetch, FETCH)
+            compare("tutor's use", fetch["use"], USE)
         if any(slot["isCommander"] for slot in line["slots"]):
             found.add("assembly slot that the commander fills")
+    for line in context["comboLines"]:
+        compare("combo line", line, COMBO_LINE)
+        compare("combo line haste", line["readyHaste"], READY_HASTE)
+        for way in (way for ways in line["deliveries"].values() for way in ways):
+            compare("way to a piece", way, DELIVERY)
+            compare("tutor's use", way["use"] or {}, USE)       # a cast from the graveyard has none
+            tried(f"way to a piece by {way['role']}", way["role"], DELIVERY.keys["role"])
     return found
 
 

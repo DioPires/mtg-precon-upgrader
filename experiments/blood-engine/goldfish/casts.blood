@@ -81,7 +81,7 @@ priv fn tappers_out(tables: Tables, board: Board, pool: Pool) -> Vec<Tapper> {
     for permanent in board.permanents {
         let card = tables.cards.at(permanent.card)
         if permanent.tapped || permanent.is_ready(pool.turn) || card.tap_used || !card.is_creature { continue }
-        if pool.mana.any({ mana => mana.source == permanent.id }) { continue }
+        if pool.mana.any({ mana => mana.source == .Some(permanent.id) }) { continue }
         tappers.push(Tapper { id: permanent.id, colours: card.colours })
     }
     tappers

@@ -28,7 +28,7 @@ from goldfish_schema import ByName, Each, Items, Keys, OneOf, Record, Refused, U
 from goldfish_wire import Answer, Dealt, Seeded, Start
 
 exporter = goldfish_reference.exporter
-ANVIL = goldfish_reference.load("anvil-chorus")
+ZADA = goldfish_reference.load("zada-hedron-grinder")
 
 
 # --- What is declared, and where a right value has it ---
@@ -178,16 +178,22 @@ def wrong_values(value, kind) -> Iterator[tuple[str, Callable]]:
 
 
 def set_up() -> dict:
-    """anvil-chorus's, with what it lacks: a value for each key that may be missing,
-    a card's reducer for which the deck has no card."""
-    context = copy.deepcopy(ANVIL.context)
+    """zada-hedron-grinder's, with what it lacks: a value for each key that may be
+    missing, a land search, a card that makes every creature every type, a land that
+    a legendary creature lets in untapped, convoke, a card's reducer for which the
+    deck has no card."""
+    context = copy.deepcopy(ZADA.context)
     first, *_, last = context["profiles"].values()
+    last["landRamp"] = {"count": 1, "toHand": 1, "basicOnly": True, "allowedSubtypes": {"Mountain"},
+                        "entersTapped": True, "perType": [], "sharedType": False}
+    context["spellCostReducers"]["allCreatureTypes"] = (last["name"],)
+    context["profiles"]["Mountain"]["landEntry"] = ("legendaryCreature",)
     for card in (first, last):
         card.update(tapUsed=False, manaReserve=False, landEngineHeld=False, stationBody=False, xPaid=0, urzaKeep=True)
     context["spellCostReducers"]["reducers"].update({
         "Absent": {"amount": 1, "spells": "creature", "creatureType": "Elf"},
-        "Absent too": {"amount": "convoke", "self": True}})
-    return {"decklist": ANVIL.decklist, "context": context, "meaningful_threshold": ANVIL.threshold,
+        "Absent too": {"amount": "convoke", "self": True}, first["name"]: {"amount": "convoke", "self": True}})
+    return {"decklist": ZADA.decklist, "context": context, "meaningful_threshold": ZADA.threshold,
             "the exporter": {name: vars(exporter)[name] for name in goldfish_tables.MODULE.keys}}
 
 
@@ -199,9 +205,9 @@ def tables_of(whole: dict):
 TABLES = tables_of(set_up())
 DECK = TABLES.decklist
 SEEDED = Seeded(seed=5, games=2)
-CHUNKS = [SEEDED, goldfish_reference.play(ANVIL, SEEDED)[1], Dealt(games=[Start(hand=DECK[:7], library=DECK[7:])] * 2)]
+CHUNKS = [SEEDED, goldfish_reference.play(ZADA, SEEDED)[1], Dealt(games=[Start(hand=DECK[:7], library=DECK[7:])] * 2)]
 REQUEST = goldfish_wire.request_of(TABLES, CHUNKS, "full")
-GAMES = [goldfish_reference.play(ANVIL, deals, "full")[0] for deals in CHUNKS]
+GAMES = [goldfish_reference.play(ZADA, deals, "full")[0] for deals in CHUNKS]
 
 
 def request_of(whole):
@@ -221,16 +227,20 @@ TREES = {
 
 # --- What is right after all, by hand ---
 
-PROFILE = ".context.profiles.*"
+PROFILE, FETCH = ".context.profiles.*", ".context.assemblyLines.*.fetches.*.*"
+COMBO, DELIVERY = ".context.comboLines.*", ".context.comboLines.*.deliveries.*.*"
 FLAGS = {
     "the set-up": {f"{PROFILE}.{key}" for key in (
         "isLand", "isPermanent", "isThreat", "isDraw", "isInteraction", "manaTapsSelf", "vigilance", "entersTapped",
-        "drawTapsSelf", "libraryLand", "libraryBasic", "changeling", "isColorless", "tapUsed", "landRamp|1.basicOnly",
-        "landRamp|1.entersTapped")} | {".context.spellCostReducers|1.reducers.*|1.self"},
+        "drawTapsSelf", "libraryLand", "libraryBasic", "changeling", "isColorless", "targetsOnlyCreature", "tapUsed",
+        "landRamp|1.basicOnly", "landRamp|1.entersTapped")} | {
+            ".context.spellCostReducers|1.reducers.*|1.self", f"{FETCH}.use.frontPermanent",
+            f"{DELIVERY}.use.frontPermanent"},
     "the request": {f".tables.cards.*.{key}" for key in (
         "is_land", "is_permanent", "is_creature", "is_legendary", "is_interaction", "is_threat", "is_draw",
         "taps_for_mana", "vigilance", "enters_tapped", "library_land", "library_basic", "tap_used", "reserved",
-        "mulligan_keep", "line_member", "early", "search|0.basic_only", "search|0.enters_tapped")},
+        "mulligan_keep", "line_member", "early", "search|0.basic_only", "search|0.enters_tapped")} | {
+            ".tables.combo_lines.*.pieces.*.cast_from_hand"},
     "the answer": set(),
 }
 TEXTS = {
@@ -239,7 +249,8 @@ TEXTS = {
                    f"{PROFILE}.typeWords.*", ".context.assemblyLines.*.slots.*.members.*",
                    ".context.spellCostReducers|1.allCreatureTypes.*",
                    ".context.spellCostReducers|1.reducers.*|0.creatureType",
-                   *(f".context.{key}.*" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts"))},
+                   *(f".context.{key}.*" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts",
+                                                     "handOnlyPieces"))},
     "the request": {".tables.cards.*.name"},
     "the answer": set(),
 }
@@ -252,8 +263,9 @@ NONE = {
                    *(f".context.{key}" for key in (
                        "cascade", "copyEngine", "tokenEngine", "deployEngine", "drawEngines", "amassEngine",
                        "hatchEngine", "tokenMakers", "lifeGainEngine", "hasteSources", "combatModifiers",
-                       "pingEngine", "landEngine"))},
-    "the request": {".tables.cards.*.entry", ".tables.cards.*.search"},
+                       "pingEngine", "landEngine")),
+                   f"{COMBO}.startPiece", f"{COMBO}.extraCost", f"{FETCH}.use.extra", f"{DELIVERY}.use.extra"},
+    "the request": {".tables.cards.*.entry", ".tables.cards.*.search", ".tables.copy_engine"},
     "the answer": {".chunks.*.*.assembly.*"},
 }
 EMPTY = {       # what may hold nothing
@@ -261,12 +273,21 @@ EMPTY = {       # what may hold nothing
                    ".context.assemblyLines.*.slots.*.members", ".context.spellCostReducers|1.reducers",
                    ".context.spellCostReducers|1.allCreatureTypes", ".the exporter.CAST_TURN_ACTIVATION_DRAW",
                    ".the exporter.CREATURE_ENTRY_TRIGGERS", f"{PROFILE}.landEntry|4.1",
-                   *(f".context.{key}" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts")),
-                   *(f"{PROFILE}.{key}" for key in ("typeWords", "colors", "manaAtoms", "landTypes", "librarySubtypes",
-                                                    "landRamp|1.allowedSubtypes"))},
+                   ".context.comboLines", ".context.assemblyLines.*.fetches.*", f"{COMBO}.deliveries.*",
+                   f"{DELIVERY}.parts", f"{COMBO}.readyPieces", f"{COMBO}.castFromHand",
+                   f"{COMBO}.readyHaste.static", f"{COMBO}.readyHaste.instant",
+                   *(f".context.{key}" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts",
+                                                   "handOnlyPieces")),
+                   *(f"{PROFILE}.{key}" for key in ("typeWords", "colors", "manaAtoms", "manaOnCast", "landTypes",
+                                                    "librarySubtypes", "landRamp|1.allowedSubtypes"))},
     "the request": {".chunks", ".tables.commander_colours", ".tables.reducers", ".tables.reducers.*.matches",
                     ".tables.convoke", ".tables.every_type_cards", ".tables.assembly_lines",
-                    ".tables.assembly_lines.*.slots.*",
+                    ".tables.assembly_lines.*.slots.*", ".tables.assembly_lines.*.fetches.*",
+                    ".tables.assembly_lines.*.fetches",     # a line that no tutor fills
+                    ".tables.combo_lines", ".tables.mana_on_cast",
+                    *(f".tables.combo_lines.*.{key}" for key in ("ready", "haste_static", "haste_instants",
+                                                                 "pieces.*.supplies")),
+                    *(f".tables.copy_engine|0.{key}" for key in ("spells", "copied", "creatures", "makers")),
                     *(f".tables.cards.*.{key}" for key in ("colours", "makes", "land_types", "library_types",
                                                            "entry|3.types", "search|0.types"))},
     "the answer": set(),
@@ -287,7 +308,7 @@ OTHER_QUESTIONS = "chunk {1}, game {2}: work's questions, which are not those of
 ANOTHER_RULE = {
     "the set-up": {
         (".the exporter.SPELL_COST_REDUCER_COLOURS", "an empty one"):
-            "SPELL_COST_REDUCERS: unknown filter 'white'"},                 # the exporter's own
+            "SPELL_COST_REDUCERS: unknown filter 'red'"},                 # the exporter's own
     "the request": {
         (".tables.decklist", "an empty one"): "deal: a decklist of 0 cards has no first 7",
         **{(f".chunks.*|{place}", "an empty one"): PERMUTATION
@@ -305,14 +326,17 @@ ANOTHER_RULE = {
 NOT_CARRIED = {
     *(f".context.{key}" for key in ("imprintKeep", "heldAlternatives", "castSubstitutes", "earlyMoved")),
     *(f"{PROFILE}.{key}" for key in (
-        "landOutputs", "printedPower", "devotionSymbols", "subtypes", "isBasic", "targetsOnlyCreature",
-        "tokenCreatures", "libraryTypeWords", "wastedAhead", "tapAbility", "libraryColors", "libraryChangeling",
-        "manaVerdicts", "urzaKeep")),
+        "landOutputs", "printedPower", "devotionSymbols", "subtypes", "isBasic", "libraryTypeWords", "wastedAhead",
+        "tapAbility", "libraryColors", "libraryChangeling", "manaVerdicts", "urzaKeep")),
+    *(f"{place}.use.{key}" for place in (FETCH, DELIVERY) for key in (
+        "abilityCost", "mode", "targets", "subtypes", "colors", "mvCap", "mvExact", "mvOdd", "bargain", "xCount",
+        "credits", "feeds")),
+    f"{COMBO}.alternatives", f"{COMBO}.deckCards",
     *(f".context.assemblyLines.*.{key}" for key in ("name", "pieces", "requiresCommander", "description", "xRefused")),
     ".context.assemblyLines.*.slots.*.noPriority", ".context.spellCostReducers|1.notModeled",
     *(f".the exporter.{key}" for key in (
-        "ENTRY_TRIGGER_DOUBLER", "COST_KEYS", "HYBRID_PIPS", "PIECE_SUPPLY", "LOTUS_TOKEN", "X_SPELL_DRAW",
-        "X_SPELL_MIN_X", "CARD_TYPE_WORDS", "LAND_SUBTYPE_COLORS", "gate_tags_lib")),
+        "ENTRY_TRIGGER_DOUBLER", "LOTUS_TOKEN", "X_SPELL_DRAW", "X_SPELL_MIN_X", "CARD_TYPE_WORDS",
+        "LAND_SUBTYPE_COLORS", "gate_tags_lib")),
 }
 
 # The paths at which nothing can be put, and why.
@@ -463,11 +487,20 @@ def test_a_refusal_with_another_path_is_told():
     assert named("the request", spot, "a float", ValueError("no"), paths) == "refused without a path: no"
     # What is wrong inside a list is blamed at its own place, and at no other.
     decklist = Spot(".decklist", ("decklist",), goldfish_tables.SET_UP.keys["decklist"])
-    paths = path_to("the set-up", set_up(), decklist, "a subclass of text in it", ANVIL.decklist)
+    paths = path_to("the set-up", set_up(), decklist, "a subclass of text in it", ZADA.decklist)
     assert paths == [("the set-up", "decklist", 0)]
-    refusal = Refused(OtherText("Plains"), "a text")
+    refusal = Refused(OtherText("Mountain"), "a text")
     refusal.path = ["the set-up", "decklist", 98]
     assert named("the set-up", decklist, "a subclass of text in it", refusal, paths).startswith("refused with another")
+
+
+def test_a_dict_that_is_the_only_value_is_so_to_its_types():
+    # Not reached end to end: the set-ups' only dicts are empty.
+    only = goldfish_schema.Only({1: [2]})
+    assert held("x", {1: [2]}, only) == {1: [2]}
+    for other in ({1: [2.0]}, {1.0: [2]}, {1: [2], 3: []}, OrderedDict({1: [2]})):
+        with pytest.raises(Refused, match="is not "):
+            held("x", other, only)
 
 
 def test_what_a_refusal_says():

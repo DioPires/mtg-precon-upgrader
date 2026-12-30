@@ -1,0 +1,16 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/mutate.py 3 0 23 16
+Settings: the source of the binary zada-3; the control and two edits, with outcome.py as it is now
+Wed Dec 30 17:07:38 UTC 2026
+17:07  up 13 days,  8:08, 11 users, load averages: 34.15 23.62 20.55
+0 SURVIVES: no edit
+    484 passed, 222 deselected in 136.32s (0:02:16)
+23 RAISES, no assertion fails: game.blood: 'lands == 2 && cheap_ramp == 0' -> 'lands == 2'
+    RAISED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-anvil-chorus]: BloodError: exit 2: chunk 0 loop_ns 489625 deal: game 19 asks for a library after its 2
+    RAISED experiments/blood-engine/tests/test_goldfish_blood.py::test_each_question_and_each_kind_of_deal[zada-3-anvil-chorus]: BloodError: exit 2: deal: game 8 asks for a library after its 2
+    RAISED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]: BloodError: exit 2: deal: game 8 asks for a library after its 1
+16 fails at an assertion: deals.blood: 'if copies == 0 {' -> 'if false {'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[zada-3-a copy too many]: AssertionError: blood trap: integer_overflow in goldfish:goldfish.Dealer.take at deals.blood:129 backtrace: #0 0x1049b5a14 #1 0x10496d8f4 #2 0x104970030 #3 0x104946dec #4 0x10496bdcc #5 0x10495246c #6 main (0x1049b55
+{'fails': 1, 'HARNESS': 0, 'RAISES': 1, 'INVALID': 0, 'SURVIVES': 1} of 3 with the control, where it ran
+Exit code: 0
+Wed Dec 30 17:09:59 UTC 2026
+17:09  up 13 days,  8:10, 11 users, load averages: 31.85 27.22 22.51

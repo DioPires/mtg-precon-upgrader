@@ -18,6 +18,7 @@ pub struct Turn {
     pub first_threat: bool
     pub meaningful_board: bool
     pub lethal_proxy: bool
+    pub combo_lethal: bool
 }
 
 /// A sum of a game as its record holds it, or the game's refusal.
@@ -94,9 +95,14 @@ priv fn Turn.write(turn: Turn, mut out: std.json.Writer) {
     for sum in [turn.pressure, turn.combat, turn.cumulative_damage] {
         out.u64(sum.to_u64())
     }
-    for held in [turn.commander_cast, turn.first_threat, turn.meaningful_board, turn.lethal_proxy] {
+    for held in [
+        turn.commander_cast,
+        turn.first_threat,
+        turn.meaningful_board,
+        turn.lethal_proxy,
+        turn.combo_lethal,
+    ] {
         out.u64(if held { 1 } else { 0 })
     }
-    out.u64(0)          // comboLethal: no combo line is in the tables
     out.end_array()
 }

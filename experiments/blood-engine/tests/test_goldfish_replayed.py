@@ -8,14 +8,16 @@ literals judge the binary first. Once it has ended, the record, the questions an
 counts of work are held to Python's. Its game goes to the binary as it was dealt, a
 hand and a library.
 
-Ten of the sixteen hold a figure of the game; a wrong record can fail the other six
-only by its difference from Python's (mutations_goldfish_step1_run8.txt).
+Of the sixteen of REPLAYED ten hold a figure of the game; a wrong record can fail the
+other six only by its difference from Python's (mutations_goldfish_step1_run8.txt).
 
-Which tests: bench/goldfish_test_inventory.py. Nine deal their own game ("now");
-the seven others take what Python's generator gives them ("unpinned"), and the hand
-that each game started from is replayed. The rest replace a function inside the game
-or hold what the tables do not (``goldfish_tables.Unsupported``), and the inventory
-counts those refusals.
+Which tests: bench/goldfish_test_inventory.py. 23 deal their own game ("now"); the
+ten others take what Python's generator gives them ("unpinned"), and the hand that
+each game started from is replayed. Two play thousands of games, each its own run of
+the binary: only with BLOOD_PARITY_GAMES at the export's 10,000 or more, and then this
+file takes 106 s (goldfish_replayed_run2.txt; 145 s in run 1, at another load). The rest
+replace a function inside the game or hold what the tables do not
+(``goldfish_tables.Unsupported``), and the inventory counts those refusals.
 """
 
 import importlib
@@ -30,6 +32,7 @@ import goldfish_run
 import goldfish_tables
 import goldfish_trace
 import run
+from goldfish_records import EXPORTED, GOLDFISH_GAMES
 from goldfish_wire import TURN_FIELDS, Dealt, Start, request_of
 
 exporter = goldfish_reference.exporter
@@ -53,13 +56,35 @@ REPLAYED = {
     "HealthFlagsFromRolesTests.test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role": 32,
     "HealthFlagsFromRolesTests.test_the_groupings_never_move_the_health_counts": 96,
 }
+# Those with a part of the tables that came with zada-hedron-grinder: the binary before it refuses them.
+SINCE_ZADA = {
+    "ManaModelGoldfishTests.test_a_cast_trigger_adds_mana_for_the_next_spell": 1,
+    "ManaRoundOneGoldfishTests.test_a_reachable_combo_line_keeps_its_mana_creature_home": 1,
+    "ManaRoundTwoGoldfishTests.test_a_reachable_assembly_keeps_its_mana_creature_home": 1,
+    "ManaRoundThreeGoldfishTests.test_a_cast_never_held_back_still_keeps_the_gate_when_it_can": 1,
+    "ManaRoundThreeGoldfishTests.test_a_filler_pays_with_the_payment_that_keeps_the_gate": 1,
+    "ManaRoundThreeGoldfishTests.test_a_line_piece_keeps_the_rest_of_its_line": 1,
+    "HeldForComboTests.test_a_held_spell_with_a_land_back_is_still_played_as_its_land": 16,
+    "HeldForComboTests.test_a_permanent_tutor_is_held_by_a_table_lines_slot_alone": 32,
+    "HeldForComboTests.test_a_permanent_tutor_is_held_by_an_alternative_alone": 32,
+    "HeldForComboTests.test_one_reading_of_the_routes_decides_the_hold_and_the_paid_mulligans_keep": 32,
+    "HeldForComboTests.test_reassembling_skeleton_is_cast_on_turn_two_as_the_line_piece_it_is": 16,
+    "HeldForComboTests.test_the_soul_stone_is_cast_on_turn_two_and_makes_black": 16,
+    "CommanderBeforeDearerSourceTests.test_a_credited_reducer_dearer_than_the_commander_still_goes_first": 32,
+    "CommanderBeforeDearerSourceTests.test_a_reducer_can_make_the_commander_the_cheaper": 32,
+    # What Python's generator deals them.
+    "SpellLandCardCompositionExportTests.test_zada_publishes_valakut_awakening_as_a_land": 16,
+    "MonteCarloAssemblyTests.test_fast_two_card_combo_with_tutors_scores_high": 1500,
+    "MonteCarloAssemblyTests.test_tutors_strictly_increase_assembly": 3000,
+}
 
 
 @pytest.fixture(scope="module")
 def helpers():
     # The tests take the exporter by this name: theirs is the one that the reference plays.
     with patch.dict(sys.modules, {"scripts.export_simulation_results": exporter}):
-        return importlib.import_module("tests.test_export_simulation_results_helpers")
+        return [importlib.import_module(f"tests.{name}") for name in (
+            "test_export_simulation_results_helpers", "test_combo_assembly")]
 
 
 def replaying(binary, replayed: list):
@@ -92,14 +117,16 @@ def replaying(binary, replayed: list):
     return simulate
 
 
-@pytest.mark.parametrize("label", goldfish_run.STAGES)
-@pytest.mark.parametrize("test", REPLAYED)
-def test_the_binary_passes_the_exporters_own_test(helpers, label, test):
+@pytest.mark.parametrize("test, games, label", [
+    (test, games, label) for tests, labels in ((REPLAYED, goldfish_run.STAGES), (SINCE_ZADA, [goldfish_run.ZADA]))
+    for test, games in tests.items() for label in labels if games < 1000 or GOLDFISH_GAMES == EXPORTED])
+def test_the_binary_passes_the_exporters_own_test(helpers, test, games, label):
     group, name = test.split(".")
     binary, replayed = run.binary_of(label, stages=goldfish_run.STAGES), []
     with patch.object(exporter, "simulate_goldfish_game", replaying(binary, replayed)):
-        getattr(helpers, group)(name).debug()
+        [tests] = [vars(module)[group] for module in helpers if group in vars(module)]
+        tests(name).debug()
     # Only now, so that it is the exporter's own test that judges the binary's record first.
-    assert len(replayed) == REPLAYED[test]
+    assert len(replayed) == games
     for found, python in replayed:
         assert asdict(found) == asdict(python), "the binary's record is not Python's"

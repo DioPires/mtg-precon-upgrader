@@ -6,7 +6,9 @@
 /// on: a number that is no card's, cards out of name order, a land with no entry
 /// rule, a letter or a land type that there is not, and a number or a sum past
 /// `MOST`. Within that bound no sum of a game passes the width it is held in; each
-/// is said where it is made.
+/// is said where it is made. Two are the adapter's alone to bound: what a line costs with
+/// a spell (`dearest`) and the creatures that a commander counts (`most_copies`), of
+/// which a sum too large would stop this program, as every arithmetic past its width does.
 namespace goldfish
 
 /// The most that a number of the tables or of a record may be: 2^31 - 1.
@@ -57,6 +59,8 @@ pub enum Entry {
     NeedsLegendaryCreature
     /// Tapped unless a land of ours has one of them.
     NeedsLandType { types: LandTypes }
+    /// Tapped once more than so many lands of ours are out before it.
+    OtherLandsAtMost { lands: u32 }
 }
 
 /// The lands that a spell finds as it resolves.
@@ -108,6 +112,23 @@ pub struct Card {
     pub convoke: bool
     /// All that its mana may be (`land_colors`).
     pub makes_any: Colours
+    /// What it adds as each spell is cast while it is out, from no permanent.
+    pub on_cast: Vec<Colours>
+    /// Its part in the commander's copying; says nothing in a deck where she copies none.
+    pub copying: Copying
+}
+
+/// What a commander who copies spells for each other creature reads of a card
+/// (goldfish_tables.py's `CopyEngine`).
+@derive(Copy)
+pub struct Copying {
+    /// No permanent, an instant or a sorcery: as one is cast, the creatures are counted.
+    pub is_spell: bool
+    /// One that she copies, and that stays in the hand until she is out.
+    pub is_copied: bool
+    pub is_creature: bool
+    /// The creatures that it makes as it resolves, which only she counts.
+    pub tokens: u32
 }
 
 /// Whether it makes mana or finds a land for the battlefield (`is_mana_source`).
@@ -125,9 +146,52 @@ pub struct Reducer {
     pub matches_every_type: goldfish.ids.CardSet
 }
 
-/// A combo whose assembly is watched: a slot is its member cards.
+/// A combo whose assembly is watched.
 pub struct AssemblyLine {
-    pub slots: Vec<Vec<goldfish.ids.CardId>>
+    pub slots: Vec<Slot>
+}
+
+/// It is filled by a member in the hand or out, or by one of the fetches.
+pub struct Slot {
+    pub members: Vec<goldfish.ids.CardId>
+    pub fetches: Vec<Fetch>
+}
+
+/// The tutor, in the hand, takes the member from the library.
+@derive(Copy)
+pub struct Fetch {
+    pub tutor: goldfish.ids.CardId
+    pub member: goldfish.ids.CardId
+    pub cost: Cost
+}
+
+/// A combo that wins once it is all there and paid for (goldfish_tables.py's
+/// `ComboLine`, whose comments say what each field is).
+pub struct ComboLine {
+    pub pieces: Vec<Piece>
+    pub ready: Vec<goldfish.ids.CardId>
+    pub haste_static: Vec<goldfish.ids.CardId>
+    pub haste_instants: Vec<Haste>
+}
+
+pub struct Piece {
+    pub card: goldfish.ids.CardId
+    pub cost: Cost
+    pub cast_from_hand: bool
+    pub supplies: Vec<Supply>
+}
+
+@derive(Copy)
+pub struct Supply {
+    pub card: goldfish.ids.CardId
+    pub role: goldfish.wire.Role
+    pub cost: Cost
+}
+
+@derive(Copy)
+pub struct Haste {
+    pub card: goldfish.ids.CardId
+    pub cost: Cost
 }
 
 pub struct Tables {
@@ -145,6 +209,7 @@ pub struct Tables {
     pub reducers: Vec<Reducer>
     pub every_type: goldfish.ids.CardSet
     pub lines: Vec<AssemblyLine>
+    pub combo_lines: Vec<ComboLine>
 }
 
 pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
@@ -159,6 +224,25 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
         let .Some(id) = numbers.mint_card(place) else { assert false }
         rows.push(card_of(given.cards[place], convoke.contains(id))?)
     }
+    if given.mana_on_cast is .Some(makers) {
+        for maker in makers {
+            card_at(numbers, maker.card)?
+            for letters in maker.makes { rows[maker.card].on_cast.push(colours_of(letters)?) }
+        }
+    }
+    if given.copy_engine is .Some(engine) {
+        cards_at(numbers, engine.spells)?
+        cards_at(numbers, engine.copied)?
+        cards_at(numbers, engine.creatures)?
+        for place in engine.spells { rows[place].copying.is_spell = true }
+        for place in engine.copied { rows[place].copying.is_copied = true }
+        for place in engine.creatures { rows[place].copying.is_creature = true }
+        for maker in engine.makers {
+            card_at(numbers, maker.card)?
+            whole(maker.tokens)?
+            rows[maker.card].copying.tokens = maker.tokens
+        }
+    }
     let cards = numbers.table(move rows)
     let reducers: Vec<Reducer> = []
     for reducer in given.reducers {
@@ -172,11 +256,11 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
     }
     let lines: Vec<AssemblyLine> = []
     for line in given.assembly_lines {
-        let slots: Vec<Vec<goldfish.ids.CardId>> = []
-        for slot in line.slots {
-            slots.push(cards_at(numbers, slot)?)
-        }
-        lines.push(AssemblyLine { slots })
+        lines.push(assembly_line_of(numbers, line)?)
+    }
+    let combo_lines: Vec<ComboLine> = []
+    if given.combo_lines is .Some(combos) {
+        for combo in combos { combo_lines.push(combo_line_of(numbers, combo)?) }
     }
     let tables = Tables {
         turns: given.turns,
@@ -190,6 +274,7 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
         reducers,
         every_type: card_set(numbers, given.every_type_cards)?,
         lines,
+        combo_lines,
     }
     tables.check_sums()?
     tables
@@ -203,16 +288,21 @@ pub fn Tables.most_permanents(tables: Tables) -> u64 {
 /// The sums that a list or a narrow number holds and no record's figure bounds
 /// (`goldfish_tables.together` says them, with those that a game's own refusal is
 /// for): how many permanents a game can have, how much mana its pool, and the last
-/// turn with what is added to it.
+/// turn with what is added to it. A spell is cast at most once a turn, and adds the
+/// mana of every permanent that makes some then.
 priv fn Tables.check_sums(tables: Tables) fails { Refusal } {
     let mana: u64 = tables.cards.at(tables.commander).makes.len()
+    let on_cast: u64 = tables.cards.at(tables.commander).on_cast.len()
+    for card in tables.decklist { on_cast += tables.cards.at(card).on_cast.len() }
+    at_most(on_cast, "mana that the deck makes as a spell is cast")?
+    at_most(tables.most_permanents(), "cards")?
+    mana += on_cast * tables.most_permanents()
     let delay: u64 = NO_ATTACK.to_u64()
     for card in tables.decklist {
         mana += tables.cards.at(card).makes.len()
         delay = std.num.max(delay, tables.cards.at(card).mana_delay.to_u64())
     }
     delay = std.num.max(delay, tables.cards.at(tables.commander).mana_delay.to_u64())
-    at_most(tables.most_permanents(), "cards")?
     at_most(mana, "mana that the deck makes at once")?
     at_most(tables.turns.to_u64() + delay, "as the last turn, with what is added to it")?
 }
@@ -286,6 +376,61 @@ priv fn cost_of(given: goldfish.wire.Cost, name: str) -> Cost fails { Refusal } 
     Cost { generic: given.generic, pips, total: total.to_u32() }
 }
 
+priv fn assembly_line_of(
+    numbers: goldfish.ids.Numbers,
+    given: goldfish.wire.AssemblyLine,
+) -> AssemblyLine fails { Refusal } {
+    let slots: Vec<Slot> = []
+    for members in given.slots {
+        slots.push(Slot { members: cards_at(numbers, members)?, fetches: [] })
+    }
+    if given.fetches is .Some(by_slot) {
+        if by_slot.len() != slots.len() {
+            fail Refusal { message: "tables: fetches for ${by_slot.len()} slots of a line of ${slots.len()}" }
+        }
+        for place in 0..slots.len() {
+            for fetch in by_slot[place] {
+                slots[place].fetches.push(Fetch {
+                    tutor: card_at(numbers, fetch.tutor)?,
+                    member: card_at(numbers, fetch.member)?,
+                    cost: cost_of(fetch.cost, "a tutor's use")?,
+                })
+            }
+        }
+    }
+    AssemblyLine { slots }
+}
+
+priv fn combo_line_of(numbers: goldfish.ids.Numbers, given: goldfish.wire.ComboLine) -> ComboLine fails { Refusal } {
+    let pieces: Vec<Piece> = []
+    for piece in given.pieces {
+        let supplies: Vec<Supply> = []
+        for supply in piece.supplies {
+            supplies.push(Supply {
+                card: card_at(numbers, supply.card)?,
+                role: supply.role,
+                cost: cost_of(supply.cost, "a piece's supply")?,
+            })
+        }
+        pieces.push(Piece {
+            card: card_at(numbers, piece.card)?,
+            cost: cost_of(piece.cost, "a piece")?,
+            cast_from_hand: piece.cast_from_hand,
+            supplies,
+        })
+    }
+    let haste_instants: Vec<Haste> = []
+    for instant in given.haste_instants {
+        haste_instants.push(Haste { card: card_at(numbers, instant.card)?, cost: cost_of(instant.cost, "haste")? })
+    }
+    ComboLine {
+        pieces,
+        ready: cards_at(numbers, given.ready)?,
+        haste_static: cards_at(numbers, given.haste_static)?,
+        haste_instants,
+    }
+}
+
 priv fn card_of(given: goldfish.wire.Card, convoke: bool) -> Card fails { Refusal } {
     for number in [given.mana_value, given.mana_delay, given.draws, given.impact, given.combat] {
         whole(number)?
@@ -296,6 +441,10 @@ priv fn card_of(given: goldfish.wire.Card, convoke: bool) -> Card fails { Refusa
         .Some(.Tapped) => .Some(.Tapped),
         .Some(.NeedsLegendaryCreature) => .Some(.NeedsLegendaryCreature),
         .Some(.NeedsLandType { types }) => .Some(.NeedsLandType(LandTypes.of(types)?)),
+        .Some(.OtherLandsAtMost { lands }) => {
+            whole(lands)?
+            .Some(.OtherLandsAtMost(lands))
+        },
     }
     if (given.is_land || given.library_land) && entry is .None {
         fail Refusal { message: "tables: how does ${given.name}, a land, enter?" }
@@ -351,5 +500,7 @@ priv fn card_of(given: goldfish.wire.Card, convoke: bool) -> Card fails { Refusa
         early: given.early,
         convoke,
         makes_any,
+        on_cast: [],
+        copying: Copying { is_spell: false, is_copied: false, is_creature: false, tokens: 0 },
     }
 }

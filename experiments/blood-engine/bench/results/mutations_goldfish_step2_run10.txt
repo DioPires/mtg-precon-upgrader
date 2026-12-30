@@ -1,0 +1,18 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/python_edits.py 28
+Settings: the edit 28 of the adapter and the bench again; an assertion is told by the file that raised it (outcome.py)
+Wed Dec 30 17:05:04 UTC 2026
+17:05  up 13 days,  8:05, 12 users, load averages: 14.71 17.49 18.30
+0
+    SURVIVES:
+    no edit
+    313 passed, 734 deselected in 72.81s (0:01:12)
+28
+    HARNESS, only its assertion fails:
+    bench/goldfish_fields.py: '**of_copies(profile, context["copyEngine"])' -> '**{}'
+    HARNESS experiments/blood-engine/tests/test_goldfish_tables.py::test_the_tables_alone_give_the_same_games[zada-hedron-grinder]: AssertionError: goldfish_fields.py: a game reads 'targetsOnlyCreature', which the tables do not hold
+    HARNESS experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[a line]: AssertionError: goldfish_fields.py: a game reads 'targetsOnlyCreature', which the tables do not hold
+    HARNESS experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[tokens made once]: AssertionError: goldfish_fields.py: a game reads 'targetsOnlyCreature', which the tables do not hold
+1 edits beside the control: {'HARNESS, only its assertion fails': 1}
+Exit code: 0
+Wed Dec 30 17:07:38 UTC 2026
+17:07  up 13 days,  8:08, 11 users, load averages: 34.15 23.62 20.55

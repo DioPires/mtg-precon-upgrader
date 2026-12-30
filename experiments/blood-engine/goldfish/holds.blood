@@ -1,0 +1,49 @@
+/// What a payment must leave payable (`keep`, of the lists that `holds` gives): the
+/// lines that the turn can still complete, each by any one of its costs.
+namespace goldfish
+
+pub struct Holds {
+    /// The costs of each hold after those of the one before.
+    priv costs: Vec<Cost>
+    /// Where each hold's costs end in `costs`.
+    priv ends: Vec<u64>
+}
+
+pub fn Holds.new() -> Holds {
+    Holds { costs: [], ends: [] }
+}
+
+pub fn Holds.clear(mut holds: Holds) {
+    holds.costs.clear()
+    holds.ends.clear()
+}
+
+/// Adds a hold: these costs, or none, which nothing can then keep.
+pub fn Holds.add(mut holds: Holds, costs: [Cost]) {
+    for cost in costs { holds.costs.push(cost) }
+    holds.ends.push(holds.costs.len())
+}
+
+pub fn Holds.len(holds: Holds) -> u64 {
+    holds.ends.len()
+}
+
+pub fn Holds.is_empty(holds: Holds) -> bool {
+    holds.ends.is_empty()
+}
+
+/// The costs of one hold.
+pub fn Holds.at(holds: Holds, hold: u64) -> [Cost] from { holds } {
+    let from = if hold == 0 { 0 } else { holds.ends[hold - 1] }
+    holds.costs[from..holds.ends[hold]]
+}
+
+/// Whether every payment keeps them with nothing to try: each has a cost of nothing, and
+/// has it first. The costs before one are tries that Python makes, and counts.
+pub fn Holds.are_free(holds: Holds) -> bool {
+    for hold in 0..holds.len() {
+        let costs = holds.at(hold)
+        if costs.is_empty() || costs[0].total != 0 { return false }
+    }
+    true
+}

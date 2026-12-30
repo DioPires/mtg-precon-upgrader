@@ -1,0 +1,28 @@
+Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT
+Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 2 applied to commit 068e6d37
+Wed Dec 30 17:43:14 UTC 2026
+17:43  up 13 days,  8:43, 11 users, load averages: 46.63 36.27 29.26
+exit 0 d2910bcb8afa4c34303e830abed6331c9a4fc851  in place, into build/zada-3/goldfish, the usual cache
+exit 0 d2910bcb8afa4c34303e830abed6331c9a4fc851  from a copy of the source in another folder, into another folder, the usual cache
+exit 0 d2910bcb8afa4c34303e830abed6331c9a4fc851  the same, with an empty cache
+697509 bytes; 87212baa3f4d4af40cdcc580175acd6edba62a95  build/anvil-2/goldfish, as built before
+Wed Dec 30 17:43:24 UTC 2026
+17:43  up 13 days,  8:44, 11 users, load averages: 47.88 36.87 29.56
+--- the script
+# From the repository root. $1: the raw file.
+R=experiments/blood-engine; T=$(mktemp -d)
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+b() { ( cd "$1" && ~/.blood/bin/blood build --lto thin -o "$2" >/dev/null 2>&1 ); echo "exit $? $(shasum < "$2" | cut -c1-40)  $3"; }
+{
+echo "Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT"
+echo "Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 2 applied to commit 068e6d37"
+date -u; uptime
+mkdir -p $R/goldfish/build/zada-3 $T/a $T/out
+cp $R/goldfish/*.blood $R/goldfish/blood-lint.json $T/a/
+b $R/goldfish $PWD/$R/goldfish/build/zada-3/goldfish "in place, into build/zada-3/goldfish, the usual cache"
+b $T/a $T/out/goldfish "from a copy of the source in another folder, into another folder, the usual cache"
+BLOOD_CACHE_DIR=$T/cache
+b $T/a $T/out/goldfish "the same, with an empty cache"
+echo "$(stat -f %z $R/goldfish/build/zada-3/goldfish) bytes; $(shasum < $R/goldfish/build/anvil-2/goldfish | cut -c1-40)  build/anvil-2/goldfish, as built before"
+date -u; uptime
+} > $1

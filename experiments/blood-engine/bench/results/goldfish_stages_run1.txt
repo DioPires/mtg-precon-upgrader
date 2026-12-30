@@ -1,0 +1,256 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_stages.py
+Settings: the tests of the table of binaries; the mana engine's own are not built here. Machine paths are cut to '...' or a variable
+Wed Dec 30 13:44:25 UTC 2026
+13:44  up 13 days,  4:45, 11 users, load averages: 15.95 18.90 20.95
+FFFFFFF.......                                                           [100%]
+=================================== FAILURES ===================================
+_______________ test_a_listed_binary_is_the_one_recorded[stage1] _______________
+
+label = 'stage1'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'stage1', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: stage1: .../experiments/blood-engine/engine/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+________________ test_a_listed_binary_is_the_one_recorded[lto] _________________
+
+label = 'lto'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'lto', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: lto: .../experiments/blood-engine/engine-1b/build/lto/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+________________ test_a_listed_binary_is_the_one_recorded[ids] _________________
+
+label = 'ids'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'ids', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: ids: .../experiments/blood-engine/engine-1b/build/ids/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+______________ test_a_listed_binary_is_the_one_recorded[buffers] _______________
+
+label = 'buffers'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'buffers', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: buffers: .../experiments/blood-engine/engine-1b/build/buffers/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+______________ test_a_listed_binary_is_the_one_recorded[payment] _______________
+
+label = 'payment'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'payment', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: payment: .../experiments/blood-engine/engine-1b/build/payment/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+______________ test_a_listed_binary_is_the_one_recorded[records] _______________
+
+label = 'records'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'records', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: records: .../experiments/blood-engine/engine-1b/build/records/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+______________ test_a_listed_binary_is_the_one_recorded[threads] _______________
+
+label = 'threads'
+
+    def test_a_listed_binary_is_the_one_recorded(label):
+        # ``run_blood`` refuses another.
+>       assert run.run_blood(nothing_to_play(), label).chunks == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+experiments/blood-engine/tests/test_stages.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+experiments/blood-engine/adapter/run.py:140: in run_blood
+    return played(binary_of(label), request)
+                  ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'threads', threads = 1
+stages = {'stage1': Stage(commit='f7ee7534', folder=PosixPath('.../Documents/Personal/code/mtg-precon-upgrader/.claud...od-engine/engine-1b/build/buffers/mana-engine'), sha1='6ce3437c47b6f49b2d1526b7f54f66cced41bdda', threaded=False), ...}
+
+    def binary_of(label: str, threads: int = 1, stages: dict[str, Stage] = STAGES) -> Path:
+        """The path of the label's binary, for whatever starts it on so many threads:
+        refused unless it is the one that ``stages`` records and can play on them. A file is hashed once a process, and again
+        once its time or size is another, so that a caller can have it done before its clock starts."""
+        stage = stages[label]
+        if threads > 1 and not stage.threaded:
+            raise ValueError(f"{label} plays on one thread, not on {threads}")
+        file = stage.binary.stat() if stage.binary.exists() else None
+        seen = file and (stage, file.st_mtime_ns, file.st_size)
+        if seen not in SEEN:
+            if found := fault(label, stages):
+>               raise ValueError(found)
+E               ValueError: threads: .../experiments/blood-engine/engine-1b/build/threads/mana-engine is not built (README.md, Build and run)
+
+experiments/blood-engine/adapter/run.py:103: ValueError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[stage1]
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[lto]
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[ids]
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[buffers]
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[payment]
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[records]
+FAILED experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[threads]
+7 failed, 7 passed in 0.24s
+Exit code: 1
+Wed Dec 30 13:44:25 UTC 2026
+13:44  up 13 days,  4:45, 11 users, load averages: 15.95 18.90 20.95

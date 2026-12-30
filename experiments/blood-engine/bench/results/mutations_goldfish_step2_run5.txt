@@ -1,0 +1,293 @@
+Command, zsh, from the repository root: python3 -B experiments/blood-engine/bench/results/goldfish_step2_scripts/mutate.py 7 0 16 67 71 73 74 78 82 99 100 101 102 103 108 126 136 139 150 151 152 153 154 155 158 167 170 181 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 241 249 259 264 265 266 267 268 269 270 271 272 273 274 275 276
+Settings: the source of the binary zada-3; edits.py: the edits, 0 is none; those of lines.blood and of the copied spells, each sort, the ones that survived in run 1, and the new ones
+Wed Dec 30 14:57:31 UTC 2026
+14:57  up 13 days,  5:58, 11 users, load averages: 14.04 16.04 15.20
+0 SURVIVES: no edit
+    483 passed, 218 deselected in 134.74s (0:02:14)
+16 fails: deals.blood: 'if copies == 0 {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[zada-3-a copy too many]
+    E       AssertionError: blood trap: integer_overflow in goldfish:goldfish.Dealer.take at deals.blood:129
+    E         backtrace:
+67 fails: pool.blood: 'search.creatures.sort_by { a, b => a.rank.cmp(b.rank) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_of_two_payments_with_as_much_combat_the_one_with_the_least_attacker[zada-3]
+    E       AssertionError: assert ['can 1:m::: ...:: 9 no', ...] == ['can 1:m::: ...:: 9 no', ...]
+    E         
+71 fails: pool.blood: 'search.choices.sort_by { a, b => a.combat.cmp(b.combat) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-anvil-chorus-at_random-3]
+    E           AssertionError: question 413 of the first game
+    E           assert 'pay 5:m:W0t,...6,49,51,54,57' == 'pay 5:m:W0t,...6,49,51,54,57'
+73 fails: pool.blood: 'search.usable.sort_by { a, b => a.key.cmp(b.key) }      // stable: then by place' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 2
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+74 fails: pool.blood: 'search.pips.sort_by { a, b => makers[a].cmp(makers[b]) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-anvil-chorus-at_random-0]
+    E           AssertionError: question 211 of the first game
+    E           assert 'pay 8:m:WUBC...,45:0,5,36,42' == 'pay 8:m:WUBC...,45:0,5,36,42'
+78 fails: casts.blood: 'reducer.generic.to_u64() * copies' -> 'reducer.generic.to_u64()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-with_lines-658]
+    E           AssertionError: question 68 of the first game
+    E           assert 'can 10:m:U1t...4o3t:: 1R yes' == 'can 10:m:U1t...4o3t:: 0R yes'
+82 fails: casts.blood: 'best.sort_by { a, b => cover_order(a, b) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-anvil-chorus-at_random-15]
+    E           AssertionError: question 184 of the first game
+    E           assert 'can 2:m:WRG3...7,8,32 0R yes' == 'can 2:m:WRG3...7,8,32 0B yes'
+99 fails: pool.blood: 'search.creatures.sort_by {' -> 'search.creatures.sort_unstable_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-anvil-chorus-at_random-39]
+    E       AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E         
+100 fails: pool.blood: 'search.choices.sort_by {' -> 'search.choices.sort_unstable_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-anvil-chorus-at_random-3]
+    E           AssertionError: question 428 of the first game
+    E           assert 'pay 5:m:W46t...7,49,51,54,57' == 'pay 5:m:W46t...6,49,51,54,57'
+101 fails: pool.blood: 'search.usable.sort_by {' -> 'search.usable.sort_unstable_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-anvil-chorus-at_random-0]
+    E           AssertionError: question 76 of the first game
+    E           assert 'pay 7:m:W0t,...32t,W33:1,15:' == 'pay 7:m:W0t,...32t,W33:0,1:0'
+102 fails: pool.blood: 'search.pips.sort_by {' -> 'search.pips.sort_unstable_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_of_two_symbols_as_scarce_the_first_is_paid_first[zada-3]
+    E       AssertionError: assert ['can 1:m::: ...BBBB no', ...] == ['can 1:m::: ...BBBB no', ...]
+    E         
+103 SURVIVES: casts.blood: 'best.sort_by {' -> 'best.sort_unstable_by {'
+    483 passed, 218 deselected in 77.71s (0:01:17)
+108 SURVIVES: pool.blood: 'source.unspent = 0' -> ''
+    483 passed, 218 deselected in 74.94s (0:01:14)
+126 SURVIVES: game.blood: '    game.pool.without(spent_by(tables, game.board, game.attackers))\n' -> ''
+    483 passed, 218 deselected in 40.34s
+136 fails: tables.blood: 'for place in engine.creatures { rows[place].copying.is_creature = true }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+139 fails: board.blood: 'if tables.cards.at(permanent.card).copying.is_creature { creatures += 1 }' -> 'if tables.cards.at(permanent.card).is_creature { creatures += 1 }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 13
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+150 fails: game.blood: '        for permanent in game.board.permanents {\n            for colours in tables.cards.at(permanent.card).on_cast { game.pool.add(colours) }\n        }\n        // The commander sees the spell cast, so what it makes is not among what is there.\n        let copies = game.copies_of(tables, spell)\n' -> '        let copies = game.copies_of(tables, spell)\n        for permanent in game.board.permanents {\n            for colours in tables.cards.at(permanent.card).on_cast {\n                if permanent.card != tables.commander { game.pool.add(colours) }\n            }\n        }\n'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-25]
+    E       AssertionError: assert [[Game(shuffl...1,4'])), ...]] == [[Game(shuffl...5:1'])), ...]]
+    E         
+151 fails: game.blood: '        for _ in 0..=copies {' -> '        for _ in 0..copies + 0 {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-anvil-chorus]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+152 fails: game.blood: '            game.tokens += tables.cards.at(spell).copying.tokens.to_u64()\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+153 SURVIVES: game.blood: 'if !game.commander_out || spell == tables.commander ||' -> 'if spell == tables.commander ||'
+    483 passed, 218 deselected in 31.77s
+154 fails: game.blood: 'if !game.commander_out || spell == tables.commander ||' -> 'if !game.commander_out ||'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-20]
+    E       AssertionError: assert [[Game(shuffl...1,4'])), ...]] == [[Game(shuffl...1,4'])), ...]]
+    E         
+155 SURVIVES: game.blood: 'tables.commander || !copying.is_spell { return 0 }' -> 'tables.commander { return 0 }'
+    483 passed, 218 deselected in 31.37s
+158 fails: game.blood: '        if card.copying.is_copied && !game.commander_out { continue }               // it waits for her\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+167 SURVIVES: game.blood: '    if game.holds.is_empty() { return }\n    let all' -> '    let all'
+    483 passed, 218 deselected in 31.16s
+170 fails: game.blood: 'order.sort_by { a, b => a.0' -> 'order.sort_unstable_by { a, b => a.0'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-8]
+    E           AssertionError: question 1172 of the first game
+    E           assert 'can 3:m:UBRG...,29,30 1R yes' == 'can 3:m:UBRG...,29,30 1R yes'
+181 SURVIVES: holds.blood: 'if costs.is_empty() || costs[0].total != 0 { return false }' -> 'if !costs.is_empty() && costs[0].total != 0 { return false }'
+    483 passed, 218 deselected in 32.90s
+183 fails: lines.blood: '        if leaving == .Some(card) {\n            leaving = .None\n        } else {\n            zones.hand.insert(card)\n        }' -> '        zones.hand.insert(card)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-8]
+    E       AssertionError: assert [[Game(shuffl...,26'])), ...]] == [[Game(shuffl...,26'])), ...]]
+    E         
+184 fails: lines.blood: '            leaving = .None\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-short_of_a_colour-79]
+    E       AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E         
+185 fails: lines.blood: '        if permanent.kind is .Land || !for_combo { continue }\n' -> '        if !for_combo { continue }\n'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-0]
+    E           AssertionError: question 117 of the first game
+    E           assert 'pay 3:m:URC2...,5,8,18,26,29' == 'pay 3:m:URC2...,5,8,18,26,29'
+186 fails: lines.blood: 'permanent.entered < turn' -> 'permanent.entered <= turn'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 6, game 3
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+187 fails: lines.blood: '        } else {\n            zones.settled.remove(permanent.card)\n        }' -> '        }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-26]
+    E       AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E         
+188 fails: lines.blood: '        zones.out.insert(spell)\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+189 fails: lines.blood: '        zones.out_as_spell.insert(spell)\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 1, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+190 fails: lines.blood: '        zones.settled.remove(spell)\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-with_lines-658]
+    E       AssertionError: assert [[Game(shuffl... no'])), ...]] == [[Game(shuffl... no'])), ...]]
+    E         
+191 fails: lines.blood: '    lacking.ends.clear()\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E           run.BloodError: exit 101: blood trap: bounds_check in goldfish:goldfish.Lacking.close at lines.blood:118
+    E           backtrace:
+192 SURVIVES: lines.blood: 'added.sort_by { a, b => a.cost.total.cmp(b.cost.total) }' -> 'added.sort_unstable_by { a, b => a.cost.total.cmp(b.cost.total) }'
+    483 passed, 218 deselected in 36.88s
+193 fails: lines.blood: 'a.cost.total.cmp(b.cost.total)' -> 'b.cost.total.cmp(a.cost.total)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-with_lines-15]
+    E       AssertionError: assert [[Game(shuffl...9:6'])), ...]] == [[Game(shuffl...9:6'])), ...]]
+    E         
+194 SURVIVES: lines.blood: '    if from == lacking.ways.len() { return false }\n' -> ''
+    483 passed, 218 deselected in 34.56s
+195 fails: lines.blood: '        if costs[place].is_within(cost) { return }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 1, game 8
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+196 fails: lines.blood: '            if cost.is_within(other) { continue }\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_way_to_complete_a_line_that_a_later_one_betters_is_left_out
+    E       AssertionError: assert ['can 1:m:W0t...: 30 no', ...] == ['can 1:m:W0t...: 2W no', ...]
+    E         
+197 fails: lines.blood: '    let from = costs.len()\n    lacking.try_from' -> '    let from: u64 = 0\n    lacking.try_from'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 3
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+198 fails: lines.blood: '            if used.contains(card) { continue }\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+199 fails: lines.blood: '            now.insert(card)\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+200 fails: lines.blood: 'cost.plus(way.cost)' -> 'cost'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+201 fails: lines.blood: '            if piece.cast_from_hand { return .None }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-10]
+    E       AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E         
+202 fails: lines.blood: '            fixed = fixed.plus(piece.cost)\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 3
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+203 fails: lines.blood: '        if zones.settled.contains(piece) { continue }\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 1, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+204 fails: lines.blood: '            if zones.out_as_spell.contains(card) { lacking.ways' -> '            if zones.hand.contains(card) { lacking.ways'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 1, game 3
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+205 fails: lines.blood: '            if zones.hand.contains(instant.card) {' -> '            if true {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 1, game 15
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+206 NOT BUILT: lines.blood: '        if zones.out_as_spell.contains(piece) || zones.hand.contains(piece) { continue }' -> '        if zones.out.contains(piece.card) || zones.hand.contains(piece.card) { continue }'
+    [check] rejected unknown_field: no `card` field on goldfish.ids.CardId: it has `raw` (goldfish.ComboLine.add_supplies) at lines.blood:232:31 (expr 21)
+   --> lines.blood:232:31
+    |
+232 |         if zones.out.contains(piece.card) || zones.hand.contains(piece.card) { continue }
+error: 1 definition(s
+207 fails: lines.blood: 'if zones.out.contains(piece) || piece == tables.commander' -> 'if piece == tables.commander'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-0]
+    E       AssertionError: assert [[Game(shuffl...,49'])), ...]] == [[Game(shuffl...,49'])), ...]]
+    E         
+208 fails: lines.blood: 'if zones.out.contains(piece) || piece == tables.commander' -> 'if zones.out.contains(piece)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-with_lines-215]
+    E           AssertionError: question 3 of the first game
+    E           assert 'can 1:m:RC0t:: 3R no' == 'can 2:m:RC0t:: 1R no'
+209 fails: lines.blood: '                .Tutor => there == .Library,' -> '                .Tutor => true,'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-0]
+    E       AssertionError: assert [[Game(shuffl...,49'])), ...]] == [[Game(shuffl...,49'])), ...]]
+    E         
+210 fails: lines.blood: '                .Recursion => there == .Graveyard,' -> '                .Recursion => there != .Library,'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-0]
+    E       AssertionError: assert [[Game(shuffl...,49'])), ...]] == [[Game(shuffl...,49'])), ...]]
+    E         
+211 fails: lines.blood: 'if reaches && zones.hand.contains(supply.card)' -> 'if reaches'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+212 fails: lines.blood: 'zones.hand.contains(card) || zones.out.contains(card)' -> 'zones.out.contains(card)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+213 fails: lines.blood: 'zones.hand.contains(card) || zones.out.contains(card)' -> 'zones.hand.contains(card)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 1
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+214 fails: lines.blood: 'zones.hand.contains(fetch.tutor) && there' -> 'there'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+215 fails: lines.blood: 'if zones.hand.contains(fetch.tutor) && there.contains(fetch.member)' -> 'if zones.hand.contains(fetch.tutor)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[zada-3-zada-hedron-grinder-cards.is_permanent]
+    E       AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E         
+216 fails: lines.blood: '        if !lacking.close() { return }' -> '        if !lacking.close() { break }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-anvil-chorus]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+241 fails: payments.blood: '    payments.kinds.sort_by {' -> '    payments.kinds.sort_unstable_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_ways_and_mana_of_equal_order_keep_the_order_they_were_in
+    E       AssertionError: assert ['can 1:m::: ... 1:m:::', ...] == ['can 1:m::: ... 1:m:::', ...]
+    E         
+249 SURVIVES: payments.blood: '        room -= kind.len\n' -> ''
+    483 passed, 218 deselected in 33.35s
+259 SURVIVES: trace.blood: 'if costs.is_empty() { trace.line.push_str("!") }' -> ''
+    483 passed, 218 deselected in 33.76s
+264 fails: lines.blood: 'added.sort_by {' -> 'for at in 0..added.len() / 2 { added.swap(at, added.len() - 1 - at) }\n    added.sort_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-with_lines-3]
+    E       AssertionError: assert [[Game(shuffl... no'])), ...]] == [[Game(shuffl... no'])), ...]]
+    E         
+265 fails: payments.blood: '    payments.kinds.sort_by {' -> '    let many = payments.kinds.len()\n    for at in 0..many / 2 { payments.kinds.swap(at, many - 1 - at) }\n    payments.kinds.sort_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-short_of_a_colour-28]
+    E           AssertionError: question 274 of the first game
+    E           assert 'pay 3:m:URG1...6,8,9:0,6,8,9' == 'pay 3:m:URG1...2,6,8:0,2,6,8'
+266 fails: game.blood: '    order.sort_by {' -> '    for at in 0..order.len() / 2 { order.swap(at, order.len() - 1 - at) }\n    order.sort_by {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[zada-3-zada-hedron-grinder-at_random-8]
+    E           AssertionError: question 1172 of the first game
+    E           assert 'can 3:m:UBRG...,29,30 1R yes' == 'can 3:m:UBRG...,29,30 1R yes'
+267 fails: game.blood: '    if copying.is_copied { others } else { 0 }' -> '    others'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 2
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+268 fails: tables.blood: '        for place in engine.spells { rows[place].copying.is_spell = true }\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 0
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+269 fails: tables.blood: '        cards_at(numbers, engine.spells)?\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal_of_a_deck_with_combo_lines[tables.copy_engine.spells.1: 76]
+    E       AssertionError: blood trap: bounds_check in goldfish:goldfish.Tables.of at tables.blood:236: index 76 out of bounds for len 76
+    E         backtrace:
+270 fails: lines.blood: '    lacking.missing.clear()\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E           run.BloodError: exit 101: blood trap: bounds_check in goldfish:goldfish.ComboLine.add_supplies at lines.blood:236: index 3 out of bounds for len 3
+    E           backtrace:
+271 fails: lines.blood: '    lacking.open.clear()\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E           run.BloodError: exit 101: blood trap: bounds_check in goldfish:goldfish.assembly_costs at lines.blood:270: index 3 out of bounds for len 3
+    E           backtrace:
+272 fails: lines.blood: '    if library.contains(piece) { return .Library }\n' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 3
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+273 fails: lines.blood: '        for supply in line.pieces[place].supplies {' -> '        for supply in line.pieces[index].supplies {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 16
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+274 fails: lines.blood: 'line.slots[lacking.open[index]].fetches' -> 'line.slots[index].fetches'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder]
+    E               AssertionError: chunk 0, game 16
+    E               assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+275 fails: mana.blood: 'Cost { generic: cost.generic + other.generic, pips, total: cost.total + other.total }' -> 'Cost { generic: cost.generic.wrapping_add(other.generic), pips, total: cost.total.wrapping_add(other.total) }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_past_32_bits_stops_the_binary
+    E       assert (0, '{"versio...3W no"]}}]]}') == (101, '')
+    E         
+276 fails: mana.blood: 'Cost { generic: cost.generic + other.generic, pips, total: cost.total + other.total }' -> 'Cost { generic: std.num.min(cost.generic + other.generic, 2147483647), pips, total: cost.total + other.total }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_past_what_the_adapter_sends_that_32_bits_hold[costs0-2147483648]
+    E       AssertionError: assert '2147483648' in {'1W', '2147483647', '2WW', '3W'}
+{'fails': 64, 'SURVIVES': 12, 'NOT': 1}
+Exit code: 0
+Wed Dec 30 15:02:21 UTC 2026
+15:02  up 13 days,  6:03, 11 users, load averages: 19.57 22.17 18.81

@@ -1,0 +1,1613 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/lines.py zada-hedron-grinder 200
+Settings: one core
+Wed Dec 30 11:42:56 UTC 2026
+11:42  up 13 days,  2:43, 12 users, load averages: 8.61 19.56 22.53
+   ..
+2920     80.00     return [
+2921    892.70         permanent for permanent in permanents
+2922    468.80         if permanent["combat"] > 0 and permanent["combatReadyTurn"] <= turn
+   ..
+2932     35.20     return [permanent for permanent in ready_attackers(permanents, turn) if not permanent.get("tapped")]
+   ..
+2943     35.20     values = [float(permanent["combat"]) for permanent in attackers]
+2944     10.00     if modifiers is None or not values:
+2945     10.00         return sum(values)
+   ..
+3294     21.20     seen = set()
+3295     21.20     ordered = []
+3296    145.47     for card in cards:
+3297    124.27         if card in seen:
+3298      9.33             continue
+3299    114.94         seen.add(card)
+3300    114.94         ordered.append(card)
+3301     21.20     return ordered
+   ..
+3403      9.85     return frozenset(re.findall(r"[\w'-]+", type_line))
+   ..
+4413    202.59     return (bool(profile["manaAtoms"]) or bool(profile["landRamp"] and profile["landRamp"]["count"])
+4414    100.80             or bool(profile["landFetch"]) or bool(profile["imprint"])
+4415     50.40             or bool(profile.get("enchantsLandType")))
+   ..
+4614      8.78     granted = {profiles[land["name"]]["eachLandIs"] for land in battlefield_lands} - {None}
+4615      8.78     return [profiles[land["name"]]["landTypes"] | granted for land in battlefield_lands]
+   ..
+4628     25.01     kind = rule[0]
+4629     25.01     if kind == "reveal":
+   ..
+4631     25.01     if kind in ("untapped", "tapped"):
+4632     22.20         return kind == "tapped"
+4633      2.81     if kind == "otherLandsAtMost":
+4634      0.80         return len(battlefield_lands) > rule[1]
+4635      2.02     if kind == "otherLandsAtLeast":
+   ..
+4637      2.02     if kind == "basicsAtLeast":
+   ..
+4639      2.02     land_types = land_types_on_battlefield(battlefield_lands, profiles)
+4640      2.02     if kind == "anyType":
+4641      4.55         return not any(rule[1] & types for types in land_types)
+   ..
+4659     50.02     faces = (profile["landFaces"] or []) if played else (profile["landFaces"] or [])[:1]
+4660     25.01     atoms = list(profile["manaAtoms"]) + [atom for face in faces for atom in face]
+4661     25.01     for term in profile["manaBoard"]:
+   ..
+4666     25.01     return set().union(*atoms) if atoms else set()
+   ..
+4673     17.66     return not tapped and "Creature" not in profile["typeWords"]
+   ..
+5029     51.94         self.sources = list(sources or [])
+5030     51.94         self.tapped = set(tapped or ())
+5031     51.94         self.tapping = set(tapping or ())
+5032     51.94         self.added = len(self.sources) if added is None else added
+5033     51.94         self.post_combat = post_combat
+5034     51.94         self.turn = turn
+5035     51.94         self.board_key = board_key
+5036     51.94         self.lasting_only = lasting_only
+   ..
+5041     51.94         self.records = {} if records is None else records
+   ..
+5045     73.28         return len(self.sources)
+   ..
+5050    103.36         atoms = list(atoms)
+5051    103.36         self.sources.extend(atoms)
+5052    103.36         self.added += len(atoms)
+   ..
+5055     83.87         return GoldfishManaPool(sources, self.tapped if tapped is None else tapped,
+5056     41.94                                 self.added, self.post_combat if post_combat is None else post_combat,
+5057     41.94                                 self.turn, self.tapping if tapping is None else tapping, self.board_key,
+5058     41.94                                 self.lasting_only, self.records)
+   ..
+5063     34.27         return self._derived([atom for atom in self.sources if keep(atom)])
+   ..
+5067     10.00         return self._derived(self.sources, post_combat=True)
+   ..
+5072     33.20         pool = self._derived([atom for atom in self.sources if not getattr(atom, "once", False)])
+5073     10.00         pool.lasting_only = True
+5074     10.00         return pool
+   ..
+5078   1151.18         sid = atom_source_id(atom)
+5079   1151.18         if sid is None or sid in self.tapped:
+5080     22.66             return 0
+5081   1128.53         order = getattr(atom, "order", 0)
+5082   1128.53         if order >= 2:
+   ..
+5084   1128.53         if order == 1:
+   ..
+5086   1128.53         return 1.5 if getattr(atom, "reserve", False) else 1
+   ..
+5089     61.59         return self._allocate(pips) is not None
+   ..
+5100     11.70         payment = self._allocate(pips)
+5101     11.70         if payment is None:
+   ..
+5103     11.70         first = self._after(*payment)
+5104     11.70         if self._keeps(first, keep):
+5105     11.20             return first
+   ..
+5108      3.44         if not all(any(self.can_cast(combine_mana_costs([pips, cost])) for cost in costs)
+5109      0.99                    for costs in keep):
+5110      0.49             return None
+5111      0.01         for used, pinned in self._payments(pips):
+5112      0.01             option = self._after(used, pinned)
+5113      0.01             if self._keeps(option, keep):
+5114      0.01                 return option
+   ..
+5119     25.66         return all(any(pool.can_cast(cost) for cost in costs) for costs in keep)
+   ..
+5124     11.70         atoms = self.sources
+5125     39.69         sids = {atom_source_id(atoms[i]) for i in used} - {None}
+5126     39.69         tapping = {atom_source_id(atoms[i]) for i in used if getattr(atoms[i], "taps", False)} - {None}
+5127     11.70         return self._derived(self._left(used, pinned), self.tapped | sids, self.tapping | tapping)
+   ..
+5132    123.42         groups: dict = {}
+5133    678.68         for i in indices:
+5134    555.26             group = getattr(self.sources[i], "group", None)
+5135    555.26             if group is not None:
+   ..
+5137    123.42         return {group: union for group, union in groups.items() if len(union) > 1}
+   ..
+5147     73.28         colours = coloured_pips(pips)
+5148     73.28         need = len(colours) + pips.get("generic", 0)
+5149     73.28         if self.total < need:
+5150     31.30             return None
+5151     41.98         if need == 0:
+5152      0.56             return set(), {}
+5153     41.42         by_source: dict = {}
+5154    227.06         for index, atom in enumerate(self.sources):
+5155    185.63             by_source.setdefault(atom_source_id(atom), []).append(index)
+5156     41.42         free, once, creatures = [], [], []
+5157    220.35         for sid, indices in by_source.items():
+5158    178.93             rank = self.rank(self.sources[indices[0]])
+5159    178.93             (free if rank < 2 else once if rank == 2 else creatures).append(sid)
+5160     41.42         if self._payment(colours, need, by_source, list(by_source)) is None:
+5161      0.43             return None
+5162     40.99         combat = {sid: self.rank(self.sources[by_source[sid][0]]) for sid in creatures}
+   ..
+5164     40.99         def fewest_once(chosen):
+5165     40.99             for count in range(len(once) + 1):
+5166     40.99                 for picked in itertools.combinations(once, count):
+5167     40.99                     payment = self._payment(colours, need, by_source, free + list(picked) + list(chosen))
+5168     40.99                     if payment is not None:
+5169     40.99                         return count, payment
+   ..
+5172     40.99         for size in range(len(creatures) + 1):
+5173     40.99             best = None
+5174     81.99             ordered = sorted(itertools.combinations(sorted(creatures, key=lambda s: combat[s]), size),
+5175    122.98                              key=lambda c: sum(combat[s] for s in c))
+5176     81.99             for chosen in ordered:
+5177     81.99                 key = sum(combat[s] for s in chosen)
+5178     40.99                 if best is not None and key > best[0]:
+   ..
+5180     40.99                 if self._payment(colours, need, by_source, free + once + list(chosen)) is None:
+   ..
+5182     40.99                 count, payment = fewest_once(chosen)
+   ..
+5184     40.99                 if best is None or count < best[1]:
+5185     40.99                     best = (key, count, payment)
+5186     40.99             if best is not None:
+5187     40.99                 return best[2]
+   ..
+5194     11.70         left = []
+5195     62.56         for i, atom in enumerate(self.sources):
+5196     50.86             if i in used:
+5197     27.98                 continue
+5198     22.88             group = getattr(atom, "group", None)
+5199     22.88             if group in pinned:
+   ..
+5204     22.88             left.append(atom)
+5205     11.70         return left
+   ..
+5210   1214.33         return self._match(colours, need, [i for sid in allowed for i in by_source[sid]])
+   ..
+5219    123.42         atoms = self.sources
+5220    123.42         if len(indices) < need:
+   ..
+5222    123.42         groups = self._groups(indices)
+   ..
+5224    123.42         def colour_order(group):
+   ..
+5230    123.42         group_ids = list(groups)
+5231    123.84         for choice in itertools.product(*[colour_order(g) for g in group_ids]):
+5232    123.42             chosen = dict(zip(group_ids, choice))
+   ..
+5234    123.42             def colours_of(i, chosen=chosen):
+5235    865.78                 group = getattr(atoms[i], "group", None)
+5236    865.78                 if group in chosen:
+   ..
+5238    865.78                 return atoms[i]
+   ..
+5240    123.42             def cost(i):
+5241    972.16                 one_colour = getattr(atoms[i], "group", None) in chosen
+5242    972.16                 return (self.rank(atoms[i]), 1 if one_colour else len(atoms[i]), i)
+   ..
+5246   1233.89             usable = [i for i in indices
+5247    555.24                       if getattr(atoms[i], "group", None) not in chosen
+   ..
+5250    123.42             if len(usable) < need:
+   ..
+5252    123.42             order = sorted(usable, key=cost)
+5253   1043.97             pips = sorted(colours, key=lambda c: sum(1 for i in usable if pip_pays(c, colours_of(i))))
+5254    123.42             match: dict = {}
+   ..
+5256    123.42             def augment(p, seen):
+5257    221.85                 for i in order:
+5258    221.33                     if pip_pays(pips[p], colours_of(i)) and i not in seen:
+5259    165.87                         seen.add(i)
+5260    165.87                         if i not in match or augment(match[i], seen):
+5261    165.78                             match[i] = p
+5262    165.78                             return True
+5263      0.52                 return False
+   ..
+5265    384.41             if not all(augment(p, set()) for p in range(len(pips))):
+5266      0.43                 continue
+5267    122.98             used = set(match)
+   ..
+5270    260.48             using = {atom_source_id(atoms[i]) for i in used}
+5271    923.37             rest = sorted((i for i in usable if i not in used),
+5272    539.91                           key=lambda i: (atom_source_id(atoms[i]) not in using, cost(i)))
+5273    122.98             generic = need - len(pips)
+5274    122.98             if len(rest) < generic:
+   ..
+5276    122.98             used |= set(rest[:generic])
+5277    411.51             touched = {getattr(atoms[i], "group", None) for i in used}
+5278    122.98             pinned = {group: colour for group, colour in chosen.items()
+   ..
+5280    245.97             if any(colour is not None and group not in touched for group, colour in chosen.items()):
+   ..
+5282    122.98             return used, pinned
+5283      0.43         return None
+   ..
+5292      0.01         colours = coloured_pips(pips)
+5293      0.01         need = len(colours) + pips.get("generic", 0)
+5294      0.01         atoms = self.sources
+5295      0.01         groups = self._groups(range(len(atoms)))
+5296      0.01         kinds: dict = {}
+5297      0.01         members: dict = {}
+5298      0.03         for i, atom in enumerate(atoms):
+5299      0.02             group = getattr(atom, "group", None)
+5300      0.02             if group in groups:
+   ..
+5303      0.02             rank = self.rank(atom)
+5304      0.02             own = atom_source_id(atom) if rank >= 2 else None  # counted per source
+5305      0.02             kinds.setdefault((rank, tuple(sorted(atom)), own), []).append(i)
+5306      0.02         for key in kinds:
+5307      0.05             sizes = Counter(atom_source_id(atoms[i]) for i in kinds[key])
+5308      0.06             kinds[key].sort(key=lambda i: (atom_source_id(atoms[i]) not in self.tapped,
+5309      0.02                                            getattr(atoms[i], "taps", False),
+5310      0.02                                            -sizes[atom_source_id(atoms[i])], i))
+5311      0.04         items = [("kind", key, len(kinds[key])) for key in sorted(kinds, key=lambda k: (k[0], len(k[1]), k[1]))]
+5312      0.01         for group in groups:
+   ..
+5315      0.01         room = []
+5316      0.02         for item in items:
+5317      0.01             room.append(item[2] if item[0] == "kind" else max(len(v) for v in item[2].values()))
+5318      0.02         room = [sum(room[pos:]) for pos in range(len(items))] + [0]
+5319      0.01         found = []
+   ..
+5321      0.01         def walk(pos: int, left: int, picks: list) -> None:
+5322      0.06             if left == 0:
+5323      0.02                 found.append(list(picks))
+5324      0.02                 return
+5325      0.04             if pos == len(items) or room[pos] < left:
+5326      0.01                 return
+5327      0.03             item = items[pos]
+5328      0.03             if item[0] == "kind":
+5329      0.08                 for n in range(min(item[2], left), -1, -1):
+5330      0.06                     walk(pos + 1, left - n, picks + ([(item, n)] if n else []))
+   ..
+5337      0.01         walk(0, need, [])
+5338      0.01         candidates = []
+5339      0.03         for picks in found:
+5340      0.02             used, pinned, mana = set(), {}, []
+5341      0.06             for item, pick in picks:
+5342      0.04                 if item[0] == "kind":
+5343      0.04                     chosen = kinds[item[1]][:pick]
+5344      0.04                     used.update(chosen)
+5345      0.07                     mana += [atoms[i] for i in chosen]
+   ..
+5352      0.02             candidates.append((self._preference(used), len(candidates), used, pinned, mana))
+5353      0.03         candidates.sort(key=lambda c: c[:2])
+5354      0.01         for _, _, used, pinned, mana in candidates:
+5355      0.01             if _plain_payable(mana, colours):
+5356      0.01                 yield used, pinned
+   ..
+5360      0.02         ranks: dict = {}
+5361      0.06         for i in used:
+5362      0.04             sid = atom_source_id(self.sources[i])
+5363      0.04             if sid is not None and sid not in self.tapped:
+5364      0.03                 ranks[sid] = max(ranks.get(sid, 0), self.rank(self.sources[i]))
+5365      0.04         creatures = [rank for rank in ranks.values() if rank > 2]
+5366      0.09         return (len(creatures), sum(creatures), sum(1 for rank in ranks.values() if rank == 2),
+5367      0.08                 sum(self.rank(self.sources[i]) for i in used),
+5368      0.10                 sum(1 if getattr(self.sources[i], "group", None) is not None else len(self.sources[i])
+5369      0.08                     for i in used))
+   ..
+5376    865.79     return bool(pip & colours) if isinstance(pip, frozenset) else pip in colours
+   ..
+5383    611.53     return [colour for colour in COLOR_SYMBOLS for _ in range(pips.get(colour, 0))] + list(pips.get("hybrid", ()))
+   ..
+5389      0.01     match: dict = {}
+   ..
+5391      0.01     def augment(p, seen):
+5392      0.01         for j, colour_set in enumerate(mana):
+5393      0.01             if pip_pays(colours[p], colour_set) and j not in seen:
+5394      0.01                 seen.add(j)
+5395      0.01                 if j not in match or augment(match[j], seen):
+5396      0.01                     match[j] = p
+5397      0.01                     return True
+   ..
+5400      0.01     return len(mana) >= len(colours) and all(augment(p, set()) for p in range(len(colours)))
+   ..
+5406   2291.74     source = getattr(atom, "source", None)
+5407   2291.74     return None if source is None else id(source)
+   ..
+5436    358.61     combined = {
+5437    358.61         "generic": 0, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "total": 0, "X": 0,
+   ..
+5439   1164.42     for cost in costs:
+5440   7252.34         for key in ("generic", "W", "U", "B", "R", "G", "C", "total"):
+5441   6446.52             combined[key] += cost.get(key, 0)
+5442    805.82         if cost.get("hybrid"):
+   ..
+5444    358.61     return combined
+   ..
+5468      9.85     front = type_words(profile["typeLine"].split(" // ")[0])
+5469      9.85     spells = entry.get("spells")
+5470      9.85     if spells is not None:
+5471      9.85         if spells == "noncreature":
+   ..
+5473      9.85         elif spells in ("creature", "artifact"):
+   ..
+5475      9.85         elif spells in SPELL_COST_REDUCER_COLOURS:
+5476      9.85             matched = SPELL_COST_REDUCER_COLOURS[spells] in profile["colors"]
+   ..
+5489      9.85         if not matched:
+5490      0.71             return False
+5491      9.13     word = entry.get("creatureType")
+5492      9.13     return word is None or spell_has_creature_type(word, profile, every_type)
+   ..
+5519     66.25     if config is None or not config["reducers"]:
+   ..
+5521    701.51     out = Counter(record["name"] for record in permanents)
+5522    132.50     every_type = any(out[name] for name in config.get("allCreatureTypes", ()))
+5523     66.25     total: dict = {}
+5524    132.50     for name, entry in sorted(config["reducers"].items()):
+5525     66.25         amount = entry["amount"]
+5526     66.25         if amount in ("free", "convoke", "improvise"):
+   ..
+5528     66.25         if amount == "affinity":
+   ..
+5536     66.25         needs = entry.get("self") or entry.get("firstEachTurn") or amount == "perCounter"
+5537     66.25         if needs and (profiles is None or state is None):
+   ..
+5540     66.25         if entry.get("self"):
+   ..
+5545     66.25         copies = out[name]
+5546     66.25         if not copies and name == commander_name and entry.get("commandZone"):
+   ..
+5548     66.25         if not copies or (entry.get("other") and profile["name"] == name):
+5549     56.41             continue
+5550      9.85         if not spell_matches_reducer(entry, profile, every_type):
+5551      0.71             continue
+5552      9.13         if entry.get("firstEachTurn") and entry["spells"] in state["castThisTurn"]:
+   ..
+5554      9.13         if amount == "perCounter":
+   ..
+5556      9.13         amount = amount if isinstance(amount, dict) else {"generic": amount}
+5557     18.27         for kind, value in amount.items():
+5558      9.13             total[kind] = total.get(kind, 0) + value * copies
+5559     66.25     return total
+   ..
+5619     66.25     if config is None or not config["reducers"]:
+   ..
+5621     66.25     name = profile["name"]
+5622    635.26     out = {record["name"] for record in permanents}
+5623     66.25     every_type = bool(out & set(config.get("allCreatureTypes", ())))
+5624     66.25     how = None
+5625     66.25     entry = config["reducers"].get(name)
+5626     66.25     if entry is not None and entry["amount"] == "convoke":
+   ..
+5628    265.00     elif any(entry["amount"] == "improvise" and source in out and spell_matches_reducer(entry, profile, every_type)
+5629    198.75              for source, entry in config["reducers"].items()):
+   ..
+5631     66.25     if how is None:
+5632     66.25         return [(cost, [], 0)]
+   ..
+5700     11.21     if config is None:
+   ..
+5702     11.21     for record in tapped[0]:
+   ..
+5704     11.21     state["convokeTokens"] = state.get("convokeTokens", 0) + tapped[1]
+5705    114.57     on_board = {record["name"] for record in permanents}
+5706     22.41     for name, entry in sorted(config["reducers"].items()):
+5707     11.21         if not entry.get("firstEachTurn"):
+5708     11.21             continue
+   ..
+5714     22.41     for name, entry in sorted(config["reducers"].items()):
+5715     11.21         if entry.get("firstEachTurn") and spell_matches_reducer({"spells": entry["spells"]}, profile):
+   ..
+5743     66.25     paid = dict(cost)
+5744     66.25     taken = 0
+5745    463.75     for kind in ("generic", "W", "U", "B", "R", "G"):
+5746    397.50         part = min(reduction.get(kind, 0), cost[kind])
+5747    397.50         if part > 0:
+5748      6.93             paid[kind] -= part
+5749      6.93             taken += part
+5750     66.25     if not taken:
+5751     59.31         return cost
+5752      6.93     paid["total"] -= taken
+5753      6.93     return paid
+   ..
+5958   1164.82     return PIECE_SUPPLY[zone, role]
+   ..
+6002    740.35     if name in library:
+6003    740.35         return Zone.LIBRARY
+   ..
+6636    114.94     if profile["isLand"] or profile["isInteraction"] or profile.get("landSwap"):
+6637     29.93         return True
+6638     85.02     if profile.get("landEngineHeld") or profile.get("stationBody"):
+   ..
+6640     85.02     if name in context["reservedPieces"]:
+6641     33.40         return True
+6642     51.62     deploy_engine = context.get("deployEngine")
+6643     51.62     return (deploy_engine is not None
+   ..
+6655     63.32     engine = context.get("pingEngine")
+6656     63.32     return (engine is not None and name in engine["finishers"] and name in context["reservedPieces"]
+   ..
+6666     20.17     lands = sum(1 for name in hand if profiles[name]["isLand"] and name not in hand_only
+6667      4.33                 and not profiles[name].get("neverPlayed"))
+6668      5.28     cheap_ramp = sum(
+6669     36.30         1 for name in hand
+6670     12.32         if not profiles[name]["isLand"]
+6671      7.99         and is_mana_source(profiles[name])
+6672      0.15         and profiles[name]["cmc"] <= 2
+   ..
+6674      1.76     return lands <= 1 or lands >= 6 or (lands == 2 and cheap_ramp == 0)
+   ..
+6715      2.67     land_names = [name for name in hand if profiles[name]["isLand"] and name not in hand_only
+6716      0.63                   and not profiles[name].get("neverPlayed")]
+6717      2.55     spells = sorted((name for name in hand if name not in land_names),
+6718      4.05                     key=lambda name: (name in keep, name in keep or not (profiles[name]["isInteraction"]
+6719      0.74                                                                         or profiles[name].get("neverPlayed")
+6720      0.74                                                                         or profiles[name].get("landEngineHeld")),
+6721      1.16                                       -profiles[name]["cmc"], name))
+6722      0.51     lands = sorted(land_names,
+6723      1.51                    key=lambda name: land_play_score(name, hand, profiles, [], [],
+6724      0.63                                                     commander_colors, library))
+6725      0.26     return (lands + spells if len(lands) >= 5 else spells + lands)[:count]
+   ..
+6741      1.00     attempt = 0
+6742      1.76     while True:
+6743      1.76         library = list(decklist)
+6744      1.76         random.shuffle(library)
+6745     14.08         hand = [library.pop() for _ in range(7)]
+6746      1.76         if should_goldfish_mulligan(hand, profiles, hand_only) and attempt < 2:
+6747      0.76             attempt += 1
+6748      0.76             continue
+6749      1.00         break
+   ..
+6751      1.00     if attempt >= 2:
+6752      0.77         for card in goldfish_bottom_cards(hand, attempt - 1, profiles, commander_colors, library, keep,
+6753      0.26                                           hand_only):
+6754      0.26             hand.remove(card)
+6755      0.26             library.insert(0, card)
+6756      1.00     return library, hand
+   ..
+6807     10.00     def takes_enough(name: str) -> bool:
+6808     17.04         cost = profiles[name]["landEntryCost"]
+6809     17.04         return not cost or cost["count"] <= len(lands_to_give_up(cost, turn, permanents))
+   ..
+6811    104.44     land_names = [name for name in hand if profiles[name]["isLand"] and name not in keep
+6812     34.07                   and not profiles[name].get("neverPlayed") and takes_enough(name)]
+6813     10.00     if not land_names:
+6814      2.65         return None
+   ..
+6816     41.41     return max(land_names, key=lambda name: land_play_score(
+6817     17.04         name, hand, profiles, battlefield_lands, permanents, commander_colors, library))
+   ..
+6829     17.66     present_colors = set()
+6830     67.75     for land in battlefield_lands:
+6831     50.09         present_colors.update(land.get("colors", set()))
+6832     17.66     profile = profiles[name]
+6833     17.66     rest_of_hand = list(hand)
+6834     17.66     rest_of_hand.remove(name)
+6835     17.66     if profile["landCrack"]:
+   ..
+6840     17.66         colors = land_colors(profile)
+6841     35.33         tapped = land_enters_tapped(profile["landEntry"], battlefield_lands, permanents,
+6842     17.66                                     profiles, rest_of_hand)
+6843     38.06     untapped_bonus = 10 if usable_this_turn(profiles[target] if profile["landCrack"] and target
+6844     20.40                                             else profile, tapped) else 0
+6845     17.66     return (
+6846     17.66         untapped_bonus,
+6847     17.66         len((colors & set(commander_colors)) - present_colors),
+6848     17.66         len(colors & set(commander_colors)),
+6849     17.66         len(colors),
+6850     17.66         name,
+   ..
+6894     27.54     key = _proactive_cast_key(name, profile, commander_name, commander_cast, line_members)
+6895     27.54     if name in early and key[0] >= 5:
+   ..
+6897     27.54     if not commander_cast and name in dearer and name not in early and key[0] == 0:
+   ..
+6899     27.54     return key
+   ..
+6908      4.00     return frozenset(name for name, cost in costs.items() if cost["total"] > commander_cost["total"])
+   ..
+6918     27.54     if profile["isInteraction"]:
+   ..
+6920     27.54     if is_mana_source(profile):
+6921      0.84         ramp_value = (len(profile["manaAtoms"])
+6922      0.28                       + (profile["landRamp"]["count"] if profile["landRamp"] else 0)
+6923      0.28                       + (profile["landFetch"]["count"] if profile["landFetch"] else 0))
+6924      0.28         return (0, profile["cmc"], -ramp_value, name)
+6925     27.25     if name == commander_name and not commander_cast:
+6926      0.99         return (1, 0, -profile["impact"], name)
+6927     26.27     if name in line_members:
+6928      3.24         return (2, profile["cmc"], -profile["impact"], name)
+6929     23.02     if profile["isThreat"]:
+6930      4.34         return (3, -profile["impact"], -profile["cmc"], name)
+6931     18.68     if profile["isDraw"]:
+6932      3.19         return (4, profile["cmc"], -profile["immediateDraw"], name)
+6933     15.49     if profile["isPermanent"]:
+6934      5.18         return (5, -profile["impact"], -profile["cmc"], name)
+6935     10.31     return (6, profile["cmc"], 0, name)
+   ..
+6966   1298.71     return frozenset().union(*(profiles[p["name"]]["landGrant"] or frozenset() for p in permanents))
+   ..
+6973     76.47     if not grant or len(atoms) > 1:
+6974     76.47         return atoms
+   ..
+7089    269.98     tagged = []
+7090    354.15     for atom in atoms:
+7091     84.17         mana = ManaAtom(atom)
+7092     84.17         mana.source, mana.order, mana.once, mana.group = source, order, once, group
+7093     84.17         mana.reserve, mana.taps = reserve, taps
+7094     84.17         tagged.append(mana)
+7095    269.98     return tagged
+   ..
+7106     79.64     profile = profiles[record["name"]]
+7107     79.64     if ("Creature" not in profile["typeWords"] or not profile["manaTapsSelf"] or profile["vigilance"]
+   ..
+7109     79.64         return 0
+   ..
+7117     79.64     atoms = permanent["manaAtoms"]
+7118     79.64     for term in permanent.get("manaBoard", ()):
+   ..
+7121     79.64     if permanent["kind"] == "land":
+7122     76.47         atoms = with_grant(atoms, land_grant(permanents, profiles))
+7123     79.64     return atoms
+   ..
+7130    278.69     return frozenset().union(*(term[2] for p in present for term in p.get("manaBoard", ())
+   ..
+7151    182.72     return bool(permanent["manaAtoms"] or permanent.get("manaOnce") or permanent.get("manaBoard"))
+   ..
+7158    130.04     return bool(profiles[permanent["name"]]["manaTapsSelf"]) or (
+7159     25.20         permanent["kind"] == "land" and not own_mana(permanent))
+   ..
+7195     79.64     profile = profiles[permanent["name"]]
+7196     79.64     order = spend_order(permanent, profiles, turn)
+7197     79.64     reserve = bool(profile.get("manaReserve"))
+7198     79.64     taps = mana_taps_it(permanent, profiles)
+7199     79.64     group = id(permanent) if profile["manaOneColour"] else None
+7200     79.64     lasting = list(record_atoms(permanent, permanents, profiles, turn))
+7201     79.64     once = [] if permanent.get("onceSpent") else list(permanent.get("manaOnce", ()))
+7202     79.64     once_group = group
+7203     79.64     lasting_extra, once_extra = [], []
+7204     79.64     for term, _owner in extras:
+   ..
+7218     79.64     tagged = tag_atoms(lasting + lasting_extra, permanent, order, group=group, reserve=reserve, taps=taps)
+7219    159.27     tagged += tag_atoms(once + once_extra, permanent, max(order, 1), once=True, group=once_group,
+7220     79.64                         taps=taps)
+7221     79.64     if permanent.get("tapped"):
+   ..
+7227     79.64     if urza and urza_eligible(permanent, profiles):
+   ..
+7229     79.64     return tagged
+   ..
+7243    715.24     present = [p for p in permanents
+7244    459.54                if p["manaActiveTurn"] <= turn and p.get("manaLastTurn", turn) >= turn]
+7245    253.74     extras = [(term, owner) for owner in present for term in owner.get("manaBoard", ())
+   ..
+7247     24.95     urza = urza_grant(present)
+7248     24.95     grant = land_grant(permanents, profiles)
+7249    690.44     sources = [p for p in present
+7250    228.78                if id(p) not in used
+7251    182.72                and (not p.get("tapped") or not mana_taps_it(p, profiles))
+7252    182.72                and (own_mana(p) or (urza and urza_eligible(p, profiles))
+7253    103.08                     or (grant and p["kind"] == "land"))]
+7254    210.32     granted = ({profiles[p["name"]]["eachLandIs"] for p in permanents if p["kind"] == "land"} - {None}
+7255     24.95                if sources else set())
+7256     24.95     out = []
+7257    104.58     for permanent in sources:
+7258     79.64         out += permanent_mana(permanent, permanents, profiles, turn, extras, urza, granted)
+7259     24.95     for term, owner in extras:
+   ..
+7266     24.95     return out
+   ..
+7274   1870.91     return tuple((id(p), bool(p.get("tapped")) and id(p) not in used,
+7275    802.84                   bool(p.get("onceSpent")) and id(p) not in used, id(p["manaAtoms"]),
+7276   1782.50                   p.get("combatReadyTurn"), p.get("combat"), p["manaActiveTurn"]) for p in permanents)
+   ..
+7287     88.41     if pool.turn is None:
+   ..
+7289     88.41     key = board_key(permanents, pool.tapped)
+7290     88.41     if key == pool.board_key:
+7291     63.46         return pool
+7292     24.95     floating, fresh_before = [], Counter()
+7293     61.19     for atom in pool.sources:
+7294     36.23         sid = atom_source_id(atom)
+7295     36.23         if sid is None or sid in pool.tapped:
+7296      2.04             floating.append(atom)
+   ..
+7298     34.20             fresh_before[sid] += 1
+7299    190.55     fresh = [atom for atom in board_mana(permanents, turn, profiles, pool.tapped)
+7300     82.80              if not (pool.lasting_only and atom.once)]
+7301    132.70     fresh_after = Counter(atom_source_id(atom) for atom in fresh)
+7302    129.53     pool.added += sum(max(0, n - fresh_before[sid]) for sid, n in fresh_after.items())
+7303     24.95     pool.sources = floating + fresh
+7304     24.95     pool.board_key = key
+   ..
+7308    280.65     pool.records.update((id(p), p) for p in permanents)
+7309     24.95     return pool
+   ..
+7315    111.32     hybrid = cost.get("hybrid", ())
+7316   1113.20     return (tuple(cost.get(key, 0) for key in COST_KEYS)
+7317   2449.04             + tuple(sum(1 for pip in hybrid if pip == pair) for pair in HYBRID_PIPS))
+   ..
+7333     50.77     frontier: list[tuple[tuple, dict]] = []
+   ..
+7335     50.77     def covered(vector: tuple) -> bool:
+7336    241.42         return any(all(a <= b for a, b in zip(other, vector)) for other, _ in frontier)
+   ..
+7338     50.77     def search(index: int, used: frozenset, parts: list[dict], chosen: list[dict]) -> None:
+7339    111.32         cost = combine_mana_costs(fixed + parts)
+7340    111.32         vector = cost_vector(cost)
+7341    111.32         if covered(vector):
+7342      0.91             return  # every completion costs at least as much as a cost already kept
+7343    110.41         if index == len(options):
+7344      2.84             if leaf_ok(chosen):
+7345      2.84                 frontier[:] = [(other, kept) for other, kept in frontier
+   ..
+7347      2.84                 frontier.append((vector, cost))
+7348      2.84             return
+7349    235.44         for option in options[index]:
+7350    127.88             if option["uses"] & used:
+7351     67.32                 continue
+7352     60.55             search(index + 1, used | option["uses"], parts + [option["cost"]], chosen + [option])
+   ..
+7354     50.77     search(0, frozenset(), [], [])
+7355     53.60     return [cost for _, cost in frontier]
+   ..
+7421      0.97     candidates = [[obj for obj in objects if kind in obj[2] and obj[1] not in used_names] for kind in kinds]
+   ..
+7423      0.97     def search(index: int, taken: frozenset) -> bool:
+7424      0.97         if index == len(kinds):
+7425      0.97             return keeps(taken)
+   ..
+7428      0.97     return search(0, frozenset())
+   ..
+7437     30.30     return any(pool.can_cast(cost) for cost in combo_line_costs(
+7438      9.95         turn, hand, permanents, library, exiled, combo_lines, profiles, commander_name))
+   ..
+7520     33.45     costs = []
+7521     33.45     if not combo_lines:
+   ..
+7523    329.24     battlefield_names = {permanent["name"] for permanent in permanents if permanent["kind"] != "land"}
+7524     33.45     hand_names = set(hand)
+   ..
+7526    329.24     records = {permanent["name"]: permanent for permanent in permanents if permanent["kind"] != "land"}
+   ..
+7528     33.45     entry_index = (
+   ..
+7530    334.55         if any(line["startPiece"] for line in combo_lines) else {}
+   ..
+7532    301.10     for line in combo_lines:
+   ..
+7537    267.64         targets = frozenset(("battlefield", index) for index, permanent in enumerate(permanents)
+   ..
+7540    267.64                             ) if line["needsCreature"] else frozenset()
+7541    267.64         if len(targets) < line["needsCreature"]:
+   ..
+7543    267.64         start_piece = line["startPiece"]
+7544    267.64         start_recast = False
+7545    267.64         if start_piece in entry_index:
+   ..
+7552    267.64         fixed, missing, ready = [], [], True
+7553   1271.29         for piece, piece_cost in zip(line["pieces"], line["costs"]):
+7554   1003.65             if piece in battlefield_names:
+7555     31.95                 if piece in line["castFromHand"]:
+   ..
+7558     31.95                 if piece == start_piece and start_recast:
+   ..
+7560     31.95                 continue
+7561    971.70             if piece in hand_names:
+7562    110.17                 fixed.append(piece_cost)
+7563    110.17                 continue
+7564    861.53             missing.append(piece)
+   ..
+7572    267.64         haste = line["readyHaste"]
+7573    267.64         options = []
+7574    289.87         for piece in line["readyPieces"] if ready else ():
+7575     66.91             if piece in records and records[piece].get("enteredTurn", turn) < turn:
+7576      5.74                 continue  # on the battlefield since the turn began
+7577    367.02             grants = ([{"uses": frozenset(), "card": name, "kinds": (), "cost": combine_mana_costs([])}
+7578    244.68                        for name in haste["static"] if name in battlefield_names]
+7579    122.34                       + [{"uses": frozenset({name}), "card": name, "kinds": (), "cost": cost}
+7580    122.34                          for name, cost in haste["equip"].items() if name in battlefield_names]
+7581    244.68                       + [{"uses": frozenset({name}), "card": name, "kinds": (), "cost": cost}
+7582    244.68                          for name, cost in haste["instant"].items() if name in hand_names])
+7583     61.17             if not grants:
+7584     44.68                 ready = False  # a piece not ready and nothing to haste it
+7585     44.68                 break
+7586     35.29             options.append(sorted(grants, key=lambda option: option["cost"]["total"]))
+7587    267.64         if not ready:
+7588     44.68             continue
+7589    222.96         if line["extraCost"] is not None:
+   ..
+7591   2066.35         hand_pieces = {piece for piece in line["pieces"]
+7592    973.78                        if piece in hand_names and piece not in battlefield_names}
+7593    222.96         supplied = []
+7594    963.31         zones = {piece: card_zone(piece, library, hand, permanents, exiled, commander_name) for piece in missing}
+7595   1186.27         in_graveyard = sum(zone is Zone.GRAVEYARD for zone in zones.values())
+7596    350.69         for piece in missing:
+7597    311.94             piece_options = []
+7598   1476.76             for delivery in line["deliveries"][piece]:
+7599   1164.82                 card, use = delivery["card"], delivery["use"]
+7600   1164.82                 supply = piece_supply(zones[piece], delivery["role"])
+7601   1164.82                 if supply is Supply.NO:
+   ..
+7603   1164.82                 if supply is Supply.WITH_OTHER_CARDS:
+   ..
+7611   1164.82                 if card not in hand_names:
+7612    932.21                     continue
+7613    232.62                 if card in hand_pieces:
+   ..
+7618    232.62                     base = use["useCost"]
+7619    232.62                 cost = combine_mana_costs([base] + delivery["parts"])
+7620    232.62                 if supply is Supply.READY:
+7621    259.12                     piece_options.append({"uses": frozenset({card}), "card": card, "kinds": delivery["kinds"],
+7622    129.56                                           "cost": cost})
+7623    129.56                     continue
+7624    103.06                 for feeder in delivery["feeders"]:
+   ..
+7630    311.94             if not piece_options:
+7631    184.21                 break
+7632    257.29             supplied.append(sorted(piece_options, key=lambda option: option["cost"]["total"]))
+7633    222.96         if len(supplied) < len(missing):
+7634    184.21             continue
+7635     38.76         options += supplied
+7636     38.76         if not options:
+7637      1.82             costs.append(combine_mana_costs(fixed))
+7638      1.82             continue
+7639     36.94         line_objects = []
+   ..
+7641    110.81         def leaf_ok(chosen: list[dict], pieces=frozenset(line["pieces"]), line_objects=line_objects,
+7642     73.87                     targets=targets, need=line["needsCreature"]) -> bool:
+7643      4.27             kinds = [kind for option in chosen for kind in option["kinds"]]
+7644      1.86             if not kinds:
+7645      1.86                 return True
+   ..
+7651     36.94         costs.extend(payable_assignments(fixed, options, leaf_ok))
+7652     33.45     return costs
+   ..
+7661     58.87     return any(pool.can_cast(cost) for cost in assembly_tutor_cost(
+7662     19.60         hand, permanents, library, assembly_line, profiles, commander_name))
+   ..
+7685     65.64     slots = assembly_line["slots"]
+7686    634.68     drawn = {permanent["name"] for permanent in permanents} | set(hand)
+7687    755.71     open_slots = [index for index, slot in enumerate(slots)
+7688   1068.23                   if not slot["isCommander"] and not any(member in drawn for member in slot["members"])]
+7689     65.64     if not open_slots:
+7690      0.29         return [combine_mana_costs([])]
+7691     65.34     hand_names, library_set = set(hand), set(library)
+7692     65.34     options = []
+7693    101.27     for index in open_slots:
+7694    481.72         slot_options = [{"uses": frozenset({fetch["card"]}), "card": fetch["card"],
+7695     64.62                          "use": fetch["use"], "kinds": fetch["kinds"], "cost": fetch["cost"]}
+7696    352.47                         for fetch in assembly_line["fetches"][index]
+7697    242.22                         if fetch["card"] in hand_names and fetch["member"] in library_set]
+7698     87.44         if not slot_options:
+7699     51.52             return []
+7700    100.55         options.append(sorted(slot_options, key=lambda option: option["cost"]["total"]))
+   ..
+7702    248.94     filled = [{("battlefield", i) for i, permanent in enumerate(permanents) if permanent["name"] in slot["members"]}
+7703     92.62               | {("hand", i) for i, card in enumerate(hand) if card in slot["members"]}
+7704    121.23               for index, slot in enumerate(slots) if not slot["isCommander"] and index not in open_slots]
+7705     13.83     line_objects = []
+   ..
+7707     13.83     def leaf_ok(chosen: list[dict]) -> bool:
+7708      2.30         spent = {("hand", hand.index(option["card"])) for option in chosen if not option["use"]["frontPermanent"]}
+7709      2.30         kinds = [kind for option in chosen for kind in option["kinds"]]
+7710      0.97         if kinds and not line_objects:
+   ..
+7712      3.27         return objects_found(kinds, line_objects[0] if kinds else [], {option["card"] for option in chosen},
+7713      4.64                              lambda taken: all(keys - taken - spent for keys in filled))
+   ..
+7715     13.83     return payable_assignments([], options, leaf_ok)
+   ..
+7738    105.97     lands = sum(1 for permanent in permanents if permanent["kind"] == "land")
+7739    105.97     ramp = sum(1 for permanent in permanents if permanent["kind"] == "ramp")
+7740    105.97     threats = sum(1 for permanent in permanents if permanent["isThreat"])
+7741    105.97     pressure = sum(permanent["impact"] for permanent in permanents if permanent["kind"] != "land")
+7742     30.00     combat = extra_combat + sum(
+7743    223.18         permanent["combat"] for permanent in permanents
+7744    117.20         if permanent["combat"] > 0 and permanent["combatReadyTurn"] <= turn
+   ..
+7746     10.00     meaningful = pressure >= meaningful_threshold or threats >= 2 or (commander_in_play and pressure >= meaningful_threshold - 1)
+7747     10.00     table = {} if table_thirds is None else {
+   ..
+7751     20.00     return {
+7752     10.00         "lands": lands,
+7753     10.00         "ramp": ramp,
+7754     10.00         "threats": threats,
+7755     10.00         "availableMana": available_mana,
+7756     10.00         "pressure": pressure,
+7757     10.00         "combat": combat,
+7758     10.00         "cumulativeDamage": cumulative_damage,
+7759     10.00         "commanderCast": 1 if commander_in_play else 0,
+7760     10.00         "firstThreat": 1 if threats > 0 else 0,
+7761     10.00         "meaningfulBoard": 1 if meaningful else 0,
+7762     10.00         "lethalProxy": 1 if cumulative_damage >= GOLDFISH_LETHAL_DAMAGE_PROXY else 0,
+7763     10.00         "comboLethal": 1 if combo_ready_ever else 0,
+7764     10.00         **table,
+   ..
+7782      7.34     profile = profiles[land_name]
+7783      7.34     atoms = profile["manaAtoms"]
+7784      7.34     if profile["landFaces"] and not played:
+   ..
+7786      7.34     elif profile["landFaces"]:
+   ..
+7791      7.34     record = {
+7792      7.34         "name": land_name,
+7793      7.34         "kind": "land",
+7794      7.34         "manaAtoms": atoms,
+7795      7.34         "manaOnce": profile["manaOnce"],
+7796      7.34         "manaBoard": profile["manaBoard"],
+7797      7.34         "manaOnCast": profile["manaOnCast"],
+7798      7.34         "manaLandfall": profile.get("manaLandfall", []),
+   ..
+7801      7.34         "manaActiveTurn": turn + (1 if tapped or "Creature" in profile["typeWords"] else 0),
+7802      7.34         "combatReadyTurn": 99,
+7803      7.34         "impact": 0,
+7804      7.34         "combat": 0,
+7805      7.34         "isThreat": False,
+7806      7.34         "tapped": tapped,
+   ..
+7808      7.34     if profile["manaTurns"] is not None:
+   ..
+7810      7.34     permanents.append(record)
+7811     14.69     battlefield_lands.append({
+7812      7.34         "name": land_name,
+7813      7.34         "colors": set().union(*atoms) if profile["landFaces"] else land_colors(profile),
+7814      7.34         "isBasic": profile["isBasic"],
+   ..
+7816      7.34     if isinstance(battlefield_lands, LandLedger):
+   ..
+7818      7.34     return record
+   ..
+8247     59.86     granted = {profiles[p["name"]]["eachLandIs"] for p in permanents if p["kind"] == "land"} - {None}
+8248     67.20     return tag_atoms([atom for permanent in permanents for land_type, atom in permanent.get("manaLandfall", ())
+8249      7.34                       if land_type is None or board_has_type(land, land_type, profiles, granted)], None, 0)
+   ..
+8257     51.62     need = (profile.get("landRamp") or {}).get("givesUp", 0)
+8258     51.62     return not need or need <= len(lands_to_give_up({"count": need, "now": False, "toHand": False}, turn,
+   ..
+8268     11.21     need = (profile.get("landRamp") or {}).get("givesUp", 0)
+8269     11.21     if need:
+   ..
+8315     16.00     if profile["landRamp"]:
+   ..
+8323     16.00     if profile["isPermanent"]:
+8324      7.63         record = {
+8325      7.63             "name": name,
+8326      7.63             "kind": "ramp" if is_mana_source(profile) else "spell",
+8327      7.63             "manaAtoms": profile["manaAtoms"],
+8328      7.63             "manaOnce": profile["manaOnce"],
+8329      7.63             "manaBoard": profile["manaBoard"],
+8330      7.63             "manaOnCast": profile["manaOnCast"],
+8331      7.63             "manaLandfall": profile.get("manaLandfall", []),
+8332      7.63             "manaActiveTurn": turn + (profile["manaSourceDelay"] or 0),
+8333      7.63             "combatReadyTurn": turn + (1 if profile["combat"] > 0 else 99),
+8334      7.63             "impact": profile["impact"],
+8335      7.63             "combat": profile["combat"],
+8336      7.63             "isThreat": profile["isThreat"],
+8337      7.63             "enteredTurn": turn,
+   ..
+8340      7.63             "xPaid": profile.get("xPaid", 0),
+   ..
+8344     15.26             "tapped": bool(profile.get("entersTapped")
+8345      7.63                            or (profile.get("drawTapsSelf") and CAST_TURN_ACTIVATION_DRAW.get(name))),
+   ..
+8347      7.63         if profile["manaTurns"] is not None:
+   ..
+8349      7.63         permanents.append(record)
+   ..
+8352      7.63         creature_entry_triggers(record, profile, permanents, profiles, library, hand)
+   ..
+8354     22.01     for _ in range(profile["immediateDraw"]):
+8355      6.01         if library:
+8356      6.01             hand.append(library.pop())
+   ..
+8362     16.00     refresh_pool(pool, permanents, profiles, turn)
+   ..
+8367     41.70     return sum(1 for permanent in permanents if "Creature" in profiles[permanent["name"]]["typeLine"])
+   ..
+8380      3.02     if copy_engine["mode"] == "per_other_creature":
+8381      3.02         if not profile["targetsOnlyCreature"]:
+8382      1.79             return 0
+8383      1.23         return max(0, creature_count - 1)
+   ..
+8634     51.62     land_type = profile.get("enchantsLandType")
+8635     51.62     if not land_type:
+8636     51.62         return True
+   ..
+8820    155.25     sources = [CREATURE_ENTRY_TRIGGERS[source["name"]] for source in permanents
+8821     73.81                if source["name"] in CREATURE_ENTRY_TRIGGERS and source is not record]
+8822      7.63     if not sources or not creature_now(profile, permanents, profiles):
+8823      7.63         return
+   ..
+8843     11.21     newly_used = pool.tapped - before.tapped
+8844     11.21     newly_tapping = pool.tapping - before.tapping
+8845    114.57     for record in list(permanents):
+8846    103.36         if id(record) in newly_tapping:
+8847     25.41             profile = profiles[record["name"]]
+8848     25.41             if not (profile["vigilance"] and "Creature" in profile["typeWords"]):
+8849     25.41                 record["tapped"] = True
+8850    103.36         if id(record) not in newly_used:
+8851     77.95             continue
+8852     25.41         if record.get("manaOnce") and not record["manaAtoms"] and not record.get("onceSpent"):
+   ..
+8856     11.21     return pool
+   ..
+8871     11.61     if taps is not None:
+   ..
+8875     11.61     paid = pool.pay(cost, keep)
+8876     11.61     if paid is None and keep and not strict:
+8877      0.09         paid = pool.pay(cost)
+8878     11.61     return paid
+   ..
+8916     11.21     if paid is None:
+   ..
+8918     11.21     if paid is None:
+   ..
+8920     11.21     settle_tapped(paid, pool, permanents, battlefield_lands, profiles)
+8921     11.21     if taps is not None:
+   ..
+8923     11.21     return paid
+   ..
+8932     95.97     for permanent in list(permanents):
+8933     85.97         cost = profiles[permanent["name"]]["onceRearm"]
+8934     85.97         if cost is None or not permanent.get("onceSpent"):
+8935     85.97             continue
+   ..
+8941     10.00     return pool
+   ..
+9063     51.62     if not profile["imprint"] or profile["isLand"] or profile["imprint"]["atoms"] is not None:
+9064     51.62         return True
+   ..
+9078     11.21     if not profile["imprint"] or profile["isLand"]:
+9079     11.21         return
+   ..
+9118     95.97     for permanent in list(permanents):
+9119     85.97         search = profiles[permanent["name"]]["landFetch"]
+9120     85.97         if search is None or not any(p is permanent for p in permanents):
+9121     85.97             continue
+   ..
+9132     10.00     return pool
+   ..
+9138      1.00     profiles = context["profiles"]
+9139      1.00     commander_name = context["commanderName"]
+9140      1.00     commander_colors = context["commanderColors"]
+9141      1.00     combo_lines = context.get("comboLines", [])
+9142      1.00     assembly_lines = context.get("assemblyLines", [])
+   ..
+9144      1.00     cascade = context.get("cascade")
+9145      1.00     copy_engine = context.get("copyEngine")
+9146      1.00     token_engine = context.get("tokenEngine")
+9147      1.00     deploy_engine = context.get("deployEngine")
+9148      1.00     draw_engines = context.get("drawEngines")
+9149      1.00     amass_engine = context.get("amassEngine")
+9150      1.00     hatch_engine = context.get("hatchEngine")
+9151      1.00     token_makers = context.get("tokenMakers")
+9152      1.00     haste_sources = context.get("hasteSources")
+9153      1.00     combat_modifiers = context.get("combatModifiers")
+   ..
+9156      1.00     ping_engine = context.get("pingEngine")
+9157      1.00     ping_state = new_ping_state() if ping_engine is not None else None
+   ..
+9159      1.00     cost_reducers = context.get("spellCostReducers")
+   ..
+9163      1.00     land_engine = context.get("landEngine")
+   ..
+9166      1.00     draw_engine_activations: dict[str, int] = {}
+   ..
+9168      1.00     exiled: set[str] = set()
+9169      2.00     library, hand = commander_mulligan_goldfish(decklist, profiles, commander_colors, context["mulliganKeep"],
+9170      1.00                                                 context["handOnlyPieces"])
+9171      1.00     permanents = []
+9172      1.00     battlefield_lands = ([] if land_engine is None
+   ..
+9174      1.00     commander_in_play = False
+9175      1.00     commander_play_turn = None
+9176      1.00     cumulative_damage = 0.0
+   ..
+9179      1.00     token_creatures = 0
+9180      1.00     copy_gate_uses = 0
+   ..
+9183      1.00     swarm_tokens_ready = 0
+9184      1.00     swarm_tokens_new = 0
+   ..
+9188      1.00     food_tokens = 0
+9189      1.00     food_entered_tapped = 0
+9190      1.00     attack_maker_counters: dict[str, int] = {}
+   ..
+9195      2.00     reducer_state = {"castThisTurn": set(), "counters": {}, "tokenPower": 0, "freeUsed": set(),
+9196      1.00                      "convokeTokens": 0}
+9197      2.00     free_entries = ({name: entry for name, entry in cost_reducers["reducers"].items() if entry["amount"] == "free"}
+9198      1.00                     if cost_reducers is not None else {})
+   ..
+9200      1.00     def make_tokens(creatures: int, food: int, attacking: bool = False) -> None:
+   ..
+9231      1.00     army_counters = 0
+9232      1.00     army_ready_turn = None
+9233      1.00     amass_perm_entry: dict[str, int] = {}
+9234      1.00     amass_ping_damage = 0.0
+   ..
+9236      1.00     def apply_amass(n: int, current_turn: int, ready_turn: int | None = None) -> None:
+   ..
+9262      1.00     eggs_on_board = 0
+9263      1.00     tough_eggs_on_board = 0
+9264      1.00     landfall_entry: dict[str, int] = {}
+9265      1.00     untapper_attached = False
+   ..
+9267      1.00     def on_permanent_entered(name: str, current_turn: int) -> None:
+   ..
+9282      1.00     hatches_left = 0
+   ..
+9284      1.00     def mark_combat_entry(name: str, phase_index: int) -> None:
+   ..
+9296      3.00     def run_hatches(count: int, ready_turn: int | None,
+9297      3.00                     combat_phase: int | None = None) -> None:
+   ..
+9313      1.00     def run_combat_phase_hatches(phase_index: int) -> None:
+   ..
+9350      1.00     commander_transformed = False
+9351      1.00     attached_equipment: set[str] = set()
+   ..
+9354      1.00     celebrant_exert_turn: int | None = None
+9355      1.00     combo_ready_ever = False
+9356      1.00     assembly_turn = [None] * len(assembly_lines)
+9357      1.00     reserved_combo_pieces = context["reservedPieces"]
+9358      1.00     line_members = context["lineMembers"]
+9359      1.00     has_gates = bool(combo_lines or assembly_lines)
+   ..
+9361      1.00     def hatch_engine_state() -> dict:
+   ..
+9398      1.00     def engine_hold_cost() -> dict | None:
+   ..
+9407     11.30         costs = []
+9408     11.30         if hatch_engine is not None and hatch_engine_state()["online"]:
+   ..
+9410     11.30         if combat_modifiers is not None:
+   ..
+9415     11.30         return combine_mana_costs(costs) if costs else None
+   ..
+9417      1.00     def assault_hold(current_pool: "GoldfishManaPool") -> dict | None:
+   ..
+9431      1.00     def gate_costs(cast: str | None = None) -> list[list[dict]]:
+   ..
+9440     23.68         board, in_hand = permanents, hand
+9441     23.68         if cast is not None:
+9442      2.38             in_hand = list(hand)
+9443      2.38             if cast in in_hand:
+9444      2.38                 in_hand.remove(cast)
+9445      2.38             board = permanents + [{"name": cast, "kind": "spell", "enteredTurn": turn}]
+9446     23.68         gates = []
+9447     23.68         if combo_lines and not combo_ready_ever:
+9448     47.02             gates.append(combo_line_costs(turn, in_hand, board, library, exiled, combo_lines, profiles,
+9449     23.51                                           commander_name))
+9450     71.06         for idx, line in enumerate(assembly_lines):
+9451     47.37             if assembly_turn[idx] is not None:
+9452      1.33                 continue
+9453     46.03             gates.append(assembly_tutor_cost(in_hand, board, library, line, profiles, commander_name))
+9454     23.68         return gates
+   ..
+9456      4.00     def holds(current_pool: "GoldfishManaPool", held: dict | None = None,
+9457      3.00               cast: str | None = None) -> list[list[dict]]:
+   ..
+9465    162.78         gates = ([costs for costs in gate_costs(cast)
+9466    164.91                   if any(current_pool.can_cast(cost) for cost in costs)] if has_gates else [])
+9467     23.68         if held is None:
+9468     23.68             return gates
+   ..
+9479      1.00     def refresh() -> None:
+   ..
+9481     72.41         refresh_pool(pool, permanents, profiles, turn)
+   ..
+9483      4.00     def spend(cost: dict, keep=(), strict: bool = True, taps: dict | None = None,
+9484      3.00               paid: "GoldfishManaPool | None" = None) -> bool:
+   ..
+9490     11.21         left = spend_mana(pool, cost, permanents, battlefield_lands, profiles, keep, strict, taps, paid)
+9491     11.21         if left is None:
+   ..
+9493     11.21         pool = left
+9494     11.21         refresh()
+9495     11.21         return True
+   ..
+9497      1.00     def play_land(land_name: str, floating: list | None) -> None:
+   ..
+9506      7.34         hand.remove(land_name)
+9507      7.34         if profiles[land_name]["landEntryCost"]:
+   ..
+9519      7.34         landfall = [] if floating is None else floating
+9520      7.34         if profiles[land_name]["landCrack"]:
+   ..
+9524     14.69             land_record = put_land_onto_battlefield(
+9525      7.34                 land_name, turn,
+9526     14.69                 land_enters_tapped(profiles[land_name]["landEntry"], battlefield_lands,
+9527      7.34                                    permanents, profiles, hand),
+9528      7.34                 permanents, battlefield_lands, profiles, commander_colors)
+9529      7.34             landfall += landfall_mana(permanents, land_record, profiles)
+9530      7.34         if floating is None:
+   ..
+9533      7.34         if profiles[land_name]["imprint"]:
+   ..
+9539      7.34         if token_makers is not None:
+   ..
+9547      7.34         if hatch_engine is not None:
+   ..
+9554      1.00     def land_engine_check() -> None:
+   ..
+9562      1.00     def land_engine_step() -> None:
+   ..
+9605      1.00     def land_engine_trigger(hull: dict) -> None:
+   ..
+9626      1.00     def land_engine_ability(hull: dict) -> bool:
+   ..
+9659      1.00     def x_payment(profile: dict, keep) -> tuple | None:
+   ..
+9667      1.00     def tap_ways(profile: dict, cost: dict) -> list[tuple]:
+   ..
+9673     66.25         made = (swarm_tokens_new - reducer_state["convokeTokens"], cost_reducers["convokeTokens"]["colour"]) \
+9674     66.25             if cost_reducers is not None and "convokeTokens" in cost_reducers else None
+9675    132.50         return tap_payments(cost_reducers, profile, cost, permanents, profiles, turn,
+9676    268.42                             {atom_source_id(atom) for atom in pool.sources}, made)
+   ..
+9678      1.00     def payable(profile: dict, cost: dict) -> bool:
+   ..
+9681    136.40         return any(pool.can_cast(rest) for rest, _, _ in tap_ways(profile, cost))
+   ..
+9683      1.00     def reduction(profile: dict) -> dict:
+   ..
+9689     66.25         swarm = token_engine if token_engine is not None else token_makers
+9690    132.50         reducer_state["tokenPower"] = (swarm["tokenPower"] if swarm is not None
+9691     66.25                                        and swarm_tokens_ready + swarm_tokens_new > 0 else 0)
+9692     66.25         return spell_cost_reduction(cost_reducers, profile, permanents, commander_name, profiles, reducer_state)
+   ..
+9694      1.00     def cast_payment(name: str, profile: dict, cost: dict, keep, held) -> tuple | None:
+   ..
+9702     11.61         never_held = name == commander_name or name in line_members or is_mana_source(profile)
+9703     12.01         for rest, records, tokens in tap_ways(profile, cost):
+9704     23.21             paid = find_payment(pool, rest, holds(pool, held, cast=name) if name in line_members else keep,
+9705     11.61                                 strict=not never_held)
+9706     11.61             if paid is not None:
+9707     11.21                 return paid, (records, tokens, rest)
+9708      0.40         return None
+   ..
+9710      1.00     def free_cast_choice(options: list[tuple]) -> str | None:
+   ..
+9717     30.00         source = next((name for name in sorted(free_entries) if name not in reducer_state["freeUsed"]
+9718     10.00                        and any(permanent["name"] == name for permanent in permanents)), None)
+9719     10.00         if source is None:
+9720     10.00             return None
+   ..
+9728      1.00     def cast_cost(profile: dict) -> dict:
+   ..
+9732     66.25         return reduced_cost(profile["manaCost"], reduction(profile))
+   ..
+9736      1.00     life_gain = context.get("lifeGainEngine")
+9737      1.00     lotus_turns: set = set()
+   ..
+9739      1.00     def gain_life(events: int, opponent: int | None = None) -> None:
+   ..
+9761      1.00     def add_commander_mana() -> bool:
+   ..
+9771      1.00     def finisher_cast(name: str, profile: dict) -> tuple | None:
+   ..
+9806      1.00     by_turn = {}
+   ..
+9808     11.00     for turn in range(1, NUM_TURNS + 1):
+9809     10.00         copy_gate_uses = 0
+9810     10.00         reducer_state["castThisTurn"] = set()
+9811     10.00         reducer_state["freeUsed"] = set()
+9812     10.00         reducer_state["convokeTokens"] = 0
+9813     10.00         if ping_state is not None:
+   ..
+9819     81.00         for permanent in permanents:
+9820    142.00             permanent["tapped"] = (bool(permanent.get("onceSpent")) and not permanent["manaAtoms"]) \
+9821     71.00                 or bool(permanent.get("landEngineTrigger"))
+   ..
+9826     10.00         commander_draw_tokens = 0
+9827     10.00         if token_makers is not None and commander_in_play:
+   ..
+9829     10.00         food_entered_tapped = 0
+9830     10.00         swarm_tokens_ready += swarm_tokens_new
+9831     10.00         swarm_tokens_new = 0
+   ..
+9843     10.00         if draw_engines:
+   ..
+9852     10.00         if token_makers is not None:
+   ..
+9859     10.00         if life_gain is not None:
+   ..
+9871     10.00         if amass_engine is not None and commander_in_play:
+   ..
+9890     10.00         if land_engine is not None:
+   ..
+9897     10.00         if library:
+9898     10.00             hand.append(library.pop())
+   ..
+9903     10.00         if draw_engines:
+   ..
+9922     10.00         floating_mana = []
+9923     81.00         for permanent in list(permanents):
+9924     71.00             if permanent.get("manaLastTurn") == turn:
+   ..
+9935     10.00         land_drops_used = 0
+9936     20.00         land_name = choose_land_to_play(hand, profiles, battlefield_lands, permanents,
+9937     10.00                                         commander_colors, turn, library, context["handOnlyPieces"])
+9938     10.00         if land_name:
+9939      7.34             land_drops_used = 1
+9940      7.34             play_land(land_name, floating_mana)
+   ..
+9951     10.00         pool = GoldfishManaPool([floated(atom) for atom in floating_mana], turn=turn)
+9952     10.00         refresh()
+   ..
+9954     21.20         while True:
+9955     21.20             refresh()
+   ..
+9959     21.20             if land_engine is not None:
+   ..
+9964     21.20             if ping_engine is not None and commander_in_play:
+   ..
+9970     21.20             candidates = []
+   ..
+9973     21.20             options = []
+9974    136.15             for name in ordered_unique(hand):
+9975    114.94                 profile = profiles[name]
+9976    178.26                 if goldfish_never_casts(name, profile, context) and not ping_finisher_tried(name, profile,
+9977     63.32                                                                                             context):
+9978     63.32                     continue
+   ..
+9980     51.62                 if not can_imprint_from_hand(name, profile, hand, profiles, context, commander_in_play):
+   ..
+9984     51.62                 if not aura_land_out(profile, permanents, profiles):
+   ..
+9988     51.62                 if not land_cost_payable(profile, turn, permanents):
+   ..
+9993     51.62                 if ping_engine is not None and not commander_in_play and (
+   ..
+10001     51.62                 if (copy_engine is not None
+10002     51.62                         and copy_engine["mode"] == "per_other_creature"
+10003     51.62                         and not commander_in_play
+10004     19.26                         and not profile["isPermanent"]
+10005      7.61                         and profile["targetsOnlyCreature"]
+10006      3.38                         and ("Instant" in profile["typeLine"]
+10007      1.02                              or "Sorcery" in profile["typeLine"])):
+10008      3.38                     continue
+10009     48.24                 cost = cast_cost(profile)
+10010     48.24                 options.append((name, profile, cost))
+10011     48.24                 if not payable(profile, cost):
+10012     21.70                     continue
+10013     26.55                 candidates.append(name)
+10014     21.20             dearer: frozenset = frozenset()
+10015     21.20             if not commander_in_play:
+10016      6.41                 commander_cost = cast_cost(profiles[commander_name])
+10017      6.41                 if payable(profiles[commander_name], commander_cost):
+10018      0.99                     candidates.append(commander_name)
+10019      3.01                     dearer = dearer_than_commander({name: cost for name, _, cost in options}, commander_cost)
+   ..
+10021     21.20             free_pick = None
+10022     21.20             if not candidates:
+   ..
+10025      9.90                 free_pick = free_cast_choice(options)
+10026      9.90                 if free_pick is None:
+   ..
+10029      9.90                     if ping_engine is not None and add_commander_mana():
+   ..
+10031      9.90                     break
+   ..
+10033     66.38             candidates.sort(key=lambda name: proactive_cast_priority(
+10034     27.54                 name, profiles[name], commander_name, commander_in_play,
+10035     27.54                 line_members, context["earlyCasts"], dearer))
+   ..
+10038     11.30             if ping_engine is not None:
+   ..
+10049     11.30             held = engine_hold_cost()
+10050     11.30             if held is not None and not pool.can_cast(held):
+   ..
+10052     11.30             keep = holds(pool, held)
+10053     11.30             chosen = None
+10054     11.30             chosen_x = None
+10055     11.30             paid = None
+10056     11.30             tapped = ((), 0, None)
+10057     11.71             for name in candidates:
+10058     11.61                 profile = profiles[name]
+   ..
+10063     11.61                 if ping_engine is not None and name in ping_engine["finishers"]:
+   ..
+10079     11.61                 if profile["manaCost"]["X"] and name not in line_members:
+   ..
+10089     11.61                 found = cast_payment(name, profile, cast_cost(profile), keep, held)
+10090     11.61                 if found is None:
+10091      0.40                     continue
+10092     11.21                 paid, tapped = found
+10093     11.21                 chosen = name
+10094     11.21                 break
+10095     11.30             if chosen is None and free_pick is None:
+   ..
+10098      0.10                 free_pick = free_cast_choice(options)
+10099      0.10                 if free_pick is None:
+   ..
+10101      0.10                     if ping_engine is not None and add_commander_mana():
+   ..
+10103      0.10                     break
+10104     11.21             if free_pick is not None:
+   ..
+10106     11.21             chosen_profile = profiles[chosen]
+10107     11.21             if chosen_x is not None:
+   ..
+10113     11.21             used_sources = ([permanent["name"] for permanent in permanents
+   ..
+10115     11.21                             if life_gain is not None and paid is not None else [])
+   ..
+10121     11.21             if free_pick is None:
+10122     11.21                 spend(tapped[2], paid=paid)
+10123     11.21             if chosen in hand:
+10124     10.22                 hand.remove(chosen)
+   ..
+10127     11.21             pay_land_cost(profiles[chosen], turn, pool, hand, permanents, battlefield_lands, profiles)
+   ..
+10131     11.21             record_spell_cost_cast(cost_reducers, profiles[chosen], permanents, reducer_state, tapped)
+10132     11.21             if tapped[0]:
+   ..
+10136    114.57             for permanent in permanents:
+10137    103.36                 pool.add(tag_atoms(permanent.get("manaOnCast", ()), None, 0))  # a trigger taps nothing
+   ..
+10140     11.21             if life_gain is not None:
+   ..
+10145     11.21             if ping_engine is not None:
+   ..
+10153     11.21             cascade_fires = (
+10154     11.21                 cascade is not None
+   ..
+10163     11.21             engine_copies = 0
+10164     11.21             if (copy_engine is not None and commander_in_play
+10165      7.94                     and chosen != commander_name
+10166      7.94                     and not chosen_profile["isPermanent"]
+10167      3.02                     and ("Instant" in chosen_profile["typeLine"]
+10168      1.25                          or "Sorcery" in chosen_profile["typeLine"])):
+10169      6.03                 creature_count = (count_creature_permanents(permanents, profiles)
+10170      3.02                                   + token_creatures)
+10171      6.03                 engine_copies = copy_engine_copy_count(
+10172      3.02                     copy_engine, chosen_profile, creature_count, copy_gate_uses)
+10173      3.02                 if engine_copies and copy_engine["mode"] == "tap_gate":
+   ..
+10176     22.41             resolve_cast_effects(chosen, chosen_profile, turn, pool, library, hand,
+10177     11.21                                  permanents, battlefield_lands, profiles,
+10178     11.21                                  commander_colors)
+   ..
+10181     11.21             if land_engine is not None:
+   ..
+10183     22.41             imprint_on_entry(chosen, chosen_profile, turn, pool, hand, permanents, profiles, context,
+10184     11.21                              commander_in_play, exiled)
+   ..
+10187     11.21             if life_gain is not None and chosen_profile["isPermanent"]:
+   ..
+10191     11.21             if copy_engine is not None:
+10192     11.21                 token_creatures += chosen_profile["tokenCreatures"]
+   ..
+10195     11.21             if ping_engine is not None:
+   ..
+10209     11.21             if amass_engine is not None:
+   ..
+10226     11.21             if (token_engine is not None and commander_in_play
+   ..
+10235     11.21             if token_makers is not None:
+   ..
+10241     11.21             if hatch_engine is not None or haste_sources is not None:
+   ..
+10244     11.21             if chosen == commander_name:
+10245      0.98                 commander_in_play = True
+10246      0.98                 if commander_play_turn is None:
+10247      0.98                     commander_play_turn = turn
+   ..
+10251      0.98                     if hatch_engine is not None:
+   ..
+10257     11.21             if cascade_fires:
+   ..
+10265     16.00             for _ in range(engine_copies):
+10266      9.59                 resolve_cast_effects(chosen, chosen_profile, turn, pool, library, hand,
+10267      4.79                                      permanents, battlefield_lands, profiles,
+10268      4.79                                      commander_colors)
+10269      4.79                 token_creatures += chosen_profile["tokenCreatures"]
+   ..
+10273     10.00         if land_engine is not None:
+   ..
+10282     10.00         deploy_combat = 0.0
+10283     10.00         if (deploy_engine is not None and commander_in_play
+   ..
+10299     10.00         if deploy_engine is not None and commander_transformed:
+   ..
+10333     10.00         army_combat = 0.0
+10334     10.00         if amass_engine is not None:
+   ..
+10360     10.00         if hatch_engine is not None:
+   ..
+10501     10.00         combat_total = 0.0
+10502     10.00         phase_index = 0
+10503     10.00         max_phases = combat_modifiers["maxCombatPhases"] if combat_modifiers else 1
+10504     10.00         trigger_extras = 0
+10505     10.00         excluded_attackers: set[str] = set()
+10506     10.00         if combat_modifiers is not None and celebrant_exert_turn == turn - 1:
+   ..
+10518     10.00         refresh()
+10519     95.97         board_now = {permanent["name"] for permanent in permanents}
+10520     10.00         paid_combat = (combat_modifiers is not None
+   ..
+10525     10.00         combat_keep = (holds(pool, combat_modifiers["paidCombatCost"] if paid_combat else None)
+10526     10.00                        if (has_gates or paid_combat) else [])
+   ..
+10528     10.00         def taps_to_attack(permanent: dict) -> bool:
+   ..
+10530     26.46             profile = profiles[permanent["name"]]
+10531     26.46             return not profile["vigilance"] and profile["manaTapsSelf"]
+   ..
+10533     10.00         def after_attack(attacking: list[dict]) -> "GoldfishManaPool":
+10534      1.50             gone = {id(p) for p in attacking if taps_to_attack(p)}
+10535      1.07             return pool.without(lambda atom: atom_source_id(atom) not in gone)
+   ..
+10537     10.00         def held_reach(test_pool: "GoldfishManaPool") -> tuple:
+10538     31.77             return (tuple(any(test_pool.can_cast(cost) for cost in costs) for costs in combat_keep)
+10539     20.47                     + tuple(test_pool.lasting().can_cast(cost) for cost in fetch_keep))
+   ..
+10541     10.00         def loses_hold(baseline: tuple, attacking: list[dict]) -> bool:
+10542      0.73             return any(was and not now for was, now in zip(baseline, held_reach(after_attack(attacking))))
+   ..
+10544     10.00         def fetches_instead(permanent: dict) -> bool:
+   ..
+10552     25.20             profile = profiles[permanent["name"]]
+10553     25.20             search = profile["landFetch"]
+10554     25.20             return bool(search and search["tapsSelf"] and not profile["vigilance"]
+   ..
+10559     35.20         fetch_home = {id(p) for p in ready_attackers(permanents, turn) if fetches_instead(p)}
+   ..
+10564     45.20         fetch_keep = [profiles[p["name"]]["landFetch"]["cost"]
+10565     45.20                       for p in ready_attackers(permanents, turn) if id(p) in fetch_home]
+10566     85.61         candidates_to_attack = [permanent for permanent in attack_candidates(permanents, turn)
+10567     50.41                                 if permanent["name"] not in excluded_attackers and id(permanent) not in fetch_home]
+10568     10.00         first_attackers = candidates_to_attack
+10569     10.00         hold_baseline = held_reach(pool)
+10570     10.00         if any(hold_baseline) and loses_hold(hold_baseline, candidates_to_attack):
+   ..
+10579     10.00         attacked: set = set()
+10580     10.00         any_attacker = False
+10581     10.00         while True:
+10582     10.00             if phase_index > 0:
+   ..
+10584     95.97             board_now = {permanent["name"] for permanent in permanents}
+10585     10.00             if phase_index == 0:
+10586     35.20                 attackers = [p for p in first_attackers if p["name"] not in excluded_attackers]
+   ..
+10599     10.00             any_attacker = any_attacker or bool(attackers)
+10600     35.20             for permanent in attackers:
+10601     25.20                 if not profiles[permanent["name"]]["vigilance"]:
+10602     25.20                     permanent["tapped"] = True
+10603     25.20                 if taps_to_attack(permanent):
+   ..
+10605     33.20             pool = pool.without(lambda atom: atom_source_id(atom) not in attacked)
+10606     10.00             refresh()
+10607     20.00             combat_total += combat_phase_damage(
+10608     10.00                 attackers, combat_modifiers, board_now, phase_index)
+   ..
+10611     10.00             if life_gain is not None:
+   ..
+10613     10.00             if combat_modifiers is None:
+10614     10.00                 break
+   ..
+10645     10.00         cumulative_damage += combat_total
+   ..
+10648     10.00         pool = pool.after_combat()
+10649     10.00         refresh()
+   ..
+10653     10.00         if token_makers is not None:
+   ..
+10667     10.00         swarm_combat = 0.0
+10668     10.00         swarm_config = token_engine if token_engine is not None else token_makers
+10669     10.00         if swarm_config is not None and swarm_tokens_ready > 0:
+   ..
+10682     10.00         if not combo_ready_ever and combo_lines:
+10683     19.89             combo_ready_ever = combo_ready_this_turn(
+10684      9.95                 turn=turn,
+10685      9.95                 hand=hand,
+10686      9.95                 permanents=permanents,
+10687      9.95                 library=library,
+10688      9.95                 exiled=exiled,
+10689      9.95                 combo_lines=combo_lines,
+10690      9.95                 profiles=profiles,
+10691      9.95                 pool=pool,
+10692      9.95                 commander_name=commander_name,
+   ..
+10694     30.00         for idx, line in enumerate(assembly_lines):
+10695     20.00             if assembly_turn[idx] is not None:
+10696      0.40                 continue
+10697     39.20             if combo_assembled_this_turn(
+10698     19.60                 turn=turn,
+10699     19.60                 hand=hand,
+10700     19.60                 permanents=permanents,
+10701     19.60                 library=library,
+10702     19.60                 assembly_line=line,
+10703     19.60                 profiles=profiles,
+10704     19.60                 pool=pool,
+10705     19.60                 commander_name=commander_name,
+   ..
+10707      0.21                 assembly_turn[idx] = turn
+   ..
+10718     10.00         if token_makers is not None:
+   ..
+10743     10.00         lasting_left = rearm_once_sources(permanents, pool.lasting(), battlefield_lands, profiles)
+10744     30.00         available_mana = activate_land_fetches(turn, lasting_left, library, hand, permanents, battlefield_lands,
+10745     20.00                                                profiles, commander_colors).added
+   ..
+10747     10.00         if land_engine is not None:
+   ..
+10753     30.00         combat_modifier_bonus = combat_total - sum(
+10754     45.20             permanent["combat"] for permanent in ready_attackers(permanents, turn))
+10755     20.00         by_turn[turn] = metrics_from_board(
+10756     10.00             turn=turn,
+10757     10.00             permanents=permanents,
+10758     10.00             profiles=profiles,
+10759     10.00             commander_name=commander_name,
+10760     10.00             commander_in_play=commander_in_play,
+10761     10.00             cumulative_damage=cumulative_damage,
+10762     10.00             meaningful_threshold=meaningful_threshold,
+10763     10.00             combo_ready_ever=combo_ready_ever,
+10764     20.00             extra_combat=(swarm_combat + deploy_combat + army_combat
+10765     10.00                           + combat_modifier_bonus),
+10766     10.00             available_mana=available_mana,
+10767     10.00             table_thirds=None if ping_state is None else ping_state["tableThirds"],
+   ..
+10770      1.00     return by_turn, assembly_turn
+   ..
+10775      0.01     decklist, context, num_games, meaningful_threshold, seed = args
+   ..
+10778      0.01     random.seed(seed)
+10779      0.01     num_combos = len(context.get("assemblyLines", []))
+10780      0.01     aggregate = {
+10781      0.06         "lands": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10782      0.06         "ramp": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10783      0.06         "threats": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10784      0.06         "available_mana": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10785      0.06         "pressure": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10786      0.06         "combat": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10787      0.06         "cumulative_damage": {turn: [] for turn in range(1, NUM_TURNS + 1)},
+10788      0.01         "commander_cast": Counter(),
+10789      0.01         "first_threat": Counter(),
+10790      0.01         "meaningful_board": Counter(),
+10791      0.01         "lethal_proxy": Counter(),
+10792      0.01         "combo_lethal": Counter(),
+   ..
+10795      0.01         "table_kill": Counter(),
+   ..
+10797      0.12         "combo_assembled": [{turn: 0 for turn in range(1, NUM_TURNS + 1)} for _ in range(num_combos)],
+   ..
+10800      1.00     for _ in range(num_games):
+10801      2.00         by_turn, assembly_turn = simulate_goldfish_game(
+10802      1.00             decklist, context, meaningful_threshold)
+10803     11.00         for turn in range(1, NUM_TURNS + 1):
+10804     10.00             metrics = by_turn[turn]
+10805     10.00             if "tableKill" in metrics:
+   ..
+10807     10.00             aggregate["lands"][turn].append(metrics["lands"])
+10808     10.00             aggregate["ramp"][turn].append(metrics["ramp"])
+10809     10.00             aggregate["threats"][turn].append(metrics["threats"])
+10810     10.00             aggregate["available_mana"][turn].append(metrics["availableMana"])
+10811     10.00             aggregate["pressure"][turn].append(metrics["pressure"])
+10812     10.00             aggregate["combat"][turn].append(metrics["combat"])
+10813     10.00             aggregate["cumulative_damage"][turn].append(metrics["cumulativeDamage"])
+10814     10.00             aggregate["commander_cast"][turn] += metrics["commanderCast"]
+10815     10.00             aggregate["first_threat"][turn] += metrics["firstThreat"]
+10816     10.00             aggregate["meaningful_board"][turn] += metrics["meaningfulBoard"]
+10817     10.00             aggregate["lethal_proxy"][turn] += metrics["lethalProxy"]
+10818     10.00             aggregate["combo_lethal"][turn] += metrics["comboLethal"]
+10819      3.00         for idx, earliest in enumerate(assembly_turn):
+10820      2.00             if earliest is None:
+10821      1.79                 continue
+10822      0.82             for turn in range(earliest, NUM_TURNS + 1):
+10823      0.61                 aggregate["combo_assembled"][idx][turn] += 1
+   ..
+10825      0.01     return aggregate
+Exit code: 0
+Wed Dec 30 11:43:01 UTC 2026
+11:43  up 13 days,  2:43, 12 users, load averages: 8.16 19.29 22.42

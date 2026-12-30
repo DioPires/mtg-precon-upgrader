@@ -24,6 +24,7 @@ import pytest
 
 import goldfish_merge
 import goldfish_reference
+import goldfish_run
 import goldfish_trace
 import python_baseline
 import run
@@ -32,6 +33,7 @@ from goldfish_tables import tables_of
 from goldfish_wire import TURN_FIELDS, Dealt, Orders, Seeded, Start, game_fault
 
 exporter = goldfish_reference.exporter
+PLAYED = goldfish_run.PLAYS[goldfish_run.ZADA]          # the decks that the port plays
 
 
 @pytest.fixture(scope="module", params=goldfish_reference.DECKS)
@@ -50,7 +52,7 @@ def test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
     assert [chunk.seed for chunk in chunks] == [14599011 + chunk for chunk in range(min(GOLDFISH_GAMES, 16))]
     assert sum(chunk.games for chunk in chunks) == GOLDFISH_GAMES
     played, shuffles = [], Counter()
-    tables = tables_of(deck.decklist, deck.context, deck.threshold) if deck.deck_id == "anvil-chorus" else None
+    tables = tables_of(deck.decklist, deck.context, deck.threshold) if deck.deck_id in PLAYED else None
     for chunk in chunks:
         native = exporter._run_goldfish_chunk((deck.decklist, deck.context, chunk.games, deck.threshold, chunk.seed))
         after = generator()
@@ -250,7 +252,7 @@ def test_a_deal_of_other_cards_is_replayed_with_them_as_the_decklist(deck):
         goldfish_reference.play(deck, dealt)
     replay = deck._replace(decklist=cards)              # the context stays the deck's own
     assert goldfish_reference.play(replay, dealt)[0] == [goldfish_reference.game_of(*found, 0, None)]
-    if deck.deck_id == "anvil-chorus":
+    if deck.deck_id in PLAYED:
         assert len(tables_of(cards, deck.context, deck.threshold).decklist) == 99
 
 

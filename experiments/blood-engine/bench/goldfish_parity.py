@@ -45,7 +45,7 @@ import run
 from goldfish_tables import tables_of
 from goldfish_wire import TURN_FIELDS, Game, Seeded, request_of
 
-DECKS = ("anvil-chorus",)
+DECKS = goldfish_run.PLAYS[goldfish_run.ZADA]           # those that the port plays
 CHUNKS = 160
 
 

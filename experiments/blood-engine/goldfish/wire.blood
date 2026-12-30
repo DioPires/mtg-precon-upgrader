@@ -27,6 +27,7 @@ pub enum Entry {
     Tapped
     NeedsLegendaryCreature
     NeedsLandType { types: Vec<str> }
+    OtherLandsAtMost { lands: u32 }
 }
 
 @derive(std.Json)
@@ -87,6 +88,76 @@ pub struct Reducer {
 @std.Json(deny_unknown_fields)
 pub struct AssemblyLine {
     pub slots: Vec<Vec<u64>>
+    /// By slot; not there for a line that no tutor fills.
+    pub fetches: Option<Vec<Vec<Fetch>>>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Fetch {
+    pub tutor: u64
+    pub member: u64
+    pub cost: Cost
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+pub enum Role { Tutor, Recursion }
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Supply {
+    pub card: u64
+    pub role: Role
+    pub cost: Cost
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Piece {
+    pub card: u64
+    pub cost: Cost
+    pub cast_from_hand: bool
+    pub supplies: Vec<Supply>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Haste {
+    pub card: u64
+    pub cost: Cost
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ComboLine {
+    pub pieces: Vec<Piece>
+    pub ready: Vec<u64>
+    pub haste_static: Vec<u64>
+    pub haste_instants: Vec<Haste>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ManaOnCast {
+    pub card: u64
+    pub makes: Vec<str>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct TokenMaker {
+    pub card: u64
+    pub tokens: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct CopyEngine {
+    pub spells: Vec<u64>
+    pub copied: Vec<u64>
+    pub creatures: Vec<u64>
+    pub makers: Vec<TokenMaker>
 }
 
 @derive(std.Json)
@@ -103,6 +174,10 @@ pub struct Tables {
     pub convoke: Vec<u64>
     pub every_type_cards: Vec<u64>
     pub assembly_lines: Vec<AssemblyLine>
+    // Not there for a deck that has none.
+    pub combo_lines: Option<Vec<ComboLine>>
+    pub mana_on_cast: Option<Vec<ManaOnCast>>
+    pub copy_engine: Option<CopyEngine>
 }
 
 @derive(std.Json)

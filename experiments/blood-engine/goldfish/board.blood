@@ -3,9 +3,9 @@
 ///
 /// Python's record of a permanent has keys that are there only at need. Those whose
 /// value no table of this port can move have no field here, since the adapter refuses
-/// what would: `manaLastTurn`, `onceSpent`, `manaOnce`, `manaBoard`, `manaOnCast`,
-/// `manaLandfall`, `xPaid`, `landEngineTrigger`. `enteredTurn` is read by the combo
-/// lines alone, which are refused too, and `manaAtoms` is the card's own `makes`.
+/// what would: `manaLastTurn`, `onceSpent`, `manaOnce`, `manaBoard`, `manaLandfall`,
+/// `xPaid`, `landEngineTrigger`. `manaAtoms` and `manaOnCast` are the card's own `makes`
+/// and `on_cast`.
 namespace goldfish.ids
 
 /// The permanents that have entered in a game, counted. Its functions are this file's
@@ -45,6 +45,8 @@ pub struct Permanent {
     pub id: goldfish.ids.PermanentId
     pub card: goldfish.ids.CardId
     pub kind: Kind
+    /// The turn it entered in (`enteredTurn`).
+    pub entered: u32
     /// The first turn it makes mana in (`manaActiveTurn`). Of 32 bits, as the next
     /// is: `Tables.of` holds the last turn and what is added to it below 2^31.
     pub mana_from: u32
@@ -120,6 +122,16 @@ pub fn Board.has_any(board: Board, cards: goldfish.ids.CardSet) -> bool {
     false
 }
 
+/// How many creatures are out for a commander who copies spells: by the whole type
+/// line, a card's other faces among it (`count_creature_permanents`).
+pub fn Board.creatures(board: Board, tables: Tables) -> u64 {
+    let creatures: u64 = 0
+    for permanent in board.permanents {
+        if tables.cards.at(permanent.card).copying.is_creature { creatures += 1 }
+    }
+    creatures
+}
+
 /// How many copies are out: at most the cards of the deck, below 2^31.
 pub fn Board.copies(board: Board, card: goldfish.ids.CardId) -> u64 {
     let copies: u64 = 0
@@ -158,6 +170,13 @@ pub fn Board.enters_tapped(board: Board, tables: Tables, land: Card) -> bool {
                 if permanent.kind is .Land && types.meets(tables.cards.at(permanent.card).land_types) { return false }
             }
             true
+        },
+        .OtherLandsAtMost { lands } => {
+            let others: u64 = 0
+            for permanent in board.permanents {
+                if permanent.kind is .Land { others += 1 }
+            }
+            others > lands.to_u64()
         },
     }
 }
@@ -208,6 +227,7 @@ pub fn Board.put_spell(
         id,
         card: spell,
         kind: if card.is_mana_source() { .Ramp } else { .Spell },
+        entered: turn,
         mana_from: turn + card.mana_delay,
         attacks_from: turn + (if card.combat > 0 { 1 } else { NO_ATTACK }),
         impact: card.impact,
@@ -232,6 +252,7 @@ pub fn Board.put_land(
         id,
         card: land,
         kind: .Land,
+        entered: turn,
         mana_from: if later { turn + 1 } else { turn },
         attacks_from: NO_ATTACK,
         impact: 0,

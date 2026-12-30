@@ -15,9 +15,10 @@ pub struct Trace {
     priv asked: u64
     priv crc: u32
     priv questions: Vec<str>
-    /// Calls of `Pool.match_pips`, `Pool.refresh` and `Game.is_assembled`.
+    /// Calls of `Pool.match_pips`, `Pool.refresh`, `combo_costs` and `assembly_costs`.
     pub matched: u64
     pub refreshed: u64
+    pub combo_checks: u64
     pub assembly_checks: u64
 }
 
@@ -27,6 +28,7 @@ pub struct Work {
     digest: u32
     matched: u64
     refreshed: u64
+    combo_checks: u64
     assembly_checks: u64
     /// In a full trace.
     questions: Option<Vec<str>>
@@ -43,6 +45,7 @@ pub fn Trace.new(level: goldfish.wire.Trace) -> Trace {
         questions: [],
         matched: 0,
         refreshed: 0,
+        combo_checks: 0,
         assembly_checks: 0,
     }
 }
@@ -56,6 +59,7 @@ pub fn Trace.begin(mut trace: Trace) {
     trace.questions = []
     trace.matched = 0
     trace.refreshed = 0
+    trace.combo_checks = 0
     trace.assembly_checks = 0
 }
 
@@ -67,6 +71,7 @@ pub fn Trace.work(mut trace: Trace) -> Option<Work> {
         digest: trace.crc,
         matched: trace.matched,
         refreshed: trace.refreshed,
+        combo_checks: trace.combo_checks,
         assembly_checks: trace.assembly_checks,
         questions: if trace.level is .Full { .Some(std.mem.take(mut trace.questions)) } else { .None },
     })
@@ -83,16 +88,22 @@ pub fn Trace.can(mut trace: Trace, pool: Pool, cost: Cost, found: bool) {
     trace.end_line()
 }
 
-/// `Pool.pay` is asked to leave `holds` payable, each of which costs nothing.
-pub fn Trace.pay(mut trace: Trace, pool: Pool, cost: Cost, holds: u64) {
+/// `Pool.pay` is asked to leave `holds` payable.
+pub fn Trace.pay(mut trace: Trace, pool: Pool, cost: Cost, holds: Holds) {
     if trace.level is .Off { return }
     trace.line.push_str("pay ")
     trace.pool(pool)
     trace.line.push_str(" ")
     trace.cost(cost)
-    trace.line.push_str(if holds == 0 { " -" } else { " 0" })
-    for _ in 1..std.num.max(holds, 1) {
-        trace.line.push_str(";0")
+    trace.line.push_str(if holds.is_empty() { " -" } else { " " })
+    for hold in 0..holds.len() {
+        if hold > 0 { trace.line.push_str(";") }
+        let costs = holds.at(hold)
+        if costs.is_empty() { trace.line.push_str("!") }
+        for index in 0..costs.len() {
+            if index > 0 { trace.line.push_str("/") }
+            trace.cost(costs[index])
+        }
     }
     trace.line.push_str(" ")
 }
@@ -132,12 +143,16 @@ priv fn Trace.mana(mut trace: Trace, mana: Mana) {
     for symbol in 0..6 {
         if mana.colours.has(symbol) { trace.line.push_byte(WUBRGC[symbol]) }
     }
-    if trace.numbers.at(mana.source) == 0 {
-        trace.seen.push(mana.source)
-        // No more than the permanents, below 2^31 + 1.
-        trace.numbers.set(mana.source, trace.seen.len().to_u32())
+    if mana.source is .Some(source) {
+        if trace.numbers.at(source) == 0 {
+            trace.seen.push(source)
+            // No more than the permanents, below 2^31 + 1.
+            trace.numbers.set(source, trace.seen.len().to_u32())
+        }
+        trace.line.push_u64((trace.numbers.at(source) - 1).to_u64())
+    } else {
+        trace.line.push_str("-")
     }
-    trace.line.push_u64((trace.numbers.at(mana.source) - 1).to_u64())
     if mana.order > 0 {
         trace.line.push_str("o")
         trace.line.push_u64(mana.order.to_u64())
@@ -173,7 +188,7 @@ pub fn Work.write(work: Work, mut out: std.json.Writer) {
     out.field_u64("digest", work.digest.to_u64())
     out.field_u64("match", work.matched)
     out.field_u64("refresh_pool", work.refreshed)
-    out.field_u64("combo_line_costs", 0)        // no combo line is in the tables
+    out.field_u64("combo_line_costs", work.combo_checks)
     out.field_u64("assembly_tutor_cost", work.assembly_checks)
     if work.questions is .Some(questions) {
         out.field("questions", questions)

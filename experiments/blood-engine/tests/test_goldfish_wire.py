@@ -19,12 +19,15 @@ import goldfish_reference
 import goldfish_run
 import run
 from goldfish_schema import Only, Refused
-from goldfish_tables import PROFILE, LandSearch, NeedsLandType, Tapped, canonical, tables_of
+from goldfish_tables import (PROFILE, AssemblyLine, ComboLine, CopyEngine, Fetch, Haste, LandSearch, ManaOnCast,
+                             NeedsLandType, OtherLandsAtMost, Piece, Supply, Tapped, TokenMaker, canonical, tables_of)
 from goldfish_wire import TURN_FIELDS, Answer, Dealt, Orders, Request, Seeded, Start, checked, encode, request_of
 
 ANVIL = goldfish_reference.load("anvil-chorus")
 TABLES = tables_of(ANVIL.decklist, ANVIL.context, ANVIL.threshold)
 DECK = TABLES.decklist
+ZADA = goldfish_reference.load("zada-hedron-grinder")
+WITH_LINES = tables_of(ZADA.decklist, ZADA.context, ZADA.threshold)
 PLAINS = ANVIL.names.index("Plains")
 SOL_RING = ANVIL.names.index("Sol Ring")
 
@@ -107,6 +110,27 @@ def test_the_request_on_the_wire():
     assert (ardenvale["makes"], ardenvale["search"]) == (["W"], None)
 
 
+def test_what_says_nothing_is_not_sent():
+    # Not reached end to end: the binaries read it. One from before a field refuses a request that has it.
+    def keys(value) -> set[str]:
+        if isinstance(value, dict):
+            return value.keys() | {key for part in value.values() for key in keys(part)}
+        return {key for part in value for key in keys(part)} if isinstance(value, list) else set()
+    later = {"combo_lines", "mana_on_cast", "copy_engine", "fetches"}
+    sent, more = (json.loads(encode(request_of(tables, []))) for tables in (TABLES, WITH_LINES))
+    assert later & keys(sent) == set()
+    assert later <= keys(more)
+    # What is a list in Python's tables too, or none, is there all the same.
+    bare = replace(TABLES, reducers=[], convoke=[], **of_card("Stoic Farmer", search=None))
+    bare = json.loads(encode(request_of(bare, [])))["tables"]
+    assert (bare["reducers"], bare["convoke"], bare["cards"][STOIC]["search"]) == ([], [], None)
+    half = replace(WITH_LINES, combo_lines=[], mana_on_cast=[], copy_engine=None, assembly_lines=[
+        WITH_LINES.assembly_lines[0], AssemblyLine(slots=[[0]], fetches=[])])
+    half = json.loads(encode(request_of(half, [])))["tables"]
+    assert later & half.keys() == set()
+    assert ["fetches" in line for line in half["assembly_lines"]] == [True, False]
+
+
 def number(name: str) -> int:
     return ANVIL.names.index(name)
 
@@ -124,8 +148,32 @@ def of_line(*slots: list[int]) -> dict:
     return dict(assembly_lines=[replace(TABLES.assembly_lines[0], slots=list(slots))])
 
 
-MANY, HORN, STOIC, LAST = len(TABLES.cards), TABLES.reducers[0], number("Stoic Farmer"), len(TABLES.reducers) - 1
 FREE = replace(TABLES.cards[SOL_RING].cost, generic=0)
+
+
+def combo(ready=(), static=(), haste=(), **piece) -> dict:
+    """Anvil-chorus with a line of the Sol Ring alone."""
+    held = dict(card=SOL_RING, cost=FREE, cast_from_hand=False, supplies=[]) | piece
+    return dict(combo_lines=[ComboLine(pieces=[Piece(**held)], ready=[*ready], haste_static=[*static],
+                                       haste_instants=[Haste(card=card, cost=FREE) for card in haste])])
+
+
+def fetched(tutor: int, member: int) -> dict:
+    return dict(assembly_lines=[AssemblyLine(slots=[[STOIC]], fetches=[
+        [Fetch(tutor=tutor, member=member, cost=FREE)]])])
+
+
+def copies(copied=(), creatures=(), makers=(), spells=()) -> dict:
+    return dict(copy_engine=CopyEngine(spells=[*(spells or copied)], copied=[*copied], creatures=[*creatures],
+                                       makers=[*makers]))
+
+
+def supply(card: int, mana: int = 0) -> Supply:
+    return Supply(card=card, role="tutor", cost=replace(FREE, generic=mana))
+
+
+MANY, HORN, STOIC, LAST = len(TABLES.cards), TABLES.reducers[0], number("Stoic Farmer"), len(TABLES.reducers) - 1
+SPELL = next(index for index, card in enumerate(TABLES.cards) if not card.is_permanent)     # an instant or sorcery
 SEARCH = TABLES.cards[STOIC].search
 FEEBLE = dict(cards=[replace(card, combat=0) for card in TABLES.cards])
 # What is changed of the tables, the path to the fault and the words for it.
@@ -183,7 +231,41 @@ APART = {
                             "=2147483648 is not 2147483647 or less: the last turn"),
     "a turn to make mana past 32 bits": (
         of_card("Sol Ring", mana_delay=2**31 - 10), "turns", "=2147483648 is not 2147483647 or less: the last turn"),
+    # The same of what completes a combo, and of what a commander copies.
+    **{said: (change, path, "=500 is not a place in") for said, change, path in (
+        ("a card of a combo", combo(card=500), "combo_lines 0 pieces 0 card"),
+        ("a card that brings one", combo(supplies=[supply(STOIC), supply(500)]),
+         "combo_lines 0 pieces 0 supplies 1 card"),
+        ("a card to be ready", combo(ready=[500]), "combo_lines 0 ready 0"),
+        ("a card that gives haste", combo(static=[500]), "combo_lines 0 haste_static 0"),
+        ("an instant that does", combo(haste=[500]), "combo_lines 0 haste_instants 0 card"),
+        ("a tutor", fetched(500, STOIC), "assembly_lines 0 fetches 0 0 tutor"),
+        ("what a tutor takes", fetched(STOIC, 500), "assembly_lines 0 fetches 0 0 member"),
+        ("a card that adds mana", dict(mana_on_cast=[ManaOnCast(card=500, makes=["R"])]), "mana_on_cast 0 card"),
+        ("a spell", copies(spells=[500]), "copy_engine spells 0"),
+        ("a spell that is copied", copies(copied=[500], spells=[0]), "copy_engine copied 0"),
+        ("a creature", copies(creatures=[500]), "copy_engine creatures 0"),
+        ("a card that makes tokens", copies(makers=[TokenMaker(card=500, tokens=1)]), "copy_engine makers 0 card"))},
+    "a line past 32 bits": (combo(supplies=[supply(STOIC, 2**31 - 5)]), "combo_lines",
+                            "is not 2147483647 or less: a card with all that a line can cost"),
+    "copies past 32 bits": (copies(makers=[TokenMaker(card=STOIC, tokens=2**31 - 1)]), "copy_engine",
+                            "is not 2147483647 or less: the creatures that a spell is copied for"),
+    "a card to be ready that is no piece": (combo(ready=[STOIC]), "context comboLines 0 readyPieces 0",
+                                            "='Stoic Farmer' is not a piece of the line"),
+    "a piece that brings itself": (combo(supplies=[supply(SOL_RING)]),
+                                   "context comboLines 0 deliveries Sol Ring 0 card",
+                                   "='Sol Ring' is not a card that is no piece of the line"),
+    "tutors for a slot too many": (
+        dict(assembly_lines=[replace(fetched(SOL_RING, STOIC)["assembly_lines"][0], slots=[[0], [1]])]),
+        "context assemblyLines 0 fetches", "is not a list of tutors for each of 2 slots"),
     # What no set-up is encoded as, said by none of the rules above.
+    "tutors of no slot": (dict(assembly_lines=[AssemblyLine(slots=[[STOIC]], fetches=[[]])]),
+                          "assembly_lines 0 fetches", "=[[]] is not as its set-up is encoded, []"),
+    "a permanent that is copied": (copies(copied=[SOL_RING]), "copy_engine spells", "is not as its set-up is encoded"),
+    "copied spells in another order": (copies(creatures=[1, 0]), "copy_engine creatures 0", "as its set-up is encoded"),
+    "mana as spells are cast in another order": (
+        dict(mana_on_cast=[ManaOnCast(card=card, makes=["R"]) for card in (1, 0)]), "mana_on_cast 0 card",
+        "as its set-up is encoded"),
     "matches in another order": (of_reducer(matches=HORN.matches[::-1]), "reducers 0 matches 0", "as its set-up is"),
     "a match twice": (of_reducer(matches=[HORN.matches[0], *HORN.matches]), "reducers 0 matches", "as its set-up is"),
     "reducers in another order": (dict(reducers=TABLES.reducers[::-1]), "reducers 0 card", "as its set-up is encoded"),
@@ -204,6 +286,7 @@ def test_tables_that_no_set_up_gives(fault):
     with pytest.raises(Refused, match=re.escape(words)) as refusal:
         request_of(changed, [Seeded(seed=1, games=1)])
     assert refusal.value.path[:2] == ["the request", "tables"]
+    # A rule of the set-up that the tables stand for has the path to that one's part.
     assert " ".join(map(str, refusal.value.path[2:])) == path
     # Python does not play them either.
     with pytest.raises(Refused, match=re.escape(words)) as python, goldfish_fields.playing_from(changed):
@@ -232,6 +315,11 @@ def test_tables_built_by_hand_that_a_set_up_gives():
                     # The most that each sum may be.
                     of_card("Sol Ring", mana_delay=2**31 - 11), dict(turns=2**31 - 100) | FEEBLE,
                     of_card("Stoic Farmer", search=replace(SEARCH, to_battlefield=2**31 - 1)),
+                    of_card("Plains", entry=OtherLandsAtMost(lands=3)),
+                    combo([SOL_RING], [HORN.card], [STOIC], cast_from_hand=True, supplies=[
+                        supply(STOIC, 2**31 - 100), supply(HORN.card)]),
+                    fetched(SOL_RING, STOIC), dict(mana_on_cast=[ManaOnCast(card=0, makes=["WU", "R"])]), copies(),
+                    copies([SPELL], [0, STOIC], [TokenMaker(card=1, tokens=2), TokenMaker(card=SPELL, tokens=1)]),
                     dict(reducers=[replace(HORN, generic=2**31 - 1)]),
                     # 2^31 - 1 mana at once.
                     dict(decklist=[SOL_RING] * (2**16 - 1) + [STOIC], cards=[
@@ -285,13 +373,14 @@ def answer_of(chunks: list) -> str:
 
 
 @pytest.mark.parametrize("trace", ["off", "digest", "full"])
-def test_pythons_own_games_are_an_answer(binary, trace):
+@pytest.mark.parametrize("deck, tables", [(ANVIL, TABLES), (ZADA, WITH_LINES)], ids=["anvil", "zada"])
+def test_pythons_own_games_are_an_answer(binary, trace, deck, tables):
     seeded = Seeded(seed=14599011, games=60)
-    games, orders = goldfish_reference.play(ANVIL, seeded, trace)
+    games, orders = goldfish_reference.play(deck, seeded, trace)
     kept = [game[0] for game in orders.games if len(game) == 1]
     hands = Dealt(games=[Start(hand=order[:-8:-1], library=order[:-7]) for order in kept])
-    dealt, _ = goldfish_reference.play(ANVIL, hands, trace)
-    request = request_of(TABLES, [seeded, orders, hands], trace)
+    dealt, _ = goldfish_reference.play(deck, hands, trace)
+    request = request_of(tables, [seeded, orders, hands], trace)
     timers = "chunk 0 loop_ns 12\nchunk 1 loop_ns 0\nchunk 2 loop_ns 7\n"
     found = goldfish_run.played(binary(answer_of([games, games, dealt]), timers), request)
     assert found == (Answer(chunks=[games, games, dealt]), [12, 0, 7])
@@ -410,6 +499,24 @@ def test_an_answer_that_no_game_gives_is_refused(mulliganed, fault):
     edit(answer["chunks"][0][0])
     with pytest.raises(ValueError, match="(chunk 0, game 0|chunks: 0: 0): " + re.escape(message)):
         goldfish_run.decoded(json.dumps(answer), request)
+
+
+def test_a_combo_that_is_ready_stays_so():
+    # Not reached end to end, as above.
+    deals = Orders(games=[[WITH_LINES.decklist]])
+    [game], _ = goldfish_reference.play(ZADA, Seeded(seed=1, games=1))
+    request, place = request_of(WITH_LINES, [deals]), TURN_FIELDS.index("comboLethal")
+    for turns, message in (([0] * 10, None), ([0] * 6 + [1] * 4, None), ([0] * 6 + [1, 0, 1, 1], "of turn 8: 0, not 1"),
+                           ([0] * 9 + [2], "of turn 10: 2, not 1")):
+        answer = json.loads(answer_of([[game]]))
+        answer["chunks"][0][0]["shuffles"] = 1
+        for turn, ready in zip(answer["chunks"][0][0]["turns"], turns):
+            turn[place] = ready
+        if message is None:
+            goldfish_run.decoded(json.dumps(answer), request)
+            continue
+        with pytest.raises(ValueError, match=f"chunk 0, game 0: comboLethal {message}"):
+            goldfish_run.decoded(json.dumps(answer), request)
 
 
 def test_an_answer_of_another_shape_is_refused(mulliganed):

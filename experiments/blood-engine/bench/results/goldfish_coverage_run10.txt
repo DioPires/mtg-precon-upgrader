@@ -1,0 +1,88 @@
+Command, zsh, from the repository root: export UV_OFFLINE=1 BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests/test_goldfish_*.py; uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini; uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m
+Settings: exporter and decks as at commit 6bc140d2. Machine paths are cut to '...' or a variable
+Wed Dec 30 13:33:18 UTC 2026
+13:33  up 13 days,  4:34, 11 users, load averages: 23.78 18.49 22.29
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 19%]
+........................................................................ [ 26%]
+........................................................................ [ 32%]
+........................................................................ [ 39%]
+........................................................................ [ 46%]
+........................................................................ [ 52%]
+........................................................................ [ 59%]
+........................................................................ [ 65%]
+........................................................................ [ 72%]
+........................................................................ [ 78%]
+........................................................................ [ 85%]
+........................................................................ [ 92%]
+........................................................................ [ 98%]
+..............                                                           [100%]
+1094 passed in 665.08s (0:11:05)
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid33646.XkHWtZ5x' isn't a coverage data file: Couldn't use data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid33646.XkHWtZ5x': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36116.XmzCC80x' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36123.XePJ8Kzx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36131.X1rohqpx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36135.XGR7lwWx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36137.XkzP7ODx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36140.XhDY93ix': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid3981.X4kGU5Ix' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid3985.XVtQmsZx' isn't a coverage data file: 
+  data._warn(str(exc))
+Combined 44 files, skipped 372, 9 files errored
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid33646.XkHWtZ5x' isn't a coverage data file: Couldn't use data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid33646.XkHWtZ5x': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36116.XmzCC80x' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36123.XePJ8Kzx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36131.X1rohqpx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36135.XGR7lwWx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36137.XkzP7ODx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid36140.XhDY93ix': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid3981.X4kGU5Ix' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.9Gn9Pmhnh5/.coverage.HOST.pid3985.XVtQmsZx' isn't a coverage data file: 
+  data._warn(str(exc))
+Combined 0 files, 9 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_merge.py             25      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         77      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               19      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           196      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           430      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py             80      1    99%   133
+experiments/blood-engine/adapter/goldfish_wire.py             122      0   100%
+experiments/blood-engine/adapter/run.py                       160     77    52%   83, 98, 129, 140, 146-147, 153-172, 183, 188, 192, 197, 202, 239-244, 263-274, 279-291, 296-297, 304-311, 317-319, 327-331
+experiments/blood-engine/adapter/wire.py                      183     58    68%   288-298, 302-304, 308-311, 315-316, 320-323, 339-343, 352-361, 366, 376-395, 399
+experiments/blood-engine/bench/compare.py                     290    197    32%   159, 164-173, 177-181, 185, 189-198, 202-204, 214-221, 225-239, 253-263, 271-283, 287, 292, 297, 306-321, 327-336, 345-348, 355-361, 373-376, 380-403, 409-430, 434, 448-452, 474-487, 491-494, 498-506, 510-541, 545
+experiments/blood-engine/bench/compare_layouts.py             125    125     0%   50-285
+experiments/blood-engine/bench/compare_stages.py              124    124     0%   29-228
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_compare.py            210      2    99%   164, 317
+experiments/blood-engine/bench/goldfish_fields.py             153      0   100%
+experiments/blood-engine/bench/goldfish_parity.py              82      4    95%   106-108, 119
+experiments/blood-engine/bench/goldfish_reach.py              147      0   100%
+experiments/blood-engine/bench/goldfish_test_inventory.py     142      0   100%
+experiments/blood-engine/bench/held_memory.py                  66     66     0%   38-136
+experiments/blood-engine/bench/python_baseline.py             128     68    47%   38, 52, 70-72, 93-95, 111-145, 159-170, 175-200, 204-211, 215
+experiments/blood-engine/bench/recompute_memory.py             44     44     0%   13-79
+experiments/blood-engine/bench/shuffle_share.py                47     47     0%   15-80
+-----------------------------------------------------------------------------------------
+TOTAL                                                        2918    813    72%
+Exit code: 0
+Wed Dec 30 13:44:25 UTC 2026
+13:44  up 13 days,  4:45, 11 users, load averages: 15.95 18.90 20.95

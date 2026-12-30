@@ -12,6 +12,11 @@ pub struct Game {
     priv board: Board
     priv pool: Pool
     priv commander_out: bool
+    /// The creature tokens made so far, which a commander who copies spells counts: at
+    /// most what the adapter's `most_copies` bounds, `MOST`.
+    priv tokens: u64
+    /// Whether a combo line has been complete and payable.
+    priv combo_ready: bool
     /// The damage dealt so far. A turn adds at most 2^31 for each permanent, of which
     /// there are fewer than 2^32, to what the turn before was refused past `MOST`.
     priv damage: u64
@@ -25,9 +30,16 @@ pub struct Game {
     priv candidates: Vec<CastOrder>
     priv ways: Vec<TapWay>
     priv attackers: Vec<goldfish.ids.PermanentId>
-    /// Those of the attackers whose own mana needs them untapped.
-    priv spent_attackers: Vec<goldfish.ids.PermanentId>
     priv found: Vec<goldfish.ids.CardId>
+    priv lacking: Lacking
+    /// What each line still open costs, whether or not the pool can pay it.
+    priv gates: Holds
+    /// What the payments of a step have to keep payable; and those of a line's own card.
+    priv holds: Holds
+    priv line_holds: Holds
+    /// Never any.
+    priv no_holds: Holds
+    priv costs: Vec<Cost>
 }
 
 pub fn Game.new(level: goldfish.wire.Trace) -> Game {
@@ -37,6 +49,8 @@ pub fn Game.new(level: goldfish.wire.Trace) -> Game {
         board: Board.new(),
         pool: Pool.new(),
         commander_out: false,
+        tokens: 0,
+        combo_ready: false,
         damage: 0,
         assembled: [],
         trace: Trace.new(level),
@@ -45,8 +59,13 @@ pub fn Game.new(level: goldfish.wire.Trace) -> Game {
         candidates: [],
         ways: [],
         attackers: [],
-        spent_attackers: [],
         found: [],
+        lacking: Lacking.new(),
+        gates: Holds.new(),
+        holds: Holds.new(),
+        line_holds: Holds.new(),
+        no_holds: Holds.new(),
+        costs: [],
     }
 }
 
@@ -60,6 +79,8 @@ pub fn Game.play(
 ) fails { Refusal } {
     game.board.clear()
     game.commander_out = false
+    game.tokens = 0
+    game.combo_ready = false
     game.damage = 0
     game.assembled.clear()
     for _ in tables.lines { game.assembled.push(0) }
@@ -184,10 +205,14 @@ priv fn Game.play_turn(mut game: Game, tables: Tables, turn: u32) {
     game.refresh(tables)
     while game.cast_one(tables) {}
     game.attack(tables, turn)
+    if !tables.combo_lines.is_empty() && !game.combo_ready {
+        game.price_combos(tables, .None)
+        game.combo_ready = game.pays_one()
+    }
     for index in 0..tables.lines.len() {
-        if game.assembled[index] == 0 && game.is_assembled(tables, index, .None) && game.can_cast(Cost.nothing()) {
-            game.assembled[index] = turn
-        }
+        if game.assembled[index] != 0 { continue }
+        game.price_assembly(tables, index, .None)
+        if game.pays_one() { game.assembled[index] = turn }
     }
 }
 
@@ -214,21 +239,40 @@ priv fn Game.cast_one(mut game: Game, tables: Tables) -> bool {
     game.gather_candidates(tables)
     if game.candidates.is_empty() { return false }
     game.candidates.sort()
-    let holds = game.count_holds(tables, .None)
+    game.find_holds(tables, .None)
     for index in 0..game.candidates.len() {
         let spell = game.candidates[index].spell
-        let .Some(tapped) = game.pay_for(tables, spell, holds) else { continue }
+        let .Some(tapped) = game.pay_for(tables, spell) else { continue }
         game.refresh(tables)
         game.discard(spell)
         for id in tapped {
             game.board.tap(id)
         }
         if !tapped.is_empty() { game.refresh(tables) }
-        game.resolve(tables, spell)
+        for permanent in game.board.permanents {
+            for colours in tables.cards.at(permanent.card).on_cast { game.pool.add(colours) }
+        }
+        // The commander sees the spell cast, so what it makes is not among what is there.
+        let copies = game.copies_of(tables, spell)
+        for _ in 0..=copies {
+            game.resolve(tables, spell)
+            game.tokens += tables.cards.at(spell).copying.tokens.to_u64()
+        }
         if spell == tables.commander { game.commander_out = true }
         return true
     }
     false
+}
+
+/// How often the commander copies the spell, cast now: once for each other creature
+/// (`copy_engine_copy_count`); never her own spell.
+priv fn Game.copies_of(game: Game, tables: Tables, spell: goldfish.ids.CardId) -> u64 {
+    let copying = tables.cards.at(spell).copying
+    if !game.commander_out || spell == tables.commander || !copying.is_spell { return 0 }
+    // Not fewer than one: she is out herself. Counted, as Python does, before it is asked
+    // whether she copies the spell: `black_box` keeps the compiler from asking first.
+    let others = (std.num.max(game.board.creatures(tables) + game.tokens, 1) - 1).black_box()
+    if copying.is_copied { others } else { 0 }
 }
 
 /// The spells that can be paid for now, each in its place of the order they are cast in.
@@ -243,6 +287,7 @@ priv fn Game.gather_candidates(mut game: Game, tables: Tables) {
         seen.insert(id)
         let card = tables.cards.at(id)
         if card.is_land || card.is_interaction || card.reserved { continue }        // goldfish_never_casts
+        if card.copying.is_copied && !game.commander_out { continue }               // it waits for her
         let cost = cast_cost(tables, game.board, id)
         game.options.push((id, cost))
         if game.is_payable(tables, id, cost) { payable.insert(id) }
@@ -286,22 +331,38 @@ priv fn Game.pay_for(
     mut game: Game,
     tables: Tables,
     spell: goldfish.ids.CardId,
-    holds: u64,
 ) -> Option<Vec<goldfish.ids.PermanentId>> {
     let card = tables.cards.at(spell)
     let never_held = spell == tables.commander || card.line_member || card.is_mana_source()
     tap_ways(tables, game.board, game.pool, spell, cast_cost(tables, game.board, spell), mut game.ways)
     for index in 0..game.ways.len() {
-        let kept = if card.line_member { game.count_holds(tables, .Some(spell)) } else { holds }
+        if card.line_member { game.find_holds(tables, .Some(spell)) }
+        let kept: Kept = if card.line_member { .Line } else { .Turn }
+        let any = if card.line_member { !game.line_holds.is_empty() } else { !game.holds.is_empty() }
         let cost = game.ways[index].cost
-        if game.pay(tables, cost, kept) || kept > 0 && never_held && game.pay(tables, cost, 0) {
+        if game.pay(tables, cost, kept) || any && never_held && game.pay(tables, cost, .Nothing) {
             return .Some(game.ways[index].tapped.clone())
         }
     }
     .None
 }
 
-priv fn Game.pay(mut game: Game, tables: Tables, cost: Cost, holds: u64) -> bool {
+/// Which holds a payment keeps.
+@derive(Copy)
+priv enum Kept {
+    Nothing
+    /// Those of the turn as it stands.
+    Turn
+    /// Those with the line's card that is being paid for already out.
+    Line
+}
+
+priv fn Game.pay(mut game: Game, tables: Tables, cost: Cost, kept: Kept) -> bool {
+    let holds = match kept {
+        .Nothing => game.no_holds,
+        .Turn => game.holds,
+        .Line => game.line_holds,
+    }
     game.pool.pay(mut game.search, mut game.trace, mut game.board, tables, cost, holds)
 }
 
@@ -352,87 +413,135 @@ priv fn Game.find_land(mut game: Game, tables: Tables, search: LandSearch, to_ba
     game.found.push(chosen.land)
 }
 
-// --- The assembly lines ---
+// --- The lines ---
 
-/// Whether each slot of the line has a member in the hand or on the battlefield
-/// (`assembly_tutor_cost`, whose cost is nothing then: no tutor fills a slot). `cast`: a
-/// spell that is taken for one on the battlefield.
-priv fn Game.is_assembled(mut game: Game, tables: Tables, line: u64, cast: Option<goldfish.ids.CardId>) -> bool {
+/// Leaves in `game.costs` what completes a combo line now. `cast`: a spell that is taken
+/// for one on the battlefield.
+priv fn Game.price_combos(mut game: Game, tables: Tables, cast: Option<goldfish.ids.CardId>) {
+    game.trace.combo_checks += 1
+    game.costs.clear()
+    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, true)
+    combo_costs(tables, zones, game.library, mut game.lacking, mut game.costs)
+}
+
+/// The same for one of the assembly lines.
+priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, cast: Option<goldfish.ids.CardId>) {
     game.trace.assembly_checks += 1
-    let there = goldfish.ids.CardSet.new()
-    for permanent in game.board.permanents { there.insert(permanent.card) }
-    for card in game.hand { there.insert(card) }
-    if cast is .Some(card) { there.insert(card) }
-    let open: u64 = 0           // every slot is asked, as Python does
-    for slot in tables.lines[line].slots {
-        if !slot.any({ card => there.contains(card) }) { open += 1 }
-    }
-    if open > 0 {
-        // What a tutor would be held against. The adapter takes no line that has one.
-        set_of(game.hand).keep()
-        set_of(game.library).keep()
-    }
-    open == 0
+    game.costs.clear()
+    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, false)
+    assembly_costs(tables.lines[line], zones, game.library, mut game.lacking, mut game.costs)
 }
 
-priv fn set_of(cards: Vec<goldfish.ids.CardId>) -> goldfish.ids.CardSet {
-    let set = goldfish.ids.CardSet.new()
-    for card in cards { set.insert(card) }
-    set
+/// Whether the pool can pay one of `game.costs`.
+priv fn Game.pays_one(mut game: Game) -> bool {
+    for index in 0..game.costs.len() {
+        let cost = game.costs[index]
+        if game.can_cast(cost) { return true }
+    }
+    false
 }
 
-/// The lines whose pieces are all there and whose turn is not yet recorded: what a
-/// payment must keep payable (`holds`). Each costs nothing.
-priv fn Game.count_holds(mut game: Game, tables: Tables, cast: Option<goldfish.ids.CardId>) -> u64 {
-    // Python goes through the lines, and then asks the pool for each that it found.
-    let complete: u64 = 0
+/// What a payment must keep payable (`holds`, `gate_costs`): each line that is not
+/// complete yet and that the pool can complete now. Into `game.line_holds` with a spell
+/// being cast, else into `game.holds`.
+priv fn Game.find_holds(mut game: Game, tables: Tables, cast: Option<goldfish.ids.CardId>) {
+    // Python prices every line, and then asks the pool for each.
+    game.gates.clear()
+    if !tables.combo_lines.is_empty() && !game.combo_ready {
+        game.price_combos(tables, cast)
+        game.gates.add(game.costs)
+    }
     for line in 0..tables.lines.len() {
-        if game.assembled[line] == 0 && game.is_assembled(tables, line, cast) { complete += 1 }
+        if game.assembled[line] != 0 { continue }
+        game.price_assembly(tables, line, cast)
+        game.gates.add(game.costs)
     }
-    let holds: u64 = 0
-    for _ in 0..complete {
-        if game.can_cast(Cost.nothing()) { holds += 1 }
+    if cast is .Some(_) { game.line_holds.clear() } else { game.holds.clear() }
+    for gate in 0..game.gates.len() {
+        game.costs.clear()
+        for cost in game.gates.at(gate) { game.costs.push(cost) }
+        if !game.pays_one() { continue }
+        if cast is .Some(_) { game.line_holds.add(game.costs) } else { game.holds.add(game.costs) }
     }
-    holds
 }
 
 // --- Combat ---
 
-/// Every creature that can, attacks; after it the pool has no mana of theirs.
+/// Every creature that can, attacks, but for those whose mana a hold needs; after it the
+/// pool has no mana of theirs.
 priv fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
     game.refresh(tables)
-    let holds = game.count_holds(tables, .None)
+    game.find_holds(tables, .None)
     game.attackers.clear()
-    game.spent_attackers.clear()
-    for place in 0..game.board.permanents.len() {
-        let permanent = game.board.permanents[place]
-        if permanent.tapped || !permanent.is_ready(turn) { continue }
-        game.attackers.push(permanent.id)
-        let card = tables.cards.at(permanent.card)
-        if !card.vigilance && card.taps_for_mana { game.spent_attackers.push(permanent.id) }
+    for permanent in game.board.permanents {
+        if !permanent.tapped && permanent.is_ready(turn) { game.attackers.push(permanent.id) }
     }
-    // What is held must still be payable without the attackers' mana, or some stay home.
-    // It costs nothing, so it is: Python asks all the same.
-    for _ in 0..holds {
-        assert game.can_cast(Cost.nothing())
-    }
-    if holds > 0 {
-        let after = game.pool.clone()
-        after.without(game.spent_attackers)
-        for _ in 0..holds {
-            assert after.can_cast(mut game.search, mut game.trace, Cost.nothing())
-        }
-    }
+    game.keep_home(tables)
     for index in 0..game.attackers.len() {
         let id = game.attackers[index]
         let permanent = game.board.at(id)
         game.damage += permanent.combat.to_u64()
         if !tables.cards.at(permanent.card).vigilance { game.board.tap(id) }
     }
-    game.pool.without(game.spent_attackers)
+    game.pool.without(spent_by(tables, game.board, game.attackers))
     game.refresh(tables)
     game.pool.after_combat = true
     game.refresh(tables)
+}
+
+/// Leaves out of `game.attackers` those without whose mana a hold would be lost: the
+/// others are let go one by one, the most combat first, each that loses none.
+priv fn Game.keep_home(mut game: Game, tables: Tables) {
+    // Each was found payable from this very pool. Python asks once more.
+    assert !game.loses_hold(tables, [])
+    if game.holds.is_empty() { return }
+    let all = game.attackers.clone()
+    if !game.loses_hold(tables, all) { return }
+    let order: Vec<(i64, goldfish.ids.CardId, goldfish.ids.PermanentId)> = []
+    for id in game.attackers {
+        let permanent = game.board.at(id)
+        order.push((0 - permanent.combat.to_i64(), permanent.card, id))
+    }
+    order.sort_by { a, b => a.0.cmp(b.0).then(a.1.cmp(b.1)) }       // stable: then in board order
+    let going: Vec<goldfish.ids.PermanentId> = []
+    for each in order {
+        // Python lists them in board order, which decides nothing here.
+        going.push(each.2)
+        if game.loses_hold(tables, going) { let _ = going.try_pop() }
+    }
+    game.attackers.retain { id => going.contains(id) }
+}
+
+/// Whether one of `game.holds` cannot be paid once these have attacked (`loses_hold`,
+/// `held_reach`): every one is asked for.
+priv fn Game.loses_hold(mut game: Game, tables: Tables, attacking: Vec<goldfish.ids.PermanentId>) -> bool {
+    if game.holds.is_empty() { return false }
+    let after = game.pool.clone()
+    after.without(spent_by(tables, game.board, attacking))
+    let lost = false
+    for hold in 0..game.holds.len() {
+        let kept = for cost in game.holds.at(hold) {
+            if after.can_cast(mut game.search, mut game.trace, cost) { break true }
+        } else {
+            false
+        }
+        if !kept { lost = true }
+    }
+    lost
+}
+
+/// Those of the attackers whose own mana needs them untapped (`taps_to_attack`).
+priv fn spent_by(
+    tables: Tables,
+    board: Board,
+    attackers: Vec<goldfish.ids.PermanentId>,
+) -> Vec<goldfish.ids.PermanentId> {
+    let spent: Vec<goldfish.ids.PermanentId> = []
+    for id in attackers {
+        let card = tables.cards.at(board.at(id).card)
+        if !card.vigilance && card.taps_for_mana { spent.push(id) }
+    }
+    spent
 }
 
 // --- The record ---
@@ -470,5 +579,6 @@ priv fn Game.end_turn(game: Game, tables: Tables, turn: u32) -> Turn fails { Ref
         first_threat: threats > 0,
         meaningful_board: pressure >= least || threats >= 2 || game.commander_out && pressure + 1 >= least,
         lethal_proxy: game.damage >= tables.lethal_damage.to_u64(),
+        combo_lethal: game.combo_ready,
     }
 }

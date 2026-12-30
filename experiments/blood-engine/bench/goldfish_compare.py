@@ -74,7 +74,6 @@ import python_baseline
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "adapter"))
 
-DECKS = ("anvil-chorus",)
 SIDES = ("pinned", "patched", "shuffled", "recorded")
 SAME_GAMES = ("pinned", "patched", "recorded")
 LAYOUTS = ("one_core", "processes")
@@ -297,7 +296,8 @@ def show(layout: str, figures: dict) -> None:
 def main():
     import goldfish_run
     parser = argparse.ArgumentParser(description="Time the Blood goldfish against Python's")
-    parser.add_argument("--deck", choices=DECKS, default=DECKS[0])
+    decks = goldfish_run.PLAYS[goldfish_run.ZADA]       # those that the port plays
+    parser.add_argument("--deck", choices=decks, default=decks[0])
     parser.add_argument("--label", choices=goldfish_run.STAGES, default=goldfish_run.ANVIL)
     parser.add_argument("--patched", type=Path, metavar="CHECKOUT",
                         help="A checkout with this folder and a patched exporter, to time that too; needs --further")

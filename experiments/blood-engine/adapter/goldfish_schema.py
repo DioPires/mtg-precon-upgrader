@@ -63,7 +63,7 @@ class Letters:
 
 @dataclass(frozen=True)
 class Only:
-    """This value and no other, its members included if it is a tuple or a list."""
+    """This value and no other, its members included if it is a tuple, a list or a dict."""
     value: object
 
     def __str__(self):
@@ -147,13 +147,14 @@ class Record:
 def kind_of(hint, on_wire: bool = False):
     """The kind that a type hint of the contract's dataclasses says; with
     ``on_wire``, that of the JSON object which a dataclass is written as.
-    ``Annotated[..., kind]`` is ``kind``, for what a hint cannot say."""
+    ``Annotated[..., kind]`` is ``kind``, for what a hint cannot say; a text there is a
+    note to another reader."""
     if is_dataclass(hint):
         keys = {name: kind_of(each, on_wire) for name, each in get_type_hints(hint, include_extras=True).items()}
         return Keys(keys) if on_wire else Record(hint, keys)
     origin, args = get_origin(hint), get_args(hint)
     if origin is Annotated:
-        return args[1]
+        return kind_of(args[0], on_wire) if isinstance(args[1], str) else args[1]
     if origin is Literal:
         return OneOf(tuple(map(Only, args)))
     if origin in (Union, UnionType):
@@ -186,8 +187,12 @@ class Refused(ValueError):
 
 
 def same(found, value) -> bool:
-    return type(found) is type(value) and found == value and (
-        not isinstance(value, (tuple, list)) or all(map(same, found, value)))
+    if type(found) is not type(value) or found != value:
+        return False
+    if isinstance(value, dict):
+        keys = {key: key for key in found}
+        return all(same(keys[key], key) and same(found[key], each) for key, each in value.items())
+    return not isinstance(value, (tuple, list)) or all(map(same, found, value))
 
 
 def written(text: str) -> bool:
@@ -254,9 +259,11 @@ def walked(value, kind) -> None:
             try:
                 return walked(value, each)
             except Refused as refusal:
-                refusals.append(refusal)
+                # How far a tuple was right, too: its first member says which it is.
+                refusals.append((len(refusal.path), refusal.names_keys(),
+                                 refusal.path[0] if isinstance(each, Items) and refusal.path else 0, refusal))
         # Of the alternative that the value got furthest into; a dict's keys say more than the dict.
-        nearest = max(refusals, key=lambda refusal: (len(refusal.path), refusal.names_keys()))
+        *_, nearest = max(refusals, key=lambda refusal: refusal[:-1])
         raise nearest if nearest.path or nearest.names_keys() else Refused(value, kind)
     if not is_of(value, kind):
         raise Refused(value, kind)

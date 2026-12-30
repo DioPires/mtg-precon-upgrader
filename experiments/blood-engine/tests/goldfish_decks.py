@@ -1,13 +1,14 @@
-"""Decks for a goldfish game that no list of cards gives: anvil-chorus's tables
-with their values drawn at random, within what goldfish_tables.py declares. What
-such a game is worth is that Python plays it too, and that it decides by what no
-game of the deck itself shows (bench/goldfish_fields.py)."""
+"""Decks for a goldfish game that no list of cards gives: a deck's tables with
+their values drawn at random, within what goldfish_tables.py declares. What such a
+game is worth is that Python plays it too, and that it decides by what no game of
+the deck itself shows (bench/goldfish_fields.py)."""
 
 import random
 from dataclasses import replace
 
-from goldfish_tables import (COLOURS, LAND_TYPES, AssemblyLine, Card, Cost, LandSearch, NeedsLandType,
-                             NeedsLegendaryCreature, Reducer, Tables, Tapped, Untapped)
+from goldfish_tables import (COLOURS, LAND_TYPES, AssemblyLine, Card, ComboLine, CopyEngine, Cost, Fetch, Haste,
+                             LandSearch, ManaOnCast, NeedsLandType, NeedsLegendaryCreature, OtherLandsAtMost, Piece,
+                             Reducer, Supply, Tables, Tapped, TokenMaker, Untapped)
 
 FLAGS = ("is_creature", "is_legendary", "is_interaction", "is_threat", "is_draw", "taps_for_mana", "vigilance",
          "enters_tapped", "library_land", "library_basic", "tap_used", "reserved", "mulligan_keep", "line_member",
@@ -71,5 +72,106 @@ def at_random(seed: int, tables: Tables) -> Tables:
         # Of a small deck a game draws every card.
         decklist=rng.choice([tables.decklist, rng.choices(numbers, k=rng.randrange(7, 40))]),
         convoke=[card for card in cards(25) if card not in reducing], every_type_cards=cards(3),
-        assembly_lines=[AssemblyLine(slots=[cards(12) for _ in range(rng.randrange(1, 4))])
+        # She copies no permanent.
+        copy_engine=tables.copy_engine and of_spells(tables.copy_engine, changed),
+        assembly_lines=[AssemblyLine(slots=[cards(12) for _ in range(rng.randrange(1, 4))], fetches=[])
                         for _ in range(rng.randrange(4))])
+
+
+# --- What zada-hedron-grinder's tables have beside ---
+
+
+def of_spells(engine: CopyEngine, cards: list[Card]) -> CopyEngine:
+    """The engine without the spells that are permanents now."""
+    return replace(engine, **{field: [card for card in getattr(engine, field) if not cards[card].is_permanent]
+                              for field in ("spells", "copied")})
+
+
+def cheap(rng: random.Random) -> Cost:
+    """What a turn's mana may or may not pay."""
+    return Cost(**dict.fromkeys(COLOURS, 0) | {"generic": rng.randrange(4), rng.choice(COLOURS): rng.randrange(2)})
+
+
+def combo_line(rng: random.Random, cards: list[int]) -> ComboLine:
+    pieces = rng.sample(cards, rng.randrange(1, 4))
+    others = [card for card in cards if card not in pieces]
+    return ComboLine(
+        pieces=[Piece(card=piece, cost=cheap(rng), cast_from_hand=rng.random() < 0.2, supplies=[
+            Supply(card=card, role=rng.choice(["tutor", "tutor", "recursion"]), cost=cheap(rng))
+            for card in rng.choices(others, k=rng.randrange(6))]) for piece in pieces],
+        ready=rng.sample(pieces, rng.randrange(len(pieces) + 1)) if rng.random() < 0.6 else [],
+        haste_static=rng.sample(cards, rng.randrange(4)),
+        haste_instants=[Haste(card=card, cost=cheap(rng)) for card in rng.sample(cards, rng.randrange(5))])
+
+
+def with_lines(seed: int, tables: Tables) -> Tables:
+    """``at_random``'s, with lines that cost mana, their tutors and a commander who copies
+    spells. What the lines name is a third of the cards, so that games have it."""
+    made, rng = at_random(seed, tables), random.Random(-1 - seed)
+    numbers = range(len(made.cards))
+    held = rng.sample(numbers, len(numbers) // 3)
+    copied = [number for number, card in enumerate(made.cards) if not card.is_permanent and rng.random() < 0.4]
+    # Those that she copies, and more that she does not.
+    spells = sorted({*copied, *some(random.Random(-20_000 - seed), [
+        number for number, card in enumerate(made.cards) if not card.is_permanent], 0.4)})
+    # A copied spell that makes creatures is copied for each of them the next time: one copy of one of them at most.
+    makers = {card for card in rng.sample(numbers, rng.randrange(20)) if card not in copied}
+    makers |= {card for card in copied[:1] if made.decklist.count(card) < 2}
+
+    def cards(most: int) -> list[int]:
+        return rng.sample(held, rng.randrange(1, most))
+
+    def assembly_line() -> AssemblyLine:
+        slots = [sorted(cards(5)) for _ in range(rng.randrange(1, 5))]
+        fetches = [[Fetch(tutor=rng.choice(held), member=member, cost=cheap(rng))
+                    for member in rng.choices(slot, k=rng.randrange(4))] for slot in slots]
+        return AssemblyLine(slots=slots, fetches=fetches if any(fetches) else [])
+    return replace(
+        made,
+        cards=[replace(card, entry=OtherLandsAtMost(lands=rng.randrange(4))) if card.entry and rng.random() < 0.2
+               else card for card in made.cards],
+        assembly_lines=[assembly_line() for _ in range(rng.randrange(4))],
+        combo_lines=[combo_line(rng, held) for _ in range(rng.randrange(5))],
+        mana_on_cast=[ManaOnCast(card=card, makes=["".join(some(rng, COLOURS, 0.4)) or "R"
+                                                   for _ in range(rng.randrange(1, 3))])
+                      for card in sorted(rng.sample(numbers, rng.randrange(6)))],
+        copy_engine=CopyEngine(spells=spells, copied=copied, creatures=some(rng, numbers, 0.5), makers=[
+            TokenMaker(card=card, tokens=rng.randrange(1, 3)) for card in sorted(makers)])
+        if rng.random() < 0.7 else None)
+
+
+def short_of_a_colour(seed: int, tables: Tables) -> Tables:
+    """``with_lines``'s, where one colour is scarce, the lines want it and the spells are cheap: the payment that a
+    game prefers often takes what a line needs, and another keeps it."""
+    made, rng = with_lines(seed, tables), random.Random(-10_000 - seed)
+    scarce, *others = rng.sample(COLOURS, 4)
+    two = "".join(colour for colour in COLOURS if colour in others[:2])
+    three = "".join(colour for colour in COLOURS if colour in others)
+
+    def cost(most: int, pips: int = 0) -> Cost:
+        return Cost(**dict.fromkeys(COLOURS, 0) | {"generic": rng.randrange(most), scarce: pips})
+
+    def makes() -> list[str]:
+        return [rng.choice([scarce, scarce, two, three]) for _ in range(rng.choice([1, 1, 2, 3]))]
+
+    def card(each: Card) -> Card:
+        if each.is_land:
+            return replace(each, makes=makes(), mana_delay=0, entry=Untapped(), taps_for_mana=rng.random() < 0.9)
+        spell = replace(each, cost=cost(4), reserved=False, is_interaction=False)
+        if rng.random() < 0.3:
+            return replace(spell, is_creature=True, is_permanent=True, makes=makes(), taps_for_mana=True,
+                           mana_delay=1, combat=rng.randrange(1, 4), vigilance=rng.random() < 0.2)
+        return replace(spell, makes=[])
+    cards = [card(each) for each in made.cards]
+    engine = made.copy_engine and of_spells(made.copy_engine, cards)
+    held = rng.sample(range(len(cards)), len(cards) // 2)
+
+    def line() -> AssemblyLine:
+        slot = sorted(rng.sample(held, 3))
+        return AssemblyLine(slots=[slot], fetches=[[
+            Fetch(tutor=rng.choice(held), member=rng.choice(slot), cost=cost(3, rng.randrange(1, 3)))
+            for _ in range(4)]])
+    return replace(made, cards=cards, copy_engine=engine, assembly_lines=[line() for _ in range(3)], combo_lines=[
+        ComboLine(pieces=[Piece(card=piece, cost=cost(2, rng.randrange(3)), cast_from_hand=False, supplies=[])
+                          for piece in rng.sample(held, 2)], ready=[], haste_static=[], haste_instants=[])
+        for _ in range(4)])

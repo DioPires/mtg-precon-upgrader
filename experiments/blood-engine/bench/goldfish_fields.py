@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Which fields of anvil-chorus's tables (adapter/goldfish_tables.py) its games
+"""Which fields of a deck's tables (adapter/goldfish_tables.py) its games
 show: Python plays from the tables alone, with one field at a time put to a value
 that says nothing, and the games that change are counted.
 
-    uv run python experiments/blood-engine/bench/goldfish_fields.py [--games N] --json OUT
+    uv run python experiments/blood-engine/bench/goldfish_fields.py [--deck ID] [--games N] --json OUT
 
 ``playing_from`` is how Python plays from tables: the context is made of them, and
 so is each value of the exporter's module that ``MODULE`` names. What the tables do
@@ -31,13 +31,15 @@ import python_baseline
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "adapter"))
 
 import goldfish_reference
+import goldfish_run
 from goldfish_schema import Keys, Unread, below
-from goldfish_tables import (CONTEXT, LINE, MODULE, OF_A_FILTER, PROFILE, SEARCH, SLOT, Tables, Untapped, canonical,
+from goldfish_tables import (COLOURS, COMBO_LINE, CONTEXT, DELIVERY, FETCH, LINE, MODULE, OF_A_FILTER, OF_COPIES,
+                             PROFILE, READY_HASTE, SEARCH, SLOT, USE, LandSearch, Tables, Untapped, canonical,
                              set_up_of, tables_of)
 from goldfish_wire import Game, Seeded
 
 exporter = goldfish_reference.exporter
-DECK_ID = "anvil-chorus"
+DECKS = goldfish_run.PLAYS[goldfish_run.ZADA]           # those that the port plays
 SEEDS = (14599011, 7)           # the export's first, and one that is none of its
 
 
@@ -98,15 +100,32 @@ class TypeWords:
     __hash__ = None
 
 
+class TypeLine(TypeWords):
+    """Of a card's ``typeLine``, what the tables hold for a copy engine. They do not say
+    whether one of its spells is an instant or a sorcery: it is said to be the first."""
+
+    KNOWN = {"Creature", "Instant", "Sorcery"}
+
+
 # The functions a game can reach whose default is a value of ``MODULE``: it was
 # bound at import, so that putting another in the module does not change it.
 DEFAULTED = ("entry_trigger_times",)
 
 
 def closed(schema: Keys, values: dict, **others) -> Closed:
-    """``values``, of the kind ``schema``, without the keys that the tables do not hold."""
-    return Closed({key: value for key, value in values.items()
-                   if key not in OF_A_FILTER and not isinstance(schema.keys[key], Unread)}, **others)
+    """``values``, of the kind ``schema``, without the keys that the tables do not hold
+    or, of a card, hold for a copy engine alone."""
+    return Closed({key: value for key, value in values.items() if key not in {*OF_A_FILTER, *OF_COPIES}
+                   and not isinstance(schema.keys[key], Unread)}, **others)
+
+
+def of_copies(profile: dict, engine: dict | None) -> dict:
+    return {**{key: profile[key] for key in OF_COPIES}, "typeLine": TypeLine(profile["typeLine"])} if engine else {}
+
+
+def closed_deliveries(line: dict) -> dict:
+    return {piece: [closed(DELIVERY, each, use=closed(USE, each["use"])) for each in ways]
+            for piece, ways in line["deliveries"].items()}
 
 
 def context_of(tables: Tables) -> dict:
@@ -117,10 +136,13 @@ def context_of(tables: Tables) -> dict:
         CONTEXT, context, profiles={name: closed(
             PROFILE, profile, typeWords=TypeWords(profile["typeWords"]),
             landRamp=profile["landRamp"] and closed(SEARCH, profile["landRamp"]),
-            isBasic=NotHeld("isBasic"))         # copied to a land's record, and there read by nothing that is played
-            for name, profile in context["profiles"].items()},
-        assemblyLines=[closed(LINE, line, slots=[closed(SLOT, slot) for slot in line["slots"]])
+            isBasic=NotHeld("isBasic"),         # copied to a land's record, and there read by nothing that is played
+            **of_copies(profile, context["copyEngine"])) for name, profile in context["profiles"].items()},
+        assemblyLines=[closed(LINE, line, slots=[closed(SLOT, slot) for slot in line["slots"]], fetches=[
+            [closed(FETCH, each, use=closed(USE, each["use"])) for each in tutors] for tutors in line["fetches"]])
                        for line in context["assemblyLines"]],
+        comboLines=[closed(COMBO_LINE, line, readyHaste=closed(READY_HASTE, line["readyHaste"]),
+                           deliveries=closed_deliveries(line)) for line in context["comboLines"]],
         spellCostReducers=config | {"reducers": {name: entry | {"spells": filtered[name]} if name in filtered else entry
                                                  for name, entry in config["reducers"].items()}})
 
@@ -138,12 +160,13 @@ def playing_from(tables: Tables) -> Iterator[goldfish_reference.Deck]:
         reducer = entry["spells"]
         return names.index(profile["name"]) in (reducer.matches_every_type if every_type else reducer.matches)
     values = {name: NotHeld(name) for name in (*MODULE.keys, *DEFAULTED)} | {
-        "COLOR_SYMBOLS": MODULE.keys["COLOR_SYMBOLS"].value,
+        **{name: MODULE.keys[name].value for name in (
+            "COLOR_SYMBOLS", "COST_KEYS", "HYBRID_PIPS", "PIECE_SUPPLY")},
         "NUM_TURNS": tables.turns, "GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage,
         "CREATURE_ENTRY_TRIGGERS": {},          # a deck with a card of it has no tables
         "spell_matches_reducer": matches}
     with patch.dict(vars(exporter), values):
-        yield goldfish_reference.Deck(DECK_ID, (), [names[card] for card in tables.decklist], context,
+        yield goldfish_reference.Deck("of tables", (), [names[card] for card in tables.decklist], context,
                                       tables.meaningful_pressure)
 
 
@@ -186,7 +209,7 @@ def variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
                     else card)
         elif each.name == "search":
             yield "cards.search", cards(lambda card: replace(card, search=None))
-            for part in fields(next(card.search for card in tables.cards if card.search)):
+            for part in fields(LandSearch) if any(card.search for card in tables.cards) else ():
                 yield f"cards.search.{part.name}", cards(lambda card, part=part.name: replace(
                     card, search=card.search and without(card.search, part)))
         elif each.name != "name":               # no game reads it
@@ -198,7 +221,48 @@ def variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
     yield "convoke", without(tables, "convoke")
     yield "every_type_cards", without(tables, "every_type_cards")
     yield "assembly_lines.slots: each line's first left out", replace(
-        tables, assembly_lines=[replace(line, slots=line.slots[1:]) for line in tables.assembly_lines])
+        tables, assembly_lines=[replace(line, slots=line.slots[1:], fetches=line.fetches[1:])
+                                for line in tables.assembly_lines])
+    if tables.combo_lines:
+        yield from line_variants(tables)
+    if tables.mana_on_cast:
+        yield "mana_on_cast", without(tables, "mana_on_cast")
+    if engine := tables.copy_engine:
+        yield "copy_engine", replace(tables, copy_engine=None)
+        yield "copy_engine.spells: as copied", replace(tables, copy_engine=replace(engine, spells=engine.copied))
+        for field in ("copied", "creatures", "makers"):
+            yield f"copy_engine.{field}", replace(tables, copy_engine=without(engine, field))
+
+
+def line_variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
+    """Those of what completes a line."""
+    free = replace(tables.cards[0].cost, **dict.fromkeys(("generic", *COLOURS), 0))
+
+    def combos(change) -> Tables:
+        return replace(tables, combo_lines=[change(line) for line in tables.combo_lines])
+
+    def pieces(change) -> Tables:
+        return combos(lambda line: replace(line, pieces=[change(piece) for piece in line.pieces]))
+
+    def fetches(change) -> Tables:
+        return replace(tables, assembly_lines=[replace(line, fetches=[
+            [change(fetch) for fetch in tutors] for tutors in line.fetches]) for line in tables.assembly_lines])
+    yield "assembly_lines.fetches", replace(
+        tables, assembly_lines=[without(line, "fetches") for line in tables.assembly_lines])
+    yield "assembly_lines.fetches.cost", fetches(lambda fetch: replace(fetch, cost=free))
+    yield "combo_lines", without(tables, "combo_lines")
+    for field in ("ready", "haste_static", "haste_instants"):
+        yield f"combo_lines.{field}", combos(lambda line, field=field: without(line, field))
+    yield "combo_lines.haste_instants.cost", combos(lambda line: replace(
+        line, haste_instants=[replace(each, cost=free) for each in line.haste_instants]))
+    yield "combo_lines.pieces.cost", pieces(lambda piece: replace(piece, cost=free))
+    for field in ("cast_from_hand", "supplies"):
+        yield f"combo_lines.pieces.{field}", pieces(lambda piece, field=field: without(piece, field))
+    yield "combo_lines.pieces.supplies.cost", pieces(lambda piece: replace(
+        piece, supplies=[replace(each, cost=free) for each in piece.supplies]))
+    for role in ("tutor", "recursion"):
+        yield f"combo_lines.pieces.supplies.role: all {role}", pieces(lambda piece, role=role: replace(
+            piece, supplies=[replace(each, role=role) for each in piece.supplies]))
 
 
 def shown(tables: Tables, games: int) -> list[dict]:
@@ -214,18 +278,19 @@ def shown(tables: Tables, games: int) -> list[dict]:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Which fields of anvil-chorus's tables its games show")
+    parser = argparse.ArgumentParser(description="Which fields of a deck's tables its games show")
+    parser.add_argument("--deck", choices=DECKS, default=DECKS[0])
     parser.add_argument("--games", type=python_baseline.positive, default=160,
                         help=f"Games of each of the seeds {SEEDS} (default: 160)")
     parser.add_argument("--json", type=Path, required=True, metavar="OUT", help="Write every field to this new file")
     args = parser.parse_args()
     with python_baseline.results_file(parser, args.json) as write:
         load = os.getloadavg()
-        deck = goldfish_reference.load(DECK_ID)
+        deck = goldfish_reference.load(args.deck)
         found = shown(tables_of(deck.decklist, deck.context, deck.threshold), args.games)
-        write({"command": " ".join(["python", *sys.argv]), "loadavg_before": load, "deck": DECK_ID, "seeds": SEEDS,
+        write({"command": " ".join(["python", *sys.argv]), "loadavg_before": load, "deck": args.deck, "seeds": SEEDS,
                "fields": found})
-        print(f"{DECK_ID}: of {found[0]['games']} games, those that change when a field says nothing")
+        print(f"{args.deck}: of {found[0]['games']} games, those that change when a field says nothing")
         for each in found:
             print(f"  {each['field']}: record {each['records']}, record or trace {each['records_or_traces']}"
                   + (" (says nothing as it is)" if each["constant"] else ""))
