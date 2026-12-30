@@ -3948,11 +3948,9 @@ def parse_land_entry(text: str) -> tuple | str:
 
     Opponents follow the vanilla four-player model of the per-deck mana
     simulations: "unless you have two or more opponents" is always met, and
-    "unless your opponents control eight or more lands" is met from your
-    fourth land drop (DEC-688 / DEC-929: the land entries of
-    mana_simulation_gathering_shadow.py (Turbulent Springs, Turbulent
-    Wetlands), mana_simulation_eternal_agony.py and
-    mana_simulation_hoard_and_bleed.py (Turbulent Crater)).
+    "unless your opponents control eight or more lands" is read as they read
+    it (mana_engine_lib.OPPONENTS_CONTROL_EIGHT_LANDS): met from your fourth
+    land drop (DEC-688 / DEC-929).
     """
     lower = strip_reminder_text(text).lower()
     if "you may pay 2 life" in lower or "you may pay 3 life" in lower:
@@ -3974,7 +3972,7 @@ def parse_land_entry(text: str) -> tuple | str:
         if condition == "you have two or more opponents":
             return ("untapped",)
         if condition == "your opponents control eight or more lands":
-            return ("otherLandsAtLeast", 3)
+            return ("otherLandsAtLeast", mana_engine_lib.OPPONENTS_CONTROL_EIGHT_LANDS.count)
         if types and all(t is None or t.capitalize() in LAND_SUBTYPE_COLORS for t in types.groups()):
             return ("anyType", frozenset(t.capitalize() for t in types.groups() if t))
         if condition == "you control a legendary creature":

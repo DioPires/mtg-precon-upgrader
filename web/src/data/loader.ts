@@ -362,7 +362,8 @@ import type { DeckTierBLoops } from './tierB';
 // v262 -> v263 (2026-12-29): no limit on the land searches a turn casts (owner decision 2026-12-29): one value by 0.1 in broodfire-hatchery and in hidden-legion
 // v263 -> v264 (2026-12-29): every card a hand can pay for counts as a castable spell, in all nineteen decks (owner decision 2026-12-29): castable-spell figures only, verdant-tide turn 1 47.9% to 64.7%
 // v264 -> v265 (2026-12-29): a spell // land card is published as a land and a mana creature as a spell (owner decision 2026-12-29): two counts in each of seven decks
-const STORAGE_PREFIX = 'gv1-deck-data-v265:';
+// v265 -> v266 (2026-12-30): the Turbulent lands enter untapped with three other lands of ours out in every deck (owner decision 2026-12-29): creeping-corruption commander by turn 3 21.3% to 20.3%; eternal-harvest, exponential-growth and stampede-acres by 0.6 at most
+const STORAGE_PREFIX = 'gv1-deck-data-v266:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

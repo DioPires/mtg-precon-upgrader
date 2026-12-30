@@ -36,8 +36,8 @@ these):
   does: a Passage drawn on turn 3 finds a Forest here; with the Island back in
   the hand it would find an Island, and with the other played on turn 4 make
   {U}{U}{U}{G}, not {U}{U}{G}{G}.
-- Turbulent Wilderness ("enters tapped unless your opponents control eight or
-  more lands") always enters tapped: reads low.
+- Turbulent Wilderness enters untapped with three other lands out, a stand-in
+  for "unless your opponents control eight or more lands". Reads high or low.
 - Exotic Orchard makes {G} or {U} whatever the opponents' lands: reads high.
 - Vineglimmer Snarl enters untapped when the hand it leaves holds a Forest or
   Island card (a dual with the type too), which is always revealed. The
@@ -110,8 +110,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsInHand, NeedsLand,
-    NeedsOtherLands, Rock, ScarcestColour, Signet, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
+    NeedsInHand, NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Signet, Tapped)
 
 SCARCER = ScarcestColour(early=())
 ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,))
@@ -127,7 +127,7 @@ DECK = ManaDeck(
         "Island": Land("U", 0, types="Basic Island"),
         "Breeding Pool": Land("UG", 0, types="Forest Island"),
         "Sodden Verdure": Land("UG", 0, NeedsLand("Basic", 2), "Forest Island"),
-        "Turbulent Wilderness": Land("UG", 0, Tapped(), "Forest Island"),
+        "Turbulent Wilderness": Land("UG", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Forest Island"),
         "Botanical Sanctum": Land("UG", 0, AtMostOtherLands(2)),
         "Dreamroot Cascade": Land("UG", 0, NeedsOtherLands(2)),
         "Hinterland Harbor": Land("UG", 0, NeedsLand("Forest Island")),

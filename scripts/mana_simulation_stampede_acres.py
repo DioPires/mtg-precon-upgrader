@@ -31,8 +31,8 @@ these):
   Bastion) is not read; a filter land makes one mana of either colour, its
   hybrid cost netted.
 - Spire Garden and Spectator Seating enter untapped (three opponents).
-  Turbulent Steppe enters untapped from turn 4: three opponents, a land a turn
-  each, control eight lands by then.
+  Turbulent Steppe enters untapped with three other lands out, a stand-in for
+  "unless your opponents control eight or more lands". Reads high or low.
 - Exotic Orchard makes the deck's three colours, whatever the opponents' lands.
 - The library is not shuffled after Nature's Lore takes its land (the card says
   shuffle): the other cards are drawn in the order they were dealt in.
@@ -45,8 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Creature, FromTurn, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands,
-    OnlyFor, Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand,
+    NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="stampede-acres",
@@ -63,7 +63,7 @@ DECK = ManaDeck(
         "Sacred Foundry": Land("RW", 0, types="Mountain Plains"),
         "Temple Garden": Land("GW", 0, types="Forest Plains"),
         "Canopy Vista": Land("GW", 0, NeedsLand("Basic", 2), types="Forest Plains"),
-        "Turbulent Steppe": Land("RW", 0, FromTurn(4), types="Mountain Plains"),
+        "Turbulent Steppe": Land("RW", 0, OPPONENTS_CONTROL_EIGHT_LANDS, types="Mountain Plains"),
         "Inspiring Vantage": Land("RW", 0, AtMostOtherLands(2)),
         "Razorverge Thicket": Land("GW", 0, AtMostOtherLands(2)),
         "Rockfall Vale": Land("RG", 0, NeedsOtherLands(2)),

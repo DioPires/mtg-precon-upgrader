@@ -57,8 +57,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, ScarcestColour,
-    Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands,
+    Rock, ScarcestColour, Tapped)
 
 # Among the shock lands of a colour, the first in this order.
 CHOICE = ScarcestColour(early=("Watery Grave", "Steam Vents", "Blood Crypt"))
@@ -74,8 +74,8 @@ DECK = ManaDeck(
         "Watery Grave": Land("UB", 0, types="Island Swamp"),
         "Blood Crypt": Land("BR", 0, types="Swamp Mountain"),
         "Steam Vents": Land("UR", 0, types="Island Mountain"),
-        "Turbulent Wetlands": Land("UB", 0, NeedsOtherLands(3), "Island Swamp"),
-        "Turbulent Springs": Land("UR", 0, NeedsOtherLands(3), "Island Mountain"),
+        "Turbulent Wetlands": Land("UB", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Island Swamp"),
+        "Turbulent Springs": Land("UR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Island Mountain"),
         "Smoldering Marsh": Land("BR", 0, NeedsLand("Basic", 2), "Swamp Mountain"),
         "Drowned Catacomb": Land("UB", 0, NeedsLand("Island Swamp")),
         "Dragonskull Summit": Land("BR", 0, NeedsLand("Swamp Mountain")),

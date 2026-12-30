@@ -848,18 +848,62 @@ class UginTests(unittest.TestCase):
         self.assertEqual(mulligans(self.game(["Wastes", UGIN])), 2)
 
 
+class TurbulentLandTests(unittest.TestCase):
+    """The lands with "This land enters tapped unless your opponents control
+    eight or more lands." in the eight decks that run one, off the four-player
+    game: read as untapped with three other lands of ours out
+    (mana_engine_lib.OPPONENTS_CONTROL_EIGHT_LANDS), whatever the turn. Each
+    makes one mana of either of its two colours; a basic land one."""
+
+    DECKS = (("chain-ignition", "Turbulent Springs", "Island"), ("creeping-corruption", "Turbulent Moor", "Swamp"),
+             ("eternal-agony", "Turbulent Crater", "Swamp"), ("eternal-harvest", "Turbulent Fen", "Swamp"),
+             ("exponential-growth", "Turbulent Wilderness", "Forest"),
+             ("gathering-shadow", "Turbulent Springs", "Island"), ("gathering-shadow", "Turbulent Wetlands", "Island"),
+             ("hoard-and-bleed", "Turbulent Crater", "Swamp"), ("stampede-acres", "Turbulent Steppe", "Plains"))
+
+    def test_every_deck_that_runs_one_is_named(self):
+        # No game shows a deck left out of DECKS: its land is played nowhere
+        # below.
+        text = "enters tapped unless your opponents control eight or more lands"
+        self.assertEqual(sorted((path.parent.name, entry["name"])
+                                for path in (ROOT / "data" / "commanders").glob("*/deck.json")
+                                for entry in json.loads(path.read_text())["decklist"]
+                                if text in METADATA[entry["name"]].get("oracle_text", "")),
+                         sorted((deck_id, land) for deck_id, land, _ in self.DECKS))
+
+    def test_it_enters_untapped_with_three_other_lands_out(self):
+        # The basic lands on turns 1, 2, (3); then the land, drawn on the turn
+        # named and that turn's only land. T3, two others out: tapped, 2 mana,
+        # and 3 from T4. T4, three others out: untapped, 4 mana. T5, two
+        # others out: tapped all the same, 2 mana, and 3 on T6. T7, six others
+        # out, the sixth drawn on T6: untapped, 7 mana.
+        for deck_id, land, basic in self.DECKS:
+            for others, turn, want in ((2, 3, [1, 2, 2, 3]), (3, 4, [1, 2, 3, 4]), (2, 5, [1, 2, 2, 2, 2, 3]),
+                                       (6, 7, [1, 2, 3, 4, 5, 6, 7])):
+                with self.subTest(deck=deck_id, land=land, others=others, turn=turn):
+                    held, drawn = [basic] * min(others, 5), [basic] * (others - 5)
+                    stats = game(deck_id, held, [FILLER] * (turn - 1 - len(drawn)) + drawn + [land])
+                    self.assertEqual(mana(stats, len(want)), want)
+
+    def test_a_land_that_a_search_put_out_counts_among_the_three(self):
+        # stampede-acres. T2: Forest and Plains pay Nature's Lore {1}{G}, which
+        # puts the library's Forest out. T3: the Steppe is the fourth land:
+        # untapped, 4 mana.
+        stats = game("stampede-acres", ["Forest", "Plains", "Nature's Lore"], [FILLER] * 2 + ["Turbulent Steppe"],
+                     ["Forest"])
+        self.assertEqual(mana(stats, 4), [1, 2, 4, 4])
+
+
 class LandEntryTests(unittest.TestCase):
     """stampede-acres and broodfire-hatchery. Clifftop Retreat "enters tapped
     unless you control a Mountain or a Plains"; Rootbound Crag "a Mountain or
     a Forest"; Sunpetal Grove "a Forest or a Plains"; Castle Ardenvale "a
     Plains"; Inspiring Vantage, Razorverge Thicket "unless you control two or
     fewer other lands"; Canopy Vista, a Forest Plains, "unless you control two
-    or more basic lands"; Turbulent Steppe "unless your opponents control
-    eight or more lands" (read by the turn: from our turn 4, a land a turn for
-    three opponents). Stomping Ground, a Mountain Forest, and Temple Garden, a
-    Forest Plains: no basic lands. A fetchland left standing makes mana and
-    has no land type (owner decision). Nature's Lore {1}{G} "Search your
-    library for a Forest card, put that card onto the battlefield".
+    or more basic lands". Stomping Ground, a Mountain Forest, and Temple
+    Garden, a Forest Plains: no basic lands. A fetchland left standing makes
+    mana and has no land type (owner decision). Nature's Lore {1}{G} "Search
+    your library for a Forest card, put that card onto the battlefield".
 
     The land named second enters on turn 2: tapped, the turn makes 1;
     untapped, 2."""
@@ -909,17 +953,6 @@ class LandEntryTests(unittest.TestCase):
               for pair in (["Plains"] * 2, ["Stomping Ground", "Temple Garden"],
                            ["Prismatic Vista", "Windswept Heath"])]),
             ([1, 1, 2], [[1, 2, 3, 3], [1, 2, 2, 3], [1, 2, 2, 3]]))
-
-    def test_turbulent_steppe_reads_the_turn(self):
-        # Tapped on T2 as the second land; untapped on T4 as the fourth and on
-        # T5 as the third; tapped on T3 as the fourth (Nature's Lore found a
-        # Forest on T2).
-        second = self.stampede(["Plains", "Turbulent Steppe"])
-        turn_4 = self.stampede(["Plains"] * 3, [FILLER] * 3 + ["Turbulent Steppe"])
-        turn_5 = self.stampede(["Plains"] * 2, [FILLER] * 4 + ["Turbulent Steppe"])
-        turn_3 = self.stampede(["Forest", "Plains", "Nature's Lore"], [FILLER] * 2 + ["Turbulent Steppe"], ["Forest"])
-        self.assertEqual((mana(second, 3), mana(turn_4, 4), mana(turn_5, 5), mana(turn_3, 4)),
-                         ([1, 1, 2], [1, 2, 3, 4], [1, 2, 2, 2, 3], [1, 2, 3, 4]))
 
     def test_a_canopy_vista_natures_lore_finds_enters_by_its_own_text(self):
         # T2: Forest and Karplusan Forest ({R} or {G}) pay the Lore. One

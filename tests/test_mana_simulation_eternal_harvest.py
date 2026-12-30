@@ -23,7 +23,7 @@ card texts in the same file (2026-12-21):
 - Underground Mortuary: "This land enters tapped." Vernal Fen: "enters
   tapped unless you control two or more basic lands." Turbulent Fen: "enters
   tapped unless your opponents control eight or more lands", which the module
-  reads as untapped once two other lands are out (its kept third-land rule).
+  reads as untapped once three other lands are out.
   Verdant Catacombs puts the land it finds "onto the battlefield" and says
   nothing of tapped: the land enters as its own text says.
 - Bojuka Bog: "This land enters tapped." and "{T}: Add {B}." Agadeem, the
@@ -599,14 +599,17 @@ class FetchTests(unittest.TestCase):
 
     def test_a_fetched_fen_enters_untapped_once_its_condition_holds(self):
         # Swamp and Forest on turns 1 and 2; turn 3 draws the Catacombs and
-        # plays it. Two basic lands are out (Vernal Fen untapped) and two
-        # other lands (Turbulent Fen untapped under the module's third-land
-        # rule): turn 3 makes 3.
-        for found in ("Vernal Fen", "Turbulent Fen"):
-            with self.subTest(found=found):
-                stats = pinned_game(["Swamp", "Forest"] + [FILLER] * 5,
-                                    rest=[found] + [FILLER] * 9 + ["Verdant Catacombs", FILLER, FILLER])
-                self.assertEqual(first_turns(stats, "mana_by_turn", 3), [1, 2, 3])
+        # plays it. Two basic lands are out: Vernal Fen enters untapped, turn 3
+        # makes 3. Two other lands: Turbulent Fen enters tapped, 2. With a
+        # second Swamp and the Catacombs a turn later, three other lands: it
+        # enters untapped, turn 4 makes 4.
+        for found, basics, want in (("Vernal Fen", ["Swamp", "Forest"], [1, 2, 3]),
+                                    ("Turbulent Fen", ["Swamp", "Forest"], [1, 2, 2]),
+                                    ("Turbulent Fen", ["Swamp", "Swamp", "Forest"], [1, 2, 3, 4])):
+            with self.subTest(found=found, beside=basics):
+                stats = pinned_game(basics + [FILLER] * (7 - len(basics)), rest=[
+                    found, *[FILLER] * (11 - len(basics)), "Verdant Catacombs", *[FILLER] * len(basics)])
+                self.assertEqual(first_turns(stats, "mana_by_turn", len(want)), want)
 
 
 class LandEntryTests(unittest.TestCase):
@@ -755,7 +758,7 @@ class LandsOutTests(unittest.TestCase):
     def test_the_lands_of_both_colours_on_a_condition(self):
         # T1: the Marsh alone would be untapped among those of both colours. T2:
         # one land out, no basic: the Swamp. T3: two out, a Swamp among them:
-        # the Cemetery, then Turbulent Fen and the Glade. T6: Vernal Fen would
+        # the Cemetery. T4: three out: Turbulent Fen, then the Glade. T6: Vernal Fen would
         # enter tapped beside one basic land: the Forest first.
         self.assertEqual(self.lands_out(
             ["Swamp", CEMETERY, "Turbulent Fen", "Deathcap Glade", "Blooming Marsh", BLANK, BLANK],
@@ -784,12 +787,13 @@ class LandsOutTests(unittest.TestCase):
 
     def test_the_place_of_every_land(self):
         # Every land of the deck, the first to be played first, with nothing
-        # out, beside Urborg, and beside a Swamp and a Forest: of each two that
+        # out, beside Urborg, beside a Swamp and a Forest, and beside a second
+        # Swamp too: of each two that
         # follow one another, both in the hand, the first is played. The other
         # was drawn first, one card more than a turn draws. What moves: on a
         # condition Castle Locthwain (a Swamp), Woodland Cemetery (a Swamp or
-        # Forest), Deathcap Glade and Turbulent Fen (two lands) and Vernal Fen
-        # (two basics); beside Urborg the Forest and Boseiju.
+        # Forest), Deathcap Glade (two lands), Turbulent Fen (three), Vernal Fen
+        # (two basics) and Blooming Marsh (two at most); beside Urborg the Forest and Boseiju.
         both = ["Undergrowth Stadium", MIRE, TOMB, "Nurturing Peatland", "Llanowar Wastes", PATHWAY, "Command Tower",
                 "Blooming Marsh"]
         no_colour = [STRONGHOLD, PHYREXIAN_TOWER, MARKET, HALL]
@@ -801,9 +805,14 @@ class LandsOutTests(unittest.TestCase):
                             *no_colour, VERNAL_FEN, MORTUARY, "Turbulent Fen", "Deathcap Glade", HAGRA, CRYPT, BOG,
                             AGADEEM]),
                 (["Swamp", "Forest"], [CATACOMBS, URBORG, CEMETERY, VERNAL_FEN, "Undergrowth Stadium", MIRE,
-                                       "Turbulent Fen", TOMB, "Nurturing Peatland", "Llanowar Wastes", "Deathcap Glade",
-                                       PATHWAY, "Command Tower", "Blooming Marsh", TAKENUMA, "Swamp", "Forest", ARBOR,
-                                       CASTLE, BOSEIJU, *no_colour, MORTUARY, HAGRA, CRYPT, BOG, AGADEEM])):
+                                       TOMB, "Nurturing Peatland", "Llanowar Wastes", "Deathcap Glade", PATHWAY,
+                                       "Command Tower", "Blooming Marsh", TAKENUMA, "Swamp", "Forest", ARBOR, CASTLE,
+                                       BOSEIJU, *no_colour, MORTUARY, "Turbulent Fen", HAGRA, CRYPT, BOG, AGADEEM]),
+                (["Swamp", "Swamp", "Forest"], [
+                    CATACOMBS, URBORG, CEMETERY, VERNAL_FEN, "Undergrowth Stadium", MIRE, "Turbulent Fen", TOMB,
+                    "Nurturing Peatland", "Llanowar Wastes", "Deathcap Glade", PATHWAY, "Command Tower", TAKENUMA,
+                    "Swamp", "Forest", ARBOR, CASTLE, BOSEIJU, *no_colour, MORTUARY, "Blooming Marsh", HAGRA, CRYPT,
+                    BOG, AGADEEM])):
             self.assertEqual(DECK_LANDS - set(places), set(out) & {URBORG})
             for first, second in zip(places, places[1:]):
                 with self.subTest(out=out, first=first, second=second):
@@ -870,10 +879,10 @@ class LandTests(unittest.TestCase):
             "Vernal Fen, two basics": ([swamp, forest, VERNAL_FEN], [(3, 2, 2), (3, 2, 2)]),
             "Vernal Fen, one basic of two": ([swamp, MORTUARY, VERNAL_FEN], [(2, 2, 1), (3, 3, 2)]),
             # "unless your opponents control eight or more lands": read as the
-            # third land or later, not the third turn
-            "Turbulent Fen, two others": ([swamp, swamp, "Turbulent Fen"], [(3, 3, 1), (3, 3, 1)]),
-            "Turbulent Fen, one other": ([swamp, "Turbulent Fen"], [(1, 1, 0), (2, 2, 1)]),
-            "Turbulent Fen, one other on turn three": ([swamp, BLANK, "Turbulent Fen"], [(1, 1, 0), (2, 2, 1)]),
+            # fourth land or later, not the fourth turn
+            "Turbulent Fen, three others": ([swamp] * 3 + ["Turbulent Fen"], [(4, 4, 1), (4, 4, 1)]),
+            "Turbulent Fen, two others": ([swamp, swamp, "Turbulent Fen"], [(2, 2, 0), (3, 3, 1)]),
+            "Turbulent Fen, two others on turn four": ([swamp, swamp, BLANK, "Turbulent Fen"], [(2, 2, 0), (3, 3, 1)]),
             # "unless you control a Swamp"
             "Castle, a Swamp": ([swamp, CASTLE], [(2, 2, 0), (2, 2, 0)]),
             "Castle, a Swamp not basic": ([TOMB, CASTLE], [(2, 2, 1), (2, 2, 1)]),

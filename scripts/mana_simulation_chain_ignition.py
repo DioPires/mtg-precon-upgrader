@@ -107,8 +107,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Category, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsCommander, NeedsInHand, NeedsLand,
-    NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, ScarcestColour, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Category, Copies, Fetch, Land, ManaDeck, ManaEngine,
+    NeedsCommander, NeedsInHand, NeedsLand, NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="chain-ignition",
@@ -120,7 +120,7 @@ DECK = ManaDeck(
         "Island": Land("U", 0, types="Basic Island"),
         "Mountain": Land("R", 0, types="Basic Mountain"),
         "Steam Vents": Land("UR", 0, types="Island Mountain"),
-        "Turbulent Springs": Land("UR", 0, NeedsOtherLands(3), "Island Mountain"),
+        "Turbulent Springs": Land("UR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Island Mountain"),
         "Sulfur Falls": Land("UR", 0, NeedsLand("Island Mountain")),
         "Stormcarved Coast": Land("UR", 0, NeedsOtherLands(2)),
         "Spirebluff Canal": Land("UR", 0, AtMostOtherLands(2)),

@@ -85,8 +85,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsArtifact, NeedsLand, NeedsOtherLands,
-    NeedsOtherMana, Rock, ScarcestColour, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsArtifact,
+    NeedsLand, NeedsOtherLands, NeedsOtherMana, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="hoard-and-bleed",
@@ -97,7 +97,7 @@ DECK = ManaDeck(
         "Mountain": Land("R", 0, types="Basic Mountain"),
         "Blood Crypt": Land("BR", 0, types="Swamp Mountain"),
         "Smoldering Marsh": Land("BR", 0, NeedsLand("Basic", 2), "Swamp Mountain"),
-        "Turbulent Crater": Land("BR", 0, NeedsOtherLands(3), "Swamp Mountain"),
+        "Turbulent Crater": Land("BR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
         "Dragonskull Summit": Land("BR", 0, NeedsLand("Swamp Mountain")),
         "Haunted Ridge": Land("BR", 0, NeedsOtherLands(2)),
         "Blackcleave Cliffs": Land("BR", 0, AtMostOtherLands(2)),

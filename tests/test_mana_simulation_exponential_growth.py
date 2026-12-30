@@ -487,10 +487,9 @@ class EmptySearchTests(unittest.TestCase):
     def test_a_forest_search_with_only_a_dual_left_is_cast(self):
         # Three Visits and Nature's Lore say "a Forest card", which each "Land
         # - Forest Island" of the deck is. Turn 3's three lands pay {1}{G};
-        # Breeding Pool and Sodden Verdure (three basic lands out) enter
-        # untapped, so 2 mana are left, one short of Kami; Turbulent
-        # Wilderness enters tapped, 1 left. Turn 4: four lands, 4, cast Kami;
-        # turn 5: 5.
+        # Breeding Pool, Sodden Verdure (three basic lands out) and Turbulent
+        # Wilderness (three other lands out) enter untapped, so 2 mana are
+        # left, one short of Kami. Turn 4: four lands, 4, cast Kami; turn 5: 5.
         for search in ("Three Visits", "Nature's Lore"):
             for land in ("Breeding Pool", "Sodden Verdure", "Turbulent Wilderness"):
                 with self.subTest(search=search, land=land):
@@ -514,8 +513,8 @@ class ForestSearchTests(unittest.TestCase):
     Forest cards: Forest; Breeding Pool ("you may pay 2 life. If you don't, it
     enters tapped": paid, life is not tracked); Sodden Verdure (tapped unless
     two or more basic lands are out); Turbulent Wilderness (tapped unless the
-    opponents control eight or more lands: a goldfish has none). The last three
-    are "Land - Forest Island", {G} or {U}. Which one is taken is the module's
+    opponents control eight or more lands: read as three other lands of ours
+    out). The last three are "Land - Forest Island", {G} or {U}. Which one is taken is the module's
     choice, its land drop's order: one that enters untapped before one that
     enters tapped, then one of both colours before a Forest. ``bottom`` lists
     the library's lands, the lowest first. figures: total, {U}, {G}, Zimone."""
@@ -1055,7 +1054,8 @@ class LandFactsTests(unittest.TestCase):
 
     def test_when_a_land_enters_tapped(self):
         # The lands named are played on turns 1, 2, ..., and the land under
-        # test, drawn on the next turn, is that turn's only land.
+        # test, drawn on the next turn, is that turn's only land. (Turbulent
+        # Wilderness: TurbulentLandTests, tests/test_mana_simulation_mana_cards.py.)
         for land, out, tapped in (
                 # "unless you control a Forest or an Island"
                 ("Hinterland Harbor", ["Island"], False), ("Hinterland Harbor", ["Forest"], False),
@@ -1069,11 +1069,7 @@ class LandFactsTests(unittest.TestCase):
                 # "unless you control two or more basic lands"
                 ("Sodden Verdure", ["Island", "Forest"], False), ("Sodden Verdure", ["Forest"] * 2, False),
                 ("Sodden Verdure", ["Island"], True), ("Sodden Verdure", ["Island", "Command Tower"], True),
-                ("Sodden Verdure", ["Island", "Breeding Pool"], True),
-                # "unless your opponents control eight or more lands": always
-                # tapped here, a floor (four players' opponents have them by
-                # about turn 3).
-                (WILDERNESS, ["Island"] * 3, True), (WILDERNESS, ["Island"] * 6, True)):
+                ("Sodden Verdure", ["Island", "Breeding Pool"], True)):
             with self.subTest(land=land, out=out):
                 game = kept(out, [BLANK] * len(out) + [land], last=len(out) + 1)
                 self.assertEqual((game.lands[-1], len(out) in game.tapped), (land, tapped))

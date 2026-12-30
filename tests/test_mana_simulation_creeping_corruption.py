@@ -172,15 +172,18 @@ class LandTests(unittest.TestCase):
             with self.subTest(hand=hand):
                 self.assertEqual(on(played(hand), 1, 2), want)
 
-    def test_turbulent_moor_enters_untapped_from_the_third_land(self):
-        # Kept: "This land enters tapped unless your opponents control eight or
-        # more lands." is read as two other lands out. T1: the Swamp (12; the
+    def test_turbulent_moor_enters_untapped_from_the_fourth_land(self):
+        # "This land enters tapped unless your opponents control eight or more
+        # lands." is read as three other lands out. T1: the Swamp (12; the
         # Moor, tapped, 4). T2: the Moor, tapped. T3: both, {W} or {B} from it.
         stats = played([MOOR, "Swamp"])
         self.assertEqual((on(stats, 1, 2, 3), stats["tapped_land_turns"]),
                          ([(1, 0, 0, 1, 0), (1, 0, 0, 1, 0), (2, 1, 0, 2, 0)], {1: 0, 2: 1}))
-        # Drawn on T3, beside the Swamp and the Island: untapped.
-        self.assertEqual(on(played(["Swamp", "Island"], [BLANK, BLANK, MOOR]), 3), [(3, 1, 1, 2, 0)])
+        # Drawn on T3, beside the Swamp and the Island: tapped. On T4, beside
+        # a Forest too: untapped.
+        self.assertEqual((on(played(["Swamp", "Island"], [BLANK] * 2 + [MOOR]), 3),
+                          on(played(["Swamp", "Island", "Forest"], [BLANK] * 3 + [MOOR]), 4)),
+                         ([(2, 0, 1, 1, 0)], [(4, 1, 1, 2, 1)]))
 
     def test_agadeem_always_enters_tapped(self):
         # Kept: "As this land enters, you may pay 3 life. If you don't, it
@@ -249,8 +252,8 @@ class LandDropTests(unittest.TestCase):
                 ([PASSAGE, STRAND, FLATS, DELTA, CATACOMBS, HEATH], [],
                  ["Temple Garden", "Forest", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Island"],
                  ["Temple Garden", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Island", "Forest"]),
-                # Two colours: the Moor, untapped once two lands are out; the
-                # Thicket tapped (4) once three are.
+                # Two colours: both the Moor untapped and the Thicket
+                # tapped (4) once three lands are out.
                 (["Razorverge Thicket", MOOR, "Underground River", "Watery Grave", "Yavimaya Coast"],
                  ["Temple Garden", "Overgrown Tomb", "Llanowar Wastes", "Hallowed Fountain", "Godless Shrine"], [],
                  ["Yavimaya Coast", "Watery Grave", "Underground River", MOOR, "Temple Garden", "Overgrown Tomb",
@@ -445,8 +448,8 @@ class FetchLandTests(unittest.TestCase):
     def test_a_fetched_land_enters_by_its_own_rule(self):
         # Each fetch land is the T1 land drop (it ranks over the Swamp).
         # Indatha Triome and Zagoth Triome: "This land enters tapped."
-        # Turbulent Moor: tapped while fewer than two other lands are out
-        # (kept). Fabled Passage's basic is tapped with fewer than four lands
+        # Turbulent Moor: tapped while fewer than three other lands are out.
+        # Fabled Passage's basic is tapped with fewer than four lands
         # out. A tapped find makes no mana on T1 and counts as a tapped land
         # drop; the Swamp is T2's.
         for fetch, find in ((CATACOMBS, "Indatha Triome"), (DELTA, "Zagoth Triome"), (FLATS, MOOR),
@@ -455,8 +458,11 @@ class FetchLandTests(unittest.TestCase):
                 stats = played([fetch, "Swamp"], bottom=[find])
                 self.assertEqual((mana(stats, 1, 2), stats["tapped_land_turns"]), ([0, 2], {1: 1, 2: 0}))
         # The Swamp, the Island, then the Flats, drawn on T3: the Moor finds
-        # two other lands out and enters untapped.
-        self.assertEqual(mana(played(["Swamp", "Island"], [BLANK, BLANK, FLATS], [MOOR]), 1, 2, 3), [1, 2, 3])
+        # two other lands out and enters tapped. With the Forest out too, on
+        # T4, it enters untapped.
+        self.assertEqual((mana(played(["Swamp", "Island"], [BLANK] * 2 + [FLATS], [MOOR]), 1, 2, 3),
+                          mana(played(["Swamp", "Island", "Forest"], [BLANK] * 3 + [FLATS], [MOOR]), 3, 4)),
+                         ([1, 2, 2], [3, 4]))
 
     def test_fabled_passage_untaps_its_land_as_the_fourth(self):
         # Three lands out by T3, then the Passage: the Forest is the fourth,

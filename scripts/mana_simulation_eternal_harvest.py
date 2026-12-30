@@ -15,9 +15,8 @@ these):
   either colour it makes {C} alone) or low (with a {B} it would make {G}{G}).
 - Agadeem, the Undercrypt never pays its 3 life, so it always enters tapped, a
   kept reading: reads low.
-- Turbulent Fen enters untapped with two other lands out, a kept stand-in for
-  "unless your opponents control eight or more lands" (the goldfish's table
-  reads the fourth land). Reads high or low.
+- Turbulent Fen enters untapped with three other lands out, a stand-in for
+  "unless your opponents control eight or more lands". Reads high or low.
 - Agadeem's Awakening and Hagra Mauling are played as the lands on their backs
   alone; in the hand each is a castable spell too.
 - Darkbore Pathway is played as one face for the game: the one whose colour the
@@ -120,8 +119,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand,
-    NeedsOtherLands, Rock, ScarcestColour, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
+    NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-harvest",
@@ -150,7 +149,7 @@ DECK = ManaDeck(
         "Darkbore Pathway": Land("B", 1, back="G"),
         "Blooming Marsh": Land("BG", 1, AtMostOtherLands(2)),
         "Deathcap Glade": Land("BG", 1, NeedsOtherLands(2)),
-        "Turbulent Fen": Land("BG", 1, NeedsOtherLands(2), "Swamp Forest"),
+        "Turbulent Fen": Land("BG", 1, OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Forest"),
         "Underground Mortuary": Land("BG", 1, Tapped(), "Swamp Forest"),
         "Vernal Fen": Land("BG", 1, NeedsLand("Basic", 2), "Swamp Forest"),
         "Woodland Cemetery": Land("BG", 1, NeedsLand("Swamp Forest")),

@@ -113,12 +113,6 @@ class AtMostOtherLands:
 
 
 @dataclass(frozen=True)
-class FromTurn:
-    """Enters tapped before turn ``turn``."""
-    turn: int
-
-
-@dataclass(frozen=True)
 class NeedsCommander:
     """Enters tapped unless the commander is out, in a deck that casts it. The
     same condition says when a rock makes its mana (``Rock.needs``)."""
@@ -130,7 +124,16 @@ class NeedsInHand:
     types: str
 
 
-Entry = Untapped | Tapped | NeedsLand | NeedsOtherLands | AtMostOtherLands | FromTurn | NeedsCommander | NeedsInHand
+Entry = Untapped | Tapped | NeedsLand | NeedsOtherLands | AtMostOtherLands | NeedsCommander | NeedsInHand
+
+# "Enters tapped unless your opponents control eight or more lands", in every
+# deck's mana simulation and in the goldfish: no opponent is played, so it is
+# read as our fourth land. Three opponents who each play a land a turn control
+# nine after their third turn: before our fourth. Reads low where they have
+# eight by our third turn or we miss a land drop; high where they miss theirs, or
+# where a land search gives us a fourth land by our third turn (Nature's Lore on
+# our second) while they have six or seven: when we play first or second.
+OPPONENTS_CONTROL_EIGHT_LANDS = NeedsOtherLands(3)
 
 
 @dataclass(frozen=True)
@@ -881,7 +884,7 @@ class ManaDeck:
                 return self.reads_types(types) and is_count(count)
             case NeedsInHand(types):
                 return self.reads_types(types)
-            case NeedsOtherLands(number) | AtMostOtherLands(number) | FromTurn(number):
+            case NeedsOtherLands(number) | AtMostOtherLands(number):
                 return is_count(number)
             case NeedsCommander():
                 return self.casts_commander
@@ -1525,7 +1528,7 @@ class Game:
                 self.hand.append(self.library.pop())
 
     def enters_tapped(self, name: str) -> bool:
-        return self.engine.enters_tapped(name, self.lands, self.turn, self.commander_out, self.hand)
+        return self.engine.enters_tapped(name, self.lands, self.commander_out, self.hand)
 
     def lands_out(self) -> Iterable[tuple[str, bool]]:
         """The lands out, each with whether it entered this turn."""
@@ -2434,7 +2437,7 @@ class ManaEngine(Simulation):
 
     # Facts
 
-    def enters_tapped(self, name: str, others: list[str], turn: int, commander_out: bool, hand: list[str]) -> bool:
+    def enters_tapped(self, name: str, others: list[str], commander_out: bool, hand: list[str]) -> bool:
         match self.land(name).entry:
             case Untapped():
                 return False
@@ -2446,8 +2449,6 @@ class ManaEngine(Simulation):
                 return len(others) < count
             case AtMostOtherLands(count):
                 return len(others) > count
-            case FromTurn(first):
-                return turn < first
             case NeedsCommander():
                 return not commander_out
             case NeedsInHand(types):

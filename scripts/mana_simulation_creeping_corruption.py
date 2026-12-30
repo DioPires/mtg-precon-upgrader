@@ -26,7 +26,7 @@ these):
   Seedcore's any colour among it and free of the restriction, whatever each
   land costs to use; the {C} it could copy beside a colour is not read: no
   cost here asks for {C}. Alone it makes nothing.
-- Turbulent Moor enters untapped with two other lands out, a stand-in for
+- Turbulent Moor enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
 - Agadeem, the Undercrypt always enters tapped: the 3 life is never paid.
   Reads low. In the hand Agadeem's Awakening is a castable spell too.
@@ -71,8 +71,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Copies, Creature, CreatureColours, Fetch, Land, ManaDeck, ManaEngine, MissingColours,
-    NeedsOtherLands, OnlyFor, Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Copies, Creature, CreatureColours, Fetch, Land, ManaDeck,
+    ManaEngine, MissingColours, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="creeping-corruption",
@@ -89,7 +89,7 @@ DECK = ManaDeck(
         "Watery Grave": Land("UB", 0, types="Island Swamp"),
         "Hallowed Fountain": Land("WU", 0, types="Plains Island"),
         "Godless Shrine": Land("WB", 0, types="Plains Swamp"),
-        "Turbulent Moor": Land("WB", 0, NeedsOtherLands(2), "Plains Swamp"),
+        "Turbulent Moor": Land("WB", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Plains Swamp"),
         "Zagoth Triome": Land("UBG", 0, Tapped(), "Swamp Forest Island"),
         "Indatha Triome": Land("WBG", 0, Tapped(), "Plains Swamp Forest"),
         "Darkslick Shores": Land("UB", 0, AtMostOtherLands(2)),

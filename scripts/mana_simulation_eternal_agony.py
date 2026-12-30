@@ -100,8 +100,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AddsToLands, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, PerType, Rock,
-    ScarcestColour, Signet, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AddsToLands, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand,
+    NeedsOtherLands, PerType, Rock, ScarcestColour, Signet, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-agony",
@@ -128,7 +128,7 @@ DECK = ManaDeck(
         "Dragonskull Summit": Land("BR", 0, NeedsLand("Swamp Mountain")),
         "Haunted Ridge": Land("BR", 0, NeedsOtherLands(2)),
         "Smoldering Marsh": Land("BR", 0, NeedsLand("Basic", 2), "Swamp Mountain"),
-        "Turbulent Crater": Land("BR", 0, NeedsOtherLands(3), "Swamp Mountain"),
+        "Turbulent Crater": Land("BR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
         "Tainted Peak": Land("C", 0, richer=("BR", NeedsLand("Swamp"))),
         "Ash Barrens": Land("C", 0, placed_as="C"),
         "Graven Cairns": Land("C", 0, placed_as="C"),

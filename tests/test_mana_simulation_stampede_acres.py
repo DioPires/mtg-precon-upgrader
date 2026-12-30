@@ -550,7 +550,7 @@ class LandOrderTests(unittest.TestCase):
     before Command Tower and Exotic Orchard; a tie goes to the later name.
     Entering tapped here: Castle Ardenvale (no Plains), the check lands (none
     of their types), Canopy Vista (no basic land), the slow lands (no other
-    land), Turbulent Steppe (before turn 4) and Fabled Passage (its find)."""
+    land), Turbulent Steppe (the same) and Fabled Passage (its find)."""
 
     ORDER = [
         "Castle Ardenvale",

@@ -1128,7 +1128,6 @@ class DeckGuard:
 STANDING_FETCH = "kept: a standing fetch land, never cracked, one mana of the colours it can find"
 NEVER_CAST_HENGE = ("the module never casts The Great Henge, so its {T}: Add {G}{G} never counts (a floor); "
                     "found by the guard, not a plan row")
-THIRD_LAND = "kept: third-land rule (untapped from the third land drop; the card's opponents' eight lands)"
 PAY_LIFE = "kept: the 3 life is paid only while fewer than six lands are out (DEC-471)"
 ANY_COLOUR = ("any colour read as all five; the table reads one of the commander's colours (the fleet's "
               "convention: the others pay nothing in the deck), so the two differ only in colours outside them; "
@@ -1170,10 +1169,6 @@ ACCEPTED_DIFFERENCES = {
     ("perpetual-bloom", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("stampede-acres", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("verdant-tide", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
-    ("creeping-corruption", "Turbulent Moor"): {
-        "reads": {"mana": ["WB"], "entry": "otherLandsAtLeast:2"}, "why": THIRD_LAND},
-    ("eternal-harvest", "Turbulent Fen"): {
-        "reads": {"mana": ["BG"], "entry": "otherLandsAtLeast:2"}, "why": THIRD_LAND},
     ("anvil-chorus", "Minas Tirith"): {
         "reads": {"mana": ["W"], "entry": "otherLandsAtLeast:2"},
         "why": "kept: tapped while fewer than two lands are out (the module's proxy for a legendary creature)"},
@@ -1198,8 +1193,6 @@ ACCEPTED_DIFFERENCES = {
         "reads": {"mana": ["B"], "entry": "tapped"}, "why": "kept: the 3 life is never paid"},
     ("exponential-growth", "Simic Growth Chamber"): {
         "reads": {"mana": ["G", "U"], "entry": "tapped"}, "why": "kept: its return of a land is not played"},
-    ("exponential-growth", "Turbulent Wilderness"): {
-        "reads": {"mana": ["UG"], "entry": "tapped"}, "why": "kept: always enters tapped"},
     ("gathering-shadow", "Chrome Mox"): {
         "reads": {"mana": ["cmd"], "from": "now"}, "why": "kept: credited with no card exiled"},
     ("hidden-legion", "Firdoch Core"): {
@@ -1335,15 +1328,12 @@ NOT_PROBED = {
 }
 
 # Kept readings that no probe can tell from the table's: the guard checks
-# nothing about them (no stale check). The plan's kept table
-# (tablefix-recheck.md B) had 48 rows of cards still in their decks. Nine are
-# kept no longer (stampede-acres' seven lands and broodfire-hatchery's two
-# check lands, read as printed since 2026-12-22), and the two Signets read as
-# the table on every probe; of the other 37, 29 are in ACCEPTED_DIFFERENCES and
-# 8 here (the NO_LEGEND and FILTER_NETTED rows). The entries after those are
-# readings of the change of 2026-12-22: tests/test_mana_simulation_mana_cards.py
-# pins the Steppe's, the Farmer's and the Temple's on games that show them; the
-# other three are floors.
+# nothing about them (no stale check). Of the rows of the plan's kept table
+# (tablefix-recheck.md B) that are still kept, those a probe can tell are in
+# ACCEPTED_DIFFERENCES, and the NO_LEGEND and FILTER_NETTED rows are here. The
+# entries after those are readings of the change of 2026-12-22:
+# tests/test_mana_simulation_mana_cards.py pins the Farmer's and the Temple's on
+# games that show them; the other three are floors.
 FILTER_NETTED = ("kept: one free mana of either colour, as the table nets a filter land; the two differ only in "
                  "{C}, which the module does not report")
 NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary creature' is always read unmet (the "
@@ -1378,9 +1368,6 @@ KEPT_NOT_PROBED = {
     ("stampede-acres", "Fire-Lit Thicket"): FILTER_NETTED,
     ("stampede-acres", "Wooded Bastion"): FILTER_NETTED,
     ("perpetual-bloom", "Wooded Bastion"): FILTER_NETTED,
-    ("stampede-acres", "Turbulent Steppe"): (
-        "untapped from turn 4; the table: from the fourth land drop. A probe plays its nth land on turn n, where "
-        "the two agree"),
     ("anvil-chorus", "Stoic Farmer"): (
         "its Plains goes to the hand and waits for the next turn's land drop, as the table reads it; on a turn with "
         "no land played the card allows it at once (a floor), and a cast probe plays a land every turn"),

@@ -334,7 +334,8 @@ class OwnTurnsTests(unittest.TestCase):
                 ("no blank", engine.Land("CC", 0)),
                 ("two blanks", engine.Land("C  C", 0)), ("a copy", engine.Land(engine.Copies(), 0)),
                 ("one for each Bog", engine.Land(engine.PerType("C", "Bog"), 0)),
-                ("a rank", engine.Land("C", 1)), ("tapped until turn 4", engine.Land("C", 0, engine.FromTurn(4))),
+                ("a rank", engine.Land("C", 1)),
+                ("tapped on a condition", engine.Land("C", 0, engine.NeedsOtherLands(3))),
                 ("types", engine.Land("C", 0, types="Bog")),
                 ("richer mana", engine.Land("", 0, richer=("C", engine.NeedsArtifact()))),
                 ("placed as another", engine.Land("C", 0, placed_as="B")),
@@ -964,7 +965,7 @@ class MulliganTests(unittest.TestCase):
         "Road": engine.Fetch("Forest Meadow", 9, choice=engine.MissingColours()),
         "Gate": engine.Land("W", 0, back="G"), "Den": engine.Land("C", 0, only_for=engine.OnlyFor("G", "Elf")),
         "Saga": engine.Land("C", 20, turns=3), "Chasm": engine.NeverPlayed(),
-        "Song // Ruins": engine.Land("W", -9), "Steppe": engine.Land("G", 0, engine.FromTurn(4)),
+        "Song // Ruins": engine.Land("W", -9), "Steppe": engine.Land("G", 0, engine.NeedsOtherLands(3)),
         "Camp": engine.Land("C", 0, richer=("WG", engine.EnteredOrLand("Forest")))}
     ROCKS = {"Stone": engine.Rock("{1}", "C C"), "Seal": engine.Rock("{2}", "WG"),
              "Petal": engine.Rock("{0}", "WG", once=True), "Vault": engine.Rock("{1}", "C C C", once=True)}
@@ -1145,8 +1146,8 @@ class MulliganTests(unittest.TestCase):
                 (["Saga", "Road", "Wood", "Wood", "Elder"], ["Plain", "Wood"], "Blank"),
                 (["Saga", "Road", "Wood", "Wood", "Elder"], ["Plain"], "Elder"),
                 # Turn 3 is the Saga's last: a Wood played on it pays the Giant
-                # {2}{G} beside it and the Plain; the Steppe, tapped before turn
-                # 4, does not.
+                # {2}{G} beside it and the Plain; the Steppe, tapped beside
+                # two lands, does not.
                 (["Saga", "Plain", "Wood", "Giant"], [], "Blank"),
                 (["Saga", "Plain", "Steppe", "Giant"], [], "Giant"),
                 # A card never counted goes before a dearer source.
@@ -1479,7 +1480,7 @@ class LandTextTests(unittest.TestCase):
         # second: they and the Stone's {C} pay the Stone {1}, the Sphere
         # {1} ({U}, tapped) and the Map {1}, which finds the Sieve ({C}; {U}
         # beside a {U}): {C} that turn, {U} and the Sphere's on T3. (mana, {U}.)
-        lands = {"Peak": engine.Land("R", 0, engine.FromTurn(2)),
+        lands = {"Peak": engine.Land("R", 0, engine.NeedsOtherLands(1)),
                  "Sieve": engine.Land("C", 0, richer=("U", engine.NeedsOtherMana("U")), types="Meadow")}
         rocks = {"Stone": engine.Rock("{1}", "C"), "Sphere": engine.Rock("{1}", "U", tapped=True)}
         stats = self.played(lands, ["Peak", "Peak", "Map", "Sphere", "Stone"], bottom=["Sieve"], rocks=rocks,
@@ -1592,7 +1593,7 @@ class ArtifactLandTests(unittest.TestCase):
         # enters tapped and makes nothing yet, and the Map {1}, which finds the
         # Forge: of either colour that turn. T3 (no land) the Peaks, the Forge
         # and the Sphere's {B}.
-        lands = {"Peak": engine.Land("R", 0, engine.FromTurn(2)),
+        lands = {"Peak": engine.Land("R", 0, engine.NeedsOtherLands(1)),
                  "Forge": engine.Land("C", 0, richer=("BR", engine.NeedsArtifact()), types="Meadow")}
         self.assertEqual(self.played(lands, ["Peak", "Peak", "Sphere", "Map"], ["Blank"] * 3 + ["Forge"], 3,
                                      ("Map", "Sorcery"), rocks={"Sphere": engine.Rock("{1}", "B", tapped=True)},
@@ -1878,7 +1879,7 @@ class OneColourTests(unittest.TestCase):
         stones = {"Stone A": "{3}", "Stone B": "{W}", "Stone C": "{U}"}
         deck = self.declared(
             "probe-deck", "WUG", "{G}", searches={},
-            lands={"Crag": engine.Land("C", 0, engine.FromTurn(2))},
+            lands={"Crag": engine.Land("C", 0, engine.NeedsOtherLands(1))},
             rocks={name: engine.Rock(cost, "C") for name, cost in stones.items()},
             creatures={"Druid": engine.Creature("GW GW", one_colour=True), "Sprite": engine.Creature("WU")})
         metadata = {"Crag": {"type_line": "Land"}, "Blank": {"type_line": "Sorcery"},
@@ -1943,8 +1944,8 @@ class RestrictedManaTests(unittest.TestCase):
     creature's with the figures counting its colours (``counted``) or not, what
     is left after a card is paid for, two kinds in one deck. Made up: a deck of {W} and
     {G}. The Nest makes {C}, or {G} for a legendary spell, the Hive for an Elf
-    creature spell; the Halfling, a creature {G}, makes the Nest's. Every land
-    makes no mana on turn 1 where ``played`` says ``late``. The Mox {0} makes
+    creature spell; the Halfling, a creature {G}, makes the Nest's. The first
+    land out enters tapped where ``played`` says ``late``. The Mox {0} makes
     {W} beside the commander, the Queen."""
 
     LEGENDARY = engine.OnlyFor("G", "Legendary")
@@ -1955,7 +1956,7 @@ class RestrictedManaTests(unittest.TestCase):
         cost), a spell as (type line, cost, text). ``queen``: the commander's
         type line and text."""
         legendary = dataclasses.replace(self.LEGENDARY, counted=counted)
-        entry = engine.FromTurn(2) if late else engine.Untapped()
+        entry = engine.NeedsOtherLands(1) if late else engine.Untapped()
         lands = {"Forest": engine.Land("G", 0, entry, "Basic Forest"),
                  "Field": engine.Land("W", 0, entry, "Basic Plains"),
                  "Crag": engine.Land("C", 0, entry), "Nest": engine.Land("C", rank, entry, only_for=legendary),
@@ -2003,7 +2004,7 @@ class RestrictedManaTests(unittest.TestCase):
         # Reader is cast on T3; but the Nest, one colour, before the Garden,
         # which makes the Reader's {W}. One Nest left makes {G} for a legendary
         # Reader and for no other, whatever the first paid for.
-        legendary, garden = "Legendary Artifact", {"Garden": engine.Land("WG", 9, engine.FromTurn(2))}
+        legendary, garden = "Legendary Artifact", {"Garden": engine.Land("WG", 9, engine.NeedsOtherLands(1))}
         for lands, payer, reader, mana in (
                 (["Forest", "Nest"], ("Artifact", "{1}"), "Artifact", [4, 4]),
                 (["Crag", "Nest"], ("Artifact", "{1}"), legendary, [4, 4]),
@@ -4317,7 +4318,7 @@ class DeclarationTests(unittest.TestCase):
             ("a land that needs the commander, not filled in", land("W", 1, engine.NeedsCommander), "Odd Land"),
             ("an entry rule not filled in", land("W", 1, engine.Tapped), "Odd Land"),
             *((f"{rule.__name__} of {number!r}", land("W", 1, rule(number)), "Odd Land")
-              for rule in (engine.NeedsOtherLands, engine.AtMostOtherLands, engine.FromTurn)
+              for rule in (engine.NeedsOtherLands, engine.AtMostOtherLands)
               for number in ("2", 0, True)),
             *((f"{number!r} needed lands", land("W", 1, engine.NeedsLand("Meadow", number)), "Odd Land")
               for number in ("2", 0, True)),
