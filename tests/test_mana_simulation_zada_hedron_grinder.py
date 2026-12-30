@@ -78,7 +78,7 @@ class LandRowTests(unittest.TestCase):
 
     def test_kher_keep_makes_colourless(self):
         # The kept seven: Kher Keep, Buried Ruin and five fillers. Turn 1:
-        # Kher Keep, {C} (ranked with the colourless lands, before Buried
+        # Kher Keep, {C} (placed with the colourless lands, before Buried
         # Ruin by name): no red. Turn 2: Buried Ruin: still no red.
         stats = pinned_game(["Kher Keep", "Buried Ruin"] + [FILLER] * 5)
         self.assertEqual((turns(stats, "mana_by_turn", 2), turns(stats, "r_by_turn", 2),
@@ -257,18 +257,19 @@ class LandOrderTests(unittest.TestCase):
 
     # Arena of Glory and Castle Embereth enter tapped with no Mountain out,
     # Spinerock Knoll always.
-    OTHER_RED = ("Sokenzan, Crucible of Defiance", "Cavern of Souls", "Den of the Bugbear", "Arena of Glory",
-                 "Castle Embereth", "Spinerock Knoll")
+    OTHER_RED = ("Cavern of Souls", "Den of the Bugbear", "Arena of Glory", "Castle Embereth", "Spinerock Knoll")
 
-    def test_mountain_is_the_first_land_played(self):
-        # T1: Mountain out, the other land still in the hand.
-        for other in self.OTHER_RED + self.COLOURLESS:
+    def test_mountain_is_the_first_land_played_but_for_sokenzan(self):
+        # T1: Mountain out, the other land still in the hand. Sokenzan, an
+        # untapped {R} too, is the later name.
+        for first, other in (("Sokenzan, Crucible of Defiance", "Mountain"),
+                             *(("Mountain", other) for other in self.OTHER_RED + self.COLOURLESS)):
             with self.subTest(other=other):
-                order = [BLANK] * 12 + ["Mountain", other] + [BLANK] * 5
+                order = [BLANK] * 12 + [first, other] + [BLANK] * 5
                 with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    kept = sim.commander_mulligan(list(order), METADATA, {"Mountain", other})
+                    kept = sim.commander_mulligan(list(order), METADATA, {first, other})
                 kept.play_turn(1)
-                self.assertEqual((kept.lands, other in kept.hand), (["Mountain"], True))
+                self.assertEqual((kept.lands, other in kept.hand), ([first], True))
 
     def test_a_paid_seven_of_lands_bottoms_the_other_land_and_keeps_the_mountains(self):
         # Two hands of blanks, then six Mountains and the other land: one card
@@ -282,10 +283,10 @@ class LandOrderTests(unittest.TestCase):
                 self.assertEqual((kept.mulligan_attempt, kept.library[0], kept.hand), (2, other, ["Mountain"] * 6))
 
     def test_other_untapped_red_lands_are_played_by_name_the_last_first(self):
-        # With Mountain, played first, and Den of the Bugbear, which enters tapped as the
-        # third land. T1 Mountain, T2 the Den, T3 the other land: 3. Sokenzan
-        # comes before the Den, which is then T3's, tapped: 2. The Cavern comes
-        # after every one of them (CavernTests), by its rank.
+        # With Mountain and Den of the Bugbear, which enters tapped as the third
+        # land. T1 Mountain, T2 the Den, T3 the other land: 3. Sokenzan comes
+        # before both, and the Den is T3's, tapped: 2. The Cavern comes after
+        # every one of them (CavernTests), a land of no colour in the order.
         for name, mana in (("Cavern of Souls", [1, 2, 3, 3]), ("Castle Embereth", [1, 2, 3, 3]),
                            ("Arena of Glory", [1, 2, 3, 3]), ("Sokenzan, Crucible of Defiance", [1, 2, 2, 3])):
             with self.subTest(land=name):

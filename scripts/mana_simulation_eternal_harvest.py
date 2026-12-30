@@ -27,37 +27,26 @@ these):
   Urborg enters, and one that makes only {C} makes {B} alone (no cost here asks
   for {C}). Woodland Cemetery and Castle Locthwain see those Swamps. A search
   reads printed types, and no land becomes basic.
-- Dryad Arbor makes no mana the turn it enters and is no tapped land drop. A
-  search counts it at once, as a land of green, beside Urborg of black too. In
-  the land drop it has the place of any land of one colour, by its name before
-  Boseiju and before a Castle Locthwain that would enter untapped, each of which
-  would make a mana that turn. Reads low that turn and high the next: before
-  Boseiju no mana, then two; after it one, then one.
-- Beside Urborg, Dryad Arbor's place in the land drop does not count the {B} it
-  would make there (``placed_ungranted``), a kept reading: Takenuma and a Swamp
-  go before it. Counted, it would go before them, with the Forest and Boseiju.
-  Reads high the turn it waits (the Swamp makes a mana at once) and low the
-  next.
-- The land drop has one order, whatever a land's mana would be worth that
-  turn: Verdant Catacombs; Urborg; an untapped land of both colours, the
-  Pathway among them, its face chosen as it is played; a Forest or Boseiju
-  beside Urborg; any other untapped land of one colour; an untapped land of no
-  colour; then the tapped ones, those of both colours first; among equals the
-  later name. So Takenuma goes before a Swamp and a Swamp before a Forest, a
-  land that gains only {B} from Urborg keeps its place, and so does Dryad
-  Arbor. Blooming Marsh can wait for other lands of both colours and then enter
-  tapped: reads low.
+- Dryad Arbor makes no mana the turn it enters and is no tapped land drop. The
+  land drop and Verdant Catacombs place it with the lands that enter tapped.
+  Once out it counts at once as a land of green, beside Urborg of black too.
+- The land drop goes by what a land would make on the board as it stands
+  (``mana_engine_lib.LandPlace``), whatever the turn needs. The place of Urborg
+  does not count the {B} it brings the others. Blooming Marsh can wait for other
+  untapped lands of both colours and then enter tapped: reads low.
 - Verdant Catacombs is cracked as it is played, never kept as a Swamp beside
-  Urborg (reads low), for Overgrown Tomb while at most two lands are out, else
-  for the basic land of the colour fewer lands make (the Swamp on a tie, the
-  Forest always beside Urborg), else for the Swamp or Forest card nearest to
-  the library's bottom. The land enters as its own text says.
-- Sakura-Tribe Elder and Simulacrum Shaper find the basic land of the colour
-  fewer lands make, in the same way, or the other when none is left, and stay
-  in the hand while the library holds no basic land. The Elder is sacrificed as
-  it is cast. Neither they nor the Catacombs count The Soul Stone's {B} or what
-  the creatures make: beside the Stone black can read higher and green lower.
-  The library is not shuffled after any of the three: direction unknown.
+  Urborg (reads low): for a land that makes mana that turn, of those the one of
+  the most colours that no land out makes, then one that costs no life. So with
+  neither colour out it takes Overgrown Tomb before a basic land, and with one
+  of them out a basic land of the other before the Tomb. The land enters as its
+  own text says.
+- Sakura-Tribe Elder and Simulacrum Shaper find the basic land of a colour that
+  no land out makes, else the Swamp, or beside Urborg the Forest, which makes
+  both colours there; and stay in the hand while the library holds no basic
+  land. The Elder is sacrificed as it is cast. Neither they nor the Catacombs
+  count The Soul Stone's {B} or what the creatures make: beside the Stone black
+  can read higher and green lower. The library is not shuffled after any of the
+  three: direction unknown.
 - The altars are not played, so a mulligan counts neither as a mana source:
   reads low.
 - Undergrowth Stadium always enters untapped ("unless you have two or more
@@ -66,8 +55,8 @@ these):
   Undercrypt are always paid, so they enter untapped, Birthing Pod's {G/P} is 2
   life and no mana, and what Verdant Catacombs, Llanowar Wastes and Nurturing
   Peatland take is not counted: reads high, slightly. The {C} that Llanowar
-  Wastes can make instead is not read: no cost here asks for {C}, and a mana of
-  either colour pays what {C} would. Neutral, but for the damage it would save.
+  Wastes can make instead pays for nothing: no cost here asks for {C}, and a
+  mana of either colour pays what {C} would. Neutral, but for the damage it would save.
 - No other card is cast, so the mana and the cards that the rest would add are
   not read (floors): the mana of Ashnod's Altar, Phyrexian Altar and Priest of
   Forgotten Gods for the creatures they sacrifice, that of the creature tokens
@@ -118,53 +107,50 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
-    NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Tapped)
+    NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-harvest",
     colours="BG",
     commander_cost="{2}{B}{G}",
-    # In the land drop a land of both colours goes before a Forest that is a
-    # Swamp too (1), Urborg before both (4), and a land of {C}, which makes {B}
-    # beside Urborg, after every other land of black there (-1).
     lands={
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Forest": Land("G", 0, types="Basic Forest"),
-        "Takenuma, Abandoned Mire": Land("B", 0),
-        "Boseiju, Who Endures": Land("G", 0),
-        "Dryad Arbor": Land("G", 0, types="Forest Dryad", creature=True, placed_ungranted=True),
-        "Castle Locthwain": Land("B", 0, NeedsLand("Swamp")),
-        "Bojuka Bog": Land("B", 0, Tapped()),
-        "Crypt of Agadeem": Land("B", 0, Tapped()),
-        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", 0),
-        "Hagra Mauling // Hagra Broodpit": Land("B", 0, Tapped()),
-        "Command Tower": Land("BG", 1),
-        "Llanowar Wastes": Land("BG", 1),
-        "Nurturing Peatland": Land("BG", 1),
-        "Overgrown Tomb": Land("BG", 1, types="Swamp Forest"),
-        "Twilight Mire": Land("BG", 1),
-        "Undergrowth Stadium": Land("BG", 1),
-        "Darkbore Pathway": Land("B", 1, back="G"),
-        "Blooming Marsh": Land("BG", 1, AtMostOtherLands(2)),
-        "Deathcap Glade": Land("BG", 1, NeedsOtherLands(2)),
-        "Turbulent Fen": Land("BG", 1, OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Forest"),
-        "Underground Mortuary": Land("BG", 1, Tapped(), "Swamp Forest"),
-        "Vernal Fen": Land("BG", 1, NeedsLand("Basic", 2), "Swamp Forest"),
-        "Woodland Cemetery": Land("BG", 1, NeedsLand("Swamp Forest")),
-        "Hall of Echoes": Land("C", -1),
-        "High Market": Land("C", -1),
-        "Phyrexian Tower": Land("C", -1),
-        "Volrath's Stronghold": Land("C", -1),
-        "Urborg, Tomb of Yawgmoth": Land("B", 4, grants=("Swamp", "B")),
-        "Verdant Catacombs": Fetch("Swamp Forest", 10, choice=ScarcestColour(early=("Overgrown Tomb",), rocks=False)),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Forest": Land("G", types="Basic Forest"),
+        "Takenuma, Abandoned Mire": Land("B"),
+        "Boseiju, Who Endures": Land("G"),
+        "Dryad Arbor": Land("G", types="Forest Dryad", creature=True),
+        "Castle Locthwain": Land("B", NeedsLand("Swamp")),
+        "Bojuka Bog": Land("B", Tapped()),
+        "Crypt of Agadeem": Land("B", Tapped()),
+        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", pays_life=True),
+        "Hagra Mauling // Hagra Broodpit": Land("B", Tapped()),
+        "Command Tower": Land("BG"),
+        "Llanowar Wastes": Land("BGC"),
+        "Nurturing Peatland": Land("BG"),
+        "Overgrown Tomb": Land("BG", types="Swamp Forest", pays_life=True),
+        "Twilight Mire": Land("BGC"),
+        "Undergrowth Stadium": Land("BG"),
+        "Darkbore Pathway": Land("B", back="G"),
+        "Blooming Marsh": Land("BG", AtMostOtherLands(2)),
+        "Deathcap Glade": Land("BG", NeedsOtherLands(2)),
+        "Turbulent Fen": Land("BG", OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Forest"),
+        "Underground Mortuary": Land("BG", Tapped(), "Swamp Forest"),
+        "Vernal Fen": Land("BG", NeedsLand("Basic", 2), "Swamp Forest"),
+        "Woodland Cemetery": Land("BG", NeedsLand("Swamp Forest")),
+        "Hall of Echoes": Land("C"),
+        "High Market": Land("C"),
+        "Phyrexian Tower": Land("C"),
+        "Volrath's Stronghold": Land("C"),
+        "Urborg, Tomb of Yawgmoth": Land("B", grants=("Swamp", "B")),
+        "Verdant Catacombs": Fetch("Swamp Forest"),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),
         "The Soul Stone": Rock("{1}{B}", "B"),
     },
     searches={
-        "Sakura-Tribe Elder": LandSearch("Basic", (Goes.TAPPED,), choice=ScarcestColour(early=(), rocks=False)),
-        "Simulacrum Shaper": LandSearch("Basic", (Goes.TAPPED,), choice=ScarcestColour(early=(), rocks=False)),
+        "Sakura-Tribe Elder": LandSearch("Basic", (Goes.TAPPED,)),
+        "Simulacrum Shaper": LandSearch("Basic", (Goes.TAPPED,)),
     },
     creatures={
         "Llanowar Elves": Creature("G"),

@@ -5,12 +5,14 @@ Expected values are worked by hand from the card texts and costs
 and from the readings the module's docstring states. The rules the module
 plays (scripts/mana_engine_lib.py):
 
-- The land drop: 10 for a land that would enter untapped, 5 for a fetch land
-  and 2 for each colour the land would make; the highest goes, among equals
-  the later name. So a basic goes before The Seedcore, and of the deck's
-  three basics the Swamp first, then the Island, then the Forest.
-- A fetch land finds the land that makes the most colours the lands out lack,
-  then the most colours, then the one nearest to the library's bottom.
+- The land drop: a land that would enter untapped; then the most colours no
+  land out makes, The Seedcore's counted; then a real land before Agadeem's
+  Awakening; then the most colours, the most kinds of mana ({C} one of them)
+  and the later name. So The Seedcore goes first of all, and of the deck's
+  three basics the Swamp, then the Island, then the Forest.
+- A fetch land finds by the same order, but of lands that bring as many new
+  colours one that costs no life first, and goes down as the land it finds, by
+  its own name.
 - A turn casts, each once, Sol Ring, Arcane Signet, Llanowar Elves, Elves of
   Deep Shadow, Noble Hierarch, Birds of Paradise, Bloom Tender, Glistening
   Sphere, and nothing else.
@@ -26,6 +28,7 @@ symbol is one mana that either of its colours pays (owner decision
 """
 
 import importlib
+import itertools
 import json
 import unittest
 from pathlib import Path
@@ -155,18 +158,17 @@ class LandTests(unittest.TestCase):
         # is a type; The Seedcore could produce any colour ("{T}: Add one
         # mana of any color. Spend this mana only to cast Phyrexian creature
         # spells.": the Pool copies the type, not the restriction). With no
-        # other land out it ranks as a land of no colour (10), under a basic
-        # (12) and over Path of Ancestry (tapped, 8); with Inkmoth Nexus and
-        # The Seedcore ({C}, 10) the later name goes first.
+        # other land out it goes after every untapped land and before Path of
+        # Ancestry, which enters tapped.
         for hand, want in (
                 # The Swamp; then the Pool copies {B}.
                 ([POOL, "Swamp"], [(1, 0, 0, 1, 0), (2, 0, 0, 2, 0)]),
                 # The Pool (nothing); Path enters tapped and the Pool copies it.
                 ([POOL, "Path of Ancestry"], [(0, 0, 0, 0, 0), (1, 1, 1, 1, 1)]),
                 # Inkmoth Nexus: "{T}: Add {C}."; the Pool copies {C}.
-                ([POOL, NEXUS], [(0, 0, 0, 0, 0), (2, 0, 0, 0, 0)]),
-                # The Seedcore ({C}); then the Pool makes any of W/U/B/G.
-                ([POOL, SEEDCORE], [(1, 0, 0, 0, 0), (2, 1, 1, 1, 1)]),
+                ([POOL, NEXUS], [(1, 0, 0, 0, 0), (2, 0, 0, 0, 0)]),
+                # The Seedcore; then each of the two makes any of W/U/B/G.
+                ([POOL, SEEDCORE], [(1, 1, 1, 1, 1), (2, 2, 2, 2, 2)]),
                 # Sol Ring ({1}) cannot be paid by a Pool alone.
                 ([POOL, SOL_RING], [(0, 0, 0, 0, 0), (0, 0, 0, 0, 0)])):
             with self.subTest(hand=hand):
@@ -174,8 +176,9 @@ class LandTests(unittest.TestCase):
 
     def test_turbulent_moor_enters_untapped_from_the_fourth_land(self):
         # "This land enters tapped unless your opponents control eight or more
-        # lands." is read as three other lands out. T1: the Swamp (12; the
-        # Moor, tapped, 4). T2: the Moor, tapped. T3: both, {W} or {B} from it.
+        # lands." is read as three other lands out. T1: the Swamp (the Moor
+        # would enter tapped). T2: the Moor, tapped. T3: both, {W} or {B} from
+        # it.
         stats = played([MOOR, "Swamp"])
         self.assertEqual((on(stats, 1, 2, 3), stats["tapped_land_turns"]),
                          ([(1, 0, 0, 1, 0), (1, 0, 0, 1, 0), (2, 1, 0, 2, 0)], {1: 0, 2: 1}))
@@ -202,77 +205,86 @@ class LandTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mana_simulation_creeping_corruption.*Probe Land"):
             played(["Swamp"] * 3, bottom=["Probe Land"], metadata=probe)
 
-    def test_colourless_lands_still_read(self):
-        # Karn's Bastion, Inkmoth Nexus and The Seedcore: "{T}: Add {C}." (The
-        # Seedcore's any colour is for Phyrexian creature spells only: the
-        # colour figures do not count it.)
-        self.assertEqual(on(played([BASTION, NEXUS, SEEDCORE]), 1, 2, 3),
-                         [(1, 0, 0, 0, 0), (2, 0, 0, 0, 0), (3, 0, 0, 0, 0)])
+    def test_colourless_lands_and_the_seedcore(self):
+        # Karn's Bastion and Inkmoth Nexus: "{T}: Add {C}." The Seedcore's any
+        # colour, for Phyrexian creature spells only, counts in the colour
+        # figures (owner decision 3, 2026-12-30); it goes down first.
+        self.assertEqual(on(played([BASTION, NEXUS]), 1, 2), [(1, 0, 0, 0, 0), (2, 0, 0, 0, 0)])
+        self.assertEqual(on(played([BASTION, SEEDCORE]), 1, 2), [(1, 1, 1, 1, 1), (2, 1, 1, 1, 1)])
 
 
 class LandDropTests(unittest.TestCase):
-    """The ranks (module docstring above): 18 an untapped land of four
-    colours; 16 Reflecting Pool making three; 15 a fetch land; 14, 12 and 10 an
-    untapped land of two colours, of one and of none; 8, 6 and 4 a tapped land
-    of four, three and two colours."""
+    """The order of the module docstring above, one difference a game."""
 
-    def test_each_rank_goes_before_the_next(self):
-        # Blooming Marsh, "This land enters tapped unless you control two or
-        # fewer other lands.", drawn on T4. The Delta finds Breeding Pool. T1 to
-        # T5 one mana more each, T6 to T8 a tapped land each: T9 (no land)
-        # eight lands.
+    def test_each_place_goes_before_the_next(self):
+        # Untapped: Command Tower, four new colours; then no colour is new:
+        # Watery Grave and the Delta, which finds Breeding Pool, of two; the
+        # Swamp, of one; the Bastion, of none. Tapped: the Path, of four, the
+        # Citadel, of three, and Blooming Marsh, "This land enters tapped
+        # unless you control two or fewer other lands.", drawn on T4. T1 to T5
+        # one mana more each, T6 to T8 a tapped land each: T9 (no land) eight.
         hand = ["Command Tower", DELTA, "Watery Grave", "Swamp", BASTION]
         draws = ["Path of Ancestry", CITADEL, BLANK, "Blooming Marsh"]
         for held in (hand, hand[::-1]):
             with self.subTest(hand=held):
                 self.assertEqual(lands_out(held, draws, ["Breeding Pool"]),
-                                 ["Command Tower", "Breeding Pool", "Watery Grave", "Swamp", BASTION,
+                                 ["Command Tower", "Watery Grave", "Breeding Pool", "Swamp", BASTION,
                                   "Path of Ancestry", CITADEL, "Blooming Marsh"])
                 self.assertEqual(mana(played(held, draws, ["Breeding Pool"]), *range(1, 10)),
                                  [1, 2, 3, 4, 5, 5, 6, 7, 8])
 
-    def test_reflecting_pool_ranks_by_what_it_would_make(self):
-        # T1: the Heath (15; the Pool alone, 10) finds Indatha Triome, {W},
-        # {B} or {G}: the Pool, 16, goes before the Catacombs, 15, on T2, and
-        # after City of Brass, 18, drawn.
-        triomes = ["Indatha Triome", "Zagoth Triome"]
-        self.assertEqual(lands_out([POOL, CATACOMBS, HEATH], bottom=triomes), ["Indatha Triome", POOL, "Zagoth Triome"])
-        self.assertEqual(lands_out([POOL, CATACOMBS, HEATH], [BLANK, "City of Brass"], triomes),
-                         ["Indatha Triome", "City of Brass", POOL, "Zagoth Triome"])
+    def test_reflecting_pool_stands_where_what_it_would_make_does(self):
+        # T1 nothing: after the Swamp. T2 {B}, no new colour: after the
+        # Island. T3 {U} and {B}: before Darkslick Shores by its name, after
+        # Watery Grave.
+        for other, order in (("Darkslick Shores", [POOL, "Darkslick Shores"]),
+                             ("Watery Grave", ["Watery Grave", POOL])):
+            with self.subTest(beside=other):
+                self.assertEqual(lands_out([POOL, "Swamp", "Island"], [BLANK, BLANK, other]),
+                                 ["Swamp", "Island", *order])
 
-    def test_the_later_name_goes_first_among_equals(self):
+    def test_new_colours_then_colours_then_kinds_then_the_later_name(self):
         for hand, draws, bottom, want in (
                 # Four colours: the Pool copies the Orchard from T2 on.
                 (["City of Brass", "Command Tower", "Exotic Orchard", POOL], [], [],
                  ["Exotic Orchard", POOL, "Command Tower", "City of Brass"]),
                 (["Exotic Orchard", "Exotic Orchard", POOL], [], [], ["Exotic Orchard", POOL, "Exotic Orchard"]),
-                # Fetch lands: the Heath's find lacks {U}{B}, the Catacombs'
-                # {B}, and the Passage has a basic left.
+                # Fetch lands. T1 the Passage's basic is tapped, the others
+                # find two colours for life: the Heath, by name. T2 {U}{B}
+                # missing: the Catacombs and the Flats find the Shrine for
+                # {B}, two colours; the Strand and the Delta the free Island,
+                # one. T3 {U}: the Flats the Fountain. T4 nothing: the Delta
+                # the Island, before the Strand by name. T5 the Strand Breeding
+                # Pool, before the Passage's Forest.
                 ([PASSAGE, STRAND, FLATS, DELTA, CATACOMBS, HEATH], [],
                  ["Temple Garden", "Forest", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Island"],
-                 ["Temple Garden", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Island", "Forest"]),
-                # Two colours: both the Moor untapped and the Thicket
-                # tapped (4) once three lands are out.
+                 ["Temple Garden", "Godless Shrine", "Hallowed Fountain", "Island", "Breeding Pool", "Forest"]),
+                # A pain land makes {C} too: the Coast, the River ({B} new)
+                # and, once {W} is out, the Wastes. The Moor is untapped and the
+                # Thicket tapped once three lands are out.
                 (["Razorverge Thicket", MOOR, "Underground River", "Watery Grave", "Yavimaya Coast"],
                  ["Temple Garden", "Overgrown Tomb", "Llanowar Wastes", "Hallowed Fountain", "Godless Shrine"], [],
-                 ["Yavimaya Coast", "Watery Grave", "Underground River", MOOR, "Temple Garden", "Overgrown Tomb",
-                  "Llanowar Wastes", "Hallowed Fountain", "Godless Shrine", "Razorverge Thicket"]),
+                 ["Yavimaya Coast", "Underground River", "Temple Garden", "Llanowar Wastes", "Watery Grave", MOOR,
+                  "Overgrown Tomb", "Hallowed Fountain", "Godless Shrine", "Razorverge Thicket"]),
+                # From the fourth land on the Shores, the Sanctum and the
+                # Marsh enter tapped.
                 (["Blooming Marsh", "Botanical Sanctum", "Caves of Koilos", "Darkslick Shores", "Godless Shrine"],
                  ["Brushland", "Breeding Pool"], [],
-                 ["Godless Shrine", "Darkslick Shores", "Caves of Koilos", "Brushland", "Breeding Pool",
+                 ["Caves of Koilos", "Breeding Pool", "Brushland", "Godless Shrine", "Darkslick Shores",
                   "Botanical Sanctum", "Blooming Marsh"]),
-                # The lands of two colours tapped from the fourth on, untapped.
+                # T2 {B} is new, and no colour of the Sanctum's.
                 (["Blooming Marsh", "Botanical Sanctum", "Breeding Pool"], [], [],
-                 ["Breeding Pool", "Botanical Sanctum", "Blooming Marsh"]),
+                 ["Breeding Pool", "Blooming Marsh", "Botanical Sanctum"]),
                 (["Overgrown Tomb", "Razorverge Thicket"], [], [], ["Razorverge Thicket", "Overgrown Tomb"]),
+                # Agadeem's Awakening brings {B} no more: the Bastion, a real
+                # land. It brings it where no Swamp is out: before the Bastion.
                 ([AGADEEM, "Forest", "Island", "Swamp", BASTION], [], [],
-                 ["Swamp", "Island", "Forest", AGADEEM, BASTION]),
-                # No colour: the Pool, then the Seedcore; beside it the Pool
-                # makes four.
+                 ["Swamp", "Island", "Forest", BASTION, AGADEEM]),
+                ([AGADEEM, "Forest", BASTION], [], [], ["Forest", AGADEEM, BASTION]),
+                # The Seedcore, four colours and {C}; the Pool copies them all.
                 ([NEXUS, BASTION, SEEDCORE], [], [], [SEEDCORE, BASTION, NEXUS]),
-                ([NEXUS, BASTION, POOL], [], [], [POOL, BASTION, NEXUS]),
-                ([POOL, SEEDCORE, "Command Tower"], [], [], ["Command Tower", POOL, SEEDCORE]),
-                ([POOL, SEEDCORE], [], [], [SEEDCORE, POOL]),
+                ([NEXUS, BASTION, POOL], [], [], [BASTION, POOL, NEXUS]),
+                ([POOL, SEEDCORE, "Command Tower"], [], [], [SEEDCORE, POOL, "Command Tower"]),
                 # Three colours, tapped.
                 (["Indatha Triome", CITADEL, "Zagoth Triome"], [], [], ["Zagoth Triome", CITADEL, "Indatha Triome"]),
                 # Two colours, tapped: beside the Path, one land, the Moor.
@@ -280,40 +292,27 @@ class LandDropTests(unittest.TestCase):
             with self.subTest(hand=hand):
                 self.assertEqual(lands_out(hand, draws, bottom), want)
 
-    def test_a_fetch_land_is_played_before_an_untapped_dual(self):
-        # Flooded Strand and Watery Grave (Land — Island Swamp; "As this land
-        # enters, you may pay 2 life. If you don't, it enters tapped."); the
-        # library's one land is an Island. The fetch ranks first, though the
-        # Grave's name is the later: T1 the Island alone, T2 the Grave too.
-        self.assertEqual(on(played([STRAND, "Watery Grave"], bottom=["Island"]), 1, 2),
-                         [(1, 0, 1, 0, 0), (2, 0, 2, 1, 0)])
+    def test_a_fetch_land_goes_as_the_land_it_finds_by_its_own_name(self):
+        # Flooded Strand finds the library's one land. The Island: one colour,
+        # after Watery Grave ({U} or {B}). Hallowed Fountain, two: after the
+        # Grave by its own name, before Darkslick Shores.
+        for other, find, want in (("Watery Grave", "Island", [(1, 0, 1, 1, 0), (2, 0, 2, 1, 0)]),
+                                  ("Watery Grave", "Hallowed Fountain", [(1, 0, 1, 1, 0), (2, 1, 2, 1, 0)]),
+                                  ("Darkslick Shores", "Hallowed Fountain", [(1, 1, 1, 0, 0), (2, 1, 2, 1, 0)])):
+            with self.subTest(beside=other, find=find):
+                self.assertEqual(on(played([STRAND, other], bottom=[find]), 1, 2), want)
 
     def test_the_place_of_each_fetch_land(self):
-        # On T1, 15 each: of any two the later name, and each before Yavimaya
-        # Coast, the latest name among the untapped lands of two colours (14).
-        # On T2, two of them held and Indatha or Zagoth Triome found: after
-        # Reflecting Pool making three colours (16). The Passage finds basics
-        # alone, so the Pool makes one (12) and goes after it.
+        # T1: Yavimaya Coast, two colours and {C}; four fetch lands that find
+        # Hallowed Fountain, by name; the Catacombs, which find a basic; the
+        # Passage, whose basic is tapped.
         library = ["Island", "Swamp", "Forest", "Hallowed Fountain"]
-
-        def held_after(turns, hand, bottom):
-            game = kept(dealt(hand, bottom=bottom))
-            for turn in range(1, turns + 1):
-                game.play_turn(turn)
-            return [card for card in game.hand if card != BLANK]
-        for first, later in ((HEATH, (CATACOMBS, DELTA, FLATS, STRAND, PASSAGE, "Yavimaya Coast")),
-                             (CATACOMBS, (DELTA, FLATS, STRAND, PASSAGE, "Yavimaya Coast")),
-                             (DELTA, (FLATS, STRAND, PASSAGE, "Yavimaya Coast")),
-                             (FLATS, (STRAND, PASSAGE, "Yavimaya Coast")), (STRAND, (PASSAGE, "Yavimaya Coast")),
-                             (PASSAGE, ("Yavimaya Coast",))):
-            for then in later:
-                with self.subTest(first=first, then=then):
-                    self.assertEqual(held_after(1, [then, first], library), [then])
-        for fetch, triome, held in ((HEATH, "Indatha Triome", HEATH), (CATACOMBS, "Indatha Triome", CATACOMBS),
-                                    (DELTA, "Zagoth Triome", DELTA), (FLATS, "Indatha Triome", FLATS),
-                                    (STRAND, "Indatha Triome", STRAND), (PASSAGE, "Indatha Triome", POOL)):
-            with self.subTest(fetch, beside=POOL):
-                self.assertEqual(held_after(2, [fetch, fetch, POOL], [triome, *library]), [held])
+        for first, then in itertools.combinations(
+                ["Yavimaya Coast", HEATH, DELTA, FLATS, STRAND, CATACOMBS, PASSAGE], 2):
+            with self.subTest(first=first, then=then):
+                game = kept(dealt([then, first], bottom=library))
+                game.play_turn(1)
+                self.assertEqual([card for card in game.hand if card != BLANK], [then])
 
 
 class FetchLandTests(unittest.TestCase):
@@ -353,11 +352,12 @@ class FetchLandTests(unittest.TestCase):
                 self.assertEqual(max(map(len, out)), 1)
 
     def test_a_fetch_land_with_nothing_to_find_makes_no_mana(self):
-        # T1: the Flats go, no Plains or Swamp in the library. T2: the Swamp.
-        stats = played([FLATS, "Swamp"], bottom=["Forest"])
+        # T1: the Flats go, no Plains or Swamp in the library. T2: the Island,
+        # drawn.
+        stats = played([FLATS], [BLANK, "Island"], ["Forest"])
         self.assertEqual((mana(stats, 1, 2, 3), stats["tapped_land_turns"]), ([0, 1, 1], {1: 0, 2: 0}))
 
-    def test_it_finds_the_most_missing_colours_then_the_most_colours(self):
+    def test_it_finds_an_untapped_land_the_most_missing_colours_then_a_free_one(self):
         # T1: a land; T2: the fetch land, drawn. ``library`` from the bottom
         # up. What the land out lacks, and what is found:
         tower, triome = "Command Tower", "Zagoth Triome"
@@ -366,51 +366,56 @@ class FetchLandTests(unittest.TestCase):
         for fetch, out, library, found in (
                 # {W}: the Fountain alone makes it.
                 (DELTA, triome, ["Swamp", grave, fountain], fountain),
-                # {U}{B}: the Grave makes both.
+                # {U}{B}: the Grave makes both, for its life.
                 (DELTA, garden, ["Island", breeding, grave], grave),
-                # The Grave gone: one of them each; Breeding Pool, two colours.
-                (DELTA, garden, ["Swamp", breeding], breeding),
-                # Nothing: the most colours, though the Triome enters tapped.
-                (DELTA, tower, ["Island", breeding, triome], triome),
+                # The Grave gone: one of them each; the Swamp costs no life.
+                (DELTA, garden, ["Swamp", breeding], "Swamp"),
+                # Nothing: the Island costs no life, the Triome enters tapped.
+                (DELTA, tower, ["Island", breeding, triome], "Island"),
                 # {W}.
                 (STRAND, triome, ["Island", breeding, shrine], shrine),
-                # {W}{U}: both; one each: the nearest to the bottom.
+                # {W}{U}: both; one each: no life; one each for life: the
+                # later name.
                 (STRAND, tomb, ["Island", shrine, fountain], fountain),
-                (STRAND, tomb, ["Island", shrine, breeding], shrine),
-                (STRAND, tomb, ["Island", breeding, shrine], breeding),
-                (STRAND, tower, ["Island", breeding], breeding),
+                (STRAND, tomb, ["Island", shrine, breeding], "Island"),
+                (STRAND, tomb, [shrine, breeding], shrine),
+                (STRAND, tower, ["Island", breeding], "Island"),
                 # {B}: the Swamp, before a dual that makes no {B}.
                 (CATACOMBS, CITADEL, ["Forest", breeding, "Swamp"], "Swamp"),
-                # {B}{G}: both; one each: the Grave, two colours.
+                # {B}{G}: both; one each.
                 (CATACOMBS, fountain, ["Forest", breeding, tomb], tomb),
-                (CATACOMBS, fountain, ["Swamp", grave, garden], grave),
-                (CATACOMBS, tower, ["Swamp", garden], garden),
-                # {W}: the Moor, though it enters tapped.
-                (HEATH, triome, ["Forest", breeding, MOOR], MOOR),
-                # {W}{G}.
+                (CATACOMBS, fountain, ["Swamp", grave, garden], "Swamp"),
+                (CATACOMBS, tower, ["Swamp", garden], "Swamp"),
+                # {W}: the Moor would make it, but enters tapped.
+                (HEATH, triome, ["Forest", breeding, MOOR], "Forest"),
+                # {W}{G}; one each for life: the later name.
                 (HEATH, grave, ["Forest", shrine, garden], garden),
-                (HEATH, grave, ["Forest", breeding, fountain], breeding),
-                (HEATH, tower, ["Forest", shrine], shrine),
+                (HEATH, grave, ["Forest", breeding, fountain], "Forest"),
+                (HEATH, grave, [breeding, fountain], fountain),
+                # {W}: both enter tapped; the Triome makes three colours.
+                (HEATH, tomb, [MOOR, "Indatha Triome"], "Indatha Triome"),
                 # {B}.
                 (FLATS, CITADEL, [garden, fountain, "Swamp"], "Swamp"),
-                # {W}{B}: the Moor, both; the Fountain and the Tomb one each.
-                (FLATS, breeding, ["Swamp", fountain, MOOR], MOOR),
-                (FLATS, breeding, ["Swamp", fountain, tomb], fountain),
-                (FLATS, tower, ["Swamp", grave], grave),
-                # {B}; {B}{G}: one each, the nearest to the bottom.
+                # {W}{B}: the Moor, both, enters tapped; the Fountain and the
+                # Tomb one each.
+                (FLATS, breeding, ["Swamp", fountain, MOOR], "Swamp"),
+                (FLATS, breeding, [fountain, tomb], tomb),
+                (FLATS, tower, ["Swamp", grave], "Swamp"),
+                # {B}; {B}{G}: one each, the later name.
                 (PASSAGE, CITADEL, ["Island", "Forest", "Swamp"], "Swamp"),
-                (PASSAGE, fountain, ["Island", "Forest", "Swamp"], "Forest"),
-                (PASSAGE, fountain, ["Island", "Swamp"], "Swamp"),
-                (PASSAGE, tower, ["Island", "Forest", "Swamp"], "Island")):
-            with self.subTest(fetch=fetch, beside=out, library=library):
-                self.assertEqual(lands_out([out, SPHERE], [BLANK, fetch], library), [out, found])
+                (PASSAGE, fountain, ["Island", "Forest", "Swamp"], "Swamp"),
+                (PASSAGE, fountain, ["Island", "Forest"], "Forest"),
+                (PASSAGE, tower, ["Island", "Forest", "Swamp"], "Swamp")):
+            for bottom in (library, library[::-1]):
+                with self.subTest(fetch=fetch, beside=out, library=bottom):
+                    self.assertEqual(lands_out([out, SPHERE], [BLANK, fetch], bottom), [out, found])
 
-    def test_how_a_land_would_enter_decides_nothing(self):
+    def test_an_untapped_land_first(self):
         # No land out: the Moor, tapped, and the Shrine, two missing colours
-        # each: the nearest to the bottom. T1: no mana; or one.
-        for library, first in (([MOOR, "Godless Shrine"], 0), (["Godless Shrine", MOOR], 1)):
+        # each: the Shrine, wherever it lies.
+        for library in ([MOOR, "Godless Shrine"], ["Godless Shrine", MOOR]):
             with self.subTest(library=library):
-                self.assertEqual(mana(played([FLATS, "Swamp"], bottom=library), 1, 2), [first, 2])
+                self.assertEqual(mana(played([FLATS, "Swamp"], bottom=library), 1, 2), [1, 2])
 
     def test_the_colours_of_rocks_and_creatures_are_not_counted(self):
         # Out on T3: the Swamp and the Forest, {W} and {U} missing. In the
@@ -435,27 +440,27 @@ class FetchLandTests(unittest.TestCase):
         stats = played(["Godless Shrine", POOL], [BLANK, BLANK, DELTA], ["Indatha Triome", "Breeding Pool"])
         self.assertEqual((mana(stats, 1, 2), on(stats, 3)), ([1, 2], [(3, 2, 2, 2, 2)]))
 
-    def test_the_seedcore_is_counted_as_making_no_colour(self):
-        # The Seedcore and the Citadel ({G}, {W} or {U}) out: {B} is missing,
-        # and the Swamp goes before Breeding Pool. With Reflecting Pool, which
-        # copies the Seedcore's any colour, none is: Breeding Pool, wider.
-        library = ["Breeding Pool", "Swamp"]
-        self.assertEqual(lands_out([SEEDCORE, CITADEL], [BLANK, BLANK, CATACOMBS], library),
-                         [SEEDCORE, CITADEL, "Swamp"])
-        self.assertEqual(lands_out([SEEDCORE, POOL], [BLANK, BLANK, CATACOMBS], library),
-                         [SEEDCORE, POOL, "Breeding Pool"])
+    def test_the_seedcore_is_counted_as_making_every_colour(self):
+        # The Seedcore and the Citadel ({G}, {W} or {U}) out: no colour is
+        # missing, and the Forest costs no life. With the Bastion in its place
+        # {B} is: Overgrown Tomb.
+        library = ["Overgrown Tomb", "Forest"]
+        for first, found in ((SEEDCORE, "Forest"), (BASTION, "Overgrown Tomb")):
+            with self.subTest(first=first):
+                self.assertEqual(lands_out([first, CITADEL], [BLANK, BLANK, CATACOMBS], library),
+                                 [first, CITADEL, found])
 
     def test_a_fetched_land_enters_by_its_own_rule(self):
-        # Each fetch land is the T1 land drop (it ranks over the Swamp).
+        # Each fetch land is the T1 land drop.
         # Indatha Triome and Zagoth Triome: "This land enters tapped."
         # Turbulent Moor: tapped while fewer than three other lands are out.
         # Fabled Passage's basic is tapped with fewer than four lands
         # out. A tapped find makes no mana on T1 and counts as a tapped land
-        # drop; the Swamp is T2's.
+        # drop; Karn's Bastion is T2's draw.
         for fetch, find in ((CATACOMBS, "Indatha Triome"), (DELTA, "Zagoth Triome"), (FLATS, MOOR),
                             (PASSAGE, "Island")):
             with self.subTest(fetch=fetch):
-                stats = played([fetch, "Swamp"], bottom=[find])
+                stats = played([fetch], [BLANK, BASTION], [find])
                 self.assertEqual((mana(stats, 1, 2), stats["tapped_land_turns"]), ([0, 2], {1: 1, 2: 0}))
         # The Swamp, the Island, then the Flats, drawn on T3: the Moor finds
         # two other lands out and enters tapped. With the Forest out too, on
@@ -471,15 +476,17 @@ class FetchLandTests(unittest.TestCase):
                          [3, 4])
         self.assertEqual(mana(played(["Swamp", "Island"], [BLANK] * 2 + [PASSAGE], ["Forest"]), 3, 4), [2, 3])
 
-    def test_a_fetch_land_is_played_before_a_basic_by_name(self):
+    def test_a_fetch_land_against_a_basic(self):
         # Each fetch land and the Swamp; the library's one land is one the
         # fetch can find: Hallowed Fountain (Land — Plains Island, "{T}: Add
         # {W} or {U}"; untapped for 2 life), Godless Shrine (Land — Plains
-        # Swamp, {W} or {B}). T1: the fetch land's find; T2: the Swamp too.
+        # Swamp, {W} or {B}). One of two colours goes first, one of a basic by
+        # its own name, and the Passage, whose basic enters tapped, second.
+        swamp = (1, 0, 0, 1, 0)
         for fetch, find, first, second in (
-                (DELTA, "Island", (1, 0, 1, 0, 0), 2), (STRAND, "Hallowed Fountain", (1, 1, 1, 0, 0), 2),
+                (DELTA, "Island", swamp, 2), (STRAND, "Hallowed Fountain", (1, 1, 1, 0, 0), 2),
                 (CATACOMBS, "Forest", (1, 0, 0, 0, 1), 2), (HEATH, "Forest", (1, 0, 0, 0, 1), 2),
-                (FLATS, "Godless Shrine", (1, 1, 0, 1, 0), 2), (PASSAGE, "Island", (0, 0, 0, 0, 0), 2)):
+                (FLATS, "Godless Shrine", (1, 1, 0, 1, 0), 2), (PASSAGE, "Island", swamp, 1)):
             with self.subTest(fetch=fetch):
                 stats = played([fetch, "Swamp"], bottom=[find])
                 self.assertEqual((on(stats, 1), mana(stats, 2)), ([first], [second]))
@@ -559,8 +566,8 @@ class RockAndCreatureTests(unittest.TestCase):
                          ([(1, 0, 0, 1, 0), (2, 0, 1, 1, 0), (3, 0, 1, 1, 1), (4, 1, 2, 2, 2), (4, 1, 2, 2, 2)], [4]))
 
     def test_glistening_sphere_adds_nothing_the_turn_it_is_cast_with_a_land_spare(self):
-        # Watery Grave ({U} or {B}, untapped for 2 life), the Swamp, the
-        # Island, the Forest on T1 to T4; the Sphere drawn on T4: paid with the
+        # Watery Grave ({U} or {B}, untapped for 2 life), the Forest, the
+        # Swamp, the Island on T1 to T4; the Sphere drawn on T4: paid with the
         # three basics, the Grave is left, one mana and no white. T5 (no land):
         # the lands and its one: Atraxa then and not on T4.
         stats = played(["Watery Grave", "Swamp", "Island", "Forest"], [BLANK] * 3 + [SPHERE])
@@ -681,11 +688,11 @@ class SeedcoreTests(unittest.TestCase):
 
     def test_atraxa_takes_the_one_colour_the_lands_lack(self):
         # Atraxa, Praetors' Voice {G}{W}{U}{B}, Legendary Creature — Phyrexian
-        # Angel Horror. T1 to T4: the Swamp, the Island, the Forest, the
-        # Seedcore: its {W}. It counts in no colour figure.
+        # Angel Horror. T1 to T4: the Seedcore, the Swamp, the Island, the
+        # Forest: its {W}. It counts in each colour figure.
         stats = played([SEEDCORE, "Island", "Swamp", "Forest"])
         self.assertEqual((stats["commander_castable_turn"], on(stats, 3, 4)),
-                         ([4], [(3, 0, 1, 1, 1), (4, 0, 1, 1, 1)]))
+                         ([4], [(3, 1, 2, 2, 1), (4, 1, 2, 2, 2)]))
 
     def test_with_two_colours_missing_atraxa_is_never_castable(self):
         # Underground River ({U} or {B}), the Swamp, the Island and the
@@ -693,26 +700,27 @@ class SeedcoreTests(unittest.TestCase):
         self.assertEqual(played([SEEDCORE, "Island", "Swamp", "Underground River"])["commander_castable_turn"], [])
 
     def test_reflecting_pool_beside_it_makes_the_second(self):
-        # T1: the Swamp (the Pool, alone, ranks as no colour). T2: the Pool,
-        # {B} (the later name; the Island is a tie). T3: the Island: the Pool
-        # {U} or {B}. T4: the Seedcore: the Pool any colour, free of the
-        # restriction: {W} and {G}, and Atraxa.
+        # T1: the Seedcore. T2: the Pool, any colour. T3 the Swamp, T4 the
+        # Island: Atraxa, two of whose colours the first two pay. The Pool's
+        # mana is free of the restriction: it pays the {G} of Fauna Shaman
+        # {1}{G}, no Phyrexian.
         stats = played([SEEDCORE, POOL, "Island", "Swamp"])
         self.assertEqual((stats["commander_castable_turn"], on(stats, 2, 3, 4)),
-                         ([4], [(2, 0, 0, 2, 0), (3, 0, 2, 2, 0), (4, 1, 2, 2, 1)]))
+                         ([4], [(2, 2, 2, 2, 2), (3, 2, 2, 3, 2), (4, 2, 3, 3, 2)]))
+        self.assertEqual(castable([SEEDCORE, POOL, "Fauna Shaman"], 1, 2), [0, 1])
 
     def test_which_spells_in_the_hand_its_colour_pays_for(self):
-        # T1: the Island. T2: the Seedcore. A colour the Island lacks is there
+        # T1: the Seedcore. T2: the Island. A colour the Island lacks is there
         # for a Phyrexian creature: Blightbelly Rat {1}{B}, Skrelv, Defector
         # Mite {W} (a Legendary Artifact Creature) and Glistener Elf {G}; not
         # for Grateful Apparition {1}{W}, a Spirit, Fauna Shaman {1}{G}, an Elf
         # Shaman, Skrelv's Hive {1}{W}, an enchantment, or Night's Whisper
         # {1}{B}, a sorcery. {1}{U}, Experimental Augury's, it pays for any.
-        for spell, want in (("Blightbelly Rat", 1), ("Skrelv, Defector Mite", 1), ("Glistener Elf", 1),
-                            ("Grateful Apparition", 0), ("Fauna Shaman", 0), ("Skrelv's Hive", 0),
-                            ("Night's Whisper", 0), ("Experimental Augury", 1)):
+        for spell, want in (("Blightbelly Rat", [0, 1]), ("Skrelv, Defector Mite", [1, 1]), ("Glistener Elf", [1, 1]),
+                            ("Grateful Apparition", [0, 0]), ("Fauna Shaman", [0, 0]), ("Skrelv's Hive", [0, 0]),
+                            ("Night's Whisper", [0, 0]), ("Experimental Augury", [0, 1])):
             with self.subTest(spell=spell):
-                self.assertEqual(castable([SEEDCORE, "Island", spell], 1, 2), [0, want])
+                self.assertEqual(castable([SEEDCORE, "Island", spell], 1, 2), want)
 
     def test_it_makes_one_mana_of_a_phyrexian_creatures_colours(self):
         # Phyrexian Crusader {1}{B}{B}. The Swamp, the Island, the Seedcore: two
@@ -728,7 +736,7 @@ class SeedcoreTests(unittest.TestCase):
         self.assertEqual(mana(played([SEEDCORE, SOL_RING]), 1, 2), [2, 3])
 
     def test_what_a_payment_with_it_leaves(self):
-        # T1 to T4: Breeding Pool, the Island, the Seedcore, Karn's Bastion.
+        # T1 to T4: the Seedcore, Breeding Pool, the Island, Karn's Bastion.
         # Arcane Signet, drawn on T4, takes the {C} and the Seedcore's: the two
         # others and the Signet's one are left. T5: Glistening Sphere, drawn,
         # takes the {C}, the Seedcore's and the Island's {U}: Breeding Pool and
@@ -738,34 +746,34 @@ class SeedcoreTests(unittest.TestCase):
             game.play_turn(turn)
             found.append([(len(point.pool), *(sum(1 for made in point.pool if made & BIT[colour]) for colour in "WUBG"))
                           for point in game.points])
-        self.assertEqual(found[3:], [[(4, 0, 2, 0, 1), (3, 1, 3, 1, 2)], [(5, 1, 3, 1, 2), (2, 1, 2, 1, 2)]])
+        self.assertEqual(found[3:], [[(4, 1, 3, 1, 2), (3, 1, 3, 1, 2)], [(5, 2, 4, 2, 3), (2, 1, 2, 1, 2)]])
 
     def test_it_pays_generic_mana_while_two_basics_could(self):
-        # T1 to T5: Yavimaya Coast and Breeding Pool ({G} or {U} each), the
-        # Island, the Forest, the Seedcore. T4: no {W} or {B}. T5: Arcane
-        # Signet drawn, no {C}: the Seedcore, colourless for an artifact, and
-        # the Island pay it. The Coast, the Pool, the Forest and the Signet are
-        # left, one mana of {W} or {B}: no Atraxa. T6: all five lands and the
-        # Signet, 6: the Seedcore and the Signet make {W}{B}. (Known limit: the
-        # Island and the Forest could have paid the Signet and left the
-        # Seedcore to Atraxa on T5; no payment looks ahead.)
+        # T1 to T5: the Seedcore, Yavimaya Coast and Breeding Pool ({G} or {U}
+        # each), the Island, the Forest. T4: one mana of {W} or {B}, the
+        # Seedcore's: no Atraxa. T5: Arcane Signet drawn, no {C}: the Seedcore,
+        # colourless for an artifact, and the Island pay it. The Coast, the
+        # Pool, the Forest and the Signet are left, one mana of {W} or {B}: no
+        # Atraxa. T6: all five lands and the Signet, 6: the Seedcore and the
+        # Signet make {W}{B}. (Known limit: the Island and the Forest could
+        # have paid the Signet and left the Seedcore to Atraxa on T5; no
+        # payment looks ahead.)
         stats = played(["Yavimaya Coast", "Breeding Pool", "Island", "Forest", SEEDCORE], [BLANK] * 4 + [SIGNET])
         self.assertEqual((mana(stats, 1, 2, 3, 4, 5, 6), [stats["commander_by_turn"][t] for t in (4, 5, 6)]),
                          ([1, 2, 3, 4, 5, 6], [0, 0, 1]))
 
     def test_it_pays_generic_and_keeps_green_for_a_mana_creature(self):
-        # T1: the Forest pays Llanowar Elves. T2: the Forest, the Seedcore and
-        # the Elves, 3; Sol Ring drawn: the Seedcore pays its {1}, leaving
-        # {G}{G} and {C}{C}, 4. {G}{G} pays Elves of Deep Shadow and Noble
-        # Hierarch. T3: two lands, Sol Ring's two and three creatures, 7; the
-        # colours: {G} from the Forest, the Elves and the Hierarch. (A {G}
-        # spent on Sol Ring: one creature fewer, 6.)
+        # T1: the Seedcore, which pays for no Llanowar Elves. T2: the Forest,
+        # and Sol Ring, drawn: the Seedcore pays its {1}, leaving {G} and
+        # {C}{C}, 3. {G} pays the Elves. T3: two lands, Sol Ring's two and the
+        # Elves, 5; {G} from the lands and the Elves. (The {G} spent on Sol
+        # Ring: no creature, 4.)
         stats = played(["Forest", SEEDCORE, LLANOWAR, DEEP_SHADOW, HIERARCH], [BLANK, SOL_RING])
-        self.assertEqual((mana(stats, 1, 2), on(stats, 3)), ([1, 4], [(7, 1, 1, 1, 3)]))
+        self.assertEqual((mana(stats, 1, 2), on(stats, 3)), ([1, 3], [(5, 1, 1, 1, 3)]))
 
     def test_it_pays_a_phyrexian_creatures_colour_not_its_generic(self):
         # Vishgraz, the Doomhive {2}{W}{B}{G}, a Phyrexian creature. T1 to T5:
-        # the Swamp, the Island, the Forest, the Seedcore, Karn's Bastion
+        # the Seedcore, the Swamp, the Island, the Forest, Karn's Bastion
         # ({C}). Only the Seedcore makes {W}: with the Swamp and the Forest it
         # pays the coloured symbols, and the Island and the Bastion pay {2}.
         # (Generic paid first: the Bastion and the Seedcore, no {W}.) Anguished
@@ -872,13 +880,16 @@ class MulliganTests(unittest.TestCase):
                 (["Swamp", "Island", "Forest", TENDER, SPHERE, SOL_RING, LLANOWAR], SPHERE),
                 (["Swamp", "Island", "Forest", "Overgrown Tomb", LLANOWAR, BIRDS, TENDER], TENDER),
                 (["Swamp", "Island", "Forest", "Overgrown Tomb", LLANOWAR, BIRDS, HIERARCH], LLANOWAR),
-                # Five lands: the one the land drop ranks last on an empty
-                # battlefield, the earlier name among equals: the Citadel
-                # (tapped, 6; Agadeem, 12); the Moor (tapped, 4); Karn's
-                # Bastion, before the Pool, which copies nothing yet (10 each).
+                # Five lands: a real land before Agadeem's Awakening, and of
+                # those the one the land drop takes last on an empty
+                # battlefield: the Citadel, tapped; the Moor, tapped, of two
+                # colours; the Delta, with nothing to find; the Pool, which
+                # copies nothing yet; the Forest, by name.
                 (["Swamp", "Island", AGADEEM, CITADEL, POOL, LLANOWAR, BIRDS], CITADEL),
                 (["Swamp", "Island", MOOR, CITADEL, POOL, LLANOWAR, BIRDS], MOOR),
-                (["Swamp", POOL, BASTION, DELTA, "Brushland", LLANOWAR, BIRDS], BASTION)):
+                (["Swamp", POOL, BASTION, DELTA, "Brushland", LLANOWAR, BIRDS], DELTA),
+                (["Swamp", POOL, BASTION, "Forest", "Brushland", LLANOWAR, BIRDS], POOL),
+                (["Swamp", AGADEEM, "Island", "Forest", "Brushland", LLANOWAR, BIRDS], "Forest")):
             with self.subTest(seven=seven):
                 game = kept(blanks, blanks, [BLANK] * 14 + seven[::-1])
                 self.assertEqual((game.library[0], sorted([*game.hand, bottom])), (bottom, sorted(seven)))
@@ -921,7 +932,7 @@ class CommanderTurnTests(unittest.TestCase):
     LANDS = ["Hallowed Fountain", "Swamp", "Island"]   # turns 1 to 3: {W} or {U}, {B}, {U}; no {G}
 
     def test_a_game_records_the_first_turn_atraxa_is_payable(self):
-        # T4 adds the Forest: {G}, {W} (the Fountain), {U} (the Island) and
+        # T4 adds the Island: {U}, {W} (the Fountain), {G} (the Forest) and
         # {B}. She stays payable on T5 to T10: one entry all the same.
         stats = played(self.LANDS + ["Forest"])
         self.assertEqual((stats["commander_castable_turn"], list(stats["commander_by_turn"].values())),

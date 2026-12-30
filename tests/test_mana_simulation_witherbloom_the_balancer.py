@@ -225,9 +225,8 @@ def colours(stats, t):
 
 class BojukaBogTests(unittest.TestCase):
     """"This land enters tapped." and "{T}: Add {B}.": a land of one colour
-    wherever the module asks what colours a land makes. Land drop (its stated
-    order): untapped before tapped, then both colours, one colour, no colour;
-    ties go to the later name."""
+    wherever the land order (LandPlace in scripts/mana_engine_lib.py) asks what
+    colours a land makes."""
 
     def test_the_bog_is_played_before_a_tapped_land_of_no_colour(self):
         # Krosan Verge and Myriad Landscape: tapped, "{T}: Add {C}." Turn 1
@@ -261,13 +260,12 @@ class BojukaBogTests(unittest.TestCase):
                          [(0, 0, 0), (2, 2, 0), (2, 2, 0), (3, 3, 0)])
 
     def test_verdant_catacombs_counts_the_bog_as_black(self):
-        # Swamp, Forest and the Bog on turns 1 to 3: two black lands, one
-        # green. Turn 4 draws the Catacombs, which takes the basic of the
-        # scarcer colour, the Forest: {B}{B}{G}{G}. Without the Bog's black
-        # the tie would go to the Swamp: {B}{B}{B}{G}.
-        stats = pinned_game(["Swamp", "Forest", "Bojuka Bog"] + [FILLER] * 4,
-                            rest=["Swamp", "Forest"] + [FILLER] * 8 + ["Verdant Catacombs"] + [FILLER] * 3)
-        self.assertEqual(colours(stats, 4), (4, 2, 2))
+        # The Bog on turn 1. Turn 2 draws the Catacombs, which takes the colour
+        # no land out makes, the Forest: {B}{G}. Without the Bog's black it
+        # would take the Swamp, the later name: {B}{B}.
+        stats = pinned_game(["Bojuka Bog"] + [FILLER] * 6,
+                            rest=["Swamp", "Forest"] + [FILLER] * 10 + ["Verdant Catacombs", FILLER])
+        self.assertEqual(colours(stats, 2), (2, 1, 1))
 
     def test_a_paid_mulligan_bottoms_a_land_of_no_colour_before_the_bog(self):
         # Two hands of fillers go back; the third, seven lands, bottoms the
@@ -305,9 +303,9 @@ class LandEntryTests(unittest.TestCase):
 
     def test_verdant_catacombs_is_still_played_first_by_name(self):
         # Hand: Swamp and Verdant Catacombs; the library's one Swamp or Forest
-        # card is a Forest. Turn 1 plays the Catacombs (the module plays a
-        # fetch first) and finds the Forest: {G}, no {B}. Turn 2 adds the
-        # Swamp.
+        # card is a Forest. Each brings one colour, so turn 1 plays the
+        # Catacombs, the later name, and finds the Forest: {G}, no {B}. Turn 2
+        # adds the Swamp.
         stats = pinned_game(["Swamp", "Verdant Catacombs"] + [FILLER] * 5,
                             rest=["Forest"] + [FILLER] * 12)
         self.assertEqual((stats["b_by_turn"][1], stats["g_by_turn"][1], stats["mana_by_turn"][2]),
@@ -573,10 +571,10 @@ class WitherbloomCostTests(unittest.TestCase):
 
     def test_on_turn_three(self):
         # T1: a Swamp (before the Forest by name) pays Sol Ring, which pays the
-        # Signet. T2: two Swamps, {C}{C} and the Signet, 5; {C} and the
-        # Signet's {G} pay Three Visits, which finds the Tomb. T3: the Forest;
-        # four lands and the rocks' 3: 7 mana, {5}{B}{G}. (With none assumed on
-        # turn 3, {6}{B}{G}, turn 4.)
+        # Signet. T2: Swamp, Forest, {C}{C} and the Signet, 5; {C} and the
+        # Forest's {G} pay Three Visits, which finds the Tomb. T3: the second
+        # Swamp; four lands and the rocks' 3: 7 mana, {5}{B}{G}. (With none
+        # assumed on turn 3, {6}{B}{G}, turn 4.)
         hand = ["Forest", "Swamp", "Swamp", SOL_RING, SIGNET, VISITS]
         stats = played(hand, bottom=[TOMB])
         self.assertEqual((turns(stats, "mana_by_turn", 3), stats["commander_castable_turn"]), ([[2], [5], [7]], [3]))
@@ -739,27 +737,24 @@ class MeasuredCreaturesTests(unittest.TestCase):
 
 class TaintedWoodPlaceTests(unittest.TestCase):
     """"{T}: Add {C}. / {T}: Add {B} or {G}. Activate only if you control a
-    Swamp." The module places it in the land drop, and counts it when Verdant
-    Catacombs looks for the scarcer colour, as a land of no colour, whatever is
-    out (kept)."""
+    Swamp." The land drop places it, and Verdant Catacombs counts it, by what it
+    makes then."""
 
     def test_alone_it_makes_colourless(self):
         self.assertEqual(on(played([WOOD, BIRDS]), 1, 2), [(1, 0, 0), (1, 0, 0)])
 
-    def test_it_waits_for_a_basic_even_beside_a_swamp(self):
-        # T1: the Swamp (one colour, before the Forest by name). T2: the
-        # Forest, though the Wood would make {B} or {G}. T3: the Wood.
-        # (Placed by what it makes: T2 (2, 2, 1).)
-        self.assertEqual(on(played(["Forest", WOOD, "Swamp"]), 1, 2, 3), [(1, 1, 0), (2, 1, 1), (3, 2, 2)])
+    def test_beside_a_swamp_it_goes_before_a_basic(self):
+        # T1: the Swamp (one colour, before the Forest by name; the Wood alone
+        # has none). T2: the Wood, {B} or {G} then, before the Forest: each
+        # brings {G}, the Wood two colours. T3: the Forest.
+        self.assertEqual(on(played(["Forest", WOOD, "Swamp"]), 1, 2, 3), [(1, 1, 0), (2, 2, 1), (3, 2, 2)])
 
-    def test_the_catacombs_do_not_count_it(self):
-        # Swamp, Forest and the Wood on turns 1 to 3: one source of each
-        # colour. Turn 4: the Catacombs take the Swamp (black first among
-        # equals): {B}{B}{G} and the Wood's one. Counted as a black source it
-        # would send them for the Forest: (4, 2, 3). (Counted as both colours,
-        # still a tie: no game tells that from none.)
-        stats = played(["Swamp", "Forest", WOOD], [BLANK] * 3 + [CATACOMBS], ["Swamp", "Forest"])
-        self.assertEqual(on(stats, 3, 4), [(3, 2, 2), (4, 3, 2)])
+    def test_the_catacombs_count_it_by_what_it_makes(self):
+        # T1: the Swamp. T2: the Wood, {B} or {G}. T3: no colour is missing, so
+        # the Catacombs take the Swamp, the later name: {B}{B} and the Wood's
+        # one. Were the Wood's {G} not counted, the Forest: (3, 2, 2).
+        stats = played(["Swamp", WOOD], [BLANK] * 2 + [CATACOMBS], ["Swamp", "Forest"])
+        self.assertEqual(on(stats, 2, 3), [(2, 2, 1), (3, 3, 1)])
 
     def test_a_swamp_found_later_in_the_turn_leaves_its_mana_colourless(self):
         # T1: the Forest pays Sol Ring. T2: the Wood: {G}{C}{C}{C}, 4; Three
@@ -771,9 +766,9 @@ class TaintedWoodPlaceTests(unittest.TestCase):
 
 
 class LandReadingTests(unittest.TestCase):
-    """The order of the land drop: a fetch land; an untapped land of both
-    colours, of one, of none; a tapped land of both colours, of one, of none;
-    the later name among equals. Hissing Quagmire "enters tapped", {B} or {G};
+    """The order of the land drop: an untapped land before a tapped one, the
+    more colours that no land out makes, a real land before a spell // land
+    card, the more colours, the more kinds of mana, the later name. Hissing Quagmire "enters tapped", {B} or {G};
     Memorial to Folly "enters tapped", {B}; Krosan Verge "enters tapped",
     {C}."""
 
@@ -790,35 +785,38 @@ class LandReadingTests(unittest.TestCase):
                 self.assertEqual(on(played([basic, "Woodland Cemetery"]), 1, 2), want)
 
     def test_the_land_drop_plays_each_rank_in_order(self):
-        # T1: Verdant Catacombs for a Swamp. T2: Command Tower. T3: the Swamp.
-        # T4: High Market. T5 to T7: the Quagmire, the Memorial, the Verge,
-        # each tapped on its turn. T8: all seven.
+        # T1: Command Tower, two colours. T2: Verdant Catacombs for a Swamp,
+        # before the Swamp by name. T3: the Swamp. T4: High Market. T5 to T7:
+        # the Quagmire, the Memorial, the Verge, each tapped on its turn. T8:
+        # all seven.
         hand = [CATACOMBS, "Command Tower", "Swamp", MARKET, "Hissing Quagmire"]
         for held in (hand, hand[::-1]):
             with self.subTest(hand=held):
                 self.assertEqual(on(played(held, ["Memorial to Folly", "Krosan Verge"], ["Swamp"]), *range(1, 9)),
-                                 [(1, 1, 0), (2, 2, 1), (3, 3, 1), (4, 3, 1), (4, 3, 1), (5, 4, 2), (6, 5, 2),
+                                 [(1, 1, 1), (2, 2, 1), (3, 3, 1), (4, 3, 1), (4, 3, 1), (5, 4, 2), (6, 5, 2),
                                   (7, 5, 2)])
 
     def test_the_order_of_the_lands_of_a_rank(self):
         # The later name first, by what each is that turn. The record tells
         # few of these apart, so the lands out are read: the Marsh is tapped
         # beside three lands, the Glade beside fewer than two, the Cemetery
-        # with no Swamp or Forest out, the Castle with no Swamp.
+        # with no Swamp or Forest out, the Castle with no Swamp. The Mire and
+        # the Wastes make {C} beside both colours, three kinds of mana; the
+        # Broodpit, a spell // land card, waits for each real land.
         marsh, glade, cemetery, castle = "Blooming Marsh", "Deathcap Glade", "Woodland Cemetery", "Castle Locthwain"
         for hand, draws, bottom, want in (
                 ([marsh, glade, "Llanowar Wastes", TOMB, MIRE], [cemetery, "Command Tower", "Exotic Orchard"], [],
-                 [MIRE, TOMB, cemetery, "Llanowar Wastes", "Exotic Orchard", glade, "Command Tower", marsh]),
+                 [MIRE, "Llanowar Wastes", TOMB, cemetery, "Exotic Orchard", glade, "Command Tower", marsh]),
                 ([marsh, "Command Tower"], [], [], ["Command Tower", marsh]),
-                ([TOMB, cemetery], [BLANK, MIRE], [], [TOMB, cemetery, MIRE]),
-                ([TOMB, cemetery], [BLANK, CATACOMBS], ["Swamp"], [TOMB, "Swamp", cemetery]),
+                ([TOMB, cemetery], [BLANK, MIRE], [], [TOMB, MIRE, cemetery]),
+                ([TOMB, cemetery], [BLANK, CATACOMBS], ["Swamp"], [TOMB, cemetery, "Swamp"]),
                 (["Forest", castle, "Swamp"], [], [], ["Swamp", "Forest", castle]),
                 ([MARKET, "Phyrexian Tower", WOOD], [], [], [WOOD, "Phyrexian Tower", MARKET]),
                 ([glade, "Hissing Quagmire", MORTUARY, cemetery], [], [],
                  [cemetery, MORTUARY, glade, "Hissing Quagmire"]),
                 ([glade, "Hissing Quagmire"], [], [], ["Hissing Quagmire", glade]),
                 (["Bojuka Bog", castle, "Crypt of Agadeem", HAGRA, "Memorial to Folly"], [], [],
-                 ["Memorial to Folly", HAGRA, "Crypt of Agadeem", castle, "Bojuka Bog"]),
+                 ["Memorial to Folly", "Crypt of Agadeem", castle, "Bojuka Bog", HAGRA]),
                 (["Krosan Verge", "Myriad Landscape"], [], [], ["Myriad Landscape", "Krosan Verge"])):
             with self.subTest(hand=hand, draws=draws):
                 self.assertEqual(lands_out(hand, draws, bottom), want)
@@ -830,44 +828,48 @@ class LandReadingTests(unittest.TestCase):
 
 class CatacombsTests(unittest.TestCase):
     """Verdant Catacombs: "Search your library for a Swamp or Forest card, put
-    it onto the battlefield". With at most two lands out, Overgrown Tomb where
-    it is there; else the basic of the colour the lands out make less of, black
-    among equals; else the card nearest to the library's bottom."""
+    it onto the battlefield": one that enters untapped, then the more colours
+    that no land out makes, then one that costs no life ("As this land enters,
+    you may pay 2 life", Overgrown Tomb), then the more colours, then the later
+    name."""
 
-    def test_overgrown_tomb_with_at_most_two_lands_out(self):
+    def test_overgrown_tomb_for_two_missing_colours_alone(self):
+        # Both colours missing: the Tomb. One: the basic land of that colour,
+        # which costs no life. (The Tomb: one more of the colour that is out.)
+        # None: the Swamp, the later name.
         library = ["Swamp", "Forest", TOMB]
         for hand, draws, turn, want in ((["Forest", CATACOMBS], [], 1, (1, 1, 1)),
-                                        (["Swamp", "Forest"], [BLANK, BLANK, CATACOMBS], 3, (3, 2, 2)),
-                                        # Three out, two of them black: the Forest. (The Tomb: B 3.)
-                                        (["Swamp", "Forest", "Swamp"], [BLANK] * 3 + [CATACOMBS], 4, (4, 2, 2))):
-            with self.subTest(lands_out=turn - 1):
-                self.assertEqual(on(played(hand, draws, library), turn), [want])
+                                        (["Forest"], [BLANK, CATACOMBS], 2, (2, 1, 1)),
+                                        (["Swamp"], [BLANK, CATACOMBS], 2, (2, 1, 1)),
+                                        (["Swamp", "Forest"], [BLANK, BLANK, CATACOMBS], 3, (3, 2, 1))):
+            for held in (library, library[::-1]):
+                with self.subTest(lands=hand, library=held):
+                    self.assertEqual(on(played(hand, draws, held), turn), [want])
 
-    def test_the_basic_of_the_scarcer_colour_black_among_equals(self):
-        # One black, one green, High Market: the Swamp, wherever the two
-        # stand. Beside Deep Shadow too, whose {B} is not counted: T4 5 mana.
+    def test_the_later_name_with_no_colour_missing(self):
+        # {B} and {G} out: the Swamp, wherever the two stand, however many
+        # lands make {B}, and beside Deep Shadow, a creature that makes {B}: T4
+        # 5 mana.
         for library in (["Forest", "Swamp"], ["Swamp", "Forest"]):
-            for creature, want in ((BLANK, (4, 2, 1)), (DEEP_SHADOW, (5, 3, 1))):
-                with self.subTest(library=library, beside=creature):
-                    stats = played(["Swamp", "Forest", MARKET, creature], [BLANK] * 3 + [CATACOMBS], library)
+            for third, creature, want in ((MARKET, BLANK, (4, 2, 1)), (MARKET, DEEP_SHADOW, (5, 3, 1)),
+                                          ("Swamp", BLANK, (4, 3, 1))):
+                with self.subTest(library=library, beside=[third, creature]):
+                    stats = played(["Swamp", "Forest", third, creature], [BLANK] * 3 + [CATACOMBS], library)
                     self.assertEqual(on(stats, 4), [want])
-            # Two black, one green: the Forest.
-            stats = played(["Swamp", "Forest", "Swamp"], [BLANK] * 3 + [CATACOMBS], library)
-            self.assertEqual(on(stats, 4), [(4, 2, 2)])
 
     def test_no_other_land_goes_before_the_basic(self):
-        # T1: the Catacombs before the Forest, no land out: a tie, so black,
-        # and the Swamp, untapped, not Underground Mortuary, nearer to the
-        # bottom (tapped, T1 no mana). T2: the Forest.
+        # T1: the Catacombs before the Forest, no land out: the Swamp,
+        # untapped, not Underground Mortuary, of both colours (tapped, T1 no
+        # mana). T2: the Forest.
         stats = played(["Forest", CATACOMBS], bottom=[MORTUARY, "Swamp"])
         self.assertEqual(on(stats, 1, 2), [(1, 1, 0), (2, 1, 1)])
 
-    def test_with_no_such_basic_the_card_nearest_to_the_bottom(self):
-        # A tie, so black, and no Swamp there. Underground Mortuary, the
-        # lowest: tapped, T4 the three lands, T5 four, {B} or {G} among them.
-        # The Forest, the lowest: T4 four.
-        for library, want in (([MORTUARY, "Forest"], [(3, 1, 1), (4, 2, 2)]),
-                              (["Forest", MORTUARY], [(4, 1, 2), (4, 1, 2)])):
+    def test_a_land_that_enters_tapped_last(self):
+        # No colour missing. The Forest, untapped, before Underground Mortuary,
+        # of both colours: T4 four. The Mortuary alone, tapped: T4 the three
+        # lands, T5 four, {B} or {G} among them.
+        for library, want in (([MORTUARY, "Forest"], [(4, 1, 2), (4, 1, 2)]),
+                              (["Forest", MORTUARY], [(4, 1, 2), (4, 1, 2)]), ([MORTUARY], [(3, 1, 1), (4, 2, 2)])):
             with self.subTest(library=library):
                 stats = played(["Swamp", "Forest", MARKET], [BLANK] * 3 + [CATACOMBS], library)
                 self.assertEqual(on(stats, 4, 5), want)

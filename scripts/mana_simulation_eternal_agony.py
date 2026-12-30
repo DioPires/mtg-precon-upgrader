@@ -47,22 +47,18 @@ these):
   counts it as no mana source and its {C}{C}{C} is never read: reads low. Nor
   are the {4} that untaps it in the upkeep and the 1 damage of each draw step
   while it is tapped: reads high, slightly.
-- The land drop has one order, whatever a land's mana would be worth that
-  turn: Bloodstained Mire; Urborg; a land that always enters untapped and
-  makes both colours, the Pathway among them, its face chosen as it is played;
-  one that does on a condition; a Mountain beside Urborg; any other
-  untapped land; then the tapped ones, those of both colours first; among
-  equals the later name. So Tainted Peak goes before a basic land also with no
-  Swamp out, when it makes only {C}; Cabal Coffers has the place of a land of
-  no colour also when it would net several mana; a land that gains only {B}
-  from Urborg keeps its place; and Blackcleave Cliffs waits for the lands that
-  always enter untapped and can then enter tapped.
+- The land drop goes by what a land would make on the board as it stands
+  (``mana_engine_lib.LandPlace``), whatever the turn needs. So Tainted Peak goes
+  as a land of {C} while no Swamp is out, and Cabal Coffers, below three Swamps,
+  as one that makes nothing; the place of Urborg does not count the {B} it
+  brings the others; and Blackcleave Cliffs waits for the untapped lands of both
+  colours of a later name and can then enter tapped: reads low.
 - Bloodstained Mire is cracked as it is played, never kept as a Swamp beside
-  Urborg, for Blood Crypt while at most two lands are out, else for the basic
-  land of the colour fewer lands make ({B} on a tie, {R} always beside
-  Urborg), else for the Swamp or Mountain card nearest to the library's bottom.
-  Cabal Coffers counts there for no colour. The land enters as its own text
-  says. The library is not shuffled afterwards.
+  Urborg: for a land that enters untapped, of those the one of the most colours
+  that no land out makes, then one that costs no life. So with neither colour
+  out it takes Blood Crypt before a basic land, and with one of them out a basic
+  land of the other before the Crypt. The land enters as its own text says. The
+  library is not shuffled afterwards.
 - Turbulent Crater enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
 - Luxury Suite always enters untapped ("unless you have two or more
@@ -72,8 +68,8 @@ these):
   untapped, and what Bloodstained Mire, Sulfurous Springs, Mount Doom and
   Talisman of Indulgence take is not counted: reads high, slightly. The {C}
   that Sulfurous Springs, the Talisman and Tainted Peak beside a Swamp can make
-  instead is not read: no cost here asks for {C}, and a mana of either colour
-  pays what {C} would. Neutral, but for the damage it would save.
+  instead pays for nothing: no cost here asks for {C}, and a mana of either
+  colour pays what {C} would. Neutral, but for the damage it would save.
 - No other card is cast, so what the rest would add is not read (floors): the
   mana of Dark Ritual, Jeska's Will and Rubble Rouser, the Treasure of Fake
   Your Own Death, the lands and spells that Theater of Horrors, Advanced
@@ -101,42 +97,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AddsToLands, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand,
-    NeedsOtherLands, PerType, Rock, ScarcestColour, Signet, Tapped)
+    NeedsOtherLands, PerType, Rock, Signet, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-agony",
     colours="BR",
     commander_cost="{2}{B}{R}",
-    # In the land drop a land of one colour has the place of one of none (-2
-    # takes back what the engine gives the colour), so a Mountain that is a
-    # Swamp too goes before it, and placed_as="C" keeps the lands of {C} and
-    # Cabal Coffers there beside Urborg; a land that always makes both colours
-    # goes before one that does on a condition.
     lands={
-        "Swamp": Land("B", -2, types="Basic Swamp"),
-        "Mountain": Land("R", -2, types="Basic Mountain"),
-        "Leechridden Swamp": Land("B", -2, Tapped(), "Swamp"),
-        "Castle Locthwain": Land("B", -2, NeedsLand("Swamp")),
-        "Blood Crypt": Land("BR", 1, types="Swamp Mountain"),
-        "Command Tower": Land("BR", 1),
-        "Exotic Orchard": Land("BR", 1),
-        "Luxury Suite": Land("BR", 1),
-        "Mount Doom": Land("BR", 1),
-        "Sulfurous Springs": Land("BR", 1),
-        "Blightstep Pathway // Searstep Pathway": Land("B", 1, back="R"),
-        "Blackcleave Cliffs": Land("BR", 0, AtMostOtherLands(2)),
-        "Dragonskull Summit": Land("BR", 0, NeedsLand("Swamp Mountain")),
-        "Haunted Ridge": Land("BR", 0, NeedsOtherLands(2)),
-        "Smoldering Marsh": Land("BR", 0, NeedsLand("Basic", 2), "Swamp Mountain"),
-        "Turbulent Crater": Land("BR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
-        "Tainted Peak": Land("C", 0, richer=("BR", NeedsLand("Swamp"))),
-        "Ash Barrens": Land("C", 0, placed_as="C"),
-        "Graven Cairns": Land("C", 0, placed_as="C"),
-        "Phyrexian Tower": Land("C", 0, placed_as="C"),
-        "Shivan Gorge": Land("C", 0, placed_as="C"),
-        "Cabal Coffers": Land(PerType("B", "Swamp", less=2), 0, placed_as="C"),
-        "Urborg, Tomb of Yawgmoth": Land("B", 4, grants=("Swamp", "B")),
-        "Bloodstained Mire": Fetch("Swamp Mountain", 10, choice=ScarcestColour(early=("Blood Crypt",))),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Leechridden Swamp": Land("B", Tapped(), "Swamp"),
+        "Castle Locthwain": Land("B", NeedsLand("Swamp")),
+        "Blood Crypt": Land("BR", types="Swamp Mountain", pays_life=True),
+        "Command Tower": Land("BR"),
+        "Exotic Orchard": Land("BR"),
+        "Luxury Suite": Land("BR"),
+        "Mount Doom": Land("BR"),
+        "Sulfurous Springs": Land("BRC"),
+        "Blightstep Pathway // Searstep Pathway": Land("B", back="R"),
+        "Blackcleave Cliffs": Land("BR", AtMostOtherLands(2)),
+        "Dragonskull Summit": Land("BR", NeedsLand("Swamp Mountain")),
+        "Haunted Ridge": Land("BR", NeedsOtherLands(2)),
+        "Smoldering Marsh": Land("BR", NeedsLand("Basic", 2), "Swamp Mountain"),
+        "Turbulent Crater": Land("BR", OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
+        "Tainted Peak": Land("C", richer=("BR", NeedsLand("Swamp"))),
+        "Ash Barrens": Land("C"),
+        "Graven Cairns": Land("C", could="BR"),
+        "Phyrexian Tower": Land("C"),
+        "Shivan Gorge": Land("C"),
+        "Cabal Coffers": Land(PerType("B", "Swamp", less=2)),
+        "Urborg, Tomb of Yawgmoth": Land("B", grants=("Swamp", "B")),
+        "Bloodstained Mire": Fetch("Swamp Mountain"),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

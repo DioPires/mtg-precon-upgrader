@@ -28,12 +28,12 @@ top of your library." The figure does not ask whether he is out or the card is
 payable (reads high as a chance to cast one), nor is a card ever cast off the
 top (reads low for the mana creatures among them).
 
-The land drop: an untapped land before a tapped one; of the untapped, a
-Snow-Covered Forest, Nykthos, another land that makes {G}, Three Tree City and
-Rogue's Passage, Wirewood Lodge; of the tapped, The Shire first. Equals go by
-name, the later first. A paid mulligan bottoms lands by the same order. The
-tapped-land-drop figure reads the turn's land drop, never a land a search put
-onto the battlefield beside it.
+The land drop, and the lands a paid mulligan bottoms, go by the engine's order
+(``mana_engine_lib.LandPlace``). Nykthos goes as a land of {G}, its declared
+mana, so after a Snow-Covered Forest by its name; Garden of Freyalise, once a
+land out makes {G}, after a real land of {C} too. The tapped-land-drop figure
+reads the turn's land drop, never a land a search put onto the battlefield
+beside it.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
@@ -41,12 +41,11 @@ these):
   not read for it. Reads low.
 - Nykthos, Shrine to Nyx makes one {G}, for its {C} and its devotion ability
   together: reads high with few green symbols out, low with many.
-- Elven Passage and Fabled Passage stand as untapped lands that make {G} and
-  are never cracked. The cards find a basic land, and it enters tapped unless
-  an Elf is out or in the hand (Elven Passage) or four lands are out (Fabled
-  Passage): reads high, slightly for the first, on the first three lands for
-  the second, and with no Forest left. The Forest stays in the library, where
-  a search can find it and a draw or the top card can be it.
+- Elven Passage and Fabled Passage are cracked as they are played, for a
+  Snow-Covered Forest. It enters tapped unless an Elf card is in the hand or
+  among the mana creatures out (Elven Passage: "you may behold an Elf"; Eladamri
+  in the command zone is none), or four lands are out, itself among them (Fabled
+  Passage). Neither is kept to be cracked later: reads low.
 - Garden of Freyalise always enters untapped: the 3 life is always paid. Life
   is not tracked, Elven Passage's 1 included: reads high, slightly. The card is
   played as its land alone; in the hand Disciple of Freyalise is a castable
@@ -97,10 +96,10 @@ these):
   the permanents Cloudstone Curio returns to be cast again; the creature that
   Eladamri's own ability puts onto the battlefield; the cards that others find,
   return or draw.
-- The library is not shuffled after a search, and only the turn's draw and the
-  four land searches take cards from it. Which way that reads, for the draws
-  and the top card, is not established. Beside the scry and the two Passages
-  above, the deck's cards that would change the library or its order:
+- The library is not shuffled after a search or a Passage, and only the turn's
+  draw, the two Passages and the four land searches take cards from it. Which
+  way that reads, for the draws and the top card, is not established. Beside the
+  scry above, the deck's cards that would change the library or its order:
   - Sensei's Divining Top puts the top three back in any order; it draws a card
     and goes on top itself.
   - Worldly Tutor finds a creature card, shuffles and puts it on top.
@@ -125,7 +124,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    Creature, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor, Rock, Tapped)
+    Creature, Fetch, Figure, Goes, Land, LandSearch, ManaDeck, ManaEngine, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="verdant-tide",
@@ -133,17 +132,17 @@ DECK = ManaDeck(
     colours="G",
     commander_cost="{1}{G}{G}",
     lands={
-        "Snow-Covered Forest": Land("G", 3, types="Basic Forest"),
-        "Nykthos, Shrine to Nyx": Land("G", 1),
-        "Disciple of Freyalise // Garden of Freyalise": Land("G", 0),
-        "Elven Passage": Land("G", 0),
-        "Fabled Passage": Land("G", 0),
-        "Three Tree City": Land("C", 1),
-        "Rogue's Passage": Land("C", 1),
-        "Wirewood Lodge": Land("C", 0),
-        "The Shire": Land("G", 2, Tapped()),
-        "Path of Ancestry": Land("G", 0, Tapped()),
-        "Oran-Rief, the Vastwood": Land("G", 0, Tapped()),
+        "Snow-Covered Forest": Land("G", types="Basic Forest"),
+        "Nykthos, Shrine to Nyx": Land("G"),
+        "Disciple of Freyalise // Garden of Freyalise": Land("G", pays_life=True),
+        "Elven Passage": Fetch("Basic", beholds="Elf"),
+        "Fabled Passage": Fetch("Basic", untapped_from=4),
+        "Three Tree City": Land("C"),
+        "Rogue's Passage": Land("C"),
+        "Wirewood Lodge": Land("C"),
+        "The Shire": Land("G", Tapped()),
+        "Path of Ancestry": Land("G", Tapped()),
+        "Oran-Rief, the Vastwood": Land("G", Tapped()),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),
@@ -158,7 +157,7 @@ DECK = ManaDeck(
     creatures={
         "Llanowar Elves": Creature("G"),
         "Elvish Mystic": Creature("G"),
-        "Delighted Halfling": Creature("C", only_for=OnlyFor("G", "Legendary", counted=True)),
+        "Delighted Halfling": Creature("C", only_for=OnlyFor("G", "Legendary")),
         "Priest of Titania": Creature("G G"),
         "Elvish Archdruid": Creature("G G"),
         # The count holds the Cub itself, which stands for its land creature.

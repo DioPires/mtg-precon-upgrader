@@ -27,15 +27,11 @@ these):
   its owner's hand.") returns none. Reads high by one land until the land
   returned would be played again, on a turn with no other land to play. Reads
   low where a land fewer out, or one more in the hand, would let Botanical
-  Sanctum or Vineglimmer Snarl enter untapped. The order of the land drops, and
-  the land a search or Fabled Passage finds, can change with it, so a colour
-  reads high or low. Whether a difference lasts depends on the draws. With the
-  Chamber on turn 1, an Island drawn on turn 2 and no other land, none does:
-  the Chamber would return itself, then on turn 3 the Island, played again on
-  turn 4, and both boards hold the two. After an Island and the Chamber, one
-  does: a Passage drawn on turn 3 finds a Forest here; with the Island back in
-  the hand it would find an Island, and with the other played on turn 4 make
-  {U}{U}{U}{G}, not {U}{U}{G}{G}.
+  Sanctum or Vineglimmer Snarl enter untapped. The order of the land drops can
+  change with it, so a colour reads high or low. Whether a difference lasts
+  depends on the draws. With the Chamber on turn 1, an Island drawn on turn 2
+  and no other land, none does: the Chamber would return itself, then on turn 3
+  the Island, played again on turn 4, and both boards hold the two.
 - Turbulent Wilderness enters untapped with three other lands out, a stand-in
   for "unless your opponents control eight or more lands". Reads high or low.
 - Exotic Orchard makes {G} or {U} whatever the opponents' lands: reads high.
@@ -48,18 +44,16 @@ these):
   is in the hand when it enters. Examples, each beside the Snarl and five
   untapped lands of neither type: Turbulent Wilderness or Sodden Verdure; a
   Forest or an Island, where the five make both colours.
-- Fabled Passage is cracked as it is played, before the fourth land too, for
-  the basic land of the colour fewer lands make ({U} on a tie), which enters
-  tapped unless four or more lands are out once it is there. It is never kept
-  to be cracked later: reads low. Its place in the land drop is that of an
-  untapped land of both colours, whether or not a basic land is left; with none
-  it finds nothing, puts no land out and uses the turn's land drop.
-- Three Visits and Nature's Lore take the Forest card that the land drop would
-  play first: a land that enters untapped before one that does not, then one of
-  both colours before a Forest. Kodama's Reach puts one basic land out tapped
-  and the other into the hand, each of the colour fewer lands make ({U} on a
-  tie), the first counted for the second; with no land played this turn the
-  second is played at once.
+- Fabled Passage is cracked as it is played, before the fourth land too, for a
+  basic land, which enters tapped unless four or more lands are out once it is
+  there. It is never kept to be cracked later: reads low. With no basic land
+  left it is the last land played, puts no land out and uses the turn's land
+  drop.
+- Three Visits, Nature's Lore, Kodama's Reach and the Passage find by the order
+  of the land drop, below. Kodama's Reach puts one basic land out tapped and the
+  other into the hand, the first counted for the second: with neither colour
+  out an Island, then a Forest; with both, two Islands. With no land played this
+  turn the second is played at once.
 - No search shuffles the library: the land found is taken out where it lies,
   the next draw too (Three Visits takes a Breeding Pool off the top before a
   Forest below it), and the other cards keep their order. Of equal lands the
@@ -68,17 +62,17 @@ these):
   creature's power.") makes one mana, its printed power: counters are not
   tracked. Reads low.
 - No mulligan counts Kami as a mana source (``never_counted``): reads low.
-- The land drop has one order, whatever colour or untapped mana the turn
-  needs: a land that would enter untapped before one that would not; then one
-  of both colours, one of one colour, one of {C}; among equals the later name.
-  So Fabled Passage goes before a basic land on turn 1, and Botanical Sanctum
-  waits for Yavimaya Coast and can then enter tapped: reads low.
+- The land drop has one order (``mana_engine_lib.LandPlace``), whatever colour
+  or untapped mana the turn needs: a land that would enter untapped before one
+  that would not; then the one of more colours that no land out makes, of more
+  colours, of more kinds of mana with {C}, and the later name. So Botanical
+  Sanctum waits for Yavimaya Coast and can then enter tapped: reads low.
 - Opal Palace and Hall of Oracles make {C} alone ("{1}, {T}: Add one mana of
   any color" is not read). Reads low.
 - Life is not tracked: Breeding Pool's 2 life is always paid, so it enters
   untapped, and Yavimaya Coast's damage is not counted: reads high, slightly.
-  The {C} that the Coast and Flooded Grove can make instead is not read: no
-  cost here asks for {C}. Neutral, but for the damage it would save.
+  The {C} that the Coast and Flooded Grove can make instead pays for nothing:
+  no cost here asks for {C}. Neutral, but for the damage it would save.
 - No other card is cast, so what the rest would add is not read (floors): the
   {G}{G} of The Great Henge; the Treasures of Goldvein Hydra; the permanent card
   Mind into Matter puts out of the hand, a land too; and the cards drawn by The
@@ -111,41 +105,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
-    NeedsInHand, NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Signet, Tapped)
+    NeedsInHand, NeedsLand, NeedsOtherLands, Rock, Signet, Tapped)
 
-SCARCER = ScarcestColour(early=())
 ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,))
 
 DECK = ManaDeck(
     deck_id="exponential-growth",
     colours="UG",
     commander_cost="{1}{G}{U}",
-    # Each land has the engine's own place in the land drop, but for Fabled
-    # Passage: that of an untapped land of both colours.
     lands={
-        "Forest": Land("G", 0, types="Basic Forest"),
-        "Island": Land("U", 0, types="Basic Island"),
-        "Breeding Pool": Land("UG", 0, types="Forest Island"),
-        "Sodden Verdure": Land("UG", 0, NeedsLand("Basic", 2), "Forest Island"),
-        "Turbulent Wilderness": Land("UG", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Forest Island"),
-        "Botanical Sanctum": Land("UG", 0, AtMostOtherLands(2)),
-        "Dreamroot Cascade": Land("UG", 0, NeedsOtherLands(2)),
-        "Hinterland Harbor": Land("UG", 0, NeedsLand("Forest Island")),
-        "Vineglimmer Snarl": Land("UG", 0, NeedsInHand("Forest Island")),
-        "Command Tower": Land("UG", 0),
-        "Exotic Orchard": Land("UG", 0),
-        "Flooded Grove": Land("UG", 0),
-        "Overflowing Basin": Land("UG", 0),
-        "Yavimaya Coast": Land("UG", 0),
-        "Simic Growth Chamber": Land("G U", 0, Tapped()),
-        "Otawara, Soaring City": Land("U", 0),
-        "Alchemist's Refuge": Land("C", 0),
-        "Fountainport": Land("C", 0),
-        "Hall of Oracles": Land("C", 0),
-        "Opal Palace": Land("C", 0),
-        "Reliquary Tower": Land("C", 0),
-        "Rogue's Passage": Land("C", 0),
-        "Fabled Passage": Fetch("Basic", 4, untapped_from=4, choice=SCARCER),
+        "Forest": Land("G", types="Basic Forest"),
+        "Island": Land("U", types="Basic Island"),
+        "Breeding Pool": Land("UG", types="Forest Island", pays_life=True),
+        "Sodden Verdure": Land("UG", NeedsLand("Basic", 2), "Forest Island"),
+        "Turbulent Wilderness": Land("UG", OPPONENTS_CONTROL_EIGHT_LANDS, "Forest Island"),
+        "Botanical Sanctum": Land("UG", AtMostOtherLands(2)),
+        "Dreamroot Cascade": Land("UG", NeedsOtherLands(2)),
+        "Hinterland Harbor": Land("UG", NeedsLand("Forest Island")),
+        "Vineglimmer Snarl": Land("UG", NeedsInHand("Forest Island")),
+        "Command Tower": Land("UG"),
+        "Exotic Orchard": Land("UG"),
+        "Flooded Grove": Land("UGC"),
+        "Overflowing Basin": Land("UG"),
+        "Yavimaya Coast": Land("UGC"),
+        "Simic Growth Chamber": Land("G U", Tapped()),
+        "Otawara, Soaring City": Land("U"),
+        "Alchemist's Refuge": Land("C"),
+        "Fountainport": Land("C"),
+        "Hall of Oracles": Land("C"),
+        "Opal Palace": Land("C"),
+        "Reliquary Tower": Land("C"),
+        "Rogue's Passage": Land("C"),
+        "Fabled Passage": Fetch("Basic", untapped_from=4),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),
@@ -155,7 +146,7 @@ DECK = ManaDeck(
     searches={
         "Three Visits": ANY_FOREST,
         "Nature's Lore": ANY_FOREST,
-        "Kodama's Reach": LandSearch("Basic", (Goes.TAPPED, Goes.HAND), choice=SCARCER),
+        "Kodama's Reach": LandSearch("Basic", (Goes.TAPPED, Goes.HAND)),
     },
     creatures={
         "Birds of Paradise": Creature("UG"),

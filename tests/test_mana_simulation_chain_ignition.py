@@ -404,13 +404,13 @@ class MulliganTests(unittest.TestCase):
         # one card, read off the kept game's library. A card that is no mana
         # source goes first, the dearest, and the Mox is none: not the dearest
         # rock. With no such card, the dearest rock of a hand of fewer than
-        # five lands. With five, a land: the lowest in the order of the land
-        # drop.
+        # five lands. With five, a land: a real one before a spell // land
+        # card.
         rocks = ["Lotus Petal", "Sol Ring", "Arcane Signet"]
         for seven, bottom in ((["Island"] * 3 + [*rocks, "Mox Amber"], "Mox Amber"),
                               (["Island"] * 3 + [*rocks, "Mox Amber", "Curiosity"][1:], "Curiosity"),
                               (["Island"] * 4 + rocks, "Arcane Signet"),
-                              (["Island"] * 4 + [SPRINGS, "Sol Ring", "Arcane Signet"], SPRINGS)):
+                              (["Island"] * 4 + [SPRINGS, "Sol Ring", "Arcane Signet"], "Island")):
             with self.subTest(seven=seven):
                 self.assertEqual(bottomed(seven)[:2], (2, bottom))
 
@@ -528,8 +528,7 @@ class CavernOfSoulsTests(unittest.TestCase):
 class RiverpyreVergeTests(unittest.TestCase):
     """"{T}: Add {R}. {T}: Add {U}. Activate only if you control an Island or
     a Mountain." One mana, {R} or, beside a land of either type, {U} or {R}.
-    Its place in the land drop is that of a land of both colours, whatever it
-    makes then (kept: which land goes first is decided for every deck later).
+    Its place in the land drop is that of the mana it would make then.
     Figures as (mana, blue, red) on turns 1, 2, ..."""
 
     def test_its_blue_needs_an_island_or_a_mountain(self):
@@ -552,29 +551,30 @@ class RiverpyreVergeTests(unittest.TestCase):
             with self.subTest(beside=other, spell=spell):
                 self.assertEqual(castable([VERGE, other, spell], 2), want)
 
-    def test_it_goes_down_as_a_land_of_both_colours_though_it_makes_red_alone(self):
-        # Before an Island, a Mountain (one colour) and Command Tower (both, an
-        # earlier name): {R} on T1. After Steam Vents (a later name), which
-        # opens its {U}. (By what it makes now: after the Tower, {U} or {R} on
-        # T1.)
-        for other, want in (("Island", [(1, 0, 1), (2, 2, 1)]), ("Command Tower", [(1, 0, 1), (2, 1, 2)]),
+    def test_its_place_is_that_of_the_mana_it_makes(self):
+        # With no other land out it makes {R} alone. T1: before an Island or a
+        # Mountain, of one colour too, by its name; after Command Tower and
+        # Steam Vents, of both.
+        for other, want in (("Island", [(1, 0, 1), (2, 2, 1)]), ("Command Tower", [(1, 1, 1), (2, 1, 2)]),
                             ("Steam Vents", [(1, 1, 1), (2, 2, 2)])):
             with self.subTest(beside=other):
                 self.assertEqual(played([other, VERGE], last=2)[0], want)
         self.assertEqual(kept([VERGE, "Mountain"]).hand.count("Mountain"), 1)
+        # T2, Steam Vents out, it makes both: before the Mountain.
+        self.assertEqual(kept([VERGE, "Steam Vents", "Mountain"], last=2).lands, ["Steam Vents", VERGE])
 
 
 class CascadeBluffsReadingTests(unittest.TestCase):
     """"{T}: Add {C}. {U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}." Kept reading
     (owner, 2026-12-27): {C} alone, or one {U} or {R} beside another coloured
     source, read as the turn's cards begin to be cast. Its place in the land
-    drop is that of a land of both colours. (mana, blue, red) by turn."""
+    drop is that of the mana it would make then. (mana, blue, red) by turn."""
 
     def test_a_coloured_source_out_and_untapped_opens_its_colours(self):
         cases = {
             # Either colour pays its cost.
-            "red alone": ([BLUFFS, "Mountain"], [(1, 0, 0), (2, 1, 2)]),
-            "two sources": ([BLUFFS, "Island", "Mountain"], [(1, 0, 0), (2, 1, 2), (3, 2, 2)]),
+            "red alone": ([BLUFFS, "Mountain"], [(1, 0, 1), (2, 1, 2)]),
+            "two sources": ([BLUFFS, "Island", "Mountain"], [(1, 0, 1), (2, 1, 2), (3, 2, 2)]),
             "a rock": ([BLUFFS, "Riptide Laboratory", "Arcane Signet"], [(1, 0, 0), (2, 1, 1), (3, 2, 2)]),
             # Valakut Stoneforge, tapped on T2, is no source until T3.
             "a tapped land": ([BLUFFS, STONEFORGE], [(1, 0, 0), (1, 0, 0), (2, 1, 2)]),
@@ -585,9 +585,9 @@ class CascadeBluffsReadingTests(unittest.TestCase):
 
     def test_colourless_mana_and_a_source_that_comes_later_do_not(self):
         cases = {
-            # T2 the Cavern, which counts for both colours. Its coloured mana
+            # T1 the Cavern, which counts for both colours. Its coloured mana
             # casts creature spells alone and pays no {U/R} of an ability.
-            "Cavern of Souls": ([BLUFFS, "Cavern of Souls"], [(1, 0, 0), (2, 1, 1)]),
+            "Cavern of Souls": ([BLUFFS, "Cavern of Souls"], [(1, 1, 1), (2, 1, 1)]),
             "Sol Ring": ([BLUFFS, "Sol Ring"], [(2, 0, 0), (3, 0, 0)]),
             # Read before the Petal, which is gone on T2.
             "Lotus Petal": ([BLUFFS, "Lotus Petal"], [(2, 1, 1), (1, 0, 0)]),
@@ -608,14 +608,15 @@ class CascadeBluffsReadingTests(unittest.TestCase):
             with self.subTest(spell=spell):
                 self.assertEqual(castable([BLUFFS, "Island", spell], 2), want)
 
-    def test_it_goes_down_as_a_land_of_both_colours_though_it_makes_none(self):
-        # Before an Island and a colourless land of a later name; after
-        # Command Tower, of a later name. (By what it makes now: Riptide and
-        # the Island first.)
-        for other, want in (("Island", [(1, 0, 0), (2, 2, 1)]), ("Command Tower", [(1, 1, 1), (2, 2, 2)])):
+    def test_its_place_is_that_of_the_mana_it_makes(self):
+        # With no coloured source out it makes {C} alone: T1 after an Island,
+        # Command Tower and, by its name, Riptide Laboratory. T2, the Mountain
+        # out, it makes both colours: before the Island, of one.
+        for other, want in (("Island", [(1, 1, 0), (2, 2, 1)]), ("Command Tower", [(1, 1, 1), (2, 2, 2)])):
             with self.subTest(beside=other):
                 self.assertEqual(played([other, BLUFFS], last=2)[0], want)
-        self.assertEqual(kept([BLUFFS, "Riptide Laboratory"]).hand.count("Riptide Laboratory"), 1)
+        self.assertEqual(kept([BLUFFS, "Riptide Laboratory"]).hand.count("Riptide Laboratory"), 0)
+        self.assertEqual(kept([BLUFFS, "Island", "Mountain"], last=2).hand.count("Island"), 1)
 
 
 class FrostboilSnarlTests(unittest.TestCase):
@@ -653,12 +654,12 @@ class FrostboilSnarlTests(unittest.TestCase):
 
 class PollutedDeltaTests(unittest.TestCase):
     """"Search your library for an Island or Swamp card": Island, Steam Vents
+    ("you may pay 2 life. If you don't, it enters tapped", always paid here)
     or Turbulent Springs. The Delta is the land drop of the turn it is drawn.
-    With two lands or fewer out it finds the Vents if the library holds it;
-    else, while the lands out that make {U} are no more than those that make
-    {R}, a basic Island; else the card it can find nearest to the bottom.
-    Riverpyre Verge counts for both whatever it makes. ``bottom``: the
-    library from the bottom up. (mana, blue, red) of the Delta's turn."""
+    It finds a land that enters untapped; of those the one that makes the most
+    colours no land out makes; of those one that costs no life. ``bottom``:
+    the library from the bottom up, which changes no find. (mana, blue, red)
+    of the Delta's turn."""
 
     def found(self, hand, bottom):
         """The Delta is drawn on the turn after the lands in ``hand`` are
@@ -666,49 +667,43 @@ class PollutedDeltaTests(unittest.TestCase):
         turn = len(hand) + 1
         return played(hand, [BLANK] * len(hand) + ["Polluted Delta"], bottom, last=turn)[0][-1]
 
-    def test_with_two_lands_or_fewer_out_steam_vents(self):
-        # The Vents above the Island, none or two lands out, blue ahead or
-        # red.
-        for hand, want in (([], (1, 1, 1)), (["Island", OTAWARA], (3, 3, 1)), (["Mountain", "Mountain"], (3, 1, 3))):
-            with self.subTest(out=hand):
-                self.assertEqual(self.found(hand, ["Island", "Steam Vents"]), want)
-
-    def test_else_a_basic_island_while_blue_is_not_ahead(self):
-        # Three lands out: the Island above the Vents. Blue behind red; blue
-        # level with it: Island, Mountain, Riptide. Two lands out and no
-        # Vents: the Island above the Springs.
-        for hand, bottom, want in ((["Island", "Mountain", "Mountain"], ["Steam Vents", "Island"], (4, 2, 2)),
-                                   (["Island", "Mountain", "Riptide Laboratory"], ["Steam Vents", "Island"], (4, 2, 1)),
-                                   (["Mountain", "Island"], ["Turbulent Springs", "Island"], (3, 2, 1))):
-            with self.subTest(out=hand):
-                self.assertEqual(self.found(hand, bottom), want)
-
-    def test_else_the_card_nearest_to_the_bottom(self):
-        # Two Islands and a Mountain, blue ahead: the Vents or the Island,
-        # whichever lies lower. Blue not ahead and no basic Island: the
-        # Springs, untapped as the fourth land.
-        ahead = ["Island", "Island", "Mountain"]
-        for hand, bottom, want in ((ahead, ["Steam Vents", "Island"], (4, 3, 2)),
-                                   (ahead, ["Island", "Steam Vents"], (4, 3, 1)),
-                                   (["Mountain"] * 3, ["Turbulent Springs", "Steam Vents"], (4, 1, 4)),
-                                   (["Mountain"] * 3, ["Mountain", "Steam Vents"], (4, 1, 4))):
+    def either_way(self, hand, library, want):
+        for bottom in (library, library[::-1]):
             with self.subTest(out=hand, bottom=bottom):
                 self.assertEqual(self.found(hand, bottom), want)
 
-    def test_the_verge_counts_for_both_colours_while_it_makes_red_alone(self):
-        # Otawara and the Verge ({R}: no Island or Mountain out): blue 2, red
-        # 1: the lowest card, Turbulent Springs, tapped as the third land: 2
-        # mana, the Verge's now {U} or {R}. With Command Tower too, 3 to 2:
-        # Steam Vents and not the Island. (Counted for {R} alone: level, and
-        # the Island: (3, 3, 1) and (4, 4, 2).)
-        self.assertEqual(self.found([OTAWARA, VERGE], ["Turbulent Springs", "Island"]), (2, 2, 1))
-        self.assertEqual(self.found([OTAWARA, VERGE, "Command Tower"], ["Steam Vents", "Island"]), (4, 4, 3))
+    def test_while_red_is_missing_steam_vents_for_its_life(self):
+        # No land out: two new colours to the Island's one. An Island and
+        # Otawara out: {R} to none. ({U} 3 and {R} 0 with the Island.)
+        self.either_way([], ["Island", "Steam Vents"], (1, 1, 1))
+        self.either_way(["Island", OTAWARA], ["Island", "Steam Vents"], (3, 3, 1))
+
+    def test_where_both_bring_as_many_new_colours_the_island_which_costs_no_life(self):
+        # {U} alone missing, or no colour. (With the Vents {R} would be one
+        # more each time.)
+        self.either_way(["Mountain", "Mountain"], ["Island", "Steam Vents"], (3, 1, 2))
+        self.either_way(["Island", "Mountain", "Mountain"], ["Island", "Steam Vents"], (4, 2, 2))
+        self.either_way(["Island", "Island", "Mountain"], ["Island", "Steam Vents"], (4, 3, 1))
+
+    def test_an_untapped_land_before_a_tapped_one_that_brings_more_colours(self):
+        # Turbulent Springs enters tapped before eight lands of the opponents,
+        # here before turn 4: on T1 to T3 the Island. T4: both untapped, no
+        # colour missing, neither costs life: the Springs, of two colours.
+        self.either_way([], ["Turbulent Springs", "Island"], (1, 1, 0))
+        self.either_way(["Mountain", "Island"], ["Turbulent Springs", "Island"], (3, 2, 1))
+        self.either_way(["Mountain", "Island", "Island"], ["Turbulent Springs", "Island"], (4, 3, 2))
+
+    def test_what_the_verge_makes_now_is_what_counts(self):
+        # Otawara and the Verge ({R}: no Island or Mountain out): neither
+        # colour is missing. The Island costs no life, and opens the Verge's
+        # {U}: {U} 3, {R} 1.
+        self.either_way([OTAWARA, VERGE], ["Steam Vents", "Island"], (3, 3, 1))
 
     def test_a_rock_changes_no_find(self):
-        # Every rock makes both colours or none. T2 the Signet; T4: Mountain,
-        # Island, Island and the Signet: blue ahead, the lowest card.
-        self.assertEqual(played(["Island", "Mountain", "Island", "Arcane Signet"], [BLANK] * 3 + ["Polluted Delta"],
-                                ["Steam Vents", "Island"])[0][3], (5, 4, 3))
+        # T2 the Signet, of both colours. T3: the lands out make {U} alone, so
+        # {R} is missing: Steam Vents and not the Island.
+        self.assertEqual(played(["Island", "Island", "Arcane Signet"], [BLANK] * 2 + ["Polluted Delta"],
+                                ["Steam Vents", "Island"])[0][2], (4, 4, 2))
 
     def test_the_land_found_enters_by_its_own_rule_and_leaves_the_library(self):
         # T1: Turbulent Springs, tapped. A second Delta (made up: the deck has
@@ -723,21 +718,32 @@ class SpellLandTests(unittest.TestCase):
     If you don't, it enters tapped", always paid here): the back faces of four
     spells, played as lands alone."""
 
-    def test_they_are_played_after_every_other_land_the_last_name_first(self):
-        # T1 Turbulent Springs, tapped, before Soporific Springs. The four
-        # alone: the Stoneforge, tapped; Soporific Springs {U}; the Peak {R};
-        # the Laboratory {U}.
-        self.assertEqual(played([SPRINGS, "Turbulent Springs"], last=2)[0], [(0, 0, 0), (2, 2, 1)])
+    def test_which_land_they_are_played_before(self):
+        # T1: Soporific Springs, untapped, before Turbulent Springs, tapped;
+        # after an Island, of the same {U}; and before Riptide Laboratory,
+        # which brings no colour. T2, an Island out: after the Laboratory, a
+        # real land.
+        self.assertEqual(played([SPRINGS, "Turbulent Springs"], last=2)[0], [(1, 1, 0), (1, 1, 0)])
+        self.assertEqual(kept([SPRINGS, "Island"]).lands, ["Island"])
+        self.assertEqual(kept([SPRINGS, "Riptide Laboratory"]).lands, [SPRINGS])
+        self.assertEqual(kept(["Island", SPRINGS, "Riptide Laboratory"], last=2).lands,
+                         ["Island", "Riptide Laboratory"])
+
+    def test_the_four_alone_the_last_name_first(self):
+        # T1 Soporific Springs {U} (the three untapped ones bring a colour
+        # each); T2 the Peak {R}; T3 the Laboratory {U}; T4 the Stoneforge,
+        # tapped.
         figures, stats = played([LABORATORY, SPRINGS, PEAK, STONEFORGE])
         self.assertEqual((figures, stats["tapped_land_turns"]),
-                         ([(0, 0, 0), (2, 1, 1), (3, 1, 2), (4, 2, 2)], {1: 1, 2: 0}))
+                         ([(1, 1, 0), (2, 1, 1), (3, 2, 1), (3, 2, 1)], {1: 0, 2: 0}))
 
     def test_each_is_a_castable_spell_by_its_front_half(self):
-        # Mountains on T1 to T3, Islands on T4 and T5, each before the card:
+        # T1 to T5 Mountain, Island (the colour missing), two Mountains and
+        # an Island, each before the card:
         # Valakut Awakening {2}{R}, Sink into Stupor {1}{U}{U}, Pinnacle Monk
         # {3}{R}{R}, Hydroelectric Specimen {2}{U}. Ojer Axonil, a creature that
         # becomes a land, is a spell too, at {2}{R}{R}.
-        for card, turn in ((STONEFORGE, 3), (SPRINGS, 5), (PEAK, 5), (LABORATORY, 4),
+        for card, turn in ((STONEFORGE, 3), (SPRINGS, 5), (PEAK, 5), (LABORATORY, 3),
                            ("Ojer Axonil, Deepest Might // Temple of Power", 4)):
             with self.subTest(card=card):
                 self.assertEqual(castable(["Island", "Mountain"] * 2 + [card], 5, ["Mountain"]),
@@ -785,46 +791,54 @@ class LandEntryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"mana_simulation_chain_ignition: Made-up Land"):
                 sim.run_simulation(list(order), metadata, 1)
 
-    def test_a_fetchland_is_still_played_first_and_cracked_by_name(self):
+    def test_a_fetchland_goes_as_the_land_it_finds_by_its_own_name(self):
         # The kept seven: Polluted Delta, Mountain and five fillers; the
-        # library's one Island card is a basic Island. Turn 1: the Delta (the
-        # module plays a fetch land first) finds the Island, untapped: one
-        # blue, no red. Turn 2: Mountain: one of each.
+        # library's one Island card is a basic Island. Turn 1: the Delta, a
+        # land of one new colour as the Mountain is, by its later name; it
+        # finds the Island, untapped: one blue, no red. Turn 2: Mountain: one
+        # of each.
         stats = pinned_game(["Polluted Delta", "Mountain"] + [RUN_FILLER] * 5, ["Island"] + [RUN_FILLER] * 12)
         self.assertEqual((by_turn(stats, "u_by_turn", (1, 2)), by_turn(stats, "r_by_turn", (1, 2))),
                          ([[1], [1]], [[0], [1]]))
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order, written lowest first: the four spell // land
-    cards; a land that would enter tapped before one that would not; then the
-    fewer colours, Riverpyre Verge and Cascade Bluffs always as two, Cavern of
-    Souls between none and one; the Delta after every other; a tie goes to the later name. Frostboil Snarl is
-    tapped in both lists: no neighbour of it there is an Island or Mountain
-    card."""
+    """The land drop's order, written lowest first: a fetch land with nothing
+    to find; a land that would enter tapped; then the fewer colours no land
+    out makes; a spell // land card before a real land; the fewer colours; the
+    fewer kinds of mana ({C} of Shivan Reef and Cascade Bluffs is one); a tie
+    goes to the later name. Cavern of Souls counts as no colour, and above
+    Riptide Laboratory for its three kinds. Frostboil Snarl is tapped in both
+    lists: no neighbour of it there is an Island or Mountain card."""
 
-    # On an empty battlefield, where Reflecting Pool makes nothing.
-    ORDER = [
-        LABORATORY, PEAK, SPRINGS, STONEFORGE,
+    TWO_COLOURS = ["City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence"]
+    # On an empty battlefield, where Reflecting Pool makes nothing, Cascade
+    # Bluffs {C} and Riverpyre Verge {R}, and no library holds an Island.
+    REAL = [
+        "Polluted Delta",
         SNARL, "Stormcarved Coast", "Sulfur Falls", "Turbulent Springs",
-        POOL, "Riptide Laboratory", "Cavern of Souls",
-        "Island", "Mountain", OTAWARA,
-        BLUFFS, "City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence",
-        "Riverglide Pathway // Lavaglide Pathway", VERGE, "Shivan Reef", "Spirebluff Canal", "Steam Vents",
-        "Training Center",
-        "Polluted Delta"]
+        POOL, BLUFFS, "Riptide Laboratory", "Cavern of Souls"]
+    COLOURED = [
+        "Island", "Mountain", OTAWARA, VERGE,
+        *TWO_COLOURS, "Riverglide Pathway // Lavaglide Pathway", "Spirebluff Canal", "Steam Vents",
+        "Training Center", "Shivan Reef"]
+    ORDER = [REAL[0], STONEFORGE, *REAL[1:], LABORATORY, PEAK, SPRINGS, *COLOURED]
 
-    # On turn 4 beside Steam Vents and two Islands: Spirebluff Canal enters
-    # tapped, the other lands with a condition on the battlefield untapped,
-    # and the Pool makes {U} or {R}.
+    # The paid mulligan's: every real land before a spell // land card.
+    BOTTOM_ORDER = [*REAL, *COLOURED, STONEFORGE, LABORATORY, PEAK, SPRINGS]
+
+    # On turn 4 beside three Shivan Reefs: no colour is new; Spirebluff Canal
+    # and, with no Island or Mountain out, Sulfur Falls enter tapped, and the
+    # Verge makes {R} alone; the Bluffs make {U} or {R}, and the Pool copies
+    # the Reefs' {C} too.
     LATE_ORDER = [
-        LABORATORY, PEAK, SPRINGS, STONEFORGE,
-        SNARL, "Spirebluff Canal",
+        STONEFORGE, SNARL, "Spirebluff Canal", "Sulfur Falls",
+        LABORATORY, PEAK, SPRINGS,
         "Riptide Laboratory", "Cavern of Souls",
-        "Island", "Mountain", OTAWARA,
-        BLUFFS, "City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence", POOL,
-        "Riverglide Pathway // Lavaglide Pathway", VERGE, "Shivan Reef", "Steam Vents", "Stormcarved Coast",
-        "Sulfur Falls", "Training Center", "Turbulent Springs"]
+        "Island", "Mountain", OTAWARA, VERGE,
+        *TWO_COLOURS, "Riverglide Pathway // Lavaglide Pathway", "Steam Vents", "Stormcarved Coast",
+        "Training Center", "Turbulent Springs",
+        BLUFFS, POOL, "Shivan Reef"]
 
     def held(self, hand, bottom=(), last=1):
         return sorted(card for card in kept(hand, bottom=bottom, last=last).hand if card != BLANK)
@@ -838,13 +852,11 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual(self.held(hand), [lower])
 
     def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
-        # Three Deltas (made up: the deck has one) go first and find the
-        # Vents, then an Island, blue level with red, then the lowest card,
-        # an Island.
+        # Three Reefs (made up: the deck has one) go first.
         for lower, higher in zip(self.LATE_ORDER, self.LATE_ORDER[1:]):
             with self.subTest(lower=lower, higher=higher):
-                hand, bottom = ["Polluted Delta"] * 3 + [higher, lower], ["Island", "Island", "Steam Vents"]
-                self.assertEqual((self.held(hand, bottom, 3), self.held(hand, bottom, 4)),
+                hand = ["Shivan Reef"] * 3 + [higher, lower]
+                self.assertEqual((self.held(hand, last=3), self.held(hand, last=4)),
                                  (sorted([lower, higher]), [lower]))
 
     def test_the_snarl_beside_an_island_stands_among_the_lands_of_both_colours(self):
@@ -864,9 +876,8 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual(self.held(["Polluted Delta", *hand], ["Island"], 2), [lower])
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
-        # Either of the two held six times. The place is that of the first
-        # land drop.
-        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+        # Either of the two held six times.
+        for lower, higher in zip(self.BOTTOM_ORDER, self.BOTTOM_ORDER[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     self.assertEqual(bottomed(seven), (2, lower, 6))
@@ -876,8 +887,8 @@ class LandOrderTests(unittest.TestCase):
         # nothing.
         lands = {entry["name"] for entry in DECK["decklist"] if "Land" in METADATA[entry["name"]]["type_line"]
                  and METADATA[entry["name"]].get("layout") != "transform"}
-        self.assertEqual((sorted(self.ORDER), sorted(self.LATE_ORDER)),
-                         (sorted(lands), sorted(lands - {"Polluted Delta"})))
+        self.assertEqual((sorted(self.ORDER), sorted(self.BOTTOM_ORDER), sorted(self.LATE_ORDER)),
+                         (sorted(lands), sorted(lands), sorted(lands - {"Polluted Delta"})))
 
 
 class DeckTests(unittest.TestCase):

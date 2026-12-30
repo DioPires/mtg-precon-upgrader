@@ -26,12 +26,11 @@ Forest card, basic or not, which enters as its own text says (ForestSearchTests)
 
 How the module plays Kodama's Reach (its choices, where the card leaves them
 to the player): it takes as many basics as the library holds, up to two. The
-first goes onto the battlefield tapped: an Island while the lands out that
-make {U} are no more than those that make {G}, else a Forest, falling back to
-the other. The second is chosen the same way, the first counted among the
-lands out: if no land was played this turn it is played as the land drop,
-untapped; otherwise it goes to the hand. The module never shuffles after a
-search.
+first goes onto the battlefield tapped: one of a colour that no land out
+makes; with none missing the Island, the later name, falling back to the
+Forest. The second is chosen the same way, the first counted among the lands
+out: if no land was played this turn it is played as the land drop, untapped;
+otherwise it goes to the hand. The module never shuffles after a search.
 
 The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 2026-11-30): the pool is looked at after the land drop and after each card
@@ -213,32 +212,32 @@ class RampCastTests(unittest.TestCase):
                          (1, ["Birds of Paradise", "Llanowar Elves"]))
 
     def test_a_mana_creature_cost_is_spent_before_the_next_card(self):
-        # Islands on turns 1 and 2, the Forest on turn 3: three mana pay for
+        # Islands on turns 1 and 2, the Forest drawn on turn 3: three mana pay for
         # Llanowar Elves ({G}) or Kodama's Reach ({2}{G}), not both. The module
         # casts the Elves first (its order), so the Reach stays in the hand.
-        game = kept(["Island", "Island", "Forest", "Llanowar Elves", "Kodama's Reach"], bottom=["Forest", "Island"],
-                    last=3)
+        game = kept(["Island", "Island", "Llanowar Elves", "Kodama's Reach"], [BLANK, BLANK, "Forest"],
+                    ["Forest", "Island"], last=3)
         self.assertEqual((list(game.creatures), game.hand), (["Llanowar Elves"], ["Kodama's Reach"] + [BLANK] * 5))
 
     def test_an_untapped_land_a_search_finds_pays_for_the_next_card(self):
         # Three Visits or Nature's Lore ({1}{G}), then Kodama's Reach ({2}{G});
         # the library's Forest cards are basic Forests, which enter untapped.
-        # Islands first, the Forest last. (A) Turn 4, Island, Island, Island,
+        # Islands first, the Forest drawn last. (A) Turn 4, Island, Island, Island,
         # Forest: the search takes the Forest's {G} and an Island, leaving
         # {U}{U}; the found Forest adds {G}, the only green left, and the Reach
-        # is cast. (B) Turn 3, Island, Island, Forest: the search leaves {U};
+        # is cast (both Islands, one to the hand). (B) Turn 3, Island, Island, Forest: the search leaves {U};
         # with the found Forest's {G} that is two mana, one short of the Reach.
         # (C) The same turn with no Forest in the library: the search has
         # nothing to find and stays in the hand, and the three mana cast the
         # Reach, which puts one of the two Islands into the hand.
         for search in ("Three Visits", "Nature's Lore"):
-            hand = ["Island", "Island", "Forest", search, "Kodama's Reach"]
-            for case, extra, library, turn, want in (
-                    ("A", ["Island"], ["Forest", "Island", "Island"], 4, ["Island"]),
-                    ("B", [], ["Forest", "Island", "Island"], 3, ["Kodama's Reach"]),
-                    ("C", [], ["Island", "Island"], 3, ["Island", search])):
+            for case, library, turn, want in (
+                    ("A", ["Forest", "Island", "Island"], 4, ["Island"]),
+                    ("B", ["Forest", "Island", "Island"], 3, ["Kodama's Reach"]),
+                    ("C", ["Island", "Island"], 3, ["Island", search])):
                 with self.subTest(search=search, case=case):
-                    self.assertEqual(held(kept([*extra, *hand], bottom=library, last=turn)), want)
+                    hand = ["Island"] * (turn - 1) + [search, "Kodama's Reach"]
+                    self.assertEqual(held(kept(hand, [BLANK] * (turn - 1) + ["Forest"], library, turn)), want)
 
     def test_a_mana_creature_makes_no_mana_the_turn_it_is_cast(self):
         # One Forest, no other land: turn 1 the creature is cast with the
@@ -356,14 +355,15 @@ class CastOrderTests(unittest.TestCase):
         # Islands on turns 1 to 4: no green, nothing is cast. Turn 5 draws a
         # Forest: {U}{U}{U}{U}{G}. Three Visits takes the {G} and a {U} and
         # finds a Forest ({G}); Nature's Lore the same; {U}{U}{G} are left and
-        # pay Kodama's Reach: four lands make {U}, three {G}: a Forest, tapped;
-        # four and four: the Island, to the hand. Turn 6: that Island: five
-        # Islands, four Forests.
+        # pay Kodama's Reach: no colour is missing: the Island, tapped, by its
+        # name; the Forest left, to the hand. Turn 6: that Forest: five Islands,
+        # four Forests.
         hand, draws = ["Island"] * 4 + ["Three Visits", "Nature's Lore", "Kodama's Reach"], [BLANK] * 4 + ["Forest"]
         library = ["Forest", "Forest", "Forest", "Island"]
         game = kept(hand, draws, library, last=5)
         self.assertEqual((held(game), list(game.lands[4:]), game.tapped, points(game)),
-                         (["Island"], ["Forest"] * 4, {7}, [(4, 1, 0, 0), (3, 1, 0, 0), (2, 1, 0, 0), (0, 0, 0, 0)]))
+                         (["Forest"], ["Forest"] * 3 + ["Island"], {7},
+                          [(4, 1, 0, 0), (3, 1, 0, 0), (2, 1, 0, 0), (0, 0, 0, 0)]))
         self.assertEqual(points(kept(hand, draws, library, last=6)), [(5, 4, 0, 0)])
 
 
@@ -519,11 +519,11 @@ class ForestSearchTests(unittest.TestCase):
     enters tapped, then one of both colours before a Forest. ``bottom`` lists
     the library's lands, the lowest first. figures: total, {U}, {G}, Zimone."""
 
-    def each_search(self, seven, bottom, want):
+    def each_search(self, seven, bottom, want, draws=()):
         """The figures of the turns ``want`` names, for each of the two cards."""
         for search in ("Three Visits", "Nature's Lore"):
             with self.subTest(search=search, library=bottom):
-                stats = one_game([*seven, search], bottom=bottom)
+                stats = one_game([*seven, search], draws, bottom)
                 self.assertEqual({turn: figures(stats, turn) for turn in want}, want)
 
     def test_an_untapped_land_of_both_colours_is_taken_before_a_forest(self):
@@ -561,24 +561,23 @@ class ForestSearchTests(unittest.TestCase):
         self.assertEqual([figures(stats, turn) for turn in (2, 3, 4)], [(2, 1, 2, 0), (3, 1, 3, 1), (4, 1, 4, 1)])
 
     def test_the_untapped_land_found_pays_for_the_next_card(self):
-        # Islands on turns 1 to 3 (the land drop's order), the Forest on turn
-        # 4: {U}{U}{U}{G}, 4. The search takes the {G} and a {U}; Breeding
+        # Islands on turns 1 to 3, the Forest drawn on turn 4:
+        # {U}{U}{U}{G}, 4. The search takes the {G} and a {U}; Breeding
         # Pool's {G} and the {U}{U} left pay Kodama's Reach ({2}{G}), which
         # puts the library's one basic, a Forest, out tapped. Turn 5: six
         # lands, three Islands, two Forests and the Pool: 6, 4 blue, 3 green.
-        self.each_search(["Island", "Island", "Island", "Forest", "Kodama's Reach"], ["Forest", "Breeding Pool"],
-                         {4: (4, 3, 1, 1), 5: (6, 4, 3, 1)})
+        self.each_search(["Island", "Island", "Island", "Kodama's Reach"], ["Forest", "Breeding Pool"],
+                         {4: (4, 3, 1, 1), 5: (6, 4, 3, 1)}, [FILLER] * 3 + ["Forest"])
 
     def test_kodamas_reach_chooses_its_basics_beside_the_dual_found(self):
-        # Islands on turns 1 and 2, the Forest on turn 3: {G} and {U} pay the
-        # search, which takes Breeding Pool. Turn 4 (no land): 4 pay Kodama's
-        # Reach ({2}{G}): three lands out make {U}, two {G}, so its first
-        # basic is a Forest (tapped); then three and three, the Island (not the
-        # second Forest), the land drop. Turn 5: three Islands, two Forests, the Pool: 6, 4 blue,
-        # 3 green.
+        # Turn 1 the Island, turn 2 the Forest: {G} and {U} pay the search,
+        # which takes Breeding Pool. Turn 3 the second Island: 4 pay Kodama's
+        # Reach ({2}{G}): no colour is missing: the Island (tapped), by its
+        # name, and a Forest, to the hand. Turn 4: three Islands, two Forests,
+        # the Pool: 6, 4 blue, 3 green.
         self.each_search(["Island", "Island", "Forest", "Kodama's Reach"],
                          ["Forest", "Forest", "Island", "Breeding Pool"],
-                         {3: (3, 2, 1, 1), 5: (6, 4, 3, 1)})
+                         {3: (4, 3, 2, 1), 4: (6, 4, 3, 1)})
 
     def test_a_dual_found_is_no_basic_land_for_sodden_verdure(self):
         # Turn 1 Forest, turn 2 Reliquary Tower (untapped; the Verdure would
@@ -592,10 +591,9 @@ class KodamasReachTests(unittest.TestCase):
     """Kodama's Reach ({2}{G}): "Search your library for up to two basic land
     cards, reveal those cards, put one onto the battlefield tapped and the
     other into your hand, then shuffle." Which basic is which is the module's
-    choice (owner decision 2026-12-28 for the one that goes to the hand): each
-    by the scarcer colour, an Island while the lands out that make {U} are no
-    more than those that make {G}, else a Forest, else the other; the first,
-    tapped, counts for the second. Here turn 3's land drop is made and its
+    choice, the one order of lands (owner decision 7, 2026-12-30): each the
+    basic of a colour that no land out makes, and with none missing the Island,
+    the later name, else the other. Here turn 3's land drop is made and its
     three lands pay the Reach; the basic in the hand is turn 4's land drop.
     ``bottom`` lists the library's basics, the lowest first. figures: total,
     {U}, {G}, Zimone."""
@@ -604,36 +602,25 @@ class KodamasReachTests(unittest.TestCase):
         stats = one_game([*lands, "Kodama's Reach"], bottom=bottom)
         self.assertEqual({turn: figures(stats, turn) for turn in want}, want)
 
-    def test_the_basic_for_the_hand_is_of_the_scarcer_colour(self):
-        # Island, Forest, Forest: one land makes {U}, two {G}: the first is an
-        # Island; two and two, a tie: again an Island, wherever a Forest lies.
-        # Turn 4: three Islands, two Forests: 5, 3 blue, 2 green.
+    def test_with_no_colour_missing_both_are_the_later_name(self):
+        # Island, Forest, Forest: no colour is missing: an Island, and again
+        # an Island, wherever a Forest lies. Turn 4: three Islands, two
+        # Forests: 5, 3 blue, 2 green.
         for bottom in (["Forest", "Island", "Island"], ["Island", "Forest", "Island"], ["Island", "Island", "Forest"]):
             with self.subTest(library=bottom):
                 self.played(["Island", "Forest", "Forest"], bottom, {3: (3, 1, 2, 1), 4: (5, 3, 2, 1)})
 
-    def test_the_first_basic_counts_for_the_second(self):
-        # Command Tower ({G} or {U}), Island, Forest: two make {U}, two {G}:
-        # the first is an Island; three and two: the second is a Forest.
-        # Turn 4: the Tower, two Islands, two Forests: 5, 3 blue, 3 green.
-        for bottom in (["Island", "Island", "Forest"], ["Forest", "Island", "Island"]):
+    def test_the_first_is_of_the_missing_colour(self):
+        # Three Forests: {U} is missing: the Island, wherever a Forest lies,
+        # and the Forest to the hand. Turn 4: 5, 1 blue, 4 green.
+        for bottom in (["Forest", "Island"], ["Island", "Forest"]):
             with self.subTest(library=bottom):
-                self.played(["Command Tower", "Island", "Forest"], bottom, {3: (3, 2, 2, 1), 4: (5, 3, 3, 1)})
-
-    def test_the_lands_in_the_hand_do_not_count(self):
-        # As above with a second Forest in the hand (the land drop's order:
-        # the Tower, the Island, a Forest): on the battlefield three make {U}
-        # and two {G}, so the second is a Forest all the same (with the hand's
-        # Forest counted, a tie: an Island). Turn 4 plays one Forest, turn 5
-        # the other: 6, 3 blue, 4 green.
-        self.played(["Command Tower", "Island", "Forest", "Forest"], ["Island", "Island", "Forest"],
-                    {4: (5, 3, 3, 1), 5: (6, 3, 4, 1)})
+                self.played(["Forest"] * 3, bottom, {3: (3, 0, 3, 0), 4: (5, 1, 4, 1)})
 
     def test_with_one_basic_type_left_the_other_goes_to_the_hand(self):
-        # Island, Forest, Forest: the first is the one Island; two and two
-        # ask for an Island, none is left: a Forest: 2 blue, 3 green. The
-        # Tower, Island, Forest: the first is an Island; three and two ask for
-        # a Forest, none is left: an Island: 4 blue, 2 green.
+        # Island, Forest, Forest: the first is the one Island; then a Forest:
+        # 2 blue, 3 green. The Tower, Island, Forest, and no Forest left: two
+        # Islands: 4 blue, 2 green.
         self.played(["Island", "Forest", "Forest"], ["Forest", "Island", "Forest"], {4: (5, 2, 3, 1)})
         self.played(["Command Tower", "Island", "Forest"], ["Island", "Island"], {4: (5, 4, 2, 1)})
 
@@ -715,8 +702,7 @@ class VineglimmerSnarlTests(unittest.TestCase):
     def test_a_basic_kodamas_reach_puts_into_the_hand_is_revealed(self):
         # Command Tower, Island, Forest; turn 3's three mana pay Kodama's
         # Reach ({2}{G}), after the land drop: an Island onto the battlefield
-        # tapped (two lands out make {U}, two {G}), the library's other basic
-        # to the hand. Turn 4 draws the Snarl. Two Islands in the library: one
+        # tapped, the library's other basic to the hand. Turn 4 draws the Snarl. Two Islands in the library: one
         # is in the hand, the Snarl enters untapped: Tower, two Islands,
         # Forest, Snarl: 5, 4 blue, 3 green. One Island: it is on the
         # battlefield, nothing to reveal: tapped: 4, 3 blue, 2 green.
@@ -743,10 +729,9 @@ class LandTableTests(unittest.TestCase):
     """Each land of the deck read from its card (data/card-metadata.json) and
     the hand-read table (tests/fixtures/goldfish_mana.json), through the whole
     simulation run. Zimone, Infinite Analyst costs {1}{G}{U}. Island adds
-    {U}, Forest {G}. How the module ranks the land drop (its choice): an
-    untapped land before a tapped one, then a land that makes both {U} and {G}
-    before one that makes one of them; equal ranks go by name, last name
-    first (Island before Forest)."""
+    {U}, Forest {G}. The land drop: an untapped land before a tapped one, then
+    the most colours no land out makes, then the most colours, then the most
+    kinds of mana, {C} one of them, then the later name."""
 
     def test_dreamroot_cascade_makes_green_or_blue(self):
         # Dreamroot Cascade: "enters tapped unless you control two or more
@@ -803,9 +788,7 @@ class LandTableTests(unittest.TestCase):
         # Fabled Passage: "{T}, Sacrifice this land: Search your library for a
         # basic land card, put it onto the battlefield tapped, then shuffle.
         # Then if you control four or more lands, untap that land." The
-        # module's basic search takes an Island while the lands out that make
-        # {U} are no more than those that make {G}, else a Forest, falling
-        # back to the other; here the library's only basic is a Forest.
+        # library's only basic here is a Forest.
         # (A) The Passage is the only land of the kept seven (Sol Ring is the
         # second mana card the hand keeps on): the first land drop. The
         # Forest enters tapped (one land): no mana on turn 1 and a tapped
@@ -822,46 +805,47 @@ class LandTableTests(unittest.TestCase):
                           bottom=["Forest"])
         self.assertEqual((figures(fourth, 3), figures(fourth, 4)), ((3, 3, 0, 0), (4, 3, 1, 1)))
 
-    def test_fabled_passage_keeps_its_rank_as_an_untapped_land_of_both_colours(self):
-        # The module ranks Fabled Passage as an untapped land that makes {U}
-        # and {G} (the plan keeps that rank), above a Forest. Kept seven:
-        # Forest and the Passage; the library's only basic is an Island.
-        # Turn 1: the Passage, cracked for the Island, which enters tapped
-        # (one land): no mana and a tapped land drop. Turn 2: Forest, two
-        # mana, an untapped drop. Turn 3: no land, two mana.
+    def test_fabled_passage_goes_as_the_basic_it_finds_would_enter(self):
+        # The library's only basic is of the colour that is missing. Below four
+        # lands it enters tapped: turn 1 the Forest, turn 2 the Passage for the
+        # Island, a tapped land drop: 1. Turn 3: 2.
         stats = one_game(["Forest", "Fabled Passage"], bottom=["Island"])
         self.assertEqual(([stats["mana_by_turn"][turn][0] for turn in (1, 2, 3)],
                           {turn: stats["tapped_land_turns"][turn] for turn in (1, 2)}),
-                         ([0, 2, 2], {1: 1, 2: 0}))
+                         ([1, 1, 2], {1: 0, 2: 1}))
+        # Beside Reliquary Tower, untapped, {C}: after it as the third land,
+        # before it as the fourth.
+        for islands, played in ((2, TOWER), (3, "Forest")):
+            with self.subTest(islands=islands):
+                game = kept(["Island"] * islands + [TOWER], [BLANK] * islands + [PASSAGE], ["Forest"], islands + 1)
+                self.assertEqual((game.lands[-1], game.tapped), (played, set()))
 
-    def test_a_fabled_passage_with_no_basic_to_find_uses_up_the_land_drop(self):
-        # No basic land in the library. Turn 1: the Passage keeps its rank and
-        # goes before the Island in the hand; sacrificed, it finds nothing:
-        # no mana, no land that entered tapped, and the Island waits. Turn 2:
-        # the Island, {U}. Turn 3 (no land): {U}.
+    def test_a_fabled_passage_with_no_basic_to_find_goes_last(self):
+        # No basic land in the library. Turn 1: the Island, {U}. Turn 2: the
+        # Passage; sacrificed, it finds nothing: no mana, no land that entered
+        # tapped.
         stats = one_game(["Island", "Fabled Passage"])
         self.assertEqual(([figures(stats, turn) for turn in (1, 2, 3)], stats["tapped_land_turns"]),
-                         ([(0, 0, 0, 0), (1, 1, 0, 0), (1, 1, 0, 0)], {1: 0, 2: 0}))
+                         ([(1, 1, 0, 0), (1, 1, 0, 0), (1, 1, 0, 0)], {1: 0, 2: 0}))
 
     def test_a_fabled_passage_that_found_nothing_is_no_other_land_for_the_sanctum(self):
         # The Passage puts no land out (owner decision 2026-12-28; it stayed
         # as a land with no mana before). No basic land in the library.
         # Botanical Sanctum: "enters tapped unless you control two or fewer
-        # other lands." Untapped lands of both colours go by name, last name
-        # first: Yavimaya Coast, the Passage (nothing), Command Tower, the
-        # Sanctum. Turn 4: two other lands, untapped: 3 of either colour,
-        # Zimone (tapped beside a Passage that stayed: 2).
-        stats = one_game(["Yavimaya Coast", "Fabled Passage", "Command Tower", "Botanical Sanctum"])
+        # other lands." Turn 1 the Passage (nothing), then Yavimaya Coast and
+        # Command Tower, drawn. Turn 4 draws the Sanctum: two other lands,
+        # untapped: 3 of either colour, Zimone (tapped beside a Passage that
+        # stayed: 2).
+        stats = one_game(["Fabled Passage"], [FILLER, "Yavimaya Coast", "Command Tower", "Botanical Sanctum"])
         self.assertEqual([figures(stats, turn) for turn in (1, 2, 3, 4)],
-                         [(1, 1, 1, 0), (1, 1, 1, 0), (2, 2, 2, 0), (3, 3, 3, 1)])
+                         [(0, 0, 0, 0), (1, 1, 1, 0), (2, 2, 2, 0), (3, 3, 3, 1)])
 
     def test_a_fabled_passage_that_found_nothing_is_no_other_land_for_the_cascade(self):
         # Dreamroot Cascade: "enters tapped unless you control two or more
-        # other lands." The Passage (nothing), the Island (untapped, before
-        # the Cascade, which would enter tapped), the Cascade on turn 3 beside
-        # one other land, tapped: {U} (2 mana beside a Passage that stayed).
-        # Turn 4 (no land): 2, 2 blue, 1 green.
-        stats = one_game(["Fabled Passage", "Island", "Dreamroot Cascade"])
+        # other lands." The Passage (nothing), Otawara, drawn, the Cascade,
+        # drawn on turn 3, beside one other land, tapped: {U} (2 mana beside a
+        # Passage that stayed). Turn 4 (no land): 2, 2 blue, 1 green.
+        stats = one_game(["Fabled Passage"], [FILLER, "Otawara, Soaring City", "Dreamroot Cascade"])
         self.assertEqual([figures(stats, turn) for turn in (1, 2, 3, 4)],
                          [(0, 0, 0, 0), (1, 1, 0, 0), (1, 1, 0, 0), (2, 2, 1, 0)])
 
@@ -948,36 +932,34 @@ class SimicGrowthChamberTests(unittest.TestCase):
                          [[(0, 0, 1, 0)], [(0, 0, 1, 0)], [(1, 1, 1, 0)]])
 
     def test_fabled_passage_counts_it_for_both_colours(self):
-        # Alone it makes as much blue as green: an Island, though a Forest lies
-        # lower. Beside an Island (turn 1) blue leads: a Forest, though an
-        # Island lies lower.
-        self.assertEqual(kept([CHAMBER], [BLANK, PASSAGE], ["Forest", "Island"], last=2).lands, [CHAMBER, "Island"])
+        # The Island, then the Chamber: no colour is missing: the Island, by
+        # its name. (Were the Chamber of no green, the Forest.)
         self.assertEqual(kept([CHAMBER, "Island"], [BLANK, BLANK, PASSAGE], ["Island", "Forest"], last=3).lands,
-                         ["Island", CHAMBER, "Forest"])
+                         ["Island", CHAMBER, "Island"])
 
     def test_kodamas_reach_counts_it_for_both_colours(self):
         # Turn 1 the Island, turn 2 the Chamber; turn 3 draws the Reach and no
-        # land: {U}{U}{G} pay it. Two blue and one green out: a Forest, tapped;
-        # two and two: an Island, the land drop.
+        # land: {U}{U}{G} pay it. No colour is missing: an Island, tapped, and
+        # an Island, the land drop. (Were the Chamber of no green, a Forest.)
         game = kept([CHAMBER, "Island"], [BLANK, BLANK, "Kodama's Reach"], ["Forest", "Island", "Forest", "Island"],
                     last=3)
         self.assertEqual((game.lands, game.tapped, points(game)),
-                         (["Island", CHAMBER, "Forest", "Island"], {2}, [(2, 1, 0, 0), (1, 0, 0, 0)]))
+                         (["Island", CHAMBER, "Island", "Island"], {2}, [(2, 1, 0, 0), (1, 0, 0, 0)]))
 
 
 class SearchCardsTests(unittest.TestCase):
     """Which cards a search takes and which it leaves, off the lands out and
     the hand: the record says neither."""
 
-    def test_of_two_untapped_duals_the_lower_in_the_library_is_taken(self):
+    def test_of_two_untapped_duals_the_later_name_is_taken(self):
         # Turn 2, two Forests out: Breeding Pool and Sodden Verdure would both
-        # enter untapped and make both colours.
+        # enter untapped and make both colours, wherever they lie.
         for search in ("Three Visits", "Nature's Lore"):
-            for lower, higher in (("Breeding Pool", "Sodden Verdure"), ("Sodden Verdure", "Breeding Pool")):
-                with self.subTest(search=search, lower=lower):
-                    game = kept(["Forest", "Forest", search], bottom=["Forest", lower, higher], last=2)
+            for library in (["Breeding Pool", "Sodden Verdure"], ["Sodden Verdure", "Breeding Pool"]):
+                with self.subTest(search=search, library=library):
+                    game = kept(["Forest", "Forest", search], bottom=["Forest", *library], last=2)
                     self.assertEqual((game.lands, game.tapped, game.library[:2]),
-                                     (["Forest", "Forest", lower], set(), ["Forest", higher]))
+                                     (["Forest", "Forest", "Sodden Verdure"], set(), ["Forest", "Breeding Pool"]))
 
     def test_a_search_with_nothing_to_find_stays_in_the_hand(self):
         # Turn 3's three lands pay each of them. A Forest card for Three
@@ -991,10 +973,10 @@ class SearchCardsTests(unittest.TestCase):
                 game = kept(["Island", "Forest", "Forest", search], bottom=library, last=3)
                 self.assertEqual((held(game), game.lands), ([search], ["Island", "Forest", "Forest"]))
 
-    def test_kodamas_reach_with_no_land_drop_plays_the_scarcer_colour(self):
+    def test_kodamas_reach_with_no_land_drop_plays_the_second_basic(self):
         # Three Forests; turn 4 draws the Reach and no land. No blue: an
-        # Island, tapped; one blue and three green: an Island again, though a
-        # Forest lies lower, untapped as the land drop: {U} at that point.
+        # Island, tapped; then an Island again, by name, though a Forest lies
+        # lower, untapped as the land drop: {U} at that point.
         game = kept(["Forest"] * 3, [BLANK] * 3 + ["Kodama's Reach"], ["Forest", "Island", "Island"], last=4)
         self.assertEqual((game.lands, game.tapped, held(game), points(game)),
                          (["Forest"] * 3 + ["Island"] * 2, {3}, [], [(0, 3, 0, 0), (1, 0, 0, 0)]))
@@ -1005,14 +987,15 @@ class SearchCardsTests(unittest.TestCase):
         self.assertEqual((game.lands, game.tapped, game.land_drop, points(game)),
                          (["Forest"] * 3 + ["Island"], {3}, None, [(0, 3, 0, 0), (0, 0, 0, 0)]))
 
-    def test_fabled_passage_finds_the_scarcer_colour(self):
-        # Island, Island, Forest out: a Forest, though an Island lies lower;
-        # the fourth land, so untapped. Island, Forest out, as many of each: an
-        # Island, though a Forest lies lower; the third land, tapped.
-        game = kept(["Island", "Forest", "Island"], [BLANK] * 3 + [PASSAGE], ["Island", "Forest"], last=4)
-        self.assertEqual((game.lands, game.tapped), (["Island", "Island", "Forest", "Forest"], set()))
-        game = kept(["Island", "Forest"], [BLANK] * 2 + [PASSAGE], ["Forest", "Island"], last=3)
-        self.assertEqual((game.lands, game.tapped), (["Island", "Forest", "Island"], {2}))
+    def test_fabled_passage_finds_the_missing_colour_then_the_later_name(self):
+        # One of each basic in the library, either way up.
+        for hand, found, tapped in ((["Island", "Island"], "Forest", {2}), (["Forest", "Forest"], "Island", {2}),
+                                    (["Island", "Forest"], "Island", {2}),
+                                    (["Island", "Forest", "Island"], "Island", set())):   # the fourth land
+            for library in (["Island", "Forest"], ["Forest", "Island"]):
+                with self.subTest(hand=hand, library=library):
+                    game = kept(hand, [BLANK] * len(hand) + [PASSAGE], library, last=len(hand) + 1)
+                    self.assertEqual((game.lands, game.tapped), ([*hand, found], tapped))
 
     def test_fabled_passage_finds_no_dual(self):
         # "Search your library for a basic land card": Breeding Pool ("Land -
@@ -1100,18 +1083,17 @@ class LandFactsTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order, written lowest first: a land that enters tapped
-    before one that does not; among each a land of {C}, then one of one colour,
-    then one of both; a tie goes to the later name. Fabled Passage counts as an
-    untapped land of both colours. Vineglimmer Snarl, whose place the hand
-    decides, stands apart."""
+    """The land drop's order, written lowest first: Fabled Passage with
+    nothing to find; a land that enters tapped before one that does not; among
+    each a land of {C}, then one of one colour, then one of both, then one of
+    both and {C}; a tie goes to the later name. Vineglimmer Snarl, whose place
+    the hand decides, stands apart."""
 
     TAPPED = ["Dreamroot Cascade", "Hinterland Harbor", "Simic Growth Chamber", "Sodden Verdure",
               "Turbulent Wilderness"]
-    ORDER = [*TAPPED, "Alchemist's Refuge", "Fountainport", "Hall of Oracles", "Opal Palace", "Reliquary Tower",
-             "Rogue's Passage", "Forest", "Island", "Otawara, Soaring City", "Botanical Sanctum", "Breeding Pool",
-             "Command Tower", "Exotic Orchard", "Fabled Passage", "Flooded Grove", "Overflowing Basin",
-             "Yavimaya Coast"]
+    ORDER = [PASSAGE, *TAPPED, "Alchemist's Refuge", "Fountainport", "Hall of Oracles", "Opal Palace",
+             "Reliquary Tower", "Rogue's Passage", "Forest", "Island", "Otawara, Soaring City", "Botanical Sanctum",
+             "Breeding Pool", "Command Tower", "Exotic Orchard", "Overflowing Basin", "Flooded Grove", "Yavimaya Coast"]
 
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
         # Turn 1, nothing out.
@@ -1220,7 +1202,7 @@ class MulliganTests(unittest.TestCase):
         # it would be below a Forest or an Island and bottomed for it.) With
         # nothing left to reveal it goes last, on turn 6, tapped. A floor.
         colourless = ["Rogue's Passage", TOWER, "Opal Palace", "Hall of Oracles", "Fountainport"]
-        both = ["Yavimaya Coast", "Overflowing Basin", "Flooded Grove", "Exotic Orchard", "Command Tower"]
+        both = ["Yavimaya Coast", "Flooded Grove", "Overflowing Basin", "Exotic Orchard", "Command Tower"]
         for card, five in ((WILDERNESS, colourless), ("Sodden Verdure", colourless), ("Forest", both),
                            ("Island", both)):
             with self.subTest(card=card):
@@ -1262,24 +1244,24 @@ class CastableSpellTests(unittest.TestCase):
     counts."""
 
     def test_which_cards_in_the_hand_count(self):
-        # Islands on turns 1 and 2, Forests on turns 3 and 4: {U}, {U}{U},
-        # {U}{U}{G}, {U}{U}{G}{G}; a Forest at the library's bottom. A mana
-        # card is cast, and gone, on the first turn that pays for it.
+        # Island, Forest, Island, Forest: {U}, {U}{G}, {U}{U}{G},
+        # {U}{U}{G}{G}; a Forest at the library's bottom. A mana card is cast,
+        # and gone, on the first turn that pays for it.
         lands = ["Island", "Island", "Forest", "Forest"]
-        for turn, cards in ((1, ("Sol Ring",)), (2, ("Arcane Signet", "Simic Signet")),
-                            (3, ("Birds of Paradise", "Llanowar Elves", "Kami of Whispered Hopes", "Three Visits",
-                                 "Nature's Lore", "Kodama's Reach")), (None, (TOWER, CHAMBER))):
+        for turn, cards in ((1, ("Sol Ring",)), (2, ("Arcane Signet", "Simic Signet", "Birds of Paradise",
+                                                             "Llanowar Elves", "Three Visits", "Nature's Lore")),
+                            (3, ("Kami of Whispered Hopes", "Kodama's Reach")), (None, (TOWER, CHAMBER))):
             for card in cards:
                 with self.subTest(card=card):
                     self.assertEqual(castable([*lands, card], 4, bottom=["Forest"]),
                                      [int(each == turn) for each in (1, 2, 3, 4)])
         for card, want in (("Stonecoil Serpent", [1, 1, 1, 1]),         # {X}
                            ("Swan Song", [1, 1, 1, 1]),                 # {U}
-                           ("Hardened Scales", [0, 0, 1, 1]),           # {G}
-                           ("Counterspell", [0, 1, 1, 1]),              # {U}{U}
-                           ("Mathemagics", [0, 1, 1, 1]),               # {X}{X}{U}{U}
+                           ("Hardened Scales", [0, 1, 1, 1]),           # {G}
+                           ("Counterspell", [0, 0, 1, 1]),              # {U}{U}
+                           ("Mathemagics", [0, 0, 1, 1]),               # {X}{X}{U}{U}
                            ("Primordial Hydra", [0, 0, 0, 1]),          # {X}{G}{G}
-                           ("The Goose Mother", [0, 0, 1, 1]),          # {X}{G}{U}
+                           ("The Goose Mother", [0, 1, 1, 1]),          # {X}{G}{U}
                            ("Reality Shift", [0, 1, 1, 1]),             # {1}{U}
                            ("Fierce Guardianship", [0, 0, 1, 1]),       # {2}{U}; free beside a commander: low
                            ("Zegana, Utopian Speaker", [0, 0, 0, 1]),   # {2}{G}{U}

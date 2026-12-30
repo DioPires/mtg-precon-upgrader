@@ -6,11 +6,11 @@ symbol is one mana that either of its colours pays (owner decision
 2026-11-30).
 
 The land tests read the card texts in data/card-metadata.json (2026-12-21)
-and the simulation's own choices: which land it plays first (a fetch land
-always, else untapped first, then two points for each colour the land would
-make, ties by the later name), which land a fetch finds (with two lands or
-fewer out a shock land for the scarcest colour, else a basic of the scarcest
-colour, else the first it can find), and Turbulent Springs and Turbulent
+and the simulation's own choices: which land it plays first (untapped first,
+then the most colours no land out makes, then the most colours, then the most
+kinds of mana, {C} one of them, ties by the later name), which land a fetch
+finds (the same order, but of lands that bring as many new colours one that
+costs no life first), and Turbulent Springs and Turbulent
 Wetlands untapped from the fourth land drop (DEC-688 / DEC-946).
 """
 
@@ -84,11 +84,11 @@ class HybridCostTests(unittest.TestCase):
 
 class LandTests(unittest.TestCase):
     def test_smoldering_marsh_counts_basic_lands(self):
-        # "This land enters tapped unless you control two or more basic
-        # lands." Swamp, then Island (12 each; the Marsh ranks 4 while it
-        # would enter tapped): the Marsh on turn 3 enters untapped, three
-        # mana. Watery Grave, then Blood Crypt (shock lands, Island Swamp and
-        # Swamp Mountain, not basic): the Marsh enters tapped, two mana.
+        # "This land enters tapped unless you control two or more basic lands."
+        # Swamp, then Island (the Marsh, which would enter tapped, after both):
+        # the Marsh on turn 3 enters untapped, three mana. Watery Grave, then
+        # Blood Crypt (shock lands, Island Swamp and Swamp Mountain, not
+        # basic): the Marsh enters tapped, two mana.
         basics = pinned_game(["Island", "Swamp", "Smoldering Marsh"] + [FILLER] * 4)
         shocks = pinned_game(["Watery Grave", "Blood Crypt", "Smoldering Marsh"] + [FILLER] * 4)
         self.assertEqual((turns(basics, 1, 2, 3), turns(shocks, 1, 2, 3)), ([1, 2, 3], [1, 2, 2]))
@@ -97,11 +97,11 @@ class LandTests(unittest.TestCase):
         # Bloodstained Mire ("a Swamp or Mountain card") and Polluted Delta
         # ("an Island or Swamp card"): "put it onto the battlefield". The
         # fetch land is turn 1's land drop and the library holds one land it
-        # can find. Smoldering Marsh with no basic land out: tapped. Turbulent
+        # can find; Otawara is drawn on turn 2. Smoldering Marsh with no basic land out: tapped. Turbulent
         # Wetlands and Turbulent Springs ("enters tapped unless your opponents
         # control eight or more lands"): tapped before the fourth land drop. A
         # tapped find makes no mana on turn 1 and counts as a tapped land
-        # drop; the Island is turn 2's drop. Watery Grave: untapped (2 life
+        # drop. Watery Grave: untapped (2 life
         # paid). Last case: Swamp, Mountain, Island on turns 1 to 3, then
         # Polluted Delta drawn on turn 4 finds Turbulent Springs as the
         # fourth land: untapped.
@@ -113,7 +113,8 @@ class LandTests(unittest.TestCase):
         }
         got = {}
         for fetch, find in cases:
-            stats = pinned_game([fetch, "Island"] + [FILLER] * 5, [find] + [FILLER] * 12)
+            stats = pinned_game([fetch] + [FILLER] * 6,
+                                [find] + [FILLER] * 10 + ["Otawara, Soaring City", FILLER])
             got[(fetch, find)] = (turns(stats, 1, 2), stats["tapped_land_turns"])
         fourth = pinned_game(["Swamp", "Mountain", "Island"] + [FILLER] * 4,
                              ["Turbulent Springs"] + [FILLER] * 8 + ["Polluted Delta"] + [FILLER] * 3)
@@ -139,18 +140,20 @@ class LandTests(unittest.TestCase):
         stats = pinned_game(["The Grey Havens", "Rogue's Passage"] + [FILLER] * 5)
         self.assertEqual((turns(stats, 1, 2), colours(stats, 2)), ([1, 2], (0, 0, 0)))
 
-    def test_a_fetch_land_is_played_before_any_other_land_by_name(self):
-        # Each fetch land and Command Tower (untapped, any of the commander's
-        # three colours) in the kept seven; the library's one land is a basic
-        # the fetch can find (Bloodstained Mire: "a Swamp or Mountain card";
-        # Polluted Delta: "an Island or Swamp card"). Turn 1 plays the fetch
-        # all the same, which finds that basic: its colour alone, as (U, B,
-        # R); turn 2 adds the Tower: 2 mana.
-        cases = {"Bloodstained Mire": ("Swamp", (0, 1, 0)), "Polluted Delta": ("Island", (1, 0, 0))}
-        for fetch, (find, turn_one) in cases.items():
-            with self.subTest(fetch=fetch):
-                stats = pinned_game([fetch, "Command Tower"] + [FILLER] * 5, [find] + [FILLER] * 12)
-                self.assertEqual((colours(stats, 1), turns(stats, 2)), (turn_one, [2]))
+    def test_a_fetch_land_goes_as_the_land_it_finds_by_its_own_name(self):
+        # Each fetch land and another land in the kept seven; the library's
+        # one land is one the fetch can find (Bloodstained Mire: "a Swamp or
+        # Mountain card"; Polluted Delta: "an Island or Swamp card"). Turn 1,
+        # as (U, B, R): the land of more colours, else the later name.
+        for fetch, find, other, want in (
+                ("Bloodstained Mire", "Swamp", "Command Tower", (1, 1, 1)),
+                ("Polluted Delta", "Watery Grave", "Command Tower", (1, 1, 1)),
+                ("Bloodstained Mire", "Blood Crypt", "Island", (0, 1, 1)),
+                ("Bloodstained Mire", "Swamp", "Island", (1, 0, 0)),
+                ("Polluted Delta", "Island", "Mountain", (1, 0, 0))):
+            with self.subTest(fetch=fetch, find=find, other=other):
+                stats = pinned_game([fetch, other] + [FILLER] * 5, [find] + [FILLER] * 12)
+                self.assertEqual((colours(stats, 1), turns(stats, 2)), (want, [2]))
 
 
 class SpendableManaTests(unittest.TestCase):
@@ -215,10 +218,9 @@ class UrborgTests(unittest.TestCase):
     """"Each land is a Swamp in addition to its other land types.": while
     Urborg is on the battlefield each land there, itself included, can tap for
     {B} beside what it makes, and a card that asks for a Swamp sees one. Cards
-    in the hand or the library keep their printed types. Land-drop ranks
-    (module docstring above): 10 untapped, plus 2 for each of {U}, {B}, {R}
-    the land would make on that board; ties by the later name (Urborg, Swamp,
-    Mountain, Island). Colours read (U, B, R)."""
+    in the hand or the library keep their printed types. The land drop reads
+    the mana a land would make on that board (module docstring above). Colours
+    read (U, B, R)."""
 
     def test_lands_that_make_no_black_pay_black_costs_beside_urborg(self):
         # Claim the Precious costs {1}{B}{B}. Urborg, Mountain, Island (one a
@@ -229,8 +231,8 @@ class UrborgTests(unittest.TestCase):
         self.assertEqual([stats["castable_spell_by_turn"][t] for t in (1, 2, 3)], [0, 0, 1])
 
     def test_a_land_that_makes_only_colourless_makes_black_beside_urborg(self):
-        # Rogue's Passage and The Grey Havens: "{T}: Add {C}." Urborg (12)
-        # on turn 1, the other land on turn 2: two mana, each can be {B}.
+        # Rogue's Passage and The Grey Havens: "{T}: Add {C}." Urborg, {B}, on
+        # turn 1, the other land on turn 2: two mana, each can be {B}.
         for land in ("Rogue's Passage", "The Grey Havens"):
             with self.subTest(land=land):
                 stats = drawn_game([URBORG, land])
@@ -286,9 +288,10 @@ class UrborgTests(unittest.TestCase):
         self.assertEqual((turns(marsh, 3, 4), colours(marsh, 4)), ([2, 3], (1, 3, 1)))
 
     def test_no_land_is_a_swamp_before_urborg_is_out(self):
-        # Training Center ({U} or {R}: 14) is played on turn 1 before Urborg
-        # (12), which stays in the hand: no {B}. Turn 2: Urborg enters, and
-        # the Center, already out, is a Swamp that same turn: (1, 2, 1).
+        # Training Center, {U} or {R}, two missing colours, is played on turn 1
+        # before Urborg, one, which stays in the hand: no {B}. Turn 2: Urborg
+        # enters, and the Center, already out, is a Swamp that same turn: (1,
+        # 2, 1).
         stats = drawn_game([URBORG, "Training Center"])
         self.assertEqual((colours(stats, 1), turns(stats, 1, 2), colours(stats, 2)), ((1, 0, 1), [1, 2], (1, 2, 1)))
 
@@ -311,27 +314,29 @@ class UrborgTests(unittest.TestCase):
         self.assertEqual((turns(found, 2), colours(found, 2)), ([2], (1, 2, 0)))
 
     def test_the_land_drop_and_a_fetch_count_the_black_urborg_gives(self):
-        # Turn 2 beside Urborg: the Island would make {U} or {B} (14), the
-        # Swamp {B} (12): the Island is played, (1, 2, 0).
+        # Turn 2 beside Urborg: the Island would make {U} or {B}, and no land
+        # out makes {U}; the Swamp {B} alone: the Island is played, (1, 2, 0).
         drop = drawn_game([URBORG, "Swamp", "Island"])
         self.assertEqual(colours(drop, 2), (1, 2, 0))
-        # Training Center and Steam Vents (14 each, the later name first),
-        # then Urborg: turn 3 has (2, 3, 2). Polluted Delta on turn 4, three
-        # lands out: the basic of the scarcest colour, blue on the tie with
-        # red: the Island, not the Swamp: 4 mana, (3, 4, 2).
+        # Training Center, two missing colours and the later name, then Urborg,
+        # for the {B} still missing, then Steam Vents: turn 3 has (2, 3, 2).
+        # Polluted Delta on turn 4, no colour missing: the Island would make
+        # {U} or {B}, the Swamp {B} alone, so the Island, the earlier name: 4
+        # mana, (3, 4, 2).
         fetch = pinned_game([URBORG, "Training Center", "Steam Vents"] + [LORD] * 4,
                             ["Swamp", "Island"] + [LORD] * 10 + ["Polluted Delta"] + [LORD] * 3)
         self.assertEqual((colours(fetch, 3), turns(fetch, 4), colours(fetch, 4)), ((2, 3, 2), [4], (3, 4, 2)))
 
     def test_the_colours_of_each_turn_with_urborg_out(self):
-        # Turn 1 Urborg: {B}. Turn 2 Mountain (14, like the Island; the later
-        # name). Turn 3 Island. Turn 4 Rogue's Passage. Every land makes {B}
-        # too. Turn 5 (no land): Talisman of Creativity ({2}; "{T}: Add {U} or
-        # {R}"), not a land, so no {B}: before it 4 mana, (1, 4, 1); its {2}
-        # takes the two lands that make one colour, Urborg and the Passage
-        # ({B} each); left are the Mountain's {B} or {R}, the Island's {U} or
-        # {B} and the Talisman's {U} or {R}: 3 mana, (2, 2, 2). The turn, each
-        # at its highest: 4 mana, (2, 4, 2). Turn 6: 5 mana, (2, 4, 2).
+        # Turn 1 Urborg: {B}. Turn 2 Mountain (one missing colour, like the
+        # Island; the later name). Turn 3 Island. Turn 4 Rogue's Passage. Every
+        # land makes {B} too. Turn 5 (no land): Talisman of Creativity ({2};
+        # "{T}: Add {U} or {R}"), not a land, so no {B}: before it 4 mana, (1,
+        # 4, 1); its {2} takes the two lands that make one colour, Urborg and
+        # the Passage ({B} each); left are the Mountain's {B} or {R}, the
+        # Island's {U} or {B} and the Talisman's {U} or {R}: 3 mana, (2, 2, 2).
+        # The turn, each at its highest: 4 mana, (2, 4, 2). Turn 6: 5 mana, (2,
+        # 4, 2).
         stats = drawn_game([URBORG, "Mountain", "Island", "Rogue's Passage"],
                            draws=[LORD] * 4 + ["Talisman of Creativity"])
         self.assertEqual(turns(stats, 1, 2, 3, 4, 5, 6), [1, 2, 3, 4, 4, 5])
@@ -401,9 +406,9 @@ class GloomlakeVergeTests(unittest.TestCase):
         self.assertEqual((colours(stats, 1), turns(stats, 2), colours(stats, 2)), ((1, 0, 0), [2], (1, 2, 0)))
 
     def test_a_tapped_land_of_the_type_is_enough(self):
-        # Turbulent Wetlands (Island Swamp) ranks 4 while it would enter
-        # tapped: the Verge first, then the Wetlands, tapped, turn 2: one
-        # mana, the Verge's, {U} or {B}.
+        # Turbulent Wetlands (Island Swamp) would enter tapped on turn 1: the
+        # Verge first, then the Wetlands, tapped, turn 2: one mana, the
+        # Verge's, {U} or {B}.
         stats = drawn_game(["Gloomlake Verge", "Turbulent Wetlands"])
         self.assertEqual((turns(stats, 1, 2), colours(stats, 1), colours(stats, 2), stats["tapped_land_turns"]),
                          ([1, 1], (1, 0, 0), (1, 1, 0), {1: 0, 2: 1}))
@@ -423,10 +428,10 @@ class GloomlakeVergeTests(unittest.TestCase):
                                  want)
 
     def test_its_place_in_the_land_drop_is_that_of_what_it_makes_now(self):
-        # Turn 2, the Verge or Takenuma, Abandoned Mire ({B}: 12). Beside
-        # Blood Crypt (Swamp Mountain) the Verge would make two colours (14):
-        # it is played, (1, 2, 1). Beside Training Center ({U} or {R}, no
-        # type) one (12): Takenuma, the later name, (1, 1, 1).
+        # Turn 2, the Verge or Takenuma, Abandoned Mire, {B}. Beside Blood
+        # Crypt (Swamp Mountain) the Verge would make {U}, which is missing: it
+        # is played, (1, 2, 1). Beside Training Center ({U} or {R}, no type)
+        # {U} alone, and {B} is missing: Takenuma, (1, 1, 1).
         for first, want in (("Blood Crypt", (1, 2, 1)), ("Training Center", (1, 1, 1))):
             with self.subTest(beside=first):
                 self.assertEqual(colours(drawn_game([first, "Gloomlake Verge", "Takenuma, Abandoned Mire"]), 2), want)
@@ -434,114 +439,83 @@ class GloomlakeVergeTests(unittest.TestCase):
 
 class FetchChoiceTests(unittest.TestCase):
     """Which land Bloodstained Mire ("a Swamp or Mountain card") and Polluted
-    Delta ("an Island or Swamp card") find: one for the colour of {U}, {B} and
-    {R} that the lands and rocks out make least mana of, the first of the
-    three among equals. With two lands or fewer out, a shock land that makes
-    it: Watery Grave ({U} or {B}), then Steam Vents ({U} or {R}), then Blood
-    Crypt ({B} or {R}). Else the basic of that colour. Else the first card it
-    can find from the library's bottom. The fetch land is the land drop of the
-    turn it is drawn. ``bottom`` is the library from the bottom up; the figures
-    are the mana and (U, B, R) of the turn of the fetch."""
+    Delta ("an Island or Swamp card") find: one that enters untapped; of those
+    the one that makes the most of {U}, {B} and {R} that no land out makes; of
+    those one that costs no life (a shock land, Watery Grave, Steam Vents or
+    Blood Crypt, costs 2); then the most colours and the later name. The fetch
+    land is the land drop of the turn it is drawn. ``bottom`` is the library
+    from the bottom up; the figures are the mana and (U, B, R) of the turn of
+    the fetch."""
 
     def fetched(self, hand, draws, bottom):
         stats = drawn_game(hand, draws, bottom)
         turn = len(draws) or 1
         return (*turns(stats, turn), colours(stats, turn))
 
-    def test_early_a_shock_land_for_the_scarcest_colour(self):
-        none, first, second = ["Rogue's Passage"], [LORD, "Polluted Delta"], ["Blood Crypt", "Steam Vents"]
+    def test_a_shock_land_where_it_brings_a_colour_more(self):
+        none = ["Rogue's Passage"]
         cases = {
-            # No land out, no colour: blue. The Grave, the last in the library.
-            "no land": (["Bloodstained Mire", *none], [], [*second, "Watery Grave"], (1, (1, 1, 0))),
-            # An Island out: black (red has none either). The Grave again.
-            "black": (["Island", *none], first, [*second, "Watery Grave"], (2, (2, 1, 0))),
-            # The Grave out: red. The Vents, not the Crypt.
-            "red": (["Watery Grave", *none], first, second, (2, (2, 1, 1))),
-            # Swamp and Mountain out, two lands: blue. The Grave, not the
-            # Island.
-            "two lands": (["Swamp", "Mountain"], [LORD, LORD, "Polluted Delta"], ["Island", "Watery Grave"],
-                          (3, (1, 2, 1))),
+            # No land out: two colours each: the Grave, the last name.
+            "no land": (["Bloodstained Mire", *none], [], ["Blood Crypt", "Steam Vents", "Swamp"], (1, (1, 0, 1))),
+            "no land, the Grave": (["Polluted Delta", *none], [], ["Blood Crypt", "Steam Vents", "Watery Grave"],
+                                   (1, (1, 1, 0))),
+            # An Island out: the Crypt brings two, the Grave one.
+            "black and red": (["Island", *none], [LORD, "Polluted Delta"],
+                              ["Blood Crypt", "Steam Vents", "Watery Grave", "Swamp"], (2, (1, 1, 1))),
+            # The Grave out: red, by either: the Vents, the later name.
+            "red": (["Watery Grave", *none], [LORD, "Polluted Delta"], ["Blood Crypt", "Steam Vents", "Island"],
+                    (2, (2, 1, 1))),
         }
         for label, (hand, draws, bottom, want) in cases.items():
-            with self.subTest(label):
-                self.assertEqual(self.fetched(hand, draws, bottom), want)
+            for library in (bottom, bottom[::-1]):
+                with self.subTest(label, library=library):
+                    self.assertEqual(self.fetched(hand, draws, library), want)
 
-    def test_early_with_the_first_shock_land_gone_the_other_of_the_colour(self):
-        first, gone = ["Rogue's Passage"], [LORD, "Polluted Delta"]
+    def test_a_basic_where_it_brings_as_many(self):
+        # Two lands out, blue missing: the Island, not the Grave. An Island
+        # out: the Swamp for black, not the Vents for red, nor Smoldering
+        # Marsh, both but tapped beside one basic. Red: the Mountain, not the
+        # Marsh.
         cases = {
-            # Blue, no Grave: the Vents, not the Crypt or the Swamp below.
-            "blue": (["Polluted Delta", *first], [], ["Swamp", "Blood Crypt", "Steam Vents"], (1, (1, 0, 1))),
-            # Black, no Grave: the Crypt, not the Vents.
-            "black": (["Island", *first], gone, ["Swamp", "Steam Vents", "Blood Crypt"], (2, (1, 1, 1))),
-            # Red, no Vents: the Crypt, not the Swamp.
-            "red": (["Watery Grave", *first], gone, ["Swamp", "Blood Crypt"], (2, (1, 2, 1))),
-        }
-        for label, (hand, draws, bottom, want) in cases.items():
-            with self.subTest(label):
-                self.assertEqual(self.fetched(hand, draws, bottom), want)
-
-    def test_early_with_both_shock_lands_of_the_colour_gone_its_basic(self):
-        # Blue: the Island, not the Crypt nor Turbulent Springs, which makes
-        # {U} and is no shock land. Black: the Swamp, not the Vents nor
-        # Smoldering Marsh. Red, with the Mire: the Mountain, not the Grave
-        # nor the Marsh.
-        cases = {
-            "blue": (["Polluted Delta", "Rogue's Passage"], [], ["Swamp", "Blood Crypt", "Turbulent Springs", "Island"],
-                     (1, (1, 0, 0))),
+            "blue": (["Swamp", "Mountain"], [LORD, LORD, "Polluted Delta"], ["Island", "Watery Grave"],
+                     (3, (1, 1, 1))),
             "black": (["Island", "Rogue's Passage"], [LORD, "Polluted Delta"],
                       ["Steam Vents", "Smoldering Marsh", "Swamp"], (2, (1, 1, 0))),
             "red": (["Underground River", "Rogue's Passage"], [LORD, "Bloodstained Mire"],
                     ["Watery Grave", "Swamp", "Smoldering Marsh", "Mountain"], (2, (1, 1, 1))),
         }
         for label, (hand, draws, bottom, want) in cases.items():
-            with self.subTest(label):
-                self.assertEqual(self.fetched(hand, draws, bottom), want)
+            for library in (bottom, bottom[::-1]):
+                with self.subTest(label, library=library):
+                    self.assertEqual(self.fetched(hand, draws, library), want)
 
-    def test_with_three_lands_out_the_basic_of_the_scarcest_colour(self):
+    def test_of_two_lands_with_the_missing_colour_the_one_that_costs_no_life(self):
         # Two Swamps and a Mountain, no {U}: the Island, not the Grave.
         self.assertEqual(self.fetched(["Swamp", "Swamp", "Mountain"], [LORD] * 3 + ["Polluted Delta"],
                                       ["Watery Grave", "Island"]), (4, (1, 2, 1)))
 
-    def test_among_equal_colours_blue_then_black_then_red(self):
-        # Turn 4, one land of each colour out: blue, the Island and not the
-        # Swamp. Turn 5, a second of {U}: black, the Swamp and not the
-        # Mountain.
+    def test_with_no_colour_missing_the_later_name(self):
+        # Turn 4, one land of each colour out: the Swamp and not the Island.
+        # Turn 5: the Swamp and not the Mountain.
         three = ["Otawara, Soaring City", "Takenuma, Abandoned Mire", "Mountain"]
-        self.assertEqual(self.fetched(three, [LORD] * 3 + ["Polluted Delta"], ["Swamp", "Island"]), (4, (2, 1, 1)))
+        self.assertEqual(self.fetched(three, [LORD] * 3 + ["Polluted Delta"], ["Swamp", "Island"]), (4, (1, 2, 1)))
         self.assertEqual(self.fetched([*three, "Island"], [LORD] * 4 + ["Bloodstained Mire"], ["Mountain", "Swamp"]),
                          (5, (2, 2, 1)))
 
-    def test_the_mana_of_a_rock_counts(self):
-        # Swamp, Mountain, Island and Talisman of Dominance ({U} or {B}), cast
-        # on turn 2: {U} 2, {B} 2, {R} 1 on turn 4: the Mire finds the
-        # Mountain. (The lands alone: equal, blue, and the Mire, which finds
-        # no Island, the Swamp nearest the bottom: (2, 3, 1).)
-        self.assertEqual(self.fetched(["Swamp", "Mountain", "Island", "Talisman of Dominance"],
-                                      [LORD] * 3 + ["Bloodstained Mire"], ["Swamp", "Mountain"]), (5, (2, 2, 2)))
-        # Early: Mountain and Island and Talisman of Indulgence ({B} or {R}):
-        # {U} 1, {B} 1, {R} 2 on turn 3: blue, the Vents. (The lands alone:
-        # black, the Crypt: (1, 2, 3).)
-        self.assertEqual(self.fetched(["Mountain", "Island", "Talisman of Indulgence"],
-                                      [LORD] * 2 + ["Polluted Delta"], ["Blood Crypt", "Steam Vents"]),
-                         (4, (2, 1, 3)))
-        # Colourless mana is of none of the three: with Sol Ring out, an
-        # Island and turn 2's Delta: black, the Grave.
-        self.assertEqual(self.fetched(["Island", "Sol Ring"], [LORD, "Polluted Delta"],
-                                      ["Steam Vents", "Watery Grave"]), (4, (2, 1, 0)))
+    def test_the_mana_of_a_rock_does_not_count(self):
+        # Swamp, Mountain and Talisman of Dominance ({U} or {B}), cast on turn
+        # 2. Turn 3: no land makes {U}: the Island. (With the Talisman's
+        # counted no colour is missing: the Swamp, the later name: (1, 3, 1).)
+        self.assertEqual(self.fetched(["Swamp", "Mountain", "Talisman of Dominance"],
+                                      [LORD] * 2 + ["Polluted Delta"], ["Swamp", "Island"]), (4, (2, 2, 1)))
 
-    def test_with_no_basic_of_the_colour_the_first_from_the_bottom(self):
-        # Two Swamps and a Mountain: blue, and the Mire finds no Island card
-        # that is basic. Turbulent Springs (Island Mountain, untapped as the
-        # fourth land) or the Swamp, whichever lies lower.
-        for bottom, want in ((["Turbulent Springs", "Swamp"], (4, (1, 2, 2))),
-                             (["Swamp", "Turbulent Springs"], (4, (0, 3, 1)))):
+    def test_a_nonbasic_that_costs_no_life(self):
+        # Two Swamps and a Mountain: blue. The Mire finds Turbulent Springs
+        # (Island Mountain, untapped as the fourth land), wherever it lies.
+        for bottom in (["Turbulent Springs", "Swamp"], ["Swamp", "Turbulent Springs"]):
             with self.subTest(bottom=bottom):
                 self.assertEqual(self.fetched(["Swamp", "Swamp", "Mountain"], [LORD] * 3 + ["Bloodstained Mire"],
-                                              bottom), want)
-        # Turn 1, blue: the Mire finds no Island card, and takes the Mountain
-        # above the Island, below the Swamp.
-        self.assertEqual(self.fetched(["Bloodstained Mire", "Rogue's Passage"], [], ["Island", "Mountain", "Swamp"]),
-                         (1, (0, 0, 1)))
+                                              bottom), (4, (1, 2, 2)))
 
     def test_a_land_found_has_left_the_library(self):
         # One card to find: turn 1's Mire takes the Swamp, turn 2's Delta
@@ -565,11 +539,11 @@ class CommanderTests(unittest.TestCase):
                 self.assertEqual((turns(stats, 5, 6, 7), stats["commander_castable_turn"]), ([5, 6, 6], want))
 
     def test_one_land_of_two_colours_pays_one_of_them(self):
-        # Watery Grave pays Sol Ring on turn 1. Two Mountains, Rogue's
-        # Passage and a fifth land: 7 mana on turn 5. The Grave is the one
-        # source of {U} and of {B} beside The Grey Havens: never. Beside
-        # Takenuma, Abandoned Mire (played on turn 2), turn 4 pays: {U}, {B},
-        # {R}, and {C}{C} and {R} for the {3}.
+        # Watery Grave pays Sol Ring on turn 1. Two Mountains, Rogue's Passage
+        # and a fifth land: 7 mana on turn 5. The Grave is the one source of
+        # {U} and of {B} beside The Grey Havens: never. Beside Takenuma,
+        # Abandoned Mire (played on turn 3), turn 4 pays: {U}, {B}, {R}, and
+        # {C}{C} and {R} for the {3}.
         for fifth, want in (("The Grey Havens", []), ("Takenuma, Abandoned Mire", [4])):
             with self.subTest(fifth=fifth):
                 stats = drawn_game(["Watery Grave", "Mountain", "Mountain", "Rogue's Passage", fifth, "Sol Ring"])
@@ -672,63 +646,63 @@ class MulliganTests(unittest.TestCase):
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order on an empty battlefield, written lowest first: a
-    land that would enter tapped before one that would not, then the fewer
-    colours; a fetch land after every other; a tie goes to the later name.
-    Entering tapped here: the lands that always do, the three that look for a
-    basic land type, Smoldering Marsh, Stormcarved Coast and the two Turbulent
-    lands. Gloomlake Verge and Urborg, Tomb of Yawgmoth make one colour here."""
+    fetch land with nothing to find; a land that would enter tapped before one
+    that would not, then the fewer colours, then the fewer kinds of mana, {C}
+    one of them; a tie goes to the later name. Entering tapped here: the lands
+    that always do, the three that look for a basic land type, Smoldering
+    Marsh, Stormcarved Coast and the two Turbulent lands. Gloomlake Verge and
+    Urborg, Tomb of Yawgmoth make one colour here."""
 
+    COLOURLESS_TOO = ["Cascade Bluffs", "Shivan Reef", "Sulfurous Springs", "Underground River"]
     ORDER = [
+        "Bloodstained Mire", "Polluted Delta",
         "Barad-dûr", "Bojuka Bog", "Minas Morgul, Dark Fortress",
         "Dragonskull Summit", "Drowned Catacomb", "Smoldering Marsh", "Stormcarved Coast", "Sulfur Falls",
         "Turbulent Springs", "Turbulent Wetlands",
         "Rogue's Passage", "The Grey Havens",
         "Gloomlake Verge", "Island", "Mountain", "Otawara, Soaring City", "Swamp", "Takenuma, Abandoned Mire",
         "The Black Gate", "Urborg, Tomb of Yawgmoth",
-        "Blackcleave Cliffs", "Blood Crypt", "Cascade Bluffs", "Darkslick Shores", "Luxury Suite", "Morphic Pool",
-        "Mount Doom", "Shivan Reef", "Steam Vents", "Sulfurous Springs", "Training Center", "Underground River",
-        "Watery Grave",
-        "Command Tower", "Exotic Orchard",
-        "Bloodstained Mire", "Polluted Delta"]
+        "Blackcleave Cliffs", "Blood Crypt", "Darkslick Shores", "Luxury Suite", "Morphic Pool", "Mount Doom",
+        "Steam Vents", "Training Center", "Watery Grave", *COLOURLESS_TOO,
+        "Command Tower", "Exotic Orchard"]
 
-    # The same on turn 4 beside Watery Grave (Island Swamp), Exotic Orchard and
-    # Command Tower, without those three and the fetch lands: Blackcleave
-    # Cliffs, Darkslick Shores and Smoldering Marsh enter tapped beside them,
-    # the other lands with a condition untapped, and the Verge makes {U} or
-    # {B}.
+    # The same on turn 4 beside two Exotic Orchards and Command Tower, no
+    # colour missing, without those two and the fetch lands: Blackcleave Cliffs
+    # and Darkslick Shores enter tapped beside them, and Stormcarved Coast and
+    # the Turbulent lands untapped; no Island, Swamp or Mountain is out for the
+    # three and the Verge.
     LATE_ORDER = [
         "Barad-dûr", "Bojuka Bog", "Minas Morgul, Dark Fortress",
-        "Blackcleave Cliffs", "Darkslick Shores", "Smoldering Marsh",
+        "Blackcleave Cliffs", "Darkslick Shores", "Dragonskull Summit", "Drowned Catacomb", "Smoldering Marsh",
+        "Sulfur Falls",
         "Rogue's Passage", "The Grey Havens",
-        "Island", "Mountain", "Otawara, Soaring City", "Swamp", "Takenuma, Abandoned Mire", "The Black Gate",
-        "Urborg, Tomb of Yawgmoth",
-        "Blood Crypt", "Cascade Bluffs", "Dragonskull Summit", "Drowned Catacomb", "Gloomlake Verge", "Luxury Suite",
-        "Morphic Pool", "Mount Doom", "Shivan Reef", "Steam Vents", "Stormcarved Coast", "Sulfur Falls",
-        "Sulfurous Springs", "Training Center", "Turbulent Springs", "Turbulent Wetlands", "Underground River"]
+        "Gloomlake Verge", "Island", "Mountain", "Otawara, Soaring City", "Swamp", "Takenuma, Abandoned Mire",
+        "The Black Gate", "Urborg, Tomb of Yawgmoth",
+        "Blood Crypt", "Luxury Suite", "Morphic Pool", "Mount Doom", "Steam Vents", "Stormcarved Coast",
+        "Training Center", "Turbulent Springs", "Turbulent Wetlands", "Watery Grave", *COLOURLESS_TOO]
 
     def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
         # Off the played game's hand: the record does not say which of two
-        # lands of the same mana was played. The Mire (which finds the Grave),
-        # the Orchard and the Tower on turns 1 to 3, before each of the lands
-        # of LATE_ORDER; turn 4 plays the higher of the two held.
-        early = {"Watery Grave", "Exotic Orchard", "Command Tower", "Bloodstained Mire", "Polluted Delta"}
+        # lands of the same mana was played. Two Orchards (made up: the deck
+        # has one) and the Tower on turns 1 to 3, of three colours, before each
+        # of the lands of LATE_ORDER; turn 4 plays the higher of the two held.
+        early = {"Exotic Orchard", "Command Tower", "Bloodstained Mire", "Polluted Delta"}
         self.assertEqual(sorted(self.LATE_ORDER), sorted(set(self.ORDER) - early))
         for lower, higher in zip(self.LATE_ORDER, self.LATE_ORDER[1:]):
             with self.subTest(lower=lower, higher=higher):
-                held = self.held(["Bloodstained Mire", "Exotic Orchard", "Command Tower", higher, lower], [],
-                                 ["Watery Grave"])
+                held = self.held(["Exotic Orchard", "Exotic Orchard", "Command Tower", higher, lower], [])
                 self.assertEqual(held[2:4], [sorted([lower, higher]), [lower]])
 
     def test_beside_urborg_the_places_count_its_black(self):
-        # Turn 1 Urborg (12), not Stormcarved Coast, tapped (4). Turn 2 the
-        # Island drawn ({U} or {B}: 14), not the Coast, tapped (6). Turn 3 the
-        # Coast, untapped beside two lands ({U}, {R} or {B}: 16), and by its
-        # later name before the land drawn: Cascade Bluffs (16 too) or Exotic
-        # Orchard (16). Turn 4, with the Bluffs held, Command Tower drawn (16)
-        # is played first, by its later name.
+        # Turn 1 Urborg, not Stormcarved Coast, tapped. Turn 2 the Island
+        # drawn, not the Coast, tapped. Turn 3 the Coast is untapped beside two
+        # lands: {U}, {R} or {B}. Cascade Bluffs, drawn, makes {C} beside the
+        # three: it goes first, and the Coast on turn 4, by name before Command
+        # Tower. Exotic Orchard, drawn, makes the three alone: the Coast first,
+        # by name.
         coast, bluffs, tower = "Stormcarved Coast", "Cascade Bluffs", "Command Tower"
         self.assertEqual(self.held([URBORG, coast], [LORD, "Island", bluffs, tower])[:4],
-                         [[coast], [coast], [bluffs], [bluffs]])
+                         [[coast], [coast], [coast], [tower]])
         self.assertEqual(self.held([URBORG, coast], [LORD, "Island", "Exotic Orchard"])[:4],
                          [[coast], [coast], ["Exotic Orchard"], []])
 
@@ -766,11 +740,11 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
     def test_the_land_drop_takes_the_higher_of_two_lands(self):
-        # Both in the opening hand, turn 1, as (mana, U, B, R): Command Tower
-        # (16) before Luxury Suite (14), which comes before Otawara, Soaring
-        # City (12), it before Rogue's Passage (10), and that before Drowned
-        # Catacomb, tapped (4), it before Bojuka Bog, tapped (2): on turn 2 the
-        # Catacomb makes {U} or {B}.
+        # Both in the opening hand, turn 1, as (mana, U, B, R): Command Tower,
+        # three colours, before Luxury Suite, two, which comes before Otawara,
+        # Soaring City, one, it before Rogue's Passage, none, and that before
+        # Drowned Catacomb, tapped, two colours, it before Bojuka Bog, tapped,
+        # one: on turn 2 the Catacomb makes {U} or {B}.
         order = ["Command Tower", "Luxury Suite", "Otawara, Soaring City", "Rogue's Passage", "Drowned Catacomb"]
         for higher, lower, want in zip(order, [*order[1:], "Bojuka Bog"],
                                        ((1, 1, 1, 1), (1, 0, 1, 1), (1, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0))):

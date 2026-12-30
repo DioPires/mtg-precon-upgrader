@@ -25,10 +25,6 @@ these):
   (Skullclamp, Lightning Greaves, Oni-Cult Anvil, Wishclaw Talisman, Academy
   Manufactor, Ashnod's Altar, Krark-Clan Ironworks, Bolas's Citadel, Mycosynth
   Lattice) or a token that is one, a Treasure too.
-- Shadowblood Ridge and Spire of Industry are placed in the land drop as lands
-  of both colours, also while they make nothing or {C} alone: before a Swamp
-  that would make its mana, or open the Ridge, that turn. The fetch lands
-  count them as such, and The Mycosynth Gardens as a land of no colour.
 - Mines of Moria always enters tapped: no legendary creature is read (Smaug;
   Braids, Arisen Nightmare; Sheoldred, the Apocalypse; The
   Sackville-Bagginses). Reads low.
@@ -42,20 +38,20 @@ these):
   always paid, so they enter untapped, and what City of Brass, Mana
   Confluence, Sulfurous Springs, Mount Doom, Spire of Industry, Bloodstained
   Mire, Prismatic Vista and the Talisman take is not counted: reads high.
-- The {C} that Sulfurous Springs and the Talisman can make instead is not
-  read: no cost here asks for {C}.
-- A fetch land is cracked as it is played: Bloodstained Mire for Blood Crypt
-  with two lands or fewer out; else each for a basic Swamp while the lands
-  that make {B} are no more than those that make {R}, a basic Mountain
-  otherwise; else, a kept reading, for the land it can find nearest to the
-  library's bottom. The library is not shuffled afterwards, so what is drawn
-  next is what would have been: which way that and the kept find read is not
-  known.
-- Fell the Profane (Fell Mire) and Malakir Rebirth (Malakir Mire) are played
-  as lands, after every other land, and count as castable spells too while
-  they are in the hand. Neither is held back as a spell. A mulligan counts
-  them as mana sources and not among its five lands, and a paid one bottoms
-  them before any other land.
+- The {C} that Sulfurous Springs and the Talisman can make instead pays for
+  nothing: no cost here asks for {C}.
+- A fetch land is cracked as it is played, never kept: for a land that enters
+  untapped, of those the one of the most colours that no land out makes, then
+  one that costs no life. So with neither colour out Bloodstained Mire takes
+  Blood Crypt before a basic land, and with one of them out a basic land of the
+  other before the Crypt. The library is not shuffled afterwards, so what is
+  drawn next is what would have been: which way that reads is not known.
+- Fell the Profane (Fell Mire) and Malakir Rebirth (Malakir Mire) are lands for
+  the land drop, each after a real land that does as much that turn
+  (``mana_engine_lib.LandPlace``), and count as castable spells too while they
+  are in the hand. Neither is held back as a spell. A mulligan counts them as
+  mana sources and not among its five lands, and a paid one bottoms every real
+  land before them.
 - Lotus Petal is used up on the turn it is drawn; held for a later turn it
   would be worth more. Reads low on later turns. A mulligan counts it as a mana
   source, though it pays once (owner decision 2026-12-29): reads high.
@@ -86,47 +82,45 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsArtifact,
-    NeedsLand, NeedsOtherLands, NeedsOtherMana, Rock, ScarcestColour, Tapped)
+    NeedsLand, NeedsOtherLands, NeedsOtherMana, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="hoard-and-bleed",
     colours="BR",
     commander_cost="{3}{B}{R}",
     lands={
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Mountain": Land("R", 0, types="Basic Mountain"),
-        "Blood Crypt": Land("BR", 0, types="Swamp Mountain"),
-        "Smoldering Marsh": Land("BR", 0, NeedsLand("Basic", 2), "Swamp Mountain"),
-        "Turbulent Crater": Land("BR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
-        "Dragonskull Summit": Land("BR", 0, NeedsLand("Swamp Mountain")),
-        "Haunted Ridge": Land("BR", 0, NeedsOtherLands(2)),
-        "Blackcleave Cliffs": Land("BR", 0, AtMostOtherLands(2)),
-        "Luxury Suite": Land("BR", 0),
-        "Command Tower": Land("BR", 0),
-        "Exotic Orchard": Land("BR", 0),
-        "City of Brass": Land("BR", 0),
-        "Mana Confluence": Land("BR", 0),
-        "Sulfurous Springs": Land("BR", 0),
-        "Mount Doom": Land("BR", 0),
-        "Vault of Whispers": Land("B", 0),
-        "Great Furnace": Land("R", 0),
-        "Bojuka Bog": Land("B", 0, Tapped()),
-        "Mines of Moria": Land("R", 0, Tapped()),
-        "Spire of Industry": Land("C", 0, richer=("BR", NeedsArtifact()), placed_as="BR"),
-        "Shadowblood Ridge": Land("", 0, richer=("BR", NeedsOtherMana("BR C")), placed_as="BR"),
-        "Reflecting Pool": Land(Copies(), 0),
-        "The Mycosynth Gardens": Land("C", 0, types="Sphere", could="BR"),
-        "Treasure Vault": Land("C", 0),
-        "High Market": Land("C", 0),
-        "Dragon-Cursed Halls": Land("C", 0),
-        "Volatile Fault": Land("C", 0, types="Cave"),
-        # Played after every other land, Fell Mire before Malakir Mire.
-        "Fell the Profane": Land("B", -11),
-        "Malakir Rebirth": Land("B", -2, Tapped()),
-        # Played before every other land.
-        "Bloodstained Mire": Fetch("Swamp Mountain", 10, choice=ScarcestColour(early=("Blood Crypt",))),
-        "Prismatic Vista": Fetch("Basic", 10, choice=ScarcestColour(early=())),
-        "Fabled Passage": Fetch("Basic", 10, untapped_from=4, choice=ScarcestColour(early=())),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Blood Crypt": Land("BR", types="Swamp Mountain", pays_life=True),
+        "Smoldering Marsh": Land("BR", NeedsLand("Basic", 2), "Swamp Mountain"),
+        "Turbulent Crater": Land("BR", OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
+        "Dragonskull Summit": Land("BR", NeedsLand("Swamp Mountain")),
+        "Haunted Ridge": Land("BR", NeedsOtherLands(2)),
+        "Blackcleave Cliffs": Land("BR", AtMostOtherLands(2)),
+        "Luxury Suite": Land("BR"),
+        "Command Tower": Land("BR"),
+        "Exotic Orchard": Land("BR"),
+        "City of Brass": Land("BR"),
+        "Mana Confluence": Land("BR"),
+        "Sulfurous Springs": Land("BRC"),
+        "Mount Doom": Land("BR"),
+        "Vault of Whispers": Land("B"),
+        "Great Furnace": Land("R"),
+        "Bojuka Bog": Land("B", Tapped()),
+        "Mines of Moria": Land("R", Tapped()),
+        "Spire of Industry": Land("C", richer=("BR", NeedsArtifact())),
+        "Shadowblood Ridge": Land("", richer=("BR", NeedsOtherMana("BR C"))),
+        "Reflecting Pool": Land(Copies()),
+        "The Mycosynth Gardens": Land("C", types="Sphere", could="BR"),
+        "Treasure Vault": Land("C"),
+        "High Market": Land("C"),
+        "Dragon-Cursed Halls": Land("C"),
+        "Volatile Fault": Land("C", types="Cave"),
+        "Fell the Profane": Land("B", pays_life=True),
+        "Malakir Rebirth": Land("B", Tapped()),
+        "Bloodstained Mire": Fetch("Swamp Mountain"),
+        "Prismatic Vista": Fetch("Basic"),
+        "Fabled Passage": Fetch("Basic", untapped_from=4),
     },
     rocks={
         "Lotus Petal": Rock("{0}", "BR", once=True),

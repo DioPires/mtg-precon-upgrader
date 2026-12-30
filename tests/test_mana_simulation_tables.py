@@ -1125,7 +1125,6 @@ class DeckGuard:
 # simulator plan. The rows of the mana cards the modules did not play, found by
 # this guard's first run (2026-12-21), went when the modules came to play them
 # (owner-approved 2026-12-22).
-STANDING_FETCH = "kept: a standing fetch land, never cracked, one mana of the colours it can find"
 NEVER_CAST_HENGE = ("the module never casts The Great Henge, so its {T}: Add {G}{G} never counts (a floor); "
                     "found by the guard, not a plan row")
 ANY_COLOUR = ("any colour read as all five; the table reads one of the commander's colours (the fleet's "
@@ -1141,11 +1140,6 @@ ACCEPTED_DIFFERENCES = {
         "why": "beside the Pathway: the Pathway's kept flexible U/R reading, which the Pool copies; beside Cascade "
                "Bluffs the module reads as the table (the Pool is the coloured source the Bluffs' kept reading "
                "needs), which the Bluffs' stand-in cannot show"},
-    ("creeping-corruption", "Reflecting Pool"): {
-        "values": {"after The Seedcore": (2, 2, 1, 1, 1, 1, 0)},
-        "why": "beside The Seedcore: the colour figures count the Seedcore as {C} (its colours pay for Phyrexian "
-               "creature spells only); the Pool copies those colours without the restriction, as the card reads "
-               "(CR 106.7)"},
     ("hoard-and-bleed", "Reflecting Pool"): {
         "values": {"after The Mycosynth Gardens": (2, 2, 1, 1, 0)},
         "why": "beside The Mycosynth Gardens the module reads the card (its {1}, {T}: any colour counts, CR 106.7 "
@@ -1164,19 +1158,11 @@ ACCEPTED_DIFFERENCES = {
     ("perpetual-bloom", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("stampede-acres", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("verdant-tide", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
-    ("broodfire-hatchery", "Bloodstained Mire"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
-    ("broodfire-hatchery", "Flooded Strand"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
-    ("broodfire-hatchery", "Windswept Heath"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
-    ("broodfire-hatchery", "Wooded Foothills"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("chain-ignition", "Cascade Bluffs"): {
         "reads": {"mana": ["C"], "board": ["gate:atLeast:Basic:1:UR"]},
         "why": "kept: {C} alone, one mana of U or R while another coloured source is untapped (here: a basic)"},
     ("chain-ignition", "Riverglide Pathway // Lavaglide Pathway"): {
         "reads": {"mana": ["UR"]}, "why": "kept: a flexible U/R source every turn"},
-    ("creeping-corruption", "The Seedcore"): {
-        "reads": {"mana": ["C"]},
-        "why": "kept: the colour figures count it as {C}; its any colour pays for Phyrexian creature spells only "
-               "(tests/test_mana_simulation_mana_cards.py)"},
     ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
     ("exponential-growth", "Simic Growth Chamber"): {
@@ -1200,10 +1186,6 @@ ACCEPTED_DIFFERENCES = {
     ("hoard-and-bleed", "Shadowblood Ridge"): {
         "reads": {"board": ["gate:atLeast:Land:2:BR"]},
         "why": "kept: nothing alone, one mana of B or R beside another source"},
-    ("perpetual-bloom", "Flooded Strand"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH},
-    ("perpetual-bloom", "Prismatic Vista"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH},
-    ("perpetual-bloom", "Verdant Catacombs"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH},
-    ("perpetual-bloom", "Windswept Heath"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH},
     ("perpetual-bloom", "Utopia Sprawl"): {
         "reads": {"board": ["gate:anyType:Forest:W"], "from": "now"},
         # The module's stated floor: no {W} the turn it is cast. Turn 2: two
@@ -1213,25 +1195,10 @@ ACCEPTED_DIFFERENCES = {
         "why": "the chosen colour is {W} (the module's notes), and, its stated floor, no {W} the turn it is cast "
                "(the card: the enchanted Forest's extra mana when that Forest is tapped later that turn); the "
                "table credits either commander colour"},
-    ("scorched-orbit", "Bloodstained Mire"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
-    ("scorched-orbit", "Marsh Flats"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
-    ("scorched-orbit", "Prismatic Vista"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
-    ("scorched-orbit", "Verdant Catacombs"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
-    ("scorched-orbit", "Windswept Heath"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
-    ("scorched-orbit", "Wooded Foothills"): {"reads": {"mana": ["BRG"]}, "why": STANDING_FETCH},
-    ("scorched-orbit", "Fabled Passage"): {
-        "reads": {"mana": ["BRG"], "entry": "otherLandsAtLeast:3"},
-        "why": STANDING_FETCH + ", tapped unless three other lands are out"},
-    ("scorched-orbit", "Riveteers Overlook"): {
-        "reads": {"mana": ["BRG"], "entry": "tapped"}, "why": STANDING_FETCH + ", tapped"},
     ("scorched-orbit", "Lotus Field"): {"reads": {"neverPlayed": True}, "why": "kept: never played (a floor)"},
     ("scorched-orbit", "Lotus Cobra"): {"reads": {}, "why": "kept: no landfall mana"},
     ("scorched-orbit", "Nissa, Resurgent Animist"): {"reads": {}, "why": "kept: no landfall mana"},
     ("scorched-orbit", "Koth, the Geomancer"): {"reads": {}, "why": "kept: no landfall mana"},
-    ("stampede-acres", "Fabled Passage"): {
-        "reads": {"mana": ["RGW"], "entry": "tapped"}, "why": STANDING_FETCH + ", always tapped"},
-    ("stampede-acres", "Prismatic Vista"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
-    ("stampede-acres", "Windswept Heath"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH + " (G/W only)"},
     ("tidal-legion", "Hydro-Channeler"): {"reads": {}, "why": "parked: restricted mana (simulator plan)"},
     ("tidal-legion", "Rivendell"): {
         # Untapped once the commander is out: Namor the Sub-Mariner ({1}{U}{U})
@@ -1248,8 +1215,6 @@ ACCEPTED_DIFFERENCES = {
                "neither the exile nor the mana)"},
     ("titan-convergence", "Urza's Cave"): {
         "reads": {"mana": ["C"]}, "why": "its search is not modelled; found by the guard, not a plan row"},
-    ("verdant-tide", "Elven Passage"): {"reads": {"mana": ["G"]}, "why": STANDING_FETCH + " ({G})"},
-    ("verdant-tide", "Fabled Passage"): {"reads": {"mana": ["G"]}, "why": STANDING_FETCH + " ({G})"},
     ("verdant-tide", "Nykthos, Shrine to Nyx"): {"reads": {"mana": ["G"]}, "why": "kept: one {G}"},
     ("verdant-tide", "Elvish Archdruid"): {"reads": {"mana": ["G", "G"], "from": "next"}, "why": "kept: two mana"},
     ("verdant-tide", "Priest of Titania"): {"reads": {"mana": ["G", "G"], "from": "next"}, "why": "kept: two mana"},
@@ -1501,7 +1466,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
             ("a deployed card's two mana", {"deployed_mana": {"Transdimensional Bovine": "GW GW"}},
              ["hidden-legion: Transdimensional Bovine: the table says of one colour; the declaration does not"]),
             ("two mana of a set colour", {"creatures": {"Transdimensional Bovine": engine.Creature("G G")}}, []),
-            ("one colourless mana", {"lands": {**deck.lands, "Nykthos, Shrine to Nyx": engine.Land("C", 0)}}, []),
+            ("one colourless mana", {"lands": {**deck.lands, "Nykthos, Shrine to Nyx": engine.Land("C")}}, []),
             ("a mark the table lacks", {"creatures": {"Priest of Titania": engine.Creature("G", "Elf", True)}},
              ["hidden-legion: Priest of Titania: declared of one colour; the table does not say so"]),
         )
@@ -1533,7 +1498,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Mirrorpool: "This land enters tapped."
         guard = self.guard("titan-convergence")
         engine, deck = guard.sim.mana_engine_lib, guard.sim.DECK
-        misread = dataclasses.replace(deck, lands={**deck.lands, "Mirrorpool": engine.Land("C", 0)})
+        misread = dataclasses.replace(deck, lands={**deck.lands, "Mirrorpool": engine.Land("C")})
         with patch.object(guard.sim, "_run_chunk", guard.sim.TitanSimulation(misread).run_chunk):
             problems = guard.problems(ACCEPTED_DIFFERENCES)
         self.assertTrue(problems, "the guard saw nothing")

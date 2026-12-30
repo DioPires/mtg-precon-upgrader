@@ -2,14 +2,13 @@
 
 Expected values are read off the card texts in data/card-metadata.json
 (2026-12-21) and the module's own choices, which its declaration and the shared
-engine state (scripts/mana_engine_lib.py: Land, Fetch, Game.find): which
-land it plays first (ten points for an untapped land, five for a fetch land,
-two for each colour the land would make (Reflecting Pool: what it would copy
-from the lands out) and three for Command Tower, Mana Confluence and City of
-Brass, ties by the later name), which land a fetch
-finds (the most colours the board lacks first, then untapped, then the most
-colours), and which Forest-typed land Three Visits and Nature's Lore find
-(untapped first, then the most colours the board lacks). Each game runs
+engine state (scripts/mana_engine_lib.py: LandPlace): which land it plays
+first (one that enters untapped, then the most colours that no land out makes,
+then the most colours, then the most kinds of mana, {C} one of them, ties by
+the later name; Reflecting Pool by what it would copy from the lands out),
+which land a fetch finds (the same order, but of lands that bring as many new
+colours one that costs no life first), and which Forest-typed land Three Visits
+and Nature's Lore find (the same order). Each game runs
 through _run_chunk, the function the exporter calls (twice for this deck:
 the mana figures and the engine figures), with the shuffle pinned.
 The Ur-Dragon's colour identity is {W}{U}{B}{R}{G}.
@@ -52,9 +51,8 @@ class LandTests(unittest.TestCase):
     def test_reflecting_pool_makes_a_type_another_land_could_produce(self):
         # "{T}: Add one mana of any type that a land you control could
         # produce." Alone it makes nothing; a tapped land counts; colourless
-        # is a type. With no other land out it ranks 10, under a Swamp (12)
-        # and level with Path of Ancestry (tapped, five colours: 10) and
-        # Bonders' Enclave ({C}: 10), which it beats on the later name.
+        # is a type. With no other land out it goes after a Swamp and Bonders'
+        # Enclave, and before Path of Ancestry, which enters tapped.
         cases = {
             # Swamp on turn 1; the Pool on turn 2 copies {B}.
             "beside a Swamp": (["Reflecting Pool", "Swamp"], [1, 2], (0, 0, 2, 0, 0)),
@@ -64,7 +62,7 @@ class LandTests(unittest.TestCase):
             "beside a tapped Path of Ancestry": (["Reflecting Pool", "Path of Ancestry"], [0, 1],
                                                  (1, 1, 1, 1, 1)),
             # Bonders' Enclave: "{T}: Add {C}."; the Pool copies {C}.
-            "beside Bonders' Enclave": (["Reflecting Pool", "Bonders' Enclave"], [0, 2], (0, 0, 0, 0, 0)),
+            "beside Bonders' Enclave": (["Reflecting Pool", "Bonders' Enclave"], [1, 2], (0, 0, 0, 0, 0)),
             # Sol Ring ({1}) cannot be paid by a Pool alone.
             "alone, with Sol Ring": (["Reflecting Pool", "Sol Ring"], [0, 0], (0, 0, 0, 0, 0)),
         }
@@ -77,22 +75,20 @@ class LandTests(unittest.TestCase):
     def test_the_land_drop_ranks_reflecting_pool_by_what_it_would_make(self):
         # Reflecting Pool: "{T}: Add one mana of any type that a land you
         # control could produce." On an empty battlefield it would make
-        # nothing, so it ranks 10 (untapped) and a Swamp ("{T}: Add {B}.")
-        # 10 + 2 = 12: the Swamp is the turn-1 land drop (one mana), the Pool
-        # comes down on turn 2 and copies {B} (two black mana).
+        # nothing: a Swamp ("{T}: Add {B}.") is the turn-1 land drop (one
+        # mana), the Pool comes down on turn 2 and copies {B} (two black mana).
         stats = pinned_game(["Reflecting Pool", "Swamp"] + [FILLER] * 5)
         self.assertEqual((turns(stats, 1, 2), colours(stats, 2)), ([1, 2], (0, 0, 2, 0, 0)))
 
     def test_a_fetch_ranks_its_finds_by_what_the_reflecting_pool_really_makes(self):
-        # Turn 1 Swamp (12 over the Pool's 10), turn 2 Reflecting Pool (it
-        # copies {B}), turn 3 Flooded Strand is drawn and played: the board makes B
-        # only, so Raugrin Triome (Island Mountain Plains: U, R, W, three
-        # colours the board lacks) goes before Hallowed Fountain (W, U: two).
-        # The Triome "enters tapped": turn 3 has the Swamp's {B} and the
-        # Pool's one mana of B/U/R/W.
-        rest = ["Raugrin Triome", "Hallowed Fountain"] + [FILLER] * 8 + ["Flooded Strand", FILLER, FILLER]
+        # Turn 1 Swamp, turn 2 Reflecting Pool (it copies {B}), turn 3 Flooded
+        # Strand is drawn and played: the board makes B only, so Hallowed
+        # Fountain (W, U: two colours the board lacks) goes before the Island,
+        # which costs no life. (Were the Pool of every colour, the Island.)
+        # Turn 3: the Swamp's {B}, {W} or {U}, and the Pool's one of the three.
+        rest = ["Island", "Hallowed Fountain"] + [FILLER] * 8 + ["Flooded Strand", FILLER, FILLER]
         stats = pinned_game(["Swamp", "Reflecting Pool"] + [FILLER] * 5, rest)
-        self.assertEqual((turns(stats, 1, 2, 3), colours(stats, 3)), ([1, 2, 2], (1, 1, 2, 1, 0)))
+        self.assertEqual((turns(stats, 1, 2, 3), colours(stats, 3)), ([1, 2, 3], (2, 2, 2, 0, 0)))
 
     def test_a_searched_triome_enters_tapped(self):
         # Three Visits: "Search your library for a Forest card, put it onto
@@ -113,7 +109,7 @@ class LandTests(unittest.TestCase):
         self.assertEqual(got, cases)
 
     def test_the_tapped_land_drop_figure_reads_the_land_drop(self):
-        # Turn 1: Forest (12; Indatha Triome ranks 6) and Sol Ring off it.
+        # Turn 1: Forest (Indatha Triome enters tapped) and Sol Ring off it.
         # Turn 2 draws Three Visits; the land drop is Indatha Triome ("This
         # land enters tapped."); Forest and Sol Ring pay Three Visits, which
         # puts the library's basic Forest onto the battlefield untapped. The
@@ -137,34 +133,27 @@ class LandTests(unittest.TestCase):
             pinned_game(["Swamp"] * 3 + [FILLER] * 4, ["Probe Land"] + [FILLER] * 13, metadata=probe)
 
     def test_a_colourless_land_still_reads(self):
-        # Bonders' Enclave: "{T}: Add {C}." Swamp first (12 to 10), then the
+        # Bonders' Enclave: "{T}: Add {C}." Swamp first, then the
         # Enclave: two mana on turn 2, one of them black.
         stats = pinned_game(["Bonders' Enclave", "Swamp"] + [FILLER] * 5)
         self.assertEqual((turns(stats, 1, 2), colours(stats, 2)), ([1, 2], (0, 0, 1, 0, 0)))
 
-    def test_a_fetch_land_is_played_before_a_basic_by_name(self):
-        # Each fetch land and a Swamp in the kept seven; the library's one
-        # land is an Island (Flooded Strand: "a Plains or Island card";
-        # Fabled Passage: "a basic land card ... onto the battlefield
-        # tapped", fewer than four lands out). Turn 1 plays the fetch, which
-        # finds the Island; turn 2 the Swamp. Turn 1's (W, U, B, R, G), and
-        # the mana of turns 1 and 2.
-        cases = {"Flooded Strand": ((0, 1, 0, 0, 0), [1, 2]),
-                 "Fabled Passage": ((0, 0, 0, 0, 0), [0, 2])}
-        for fetch, (turn_one, mana) in cases.items():
-            with self.subTest(fetch=fetch):
-                stats = pinned_game([fetch, "Swamp"] + [FILLER] * 5, ["Island"] + [FILLER] * 12)
+    def test_a_fetch_land_goes_as_the_land_it_finds_by_its_own_name(self):
+        # A fetch land and another land in the kept seven; the library's one
+        # land is an Island (Flooded Strand: "a Plains or Island card"; Fabled
+        # Passage: "a basic land card ... onto the battlefield tapped", fewer
+        # than four lands out). The Strand's {U}: before Boseiju, {G}, by name,
+        # after a Swamp, and after Watery Grave, of two colours. The Passage's,
+        # tapped: after the Swamp. Turn 1's (W, U, B, R, G), and the mana of
+        # turns 1 and 2.
+        for fetch, other, turn_one, mana in (
+                ("Flooded Strand", "Boseiju, Who Endures", (0, 1, 0, 0, 0), [1, 2]),
+                ("Flooded Strand", "Swamp", (0, 0, 1, 0, 0), [1, 2]),
+                ("Flooded Strand", "Watery Grave", (0, 1, 1, 0, 0), [1, 2]),
+                ("Fabled Passage", "Swamp", (0, 0, 1, 0, 0), [1, 1])):
+            with self.subTest(fetch=fetch, other=other):
+                stats = pinned_game([fetch, other] + [FILLER] * 5, ["Island"] + [FILLER] * 12)
                 self.assertEqual((colours(stats, 1), turns(stats, 1, 2)), (turn_one, mana))
-
-    def test_a_fetch_land_is_played_before_an_untapped_dual(self):
-        # Flooded Strand and Watery Grave (Land — Island Swamp; "As this land
-        # enters, you may pay 2 life. If you don't, it enters tapped.") in
-        # the kept seven; the library's one land is an Island, the Strand's
-        # only find ("a Plains or Island card"). The fetch ranks first: turn
-        # 1 is the Island alone, blue only; turn 2 adds the Grave. Turn 1's
-        # (W, U, B, R, G), and the mana of turns 1 and 2.
-        stats = pinned_game(["Flooded Strand", "Watery Grave"] + [FILLER] * 5, ["Island"] + [FILLER] * 12)
-        self.assertEqual((colours(stats, 1), turns(stats, 1, 2)), ((0, 1, 0, 0, 0), [1, 2]))
 
 
 class BloomTenderTests(unittest.TestCase):
@@ -227,9 +216,9 @@ class SpendableManaTests(unittest.TestCase):
     colour in the order W, U, B, R, G, then wider mana. The deck's basics: one
     Swamp, two Plains, two Mountains, one Island, three Forests."""
 
-    # Five lands in the seven, three Forests drawn on turns 5 to 7: eight
-    # lands by turn 8, played Swamp, Plains, Plains, Mountain, Island,
-    # Forest x3; every colour, the Swamp the only black.
+    # Five lands in the seven, three Forests drawn on turns 5 to 7: eight lands
+    # by turn 8, played Swamp, Plains, Mountain, Island, Forest, Plains, Forest
+    # x2; every colour, the Swamp the only black.
     LANDS = ["Swamp", "Plains", "Plains", "Mountain", "Island"]
     LAND_DRAWS = [ATARKA] * 4 + ["Forest"] * 3
 
@@ -246,9 +235,9 @@ class SpendableManaTests(unittest.TestCase):
 
     def test_sol_ring_cast_off_one_land_casts_the_ur_dragon_that_turn(self):
         # The kept seven: Plains, Plains, Mountain, Island, Forest, Changeling
-        # Outcast; the Swamp is drawn on turn 5, Forests on turns 6 and 7,
-        # Sol Ring on turn 8. Lands: Plains, Plains, Mountain, Island, the
-        # Swamp (turn 5, it pays the Outcast), Forest x3. Turn 8: eight lands
+        # Outcast; the Swamp is drawn on turn 5, Forests on turns 6 and 7, Sol
+        # Ring on turn 8. Lands: Plains, Mountain, Island, Forest, the Swamp
+        # (turn 5, it pays the Outcast), Plains, Forest x2. Turn 8: eight lands
         # (8); Sol Ring is paid with the first Plains: seven lands (every
         # colour) and {C}{C}, 9: the Ur-Dragon is castable on turn 8, with a
         # changeling out at that point. The total: 9 (not 10).
@@ -312,12 +301,12 @@ class HeldInstantTests(unittest.TestCase):
         self.assertEqual(got, cases)
 
     def test_a_held_instant_does_not_ready_the_engine(self):
-        # Nine lands by turn 9 (SpendableManaTests: Swamp, Plains, Plains,
-        # Mountain, Island, Forest x2, the second Mountain on turn 8, the last
-        # Forest on turn 9), every colour: the Ur-Dragon's nine mana is
-        # payable on turn 9. The engine is ready then only with a changeling
-        # on the battlefield: the Outcast, cast on turn 1, is; the Inversion
-        # is in the hand. Mana, Ur-Dragon, engine, changelings on turn 9.
+        # Nine lands by turn 9 (SpendableManaTests: Swamp, Plains, Mountain,
+        # Island, Forest, Plains, Forest, the second Mountain on turn 8, the
+        # last Forest on turn 9), every colour: the Ur-Dragon's nine mana is
+        # payable on turn 9. The engine is ready then only with a changeling on
+        # the battlefield: the Outcast, cast on turn 1, is; the Inversion is in
+        # the hand. Mana, Ur-Dragon, engine, changelings on turn 9.
         cases = {"Changeling Outcast": ([9], 1, 1, [1]),
                  "Nameless Inversion": ([9], 1, 0, [0])}
         got = {}
@@ -407,10 +396,10 @@ class UrDragonCostReducerTests(unittest.TestCase):
     LAND_DRAWS = SpendableManaTests.LAND_DRAWS
 
     def test_dragonlord_s_servant_makes_the_ur_dragon_castable_with_eight_lands(self):
-        # The Servant is cast on turn 4 (Swamp, Plains, Plains, Mountain: its
-        # {R} from the Mountain). Turn 8: eight lands, every colour, pay
-        # {3}{W}{U}{B}{R}{G}: castable on turn 8 (without the Servant it
-        # needs nine mana, which no turn has).
+        # The Servant is cast on turn 3 (Swamp, Plains, Mountain: its {R} from
+        # the Mountain). Turn 8: eight lands, every colour, pay
+        # {3}{W}{U}{B}{R}{G}: castable on turn 8 (without the Servant it needs
+        # nine mana, which no turn has).
         stats = drawn_game(self.LANDS + ["Dragonlord's Servant"], draws=self.LAND_DRAWS)
         self.assertEqual((turns(stats, 8, 9), stats["commander_castable_turn"],
                           [stats["ur_castable_by_turn"][t] for t in (7, 8, 9)]),
@@ -418,8 +407,8 @@ class UrDragonCostReducerTests(unittest.TestCase):
 
     def test_dragonlord_s_servant_still_needs_every_colour(self):
         # The same with the Island left out and the second Mountain in its
-        # place: eight lands (Swamp, Plains, Plains, Mountain, Mountain,
-        # Forest x3), no blue. The Servant on turn 4; eight mana pay no
+        # place: eight lands (Swamp, Plains, Plains, Mountain, Mountain, Forest
+        # x3), no blue. The Servant on turn 3; eight mana pay no
         # {3}{W}{U}{B}{R}{G} on any turn.
         stats = drawn_game(["Swamp", "Plains", "Plains", "Mountain", "Mountain", "Dragonlord's Servant"],
                            draws=self.LAND_DRAWS)
@@ -463,15 +452,15 @@ class UrDragonCostReducerTests(unittest.TestCase):
 
     def test_with_the_servant_and_morophon_out_the_ur_dragon_is_payable_with_exactly_three(self):
         # The kept seven: Swamp, Plains, Mountain, Island, Sol Ring,
-        # Dragonlord's Servant and a filler; no green. Turn 1: Swamp, Sol
-        # Ring. Turn 2: Plains (4, no red). Turn 3: Mountain; the Servant
-        # ({1}{R}). The second Mountain is drawn on turn 4 and played then
-        # (before the Island by name). (A) The second Plains drawn on turn 5,
-        # Morophon on turn 6: turns 5 and 6 Plains and Island, six lands and
-        # Sol Ring, 8; Morophon's {5} leaves 3: the Ur-Dragon's {3} is
-        # payable on turn 6. (B) Morophon drawn on turn 5, no sixth land:
-        # five lands and Sol Ring, 7; Morophon leaves 2: not payable on turn
-        # 5; turn 6 (no land): 7 with both out, payable.
+        # Dragonlord's Servant and a filler; no green. Turn 1: Swamp, Sol Ring.
+        # Turn 2: Plains (4, no red). Turn 3: Mountain; the Servant ({1}{R}).
+        # The second Mountain is drawn on turn 4; the Island, whose {U} is
+        # missing, goes before it. (A) The second Plains drawn on turn 5,
+        # Morophon on turn 6: turns 5 and 6 Plains and Mountain, six lands and
+        # Sol Ring, 8; Morophon's {5} leaves 3: the Ur-Dragon's {3} is payable
+        # on turn 6. (B) Morophon drawn on turn 5, no sixth land: five lands
+        # and Sol Ring, 7; Morophon leaves 2: not payable on turn 5; turn 6 (no
+        # land): 7 with both out, payable.
         seven = ["Swamp", "Plains", "Mountain", "Island", "Sol Ring", "Dragonlord's Servant"]
         three = drawn_game(seven, draws=[ATARKA] * 3 + ["Mountain", "Plains", "Morophon, the Boundless"])
         two = drawn_game(seven, draws=[ATARKA] * 3 + ["Mountain", "Morophon, the Boundless"])
@@ -556,12 +545,12 @@ class FetchTests(unittest.TestCase):
     your library for a Plains or Island card, put it onto the battlefield";
     Fabled Passage: "Search your library for a basic land card, put it onto
     the battlefield tapped, then shuffle. Then if you control four or more
-    lands, untap that land." Which land it takes is the module's choice: the
-    most colours the board lacks, then one that enters untapped, then the most
-    colours, then the one nearest the library's bottom. Hallowed Fountain
-    (Plains Island), Watery Grave (Island Swamp), Steam Vents (Island
-    Mountain) and Overgrown Tomb (Swamp Forest) enter untapped; Raugrin Triome
-    (Island Mountain Plains) enters tapped."""
+    lands, untap that land." Which land it takes is the module's choice:
+    one that enters untapped, then the most colours the board lacks, then one
+    that costs no life, then the most colours, then the later name. Hallowed
+    Fountain (Plains Island), Watery Grave (Island Swamp), Steam Vents (Island
+    Mountain) and Overgrown Tomb (Swamp Forest) enter untapped for 2 life;
+    Raugrin Triome (Island Mountain Plains) enters tapped."""
 
     def test_fabled_passages_land_untaps_from_four_lands(self):
         # The Passage is played on the turn it is drawn, after two or three
@@ -573,14 +562,14 @@ class FetchTests(unittest.TestCase):
                 self.assertEqual(by_turn(stats, "mana_by_turn", 5), mana)
 
     def test_a_fetch_land_finds_only_the_lands_its_text_names(self):
-        # T1 the fetch land (it ranks first), T2 the Swamp. The library's one
-        # land is found, untapped by the Strand (1, 2) and tapped by the
+        # T1 the fetch land, T2 Bonders' Enclave, drawn. The library's one
+        # other land is found, untapped by the Strand (1, 2) and tapped by the
         # Passage (0, 2), or it is not and the fetch land is gone (0, 1).
         found = {}
         for fetch in ("Flooded Strand", "Fabled Passage"):
             for land in ("Plains", "Island", "Swamp", "Mountain", "Forest", "Hallowed Fountain", "Overgrown Tomb"):
                 found.setdefault(fetch, {})[land] = by_turn(
-                    drawn_game([fetch, "Swamp"], bottom=[land]), "mana_by_turn", 2)
+                    drawn_game([fetch], [ATARKA, "Bonders' Enclave"], [land]), "mana_by_turn", 2)
         none = [0, 1]
         self.assertEqual(found, {
             "Flooded Strand": {"Plains": [1, 2], "Island": [1, 2], "Swamp": none, "Mountain": none, "Forest": none,
@@ -597,45 +586,46 @@ class FetchTests(unittest.TestCase):
                 stats = drawn_game(["Mountain", "Mountain"], draws=[ATARKA, "Flooded Strand"], bottom=bottom)
                 self.assertEqual(by_turn(stats, "mana_by_turn", 3), [1, 2, 3])
 
-    def test_with_no_more_to_tell_them_it_takes_the_land_of_the_most_colours(self):
+    def test_of_lands_that_bring_as_many_colours_one_that_costs_no_life(self):
         # T1 a Mountain, T2 the Strand drawn: the Island and Steam Vents both
-        # add {U} alone and enter untapped; the Vents make {R} too: {R} 2 on
-        # T2 (the Island: 1).
+        # add {U} alone and enter untapped: the Island ({R} 1 on T2; the Vents:
+        # 2). On an empty board the Vents add {R} too, and are found.
         for bottom in (["Island", "Steam Vents"], ["Steam Vents", "Island"]):
             with self.subTest(bottom=bottom):
                 stats = drawn_game(["Mountain", "Mountain"], draws=[ATARKA, "Flooded Strand"], bottom=bottom)
-                self.assertEqual((by_turn(stats, "mana_by_turn", 2), by_turn(stats, "r_by_turn", 2)), ([1, 2], [1, 2]))
+                self.assertEqual((by_turn(stats, "mana_by_turn", 2), by_turn(stats, "r_by_turn", 2)), ([1, 2], [1, 1]))
+                self.assertEqual(colours(drawn_game(["Flooded Strand"], bottom=bottom), 1), (0, 1, 0, 1, 0))
 
-    def test_among_equals_it_takes_the_land_nearest_the_bottom(self):
+    def test_among_equals_it_takes_the_later_name(self):
         # T1 the Strand, on an empty board: the Grave and the Fountain add two
-        # colours each, untapped. T1's (W, U, B, R, G).
-        for bottom, found in ((["Watery Grave", "Hallowed Fountain"], (0, 1, 1, 0, 0)),
-                              (["Hallowed Fountain", "Watery Grave"], (1, 1, 0, 0, 0))):
+        # colours each, untapped, for 2 life. T1's (W, U, B, R, G).
+        for bottom in (["Watery Grave", "Hallowed Fountain"], ["Hallowed Fountain", "Watery Grave"]):
             with self.subTest(bottom=bottom):
-                self.assertEqual(colours(drawn_game(["Flooded Strand", "Swamp"], bottom=bottom), 1), found)
+                self.assertEqual(colours(drawn_game(["Flooded Strand"], bottom=bottom), 1), (0, 1, 1, 0, 0))
 
     def test_a_fetch_land_with_nothing_to_find_leaves_the_battlefield(self):
-        # T1 the Strand: the library's one land is a Forest. T2, T3 Swamps. T4
+        # T1 the Strand: no Plains or Island in the library. T2, T3 Swamps. T4
         # the Passage finds the Forest, the third land: tapped, 2 mana (3 if
         # the Strand had stayed, the first of four). T5: 3.
-        stats = drawn_game(["Flooded Strand", "Swamp", "Swamp"], draws=[ATARKA] * 3 + ["Fabled Passage"],
-                           bottom=["Forest"])
+        stats = drawn_game(["Flooded Strand"], [ATARKA, "Swamp", "Swamp", "Fabled Passage"], ["Forest"])
         self.assertEqual((by_turn(stats, "mana_by_turn", 5), stats["tapped_land_turns"]),
                          ([0, 1, 2, 2, 3], {1: 0, 2: 0}))
 
     def test_the_land_a_fetch_land_finds_leaves_the_library(self):
-        # One Plains in the library. T1 the Strand takes it (equal ranks: the
-        # last name first); T2 the Passage finds nothing; T3, no land: the one
-        # Plains. (Still in the library: the Passage's tapped find makes 2.)
+        # One Plains in the library. T1 the Strand takes it (the Passage's
+        # would enter tapped); T2 the Passage finds nothing; T3, no land: the
+        # one Plains. (Still in the library: the Passage's tapped find makes
+        # 2.)
         stats = drawn_game(["Flooded Strand", "Fabled Passage"], bottom=["Plains"])
         self.assertEqual(by_turn(stats, "mana_by_turn", 3), [1, 1, 1])
 
     def test_the_land_a_fetch_land_finds_is_the_turns_land_drop(self):
-        # T1 the fetch land, its find tapped or not; T2 the Swamp, untapped.
+        # T1 the fetch land, its find tapped or not; T2 Bonders' Enclave,
+        # drawn, untapped.
         for fetch, land, tapped in (("Fabled Passage", "Island", 1), ("Flooded Strand", "Raugrin Triome", 1),
                                     ("Flooded Strand", "Hallowed Fountain", 0)):
             with self.subTest(fetch=fetch, land=land):
-                stats = drawn_game([fetch, "Swamp"], bottom=[land])
+                stats = drawn_game([fetch], [ATARKA, "Bonders' Enclave"], [land])
                 self.assertEqual(stats["tapped_land_turns"], {1: tapped, 2: 0})
 
 
@@ -645,17 +635,17 @@ class ReflectingPoolTests(unittest.TestCase):
     Steam Vents {U} or {R}, Stomping Ground {R} or {G}, Plains {W}."""
 
     def test_its_place_in_the_land_drop_is_that_of_the_colours_it_would_make(self):
-        # T1 Watery Grave. Two colours (14) come after a fetch land (15): T2
-        # the fetch land drawn, which finds the Plains (tapped by the
-        # Passage). Three (16) come before it: T2 Steam Vents drawn (14, as
-        # the Pool, and the later name), T3 the fetch land drawn: the Pool.
-        # Lands out as (W, U, B, R, G) on the last turn.
-        for fetch, second in (("Flooded Strand", (1, 1, 1, 0, 0)), ("Fabled Passage", (0, 1, 1, 0, 0))):
-            with self.subTest(fetch=fetch):
-                two = drawn_game(["Watery Grave", "Reflecting Pool"], draws=[ATARKA, fetch], bottom=["Plains"])
-                three = drawn_game(["Watery Grave", "Reflecting Pool"], draws=[ATARKA, "Steam Vents", fetch],
-                                   bottom=["Plains"])
-                self.assertEqual((colours(two, 2), colours(three, 3)), (second, (0, 3, 2, 2, 0)))
+        # T1 Watery Grave; the Pool then makes {U} or {B}, no new colour. T2:
+        # after Steam Vents, drawn, for its {R}; before a Swamp, of one colour.
+        # T3, the Vents out, three colours: before Blood Crypt, of two; after
+        # Flooded Strand, whose Plains brings {W}. Lands out as (W, U, B, R, G)
+        # on the last turn.
+        for draws, want in (([ATARKA, "Steam Vents"], (0, 2, 1, 1, 0)), ([ATARKA, "Swamp"], (0, 2, 2, 0, 0)),
+                            ([ATARKA, "Steam Vents", "Blood Crypt"], (0, 3, 2, 2, 0)),
+                            ([ATARKA, "Steam Vents", "Flooded Strand"], (1, 2, 1, 1, 0))):
+            with self.subTest(draws=draws):
+                stats = drawn_game(["Watery Grave", "Reflecting Pool"], draws, ["Plains"])
+                self.assertEqual(colours(stats, len(draws)), want)
 
     def test_a_pool_copies_no_other_pool(self):
         # Beside another Pool alone it makes nothing: no Sol Ring. Beside a
@@ -683,7 +673,8 @@ class ReflectingPoolTests(unittest.TestCase):
         # A floor. T1 Swamp, T2 the Pool ({B}), T3 the Forest: it pays Three
         # Visits' {G}, the Swamp its {1}. Stomping Ground is found: its {R} is
         # the turn's one, though the Pool, unspent, could copy it. T4: two.
-        stats = drawn_game(["Swamp", "Reflecting Pool", "Forest", "Three Visits"], bottom=["Stomping Ground"])
+        stats = drawn_game(["Swamp", "Reflecting Pool", "Three Visits"], [ATARKA, ATARKA, "Forest"],
+                           ["Stomping Ground"])
         self.assertEqual((by_turn(stats, "mana_by_turn", 4), by_turn(stats, "r_by_turn", 4)),
                          ([1, 2, 3, 4], [0, 0, 1, 2]))
 
@@ -1120,13 +1111,14 @@ class DeployTests(unittest.TestCase):
                                  ([1, 2, 3], [0, 1, 2]))
 
     def test_the_cheapest_is_read_with_the_reducers_out(self):
-        # Morophon made up at {2}{U}. T1-T3 Swamps; T4 the Island and a Swamp
-        # pay him, the Core drawn: two Swamps are left, the Mauler costs {1}
+        # Morophon made up at {2}{U}. T1-T3 Swamps; T4 Fabled Passage's Island,
+        # untapped as the fourth land, and a Swamp pay him, the Core drawn: two
+        # Swamps are left, the Mauler costs {1}
         # and the Core {2} ({3} each as printed, the Core the earlier name).
         # The Mauler is cast and the Core waits for T5. (The Core first: its
         # mana pays the Mauler: three out on T4.)
-        stats = drawn_game(["Swamp"] * 3 + ["Island", "Morophon, the Boundless", "Taurean Mauler"],
-                           draws=[ATARKA] * 3 + ["Firdoch Core"],
+        stats = drawn_game(["Swamp"] * 3 + ["Fabled Passage", "Morophon, the Boundless", "Taurean Mauler"],
+                           draws=[ATARKA] * 3 + ["Firdoch Core"], bottom=["Island"],
                            metadata=probe("Morophon, the Boundless", mana_cost="{2}{U}"))
         self.assertEqual((by_turn(stats, "mana_by_turn", 5), by_turn(stats, "changelings_by_turn", 5)),
                          ([1, 2, 3, 4, 4], [0, 0, 0, 2, 3]))
@@ -1232,22 +1224,21 @@ class MulliganTests(unittest.TestCase):
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order on turn 1's empty battlefield, written lowest
-    first: a tapped land, then an untapped one, two points for each colour
-    (so the tapped Path of Ancestry, of five, is level with the untapped lands
-    of none), five for a fetch land and three for Command Tower, Mana
-    Confluence and City of Brass; a tie goes to the later name. Reflecting
-    Pool makes nothing here."""
+    first: a fetch land with nothing to find; a tapped land, then an untapped
+    one; of each the fewer colours, then the fewer kinds of mana, {C} one of
+    them; a tie goes to the later name. Reflecting Pool makes nothing here;
+    Cavern of Souls counts with every colour and {C}."""
 
     ORDER = [
-        "Indatha Triome", "Ketria Triome", "Raugrin Triome", "Savai Triome", "Zagoth Triome",
-        "Bonders' Enclave", "Path of Ancestry", "Reflecting Pool",
-        "Boseiju, Who Endures", "Forest", "Island", "Mountain", "Plains", "Swamp",
-        "Adarkar Wastes", "Battlefield Forge", "Blood Crypt", "Breeding Pool", "Godless Shrine", "Hallowed Fountain",
-        "Karplusan Forest", "Llanowar Wastes", "Overgrown Tomb", "Sacred Foundry", "Steam Vents", "Stomping Ground",
-        "Temple Garden", "Underground River", "Watery Grave",
         "Fabled Passage", "Flooded Strand",
-        "Cavern of Souls",
-        "City of Brass", "Command Tower", "Mana Confluence"]
+        "Indatha Triome", "Ketria Triome", "Raugrin Triome", "Savai Triome", "Zagoth Triome", "Path of Ancestry",
+        "Reflecting Pool", "Bonders' Enclave",
+        "Boseiju, Who Endures", "Forest", "Island", "Mountain", "Plains", "Swamp",
+        "Blood Crypt", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Overgrown Tomb", "Sacred Foundry",
+        "Steam Vents", "Stomping Ground", "Temple Garden", "Watery Grave",
+        "Adarkar Wastes", "Battlefield Forge", "Karplusan Forest", "Llanowar Wastes", "Underground River",
+        "City of Brass", "Command Tower", "Mana Confluence",
+        "Cavern of Souls"]
 
     def test_the_order_names_every_land_of_the_deck(self):
         # No game shows a land left out of ORDER: the test below would compare

@@ -23,19 +23,16 @@ these):
 - Morphic Pool, Luxury Suite and Training Center enter untapped (three
   opponents). Exotic Orchard makes {U}, {B} or {R} whatever the opponents'
   lands: reads high.
-- The {C} that the pain lands and the Talismans can make instead is not read:
-  no cost here asks for {C}.
+- The {C} that the pain lands and the Talismans can make instead pays for
+  nothing: no cost here asks for {C}.
 - Urborg, Tomb of Yawgmoth: while it is out every land on the battlefield is a
   Swamp too and may make {B}. Floors: its own land drop is ranked as that of a
   land that makes {B}, not by what it would bring the others, and a fetch land
   is cracked as it is played, never kept as a Swamp.
-- Bloodstained Mire and Polluted Delta find a land for the colour of {U}, {B}
-  and {R} that the lands and rocks out make least mana of (the first of the
-  three among equals): with two lands or fewer out, the first of Watery Grave,
-  Steam Vents and Blood Crypt that makes it and is in the library; else the
-  basic land of that colour, where the fetch land can find one; else, a kept
-  reading, the land it can find nearest to the library's bottom, basic or
-  not. The library is not shuffled afterwards.
+- Bloodstained Mire and Polluted Delta find a land that enters untapped, of
+  those the one of the most colours of {U}, {B} and {R} that no land out makes
+  (the rocks are not counted), then one that costs no life. The library is not
+  shuffled afterwards.
 - What the lands do beside making one mana is not read (floors): The Grey
   Havens' mana off a graveyard, the channel of Otawara and Takenuma, and the
   other abilities of Barad-dûr, The Black Gate, Minas Morgul, Mount Doom,
@@ -58,54 +55,50 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands,
-    Rock, ScarcestColour, Tapped)
-
-# Among the shock lands of a colour, the first in this order.
-CHOICE = ScarcestColour(early=("Watery Grave", "Steam Vents", "Blood Crypt"))
+    Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="gathering-shadow",
     colours="UBR",
     commander_cost="{3}{U}{B}{R}",
     lands={
-        "Island": Land("U", 0, types="Basic Island"),
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Mountain": Land("R", 0, types="Basic Mountain"),
-        "Watery Grave": Land("UB", 0, types="Island Swamp"),
-        "Blood Crypt": Land("BR", 0, types="Swamp Mountain"),
-        "Steam Vents": Land("UR", 0, types="Island Mountain"),
-        "Turbulent Wetlands": Land("UB", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Island Swamp"),
-        "Turbulent Springs": Land("UR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Island Mountain"),
-        "Smoldering Marsh": Land("BR", 0, NeedsLand("Basic", 2), "Swamp Mountain"),
-        "Drowned Catacomb": Land("UB", 0, NeedsLand("Island Swamp")),
-        "Dragonskull Summit": Land("BR", 0, NeedsLand("Swamp Mountain")),
-        "Sulfur Falls": Land("UR", 0, NeedsLand("Island Mountain")),
-        "Darkslick Shores": Land("UB", 0, AtMostOtherLands(2)),
-        "Blackcleave Cliffs": Land("BR", 0, AtMostOtherLands(2)),
-        "Stormcarved Coast": Land("UR", 0, NeedsOtherLands(2)),
-        "Morphic Pool": Land("UB", 0),
-        "Luxury Suite": Land("BR", 0),
-        "Training Center": Land("UR", 0),
-        "Underground River": Land("UB", 0),
-        "Sulfurous Springs": Land("BR", 0),
-        "Shivan Reef": Land("UR", 0),
-        "Cascade Bluffs": Land("UR", 0),
-        "Gloomlake Verge": Land("U", 0, richer=("UB", NeedsLand("Island Swamp"))),
-        "Command Tower": Land("UBR", 0),
-        "Exotic Orchard": Land("UBR", 0),
-        "Mount Doom": Land("BR", 0),
-        "Barad-dûr": Land("B", 0, Tapped()),
-        "Bojuka Bog": Land("B", 0, Tapped()),
-        "Minas Morgul, Dark Fortress": Land("B", 0, Tapped()),
-        "The Black Gate": Land("B", 0, types="Gate"),
-        "Urborg, Tomb of Yawgmoth": Land("B", 0, grants=("Swamp", "B")),
-        "Otawara, Soaring City": Land("U", 0),
-        "Takenuma, Abandoned Mire": Land("B", 0),
-        "The Grey Havens": Land("C", 0),
-        "Rogue's Passage": Land("C", 0),
-        # Played before every other land.
-        "Bloodstained Mire": Fetch("Swamp Mountain", 10, choice=CHOICE),
-        "Polluted Delta": Fetch("Island Swamp", 10, choice=CHOICE),
+        "Island": Land("U", types="Basic Island"),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Watery Grave": Land("UB", types="Island Swamp", pays_life=True),
+        "Blood Crypt": Land("BR", types="Swamp Mountain", pays_life=True),
+        "Steam Vents": Land("UR", types="Island Mountain", pays_life=True),
+        "Turbulent Wetlands": Land("UB", OPPONENTS_CONTROL_EIGHT_LANDS, "Island Swamp"),
+        "Turbulent Springs": Land("UR", OPPONENTS_CONTROL_EIGHT_LANDS, "Island Mountain"),
+        "Smoldering Marsh": Land("BR", NeedsLand("Basic", 2), "Swamp Mountain"),
+        "Drowned Catacomb": Land("UB", NeedsLand("Island Swamp")),
+        "Dragonskull Summit": Land("BR", NeedsLand("Swamp Mountain")),
+        "Sulfur Falls": Land("UR", NeedsLand("Island Mountain")),
+        "Darkslick Shores": Land("UB", AtMostOtherLands(2)),
+        "Blackcleave Cliffs": Land("BR", AtMostOtherLands(2)),
+        "Stormcarved Coast": Land("UR", NeedsOtherLands(2)),
+        "Morphic Pool": Land("UB"),
+        "Luxury Suite": Land("BR"),
+        "Training Center": Land("UR"),
+        "Underground River": Land("UBC"),
+        "Sulfurous Springs": Land("BRC"),
+        "Shivan Reef": Land("URC"),
+        "Cascade Bluffs": Land("URC"),
+        "Gloomlake Verge": Land("U", richer=("UB", NeedsLand("Island Swamp"))),
+        "Command Tower": Land("UBR"),
+        "Exotic Orchard": Land("UBR"),
+        "Mount Doom": Land("BR"),
+        "Barad-dûr": Land("B", Tapped()),
+        "Bojuka Bog": Land("B", Tapped()),
+        "Minas Morgul, Dark Fortress": Land("B", Tapped()),
+        "The Black Gate": Land("B", types="Gate", pays_life=True),
+        "Urborg, Tomb of Yawgmoth": Land("B", grants=("Swamp", "B")),
+        "Otawara, Soaring City": Land("U"),
+        "Takenuma, Abandoned Mire": Land("B"),
+        "The Grey Havens": Land("C"),
+        "Rogue's Passage": Land("C"),
+        "Bloodstained Mire": Fetch("Swamp Mountain"),
+        "Polluted Delta": Fetch("Island Swamp"),
     },
     rocks={
         "Chrome Mox": Rock("{0}", "UBR"),

@@ -19,12 +19,11 @@ where a basic land could have paid the rock. Reads low.
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - The colour figures, the land drop and the fetch lands count The Seedcore as
-  {C}: a turn's white, blue, black and green leave out what it could be for a
-  Phyrexian creature spell. Its corrupted ability (+2/+1) is not read. Reads
-  low.
+  every colour (owner decision 2026-12-30): reads high on a turn with no
+  Phyrexian creature spell to cast. Its corrupted ability (+2/+1) is not read.
 - Reflecting Pool copies what the other lands out could produce, The
   Seedcore's any colour among it and free of the restriction, whatever each
-  land costs to use; the {C} it could copy beside a colour is not read: no
+  land costs to use; the {C} it could copy beside a colour pays for nothing: no
   cost here asks for {C}. Alone it makes nothing.
 - Turbulent Moor enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
@@ -37,13 +36,12 @@ these):
   lands, City of Brass and Elves of Deep Shadow take is not counted: reads
   high, slightly.
 - The {C} that a pain land (Llanowar Wastes, Yavimaya Coast, Underground
-  River, Caves of Koilos, Brushland) can make instead is not read: no cost
+  River, Caves of Koilos, Brushland) can make instead pays for nothing: no cost
   here asks for {C}.
-- A fetch land is cracked as it is played, for the land it can find of the
-  most colours that no land out makes, then of the most colours, so with
-  equal missing colours a tapped Triome goes before an untapped dual land;
-  then the nearest to the library's bottom. What the rocks and the creatures
-  out make is not counted. The library is not shuffled afterwards.
+- A fetch land is cracked as it is played, never kept: for a land that makes
+  mana that turn while there is one to find, so a Triome, which enters tapped,
+  only when no untapped one is left. What the rocks and the creatures out make
+  is not counted. The library is not shuffled afterwards.
 - Bloom Tender makes one mana of each colour among the mana creatures out, all
   green: {G}. A white, blue or black permanent the deck would have out,
   Atraxa among them, adds none. Reads low.
@@ -73,7 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Copies, Creature, CreatureColours, Fetch, Land, ManaDeck,
-    ManaEngine, MissingColours, OnlyFor, Rock, Tapped)
+    ManaEngine, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="creeping-corruption",
@@ -81,44 +79,43 @@ DECK = ManaDeck(
     colours="WUBG",
     commander_cost="{G}{W}{U}{B}",
     lands={
-        "Island": Land("U", 0, types="Basic Island"),
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Forest": Land("G", 0, types="Basic Forest"),
-        "Breeding Pool": Land("UG", 0, types="Forest Island"),
-        "Temple Garden": Land("WG", 0, types="Forest Plains"),
-        "Overgrown Tomb": Land("BG", 0, types="Swamp Forest"),
-        "Watery Grave": Land("UB", 0, types="Island Swamp"),
-        "Hallowed Fountain": Land("WU", 0, types="Plains Island"),
-        "Godless Shrine": Land("WB", 0, types="Plains Swamp"),
-        "Turbulent Moor": Land("WB", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Plains Swamp"),
-        "Zagoth Triome": Land("UBG", 0, Tapped(), "Swamp Forest Island"),
-        "Indatha Triome": Land("WBG", 0, Tapped(), "Plains Swamp Forest"),
-        "Darkslick Shores": Land("UB", 0, AtMostOtherLands(2)),
-        "Blooming Marsh": Land("BG", 0, AtMostOtherLands(2)),
-        "Razorverge Thicket": Land("WG", 0, AtMostOtherLands(2)),
-        "Botanical Sanctum": Land("UG", 0, AtMostOtherLands(2)),
-        "Llanowar Wastes": Land("BG", 0),
-        "Yavimaya Coast": Land("UG", 0),
-        "Underground River": Land("UB", 0),
-        "Caves of Koilos": Land("WB", 0),
-        "Brushland": Land("WG", 0),
-        "City of Brass": Land("WUBG", 0),
-        "Command Tower": Land("WUBG", 0),
-        "Exotic Orchard": Land("WUBG", 0),
-        "Path of Ancestry": Land("WUBG", 0, Tapped()),
-        "Seaside Citadel": Land("WUG", 0, Tapped()),
-        "Karn's Bastion": Land("C", 0),
-        "Inkmoth Nexus": Land("C", 0),
-        "The Seedcore": Land("C", 0, types="Sphere", only_for=OnlyFor("WUBG", "Phyrexian Creature")),
-        "Reflecting Pool": Land(Copies(), 0),
-        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", 0),
-        # Before an untapped land of two colours, after one of three or four.
-        "Polluted Delta": Fetch("Island Swamp", 5, choice=MissingColours()),
-        "Flooded Strand": Fetch("Plains Island", 5, choice=MissingColours()),
-        "Verdant Catacombs": Fetch("Swamp Forest", 5, choice=MissingColours()),
-        "Windswept Heath": Fetch("Forest Plains", 5, choice=MissingColours()),
-        "Marsh Flats": Fetch("Plains Swamp", 5, choice=MissingColours()),
-        "Fabled Passage": Fetch("Basic", 5, untapped_from=4, choice=MissingColours()),
+        "Island": Land("U", types="Basic Island"),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Forest": Land("G", types="Basic Forest"),
+        "Breeding Pool": Land("UG", types="Forest Island", pays_life=True),
+        "Temple Garden": Land("WG", types="Forest Plains", pays_life=True),
+        "Overgrown Tomb": Land("BG", types="Swamp Forest", pays_life=True),
+        "Watery Grave": Land("UB", types="Island Swamp", pays_life=True),
+        "Hallowed Fountain": Land("WU", types="Plains Island", pays_life=True),
+        "Godless Shrine": Land("WB", types="Plains Swamp", pays_life=True),
+        "Turbulent Moor": Land("WB", OPPONENTS_CONTROL_EIGHT_LANDS, "Plains Swamp"),
+        "Zagoth Triome": Land("UBG", Tapped(), "Swamp Forest Island"),
+        "Indatha Triome": Land("WBG", Tapped(), "Plains Swamp Forest"),
+        "Darkslick Shores": Land("UB", AtMostOtherLands(2)),
+        "Blooming Marsh": Land("BG", AtMostOtherLands(2)),
+        "Razorverge Thicket": Land("WG", AtMostOtherLands(2)),
+        "Botanical Sanctum": Land("UG", AtMostOtherLands(2)),
+        "Llanowar Wastes": Land("BGC"),
+        "Yavimaya Coast": Land("UGC"),
+        "Underground River": Land("UBC"),
+        "Caves of Koilos": Land("WBC"),
+        "Brushland": Land("WGC"),
+        "City of Brass": Land("WUBG"),
+        "Command Tower": Land("WUBG"),
+        "Exotic Orchard": Land("WUBG"),
+        "Path of Ancestry": Land("WUBG", Tapped()),
+        "Seaside Citadel": Land("WUG", Tapped()),
+        "Karn's Bastion": Land("C"),
+        "Inkmoth Nexus": Land("C"),
+        "The Seedcore": Land("C", types="Sphere", only_for=OnlyFor("WUBG", "Phyrexian Creature")),
+        "Reflecting Pool": Land(Copies()),
+        "Agadeem's Awakening // Agadeem, the Undercrypt": Land("B", pays_life=True),
+        "Polluted Delta": Fetch("Island Swamp"),
+        "Flooded Strand": Fetch("Plains Island"),
+        "Verdant Catacombs": Fetch("Swamp Forest"),
+        "Windswept Heath": Fetch("Forest Plains"),
+        "Marsh Flats": Fetch("Plains Swamp"),
+        "Fabled Passage": Fetch("Basic", untapped_from=4),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

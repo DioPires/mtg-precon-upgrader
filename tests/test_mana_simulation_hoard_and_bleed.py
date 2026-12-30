@@ -184,15 +184,15 @@ class ReflectingPoolTests(unittest.TestCase):
 
 class FetchedLandEntryTests(unittest.TestCase):
     def test_a_fetched_smoldering_marsh_enters_by_its_own_rule(self):
-        # (A) The kept seven: Bloodstained Mire, Swamp and five fillers; the
+        # (A) The kept seven: Bloodstained Mire and six fillers; the
         # library's one Swamp or Mountain card is Smoldering Marsh. Turn 1:
         # the Mire finds the Marsh, which enters tapped (no basic land out):
-        # no mana, a tapped land drop. Turn 2: Swamp; Marsh and Swamp, 2.
+        # no mana, a tapped land drop. Turn 2 draws High Market; both, 2.
         # (B) The kept seven: Swamp, Mountain and five fillers; turn 3 draws
         # the Mire. Swamp, then Mountain, then the Mire finds the Marsh, which
         # enters untapped (two basic lands out): 3 on turn 3.
-        first = pinned_game(["Bloodstained Mire", "Swamp"] + [FILLER] * 5,
-                            ["Smoldering Marsh"] + [FILLER] * 12)
+        first = pinned_game(["Bloodstained Mire"] + [FILLER] * 6,
+                            ["Smoldering Marsh"] + [FILLER] * 10 + [MARKET, FILLER])
         second = pinned_game(["Swamp", "Mountain"] + [FILLER] * 5,
                              ["Smoldering Marsh"] + [FILLER] * 9 + ["Bloodstained Mire", FILLER, FILLER])
         self.assertEqual(
@@ -201,15 +201,15 @@ class FetchedLandEntryTests(unittest.TestCase):
             ([[0], [2]], {1: 1, 2: 0}, [[1], [2], [3]]))
 
     def test_a_fetched_turbulent_crater_enters_by_its_own_rule(self):
-        # (A) The kept seven: Bloodstained Mire, Swamp and five fillers; the
+        # (A) The kept seven: Bloodstained Mire and six fillers; the
         # library's one Swamp or Mountain card is Turbulent Crater. Turn 1:
         # the Mire finds the Crater, which enters tapped (first land drop):
-        # no mana, a tapped land drop. Turn 2: Swamp; 2. (B) The kept seven:
+        # no mana, a tapped land drop. Turn 2 draws High Market; 2. (B) The kept seven:
         # Swamp, Mountain, Mountain and four fillers; turn 4 draws the Mire.
         # Swamp, Mountain, Mountain, then the Mire finds the Crater as the
         # fourth land drop: untapped, 4 on turn 4.
-        first = pinned_game(["Bloodstained Mire", "Swamp"] + [FILLER] * 5,
-                            ["Turbulent Crater"] + [FILLER] * 12)
+        first = pinned_game(["Bloodstained Mire"] + [FILLER] * 6,
+                            ["Turbulent Crater"] + [FILLER] * 10 + [MARKET, FILLER])
         second = pinned_game(["Swamp", "Mountain", "Mountain"] + [FILLER] * 4,
                              ["Turbulent Crater"] + [FILLER] * 8 + ["Bloodstained Mire"] + [FILLER] * 3)
         self.assertEqual(
@@ -232,11 +232,11 @@ class SpendableManaTests(unittest.TestCase):
     ``ManaEngine.play``)."""
 
     def test_lands_that_pay_for_a_rock_do_not_also_cast_smaug_that_turn(self):
-        # FOUR_LANDS: Swamp, Swamp, Mountain, Mountain on turns 1-4; turn 4
+        # FOUR_LANDS: Swamp, Mountain, Swamp, Mountain on turns 1-4; turn 4
         # draws Arcane Signet. Turn 4: four lands (4), two of them pay the
-        # Signet, which adds one (3): Smaug's {3}{B}{R} is payable at
-        # neither point. Turn 5 (no land): four lands and the Signet, 5,
-        # Smaug payable: the Signet's mana counts from the following turn.
+        # Signet, which adds one (3): Smaug's {3}{B}{R} is payable at neither
+        # point. Turn 5 (no land): four lands and the Signet, 5, Smaug payable:
+        # the Signet's mana counts from the following turn.
         stats = pinned_game(FOUR_LANDS, turn_four_draws("Arcane Signet"))
         self.assertEqual((by_turn(stats, "mana_by_turn", (4, 5)), stats["commander_castable_turn"]),
                          ([[4], [5]], [5]))
@@ -259,16 +259,13 @@ class SpendableManaTests(unittest.TestCase):
 
     def test_a_sacrificed_lotus_petal_is_no_artifact_for_spire_of_industry_later(self):
         # The kept seven: Spire of Industry, Mountain, Lotus Petal, Phyrexian
-        # Reclamation and three fillers. Turn 1: Spire (it makes both colours
-        # and outranks the Mountain). By the card, Spire's "{T}, Pay 1 life:
-        # Add one mana of any color. Activate only if you control an
-        # artifact." works while the Petal is out: Spire's {B}, then the
-        # Petal's {B} (2, 2 black). The module's stated floor reads Spire's
-        # gate before the turn's casts, with no artifact: {C} (1); the Petal
-        # ({0}) is sacrificed for one mana of either colour: {C} and {B} or
-        # {R} (2, 1 black), the Reclamation payable. Turn 2: the Mountain; the
-        # Petal is gone, so no artifact: Spire {C} and {R} (2, no black), the
-        # Reclamation payable at no point.
+        # Reclamation and three fillers. Turn 1: the Mountain (with no artifact
+        # out the Spire makes no colour), and the Petal ({0}), sacrificed for
+        # one mana of either colour: {R} and {B} or {R} (2, 1 black), the
+        # Reclamation payable. Turn 2: the Spire, "{T}, Pay 1 life: Add one
+        # mana of any color. Activate only if you control an artifact.": the
+        # Petal is gone, so {C} and {R} (2, no black), the Reclamation payable
+        # at no point.
         stats = pinned_game(["Spire of Industry", "Mountain", "Lotus Petal", "Phyrexian Reclamation"]
                             + [FILLER] * 3)
         self.assertEqual((by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "b_by_turn", (1, 2)),
@@ -276,11 +273,11 @@ class SpendableManaTests(unittest.TestCase):
                          ([[2], [2]], [[1], [0]], [1, 0]))
 
     def test_an_artifact_land_turns_on_spire_of_industry(self):
-        # As above with Great Furnace (Artifact Land, "{T}: Add {R}.") for
-        # the Mountain. Turn 1 as above (2, 1 black, the Reclamation
-        # payable). Turn 2: the Furnace is an artifact, so Spire makes one
-        # mana of any colour: Spire's {B} and the Furnace's {R} (2, 1 black),
-        # Phyrexian Reclamation ({B}) payable.
+        # As above with Great Furnace (Artifact Land, "{T}: Add {R}.") for the
+        # Mountain. Turn 1 as above (2, 1 black, the Reclamation payable). Turn
+        # 2: the Furnace is an artifact, so the Spire makes one mana of any
+        # colour: Spire's {B} and the Furnace's {R} (2, 1 black), Phyrexian
+        # Reclamation ({B}) payable.
         stats = pinned_game(["Spire of Industry", "Great Furnace", "Lotus Petal", "Phyrexian Reclamation"]
                             + [FILLER] * 3)
         self.assertEqual((by_turn(stats, "mana_by_turn", (1, 2)), by_turn(stats, "b_by_turn", (1, 2)),
@@ -335,15 +332,17 @@ class LandEntryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"mana_simulation_hoard_and_bleed: Made-up Land"):
             pinned_game(["Swamp"] * 3 + [FILLER] * 4, ["Made-up Land"] + [FILLER] * 13, metadata=metadata)
 
-    def test_a_fetchland_is_still_played_first_and_cracked_by_name(self):
-        # The kept seven: Prismatic Vista, Swamp and five fillers; the
-        # library's one basic land is a Mountain. Turn 1: the Vista (the
-        # module plays a fetch land first) finds the Mountain ("a basic land
-        # card, put it onto the battlefield"), untapped: one red, no black.
-        # Turn 2: Swamp: one of each.
-        stats = pinned_game(["Prismatic Vista", "Swamp"] + [FILLER] * 5, ["Mountain"] + [FILLER] * 12)
-        self.assertEqual((by_turn(stats, "b_by_turn", (1, 2)), by_turn(stats, "r_by_turn", (1, 2))),
-                         ([[0], [1]], [[1], [1]]))
+    def test_a_fetchland_goes_as_the_land_it_finds_by_its_own_name(self):
+        # The kept seven: Prismatic Vista, a basic land and five fillers; the
+        # library's one basic land is the other ("a basic land card, put it
+        # onto the battlefield", untapped). Turn 1: the Vista after a Swamp and
+        # before a Mountain, by name. Turn 2: one of each colour.
+        for basic, found, black, red in (("Swamp", "Mountain", [[1], [1]], [[0], [1]]),
+                                         ("Mountain", "Swamp", [[1], [1]], [[0], [1]])):
+            with self.subTest(basic=basic):
+                stats = pinned_game(["Prismatic Vista", basic] + [FILLER] * 5, [found] + [FILLER] * 12)
+                self.assertEqual((by_turn(stats, "b_by_turn", (1, 2)), by_turn(stats, "r_by_turn", (1, 2))),
+                                 (black, red))
 
 
 class RockCastTests(unittest.TestCase):
@@ -419,13 +418,14 @@ class RockCastTests(unittest.TestCase):
                 self.assertEqual((figures, stats["commander_castable_turn"]), ([(3, 2, 2), (5, 4, 3), (6, 4, 3)], [2]))
 
     def test_what_a_rock_takes_beside_the_ridge_or_the_spire(self):
-        # Shadowblood Ridge, Swamp, Mountain (played in that order: the Ridge
-        # as a land of two colours, then the later name), the Signet drawn on
-        # T3: {B}, {R} and the Ridge's one of either; {2} takes the {B} and the
-        # {R}. Spire of Industry in the Ridge's place makes {C} with no
-        # artifact out: {2} takes it first, then the {B}. The Spire, the Swamp
-        # and, T3, Treasure Vault, which opens the Spire's colours: one of
-        # either, {B} and {C}; {2} takes the {C} and the {B}.
+        # Swamp, Shadowblood Ridge, Mountain (played in that order: the Ridge
+        # makes no mana alone and either colour beside a land), the Signet
+        # drawn on T3: {B}, {R} and the Ridge's one of either; {2} takes the
+        # {B} and the {R}. Spire of Industry in the Ridge's place, played last,
+        # makes {C} with no artifact out: {2} takes it first, then the {B}. The
+        # Swamp, Treasure Vault (by name before the Spire, {C} each) and, T3,
+        # the Spire, whose colours the Vault opens: one of either, {B} and {C};
+        # {2} takes the {C} and the {B}.
         for lands, want in (([RIDGE, "Swamp", "Mountain"], [(1, 1, 0, 1), (0, 0, 0, 2)]),
                             ([SPIRE, "Swamp", "Mountain"], [(1, 1, 1, 0), (0, 1, 0, 1)]),
                             ([SPIRE, "Swamp", VAULT], [(1, 0, 1, 1), (0, 0, 0, 2)])):
@@ -452,8 +452,7 @@ class SpireOfIndustryTests(unittest.TestCase):
     """"{T}: Add {C}." and "{T}, Pay 1 life: Add one mana of any color.
     Activate only if you control an artifact." Read once a turn, as its cards
     begin to be cast: one mana of {B} or {R} while an artifact land or a rock
-    is out, {C} otherwise. It goes down as a land of two colours, whatever it
-    makes."""
+    is out, {C} otherwise. The land drop places it by what it would make."""
 
     def test_which_lands_are_an_artifact_for_it(self):
         # The deck's lands with Artifact in the type line are the three below.
@@ -500,28 +499,30 @@ class SpireOfIndustryTests(unittest.TestCase):
         figures, stats = played([SPIRE, "Skullclamp", MARKET], last=2)
         self.assertEqual((figures, stats["castable_spell_by_turn"][2]), ([(1, 0, 0), (2, 0, 0)], 1))
 
-    def test_it_goes_down_as_a_land_of_two_colours_though_it_makes_none(self):
-        # T1 the Spire ({C}) before the Mountain, and before Mount Doom, a
-        # land of two colours, by the later name; T1 has no red. T1 Sulfurous
-        # Springs before the Spire by name.
-        for other, want in (("Mountain", [(1, 0, 0), (2, 0, 1)]), ("Mount Doom", [(1, 0, 0), (2, 1, 1)]),
-                            ("Sulfurous Springs", [(1, 1, 1), (2, 1, 1)])):
+    def test_it_goes_down_by_what_it_would_make(self):
+        # T1, no artifact out: {C}, after the Mountain and before High Market,
+        # by name.
+        for other, want in (("Mountain", [(1, 0, 1), (2, 0, 1)]), ("Mount Doom", [(1, 1, 1), (2, 1, 1)])):
             for hand in ([SPIRE, other], [other, SPIRE]):
                 with self.subTest(hand=hand):
                     self.assertEqual(played(hand, last=2)[0], want)
+        self.assertEqual(kept([SPIRE, MARKET]).lands, [SPIRE])
+        # T2 beside the Great Furnace, an artifact: {B} or {R}, before the
+        # Swamp drawn.
+        self.assertEqual(played([SPIRE, FURNACE], [BLANK, "Swamp"], last=2)[0], [(1, 0, 1), (2, 1, 2)])
 
 
 class ShadowbloodRidgeTests(unittest.TestCase):
     """"{1}, {T}: Add {B}{R}." Kept: one mana of {B} or {R} for nothing while
     another land or a rock, out and untapped as the turn's cards begin to be
-    cast, makes a mana, {C} too; nothing otherwise. It goes down as a land of
-    two colours, whatever it makes."""
+    cast, makes a mana, {C} too; nothing otherwise. The land drop places it by
+    what it would make."""
 
     def test_alone_it_makes_nothing(self):
         # Nor do two of them (made up: the deck has one), each of which waits
-        # for another source; one Swamp opens both.
+        # for another source; the Swamp drawn on T3 opens both.
         self.assertEqual(played([RIDGE], last=2)[0], [(0, 0, 0)] * 2)
-        self.assertEqual(played([RIDGE, RIDGE, "Swamp"], last=3)[0], [(0, 0, 0), (0, 0, 0), (3, 3, 2)])
+        self.assertEqual(played([RIDGE, RIDGE], [BLANK, BLANK, "Swamp"], last=3)[0], [(0, 0, 0), (0, 0, 0), (3, 3, 2)])
 
     def test_what_opens_it(self):
         # T1 the Ridge, nothing. T2 the other land: of one colour; of {C}
@@ -547,14 +548,14 @@ class ShadowbloodRidgeTests(unittest.TestCase):
         self.assertEqual([castable([RIDGE, "Swamp", "Bloodghast"], 2), castable([RIDGE, MARKET, "Oni-Cult Anvil"], 2)],
                          [[0, 1], [0, 0]])
 
-    def test_it_goes_down_as_a_land_of_two_colours_though_it_makes_none(self):
-        # T1 the Ridge, nothing, before the Swamp and before Mount Doom, by
-        # the later name; the Spire goes before the Ridge.
-        for other, want in (("Swamp", [(0, 0, 0), (2, 2, 1)]), ("Mount Doom", [(0, 0, 0), (2, 2, 2)]),
-                            (SPIRE, [(1, 0, 0), (2, 1, 1)])):
+    def test_it_goes_down_by_what_it_would_make(self):
+        # T1 alone, nothing: after the Swamp and after the Spire's {C}.
+        for other, want in (("Swamp", [(1, 1, 0), (2, 2, 1)]), (SPIRE, [(1, 0, 0), (2, 1, 1)])):
             for hand in ([RIDGE, other], [other, RIDGE]):
                 with self.subTest(hand=hand):
                     self.assertEqual(played(hand, last=2)[0], want)
+        # T2 beside the Swamp: {B} or {R}, before the Mountain drawn.
+        self.assertEqual(played([RIDGE, "Swamp"], [BLANK, "Mountain"], last=2)[0], [(1, 1, 0), (2, 2, 1)])
 
 
 class CouldProduceTests(unittest.TestCase):
@@ -590,85 +591,89 @@ class FetchLandTests(unittest.TestCase):
     Swamp, Mountain, Blood Crypt, Smoldering Marsh or Turbulent Crater.
     Prismatic Vista "for a basic land card"; Fabled Passage the same, "put it
     onto the battlefield tapped ... Then if you control four or more lands,
-    untap that land." Each is the land drop of the turn it is drawn. With two
-    lands or fewer out the Mire finds the Crypt if the library holds it; else,
-    each of the three, a basic Swamp while the lands out that make {B} are no
-    more than those that make {R}, a basic Mountain otherwise; with none left,
-    the card it can find nearest to the bottom. ``bottom``: the library from
-    the bottom up. (mana, black, red) of the fetch land's turn."""
+    untap that land." Each is the land drop of the turn it is drawn. It finds a
+    land that enters untapped; of those the one of the most colours that no
+    land out makes; of those one that costs no life (the Crypt costs 2); then
+    the most colours and the later name. ``bottom``: the library from the
+    bottom up, read both ways. (mana, black, red) of the fetch land's turn."""
 
     def found(self, fetch, hand, bottom):
         """The fetch land is drawn on the turn after the lands in ``hand`` are
         out."""
         turn = len(hand) + 1
-        return played(hand, [BLANK] * len(hand) + [fetch], bottom, last=turn)[0][-1]
+        found = {played(hand, [BLANK] * len(hand) + [fetch], library, last=turn)[0][-1]
+                 for library in (bottom, bottom[::-1])}
+        self.assertEqual(len(found), 1)
+        return found.pop()
 
-    def test_the_mire_finds_the_crypt_with_two_lands_or_fewer_out(self):
-        # The Crypt above both basics; none, one or two lands out, black ahead
-        # or red.
-        for hand, want in (([], (1, 1, 1)), (["Swamp"], (2, 2, 1)), (["Swamp", "Swamp"], (3, 3, 1)),
-                           (["Mountain", "Mountain"], (3, 1, 3))):
+    def test_the_mire_finds_the_crypt_where_it_brings_a_colour_more(self):
+        # No land out, or the Market's {C}: the Crypt brings two colours. A
+        # Swamp or a Mountain out: the basic of the other colour, free.
+        for hand, want in (([], (1, 1, 1)), ([MARKET], (2, 1, 1)), (["Swamp"], (2, 1, 1)),
+                           (["Swamp", "Swamp"], (3, 2, 1)), (["Mountain", "Mountain"], (3, 1, 2))):
             with self.subTest(out=hand):
                 self.assertEqual(self.found(MIRE, hand, ["Mountain", "Swamp", CRYPT]), want)
 
-    def test_else_the_basic_of_the_scarcer_colour_black_among_equals(self):
-        # Three lands out, the basic the highest card it can find; with two
-        # out, no Crypt, and the Marsh, which would enter untapped, is no
-        # early land. Level: black.
-        for hand, bottom, want in ((["Swamp", "Swamp", "Mountain"], [CRYPT, "Swamp", "Mountain"], (4, 2, 2)),
+    def test_untapped_first_then_free_then_the_most_colours_then_the_name(self):
+        # No colour missing: the Swamp, the later name, and never the Crypt.
+        # Two basic lands out: the Marsh, untapped, of two colours; the Crater
+        # enters tapped until the fourth land drop, and then goes before the
+        # Marsh by name.
+        both = ["Swamp", "Mountain"]
+        for hand, bottom, want in ((["Swamp", "Swamp", "Mountain"], [CRYPT, "Swamp", "Mountain"], (4, 3, 1)),
                                    (["Mountain", "Mountain", "Swamp"], [CRYPT, "Mountain", "Swamp"], (4, 2, 2)),
-                                   (["Swamp", "Mountain", MARKET], [CRYPT, "Mountain", "Swamp"], (4, 2, 1)),
-                                   (["Swamp", "Mountain"], [CRATER, MARSH, "Mountain", "Swamp"], (3, 2, 1))):
-            with self.subTest(out=hand):
+                                   (both, [CRATER, MARSH, "Mountain", "Swamp"], (3, 2, 2)),
+                                   (both, [CRATER, "Mountain", "Swamp"], (3, 2, 1)),
+                                   ([], [CRATER, MARSH, "Mountain"], (1, 0, 1)),
+                                   ([*both, MARKET], [CRATER, "Swamp"], (4, 2, 2))):
+            with self.subTest(out=hand, bottom=bottom):
                 self.assertEqual(self.found(MIRE, hand, bottom), want)
-        for fetch in (VISTA, PASSAGE):
-            for hand, bottom, want in ((["Swamp", "Swamp", "Mountain"], ["Swamp", "Mountain"], (4, 2, 2)),
-                                       (["Swamp", "Mountain", MARKET], ["Mountain", "Swamp"], (4, 2, 1))):
-                with self.subTest(fetch=fetch, out=hand):
-                    self.assertEqual(self.found(fetch, hand, bottom), want)
-        self.assertEqual(self.found(VISTA, [], ["Mountain", "Swamp"]), (1, 1, 0))
+        self.assertEqual(kept([*both, MARKET], [BLANK] * 3 + [MIRE], [CRATER, MARSH], 4).lands[-1], CRATER)
 
-    def test_else_the_card_nearest_to_the_bottom(self):
-        # Black ahead, no basic Mountain left: the Crater, untapped as the
-        # fourth land, or the Swamp, whichever lies lower.
-        ahead = ["Swamp", "Swamp", "Mountain"]
-        for fetch, bottom, want in ((MIRE, [CRATER, "Swamp"], (4, 3, 2)), (MIRE, ["Swamp", CRATER], (4, 3, 1)),
-                                    (VISTA, [CRATER, "Swamp"], (4, 3, 1)), (PASSAGE, [CRATER, "Swamp"], (4, 3, 1))):
-            with self.subTest(fetch=fetch, bottom=bottom):
-                self.assertEqual(self.found(fetch, ahead, bottom), want)
+    def test_the_vista_and_the_passage_find_a_basic_land_by_the_same_order(self):
+        # Three Swamps out: the Mountain. No colour missing: the Swamp. The
+        # Crater, untapped as the fourth land, is no basic land.
+        for fetch in (VISTA, PASSAGE):
+            for hand, bottom, want in ((["Swamp"] * 3, ["Swamp", "Mountain"], (4, 3, 1)),
+                                       (["Swamp", "Mountain", MARKET], ["Mountain", "Swamp"], (4, 2, 1)),
+                                       (["Swamp", "Mountain", MARKET], [CRATER, "Mountain"], (4, 1, 2))):
+                with self.subTest(fetch=fetch, out=hand, bottom=bottom):
+                    self.assertEqual(self.found(fetch, hand, bottom), want)
 
     def test_which_lands_count_for_a_colour(self):
         # The land alone, then beside a Swamp, and what the Vista finds on the
-        # turn after. A land that makes black alone puts black ahead both
-        # times: a Mountain. One that makes red alone never lets it: a Swamp.
-        # One that makes both, or neither, moves nothing: a Swamp, then a
-        # Mountain.
-        black, red, level = ["Mountain"] * 2, ["Swamp"] * 2, ["Swamp", "Mountain"]
+        # turn after. A land that makes black alone leaves red missing both
+        # times: a Mountain. With one that makes red, black too or not, black
+        # or nothing is missing: a Swamp, the later name. One that makes
+        # neither: a Swamp, then a Mountain; the Spire has no artifact here.
+        # The Ridge makes nothing alone and both beside the Swamp.
+        black, red, neither = ["Mountain"] * 2, ["Swamp"] * 2, ["Swamp", "Mountain"]
         for land, want in ((BOG, black), (MALAKIR, black), (FELL, black), (WHISPERS, black), (FURNACE, red),
-                           (MINES, red), (MARKET, level), (GARDENS, level), (SPIRE, level), (RIDGE, level),
-                           ("Command Tower", level)):
+                           (MINES, red), ("Command Tower", red), (RIDGE, red), (MARKET, neither),
+                           (GARDENS, neither), (SPIRE, neither)):
             for bottom in (["Swamp", "Mountain"], ["Mountain", "Swamp"]):
                 with self.subTest(land=land, bottom=bottom):
                     self.assertEqual([kept(hand, [BLANK] * len(hand) + [VISTA], bottom, last=len(hand) + 1).lands[-1]
                                       for hand in ([land], ["Swamp", land])], want)
 
     def test_the_pool_and_a_rock_move_no_find(self):
-        # Swamp, the Pool, Mountain (T2 the Pool makes {B}, and goes before
-        # the Mountain by name). T4: the Pool now copies either, two of each:
-        # level, a Swamp. (Were it the {B} it was on T2: a Mountain.) T2 the
-        # Signet, off the Swamp and the Mountain; T3 level: a Swamp.
+        # Swamp, Mountain, the Pool: both colours are out, so neither basic
+        # land brings one, and the later name goes first: a Swamp. With the
+        # Signet in the Pool's place, cast on T2, the same on T3.
         self.assertEqual(self.found(VISTA, ["Swamp", POOL, "Mountain"], ["Mountain", "Swamp"]), (4, 3, 2))
         self.assertEqual(played(["Swamp", "Mountain", SIGNET], [BLANK, BLANK, VISTA], ["Mountain", "Swamp"])[0][2],
                          (4, 3, 2))
 
     def test_with_nothing_to_find_it_is_the_turns_land_drop_and_puts_none_out(self):
-        # T1 the fetch land before the Swamp in the hand: no mana, no tapped
-        # land drop; T2 the Swamp. The Vista and the Passage find no Crypt.
-        # Then, made up, a second Mire: the first takes the one Swamp.
+        # T1 the fetch land: no mana, no tapped land drop; T2 the Market,
+        # drawn. The Vista and the Passage find no Crypt. A Swamp in the hand
+        # goes before it. Then, made up, a second Mire: the first takes the one
+        # Swamp.
         for fetch, bottom in ((MIRE, []), (VISTA, [CRYPT, MARSH]), (PASSAGE, [CRYPT, MARSH])):
             with self.subTest(fetch=fetch):
-                figures, stats = played([fetch, "Swamp"], bottom=bottom, last=2)
-                self.assertEqual((figures, stats["tapped_land_turns"]), ([(0, 0, 0), (1, 1, 0)], {1: 0, 2: 0}))
+                figures, stats = played([fetch], [BLANK, MARKET], bottom, last=2)
+                self.assertEqual((figures, stats["tapped_land_turns"]), ([(0, 0, 0), (1, 0, 0)], {1: 0, 2: 0}))
+                self.assertEqual(played([fetch, "Swamp"], bottom=bottom, last=2)[0], [(1, 1, 0)] * 2)
         self.assertEqual(played([MIRE, MIRE], bottom=["Swamp"], last=2)[0], [(1, 1, 0)] * 2)
 
     def test_the_passages_basic_untaps_as_the_fourth_land(self):
@@ -685,12 +690,13 @@ class SpellLandTests(unittest.TestCase):
     castable spell are in tests/test_mana_simulation_mana_cards.py; their place
     among the lands is in LandOrderTests."""
 
-    def test_they_wait_for_every_other_land_the_fetch_lands_too(self):
-        # T1 the Vista finds a Mountain, T2 the Bog, tapped, T3 Fell Mire,
-        # untapped, T4 Malakir Mire, tapped.
+    def test_each_goes_after_a_real_land_that_does_the_same(self):
+        # T1 the Vista finds a Mountain: before Fell Mire, one colour each. T2
+        # Fell Mire, untapped, before the Bog. T3 the Bog, tapped, before
+        # Malakir Mire, tapped, T4.
         for hand in ([FELL, MALAKIR, BOG, VISTA], [VISTA, BOG, MALAKIR, FELL]):
             with self.subTest(hand=hand):
-                self.assertEqual(played(hand, bottom=["Mountain"])[0], [(1, 0, 1), (1, 0, 1), (3, 2, 1), (3, 2, 1)])
+                self.assertEqual(played(hand, bottom=["Mountain"])[0], [(1, 0, 1), (2, 1, 1), (2, 1, 1), (3, 2, 1)])
 
 
 class CastableTests(unittest.TestCase):
@@ -699,17 +705,17 @@ class CastableTests(unittest.TestCase):
     land cards."""
 
     def test_which_cards_in_the_hand_count(self):
-        # The two Swamps go down first (the later name), then the Mountains;
-        # the Vista before them all, and it finds nothing. A rock is cast,
-        # and gone, as soon as it is payable; a land and the Petal {0} are
-        # never counted.
-        # Oni-Cult Anvil {B}{R} waits for the first Mountain, T3; Ashnod's
+        # A Swamp (the later name), a Mountain (red), a Swamp, a Mountain; the
+        # Vista, with nothing to find, after them all. A rock is cast, and
+        # gone, as soon as it is payable; a land and the Petal {0} are never
+        # counted.
+        # Oni-Cult Anvil {B}{R} waits for the first Mountain, T2; Ashnod's
         # Altar {3} for three lands. Goldspan Dragon {3}{R}{R}: not by T4.
         # Exsanguinate {X}{B}{B}, three Swamps: from the second on.
         lands = ["Swamp", "Mountain", "Swamp", "Mountain"]
         for card, want in ((PETAL, [0, 0, 0, 0]), (SOL_RING, [1, 0, 0, 0]), (SIGNET, [0, 1, 0, 0]),
                            (TALISMAN, [0, 1, 0, 0]), (STONE, [0, 1, 0, 0]), (MARKET, [0, 0, 0, 0]),
-                           (VISTA, [0, 0, 0, 0]), ("Fatal Push", [1, 1, 1, 1]), ("Oni-Cult Anvil", [0, 0, 1, 1]),
+                           (VISTA, [0, 0, 0, 0]), ("Fatal Push", [1, 1, 1, 1]), ("Oni-Cult Anvil", [0, 1, 1, 1]),
                            ("Ashnod's Altar", [0, 0, 1, 1]), ("Goldspan Dragon", [0, 0, 0, 0])):
             with self.subTest(card=card):
                 self.assertEqual(castable([*lands, card], 4), want)
@@ -732,15 +738,14 @@ class CommanderTests(unittest.TestCase):
                 self.assertEqual(played(hand, draws)[1]["commander_castable_turn"], first)
 
     def test_smaug_takes_no_mana(self):
-        # Five Swamps and a Mountain, payable on T6 (the Swamps go first by
-        # name): 6 mana that turn and the ones after, all of it left at T6's
-        # last point, its one point (cast, he would leave a second, of one
-        # {B}: no figure of the record shows it).
+        # Five Swamps and a Mountain, down on T2: payable from T5. 6 mana from
+        # T6 on, all of it left at T6's last point, its one point (cast, he
+        # would leave a second, of one {B}: no figure of the record shows it).
         hand = ["Swamp"] * 5 + ["Mountain"]
         figures, stats = played(hand, last=8)
         self.assertEqual(([mana for mana, _, _ in figures], stats["commander_castable_turn"],
                           [stats["commander_by_turn"][turn] for turn in range(1, 9)]),
-                         ([1, 2, 3, 4, 5, 6, 6, 6], [6], [0, 0, 0, 0, 0, 1, 1, 1]))
+                         ([1, 2, 3, 4, 5, 6, 6, 6], [5], [0, 0, 0, 0, 1, 1, 1, 1]))
         self.assertEqual(points(kept(hand, last=6)), [(5, 1, 0, 0)])
 
 
@@ -770,16 +775,18 @@ class MulliganTests(unittest.TestCase):
         # no mana source (Mycosynth Lattice {6}, Skullclamp {1}). With none,
         # the dearest rock of a hand of fewer than five lands, the first drawn
         # among equals (a seven is drawn from its last card). With five or
-        # more, a land: the lowest in the order of the land drop.
+        # more, a land: the lowest in the order of the land drop, no spell //
+        # land card while a real land is held.
         for seven, bottom in ((["Swamp"] * 3 + [PETAL, SIGNET, "Skullclamp", FILLER], FILLER),
                               (["Swamp"] * 3 + [PETAL, SIGNET, STONE, "Skullclamp"], "Skullclamp"),
                               (["Swamp"] * 3 + [PETAL, SOL_RING, SIGNET, TALISMAN], TALISMAN),
                               (["Swamp"] * 3 + [TALISMAN, SIGNET, SOL_RING, PETAL], SIGNET),
-                              (["Swamp"] * 4 + [PETAL, SOL_RING, MALAKIR], MALAKIR),
+                              (["Swamp"] * 4 + [PETAL, SOL_RING, MALAKIR], "Swamp"),
                               (["Swamp"] * 3 + [FELL, PETAL, PETAL, SOL_RING], SOL_RING),
                               (["Swamp"] * 5 + [PETAL, SOL_RING], "Swamp"),
                               (["Swamp"] * 3 + [GARDENS, BOG, RIDGE, SPIRE], BOG),
-                              (["Swamp"] * 3 + [GARDENS, RIDGE, RIDGE, SPIRE], GARDENS)):
+                              (["Swamp"] * 3 + [GARDENS, RIDGE, RIDGE, SPIRE], RIDGE),
+                              (["Swamp"] * 5 + [FELL, MALAKIR], "Swamp")):
             with self.subTest(seven=seven):
                 self.assertEqual(bottomed(seven), (2, bottom, 6))
 
@@ -818,34 +825,38 @@ class LandDropTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order, written lowest first: the two spell // land
-    cards, Malakir Rebirth the last; a land that would enter tapped before one
-    that would not; then the fewer colours, Spire of Industry and Shadowblood
-    Ridge always as two; the fetch lands after every other; a tie goes to the
-    later name."""
+    """The land drop's order, written lowest first: a fetch land with nothing
+    to find; a land that would enter tapped before one that would not; then the
+    fewer colours that no land out makes; then the two spell // land cards;
+    then the fewer colours and the fewer kinds of mana, {C} one of them; a tie
+    goes to the later name."""
 
-    # On an empty battlefield, where Reflecting Pool makes nothing.
+    # On an empty battlefield, where Reflecting Pool and Shadowblood Ridge make
+    # nothing and the Spire {C}.
     ORDER = [
-        MALAKIR, FELL,
-        BOG, MINES,
+        MIRE, PASSAGE, VISTA,
+        MALAKIR, BOG, MINES,
         "Dragonskull Summit", "Haunted Ridge", MARSH, CRATER,
-        HALLS, MARKET, POOL, GARDENS, VAULT, FAULT,
-        FURNACE, "Mountain", "Swamp", WHISPERS,
+        POOL, RIDGE,
+        HALLS, MARKET, SPIRE, GARDENS, VAULT, FAULT,
+        FELL, FURNACE, "Mountain", "Swamp", WHISPERS,
         "Blackcleave Cliffs", CRYPT, "City of Brass", "Command Tower", "Exotic Orchard", "Luxury Suite",
-        "Mana Confluence", "Mount Doom", RIDGE, SPIRE, "Sulfurous Springs",
-        MIRE, PASSAGE, VISTA]
+        "Mana Confluence", "Mount Doom",
+        "Sulfurous Springs"]
 
-    # On turn 4 beside Blood Crypt, a Swamp and a Mountain: Blackcleave Cliffs
-    # enters tapped, the other lands with a condition on the battlefield
-    # untapped, and the Pool makes {B} or {R}. The Spire makes {C}.
+    # On turn 4 beside three Sulfurous Springs, no colour missing: Blackcleave
+    # Cliffs, Dragonskull Summit and Smoldering Marsh enter tapped, Haunted
+    # Ridge and Turbulent Crater untapped; the Ridge makes {B} or {R} and the
+    # Pool {B}, {R} or {C}.
     LATE_ORDER = [
-        MALAKIR, FELL,
-        BOG, MINES,
-        "Blackcleave Cliffs",
-        HALLS, MARKET, GARDENS, VAULT, FAULT,
+        MALAKIR, BOG, MINES,
+        "Blackcleave Cliffs", "Dragonskull Summit", MARSH,
+        FELL,
+        HALLS, MARKET, SPIRE, GARDENS, VAULT, FAULT,
         FURNACE, "Mountain", "Swamp", WHISPERS,
-        CRYPT, "City of Brass", "Command Tower", "Dragonskull Summit", "Exotic Orchard", "Haunted Ridge",
-        "Luxury Suite", "Mana Confluence", "Mount Doom", POOL, RIDGE, MARSH, SPIRE, "Sulfurous Springs", CRATER]
+        CRYPT, "City of Brass", "Command Tower", "Exotic Orchard", "Haunted Ridge", "Luxury Suite",
+        "Mana Confluence", "Mount Doom", RIDGE, CRATER,
+        POOL, "Sulfurous Springs"]
 
     def held(self, hand, bottom=(), last=1):
         return sorted(card for card in kept(hand, bottom=bottom, last=last).hand if card != BLANK)
@@ -859,27 +870,27 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual(self.held(hand), [lower])
 
     def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
-        # Three Mires (made up: the deck has one) go first and find the Crypt,
-        # then a Swamp, black level with red, then a Mountain.
+        # Three Sulfurous Springs (made up: the deck has one) go first.
         for lower, higher in zip(self.LATE_ORDER, self.LATE_ORDER[1:]):
             with self.subTest(lower=lower, higher=higher):
-                hand, bottom = [MIRE] * 3 + [higher, lower], ["Mountain", "Swamp", CRYPT]
-                self.assertEqual((self.held(hand, bottom, 3), self.held(hand, bottom, 4)),
+                hand = ["Sulfurous Springs"] * 3 + [higher, lower]
+                self.assertEqual((self.held(hand, last=3), self.held(hand, last=4)),
                                  (sorted([lower, higher]), [lower]))
 
     def test_the_pool_beside_a_swamp_stands_among_the_lands_of_one_colour(self):
-        # The Vista goes first and finds the Swamp; the Pool then makes {B}:
-        # by name after the Mountain and before the Swamp, and before every
-        # land of two colours.
-        for lower, higher in (("Mountain", POOL), (POOL, "Swamp"), (POOL, "Blackcleave Cliffs")):
-            for hand in ([lower, higher], [higher, lower]):
-                with self.subTest(hand=hand):
-                    self.assertEqual(self.held([VISTA, *hand], ["Swamp"], 2), [lower])
+        # T1 the Swamp; the Pool then makes {B}, no new colour: on T2 after the
+        # Mountain and, by name, a second Swamp; before a land of {C} and Fell
+        # Mire.
+        for other, left in (("Mountain", POOL), ("Swamp", POOL), (MARKET, MARKET), (FELL, FELL)):
+            with self.subTest(other=other):
+                hand = kept(["Swamp", POOL], [BLANK, other], last=2).hand
+                self.assertEqual([card for card in hand if card != BLANK], [left])
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Either of the two held six times. The place is that of the first
-        # land drop.
-        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+        # land drop, but for the two spell // land cards, after every other.
+        order = [*(land for land in self.ORDER if land not in (MALAKIR, FELL)), MALAKIR, FELL]
+        for lower, higher in zip(order, order[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     self.assertEqual(bottomed(seven), (2, lower, 6))

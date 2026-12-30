@@ -2,9 +2,9 @@
 
 Expected values are worked by hand from the card texts (data/card-metadata.json,
 2026-11-27) and from the module's stated rules. The land drop: an untapped land
-before a tapped one, then two points for each colour it makes, Command Tower
-three more; equal ranks go by name, last name first; the two spell // land
-cards last (DEC-471). The turn's mana cards: rocks, Three Visits, Utopia
+before a tapped one, then the most colours that no land out makes, then a real
+land before a spell // land card, then the most colours, the most kinds of
+mana, {C} one of them, and the name, last name first. The turn's mana cards: rocks, Three Visits, Utopia
 Sprawl, then the mana creatures by mana value, from one pool.
 """
 
@@ -122,10 +122,11 @@ class LandRuleTests(unittest.TestCase):
         # 2's (mana, {W}, {U}, {B}, {R}, {G}), nothing drawn since; turn 4's
         # mana after three Winding Canyons, 3 where it enters tapped. The deck
         # pays {G} and {W} alone, so what makes any colour counts as these two.
+        # The fetch lands: the next tests.
         both, white, green, none = (1, 1, 0, 0, 0, 1), (1, 1, 0, 0, 0, 0), (1, 0, 0, 0, 0, 1), (1, 0, 0, 0, 0, 0)
         cases = {
             **dict.fromkeys([GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", "Wooded Bastion", TOWER,
-                             "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes", *FETCH_LANDS], (1, both, 4)),
+                             "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes"], (1, both, 4)),
             "Razorverge Thicket": (1, both, 3), FARMLAND: (0, both, 4), "Sunpetal Grove": (0, both, 3),
             VISTA: (0, both, 3), "Castle Ardenvale": (0, white, 3), WITCH: (1, white, 4), BALA: (0, green, 3),
             **dict.fromkeys(["Plains", "Eiganjo, Seat of the Empire"], (1, white, 4)),
@@ -139,7 +140,7 @@ class LandRuleTests(unittest.TestCase):
         self.assertEqual(got, cases)
         deck = json.loads((ROOT / "data" / "commanders" / "perpetual-bloom" / "deck.json").read_text())
         names = {card["name"] for card in deck["decklist"]}
-        self.assertEqual(set(cases), {name for name in names if "Land" in METADATA[name]["type_line"]})
+        self.assertEqual({*cases, *FETCH_LANDS}, {name for name in names if "Land" in METADATA[name]["type_line"]})
 
     def test_what_each_land_makes(self):
         # One (mana, {W}, {G}) on turn 4, untapped, after three Winding Canyons
@@ -147,7 +148,7 @@ class LandRuleTests(unittest.TestCase):
         # legendary spell"); Wooded Bastion as one mana of either colour (a
         # stand-in: "{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}").
         both = [GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", "Wooded Bastion", TOWER, FARMLAND,
-                "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes", *FETCH_LANDS]
+                "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes"]
         cases = {**dict.fromkeys(both, (4, 1, 1)), "Boseiju, Who Endures": (4, 0, 1), "Forest": (4, 0, 1),
                  "Eiganjo, Seat of the Empire": (4, 1, 0), "Plains": (4, 1, 0), TOWNSHIP: (4, 0, 0)}
         got = {}
@@ -156,40 +157,41 @@ class LandRuleTests(unittest.TestCase):
             got[land] = tuple(turns(stats, figure, 4)[-1] for figure in (MANA, WHITE, GREEN))
         self.assertEqual(got, cases)
 
-    def test_a_fetch_land_stands_as_the_basic_lands_it_can_find(self):
-        # Never cracked (a stand-in): untapped from turn 1, one mana of {G} or
-        # {W}, and for what asks for a Forest, a Plains or a basic land the
-        # basic it can find: Windswept Heath ("a Forest or Plains card") and
-        # Prismatic Vista ("a basic land card") either, Verdant Catacombs ("a
-        # Swamp or Forest card") a Forest, Flooded Strand ("a Plains or Island
-        # card") a Plains. Turn 2 beside it: Sunpetal Grove (a Forest or a
-        # Plains) untapped, 2; Castle Ardenvale (a Plains), 2 or 1; Hushwood
-        # Verge's {W} (a Forest or a Plains) and its own, 2. Utopia Sprawl (a
-        # Forest), cast on turn 1, adds its {W} on turn 2: 2 or 1.
-        plains = {"Windswept Heath": 2, "Prismatic Vista": 2, "Verdant Catacombs": 1, "Flooded Strand": 2}
-        forest = {"Windswept Heath": 2, "Prismatic Vista": 2, "Verdant Catacombs": 2, "Flooded Strand": 1}
-        for fetch in FETCH_LANDS:
-            with self.subTest(fetch=fetch):
-                alone = drawn_game([], draws=[fetch])
-                self.assertEqual([turns(alone, figure, 2) for figure in (MANA, WHITE, GREEN)], [[1, 1]] * 3)
-                grove, castle, verge = (drawn_game([], draws=[fetch, land])
-                                        for land in ("Sunpetal Grove", "Castle Ardenvale", "Hushwood Verge"))
-                sprawl = drawn_game([SPRAWL], draws=[fetch])
-                self.assertEqual((turns(grove, MANA, 2)[1], turns(castle, MANA, 2)[1], turns(verge, WHITE, 2)[1],
-                                  turns(sprawl, MANA, 2)[1]), (2, plains[fetch], 2, forest[fetch]))
+    def test_which_lands_each_fetch_land_finds(self):
+        # Windswept Heath "a Forest or Plains card", Prismatic Vista "a basic
+        # land card", Verdant Catacombs "a Swamp or Forest card", Flooded
+        # Strand "a Plains or Island card": the one land at the library's
+        # bottom is turn 1's land out, or none is.
+        finds = {"Windswept Heath": ["Forest", "Plains", GARDEN, VISTA], "Prismatic Vista": ["Forest", "Plains"],
+                 "Verdant Catacombs": ["Forest", GARDEN, VISTA], "Flooded Strand": ["Plains", GARDEN, VISTA]}
+        self.assertEqual({fetch: [land for land in ("Forest", "Plains", GARDEN, VISTA, "Brushland")
+                                  if played([fetch], bottom=[land]).lands == [land]] for fetch in FETCH_LANDS}, finds)
 
-    def test_two_fetch_lands_are_two_basic_lands(self):
+    def test_which_of_them_it_finds(self):
+        # Untapped first (Canopy Vista asks for two basic lands), then the most
+        # missing colours, then one that costs no life (Temple Garden costs 2),
+        # then the most colours, then the later name.
+        for out, bottom, found in (([], ["Forest", GARDEN, VISTA], GARDEN), ([], [VISTA, "Forest"], "Forest"),
+                                   (["Forest"], ["Forest", GARDEN, "Plains"], "Plains"),
+                                   ([TOWER], ["Plains", "Forest", GARDEN], "Plains"),
+                                   (["Forest", "Plains"], [GARDEN, VISTA, "Plains"], VISTA)):
+            for library in (bottom, bottom[::-1]):
+                with self.subTest(out=out, library=library):
+                    draws = [HERD] * len(out) + ["Windswept Heath"]
+                    self.assertEqual(played(out, draws, len(draws), library).lands[-1], found)
+
+    def test_two_basic_lands_found_count_as_two(self):
         # Canopy Vista ("unless you control two or more basic lands") on turn
-        # 3 after two fetch lands: untapped.
+        # 3 after two fetch lands that found the Forest and the Plains.
         for pair in (["Verdant Catacombs", "Flooded Strand"], ["Windswept Heath", "Prismatic Vista"]):
             with self.subTest(pair=pair):
-                self.assertEqual(turns(drawn_game([], draws=[*pair, VISTA]), MANA, 3), [1, 2, 3])
+                stats = drawn_game([], draws=[*pair, VISTA], bottom=["Forest", "Plains"])
+                self.assertEqual(turns(stats, MANA, 3), [1, 2, 3])
 
-    def test_a_fetch_land_takes_no_land_from_the_library(self):
-        # Turn 1 Flooded Strand; the library's one Plains is drawn on turn 2:
-        # two lands (the card: turn 1's Strand finds it, and a Storm Herd is
-        # drawn instead: one).
-        self.assertEqual(turns(drawn_game(["Flooded Strand"], draws=[HERD, "Plains"]), MANA, 2), [1, 2])
+    def test_a_land_found_has_left_the_library(self):
+        # Turn 1 Flooded Strand finds the library's one Plains, the next card
+        # to draw: a Storm Herd is drawn instead. One land.
+        self.assertEqual(turns(drawn_game(["Flooded Strand"], draws=[HERD, "Plains"]), MANA, 2), [1, 1])
 
     def test_hushwood_verge(self):
         # "{T}: Add {G}." and "{T}: Add {W}. Activate only if you control a
@@ -226,14 +228,14 @@ class LandRuleTests(unittest.TestCase):
             ([place, "Plains"], ([1, 2, 2], [1, 2, 2], [1, 1, 1])),
             # Temple Garden, no basic land: a colour on turn 2, as it enters, {C} on turn 3.
             ([GARDEN, place], ([1, 2, 2], [1, 2, 1], [1, 2, 1])),
-            # A fetch land stands as a basic one.
-            ([place, "Flooded Strand"], ([1, 2, 2], [1, 2, 2], [1, 2, 2])),
+            # A fetch land finds a basic one, the Plains at the library's bottom.
+            ([place, "Flooded Strand"], ([1, 2, 2], [1, 2, 2], [1, 1, 1])),
             # Turn 2, entering beside a basic land: both hold, one mana.
             (["Forest", place], ([1, 2, 2], [0, 1, 1], [1, 2, 2])),
         ]
         for lands, want in cases:
             with self.subTest(lands=lands):
-                stats = drawn_game([], draws=lands)
+                stats = drawn_game([], draws=lands, bottom=["Plains"])
                 self.assertEqual(tuple(turns(stats, figure, 3) for figure in (MANA, WHITE, GREEN)), want)
 
     def test_gathering_place_is_placed_as_it_enters(self):
@@ -241,16 +243,17 @@ class LandRuleTests(unittest.TestCase):
         # colours, above a Plains. Turn 1: {G} (off a Plains, none).
         self.assertEqual(turns(drawn_game(["Gathering Place", "Plains"]), GREEN, 2), [1, 1])
 
-    def test_the_spell_land_cards_are_played_last(self):
+    def test_the_spell_land_cards_among_the_lands(self):
         # Turn 1 the Enchanter's land, before the Recovery's, which enters
         # tapped on turn 2 (no other land in the hand); turn 3 a Plains. With a
-        # Plains and a tapped Overgrown Farmland in the hand from the start,
-        # these come first: {W}, then the Plains alone.
+        # Plains and Overgrown Farmland in the hand from the start: the Plains;
+        # the Enchanter's land, the Farmland tapped beside one land; the
+        # Farmland, untapped; the Recovery's, tapped.
         backup = drawn_game([WITCH, BALA], draws=[HERD, HERD, "Plains"])
         self.assertEqual((turns(backup, MANA, 3), turns(backup, GREEN, 3), backup["tapped_land_turns"]),
                          ([1, 1, 3], [0, 0, 1], {1: 0, 2: 1}))
         others = drawn_game([WITCH, BALA, "Plains", FARMLAND])
-        self.assertEqual((turns(others, MANA, 5), others["tapped_land_turns"]), ([1, 1, 3, 3, 4], {1: 0, 2: 1}))
+        self.assertEqual((turns(others, MANA, 5), others["tapped_land_turns"]), ([1, 2, 3, 3, 4], {1: 0, 2: 0}))
 
     def test_a_spell_land_card_is_a_spell_in_the_hand(self):
         # Witch Enchanter ({3}{W}) is castable off four lands, Bala Ged
@@ -266,7 +269,7 @@ class LandRuleTests(unittest.TestCase):
         # the other land would not give.
         cases = [
             (["Forest", "Brushland"], (1, 1, 1)),               # two colours before one
-            (["Plains", "Forest"], (1, 1, 0)),                  # equal ranks: the last by name
+            (["Plains", "Forest"], (1, 1, 0)),                  # one colour each: the last by name
             ([CANYONS, "Forest"], (1, 0, 1)),                   # a colour before none
             ([FARMLAND, CANYONS], (1, 0, 0)),                   # an untapped {C} before a tapped land of two colours
             (["Boseiju, Who Endures", "Eiganjo, Seat of the Empire"], (1, 1, 0)),
@@ -277,15 +280,17 @@ class LandRuleTests(unittest.TestCase):
                 self.assertEqual(tuple(turns(stats, figure, 1)[0] for figure in (MANA, WHITE, GREEN)), want)
 
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
-        # Turn 1, nothing out; the order written lowest first. The two spell //
-        # land cards; those that enter tapped, of {W} and then of both colours;
-        # untapped, of {C} (Plaza of Heroes read as one), of one colour, of
-        # both; Command Tower. A tie goes to the later name.
-        order = [BALA, WITCH, "Castle Ardenvale", VISTA, FARMLAND, "Sunpetal Grove", TOWNSHIP, "Plaza of Heroes",
-                 CANYONS, "Boseiju, Who Endures", "Eiganjo, Seat of the Empire", "Forest", "Hushwood Verge", "Plains",
-                 "Bountiful Promenade", "Brushland", "Flooded Strand", "Forbidden Orchard", "Gathering Place",
-                 "Horizon Canopy", "Mana Confluence", "Prismatic Vista", "Razorverge Thicket", GARDEN,
-                 "Verdant Catacombs", "Windswept Heath", "Wooded Bastion", TOWER]
+        # Turn 1, nothing out; the order written lowest first. The fetch lands,
+        # with nothing to find; those that enter tapped, the Recovery's, then of
+        # {W}, then of both colours; untapped, of {C}, Plaza of Heroes the last
+        # of them (its colours, for legendary spells, are no colour here but
+        # kinds of mana); of one colour, the Enchanter's the first; of both;
+        # of both and {C}. A tie goes to the later name.
+        order = ["Flooded Strand", "Prismatic Vista", "Verdant Catacombs", "Windswept Heath", BALA,
+                 "Castle Ardenvale", VISTA, FARMLAND, "Sunpetal Grove", TOWNSHIP, CANYONS, "Plaza of Heroes",
+                 WITCH, "Boseiju, Who Endures", "Eiganjo, Seat of the Empire", "Forest", "Hushwood Verge", "Plains",
+                 "Bountiful Promenade", TOWER, "Forbidden Orchard", "Horizon Canopy", "Mana Confluence",
+                 "Razorverge Thicket", GARDEN, "Brushland", "Gathering Place", "Wooded Bastion"]
         for lower, higher in zip(order, order[1:]):
             for hand in ([lower, higher], [higher, lower]):
                 with self.subTest(hand=hand):
@@ -293,19 +298,14 @@ class LandRuleTests(unittest.TestCase):
         self.assertEqual(len(set(order)), 28)
         # On a later turn, untapped by then, among the others by the same rule:
         # the hand, and the one of its lands left after the turns that play the
-        # others.
+        # others. Boseiju's {G} is missing beside a Plains; beside a Forest too
+        # it goes after Canopy Vista, of two colours.
         for hand, left in (([GARDEN, GARDEN, "Sunpetal Grove"], "Sunpetal Grove"),
                            (["Plains", "Plains", "Castle Ardenvale"], "Castle Ardenvale"),
-                           (["Plains", "Castle Ardenvale", "Boseiju, Who Endures"], "Boseiju, Who Endures"),
-                           (["Flooded Strand", "Flooded Strand", VISTA, "Brushland"], "Brushland")):
+                           (["Plains", "Castle Ardenvale", "Boseiju, Who Endures"], "Castle Ardenvale"),
+                           (["Plains", "Forest", VISTA, "Boseiju, Who Endures"], "Boseiju, Who Endures")):
             with self.subTest(hand=hand):
                 self.assertEqual(held(hand, last=len(hand) - 1), [left])
-
-    def test_command_tower_is_played_before_another_land_of_two_colours(self):
-        # Temple Garden is the later by name. The Tower first: Utopia Sprawl
-        # (a Forest) waits for turn 2 and adds on turn 3 (the Garden first:
-        # cast on turn 1, 3 mana on turn 2).
-        self.assertEqual(turns(drawn_game([TOWER, GARDEN, SPRAWL]), MANA, 3), [1, 2, 3])
 
     def test_the_published_composition(self):
         # 34 lands by their front face and the two spell // land cards; the two
@@ -363,9 +363,9 @@ class ThreeVisitsTests(unittest.TestCase):
     def test_with_nothing_to_find_it_is_not_cast(self):
         # Turn 2's two Forests pay for one of Three Visits and Bloom Tender
         # ({1}{G}). A library with no Forest card: the Tender is cast, 3 on
-        # turns 3 and 4. A fetch land is no Forest card, though it can stand as
-        # a Forest on the battlefield; nor is a Plains. With one Forest: three
-        # lands on turn 3 cast the Tender, 4 on turn 4.
+        # turns 3 and 4. A fetch land is no Forest card, though it can find
+        # one; nor is a Plains. With one Forest: three lands on turn 3 cast the
+        # Tender, 4 on turn 4.
         cases = [([], [1, 2, 3, 3]), (FETCH_LANDS, [1, 2, 3, 3]), (["Plains"], [1, 2, 3, 3]),
                  (["Forest"], [1, 2, 3, 4])]
         for library, want in cases:
@@ -377,15 +377,16 @@ class ThreeVisitsTests(unittest.TestCase):
 class UtopiaSprawlTests(unittest.TestCase):
     """{G}: "Enchant Forest / As this Aura enters, choose a color. / Whenever
     enchanted Forest is tapped for mana, its controller adds an additional one
-    mana of the chosen color." The module: any land out that is a Forest, or
-    stands as one, tapped or not; {W}; from the turn after it is cast."""
+    mana of the chosen color." The module: any land out that is a Forest,
+    tapped or not; {W}; from the turn after it is cast."""
 
     def test_each_land_it_enchants_adds_a_white_mana_from_the_next_turn(self):
-        # Turn 1 the land, which pays {G}; from turn 2 one mana more, {W}.
-        for land, white in (("Forest", 0), (GARDEN, 1), ("Windswept Heath", 1), ("Prismatic Vista", 1),
-                            ("Verdant Catacombs", 1)):
+        # Turn 1 the land, or the one it finds, which pays {G}; from turn 2 one
+        # mana more, {W}.
+        for land, found, white in (("Forest", [], 0), (GARDEN, [], 1), ("Windswept Heath", [GARDEN], 1),
+                                   ("Prismatic Vista", ["Forest"], 0), ("Verdant Catacombs", ["Forest"], 0)):
             with self.subTest(land=land):
-                stats = drawn_game([land, SPRAWL])
+                stats = drawn_game([land, SPRAWL], bottom=found)
                 self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3), turns(stats, GREEN, 3)),
                                  ([1, 2, 2], [white, white + 1, white + 1], [1, 1, 1]))
 
@@ -403,11 +404,10 @@ class UtopiaSprawlTests(unittest.TestCase):
         self.assertEqual((turns(stats, MANA, 3), turns(stats, WHITE, 3)), ([1, 2, 3], [0, 0, 1]))
 
     def test_it_waits_for_a_forest_and_is_no_castable_spell_until_then(self):
-        # No Forest out: Flooded Strand stands as a Plains, the others are no
-        # basic type. It stays in the hand: one mana each turn, and no castable
-        # spell, though that land's {G} would pay for it: the card needs a
-        # Forest to enchant.
-        for land in ("Flooded Strand", "Brushland", TOWER):
+        # No Forest out. It stays in the hand: one mana each turn, and no
+        # castable spell, though that land's {G} would pay for it: the card
+        # needs a Forest to enchant.
+        for land in ("Brushland", TOWER):
             with self.subTest(land=land):
                 stats = drawn_game([land, SPRAWL])
                 self.assertEqual((turns(stats, MANA, 3), turns(stats, CASTABLE, 3)), ([1, 1, 1], [0, 0, 0]))
@@ -676,10 +676,10 @@ class MulliganTests(unittest.TestCase):
         # Storm Herd 10, Archangel of Thune 5, Three Visits and the Tender 2,
         # Birds 1; Plains cast neither creature), the first of two alike, before
         # a dearer source; with none, a hand of five lands and
-        # both rocks gives up the land the land drop would play last on turn 1:
-        # the Recovery's, else the Enchanter's, else Overgrown Farmland
-        # (tapped), else Canyons ({C}; Plaza of Heroes, read as {C} here, is the
-        # first by name), else the Forest (one colour, the first by name).
+        # both rocks gives up the real land the land drop would play last on
+        # turn 1, neither spell // land card: Overgrown Farmland (tapped), else
+        # Canyons ({C}, before Plaza of Heroes, of more kinds of mana), else the
+        # Forest (one colour, the first by name).
         rocks = ["Sol Ring", "Arcane Signet"]
         cases = [
             (["Forest"] * 3 + ["Birds of Paradise", "Archangel of Thune", HERD, VISITS], HERD),
@@ -692,11 +692,11 @@ class MulliganTests(unittest.TestCase):
             # {C} do not pay the Tender {1}{G}; the other four cost {W}.
             (["Gathering Place", "Avacyn's Pilgrim", TENDER, "Soul Warden", "Path to Exile", "Swords to Plowshares",
               "Enlightened Tutor"], TENDER),
-            ([WITCH, BALA, "Forest", FARMLAND, CANYONS] + rocks, BALA),
-            (["Forest", WITCH, TOWER, FARMLAND, CANYONS] + rocks, WITCH),
+            ([WITCH, BALA, "Forest", FARMLAND, CANYONS] + rocks, FARMLAND),
+            ([WITCH, BALA, "Forest", TOWER, "Brushland"] + rocks, "Forest"),
             (["Forest", "Brushland", TOWER, FARMLAND, CANYONS] + rocks, FARMLAND),
             (["Forest", "Brushland", TOWER, "Gathering Place", CANYONS] + rocks, CANYONS),
-            (["Forest", "Brushland", TOWER, "Plaza of Heroes", CANYONS] + rocks, "Plaza of Heroes"),
+            (["Forest", "Brushland", TOWER, "Plaza of Heroes", CANYONS] + rocks, CANYONS),
             (["Plains", "Brushland", TOWER, "Gathering Place", "Forest"] + rocks, "Forest"),
         ]
         for hand, bottom in cases:
@@ -730,9 +730,8 @@ class SpendableManaTests(unittest.TestCase):
     {3}{G}{W}{W}; Arcane Signet {2}, "{T}: Add one mana of any color in your
     commander's color identity"; Sol Ring {1}, "{T}: Add {C}{C}"; Llanowar
     Elves {G}, "{T}: Add {G}" (summoning sick the turn it enters); Plains {W},
-    Forest {G}. The land drop ranks Plains above
-    Forest (equal ranks go by name, last name first), so Plains are played
-    first."""
+    Forest {G}. The land drop: Plains by name, the Forest for its new colour,
+    then Plains by name again: Plains, Forest, Plains, Plains, Forest."""
 
     FIVE_LANDS = ["Plains", "Plains", "Plains", "Forest", "Forest"]
 
@@ -905,13 +904,14 @@ class LegendaryManaTests(unittest.TestCase):
     def test_the_mana_cards_plaza_of_heroes_pays_for(self):
         # The other land and the Plaza, one a turn. The Forest comes first (the
         # land drop reads the Plaza as {C}) and pays Llanowar Elves ({G}) on
-        # turn 1: 1, then two lands and the Elves, 3 (the Plaza first: 1, 2, 3).
-        # Winding Canyons ({C}) first: Jadzia Dax ({1}{G}, legendary) is cast
-        # on turn 2, Bloom Tender ({1}{G}) never; Arcane Signet ({2}) on turn 2;
-        # Three Visits ({1}{G}, a sorcery) never (Temple Garden would make 3 on
-        # turn 3). Canopy Vista, a Forest, enters tapped after the Plaza: Utopia
-        # Sprawl ({G}, an enchantment) waits for its {G}, on turn 3 (cast on
-        # turn 2 it would add {W} on turn 3: 3).
+        # turn 1: 1, then two lands and the Elves, 3 (the Plaza first: 1, 2,
+        # 3). The Plaza, then Winding Canyons ({C}): Jadzia Dax ({1}{G},
+        # legendary) is cast on turn 2, Bloom Tender ({1}{G}) never; Arcane
+        # Signet ({2}) on turn 2; Three Visits ({1}{G}, a sorcery) never
+        # (Temple Garden would make 3 on turn 3). Canopy Vista, a Forest,
+        # enters tapped after the Plaza: Utopia Sprawl ({G}, an enchantment)
+        # waits for its {G}, on turn 3 (cast on turn 2 it would add {W} on turn
+        # 3: 3).
         cases = [("Forest", "Llanowar Elves", [1, 3, 3]), ("Winding Canyons", "Jadzia Dax, Living Legacy", [1, 2, 3]),
                  ("Winding Canyons", "Bloom Tender", [1, 2, 2]), ("Winding Canyons", "Arcane Signet", [1, 2, 3]),
                  ("Winding Canyons", "Three Visits", [1, 2, 2]), ("Canopy Vista", "Utopia Sprawl", [1, 1, 2])]
@@ -957,11 +957,7 @@ class LegendaryManaTests(unittest.TestCase):
 class LandEntryTests(unittest.TestCase):
     """Every land has an entry; a land with no entry stops the run. Card
     texts: Winding Canyons and Gavony Township "{T}: Add {C}."; Plains adds
-    {W}, Forest {G}. How the module ranks the land drop (its choice): an
-    untapped land before a tapped one, then two points for each colour it
-    makes (Plaza of Heroes: none) and three for Command Tower; the two spell //
-    land cards after every other land, tapped or not; equal ranks go by name,
-    last name first."""
+    {W}, Forest {G}."""
 
     def test_a_colourless_land_still_makes_colourless(self):
         # Plains, Forest, then the colourless land on turn 3: three mana, one
@@ -972,11 +968,12 @@ class LandEntryTests(unittest.TestCase):
                 self.assertEqual((stats["mana_by_turn"][3], stats["w_by_turn"][3], stats["g_by_turn"][3]),
                                  ([3], [1], [1]))
 
-    def test_a_standing_fetchland_is_still_ranked_and_read(self):
-        # Kept stand-in (decision 3): Windswept Heath stands as a land that
-        # makes {G} or {W}, and ranks above a Forest as the land drop.
-        stats = one_game(["Windswept Heath", "Forest"])
-        self.assertEqual((stats["w_by_turn"][1], stats["g_by_turn"][1]), ([1], [1]))
+    def test_a_fetch_land_goes_as_the_land_it_finds_by_its_own_name(self):
+        # Windswept Heath finds the library's one Plains: before the Forest,
+        # one colour each, by the Heath's name.
+        stats = one_game(["Windswept Heath", "Forest"], bottom=["Plains"])
+        self.assertEqual([(stats["w_by_turn"][turn], stats["g_by_turn"][turn]) for turn in (1, 2)],
+                         [([1], [0]), ([1], [1])])
 
     def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
         # A made-up land at the bottom of the library, under fifteen

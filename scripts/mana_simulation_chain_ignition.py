@@ -26,17 +26,15 @@ Bluffs, whose {U/R} pays for no spell, gets none of them. What this misreads:
   on turn 2, a Mountain on turn 3: she takes the Snarl, the Mountain and {C},
   and the Drain waits for turn 4, where the Cavern could have paid her {U}, and
   the Snarl and the Mox the Drain.)
-- The land drop and a paid mulligan place it below an Island and above a land
-  that makes {C} alone, since a player plays the basic first: after every
-  untapped land that makes a colour but the four spell // land cards, and after
-  Cascade Bluffs; before Riptide Laboratory, a Reflecting Pool with nothing to
-  copy, those four and any land that would enter tapped. A paid mulligan bottoms
-  it before an Island. Each land that goes down first delays its colour: reads
-  low. (Cavern, two Islands and Harmonic Prodigy in the hand: the second Island
-  goes down on turn 2 and the Prodigy waits for turn 3, where the Cavern could
-  have paid its {R}.)
-- Polluted Delta counts it as {U} and as {R}, one of each, so it finds the land
-  it would find beside a colourless land.
+- The land drop, Polluted Delta and a paid mulligan read it as a land of no
+  colour (``placed_as_colourless``), since a player plays the basic first. It
+  goes after every untapped land that makes a colour, but for a spell // land
+  card whose colour a land out makes; before a Cascade Bluffs that would make
+  {C} alone, Riptide Laboratory, a Reflecting Pool with nothing to copy and any
+  land that would enter tapped. Each land that goes down first delays its
+  colour: reads low. (Cavern, two Islands and Harmonic Prodigy in the hand: the
+  second Island goes down on turn 2 and the Prodigy waits for turn 3, where the
+  Cavern could have paid its {R}.)
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
@@ -45,9 +43,6 @@ these):
   turn's cards begin to be cast (the card: {C}, or two mana for one of {U} or
   {R} paid in). Reads low: the second mana's colour, and a source that comes
   later in the turn.
-- Riverpyre Verge and Cascade Bluffs are placed in the land drop as lands of
-  both colours, and Polluted Delta counts them as such, also while they make
-  {R} or {C} alone: before an Island that would open their colours.
 - Riverglide Pathway // Lavaglide Pathway makes {U} or {R} each turn (the card:
   the colour of the face it was played as): reads high.
 - Turbulent Springs enters untapped with three other lands out (the card: with
@@ -59,15 +54,16 @@ these):
   Vents does for 2, and what City of Brass, Mana Confluence, Shivan Reef,
   Fiery Islet, the Delta and the Talisman take is not counted: reads high,
   slightly.
-- The {C} that Shivan Reef and the Talisman can make instead is not read: no
-  cost here asks for {C}.
-- Polluted Delta is cracked as it is played, for Steam Vents with two lands or
-  fewer out, else for a basic Island while the lands that make {U} are no more
-  than those that make {R}, else, a kept reading, for the land it can find
-  nearest to the library's bottom, basic or not. The library is not shuffled
-  afterwards.
-- The four spell // land cards are played as lands, after every other land; in
-  the hand each is a castable spell too.
+- The {C} that Shivan Reef and the Talisman can make instead pays for nothing:
+  no cost here asks for {C}.
+- Polluted Delta is cracked as it is played, never kept: for a land that enters
+  untapped, then the one that brings the most colours no land out makes, then
+  one that costs no life: Steam Vents while no land out makes {R}, else a basic
+  Island; from the fourth land on Turbulent Springs before both. The library is
+  not shuffled afterwards.
+- The four spell // land cards are lands for the land drop, each after a real
+  land that does as much that turn (``mana_engine_lib.LandPlace``); in the hand
+  each is a castable spell too.
 - Lotus Petal is used up on the turn it is drawn: reads low on later turns. A
   mulligan counts it as a mana source, though it pays once (owner decision
   2026-12-29): reads high.
@@ -108,7 +104,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Category, Copies, Fetch, Land, ManaDeck, ManaEngine,
-    NeedsCommander, NeedsInHand, NeedsLand, NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, ScarcestColour, Tapped)
+    NeedsCommander, NeedsInHand, NeedsLand, NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="chain-ignition",
@@ -117,36 +113,34 @@ DECK = ManaDeck(
     commander_cost="{1}{U}{R}",
     casts_commander=True,
     lands={
-        "Island": Land("U", 0, types="Basic Island"),
-        "Mountain": Land("R", 0, types="Basic Mountain"),
-        "Steam Vents": Land("UR", 0, types="Island Mountain"),
-        "Turbulent Springs": Land("UR", 0, OPPONENTS_CONTROL_EIGHT_LANDS, "Island Mountain"),
-        "Sulfur Falls": Land("UR", 0, NeedsLand("Island Mountain")),
-        "Stormcarved Coast": Land("UR", 0, NeedsOtherLands(2)),
-        "Spirebluff Canal": Land("UR", 0, AtMostOtherLands(2)),
-        "Frostboil Snarl": Land("UR", 0, NeedsInHand("Island Mountain")),
-        "Training Center": Land("UR", 0),
-        "Command Tower": Land("UR", 0),
-        "Exotic Orchard": Land("UR", 0),
-        "City of Brass": Land("UR", 0),
-        "Mana Confluence": Land("UR", 0),
-        "Shivan Reef": Land("UR", 0),
-        "Fiery Islet": Land("UR", 0),
-        "Riverglide Pathway // Lavaglide Pathway": Land("UR", 0),
-        "Riverpyre Verge": Land("R", 0, richer=("UR", NeedsLand("Island Mountain")), placed_as="UR"),
-        "Cascade Bluffs": Land("C", 0, richer=("UR", NeedsOtherMana("UR")), placed_as="UR"),
-        "Reflecting Pool": Land(Copies(), 0),
-        "Otawara, Soaring City": Land("U", 0),
-        # 4 for its two colours, less 3: below a land of one colour (2) and above a colourless one (0).
-        "Cavern of Souls": Land("C", -3, only_for=OnlyFor("UR", "Wizard Creature", counted=True)),
-        "Riptide Laboratory": Land("C", 0),
-        # Played after every other land; tapped, the Stoneforge stands below its fellows at the same rank.
-        "Sink into Stupor // Soporific Springs": Land("U", -10),
-        "Pinnacle Monk // Mystic Peak": Land("R", -10),
-        "Hydroelectric Specimen // Hydroelectric Laboratory": Land("U", -10),
-        "Valakut Awakening // Valakut Stoneforge": Land("R", 0, Tapped()),
-        # Played before every other land. The card finds a Swamp too: the deck has none.
-        "Polluted Delta": Fetch("Island", 10, choice=ScarcestColour(early=("Steam Vents",))),
+        "Island": Land("U", types="Basic Island"),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Steam Vents": Land("UR", types="Island Mountain", pays_life=True),
+        "Turbulent Springs": Land("UR", OPPONENTS_CONTROL_EIGHT_LANDS, "Island Mountain"),
+        "Sulfur Falls": Land("UR", NeedsLand("Island Mountain")),
+        "Stormcarved Coast": Land("UR", NeedsOtherLands(2)),
+        "Spirebluff Canal": Land("UR", AtMostOtherLands(2)),
+        "Frostboil Snarl": Land("UR", NeedsInHand("Island Mountain")),
+        "Training Center": Land("UR"),
+        "Command Tower": Land("UR"),
+        "Exotic Orchard": Land("UR"),
+        "City of Brass": Land("UR"),
+        "Mana Confluence": Land("UR"),
+        "Shivan Reef": Land("URC"),
+        "Fiery Islet": Land("UR"),
+        "Riverglide Pathway // Lavaglide Pathway": Land("UR"),
+        "Riverpyre Verge": Land("R", richer=("UR", NeedsLand("Island Mountain"))),
+        "Cascade Bluffs": Land("C", richer=("UR", NeedsOtherMana("UR"))),
+        "Reflecting Pool": Land(Copies()),
+        "Otawara, Soaring City": Land("U"),
+        "Cavern of Souls": Land("C", only_for=OnlyFor("UR", "Wizard Creature"), placed_as_colourless=True),
+        "Riptide Laboratory": Land("C"),
+        "Sink into Stupor // Soporific Springs": Land("U", pays_life=True),
+        "Pinnacle Monk // Mystic Peak": Land("R", pays_life=True),
+        "Hydroelectric Specimen // Hydroelectric Laboratory": Land("U", pays_life=True),
+        "Valakut Awakening // Valakut Stoneforge": Land("R", Tapped()),
+        # The card finds a Swamp too: the deck has none.
+        "Polluted Delta": Fetch("Island"),
     },
     rocks={
         "Mox Amber": Rock("{0}", "UR", needs=NeedsCommander(), published=Category.SPELLS),

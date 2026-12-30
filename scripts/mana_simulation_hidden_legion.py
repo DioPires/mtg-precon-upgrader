@@ -21,23 +21,24 @@ Changeling Outcast's {B} waits a turn, where the Plains could have paid).
 Reflecting Pool copies any colour from it, for any spell, as the cards say.
 A fetch land and a land search count the Cavern's five colours as made, though
 no other spell gets them, so beside it no land they find brings a new colour:
-reads low (Cavern, then Fabled Passage, Priest of Titania in the hand: of an
-Island and a Forest it takes the one nearest the library's bottom; the Island
-leaves the Priest's {G} unpaid, where the Forest would have paid it).
+reads low (Cavern, then Fabled Passage, Priest of Titania in the hand: every
+basic land is as good, so it takes the last by name, a Swamp, which leaves the
+Priest's {G} unpaid, where the Forest would have paid it).
 The land drop counts the five colours too, so the Cavern is played before a
-basic land. On turn 1 a one-mana spell that is no Dragon creature (Esper
-Sentinel, Swords to Plowshares, Path to Exile, Worldly Tutor; Nameless
-Inversion, {B} after the eminence) then waits a turn where the basic of its
-colour would have paid for it, and Changeling Outcast is cast a turn earlier
-than off a basic of another colour. The net reads low, slightly: a spell is
-castable on turn 1 in 29.7% of games, and in 29.8% with the Cavern placed as a
-land of no colour (measured 2026-12-29).
+basic land, and, with its {C}, before Command Tower. On turn 1 a one-mana spell
+that is no Dragon creature (Esper Sentinel, Swords to Plowshares, Path to
+Exile, Worldly Tutor; Nameless Inversion, {B} after the eminence) then waits a
+turn where the basic of its colour would have paid for it, and Changeling
+Outcast is cast a turn earlier than off a basic of another colour. The net
+reads low, slightly: a spell is castable on turn 1 in 32.8% of games, and in
+33.7% with the Cavern placed as a land of no colour (100,000 games each,
+measured on 2026-12-30).
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - No life is tracked: the shock lands' 2 is always paid, and the pain lands',
   the fetch lands', Mana Confluence's and City of Brass's is not counted. The
-  {C} of the pain lands is not read.
+  {C} of the pain lands pays for nothing: no cost here asks for it.
 - Reflecting Pool is read once a turn, after the land drop: a land that a
   search puts out later that turn adds no type to an unspent Pool until the
   next (a floor: Swamp, Reflecting Pool and Forest, Three Visits finding
@@ -105,41 +106,41 @@ DECK = ManaDeck(
     colours="WUBRG",
     commander_cost="{4}{W}{U}{B}{R}{G}",
     lands={
-        "Plains": Land("W", 0, types="Basic Plains"),
-        "Island": Land("U", 0, types="Basic Island"),
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Mountain": Land("R", 0, types="Basic Mountain"),
-        "Forest": Land("G", 0, types="Basic Forest"),
-        "Indatha Triome": Land("WBG", 0, Tapped(), "Plains Swamp Forest"),
-        "Ketria Triome": Land("URG", 0, Tapped(), "Forest Island Mountain"),
-        "Raugrin Triome": Land("WUR", 0, Tapped(), "Island Mountain Plains"),
-        "Savai Triome": Land("WBR", 0, Tapped(), "Mountain Plains Swamp"),
-        "Zagoth Triome": Land("UBG", 0, Tapped(), "Swamp Forest Island"),
-        "Hallowed Fountain": Land("WU", 0, types="Plains Island"),
-        "Watery Grave": Land("UB", 0, types="Island Swamp"),
-        "Blood Crypt": Land("BR", 0, types="Swamp Mountain"),
-        "Stomping Ground": Land("RG", 0, types="Mountain Forest"),
-        "Temple Garden": Land("WG", 0, types="Forest Plains"),
-        "Godless Shrine": Land("WB", 0, types="Plains Swamp"),
-        "Sacred Foundry": Land("WR", 0, types="Mountain Plains"),
-        "Steam Vents": Land("UR", 0, types="Island Mountain"),
-        "Overgrown Tomb": Land("BG", 0, types="Swamp Forest"),
-        "Breeding Pool": Land("UG", 0, types="Forest Island"),
-        "Adarkar Wastes": Land("WU", 0),
-        "Battlefield Forge": Land("WR", 0),
-        "Karplusan Forest": Land("RG", 0),
-        "Llanowar Wastes": Land("BG", 0),
-        "Underground River": Land("UB", 0),
-        "Bonders' Enclave": Land("C", 0),
-        "Boseiju, Who Endures": Land("G", 0),
-        "Cavern of Souls": Land("C", 0, only_for=OnlyFor("WUBRG", "Dragon Creature", counted=True)),
-        "Path of Ancestry": Land("WUBRG", 0, Tapped()),
-        "Command Tower": Land("WUBRG", 3),
-        "Mana Confluence": Land("WUBRG", 3),
-        "City of Brass": Land("WUBRG", 3),
-        "Reflecting Pool": Land(Copies(), 0),
-        "Flooded Strand": Fetch("Plains Island", 5),
-        "Fabled Passage": Fetch("Basic", 5, untapped_from=4),
+        "Plains": Land("W", types="Basic Plains"),
+        "Island": Land("U", types="Basic Island"),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Forest": Land("G", types="Basic Forest"),
+        "Indatha Triome": Land("WBG", Tapped(), "Plains Swamp Forest"),
+        "Ketria Triome": Land("URG", Tapped(), "Forest Island Mountain"),
+        "Raugrin Triome": Land("WUR", Tapped(), "Island Mountain Plains"),
+        "Savai Triome": Land("WBR", Tapped(), "Mountain Plains Swamp"),
+        "Zagoth Triome": Land("UBG", Tapped(), "Swamp Forest Island"),
+        "Hallowed Fountain": Land("WU", types="Plains Island", pays_life=True),
+        "Watery Grave": Land("UB", types="Island Swamp", pays_life=True),
+        "Blood Crypt": Land("BR", types="Swamp Mountain", pays_life=True),
+        "Stomping Ground": Land("RG", types="Mountain Forest", pays_life=True),
+        "Temple Garden": Land("WG", types="Forest Plains", pays_life=True),
+        "Godless Shrine": Land("WB", types="Plains Swamp", pays_life=True),
+        "Sacred Foundry": Land("WR", types="Mountain Plains", pays_life=True),
+        "Steam Vents": Land("UR", types="Island Mountain", pays_life=True),
+        "Overgrown Tomb": Land("BG", types="Swamp Forest", pays_life=True),
+        "Breeding Pool": Land("UG", types="Forest Island", pays_life=True),
+        "Adarkar Wastes": Land("WUC"),
+        "Battlefield Forge": Land("WRC"),
+        "Karplusan Forest": Land("RGC"),
+        "Llanowar Wastes": Land("BGC"),
+        "Underground River": Land("UBC"),
+        "Bonders' Enclave": Land("C"),
+        "Boseiju, Who Endures": Land("G"),
+        "Cavern of Souls": Land("C", only_for=OnlyFor("WUBRG", "Dragon Creature")),
+        "Path of Ancestry": Land("WUBRG", Tapped()),
+        "Command Tower": Land("WUBRG"),
+        "Mana Confluence": Land("WUBRG"),
+        "City of Brass": Land("WUBRG"),
+        "Reflecting Pool": Land(Copies()),
+        "Flooded Strand": Fetch("Plains Island"),
+        "Fabled Passage": Fetch("Basic", untapped_from=4),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

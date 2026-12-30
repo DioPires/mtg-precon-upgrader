@@ -660,9 +660,10 @@ class SpellLandCardTests(unittest.TestCase):
     {B}." (paid; life is not tracked); Malakir Rebirth {B} // Malakir Mire
     "This land enters tapped. {T}: Add {B}."; Valakut Awakening {2}{R} //
     Valakut Stoneforge "This land enters tapped. {T}: Add {R}."; Bojuka Bog,
-    Spinerock Knoll "This land enters tapped.". Each is played as a land only
-    when the hand holds no other land (owner decision), and is castable as a
-    spell while it is in the hand."""
+    Spinerock Knoll "This land enters tapped.". Each is played as a land after
+    a real land that brings as many new colours and enters as it does (owner
+    decision 2026-12-30), and is castable as a spell while it is in the
+    hand."""
 
     def hoard(self, *args, **kwargs):
         return game("hoard-and-bleed", *args, **kwargs)
@@ -687,9 +688,9 @@ class SpellLandCardTests(unittest.TestCase):
         # T3: Fell Mire, 3. T4: Malakir Mire, tapped, 3. T5: 4.
         self.assertEqual(mana(self.hoard(["Swamp"] * 2 + [FELL, MALAKIR]), 5), [1, 2, 3, 3, 4])
 
-    def test_a_tapped_land_is_played_before_fell(self):
-        # T2: Bojuka Bog, tapped. T3: Fell Mire: 3.
-        self.assertEqual(mana(self.hoard(["Swamp", "Bojuka Bog", FELL]), 3), [1, 1, 3])
+    def test_fell_is_played_before_a_tapped_land(self):
+        # T2: Fell Mire: 2. T3: Bojuka Bog, tapped: 2.
+        self.assertEqual(mana(self.hoard(["Swamp", "Bojuka Bog", FELL]), 3), [1, 2, 2])
 
     def test_each_is_castable_until_it_is_played(self):
         # Malakir {B}: payable on T1, the Mire on T2. Fell {2}{B}{B}: payable
@@ -707,24 +708,25 @@ class SpellLandCardTests(unittest.TestCase):
         # T2: the Stoneforge, tapped: 1. T3: 2.
         self.assertEqual(mana(self.zada(["Mountain", VALAKUT]), 3), [1, 1, 2])
 
-    def test_a_land_heavy_paid_mulligan_bottoms_the_spell_land_card_first(self):
-        # Seven lands on the paid mulligan: one goes to the bottom. The spell
-        # // land card goes before a tapped land, so no spell is ever
-        # castable (in the hand, Malakir would be on T1, Awakening on T3).
-        cases = (("hoard-and-bleed", ["Swamp"] * 5 + ["Bojuka Bog", MALAKIR]),
-                 ("hoard-and-bleed", ["Swamp"] * 5 + ["Bojuka Bog", FELL]),
-                 ("zada-hedron-grinder", ["Mountain"] * 5 + ["Spinerock Knoll", VALAKUT]))
-        for deck_id, seven in cases:
+    def test_a_land_heavy_paid_mulligan_keeps_the_spell_land_card(self):
+        # Seven lands on the paid mulligan: one goes to the bottom, the tapped
+        # land. The spell stays in the hand until T6, after the five basic
+        # lands, and is castable: Malakir from T1, Fell from T4, Awakening from
+        # T3.
+        cases = (("hoard-and-bleed", ["Swamp"] * 5 + ["Bojuka Bog", MALAKIR], [1, 1, 1, 1, 1, 0]),
+                 ("hoard-and-bleed", ["Swamp"] * 5 + ["Bojuka Bog", FELL], [0, 0, 0, 1, 1, 0]),
+                 ("zada-hedron-grinder", ["Mountain"] * 5 + ["Spinerock Knoll", VALAKUT], [0, 0, 1, 1, 1, 0]))
+        for deck_id, seven, castable in cases:
             with self.subTest(deck=deck_id, card=seven[-1]):
                 stats = paid_mulligan(deck_id, seven)
-                self.assertEqual((mulligans(stats), sum(count(stats, 6, "castable_spell_by_turn"))), (2, 0))
+                self.assertEqual((mulligans(stats), count(stats, 6, "castable_spell_by_turn")), (2, castable))
 
-    def test_a_land_heavy_paid_mulligan_bottoms_malakir_before_fell(self):
-        # Malakir goes: nothing on T1. Fell stays: castable on T4 and T5, the
-        # five Swamps being played first; T6 it is the land drop, 6.
+    def test_a_land_heavy_paid_mulligan_bottoms_a_basic_land_before_either(self):
+        # A Swamp goes. Four Swamps, then Fell Mire on T5 and Malakir Mire,
+        # tapped, on T6. Malakir is castable until then.
         stats = paid_mulligan("hoard-and-bleed", ["Swamp"] * 5 + [FELL, MALAKIR])
         self.assertEqual((count(stats, 6, "castable_spell_by_turn"), mana(stats, 6)),
-                         ([0, 0, 0, 1, 1, 0], [1, 2, 3, 4, 5, 6]))
+                         ([1, 1, 1, 1, 1, 0], [1, 2, 3, 4, 5, 5]))
 
 
 KAMI = "Kami of Whispered Hopes"
@@ -981,8 +983,8 @@ class LandEntryTests(unittest.TestCase):
     Plains"; Inspiring Vantage, Razorverge Thicket "unless you control two or
     fewer other lands"; Canopy Vista, a Forest Plains, "unless you control two
     or more basic lands". Stomping Ground, a Mountain Forest, and Temple
-    Garden, a Forest Plains: no basic lands. A fetchland left standing makes
-    mana and has no land type (owner decision). Nature's Lore {1}{G} "Search
+    Garden, a Forest Plains: no basic lands. A fetch land is gone, and the
+    land it found counts by its types. Nature's Lore {1}{G} "Search
     your library for a Forest card, put that card onto the battlefield".
 
     The land named second enters on turn 2: tapped, the turn makes 1;
@@ -1008,11 +1010,17 @@ class LandEntryTests(unittest.TestCase):
             ("Plains", "Rootbound Crag", False), ("Mountain", "Rootbound Crag", True),
             ("Forest", "Rootbound Crag", True), ("Temple Garden", "Rootbound Crag", True)))
 
-    def test_a_standing_fetchland_has_no_land_type(self):
-        self.check("stampede-acres", (("Windswept Heath", "Clifftop Retreat", False),
-                                      ("Windswept Heath", "Castle Ardenvale", False)))
-        self.check("broodfire-hatchery", (("Flooded Strand", "Clifftop Retreat", False),
-                                          ("Wooded Foothills", "Rootbound Crag", False)))
+    def test_the_land_a_fetch_land_finds_counts_by_its_types(self):
+        # T1 the fetch land finds the library's one land. T2 the other land.
+        for deck_id, fetch, found, land, untapped in (
+                ("stampede-acres", "Windswept Heath", "Forest", "Clifftop Retreat", False),
+                ("stampede-acres", "Windswept Heath", "Temple Garden", "Clifftop Retreat", True),
+                ("stampede-acres", "Windswept Heath", "Temple Garden", "Castle Ardenvale", True),
+                ("broodfire-hatchery", "Flooded Strand", "Plains", "Clifftop Retreat", True),
+                ("broodfire-hatchery", "Flooded Strand", "Plains", "Rootbound Crag", False)):
+            with self.subTest(deck=deck_id, found=found, land=land):
+                self.assertEqual(mana(game(deck_id, [fetch, land], library=[found]), 3),
+                                 [1, 2, 2] if untapped else [1, 1, 2])
 
     def stampede(self, *args, **kwargs):
         return game("stampede-acres", *args, **kwargs)
@@ -1026,13 +1034,14 @@ class LandEntryTests(unittest.TestCase):
 
     def test_canopy_vista_counts_basic_lands_only(self):
         # Beside one Plains, tapped; beside two, untapped; beside two typed
-        # nonbasic lands or two standing fetchlands, tapped.
+        # nonbasic lands, tapped; beside a Forest and a Plains that two fetch
+        # lands found, untapped.
         self.assertEqual(
             (mana(self.stampede(["Plains", "Canopy Vista"]), 3),
-             [mana(self.stampede(pair, [FILLER] * 2 + ["Canopy Vista"]), 4)
+             [mana(self.stampede(pair, [FILLER] * 2 + ["Canopy Vista"], ["Forest", "Plains"]), 4)
               for pair in (["Plains"] * 2, ["Stomping Ground", "Temple Garden"],
                            ["Prismatic Vista", "Windswept Heath"])]),
-            ([1, 1, 2], [[1, 2, 3, 3], [1, 2, 2, 3], [1, 2, 2, 3]]))
+            ([1, 1, 2], [[1, 2, 3, 3], [1, 2, 2, 3], [1, 2, 3, 3]]))
 
     def test_a_canopy_vista_natures_lore_finds_enters_by_its_own_text(self):
         # T2: Forest and Karplusan Forest ({R} or {G}) pay the Lore. One
@@ -1061,10 +1070,10 @@ class SeedcoreTests(unittest.TestCase):
 
     def test_it_pays_any_one_colour_of_atraxa(self):
         # T4: Island, Swamp, Forest and the Seedcore's {W}. The {W} figure
-        # does not count it.
+        # counts it.
         stats = game("creeping-corruption", [SEEDCORE, "Island", "Swamp", "Forest"])
         self.assertEqual((count(stats, 4, "commander_by_turn"), mana(stats, 4), mana(stats, 4, "w_by_turn")),
-                         ([0, 0, 0, 1], [1, 2, 3, 4], [0, 0, 0, 0]))
+                         ([0, 0, 0, 1], [1, 2, 3, 4], [1, 1, 1, 1]))
 
     def test_it_pays_one_coloured_symbol_of_a_phyrexian_creature_spell(self):
         # Skrelv on T1; the Rat's {B} beside an Island on T2; one {B} of the
@@ -1087,9 +1096,10 @@ class SeedcoreTests(unittest.TestCase):
         # T2: the Pool makes {W} for Swords to Plowshares.
         self.assertEqual(self.castable([SEEDCORE, "Reflecting Pool", "Swords to Plowshares"], 2), [0, 1])
 
-    def test_the_colour_figures_read_it_as_colourless(self):
+    def test_the_colour_figures_count_it_for_each_colour(self):
+        # T1 the Seedcore, of four colours, before the Island.
         stats = game("creeping-corruption", [SEEDCORE, "Island"])
-        self.assertEqual([mana(stats, 2, f"{c}_by_turn") for c in "wubg"], [[0, 0], [1, 1], [0, 0], [0, 0]])
+        self.assertEqual([mana(stats, 2, f"{c}_by_turn") for c in "wubg"], [[1, 1], [1, 2], [1, 1], [1, 1]])
 
 
 class BlankManaCostTests(unittest.TestCase):

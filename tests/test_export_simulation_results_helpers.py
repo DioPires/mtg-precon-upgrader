@@ -2869,19 +2869,18 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
 
     # (deck, kept seven of distinct lands, the land bottomed). Every hand is
     # seven lands, so the land the module's land drop ranks lowest on turn
-    # 1's empty battlefield goes; each fixture's comment gives that ranking.
+    # 1's empty battlefield goes; each fixture's comment gives that ranking
+    # (LandPlace in scripts/mana_engine_lib.py). The library holds no land.
     LAND_SEVENS = (
-        # hidden-legion scores 10 untapped or 0 tapped, plus 2 a colour the
-        # land adds, 5 for a fetch land, and 3 for each of three named lands
-        # (Command Tower, Mana Confluence, City of Brass). Two lands enter
-        # tapped: Indatha Triome (white, black, green) 0 + 6 = 6
-        # and Path of Ancestry (all five colours, not one of the three) 0 + 10 =
-        # 10, so the Triome ranks lowest on colours. Forest 12, Overgrown Tomb
-        # 14, Flooded Strand 15, Mana Confluence and Command Tower 10 + 10 + 3
-        # = 23.
+        # Two lands enter tapped: Indatha Triome (white, black, green) and Path
+        # of Ancestry (all five colours), so the Triome ranks lowest on colours.
         ("hidden-legion",
          ["Mana Confluence", "Forest", "Command Tower", "Indatha Triome", "Overgrown Tomb",
-          "Path of Ancestry", "Flooded Strand"], "Indatha Triome"),
+          "Path of Ancestry", "Karplusan Forest"], "Indatha Triome"),
+        # Flooded Strand has no Plains or Island to find: after every land.
+        ("hidden-legion",
+         ["Mana Confluence", "Forest", "Command Tower", "Indatha Triome", "Overgrown Tomb",
+          "Path of Ancestry", "Flooded Strand"], "Flooded Strand"),
     )
 
     def test_a_seven_of_lands_bottoms_the_land_the_land_drop_ranks_lowest(self):
@@ -13394,14 +13393,11 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                "Cavern of Souls makes {C} for a source that is not a Wizard Creature card, as in the "
                                "mana simulation."],
             "gathering-shadow": ["asks for none (the mana simulation reads high): Chrome Mox."],
-            "broodfire-hatchery": ["No source counts in one simulator alone through them."],
-            "stampede-acres": ["No source counts in one simulator alone through them.",
-                               "Fire-Lit Thicket and Wooded Bastion make either of their colours"],
+            "stampede-acres": ["Fire-Lit Thicket and Wooded Bastion make either of their colours"],
             "eternal-harvest": ["Twilight Mire makes {B} or {G} with no such mana"],
             "witherbloom-the-balancer": ["Twilight Mire makes {B} or {G} with no such mana"],
             "hoard-and-bleed": ["Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land"],
-            "scorched-orbit": ["No land for the mulligan, though the goldfish plays it: Lotus Field.",
-                               "No source counts in one simulator alone through them."],
+            "scorched-orbit": ["No land for the mulligan, though the goldfish plays it: Lotus Field."],
             "the-white-forge": ["(each counts, but for the one named below, whether or not it makes mana",
                                 "and two others are two sources without it: Lotus Field."],
             "exponential-growth": ["since it returns itself, where the mana simulation counts its mana (the mana "
@@ -13410,21 +13406,12 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                    "(each counts, whether or not it makes mana",
                                    "no other creature (reads low): The Great Henge."],
             "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core."],
-            "verdant-tide": ["(reads low beside it)", "never cracked: Elven Passage, Fabled Passage. No source counts "
-                             "in one simulator alone through them."],
+            "verdant-tide": ["(reads low beside it)"],
             "eternal-agony": ["and two others are two sources without it: Cabal Coffers.",
                               "Cabal Coffers makes {B} as a Swamp: it is still no source there (reads low", "does not count it as one: Mana Vault.",
                               "it only adds to the mana of others: Crypt Ghast."],
-            # Faeburrow Elder costs {1}{G}{W}. Prismatic Vista finds a Forest or a Plains; the other three find
-            # Temple Garden, which makes either colour. Flooded Strand stands as a Plains, the others as a Forest.
             "perpetual-bloom": ["Plaza of Heroes makes {C} for a source that is not a Legendary card",
-                                "Somberwald Sage makes no mana for a source that is not a Creature card",
-                                "Flooded Strand, Prismatic Vista, Verdant Catacombs, Windswept Heath. There Prismatic "
-                                "Vista makes any of its colours anew each turn, which no one land it can find does, so "
-                                "a source of two colours can count there and not here (the mana simulation reads high): "
-                                "Faeburrow Elder. Flooded Strand is no Forest there, though it can find one, so Utopia "
-                                "Sprawl, and a source that its mana would pay for, can count here and not there (the "
-                                "mana simulation reads low)."],
+                                "Somberwald Sage makes no mana for a source that is not a Creature card"],
             "titan-convergence": ["(each counts, but for those named below, whether or not it makes mana",
                                   "it makes no mana: Eye of Ugin. A land that is no source, as in the mana simulation, "
                                   "since beside one other land it makes no mana of its own, though its mana pays for "
@@ -13444,8 +13431,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
             for fragment in own:
                 with self.subTest(deck_id, fragment=fragment):
                     self.assertIn(fragment, texts[deck_id])
-        # Flooded Strand alone of perpetual-bloom's four misses the type.
-        self.assertEqual(texts["perpetual-bloom"].count("though it can find one"), 1)
+        # Every fetch land is cracked in both simulators, so no text names one.
+        self.assertEqual([deck_id for deck_id, text in texts.items() if "never cracked" in text], [])
         # titan-convergence's two are the lands of the deck that are no source
         # beside one other: a game each, its first seven the land, a Wastes and
         # five blanks.

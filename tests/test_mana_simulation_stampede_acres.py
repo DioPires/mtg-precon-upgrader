@@ -204,10 +204,7 @@ class LandTableTests(unittest.TestCase):
     {W}, Mountain {R}, Forest {G}; Sacred Foundry is a Land — Mountain Plains
     ({R} or {W}); Elvish Mystic {G}, adds {G} from the turn after it enters;
     Nature's Lore {1}{G}, "Search your library for a Forest card, put that
-    card onto the battlefield" (a basic Forest enters untapped). How the
-    module ranks the land drop (its choice): an untapped land before a tapped
-    one, then two points for each colour it makes; equal ranks go by name,
-    last name first."""
+    card onto the battlefield" (a basic Forest enters untapped)."""
 
     def test_castle_ardenvale_enters_tapped_unless_you_control_a_plains(self):
         # Turn 1 the other land, turn 2 the Castle. Beside a Mountain it
@@ -229,11 +226,14 @@ class LandTableTests(unittest.TestCase):
         stats = one_game(["Forest", "Elvish Mystic", "Nature's Lore", "Castle Ardenvale"], bottom=["Forest"])
         self.assertEqual((stats["tapped_land_turns"], stats["mana_by_turn"][2]), ({1: 0, 2: 1}, [2]))
 
-    def test_a_standing_fetchland_is_still_ranked_and_read(self):
-        # Kept stand-in (decision 3): Prismatic Vista stands as a land that
-        # makes {R}, {G} or {W}, and ranks above a Forest as the land drop.
-        stats = one_game(["Prismatic Vista", "Forest"])
-        self.assertEqual([stats[f"{c}_by_turn"][1] for c in "wrg"], [[1], [1], [1]])
+    def test_a_fetch_land_goes_as_the_land_it_finds_by_its_own_name(self):
+        # Prismatic Vista finds the library's one Mountain ("a basic land
+        # card"): before the Forest, one colour each, by the Vista's name.
+        # Command Tower, of three colours, goes before it.
+        stats = one_game(["Prismatic Vista", "Forest"], bottom=["Mountain"])
+        self.assertEqual([turns(stats, f"{c}_by_turn", 2) for c in "wrg"], [[0, 0], [1, 1], [0, 1]])
+        stats = one_game(["Prismatic Vista", "Command Tower"], bottom=["Mountain"])
+        self.assertEqual([turns(stats, f"{c}_by_turn", 2) for c in "wrg"], [[1, 1], [1, 2], [1, 1]])
 
     def test_a_land_with_no_entry_stops_the_run_before_it_is_drawn(self):
         # A made-up land at the bottom of the library, under twelve fillers:
@@ -317,17 +317,17 @@ class PaymentTests(unittest.TestCase):
         self.assertEqual((turns(stats, "mana_by_turn", 3), turns(stats, "r_by_turn", 3)), ([1, 2, 3], [0, 1, 2]))
 
     def test_colours_as_scarce_as_each_other_are_paid_in_the_order_wubrg(self):
-        # No rock, search or mana creature of the deck costs two colours, so two
-        # costs are made up: Nature's Lore {R}{W}, Elvish Mystic {W}{W}. T1
-        # Sacred Foundry, T2 Stomping Ground, T3 Brushland (names, last
-        # first): two sources of {R}, two of {W}. {W} first takes the Foundry,
-        # {R} Stomping Ground; Brushland and the Temple Garden found, both
-        # untapped, pay the Mystic. T4, no land: four lands and the Mystic, 5.
-        # ({R} first takes the Foundry, {W} Brushland: Stomping Ground and the
-        # Garden hold one {W}, the Mystic waits for T4, 4.)
+        # No rock, search or mana creature of the deck costs two colours, so
+        # two costs are made up: Nature's Lore {R}{W}, Elvish Mystic {W}{W}. T1
+        # Sacred Foundry, T2 Stomping Ground, T3 Overgrown Farmland (it would
+        # enter tapped before): two sources of {R}, two of {W}. {W} first takes
+        # the Foundry, {R} Stomping Ground; the Farmland and the Temple Garden
+        # found, both untapped, pay the Mystic. T4, no land: four lands and the
+        # Mystic, 5. ({R} first takes the Foundry, {W} the Farmland: Stomping
+        # Ground and the Garden hold one {W}, the Mystic waits for T4, 4.)
         metadata = {**METADATA, "Nature's Lore": {**METADATA["Nature's Lore"], "mana_cost": "{R}{W}"},
                     "Elvish Mystic": {**METADATA["Elvish Mystic"], "mana_cost": "{W}{W}"}}
-        stats = one_game(["Sacred Foundry", "Brushland", "Elvish Mystic"],
+        stats = one_game(["Sacred Foundry", "Overgrown Farmland", "Elvish Mystic"],
                          draws=[HOOF, "Stomping Ground", "Nature's Lore"], bottom=["Temple Garden"],
                          metadata=metadata, filler=HOOF)
         self.assertEqual(turns(stats, "mana_by_turn", 4), [1, 2, 3, 5])
@@ -336,8 +336,8 @@ class PaymentTests(unittest.TestCase):
 class SearchTests(unittest.TestCase):
     """Nature's Lore {1}{G}: when it is cast, and which Forest card it takes
     (the module's choice): one that enters untapped first, then the one that
-    adds the most colours the lands and rocks out do not make, then the one of
-    the most colours, then the one nearest the library's bottom."""
+    adds the most colours the lands out do not make, then the one of the most
+    colours, then the later name."""
 
     def test_a_search_with_nothing_to_find_is_not_cast(self):
         # T1 Plains, T2 Forest: {W}{G} would pay the Lore, but the library
@@ -368,15 +368,16 @@ class SearchTests(unittest.TestCase):
         stats = one_game(["Forest", "Plains", "Nature's Lore"], bottom=["Temple Garden", "Stomping Ground"])
         self.assertEqual((turns(stats, "r_by_turn", 3), stats["commander_castable_turn"]), ([0, 1, 1], [3]))
 
-    def test_the_colours_of_a_rock_out_are_not_new(self):
+    def test_the_colours_of_a_rock_out_do_not_count(self):
         # T2: Plains and Forest pay Arcane Signet ({R}, {G} or {W}). T3, no
-        # land: the Lore finds no new colour, so of two lands as wide it takes
-        # the one nearest the bottom, Temple Garden: {R} on T4 is the
-        # Signet's alone. (The Signet's colours not counted: Stomping
-        # Ground, 2.)
-        stats = one_game(["Forest", "Plains", "Arcane Signet", "Nature's Lore"],
-                         bottom=["Temple Garden", "Stomping Ground"])
-        self.assertEqual((turns(stats, "mana_by_turn", 4), turns(stats, "r_by_turn", 4)), ([1, 2, 3, 4], [0, 1, 1, 1]))
+        # land: no land out makes {R}, so the Lore finds Stomping Ground: {R}
+        # twice from T3, with the Signet's. (The Signet's colours counted:
+        # Temple Garden, the later name, and {R} once.)
+        for bottom in (["Temple Garden", "Stomping Ground"], ["Stomping Ground", "Temple Garden"]):
+            with self.subTest(bottom=bottom):
+                stats = one_game(["Forest", "Plains", "Arcane Signet", "Nature's Lore"], bottom=bottom)
+                self.assertEqual((turns(stats, "mana_by_turn", 4), turns(stats, "r_by_turn", 4)),
+                                 ([1, 2, 3, 4], [0, 1, 2, 2]))
 
     def test_the_colour_of_a_tapped_land_out_is_not_new(self):
         # T1: the Forest pays the Mystic. T2: Castle Ardenvale, no Plains out:
@@ -545,23 +546,23 @@ class CountTests(unittest.TestCase):
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order on turn 1's empty battlefield, written lowest
-    first: a land that would enter tapped before one that would not, then the
-    fewer colours, then, of the untapped three-colour lands, Prismatic Vista
-    before Command Tower and Exotic Orchard; a tie goes to the later name.
-    Entering tapped here: Castle Ardenvale (no Plains), the check lands (none
-    of their types), Canopy Vista (no basic land), the slow lands (no other
-    land), Turbulent Steppe (the same) and Fabled Passage (its find)."""
+    first: a fetch land with nothing to find; a land that would enter tapped
+    before one that would not; then the fewer colours, then the fewer kinds of
+    mana, {C} one of them; a tie goes to the later name. Entering tapped here:
+    Castle Ardenvale (no Plains), the check lands (none of their types), Canopy
+    Vista (no basic land), the slow lands (no other land) and Turbulent Steppe
+    (the same)."""
 
     ORDER = [
+        "Fabled Passage", "Prismatic Vista", "Windswept Heath",
         "Castle Ardenvale",
         "Canopy Vista", "Clifftop Retreat", "Overgrown Farmland", "Rockfall Vale", "Rootbound Crag", "Sunpetal Grove",
         "Turbulent Steppe",
-        "Fabled Passage",
         "Eiganjo, Seat of the Empire", "Forest", "Mountain", "Plains",
-        "Battlefield Forge", "Brushland", "Fire-Lit Thicket", "Horizon Canopy", "Inspiring Vantage",
-        "Karplusan Forest", "Razorverge Thicket", "Sacred Foundry", "Spectator Seating", "Spire Garden",
-        "Stomping Ground", "Temple Garden", "Windswept Heath", "Wooded Bastion",
-        "Prismatic Vista", "Command Tower", "Exotic Orchard"]
+        "Horizon Canopy", "Inspiring Vantage", "Razorverge Thicket", "Sacred Foundry", "Spectator Seating",
+        "Spire Garden", "Stomping Ground", "Temple Garden",
+        "Battlefield Forge", "Brushland", "Fire-Lit Thicket", "Karplusan Forest", "Wooded Bastion",
+        "Command Tower", "Exotic Orchard"]
 
     def test_the_order_names_every_land_of_the_deck(self):
         # No game shows a land left out of ORDER: the test below would compare

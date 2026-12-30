@@ -6908,10 +6908,9 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     no declaration states pays for every source; a filter land makes a colour
     with nothing paid; a land that returns a land waits for one; a card that
     only adds to the mana of others is no source; a source that the mana
-    simulation does not play counts here alone; and a fetch land is the card,
-    any one land it can find, where a mana simulation may declare it as a land
-    of its own; Chrome Mox needs a card in the hand to exile; and the lands go
-    in the goldfish's order (choose_land_to_play), not the mana simulation's.
+    simulation does not play counts here alone; Chrome Mox needs a card in the
+    hand to exile; and the lands go in the goldfish's order
+    (choose_land_to_play), not the mana simulation's (LandPlace).
     A cost is reduced as the goldfish's games reduce it (spell_cost_reduction)
     by what the line has: the spell's own reduction (The Great Henge's, read
     off the sources already cast), a card in the command zone (The Ur-Dragon)
@@ -11569,33 +11568,6 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
         named("Costs less from the first, by the commander's reduction from the command zone, as in the mana "
               "simulation: {}.", [name for name in sources for entry in reducers.values()
                                   if entry.get("commandZone") and spell_matches_reducer(entry, profiles[name])])
-        standing = [name for name in lands if profiles[name]["landCrack"]
-                    and not isinstance(declared.lands.get(name), Fetch)]
-        named("Any one land it can find here, as the card has it, and in the mana simulation a land that is never "
-              "cracked: {}.", standing)
-        # Read otherwise there: a source of two colours, off a land that makes
-        # either each turn where no one land it can find does; an Aura, on a
-        # land that does not stand as its type.
-        finds = {land: select_ramp_targets(
-            list(profiles), profiles, context["commanderColors"], [], [], profiles[land]["landCrack"], len(profiles),
-            tapped_test=lambda _: False, to_hand=False) for land in sorted(standing)}
-        widened = [land for land, found in finds.items() if not any(
-            set(declared.lands[land].makes) <= land_colors(profiles[name], played=False) for name in found)]
-        two_coloured = [name for name in sources if widened
-                        and sum(profiles[name]["manaCost"].get(colour, 0) > 0 for colour in "WUBRG") > 1]
-        named(f"There {', '.join(widened)} makes any of its colours anew each turn, which no one land it can find "
-              "does, so a source of two colours can count there and not here (the mana simulation reads high): {}.",
-              two_coloured)
-        untyped = [
-            (land, aura) for land in sorted(standing) for aura in sources
-            if (kind := profiles[aura]["enchantsLandType"]) and kind not in declared.lands[land].stands_as.split()
-            and any(kind in profiles[name]["typeWords"] for name in finds[land])]
-        for land, aura in untyped:
-            kind = profiles[aura]["enchantsLandType"]
-            own.append(f"{land} is no {kind} there, though it can find one, so {aura}, and a source that its mana "
-                       "would pay for, can count here and not there (the mana simulation reads low).")
-        if standing and not two_coloured and not untyped:
-            own.append("No source counts in one simulator alone through them.")
     return (
         " Mulligan (owner decisions 2026-12-27 and 2026-12-29): a first or "
         f"second hand of seven is kept with {mana_engine_lib.LEAST_SOURCES} mana sources or more that it can cast, "

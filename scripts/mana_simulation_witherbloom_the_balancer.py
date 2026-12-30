@@ -33,20 +33,18 @@ these):
 - Tainted Wood makes {C}, or one of {B} or {G} with a land that is a Swamp out
   (Swamp, Overgrown Tomb, Underground Mortuary), read as the turn's cards
   begin to be cast: one that Three Visits finds later that turn does not
-  change an unspent Wood. Reads low. In the land drop and for Verdant
-  Catacombs it is a land of no colour, whatever is out: after a basic, also
-  beside a Swamp.
+  change an unspent Wood. Reads low.
 - Exotic Orchard makes {B} or {G} whatever the opponents' lands: reads high.
 - Life is not tracked: the 2 life of Overgrown Tomb is always paid, so it
   enters untapped, and what the Catacombs, Llanowar Wastes and Elves of Deep
   Shadow take is not counted: reads high, slightly.
-- The {C} that Llanowar Wastes can make instead is not read: no cost here asks
-  for {C}.
-- Verdant Catacombs is cracked as it is played, for Overgrown Tomb with two
-  lands or fewer out, else for a basic Swamp while the lands that make {B} are
-  no more than those that make {G}, a basic Forest otherwise, else, a kept
-  reading, for the land it can find nearest to the library's bottom. The
-  library is not shuffled afterwards.
+- The {C} that Llanowar Wastes can make instead pays for nothing: no cost here
+  asks for {C}.
+- Verdant Catacombs is cracked as it is played, never kept: for a land that
+  enters untapped, of those the one of more colours that no land out makes, then
+  one that costs no life. So with neither colour out it takes Overgrown Tomb
+  before a basic land, and with one of them out a basic land of the other before
+  the Tomb. The library is not shuffled afterwards.
 - Three Visits takes Overgrown Tomb first, then a Forest, then Underground
   Mortuary, tapped; with none left it is not cast. The land is never the
   turn's land drop.
@@ -86,7 +84,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
     AtMostOtherLands, Creature, CreatureColours, Fetch, Goes, Land, LandSearch, LessPerCreature, ManaDeck,
-    ManaEngine, NeedsLand, NeedsOtherLands, Rock, ScarcestColour, Tapped)
+    ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="witherbloom-the-balancer",
@@ -96,30 +94,29 @@ DECK = ManaDeck(
     commander_less=LessPerCreature("{1}", counted=("Llanowar Elves", "Elves of Deep Shadow", "Birds of Paradise"),
                                    assumed=(0, 0, 1, 1, 2, 2, 2)),
     lands={
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Forest": Land("G", 0, types="Basic Forest"),
-        "Overgrown Tomb": Land("BG", 0, types="Swamp Forest"),
-        "Underground Mortuary": Land("BG", 0, Tapped(), "Swamp Forest"),
-        "Command Tower": Land("BG", 0),
-        "Exotic Orchard": Land("BG", 0),
-        "Llanowar Wastes": Land("BG", 0),
-        "Twilight Mire": Land("BG", 0),
-        "Blooming Marsh": Land("BG", 0, AtMostOtherLands(2)),
-        "Deathcap Glade": Land("BG", 0, NeedsOtherLands(2)),
-        "Woodland Cemetery": Land("BG", 0, NeedsLand("Swamp Forest")),
-        "Hissing Quagmire": Land("BG", 0, Tapped()),
-        "Tainted Wood": Land("C", 0, richer=("BG", NeedsLand("Swamp")), placed_as="C"),
-        "Castle Locthwain": Land("B", 0, NeedsLand("Swamp")),
-        "Bojuka Bog": Land("B", 0, Tapped()),
-        "Crypt of Agadeem": Land("B", 0, Tapped()),
-        "Memorial to Folly": Land("B", 0, Tapped()),
-        "Hagra Mauling // Hagra Broodpit": Land("B", 0, Tapped()),
-        "High Market": Land("C", 0),
-        "Phyrexian Tower": Land("C", 0),
-        "Krosan Verge": Land("C", 0, Tapped()),
-        "Myriad Landscape": Land("C", 0, Tapped()),
-        # Before every other land.
-        "Verdant Catacombs": Fetch("Swamp Forest", 10, choice=ScarcestColour(early=("Overgrown Tomb",))),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Forest": Land("G", types="Basic Forest"),
+        "Overgrown Tomb": Land("BG", types="Swamp Forest", pays_life=True),
+        "Underground Mortuary": Land("BG", Tapped(), "Swamp Forest"),
+        "Command Tower": Land("BG"),
+        "Exotic Orchard": Land("BG"),
+        "Llanowar Wastes": Land("BGC"),
+        "Twilight Mire": Land("BGC"),
+        "Blooming Marsh": Land("BG", AtMostOtherLands(2)),
+        "Deathcap Glade": Land("BG", NeedsOtherLands(2)),
+        "Woodland Cemetery": Land("BG", NeedsLand("Swamp Forest")),
+        "Hissing Quagmire": Land("BG", Tapped()),
+        "Tainted Wood": Land("C", richer=("BG", NeedsLand("Swamp"))),
+        "Castle Locthwain": Land("B", NeedsLand("Swamp")),
+        "Bojuka Bog": Land("B", Tapped()),
+        "Crypt of Agadeem": Land("B", Tapped()),
+        "Memorial to Folly": Land("B", Tapped()),
+        "Hagra Mauling // Hagra Broodpit": Land("B", Tapped()),
+        "High Market": Land("C"),
+        "Phyrexian Tower": Land("C"),
+        "Krosan Verge": Land("C", Tapped()),
+        "Myriad Landscape": Land("C", Tapped()),
+        "Verdant Catacombs": Fetch("Swamp Forest"),
     },
     rocks={"Sol Ring": Rock("{1}", "C C"), "Arcane Signet": Rock("{2}", "BG")},
     searches={"Three Visits": LandSearch("Forest", (Goes.BATTLEFIELD,))},

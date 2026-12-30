@@ -148,17 +148,17 @@ class RockCastTests(unittest.TestCase):
                           ["Sol Ring", "Arcane Signet", "Commander's Sphere", "Patchwork Banner"]])
 
     def test_three_rocks_are_cast_in_one_turn(self):
-        # T1 the Island, 1. T2 Lonely Sandbar, tapped: 1, short of the Signet.
-        # T3 Soporific Springs, untapped, {U}{U}{U}, and Sol Ring drawn: {U}
-        # pays it, {U}{U}{C}{C}, 4; {C}{C} pay the Signet, {U}{U}{U}; they pay
-        # the Sphere, {U}. T4, no land: three lands, {C}{C}, {U} and {U}, 7,
-        # five of them {U}. (Two rocks a turn: no Sphere until T4.)
-        hand = ["Island", "Lonely Sandbar", SINK, "Arcane Signet", "Commander's Sphere"]
+        # T1 the Island, 1. T2 Rivendell, tapped: 1, short of either rock. T3
+        # Lonely Sandbar, tapped, {U}{U}, and Sol Ring drawn: {U} pays it,
+        # {U}{C}{C}, 3; {C}{C} pay the Signet, {U}{U}; they pay the Vessel,
+        # {C}. T4, no land: three lands, {C}{C}, {U} and {C}, 7, four of them
+        # {U}. (Two rocks a turn: no Vessel until T4.)
+        hand = ["Island", "Rivendell", "Lonely Sandbar", "Arcane Signet", "Thought Vessel"]
         draws = [BLANK, BLANK, "Sol Ring"]
         stats = held_game(hand, draws)
-        self.assertEqual((turns(stats, "mana_by_turn", 4), turns(stats, "u_by_turn", 4)), ([1, 1, 4, 7], [1, 1, 3, 5]))
+        self.assertEqual((turns(stats, "mana_by_turn", 4), turns(stats, "u_by_turn", 4)), ([1, 1, 3, 7], [1, 1, 2, 4]))
         self.assertEqual([kept_game(hand, draws, last=turn).rocks for turn in (2, 3)],
-                         [[], ["Sol Ring", "Arcane Signet", "Commander's Sphere"]])
+                         [[], ["Sol Ring", "Arcane Signet", "Thought Vessel"]])
 
     def test_the_rocks_are_tried_in_the_tables_order_whatever_the_hands(self):
         # Two Islands, the Signet and the Vessel, {2} each, in either order: T2
@@ -302,12 +302,12 @@ class RivendellTests(unittest.TestCase):
         self.assertEqual((turns(stats, "mana_by_turn", 5), turns(stats, "u_by_turn", 5)),
                          ([1, 2, 3, 4, 5], [1, 2, 3, 4, 4]))
 
-    def test_beside_him_it_comes_after_the_other_untapped_blue_lands(self):
-        # Namor out since T3, all three enter untapped and tap for {U}: Island,
-        # then Seat of the Synod, the later name, then Rivendell. No figure
-        # tells them apart.
+    def test_beside_him_it_goes_by_its_name_among_the_untapped_blue_lands(self):
+        # Seat of the Synod, the later name, then two Islands, Rivendell tapped
+        # until Namor is out, on T3; then Rivendell before the Islands left. No
+        # figure tells them apart.
         self.assertEqual(kept_game(["Rivendell", "Seat of the Synod"] + ["Island"] * 4, last=6).lands,
-                         ["Island"] * 4 + ["Seat of the Synod", "Rivendell"])
+                         ["Seat of the Synod", "Island", "Island", "Rivendell", "Island", "Island"])
 
 
 class SinkIntoStuporTests(unittest.TestCase):
@@ -326,10 +326,18 @@ class SinkIntoStuporTests(unittest.TestCase):
                 self.assertEqual((turns(stats, "mana_by_turn", 7), turns(stats, "castable_spell_by_turn", 7)),
                                  (mana, castable))
 
-    def test_it_is_played_after_a_land_that_enters_tapped(self):
-        # T1 Lonely Sandbar, tapped: 0. T2 Soporific Springs, untapped: 2.
+    def test_it_is_played_before_a_land_that_enters_tapped(self):
+        # T1 Soporific Springs, untapped: 1. T2 Lonely Sandbar, tapped: 1.
         stats = held_game([SINK, "Lonely Sandbar"])
-        self.assertEqual((turns(stats, "mana_by_turn", 2), stats["tapped_land_turns"]), ([0, 2], {1: 1, 2: 0}))
+        self.assertEqual((turns(stats, "mana_by_turn", 2), stats["tapped_land_turns"]), ([1, 1], {1: 0, 2: 1}))
+
+    def test_it_is_played_after_a_real_land_that_brings_as_many_colours(self):
+        # T1: the Island, {U} each; it is played before the Command Beacon,
+        # {C}, which brings no colour. T2, beside an Island: the Beacon.
+        self.assertEqual(kept_game([SINK, "Island"], last=2).lands, ["Island", SINK])
+        self.assertEqual(kept_game([SINK, "Command Beacon"], last=2).lands, [SINK, "Command Beacon"])
+        self.assertEqual(kept_game([SINK, "Command Beacon", "Island"], last=3).lands,
+                         ["Island", "Command Beacon", SINK])
 
     def test_it_is_a_mana_source_and_a_land_of_the_kept_hand(self):
         # An Island and Sink: two sources, kept, two lands.
@@ -363,14 +371,15 @@ class MysticSanctuaryTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order on an empty battlefield, written lowest first. A
-    land that enters untapped comes before one that enters tapped; then
-    Island, then the other lands of {U}, then those of {C}; Sink into Stupor
-    after every other land; a tie goes to the later name. Mystic Sanctuary (no
-    three Islands out) and Rivendell (no Namor) enter tapped here."""
+    """The order in which a paid mulligan bottoms a land: the land drop's on an
+    empty battlefield, written lowest first, but for Sink into Stupor, after
+    every other land. A land that enters untapped comes before one that enters
+    tapped; then a land of {U} before one of {C}; a tie goes to the later name.
+    Mystic Sanctuary (no three Islands out) and Rivendell (no Namor) enter
+    tapped here."""
 
-    ORDER = [SINK, "Lonely Sandbar", "Mystic Sanctuary", "Rivendell", "Ash Barrens", "Command Beacon", "Fountainport",
-             "Reliquary Tower", "Three Tree City", "Cephalid Coliseum", "Seat of the Synod", "Island"]
+    ORDER = ["Lonely Sandbar", "Mystic Sanctuary", "Rivendell", "Ash Barrens", "Command Beacon", "Fountainport",
+             "Reliquary Tower", "Three Tree City", "Cephalid Coliseum", "Island", "Seat of the Synod", SINK]
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Off the kept game: the record does not say which land was bottomed.

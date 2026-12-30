@@ -285,21 +285,21 @@ class DeckTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order on turn 1's empty battlefield, written lowest
-    first: a land that would enter tapped before one that would not, then the
-    fewer colours, then, of the untapped three-colour lands, the four standing
-    fetchlands before Command Tower and Exotic Orchard; a tie goes to the
-    later name. Entering tapped here: the check lands (none of their types)
-    and Jetmir's Garden."""
+    """The order in which a paid mulligan bottoms lands, off an empty
+    battlefield, the first to go written first: a fetch land with nothing left
+    to find, a land that would enter tapped, then one that would not; of each
+    the fewer colours, then the fewer kinds of mana (a pain land makes {C}
+    too); a tie keeps the later name. Entering tapped here: the check lands
+    (none of their types) and Jetmir's Garden."""
 
     ORDER = [
+        "Bloodstained Mire", "Flooded Strand", "Windswept Heath", "Wooded Foothills",
         "Clifftop Retreat", "Rootbound Crag",
         "Jetmir's Garden",
         "Command Beacon", "High Market", "Rogue's Passage",
         "Boseiju, Who Endures", "Eiganjo, Seat of the Empire", "Forest", "Mountain", "Plains",
-        "Battlefield Forge", "Bountiful Promenade", "Brushland", "Karplusan Forest", "Sacred Foundry",
-        "Stomping Ground", "Temple Garden",
-        "Bloodstained Mire", "Flooded Strand", "Windswept Heath", "Wooded Foothills",
+        "Bountiful Promenade", "Sacred Foundry", "Stomping Ground", "Temple Garden",
+        "Battlefield Forge", "Brushland", "Karplusan Forest",
         "Command Tower", "Exotic Orchard"]
 
     def test_the_order_names_every_land_of_the_deck(self):
@@ -311,9 +311,8 @@ class LandOrderTests(unittest.TestCase):
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Off the kept game: the record does not say which land was bottomed.
         # Two sevens of Wurms (no source) are mulliganed; the third deal,
-        # seven lands, is kept and bottoms the land the land drop ranks
-        # lowest. Each neighbouring pair of ORDER, either of the two held six
-        # times.
+        # seven lands, is kept and bottoms one, the library holding none.
+        # Each neighbouring pair of ORDER, either of the two held six times.
         rest = [FILLER] * 14
         for lower, higher in zip(self.ORDER, self.ORDER[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):

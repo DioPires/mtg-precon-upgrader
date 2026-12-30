@@ -156,15 +156,19 @@ class FixedGameTests(unittest.TestCase):
         self.assertEqual((figures(stats, "mana_by_turn", (1, 2)), figures(stats, "tapped_land_turns", (1, 2))),
                          ([1, 1], [0, 1]))
 
-    def test_a_tie_between_lands_goes_to_the_later_name(self):
-        # War Room ({C}) and a modal land ({W}) tie. "Witch Enchanter" comes
-        # after "War Room" and is played on turn 1: {W}. "Emeria's Call" and
-        # "Razorgrass Ambush" come before it: War Room, no {W}. The hand's
-        # order does not matter.
-        for modal, white in ((WITCH, 1), (CALL, 0), (AMBUSH, 0)):
+    def test_a_spell_land_card_goes_before_a_colourless_land_while_white_is_missing(self):
+        # Turn 1, no land out: each modal land brings {W}, which War Room
+        # ({C}) does not. Turn 2, a Plains out, so {W} is no new colour: War
+        # Room, a real land, goes down, and the modal card stays a spell. {W}
+        # 1 on both turns; with the modal land it would be 2. The hand's order
+        # does not matter.
+        for modal in (WITCH, CALL, AMBUSH):
             for hand in ([modal, "War Room"], ["War Room", modal]):
                 with self.subTest(hand=hand):
-                    self.assertEqual(figures(game(hand), "w_by_turn", (1,)), [white])
+                    self.assertEqual(figures(game(hand), "w_by_turn", (1,)), [1])
+                    stats = game(["Plains", *hand], [COSTLY])
+                    self.assertEqual([figures(stats, key, (1, 2, 3)) for key in ("mana_by_turn", "w_by_turn")],
+                                     [[1, 2, 3], [1, 1, 2]])
 
     def test_a_rock_is_cast_before_a_land_search(self):
         # Turn 3: three Plains, Sol Ring drawn. It takes one: {W}{W}{C}{C},
@@ -377,15 +381,14 @@ class PaidMulliganTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order on an empty battlefield, written lowest first. A
-    land that enters untapped is played before one that enters tapped; then
-    Plains, then Castle Ardenvale, Eiganjo and Minas Tirith, then Emeria and
-    Windbrisk Heights, then the rest; a tie goes to the later name. Castle
-    Ardenvale (no Plains out) enters tapped here, and Minas Tirith, Emeria and
-    Windbrisk Heights always."""
+    """The order in which a paid mulligan bottoms lands, off an empty
+    battlefield, the first to go written first: every real land before a spell
+    // land card; of each, one that enters tapped, then one of {C}, then one of
+    {W}; a tie keeps the later name. Castle Ardenvale (no Plains out) enters
+    tapped here, and Minas Tirith, Emeria and Windbrisk Heights always."""
 
-    ORDER = ["Emeria, the Sky Ruin", "Windbrisk Heights", "Castle Ardenvale", "Minas Tirith", CALL, AMBUSH,
-             "Three Tree City", "War Room", WITCH, "Eiganjo, Seat of the Empire", "Plains"]
+    ORDER = ["Castle Ardenvale", "Emeria, the Sky Ruin", "Minas Tirith", "Windbrisk Heights", "Three Tree City",
+             "War Room", "Eiganjo, Seat of the Empire", "Plains", CALL, AMBUSH, WITCH]
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Off the kept game: the record does not say which land was bottomed.

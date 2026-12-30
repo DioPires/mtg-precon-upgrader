@@ -37,12 +37,9 @@ land card, put that card onto the battlefield tapped"; Gandalf the White
 How the module plays (its docstring): a turn draws, makes the land drop, then
 casts Sol Ring, Arcane Signet, The Mind Stone, White Auracite, the Map, Solemn
 and the Monument, in this order, each once and from the mana the ones before it
-leave. A generic cost takes {C} before {W}. The land drop takes the first of
-these that is in the hand: an untapped Plains, Ancient Den, Urza's Saga,
-Monumental Henge, Eiganjo, Nykthos, Inventors' Fair, Buried Ruin, War Room,
-Tyrite Sanctum, Scavenger Grounds, Reliquary Tower, Darksteel Citadel, then a
-Henge that would enter tapped, Minas Tirith, Lotus Field and Emeria (the places
-the module gives them, the later name first among equals).
+leave. A generic cost takes {C} before {W}. The land drop takes a land that
+enters untapped, then one that makes {W} (missing or not) before one of {C},
+then the later name.
 """
 
 import importlib
@@ -684,12 +681,12 @@ class LandOrderTests(unittest.TestCase):
 
     # Turn 1: nothing is out, so Monumental Henge would enter tapped, as
     # Minas Tirith and Emeria always do, and Lotus Field waits.
-    ALONE = (P, DEN, SAGA, EIGANJO, NYKTHOS, FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER, CITADEL, HENGE, MINAS,
+    ALONE = (P, EIGANJO, DEN, WAR_ROOM, SAGA, SANCTUM, GROUNDS, TOWER, NYKTHOS, FAIR, CITADEL, RUIN, HENGE, MINAS,
              EMERIA)
     # Turn 3, two Plains out: the Henge would enter untapped, and Lotus Field
     # can be played.
-    BESIDE_TWO_PLAINS = (P, DEN, SAGA, HENGE, EIGANJO, NYKTHOS, FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER,
-                         CITADEL, MINAS, FIELD, EMERIA)
+    BESIDE_TWO_PLAINS = (P, HENGE, EIGANJO, DEN, WAR_ROOM, SAGA, SANCTUM, GROUNDS, TOWER, NYKTHOS, FAIR, CITADEL,
+                         RUIN, MINAS, FIELD, EMERIA)
 
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
         for out, order in (([], self.ALONE), ([P, P], self.BESIDE_TWO_PLAINS)):
@@ -747,7 +744,7 @@ class MulliganTests(unittest.TestCase):
                               ([P, DEN, HENGE, EMERIA, FIELD, NYKTHOS, SAGA], EMERIA),
                               ([P, DEN, HENGE, FIELD, NYKTHOS, SAGA, RUIN], FIELD),
                               ([P, P, P, HENGE, NYKTHOS, SAGA, RUIN], HENGE),
-                              ([P, P, P, WAR_ROOM, CITADEL, SAGA, RUIN], CITADEL),
+                              ([P, P, P, WAR_ROOM, CITADEL, SAGA, RUIN], RUIN),
                               ([P] * 5 + [RING, AURACITE], P), ([P] * 4 + [RING, SIGNET, AURACITE], AURACITE),
                               ([P] * 4 + [SIGNET, STONE, RING], STONE), ([P] * 4 + [STONE, SIGNET, RING], SIGNET)):
             with self.subTest(seven=seven):

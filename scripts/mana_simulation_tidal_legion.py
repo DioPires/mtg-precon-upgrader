@@ -16,9 +16,10 @@ these):
 - Rivendell enters untapped beside Namor alone (the card: beside any legendary
   creature; Svyelun and Kopala are never cast): reads low. The turn's land is
   played before he is cast.
-- Sink into Stupor // Soporific Springs is played as its land only, the last
-  land drop made and the first land a paid mulligan bottoms. In the hand
-  it is a castable spell, at {1}{U}{U}.
+- Sink into Stupor // Soporific Springs is played as its land only, after a
+  real land that does as much that turn (``mana_engine_lib.LandPlace``); a paid
+  mulligan bottoms every real land before it. In the hand it is a castable
+  spell, at {1}{U}{U}.
 - Life is not tracked: the 3 life of Soporific Springs is always paid, so it
   enters untapped, and Cephalid Coliseum's damage is not counted: reads high,
   slightly.
@@ -57,21 +58,18 @@ DECK = ManaDeck(
     colours="U",
     commander_cost="{1}{U}{U}",
     lands={
-        # First of the untapped lands that make {U}, by its rank.
-        "Island": Land("U", 1, types="Basic Island"),
-        "Cephalid Coliseum": Land("U", 0),
-        "Seat of the Synod": Land("U", 0),
-        "Mystic Sanctuary": Land("U", 0, NeedsLand("Island", 3), "Island"),
-        "Rivendell": Land("U", 0, NeedsCommander()),
-        "Lonely Sandbar": Land("U", 0, Tapped()),
-        "Fountainport": Land("C", 0),
-        "Reliquary Tower": Land("C", 0),
-        "Command Beacon": Land("C", 0),
-        "Ash Barrens": Land("C", 0),
-        "Three Tree City": Land("C", 0),
-        # Real lands first: this is a spell too. The rank puts it, untapped,
-        # after a land of {U} that enters tapped.
-        "Sink into Stupor // Soporific Springs": Land("U", -11),
+        "Island": Land("U", types="Basic Island"),
+        "Cephalid Coliseum": Land("U"),
+        "Seat of the Synod": Land("U"),
+        "Mystic Sanctuary": Land("U", NeedsLand("Island", 3), "Island"),
+        "Rivendell": Land("U", NeedsCommander()),
+        "Lonely Sandbar": Land("U", Tapped()),
+        "Fountainport": Land("C"),
+        "Reliquary Tower": Land("C"),
+        "Command Beacon": Land("C"),
+        "Ash Barrens": Land("C"),
+        "Three Tree City": Land("C"),
+        "Sink into Stupor // Soporific Springs": Land("U", pays_life=True),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

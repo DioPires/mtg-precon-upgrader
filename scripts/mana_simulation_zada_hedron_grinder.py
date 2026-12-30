@@ -36,8 +36,8 @@ these):
 - The card that Expedite, Crimson Wisps, Fists of Flame and Ancestral Anger
   draw and the Treasure of Ancestors' Aid are not read (floors).
 - Valakut Awakening // Valakut Stoneforge is played as its land only, the last
-  land drop made and the first land a paid mulligan bottoms. In the hand it is
-  a castable spell, at {2}{R}.
+  land drop made; a paid mulligan bottoms every real land before it. In the hand
+  it is a castable spell, at {2}{R}.
 - What the lands do beside making one mana is not read: Arena of Glory's
   exert, Castle Embereth's, Den of the Bugbear's, Kher Keep's and Buried
   Ruin's abilities, Sokenzan's channel, and Spinerock Knoll's hideaway, with
@@ -74,19 +74,16 @@ DECK = ManaDeck(
     colours="R",
     commander_cost="{3}{R}",
     lands={
-        # First of the untapped lands that make {R}, by its rank.
-        "Mountain": Land("R", 1, types="Basic Mountain"),
-        "Sokenzan, Crucible of Defiance": Land("R", 0),
-        # After the untapped lands that make {R} for any spell, before those that make {C} alone.
-        "Cavern of Souls": Land("C", -1, only_for=OnlyFor("R", "Goblin Creature", counted=True)),
-        "Castle Embereth": Land("R", 0, NeedsLand("Mountain")),
-        "Arena of Glory": Land("R", 0, NeedsLand("Mountain")),
-        "Den of the Bugbear": Land("R", 0, AtMostOtherLands(1)),
-        "Spinerock Knoll": Land("R", 0, Tapped()),
-        "Kher Keep": Land("C", 0),
-        "Buried Ruin": Land("C", 0),
-        # Real lands first: this is a spell too.
-        "Valakut Awakening // Valakut Stoneforge": Land("R", -1, Tapped()),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Sokenzan, Crucible of Defiance": Land("R"),
+        "Cavern of Souls": Land("C", only_for=OnlyFor("R", "Goblin Creature"), placed_as_colourless=True),
+        "Castle Embereth": Land("R", NeedsLand("Mountain")),
+        "Arena of Glory": Land("R", NeedsLand("Mountain")),
+        "Den of the Bugbear": Land("R", AtMostOtherLands(1)),
+        "Spinerock Knoll": Land("R", Tapped()),
+        "Kher Keep": Land("C"),
+        "Buried Ruin": Land("C"),
+        "Valakut Awakening // Valakut Stoneforge": Land("R", Tapped()),
     },
     rocks={"Sol Ring": Rock("{1}", "C C")},
     searches={},

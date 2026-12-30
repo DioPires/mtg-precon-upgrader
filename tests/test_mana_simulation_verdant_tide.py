@@ -16,8 +16,9 @@ put that card onto the battlefield" (untapped: a Snow-Covered Forest enters
 untapped).
 
 How the module ranks the land drop (its choice): an untapped land before a
-tapped one, a Snow-Covered Forest first among them, a land that makes {G}
-before one that makes {C}; equal ranks go by name, last name first.
+tapped one, a land that makes {G} before one that makes {C}, and then the
+later name; Garden of Freyalise, a spell // land card, after a land of {C} once
+a land out makes {G}.
 """
 
 import importlib
@@ -81,9 +82,9 @@ class LandTableTests(unittest.TestCase):
             ((2, 1, 0), {1: 0, 2: 0}, (2, 1, 0), (3, 2, 1)))
 
     def test_three_tree_city_ranks_below_a_land_that_makes_green(self):
-        # The module's ranking (its choice): Three Tree City, an untapped {C}
-        # land, ranks as Rogue's Passage, below Nykthos (kept as one {G}).
-        # Nykthos is the first land drop: {G} on turn 1.
+        # Three Tree City, an untapped {C} land, goes after Nykthos (kept as
+        # one {G}), which adds a colour. Nykthos is the first land drop: {G} on
+        # turn 1.
         stats = one_game(["Three Tree City", "Nykthos, Shrine to Nyx"])
         self.assertEqual(figures(stats, 1), (1, 1, 0))
 
@@ -98,14 +99,15 @@ class LandTableTests(unittest.TestCase):
         stats = one_game(["Three Tree City", "Disciple of Freyalise // Garden of Freyalise", "Llanowar Elves"])
         self.assertEqual((figures(stats, 1), figures(stats, 2)), ((1, 1, 0), (3, 2, 1)))
 
-    def test_a_kept_passage_ranks_above_a_colourless_land(self):
-        # Elven Passage and Fabled Passage stand as untapped lands that make
-        # {G} (kept readings): each ranks above Three Tree City and Rogue's
-        # Passage ({C}): {G} on turn 1.
-        for passage in ("Elven Passage", "Fabled Passage"):
-            for colourless in ("Three Tree City", "Rogue's Passage"):
+    def test_a_passage_goes_as_the_forest_it_finds(self):
+        # Elven Passage finds the Forest, untapped with Llanowar Elves in the
+        # hand: before Three Tree City and Rogue's Passage ({C}), {G} on turn
+        # 1. Fabled Passage's enters tapped: after them, {C} on turn 1.
+        for colourless in ("Three Tree City", "Rogue's Passage"):
+            for passage, green in (("Elven Passage", 1), ("Fabled Passage", 0)):
                 with self.subTest(passage=passage, colourless=colourless):
-                    self.assertEqual(figures(one_game([colourless, passage]), 1), (1, 1, 0))
+                    stats = one_game([colourless, passage, "Llanowar Elves"], bottom=[FOREST])
+                    self.assertEqual(figures(stats, 1), (1, green, 0))
 
     def test_growing_rites_of_itlimoc_is_not_played_as_a_land(self):
         # Growing Rites in the opening hand beside two Forests: two lands in
@@ -136,12 +138,9 @@ class LandTableTests(unittest.TestCase):
         stats = one_game([FOREST, "Llanowar Elves", "Nature's Lore", "Oran-Rief, the Vastwood"], bottom=[FOREST])
         self.assertEqual((stats["tapped_land_turns"], figures(stats, 2)), ({1: 0, 2: 1}, (2, 2, 0)))
 
-    def test_kept_readings_are_unchanged(self):
-        # Kept stand-ins (decision 3): Elven Passage, Fabled Passage and
-        # Nykthos each make one {G}, untapped. Forest, then the land: {G}{G}.
-        for land in ("Elven Passage", "Fabled Passage", "Nykthos, Shrine to Nyx"):
-            with self.subTest(land=land):
-                self.assertEqual(figures(one_game([FOREST, land]), 2), (2, 2, 0))
+    def test_nykthos_makes_one_green(self):
+        # A kept stand-in (decision 3), untapped. Forest, then Nykthos: {G}{G}.
+        self.assertEqual(figures(one_game([FOREST, "Nykthos, Shrine to Nyx"]), 2), (2, 2, 0))
 
     def test_a_colourless_land_still_makes_colourless(self):
         # Forest, Forest, then Wirewood Lodge or Rogue's Passage ({C}): {G}{G}
@@ -391,12 +390,12 @@ class HalflingTests(unittest.TestCase):
                          [(2, 1, 0), (2, 0, 0)])
 
     def test_after_a_legendary_spell_it_is_still_for_legendary_spells_alone(self):
-        # T1: the Forest pays Sol Ring. T2 (Rogue's Passage): it pays the
-        # Halfling. T3 (Wirewood Lodge): {G}, the Halfling's and four {C}.
-        # Marwyn {2}{G} takes the Forest's {G}, the Halfling's being the last
-        # a {G} takes, and two {C}: the Halfling's and two {C} are left. They
-        # do not pay Cultivate {2}{G}, with two Forests to find; they pay
-        # Necklace of Girion {2}{G}, a legendary artifact, which adds {G}.
+        # T1: the Forest pays Sol Ring. T2 (Wirewood Lodge): it pays the
+        # Halfling. T3 (Rogue's Passage): {G}, the Halfling's and four {C}.
+        # Marwyn {2}{G} takes the Forest's {G}, the Halfling's being the last a
+        # {G} takes, and two {C}: the Halfling's and two {C} are left. They do
+        # not pay Cultivate {2}{G}, with two Forests to find; they pay Necklace
+        # of Girion {2}{G}, a legendary artifact, which adds {G}.
         board = [FOREST, ROGUES, LODGE, SOL_RING, HALFLING, MARWYN]
         cultivate = kept([*board, CULTIVATE], bottom=[FOREST] * 2, last=3)
         self.assertEqual((points(cultivate), held(cultivate)), ([(1, 1, 4), (0, 1, 2)], [CULTIVATE]))
@@ -629,13 +628,13 @@ class LandTests(unittest.TestCase):
 
     def test_each_land_alone(self):
         # Turns 1 and 2, (mana, green), and the turns whose land drop entered
-        # tapped. The Shire is read as always tapped; Nykthos, Elven Passage
-        # and Fabled Passage as one {G}; the Garden's 3 life as paid.
+        # tapped. The Shire is read as always tapped; Nykthos as one {G}; the
+        # Garden's 3 life as paid. The two Passages: the next tests.
         untapped, green, colourless = {1: 0, 2: 0}, [(1, 1)] * 2, [(1, 0)] * 2
         tapped = {1: 1, 2: 0}
         for land, mana, drops in (
                 (FOREST, green, untapped), (NYKTHOS, green, untapped), (GARDEN, green, untapped),
-                (ELVEN, green, untapped), (FABLED, green, untapped), (CITY, colourless, untapped),
+                (CITY, colourless, untapped),
                 (ROGUES, colourless, untapped), (LODGE, colourless, untapped), (SHIRE, [(0, 0), (1, 1)], tapped),
                 (ORAN_RIEF, [(0, 0), (1, 1)], tapped), (PATH, [(0, 0), (1, 1)], tapped)):
             with self.subTest(land=land):
@@ -650,15 +649,38 @@ class LandTests(unittest.TestCase):
         self.assertEqual([points(kept([FOREST] * 3 + [MARWYN], [BLANK] * 3 + [SHIRE], last=turn)) for turn in (4, 5)],
                          [[(4, 0, 0)], [(5, 0, 0)]])
 
-    def test_the_two_passages_stand_and_are_never_cracked(self):
-        # With a Forest in the library, and with none: the same land stands,
-        # its one {G} each turn, and the Forest stays where it is.
+    def test_the_two_passages_find_a_forest(self):
+        # T1, no Elf: the Forest is out in the Passage's place, tapped, and
+        # gone from the library; T2 its {G}. With none in the library no land.
         for passage in (ELVEN, FABLED):
-            for bottom in ([FOREST], []):
-                with self.subTest(passage=passage, bottom=bottom):
-                    game = kept([passage, NECKLACE], bottom=bottom, last=2)
-                    self.assertEqual((list(game.lands), points(game), game.library.count(FOREST)),
-                                     ([passage], [(1, 0, 0)], len(bottom)))
+            with self.subTest(passage=passage):
+                first, second = (kept([passage, NECKLACE], bottom=[FOREST, FOREST], last=turn) for turn in (1, 2))
+                self.assertEqual((first.lands, first.tapped, points(first), first.library.count(FOREST)),
+                                 ([FOREST], {0}, [(0, 0, 0)], 1))
+                self.assertEqual((second.lands, points(second)), ([FOREST], [(1, 0, 0)]))
+                self.assertEqual(kept([passage, NECKLACE], last=1).lands, [])
+
+    def test_elven_passage_untaps_the_forest_for_an_elf(self):
+        # "you may behold an Elf. If you do, untap that land." (Behold: choose
+        # one you control or reveal one from the hand.) An Elf card in the
+        # hand, Disciple of Freyalise's front one of them; an Elf out, cast on
+        # T1; Birds of Paradise in the hand are none. Fabled Passage asks for
+        # four lands.
+        hands = (([LLANOWAR], False), ([GARDEN], False), (["Eladamri, Korvecdal"], False),
+                 (["Birds of Paradise"], True), ([], True))
+        for hand, tapped in hands:
+            with self.subTest(hand=hand):
+                game = kept([ELVEN, NECKLACE, *hand], bottom=[FOREST])
+                self.assertEqual((game.lands, game.tapped), ([FOREST], {0} if tapped else set()))
+        self.assertEqual(kept([FABLED, NECKLACE, LLANOWAR], bottom=[FOREST]).tapped, {0})
+        beside = kept([FOREST, LLANOWAR], [BLANK, ELVEN], [FOREST], last=2)
+        self.assertEqual((beside.lands, beside.tapped, held(beside)), ([FOREST, FOREST], set(), []))
+
+    def test_fabled_passage_untaps_the_fourth_land(self):
+        for lands, tapped in ((2, {2}), (3, set())):
+            with self.subTest(lands=lands):
+                game = kept([FOREST] * lands + [NECKLACE], [BLANK] * lands + [FABLED], [FOREST], last=lands + 1)
+                self.assertEqual((game.lands, game.tapped), ([FOREST] * (lands + 1), tapped))
 
     def test_no_second_ability_is_read(self):
         # On a board where each would make more. T1 Llanowar Elves; T2 (3)
@@ -684,11 +706,12 @@ class LandTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order, written lowest first: a land that enters tapped
-    before one that does not; among each a land of {C} before one of {G}, and
-    within these the module's own ranking; a tie goes to the later name."""
+    """The land drop's order, written lowest first: a fetch land with nothing
+    to find; a land that enters tapped before one that does not; a land of {C}
+    before one of {G}, Garden of Freyalise the first of these; a tie goes to
+    the later name."""
 
-    ORDER = [ORAN_RIEF, PATH, SHIRE, LODGE, ROGUES, CITY, GARDEN, ELVEN, FABLED, NYKTHOS, FOREST]
+    ORDER = [ELVEN, FABLED, ORAN_RIEF, PATH, SHIRE, ROGUES, CITY, LODGE, GARDEN, NYKTHOS, FOREST]
 
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
         # Off the played game's hand: the record does not say which of two
@@ -697,14 +720,18 @@ class LandOrderTests(unittest.TestCase):
             for hand in ([lower, higher], [higher, lower]):
                 with self.subTest(hand=hand):
                     self.assertEqual(held(kept(hand)), [lower])
-        # The third drop, after two Forests, drawn on T1 and T2.
-        for lower, higher in zip(self.ORDER[:-1], self.ORDER[1:-1]):
+        # The third drop, after two Forests, drawn on T1 and T2: the Garden's
+        # {G} is no longer missing, and the lands of {C} go before it.
+        third = [ELVEN, FABLED, ORAN_RIEF, PATH, SHIRE, GARDEN, ROGUES, CITY, LODGE, NYKTHOS]
+        for lower, higher in zip(third, third[1:]):
             with self.subTest(third=(lower, higher)):
                 self.assertEqual(held(kept([lower, higher], [FOREST, FOREST], last=3)), [lower])
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
-        # Either of the two held six times.
-        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+        # Either of the two held six times. The land drop's order, but the
+        # Garden goes after every other land.
+        order = [*(land for land in self.ORDER if land != GARDEN), GARDEN]
+        for lower, higher in zip(order, order[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     self.assertEqual(bottomed(seven), (2, lower, 6))

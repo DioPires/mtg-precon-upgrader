@@ -62,12 +62,9 @@ these):
 - Nor does one count Lotus Field as a source (owner decision 2026-12-29): beside
   one other land it is held and makes nothing, and a hand with two others has
   its two sources without it. It is one of the five lands a kept hand may hold.
-- The land drop and the cast have one order each, whatever colour or untapped
-  mana the turn needs: read low. A land that would enter untapped goes before
-  one that would not. Among the untapped, Plains, Ancient Den, Urza's Saga,
-  Monumental Henge, Eiganjo, Nykthos, Inventors' Fair and Buried Ruin go in this
-  order, then the other lands of {C}; among the tapped, the Henge, Minas Tirith,
-  Lotus Field and Emeria.
+- The land drop (``mana_engine_lib.LandPlace``) and the cast have one order
+  each, whatever colour or untapped mana the turn needs: read low. Urza's Saga
+  goes among the lands of {C}, by its name.
 - No other card is cast, so what the rest would add is not read (floors): the
   {C}{C} of Krark-Clan Ironworks for an artifact, Smothering Tithe's Treasures,
   and Tezzeret, Cruel Captain untapping an artifact; the lands and mana cards
@@ -122,22 +119,22 @@ DECK = ManaDeck(
     colours="W",
     commander_cost="{3}{W}{W}",
     lands={
-        "Plains": Land("W", 3, types="Basic Plains"),
-        "Ancient Den": Land("W", 3),
-        "Eiganjo, Seat of the Empire": Land("W", 2),
-        "Minas Tirith": Land("W", 2, Tapped()),
-        "Monumental Henge": Land("W", 2, NeedsLand("Plains")),
-        "Emeria, the Sky Ruin": Land("W", 1, Tapped()),
-        "Lotus Field": Land("W W W", 1, Tapped(), gives_up=2),
-        "Urza's Saga": Land("C", 4, types="Urza's Saga", turns=3),
-        "Nykthos, Shrine to Nyx": Land("C", 3, given_up_as=2),
-        "Buried Ruin": Land("C", 2),
-        "Inventors' Fair": Land("C", 2),
-        "Darksteel Citadel": Land("C", 0),
-        "Reliquary Tower": Land("C", 0),
-        "Scavenger Grounds": Land("C", 0, types="Desert"),
-        "Tyrite Sanctum": Land("C", 0),
-        "War Room": Land("C", 0),
+        "Plains": Land("W", types="Basic Plains"),
+        "Ancient Den": Land("W"),
+        "Eiganjo, Seat of the Empire": Land("W"),
+        "Minas Tirith": Land("W", Tapped()),
+        "Monumental Henge": Land("W", NeedsLand("Plains")),
+        "Emeria, the Sky Ruin": Land("W", Tapped()),
+        "Lotus Field": Land("W W W", Tapped(), gives_up=2),
+        "Urza's Saga": Land("C", types="Urza's Saga", turns=3),
+        "Nykthos, Shrine to Nyx": Land("C", given_up_as=2),
+        "Buried Ruin": Land("C"),
+        "Inventors' Fair": Land("C"),
+        "Darksteel Citadel": Land("C"),
+        "Reliquary Tower": Land("C"),
+        "Scavenger Grounds": Land("C", types="Desert"),
+        "Tyrite Sanctum": Land("C"),
+        "War Room": Land("C"),
     },
     rocks={
         "Sol Ring": Rock("{1}", "C C"),

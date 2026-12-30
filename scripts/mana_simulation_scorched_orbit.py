@@ -29,21 +29,13 @@ these):
   Yavimaya enters, and one that makes only {C} makes {G} alone (no cost here
   asks for {C}). Shifting Woodland sees those Forests. A search reads printed
   types.
-- The fetch lands stay out: Verdant Catacombs, Wooded Foothills, Bloodstained
-  Mire, Marsh Flats, Windswept Heath, Prismatic Vista, Fabled Passage and
-  Riveteers Overlook, which the card sacrifices as it enters. Each makes one
-  mana of {B}, {R} or {G} on every turn, any it could have found in this deck,
-  and takes no land out of the library: reads high. The Passage and the
-  Overlook enter tapped as the basic land they find does, the Passage untapped
-  with three other lands out ("if you control four or more lands, untap that
-  land"). A mulligan reads each as it is declared here; that changes no source
-  it counts, since Sol Ring takes {1} and Birds of Paradise {G}, neither needs a
-  land type, and each of the eight can find a land of {G}.
-- For Shifting Woodland a fetch land out is the basic Forest it could have
-  found (reads high: it would have found one land, not each in turn).
-  Bloodstained Mire and Marsh Flats find no basic Forest and are none, though
-  they could find Overgrown Tomb or, the Mire, Stomping Ground, which are
-  Forests: reads low.
+- A fetch land is cracked as it is played, never kept, and Riveteers Overlook
+  as the card is. It finds a land that enters untapped, of those the one of the
+  most colours that no land out makes, then one that costs no life; what the
+  deck has of its types: no Island and no Plains. The basic land that the
+  Overlook finds enters tapped, and Fabled Passage's with fewer than four lands
+  out, itself among them. The Passage is not kept to be cracked later: reads
+  low.
 - Harrow ("sacrifice a land. Search your library for up to two basic land
   cards, put them onto the battlefield") is read net of the land it gives up,
   as one basic land put out untapped; the other stays in the library. Low by up
@@ -53,20 +45,18 @@ these):
   would be one of more colours than the basic. Low by a land once Urza's Saga
   is gone, when the card could have taken the Saga, which leaves anyway, and
   found two basics.
-- A search takes the land that enters untapped, but for Farseek and Genesis
-  Device, which tap it anyway; then the one of most colours that no land out
-  makes, its own colours, not the {G} it would have beside Yavimaya; then of
-  most colours; then the later name. What Birds of Paradise make is not
-  counted. One with nothing to find stays in the hand. The library is not
-  shuffled afterwards, so the card a paid mulligan put on the bottom stays
-  there, unless a search finds it: direction unknown.
-- The land drop has one order, whatever a land's mana would be worth that turn:
-  Command Tower, then the untapped lands of three colours, of two, of one and
-  of {C}; then those that enter tapped, in the same order; among equals the
-  later name. Beside Yavimaya a land counts her {G}, so a Swamp goes as a land
-  of two colours. Shifting Woodland and Fabled Passage go by how they would
-  enter that turn. A tapped land waits for the untapped ones even on a turn
-  with no use for mana: reads low.
+- A search takes the land that the land drop, below, would play first; Farseek
+  and Genesis Device tap it, so of theirs none is untapped. What Birds of
+  Paradise make is not counted. One with nothing to find stays in the hand. The
+  library is not shuffled after a search or a fetch land, so the card a paid
+  mulligan put on the bottom stays there, unless one of them finds it: direction
+  unknown.
+- The land drop has one order (``mana_engine_lib.LandPlace``), whatever the
+  turn needs: a land that would enter untapped before one that would not; then
+  the one of more colours that no land out makes, of more colours, and the later
+  name. Beside Yavimaya a land counts her {G}, so a Swamp goes as a land of two
+  colours. A tapped land waits for the untapped ones even on a turn with no use
+  for mana: reads low.
 - Undergrowth Stadium, Spire Garden and Luxury Suite always enter untapped
   ("unless you have two or more opponents"): a four-player game.
 - Life is not tracked: the 2 life of Stomping Ground, Overgrown Tomb and Blood
@@ -137,51 +127,47 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    Creature, Goes, Land, LandSearch, ManaDeck, ManaEngine, MissingColours, NeedsLand, NeedsOtherLands, NeverPlayed,
-    Rock, Tapped)
+    Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeverPlayed, Rock, Tapped)
 
 # Nature's Lore and Three Visits.
-ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,), choice=MissingColours(untapped=True, by_name=True))
+ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,))
 
 DECK = ManaDeck(
     deck_id="scorched-orbit",
     colours="WUBRG",
     commander_cost="{1}{B}{R}{G}",
-    # Each land has the engine's own place in the land drop, but for Command
-    # Tower, which goes before any other.
     lands={
-        "Swamp": Land("B", 0, types="Basic Swamp"),
-        "Mountain": Land("R", 0, types="Basic Mountain"),
-        "Forest": Land("G", 0, types="Basic Forest"),
-        "Stomping Ground": Land("RG", 0, types="Mountain Forest"),
-        "Overgrown Tomb": Land("BG", 0, types="Swamp Forest"),
-        "Blood Crypt": Land("BR", 0, types="Swamp Mountain"),
-        "Ziatora's Proving Ground": Land("BRG", 0, Tapped(), "Swamp Mountain Forest"),
-        "Undergrowth Stadium": Land("BG", 0),
-        "Spire Garden": Land("RG", 0),
-        "Luxury Suite": Land("BR", 0),
-        "Nurturing Peatland": Land("BG", 0),
-        "Command Tower": Land("BRG", 3),
-        "City of Brass": Land("BRG", 0),
-        # The fetch lands, kept: a Forest for Shifting Woodland where they find
-        # a basic one. No rule here asks for the other types they could find.
-        "Verdant Catacombs": Land("BRG", 0, stands_as="Forest"),
-        "Wooded Foothills": Land("BRG", 0, stands_as="Forest"),
-        "Windswept Heath": Land("BRG", 0, stands_as="Forest"),
-        "Prismatic Vista": Land("BRG", 0, stands_as="Forest"),
-        "Fabled Passage": Land("BRG", 0, NeedsOtherLands(3), stands_as="Forest"),
-        "Riveteers Overlook": Land("BRG", 0, Tapped(), stands_as="Forest"),
-        "Bloodstained Mire": Land("BRG", 0),
-        "Marsh Flats": Land("BRG", 0),
-        "Yavimaya, Cradle of Growth": Land("G", 0, grants=("Forest", "G")),
-        "Shifting Woodland": Land("G", 0, NeedsLand("Forest")),
-        "Boseiju, Who Endures": Land("G", 0),
-        "Bojuka Bog": Land("B", 0, Tapped()),
-        "Dakmor Salvage": Land("B", 0, Tapped()),
-        "Field of the Dead": Land("C", 0, Tapped()),
-        "Strip Mine": Land("C", 0),
-        "Command Beacon": Land("C", 0),
-        "Urza's Saga": Land("C", 0, types="Urza's Saga", turns=3),
+        "Swamp": Land("B", types="Basic Swamp"),
+        "Mountain": Land("R", types="Basic Mountain"),
+        "Forest": Land("G", types="Basic Forest"),
+        "Stomping Ground": Land("RG", types="Mountain Forest", pays_life=True),
+        "Overgrown Tomb": Land("BG", types="Swamp Forest", pays_life=True),
+        "Blood Crypt": Land("BR", types="Swamp Mountain", pays_life=True),
+        "Ziatora's Proving Ground": Land("BRG", Tapped(), "Swamp Mountain Forest"),
+        "Undergrowth Stadium": Land("BG"),
+        "Spire Garden": Land("RG"),
+        "Luxury Suite": Land("BR"),
+        "Nurturing Peatland": Land("BG"),
+        "Command Tower": Land("BRG"),
+        "City of Brass": Land("BRG"),
+        # The types of the deck's lands alone: it has no Island and no Plains.
+        "Verdant Catacombs": Fetch("Swamp Forest"),
+        "Wooded Foothills": Fetch("Mountain Forest"),
+        "Windswept Heath": Fetch("Forest"),
+        "Prismatic Vista": Fetch("Basic"),
+        "Fabled Passage": Fetch("Basic", untapped_from=4),
+        "Riveteers Overlook": Fetch("Basic", untapped_from=None),
+        "Bloodstained Mire": Fetch("Swamp Mountain"),
+        "Marsh Flats": Fetch("Swamp"),
+        "Yavimaya, Cradle of Growth": Land("G", grants=("Forest", "G")),
+        "Shifting Woodland": Land("G", NeedsLand("Forest")),
+        "Boseiju, Who Endures": Land("G"),
+        "Bojuka Bog": Land("B", Tapped()),
+        "Dakmor Salvage": Land("B", Tapped()),
+        "Field of the Dead": Land("C", Tapped()),
+        "Strip Mine": Land("C"),
+        "Command Beacon": Land("C"),
+        "Urza's Saga": Land("C", types="Urza's Saga", turns=3),
         "Glacial Chasm": NeverPlayed(),
         "Lotus Field": NeverPlayed(),
     },
@@ -189,9 +175,9 @@ DECK = ManaDeck(
     searches={
         "Nature's Lore": ANY_FOREST,
         "Three Visits": ANY_FOREST,
-        "Farseek": LandSearch("Swamp Mountain", (Goes.TAPPED,), choice=MissingColours(by_name=True)),
-        "Genesis Device": LandSearch("Basic", (Goes.TAPPED,), choice=MissingColours(by_name=True)),
-        "Harrow": LandSearch("Basic", (Goes.BATTLEFIELD,), choice=MissingColours(by_name=True)),
+        "Farseek": LandSearch("Swamp Mountain", (Goes.TAPPED,)),
+        "Genesis Device": LandSearch("Basic", (Goes.TAPPED,)),
+        "Harrow": LandSearch("Basic", (Goes.BATTLEFIELD,)),
     },
     creatures={"Birds of Paradise": Creature("BRG")},
     searches_as_held=True,

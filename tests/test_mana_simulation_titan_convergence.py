@@ -1016,20 +1016,20 @@ class DeclaredLandGuardTests(unittest.TestCase):
            ENTRY: ([1, 1, 2, 2], [0, 1], [16, 18]),
            GIVES: ([2, 1, 1, 1], [0, 0], [16, 16])}
     BY_DECLARATION = {
-        LAND("C", 0): ONE,
-        LAND("C C", 0): {MORE: ([3, 4, 4, 4], [0, 0], [20, 20]),
+        LAND("C"): ONE,
+        LAND("C C"): {MORE: ([3, 4, 4, 4], [0, 0], [20, 20]),
                          ENTRY: ([1, 1, 3, 3], [0, 1], [16, 19]),
                          GIVES: ([1, 2, 2, 2], [0, 0], [17, 17])},
         # Eye of Ugin: with no mana ability the Monument adds nothing to it
-        LAND("", 0): {MORE: ([1, 2, 2, 2], [0, 0], [18, 18]),
+        LAND(""): {MORE: ([1, 2, 2, 2], [0, 0], [18, 18]),
                       ENTRY: ([1, 1, 1, 1], [0, 1], [16, 16]),
                       GIVES: ([1, 0, 0, 0], [0, 0], [14, 14])},
         # Mirrorpool
-        LAND("C", 0, sim.Tapped()): {MORE: ([1, 1, 3, 3], [0, 1], [16, 19]),
+        LAND("C", sim.Tapped()): {MORE: ([1, 1, 3, 3], [0, 1], [16, 19]),
                                      ENTRY: ([1, 2, 2, 2], [0, 0], [18, 18]),
                                      GIVES: ([2, 0, 1, 1], [0, 1], [14, 16])},
         # Scorched Ruins, for two Wastes; the large game keeps the third
-        LAND("C C C C", 0, gives_up=2): {MORE: ([1, 2, 5, 5], [0, 0], [18, 18]),
+        LAND("C C C C", gives_up=2): {MORE: ([1, 2, 5, 5], [0, 0], [18, 18]),
                                          ENTRY: ([1, 2, 0, 4], [0, 0], [12, 17]),
                                          GIVES: ([1, 4, 5, 5], [0, 0], [19, 19])}}
     # A piece of the three completes them on turn 7, in play tapped or not:

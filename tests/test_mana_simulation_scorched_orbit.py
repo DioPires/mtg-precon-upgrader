@@ -4,18 +4,16 @@ Expected values are read off the card texts (data/card-metadata.json,
 2026-12-09) and, for the cards this module reads as floors, off its stated
 readings (its docstring): the enters-tapped conditions of the lands, Yavimaya,
 Cradle of Growth's Forest grant, Urza's Saga's three turns of {C}, the land
-searches, Harrow read net of its sacrifice, the fetch lands kept on the
-battlefield, the lands never played, the mana creatures whose mana is not read,
+searches, Harrow read net of its sacrifice, the lands never played, the mana
+creatures whose mana is not read,
 and a hybrid cost (Deathrite Shaman's {B/G}, a card the deck held until swap
 round 1 of 2026-12-10, its text still in the card data).
 
-The games are worked by hand with the land drop's order: 10 for a land that
-enters untapped, 2 for each colour it makes, 3 more for Command Tower; the
-highest first, among equals the later name. So of untapped lands: Command Tower
-19, one of three colours 16, of two 14, of one 12, of {C} 10; each 10 less when
-it enters tapped; and beside Yavimaya, which makes every land a Forest, 2 more
-for a land that makes no {G} itself. Generic mana takes {C} first, then mana of
-one colour in the order W, U, B, R, G, then wider mana.
+The games are worked by hand with the land drop's order: a land that enters
+untapped, then the most colours that no land out makes, then the most colours,
+then the later name; beside Yavimaya, which makes every land a Forest, {G}
+counts for each. Generic mana takes {C} first, then mana of one colour in the
+order W, U, B, R, G, then wider mana.
 """
 
 import copy
@@ -109,30 +107,25 @@ class LandReadingTests(unittest.TestCase):
     # Every land the deck plays: what it makes, off its text, and whether it
     # enters tapped as the first land of the game. "Pay 2 life" is free, the
     # table has four players, and any color is one of the commander's three.
-    # A fetch land stays out as a land of the three colours, which are what it
-    # can find: the five that name land types reach a black, a red and a green
-    # land among the deck's own, the two that name a basic one of each colour.
+    # The fetch lands are in FetchLandTests.
     READINGS = {
         "Swamp": "B", "Mountain": "R", "Forest": "G",
         "Stomping Ground": "RG", "Overgrown Tomb": "BG", "Blood Crypt": "BR",
         "Undergrowth Stadium": "BG", "Spire Garden": "RG", "Luxury Suite": "BR", "Nurturing Peatland": "BG",
         "Command Tower": "BRG", "City of Brass": "BRG",
-        "Verdant Catacombs": "BRG", "Wooded Foothills": "BRG", "Bloodstained Mire": "BRG", "Marsh Flats": "BRG",
-        "Windswept Heath": "BRG", "Prismatic Vista": "BRG",
         "Boseiju, Who Endures": "G", "Yavimaya, Cradle of Growth": "G",
         "Strip Mine": "C", "Command Beacon": "C", "Urza's Saga": "C"}
     TAPPED = {
         "Ziatora's Proving Ground": "BRG",                  # "This land enters tapped."
         "Bojuka Bog": "B", "Dakmor Salvage": "B", "Field of the Dead": "C",
-        "Riveteers Overlook": "BRG",                        # the basic it finds: "onto the battlefield tapped"
-        "Fabled Passage": "BRG",                            # the same, "if you control four or more lands, untap"
         "Shifting Woodland": "G"}                           # "unless you control a Forest"
 
     def test_the_readings_are_of_the_lands_the_deck_plays(self):
         # What no game shows: a land of the deck with no row in the tables
-        # above, which every game built from them would leave out.
+        # above, nor in FetchLandTests', which every game built from them would
+        # leave out.
         named = {entry["name"] for entry in DECK["decklist"]}
-        self.assertEqual({*self.READINGS, *self.TAPPED}, named & LANDS)
+        self.assertEqual({*self.READINGS, *self.TAPPED, *FetchLandTests.FINDS}, named & LANDS)
 
     def test_what_each_land_makes_alone(self):
         # The land and Sol Ring in the kept seven. Turn 1 plays the land; the
@@ -193,11 +186,12 @@ class YavimayaTests(unittest.TestCase):
         self.assertEqual((held(game), points(game)), ([], [["G", "G", "G"], ["G"], []]))
 
     def test_every_land_ranks_with_its_green(self):
-        # Turn 1: Yavimaya (12, a later name than the Swamp's). Turn 2 draws
-        # Stomping Ground, 14; beside Yavimaya the Swamp makes {B} or {G}: 14
-        # too, and the later name: the Swamp. (Without her green, 12: Stomping
-        # Ground.) Turn 3: Stomping Ground.
-        # Command Beacon, 12 beside her as Boseiju, goes before it by name.
+        # Turn 1: Yavimaya, a later name than the Swamp's. Turn 2 draws
+        # Stomping Ground, whose {R} is new, as the Swamp's {B} is; beside
+        # Yavimaya the Swamp too has two colours, {B} and {G}, and the later
+        # name: the Swamp. (Without her green, one: Stomping Ground.) Turn 3:
+        # Stomping Ground.
+        # Command Beacon, {G} beside her as Boseiju, goes before it by name.
         game = kept([YAVIMAYA, "Swamp"], [COLOSSUS, GROUND], last=3)
         self.assertEqual(lands(game), [YAVIMAYA, "Swamp", GROUND])
         self.assertEqual(lands(kept([YAVIMAYA, "Boseiju, Who Endures", "Command Beacon"], last=3)),
@@ -210,45 +204,83 @@ class LandEntryConditionTests(unittest.TestCase):
     def test_shifting_woodland_after_each_land(self):
         # "This land enters tapped unless you control a Forest." The other
         # land and Sol Ring in the kept seven, the Woodland drawn on turn 2.
-        # A Forest: the lands with that type; Yavimaya, by her own text; and a
-        # fetch land kept, read as the basic land it could have found
-        # (Catacombs "a Swamp or Forest card", Foothills "a Mountain or
-        # Forest", Heath "a Forest or Plains", the Vista, the Passage and the
-        # Overlook any basic of the three). Kept, and low: Bloodstained Mire
-        # and Marsh Flats, "a Swamp or Mountain" and "a Plains or Swamp card",
-        # find no basic Forest but could find Overgrown Tomb, which is one.
-        forests = {"Forest", "Stomping Ground", "Overgrown Tomb", "Ziatora's Proving Ground", YAVIMAYA,
-                   "Verdant Catacombs", "Wooded Foothills", "Windswept Heath", "Prismatic Vista", PASSAGE,
-                   "Riveteers Overlook"}
+        # A Forest: the lands with that type; Yavimaya, by her own text; and
+        # what a fetch land found, where it is one.
+        forests = {"Forest", "Stomping Ground", "Overgrown Tomb", "Ziatora's Proving Ground", YAVIMAYA}
         for name in {**LandReadingTests.READINGS, **LandReadingTests.TAPPED}:
             if name == WOODLAND:
                 continue
             with self.subTest(land=name):
                 game = kept([name, "Sol Ring"], [COLOSSUS, WOODLAND], last=2)
                 self.assertEqual(lands(game), [name, WOODLAND if name in forests else f"{WOODLAND} (tapped)"])
+        for found, second in ((TOMB, WOODLAND), ("Swamp", f"{WOODLAND} (tapped)")):
+            with self.subTest(found=found):
+                self.assertEqual(lands(kept(["Marsh Flats"], [COLOSSUS, WOODLAND], [found], last=2)), [found, second])
 
     def test_fabled_passage_counts_the_lands_out(self):
         # "Then if you control four or more lands, untap that land.": the
         # basic it found among them, so three others. Swamp and Mountain, then
-        # the Passage on turn 3: tapped; Swamp, Mountain and Forest, then the
-        # Passage on turn 4: untapped.
+        # the Passage's Swamp on turn 3: tapped; Swamp, Mountain and Forest,
+        # then the Passage's on turn 4: untapped.
         self.assertEqual(
-            (lands(kept(["Swamp", "Mountain"], [COLOSSUS] * 2 + [PASSAGE], last=3)),
-             lands(kept(["Swamp", "Mountain", "Forest"], [COLOSSUS] * 3 + [PASSAGE], last=4))),
-            (["Swamp", "Mountain", f"{PASSAGE} (tapped)"], ["Swamp", "Mountain", "Forest", PASSAGE]))
+            (lands(kept(["Swamp", "Mountain"], [COLOSSUS] * 2 + [PASSAGE], ["Swamp"], last=3)),
+             lands(kept(["Swamp", "Mountain", "Forest"], [COLOSSUS] * 3 + [PASSAGE], ["Swamp"], last=4))),
+            (["Swamp", "Mountain", "Swamp (tapped)"], ["Swamp", "Mountain", "Forest", "Swamp"]))
+
+
+class FetchLandTests(unittest.TestCase):
+    """The eight fetch lands: the land each finds is out in its place."""
+
+    FINDS = {
+        "Verdant Catacombs": ["Swamp", "Forest", GROUND, TOMB, CRYPT, PROVING_GROUND],      # "a Swamp or Forest card"
+        "Wooded Foothills": ["Mountain", "Forest", GROUND, TOMB, CRYPT, PROVING_GROUND],    # "a Mountain or Forest"
+        "Bloodstained Mire": ["Swamp", "Mountain", GROUND, TOMB, CRYPT, PROVING_GROUND],    # "a Swamp or Mountain"
+        "Windswept Heath": ["Forest", GROUND, TOMB, PROVING_GROUND],                        # "a Forest or Plains"
+        "Marsh Flats": ["Swamp", TOMB, CRYPT, PROVING_GROUND],                              # "a Plains or Swamp"
+        "Prismatic Vista": ["Swamp", "Mountain", "Forest"],                                 # "a basic land card"
+        PASSAGE: ["Swamp", "Mountain", "Forest"],                                           # the same
+        "Riveteers Overlook": ["Swamp", "Mountain", "Forest"]}         # "a basic Swamp, Mountain, or Forest card"
+
+    def test_which_lands_each_finds_and_how_they_enter(self):
+        # One land at the library's bottom, the fetch land turn 1's drop.
+        # Ziatora's Proving Ground enters tapped by its own text, what Fabled
+        # Passage and Riveteers Overlook find by theirs. Undergrowth Stadium has
+        # no basic land type.
+        basics = self.FINDS[PASSAGE]
+        for fetch, found in self.FINDS.items():
+            with self.subTest(fetch=fetch):
+                out = {land: lands(kept([fetch], bottom=[land]))
+                       for land in (*basics, GROUND, TOMB, CRYPT, PROVING_GROUND, "Undergrowth Stadium")}
+                self.assertEqual({land: came for land, came in out.items() if came},
+                                 {land: [f"{land} (tapped)" if land == PROVING_GROUND
+                                         or fetch in (PASSAGE, "Riveteers Overlook") else land] for land in found})
+        # The Overlook's stays tapped as the fourth land too.
+        self.assertEqual(lands(kept(["Swamp"] * 3, [COLOSSUS] * 3 + ["Riveteers Overlook"], ["Forest"], last=4))[-1],
+                         "Forest (tapped)")
+
+    def test_which_of_them_it_finds(self):
+        # Untapped, then the most colours that no land out makes, then one that
+        # costs no life (Overgrown Tomb costs 2), then the later name.
+        for out, library, found in (([], ["Swamp", "Forest", TOMB, PROVING_GROUND], TOMB),
+                                    (["Swamp"], ["Swamp", TOMB, "Forest", PROVING_GROUND], "Forest"),
+                                    (["Swamp", "Mountain", "Forest"], ["Swamp", "Forest", TOMB], "Swamp")):
+            for bottom in (library, library[::-1]):
+                with self.subTest(out=out, bottom=bottom):
+                    draws = [COLOSSUS] * len(out) + ["Verdant Catacombs"]
+                    self.assertEqual(lands(kept(out, draws, bottom, last=len(draws)))[-1], found)
 
 
 class LandDropTests(unittest.TestCase):
-    # Every land as turn 1 plays it, the first before the last: 19; untapped of
-    # three colours 16, of two 14, of one 12, of {C} 10; tapped of three 6, of
-    # one 2, of {C} 0. Among equals the later name.
-    ORDER = [TOWER, "Wooded Foothills", "Windswept Heath", "Verdant Catacombs", "Prismatic Vista", "Marsh Flats",
-             "City of Brass", "Bloodstained Mire",
+    # Every land as turn 1 plays it, the first before the last: untapped of
+    # three colours, of two, of one, of {C}; tapped of three, of one, of {C};
+    # the fetch lands, with nothing to find. Among equals the later name.
+    ORDER = [TOWER, "City of Brass",
              "Undergrowth Stadium", GROUND, "Spire Garden", TOMB, "Nurturing Peatland", "Luxury Suite", CRYPT,
              YAVIMAYA, "Swamp", "Mountain", "Forest", "Boseiju, Who Endures",
              SAGA, "Strip Mine", "Command Beacon",
-             PROVING_GROUND, "Riveteers Overlook", PASSAGE,
-             WOODLAND, "Dakmor Salvage", "Bojuka Bog", "Field of the Dead"]
+             PROVING_GROUND, WOODLAND, "Dakmor Salvage", "Bojuka Bog", "Field of the Dead",
+             "Wooded Foothills", "Windswept Heath", "Verdant Catacombs", "Riveteers Overlook", "Prismatic Vista",
+             "Marsh Flats", PASSAGE, "Bloodstained Mire"]
 
     def test_every_land_before_the_next_of_the_order(self):
         # Each two neighbours in one hand, held in either order: the first is
@@ -257,43 +289,39 @@ class LandDropTests(unittest.TestCase):
         for first, second in zip(self.ORDER, self.ORDER[1:]):
             for hand in ([first, second], [second, first]):
                 with self.subTest(hand=hand):
-                    self.assertEqual(kept(hand).lands, [first])
+                    game = kept(hand)
+                    self.assertEqual((held(game), game.lands),
+                                     ([second], [] if first in self.ORDER[-8:] else [first]))
 
     def test_the_two_conditional_lands_where_they_enter_untapped(self):
-        # Shifting Woodland beside Stomping Ground, a Forest: 12, after the
-        # Swamp and before the Mountain by name. Fabled Passage beside three
-        # lands: 16, after Marsh Flats and before City of Brass, drawn on turn 4.
+        # Shifting Woodland beside Stomping Ground, a Forest: after the Swamp,
+        # whose {B} is new, and before the Mountain by name. Fabled Passage,
+        # whose Swamp would enter tapped, waits for the lands of {C}; on turn 4
+        # it goes before Boseiju, drawn, by its own name.
         self.assertEqual(lands(kept(["Mountain", WOODLAND, "Swamp", GROUND], last=4)),
                          [GROUND, "Swamp", WOODLAND, "Mountain"])
-        self.assertEqual(lands(kept([PASSAGE, "Marsh Flats", "Windswept Heath", "Wooded Foothills", TOWER],
-                                    [COLOSSUS] * 3 + ["City of Brass"], last=6)),
-                         [TOWER, "Wooded Foothills", "Windswept Heath", "Marsh Flats", PASSAGE, "City of Brass"])
+        self.assertEqual(lands(kept([PASSAGE, "Strip Mine", "Command Beacon", TOWER],
+                                    [COLOSSUS] * 3 + ["Boseiju, Who Endures"], ["Swamp"], last=5)),
+                         [TOWER, "Strip Mine", "Command Beacon", "Swamp", "Boseiju, Who Endures"])
 
-    def test_bloodstained_mire_before_blood_crypt_beside_yavimaya(self):
-        # Command Tower (19), City of Brass (16) and Yavimaya (12) on turns 1 to
-        # 3, Fabled Passage held (6: tapped). Turn 4 draws Bloodstained Mire:
-        # both 16, and the later name is the Passage's, untapped beside three
-        # lands. Turn 5 draws Blood Crypt, of three colours beside Yavimaya:
-        # both 16, and the later name is the Mire's.
-        self.assertEqual(lands(kept([TOWER, "City of Brass", YAVIMAYA, PASSAGE],
-                                    [COLOSSUS] * 3 + ["Bloodstained Mire", CRYPT], last=6)),
-                         [TOWER, "City of Brass", YAVIMAYA, PASSAGE, "Bloodstained Mire", CRYPT])
-
-    def test_the_most_colours_first_and_command_tower_before_all(self):
-        # Turn 1 holds Dakmor Salvage (2), Prismatic Vista (16) and Command
-        # Tower (19): the Tower, though the Vista's name is the later.
-        self.assertEqual(lands(kept(["Dakmor Salvage", "Prismatic Vista", TOWER], last=3)),
-                         [TOWER, "Prismatic Vista", "Dakmor Salvage (tapped)"])
+    def test_a_fetch_land_goes_as_the_land_it_finds_by_its_own_name(self):
+        # The Vista's Mountain after the Tower, of three colours, and before
+        # Dakmor Salvage, tapped; after a Swamp and before a Forest by name.
+        self.assertEqual(lands(kept(["Dakmor Salvage", "Prismatic Vista", TOWER], bottom=["Mountain"], last=3)),
+                         [TOWER, "Mountain", "Dakmor Salvage (tapped)"])
+        for basic, want in (("Swamp", ["Swamp", "Mountain"]), ("Forest", ["Mountain", "Forest"])):
+            with self.subTest(basic=basic):
+                self.assertEqual(lands(kept(["Prismatic Vista", basic], bottom=["Mountain"], last=2)), want)
 
     def test_an_untapped_land_of_no_colour_before_a_tapped_one_of_three(self):
-        # City of Brass 16, Blood Crypt 14, the Forest 12, Strip Mine 10,
-        # Ziatora's Proving Ground 6.
+        # City of Brass, of three colours, Blood Crypt of two, the Forest of
+        # one, Strip Mine, then Ziatora's Proving Ground.
         self.assertEqual(lands(kept([PROVING_GROUND, "Strip Mine", "Forest", CRYPT, "City of Brass"], last=5)),
                          ["City of Brass", CRYPT, "Forest", "Strip Mine", f"{PROVING_GROUND} (tapped)"])
 
     def test_tapped_lands_in_the_same_order(self):
-        # The Proving Ground 6, Dakmor Salvage and Bojuka Bog 2 (the later
-        # name first), Field of the Dead 0.
+        # The Proving Ground, of three colours, Dakmor Salvage and Bojuka Bog,
+        # of one (the later name first), Field of the Dead.
         self.assertEqual(lands(kept(["Field of the Dead", "Bojuka Bog", "Dakmor Salvage", PROVING_GROUND], last=4)),
                          [PROVING_GROUND, "Dakmor Salvage", "Bojuka Bog", "Field of the Dead (tapped)"])
 
@@ -315,7 +343,7 @@ class UrzasSagaTests(unittest.TestCase):
 
     def test_urzas_saga_makes_colourless_on_three_turns_then_is_gone(self):
         # The kept seven hold a Forest and Urza's Saga. Turn 1: the Forest
-        # (12: untapped, one colour; the Saga 10): 1. Turn 2: the Saga, chapter
+        # (one colour; the Saga none): 1. Turn 2: the Saga, chapter
         # I's "{T}: Add {C}.": 2. Turn 3: chapter II, the Saga still taps for
         # {C}: 2. Turn 4: chapter III; tapped once more, then sacrificed: 2.
         # Turn 5: the Forest alone, 1.
@@ -325,19 +353,19 @@ class UrzasSagaTests(unittest.TestCase):
     def test_the_saga_gone_is_no_land_for_fabled_passage(self):
         # Turn 1: the Saga, whose {C} pays for Sol Ring: {C}{C}. Turn 2: the
         # Swamp drawn: 4. Turn 3: the Saga's {C} once more, and it is gone; the
-        # Mountain: 5. Turn 4: Fabled Passage beside two lands, tapped: 4.
+        # Mountain: 5. Turn 4: Fabled Passage's Forest beside two lands, tapped: 4.
         # (With the Saga still counted it is the fourth land, untapped: 5.)
         # Turn 5: 5.
-        stats = drawn_game([SAGA, "Sol Ring"], [COLOSSUS, "Swamp", "Mountain", PASSAGE])
+        stats = drawn_game([SAGA, "Sol Ring"], [COLOSSUS, "Swamp", "Mountain", PASSAGE], ["Forest"])
         self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4, 5)], [2, 4, 5, 4, 5])
 
     def test_it_leaves_before_the_land_drop_of_its_third_turn(self):
-        # The Swamp (12), then the Saga (10) on turn 2, the Mountain drawn on
-        # turn 3. Turn 4, the Saga's third: its {C}; then Fabled Passage, drawn
-        # that turn, beside the Swamp and the Mountain alone, tapped. (Beside
-        # the Saga too, untapped.)
-        game = kept(["Swamp", SAGA], [COLOSSUS] * 2 + ["Mountain", PASSAGE], last=4)
-        self.assertEqual((lands(game), points(game)), (["Swamp", "Mountain", f"{PASSAGE} (tapped)"], [["B", "C", "R"]]))
+        # The Swamp, then the Saga on turn 2, the Mountain drawn on turn 3.
+        # Turn 4, the Saga's third: its {C}; then the Forest that Fabled
+        # Passage finds, drawn that turn, beside the Swamp and the Mountain
+        # alone, tapped. (Beside the Saga too, untapped.)
+        game = kept(["Swamp", SAGA], [COLOSSUS] * 2 + ["Mountain", PASSAGE], ["Forest"], last=4)
+        self.assertEqual((lands(game), points(game)), (["Swamp", "Mountain", "Forest (tapped)"], [["B", "C", "R"]]))
 
     def test_each_of_two_counts_its_own_turns(self):
         # Turn 1: one Saga, 1. Turn 2: both, 2. Turn 3: both tapped, the first
@@ -346,7 +374,7 @@ class UrzasSagaTests(unittest.TestCase):
         self.assertEqual([stats["mana_by_turn"][t][0] for t in (1, 2, 3, 4, 5)], [1, 2, 2, 1, 0])
 
     def test_beside_yavimaya_it_makes_green_for_its_three_turns(self):
-        # Yavimaya (12) on turn 1, the Saga (10, and 2 for her green) on turn
+        # Yavimaya, {G}, on turn 1, before the Saga, {C} then; the Saga on turn
         # 2: {G}{G} on turns 2, 3 and 4, {G} on turn 5.
         stats = drawn_game([SAGA, YAVIMAYA])
         self.assertEqual([[stats[key][t][0] for t in (1, 2, 3, 4, 5)] for key in ("mana_by_turn", "g_by_turn")],
@@ -616,13 +644,12 @@ class SearchedLandTests(unittest.TestCase):
         self.assertEqual(self.found(FARSEEK, ["Swamp", "Forest", BIRDS], ["Mountain", "Swamp"],
                                     [COLOSSUS] * 2 + [FARSEEK], 3), ["Mountain (tapped)"] * 2)
 
-    def test_the_library_s_lands_count_their_own_colours_beside_yavimaya(self):
+    def test_the_library_s_lands_count_their_green_beside_yavimaya(self):
         # Yavimaya, Swamp and Mountain: {B}, {R} and {G}, none new. Farseek,
-        # drawn on turn 4: Stomping Ground has two colours of its own, a Swamp
-        # one. (With Yavimaya's {G} counted for the Swamp they are equal, and
-        # the Swamp's is the later name.)
+        # drawn on turn 4: Stomping Ground has two colours, and beside Yavimaya
+        # a Swamp too, the later name. (Of its own a Swamp has one.)
         self.assertEqual(self.found(FARSEEK, [YAVIMAYA, "Swamp", "Mountain"], [GROUND, "Swamp"],
-                                    [COLOSSUS] * 3 + [FARSEEK], 4), [f"{GROUND} (tapped)"] * 2)
+                                    [COLOSSUS] * 3 + [FARSEEK], 4), ["Swamp (tapped)"] * 2)
 
 
 class ManaCardOrderTests(unittest.TestCase):
@@ -658,7 +685,7 @@ class MulliganTests(unittest.TestCase):
 
     def test_a_paid_mulligan_of_lands_bottoms_the_last_of_the_land_drop_s_order(self):
         # Six lands and Sol Ring, no other card: of five lands or more the
-        # lowest goes, Field of the Dead (0), before Sol Ring.
+        # lowest goes, Field of the Dead, {C} and tapped, before Sol Ring.
         game = kept(["Field of the Dead", "Sol Ring", "Swamp", "Swamp", "Mountain", "Forest", TOWER], last=0)
         self.assertEqual((game.mulligan_attempt, game.library[0], len(game.hand)), (2, "Field of the Dead", 6))
 
@@ -748,7 +775,7 @@ class SpendableManaTests(unittest.TestCase):
         self.assertEqual(got, {"Koth, the Geomancer": True, "Toxic Deluge": False})
 
     def test_a_land_search_that_finds_the_missing_colour_casts_hearthhull_that_turn(self):
-        # Swamp, Swamp, Forest, Forest, Forest on turns 1 to 5 (the deck's
+        # Swamp, Forest, Swamp, Forest, Forest on turns 1 to 5 (the deck's
         # two Swamps); Nature's Lore drawn on turn 5; Stomping Ground the
         # library's only Forest card. Turn 5: {B}{B}{G}{G}{G} (5), no {R}:
         # Hearthhull not payable. A Forest's {G} and a Swamp pay the Lore,
