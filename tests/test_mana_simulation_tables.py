@@ -1169,9 +1169,6 @@ ACCEPTED_DIFFERENCES = {
     ("perpetual-bloom", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("stampede-acres", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("verdant-tide", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
-    ("anvil-chorus", "Minas Tirith"): {
-        "reads": {"mana": ["W"], "entry": "otherLandsAtLeast:2"},
-        "why": "kept: tapped while fewer than two lands are out (the module's proxy for a legendary creature)"},
     ("broodfire-hatchery", "Bloodstained Mire"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("broodfire-hatchery", "Flooded Strand"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("broodfire-hatchery", "Windswept Heath"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
@@ -1244,7 +1241,6 @@ ACCEPTED_DIFFERENCES = {
         "reads": {"mana": ["RGW"], "entry": "tapped"}, "why": STANDING_FETCH + ", always tapped"},
     ("stampede-acres", "Prismatic Vista"): {"reads": {"mana": ["RGW"]}, "why": STANDING_FETCH},
     ("stampede-acres", "Windswept Heath"): {"reads": {"mana": ["GW"]}, "why": STANDING_FETCH + " (G/W only)"},
-    ("the-white-forge", "Minas Tirith"): {"reads": {"mana": ["W"]}, "why": "kept: always untapped"},
     ("tidal-legion", "Hydro-Channeler"): {"reads": {}, "why": "parked: restricted mana (simulator plan)"},
     ("tidal-legion", "Rivendell"): {
         # Untapped once the commander is out: Namor the Sub-Mariner ({1}{U}{U})
@@ -1360,6 +1356,8 @@ KEPT_NOT_PROBED = {
         "later that turn too); its cast probe pays its exact cost and leaves no Swamp unspent, so no guard board "
         "can show the floor (the table's 'from: next' reads the same); the deck's own test pins it on a game with "
         "a Swamp spare"),
+    ("anvil-chorus", "Minas Tirith"): NO_LEGEND,
+    ("the-white-forge", "Minas Tirith"): NO_LEGEND,
     ("gathering-shadow", "Barad-dûr"): NO_LEGEND,
     ("hoard-and-bleed", "Mines of Moria"): NO_LEGEND,
     ("gathering-shadow", "Cascade Bluffs"): FILTER_NETTED,

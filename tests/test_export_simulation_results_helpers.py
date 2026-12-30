@@ -23706,7 +23706,22 @@ def small_export(export, metadata=FLEET_METADATA) -> dict:
 
 
 class CommanderTimingMethodExportTests(unittest.TestCase):
-    """witherbloom-the-balancer's export says how her cost is estimated."""
+    """What an export says of its commander figures: how
+    witherbloom-the-balancer's cost is estimated, and that Minas Tirith always
+    enters tapped in its two decks' mana simulations."""
+
+    def test_the_decks_with_minas_tirith_say_it_reads_low_and_why(self):
+        for deck_id, export in (("anvil-chorus", exporter.export_anvil_chorus),
+                                ("the-white-forge", exporter.export_mono_white)):
+            # No export shows it: the text is set whatever the deck holds.
+            deck = json.loads((exporter.PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json").read_text())
+            self.assertIn("Minas Tirith", [card["name"] for card in deck["decklist"]],
+                          f"{deck_id} no longer holds the card: take MINAS_TIRITH_METHOD out of its export")
+            method = small_export(export)["commanderTiming"]["method"]
+            for part in ("Minas Tirith always enters tapped", "\"unless you control a legendary creature\"",
+                         "no entry check reads one", "Reads low"):
+                with self.subTest(export=export.__name__, part=part):
+                    self.assertIn(part, method)
 
     def test_the_export_writes_the_numbers_assumed(self):
         # The numbers are the declaration's (commander_less), by turn.

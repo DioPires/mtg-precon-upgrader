@@ -13961,9 +13961,17 @@ def export_witherbloom(metadata: dict) -> dict:
     return result
 
 
+# commanderTiming.method of the two decks with the land, anvil-chorus and
+# the-white-forge.
+MINAS_TIRITH_METHOD = (
+    "Minas Tirith always enters tapped in the mana simulation, where the card enters tapped \"unless you control a "
+    "legendary creature\": the simulation casts neither the commander nor any other legendary creature, so no entry "
+    "check reads one. Reads low from the turn one would be out, here and in the mana and colour figures.")
+
+
 def export_mono_white(metadata: dict) -> dict:
     """Export The White Forge (mono-white Gandalf) simulation."""
-    return _export_colored(
+    result = _export_colored(
         sim_module=sim_mono_white,
         deck_id="the-white-forge",
         deck_name="The White Forge",
@@ -13972,6 +13980,8 @@ def export_mono_white(metadata: dict) -> dict:
         colors=["W"],
         metadata=metadata,
     )
+    result["commanderTiming"]["method"] = MINAS_TIRITH_METHOD
+    return result
 
 
 def export_hidden_legion(metadata: dict) -> dict:
@@ -14140,7 +14150,7 @@ def export_broodfire_hatchery(metadata: dict) -> dict:
 
 def export_anvil_chorus(metadata: dict) -> dict:
     """Export Anvil Chorus (mono-white Fíli Dwarf ETB/token) simulation."""
-    return _export_colored(
+    result = _export_colored(
         sim_module=sim_anvil_chorus,
         deck_id="anvil-chorus",
         deck_name="Anvil Chorus",
@@ -14149,6 +14159,8 @@ def export_anvil_chorus(metadata: dict) -> dict:
         colors=["W"],
         metadata=metadata,
     )
+    result["commanderTiming"]["method"] = MINAS_TIRITH_METHOD
+    return result
 
 
 def export_perpetual_bloom(metadata: dict) -> dict:

@@ -6,9 +6,10 @@ Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - The three pay-life modal cards (Emeria's Call, Witch Enchanter, Razorgrass
   Ambush) are lands and always enter untapped; the 3 life is not tracked.
-- Minas Tirith enters tapped unless you control a legendary creature: read as
-  tapped while fewer than two other lands are out (the deck has 8 legendary
-  creatures beside its commander, 4 of them of mana value 1 or 2).
+- Minas Tirith ("enters tapped unless you control a legendary creature") always
+  enters tapped: no creature is tracked, neither Fíli, who is never cast, nor
+  the deck's 8 other legendary creatures, 4 of them of mana value 1 or 2. Reads
+  low from the turn one would be out.
 - Three Tree City's {2} ability is not read.
 - Archaeomancer's Map and Stoic Farmer find a "basic Plains card", declared as
   the land type Plains: the same while every Plains of the deck is basic
@@ -28,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
+    Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="anvil-chorus",
@@ -38,7 +39,7 @@ DECK = ManaDeck(
         "Plains": Land("W", 3, types="Basic Plains"),
         "Castle Ardenvale": Land("W", 2, NeedsLand("Plains")),
         "Eiganjo, Seat of the Empire": Land("W", 2),
-        "Minas Tirith": Land("W", 2, NeedsOtherLands(2)),
+        "Minas Tirith": Land("W", 2, Tapped()),
         "Emeria, the Sky Ruin": Land("W", 1, Tapped()),
         "Windbrisk Heights": Land("W", 1, Tapped()),
         "Three Tree City": Land("C", 2),

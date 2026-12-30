@@ -894,6 +894,49 @@ class TurbulentLandTests(unittest.TestCase):
         self.assertEqual(mana(stats, 4), [1, 2, 4, 4])
 
 
+class LegendaryCreatureLandTests(unittest.TestCase):
+    """The lands with "enters tapped unless you control a legendary creature."
+    in the five decks whose mana simulation casts no legendary creature that an
+    entry check reads: always tapped, a floor (by the card, untapped beside one
+    of the deck's legends). tidal-legion's casts its commander, and Rivendell
+    enters untapped beside him (tests/test_mana_simulation_tidal_legion.py).
+    Each makes one mana; so does a basic land."""
+
+    # The deck, its land, the basic lands that pay for the commander and the
+    # turn that six of them, one a turn, first do: Fíli {3}{W}, Sauron
+    # {3}{U}{B}{R}, Smaug {3}{B}{R}, Gandalf {3}{W}{W}, Eladamri {1}{G}{G}.
+    DECKS = (("anvil-chorus", "Minas Tirith", ("Plains",), 4),
+             ("gathering-shadow", "Barad-dûr", ("Island", "Swamp", "Mountain"), 6),
+             ("hoard-and-bleed", "Mines of Moria", ("Swamp", "Mountain"), 5),
+             ("the-white-forge", "Minas Tirith", ("Plains",), 5), ("verdant-tide", "The Shire", (FOREST,), 3))
+
+    def test_every_deck_that_runs_one_is_named(self):
+        # No game shows a deck left out of DECKS: its land is played nowhere
+        # below.
+        text = "enters tapped unless you control a legendary creature"
+        self.assertEqual(sorted((path.parent.name, entry["name"])
+                                for path in (ROOT / "data" / "commanders").glob("*/deck.json")
+                                for entry in json.loads(path.read_text())["decklist"]
+                                if text in METADATA[entry["name"]].get("oracle_text", "")),
+                         sorted([*((deck_id, land) for deck_id, land, _, _ in self.DECKS),
+                                 ("tidal-legion", "Rivendell")]))
+
+    def test_it_always_enters_tapped(self):
+        # The land is the only one its turn could play. T1, nothing out: no
+        # mana, and one on T2. T3, two basic lands out: 2, and 3 on T4. T7, six
+        # out: 6, and 7 on T8, though they could have paid for the commander on
+        # an earlier turn.
+        for deck_id, land, basics, payable in self.DECKS:
+            six = [*basics * 6][:6]
+            for seven, draws, want in (([], [land], [0, 1]), (six[:2], [FILLER] * 2 + [land], [1, 2, 2, 3])):
+                with self.subTest(deck=deck_id, land=land, turn=len(draws)):
+                    self.assertEqual(mana(game(deck_id, seven, draws), len(want)), want)
+            with self.subTest(deck=deck_id, land=land, turn=7):
+                stats = game(deck_id, six[:5], [FILLER] * 5 + [six[5], land])
+                self.assertEqual((stats["commander_castable_turn"], mana(stats, 8)),
+                                 ([payable], [1, 2, 3, 4, 5, 6, 6, 7]))
+
+
 class LandEntryTests(unittest.TestCase):
     """stampede-acres and broodfire-hatchery. Clifftop Retreat "enters tapped
     unless you control a Mountain or a Plains"; Rootbound Crag "a Mountain or

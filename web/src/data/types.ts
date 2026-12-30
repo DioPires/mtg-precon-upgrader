@@ -207,7 +207,7 @@ export interface RawSimCommanderTiming {
   cmc?: number;
   byTurn?: Record<string, number>;
   medianTurn?: number;
-  /** How the cost is estimated, where the printed one is not used. */
+  /** What the figures read otherwise than a card says: an estimated cost, a land's entry. */
   method?: string;
 }
 

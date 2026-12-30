@@ -16,9 +16,10 @@ floor); Urza's Saga's "{T}: Add {C}." from chapter I until it is sacrificed
 after chapter III (lore counters as it enters and after each draw step);
 Ancient Den and Eiganjo, Seat of the Empire add {W}; Emeria, the Sky Ruin
 enters tapped and adds {W}; Buried Ruin, Inventors' Fair, Reliquary Tower,
-Scavenger Grounds, Tyrite Sanctum and War Room add {C}. Minas Tirith enters
-untapped here (the module's stated stand-in for "unless you control a
-legendary creature", kept by the mana-table fix).
+Scavenger Grounds, Tyrite Sanctum and War Room add {C}. Minas Tirith always
+enters tapped here (the module's stated stand-in for "unless you control a
+legendary creature"; its games are in LegendaryCreatureLandTests,
+tests/test_mana_simulation_mana_cards.py).
 
 How the module plays Lotus Field (the goldfish's play, owner-approved
 2026-11-30): it is held until two other lands are out; its trigger takes two
@@ -38,10 +39,10 @@ casts Sol Ring, Arcane Signet, The Mind Stone, White Auracite, the Map, Solemn
 and the Monument, in this order, each once and from the mana the ones before it
 leave. A generic cost takes {C} before {W}. The land drop takes the first of
 these that is in the hand: an untapped Plains, Ancient Den, Urza's Saga,
-Monumental Henge, Minas Tirith, Eiganjo, Nykthos, Inventors' Fair, Buried Ruin,
-War Room, Tyrite Sanctum, Scavenger Grounds, Reliquary Tower, Darksteel Citadel,
-then a Henge that would enter tapped, Lotus Field and Emeria (the places the
-module gives them, the later name first among equals).
+Monumental Henge, Eiganjo, Nykthos, Inventors' Fair, Buried Ruin, War Room,
+Tyrite Sanctum, Scavenger Grounds, Reliquary Tower, Darksteel Citadel, then a
+Henge that would enter tapped, Minas Tirith, Lotus Field and Emeria (the places
+the module gives them, the later name first among equals).
 """
 
 import importlib
@@ -665,14 +666,14 @@ class LandFactsTests(unittest.TestCase):
             with self.subTest(land=land):
                 self.assertEqual([points(kept([land], last=turn)) for turn in (1, 2)], [[(0, 0)], [(1, 0)]])
 
-    def test_minas_tirith_enters_untapped_with_no_legendary_creature(self):
-        # Alone on turn 1 it makes {W}. By the card it enters tapped: high.
+    def test_minas_tirith_alone_enters_tapped(self):
+        # Turn 1: no mana, a tapped land drop. Turn 2: {W}.
         stats = record([MINAS])
         self.assertEqual((turns(stats, "mana_by_turn", 2), turns(stats, "w_by_turn", 2), stats["tapped_land_turns"]),
-                         ([1, 1], [1, 1], {1: 0, 2: 0}))
+                         ([0, 1], [0, 1], {1: 1, 2: 0}))
 
     def test_only_a_plains_lets_the_henge_enter_untapped(self):
-        # On turn 2 beside each untapped land that makes {W}, and a {C} land.
+        # On turn 2 beside each other land that makes {W} then, and a {C} land.
         for land, tapped in ((P, set()), (DEN, {1}), (EIGANJO, {1}), (MINAS, {1}), (RUIN, {1})):
             with self.subTest(land=land):
                 self.assertEqual(kept([land], [BLANK, HENGE], last=2).tapped, tapped)
@@ -681,14 +682,14 @@ class LandFactsTests(unittest.TestCase):
 class LandOrderTests(unittest.TestCase):
     """The land drop: of two lands in the hand, which is played."""
 
-    # Turn 1: nothing is out, so Monumental Henge would enter tapped, and
-    # Lotus Field waits.
-    ALONE = (P, DEN, SAGA, MINAS, EIGANJO, NYKTHOS, FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER, CITADEL, HENGE,
+    # Turn 1: nothing is out, so Monumental Henge would enter tapped, as
+    # Minas Tirith and Emeria always do, and Lotus Field waits.
+    ALONE = (P, DEN, SAGA, EIGANJO, NYKTHOS, FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER, CITADEL, HENGE, MINAS,
              EMERIA)
     # Turn 3, two Plains out: the Henge would enter untapped, and Lotus Field
     # can be played.
-    BESIDE_TWO_PLAINS = (P, DEN, SAGA, HENGE, MINAS, EIGANJO, NYKTHOS, FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER,
-                         CITADEL, FIELD, EMERIA)
+    BESIDE_TWO_PLAINS = (P, DEN, SAGA, HENGE, EIGANJO, NYKTHOS, FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER,
+                         CITADEL, MINAS, FIELD, EMERIA)
 
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
         for out, order in (([], self.ALONE), ([P, P], self.BESIDE_TWO_PLAINS)):

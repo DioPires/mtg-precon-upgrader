@@ -12,7 +12,9 @@ are the other spells in the hand.
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
 - Minas Tirith ("enters tapped unless you control a legendary creature") always
-  enters untapped: no creature is tracked. Reads high until one would be out.
+  enters tapped: no creature is tracked, neither Gandalf, who is never cast, nor
+  the deck's 11 other legendary creatures. Reads low from the turn one would be
+  out.
 - Urza's Saga makes {C} on three turns: the one it is played on, the next, and
   its third, when it is tapped in response to its last chapter ("Sacrifice after
   III.") and gone before a land can be played, so no land for that turn's drop
@@ -63,9 +65,9 @@ these):
 - The land drop and the cast have one order each, whatever colour or untapped
   mana the turn needs: read low. A land that would enter untapped goes before
   one that would not. Among the untapped, Plains, Ancient Den, Urza's Saga,
-  Monumental Henge, Minas Tirith, Eiganjo, Nykthos, Inventors' Fair and Buried
-  Ruin go in this order, then the other lands of {C}; among the tapped, the
-  Henge, Lotus Field and Emeria.
+  Monumental Henge, Eiganjo, Nykthos, Inventors' Fair and Buried Ruin go in this
+  order, then the other lands of {C}; among the tapped, the Henge, Minas Tirith,
+  Lotus Field and Emeria.
 - No other card is cast, so what the rest would add is not read (floors): the
   {C}{C} of Krark-Clan Ironworks for an artifact, Smothering Tithe's Treasures,
   and Tezzeret, Cruel Captain untapping an artifact; the lands and mana cards
@@ -123,7 +125,7 @@ DECK = ManaDeck(
         "Plains": Land("W", 3, types="Basic Plains"),
         "Ancient Den": Land("W", 3),
         "Eiganjo, Seat of the Empire": Land("W", 2),
-        "Minas Tirith": Land("W", 2),
+        "Minas Tirith": Land("W", 2, Tapped()),
         "Monumental Henge": Land("W", 2, NeedsLand("Plains")),
         "Emeria, the Sky Ruin": Land("W", 1, Tapped()),
         "Lotus Field": Land("W W W", 1, Tapped(), gives_up=2),

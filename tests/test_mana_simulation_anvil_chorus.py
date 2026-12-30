@@ -8,10 +8,10 @@ tapped unless you control a Plains." and adds {W}; Three Tree City and War
 Room add {C} (Three Tree City's {2} ability is not read, a floor); the land
 faces of Emeria's Call, Witch Enchanter and Razorgrass Ambush "As this land
 enters, you may pay 3 life. If you don't, it enters tapped." and add {W}.
-Two readings are the module's stated stand-ins, kept by the mana-table fix
-(owner-approved 2026-11-30): Minas Tirith enters tapped while fewer than two
-lands are out (for "unless you control a legendary creature"), and the three
-modal land faces always pay the 3 life.
+Two readings are the module's stated stand-ins: Minas Tirith always enters
+tapped (the card: "unless you control a legendary creature"; its games are in
+LegendaryCreatureLandTests, tests/test_mana_simulation_mana_cards.py), and the
+three modal land faces always pay the 3 life.
 """
 
 import importlib
@@ -379,10 +379,10 @@ class PaidMulliganTests(unittest.TestCase):
 class LandOrderTests(unittest.TestCase):
     """The land drop's order on an empty battlefield, written lowest first. A
     land that enters untapped is played before one that enters tapped; then
-    Plains, then Castle Ardenvale, Eiganjo and Minas Tirith, then the two
-    lands that always enter tapped, then the rest; a tie goes to the later
-    name. Castle Ardenvale (no Plains out) and Minas Tirith (no two lands out)
-    enter tapped here."""
+    Plains, then Castle Ardenvale, Eiganjo and Minas Tirith, then Emeria and
+    Windbrisk Heights, then the rest; a tie goes to the later name. Castle
+    Ardenvale (no Plains out) enters tapped here, and Minas Tirith, Emeria and
+    Windbrisk Heights always."""
 
     ORDER = ["Emeria, the Sky Ruin", "Windbrisk Heights", "Castle Ardenvale", "Minas Tirith", CALL, AMBUSH,
              "Three Tree City", "War Room", WITCH, "Eiganjo, Seat of the Empire", "Plains"]
