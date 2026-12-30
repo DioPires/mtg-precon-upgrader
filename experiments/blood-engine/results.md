@@ -1739,7 +1739,7 @@ No code or test file changed for the final run: when the suite ran, the document
 
 ## Stage 2: the goldfish
 
-Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). Step 1, the Blood goldfish of anvil-chorus, is done; whether the other two decks follow is the owner's decision. Its ratios are of the port under a policy that departs from the plan's words and waits for the owner's answer: equal to Python in every decision, without Python's bookkeeping passes ("Work that the first binary left out" there).
+Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). Step 1, the Blood goldfish of anvil-chorus, is done; the owner decided on 2026-12-30 that the other two decks follow, zada-hedron-grinder first. Its ratios are of the port under a policy that departs from the plan's words and that the owner accepted on 2026-12-30: equal to Python in every decision, without Python's bookkeeping passes ("Work that the first binary left out" there).
 
 **anvil-chorus, run 4**, 2026-12-30, a quiet machine, the export's 10,000 games, n = 10 pairs after a warm-up, medians of the paired ratios, against pinned Python and against Python with the owner's separate speed-up patch. Which figure is of what, and the ranges: "Which figure to quote" and "The benchmark, run 4" there. Raw: `goldfish_compare_run4.json` and `.txt`.
 

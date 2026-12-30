@@ -835,7 +835,7 @@ The rule of the plan is that no work is removed before step 5. `anvil` gave Pyth
 
 **What the port does not repeat, by policy**: the port is equal to Python in every decision: the records, the payment questions and their answers, the four work counters. By the owner's decision 3 it is written with typed ids and structs, not line for line, so it does not repeat Python's bookkeeping passes over its dictionaries.
 
-**This departs from the plan's words**, "no work is removed before step 5". It rests on a reading of the owner's decision 3, put to the owner on 2026-12-30. The owner's answer: *pending*. If the answer is that the plan's words hold, the passes below are to be written in and run 4's figures taken again; if the policy holds, this paragraph records it.
+**This departs from the plan's words**, "no work is removed before step 5". It rests on a reading of the owner's decision 3, put to the owner on 2026-12-30. The owner's answer, 2026-12-30: yes, the policy holds. The passes below stay left out, and run 4's figures stand as those of the port under this policy.
 
 The passes known to be left out or made together with others are below, with their size. **The list is not claimed to be complete.** What `anvil-2` restored (the table above) stays restored. Steps a game, a step being one element of a pass, from `goldfish_lines_run1.txt`:
 

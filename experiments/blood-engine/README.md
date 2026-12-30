@@ -4,7 +4,7 @@
 
 The run-time path of `scripts/mana_engine_lib.py` at commit `867d9008`, ported line for line to Blood 0.0.26 for three decks: anvil-chorus, zada-hedron-grinder and broodfire-hatchery. Names stay the keys, as in Python. Contract: `adapter/wire.py`. Each file in `engine/` holds the part of the Python module it is named after. `engine-1b/` is the same engine written for Blood, change by change (stage 1b): today its games hold and read cards as numbers, keep their lists from one game to the next, pay for a card without making any, and are recorded in arrays, and one process can play a request's chunks on several threads. It is an experiment that measures the difference in run time: nothing outside this folder uses it, and the exporter still calls Python. Every measured figure, by stage, with its raw file: [`results.md`](results.md), and [`results-stage2.md`](results-stage2.md) for stage 2. What follows: [`roadmap.md`](roadmap.md).
 
-Stage 2 ports another simulator, the goldfish. Of it this folder holds the harness, in Python, and the Blood goldfish of one deck, anvil-chorus, the whole game (`goldfish/`): Stage 2: the harness of the goldfish, and Stage 2: the Blood goldfish, below. Whether the other two decks follow is the owner's decision, not made yet. Everything else in this file is about the mana engine, unless it says otherwise.
+Stage 2 ports another simulator, the goldfish. Of it this folder holds the harness, in Python, and the Blood goldfish of one deck, anvil-chorus, the whole game (`goldfish/`): Stage 2: the harness of the goldfish, and Stage 2: the Blood goldfish, below. The owner decided on 2026-12-30 that the other two decks follow, zada-hedron-grinder first; neither is started. Everything else in this file is about the mana engine, unless it says otherwise.
 
 ## Build and run
 
@@ -570,7 +570,7 @@ shasum "$out/goldfish"     # 87212baa3f4d4af40cdcc580175acd6edba62a95
 
 The port is equal to Python in every decision: the records, the payment questions and their answers, the four counters of work. By the owner's decision 3 it is written with typed ids and structs, not line for line, so it does not repeat Python's bookkeeping passes over its dictionaries. The passes known to be left out are listed with their sizes in `results-stage2.md` ("Work that the first binary left out"); the list is not claimed to be complete. What repeating them would cost is not measured: some 10% more CPU time is an estimate, from loops that stand in for a part of them.
 
-**This departs from the plan's words**, "no work is removed before step 5". It was put to the owner on 2026-12-30; their answer is pending. Any ratio against Python is of the port under this policy.
+**This departs from the plan's words**, "no work is removed before step 5". It was put to the owner on 2026-12-30, who accepted it the same day: the policy holds. Any ratio against Python is of the port under this policy.
 
 ### Its figures
 
