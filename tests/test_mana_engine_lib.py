@@ -3949,10 +3949,10 @@ class CardDataTests(unittest.TestCase):
         # {T}: Add {U}{U}, {U}{R}, or {R}{R}." (two mana, each of either
         # colour); "{1}, {T}: Add {B}{R}." and nothing for the tap alone; and
         # "{T}: Add {C}. / {1}, {T}: Add one mana of any color.", any colour
-        # being the deck's.
+        # being the deck's, as "any color in your commander's color identity".
         filtering = re.compile(r"\{(\w)/(\w)\}, \{T\}: Add \{\1\}\{\1\}, \{\1\}\{\2\}, or \{\2\}\{\2\}\.")
         both = re.compile(r"\{1\}, \{T\}: Add \{(\w)\}\{(\w)\}\.")
-        found, left_out = {}, set()
+        found = {}
         for deck_id, deck_colours in DECKS.items():
             deck = deck_module(deck_id).DECK
             for name, card in {**deck.lands, **deck.rocks}.items():
@@ -3960,9 +3960,6 @@ class CardDataTests(unittest.TestCase):
                 said = [each for line in lines for each in (filtering.fullmatch(line), both.fullmatch(line)) if each]
                 any_colour = any(line.startswith("{1}, {T}: Add one mana of any color") for line in lines)
                 if not (said or any_colour or card.converts):
-                    continue
-                if any_colour and card.converts is None:
-                    left_out.add((deck_id, name))
                     continue
                 found[deck_id, name] = card.converts.takes, card.converts.makes
                 with self.subTest(deck=deck_id, card=name):
@@ -3982,6 +3979,8 @@ class CardDataTests(unittest.TestCase):
                                  ("eternal-agony", "Rakdos Signet"): ("{1}", "B R"),
                                  ("eternal-harvest", "Twilight Mire"): ("{B/G}", "BG BG"),
                                  ("exponential-growth", "Flooded Grove"): ("{G/U}", "UG UG"),
+                                 ("exponential-growth", "Hall of Oracles"): ("{1}", "UG"),
+                                 ("exponential-growth", "Opal Palace"): ("{1}", "UG"),
                                  ("exponential-growth", "Overflowing Basin"): ("{1}", "G U"),
                                  ("exponential-growth", "Simic Signet"): ("{1}", "G U"),
                                  ("gathering-shadow", "Cascade Bluffs"): ("{U/R}", "UR UR"),
@@ -3991,8 +3990,6 @@ class CardDataTests(unittest.TestCase):
                                  ("stampede-acres", "Fire-Lit Thicket"): ("{R/G}", "RG RG"),
                                  ("stampede-acres", "Wooded Bastion"): ("{G/W}", "GW GW"),
                                  ("witherbloom-the-balancer", "Twilight Mire"): ("{B/G}", "BG BG")})
-        # Read as {C} alone, a floor each module's notes state.
-        self.assertEqual(left_out, {("exponential-growth", "Hall of Oracles"), ("exponential-growth", "Opal Palace")})
 
     def test_a_modal_card_with_a_land_back_is_a_land_or_a_spell_half_with_a_cost(self):
         # Its front half: a land, with no cost, or no land, with the cost it

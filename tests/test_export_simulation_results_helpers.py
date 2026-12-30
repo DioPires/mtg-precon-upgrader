@@ -13412,6 +13412,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                    "Overflowing Basin, whose mana costs {1}, makes one mana here as the only land, "
                                    "where they make none (both read high).",
                                    "Simic Signet makes one mana of either colour here with its {1} not paid",
+                                   "Opal Palace and Hall of Oracles make {C} alone here, where they can also turn a "
+                                   "mana into {G} or {U} (read low).",
                                    "(each counts, whether or not it makes mana",
                                    "no other creature (reads low): The Great Henge."],
             "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core."],
@@ -13462,7 +13464,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                  "Twilight Mire", "Flooded Grove", "Overflowing Basin", "Wooded Bastion", "Fire-Lit Thicket",
                  "The Great Henge", "Firdoch Core", "Utopia Sprawl", "Elven Passage", "Chrome Mox",
                  "Faeburrow Elder", "Somberwald Sage", "Ugin's Labyrinth", "Urza's Workshop", "Cascade Bluffs",
-                 "Graven Cairns", "Rakdos Signet", "Simic Signet", "The Mycosynth Gardens"}
+                 "Graven Cairns", "Rakdos Signet", "Simic Signet", "The Mycosynth Gardens",
+                 "Opal Palace", "Hall of Oracles"}
         for deck_id, text in texts.items():
             names = " / ".join(SubstituteFleetTests().deck_context(deck_id)[1]["profiles"])
             with self.subTest(deck_id):

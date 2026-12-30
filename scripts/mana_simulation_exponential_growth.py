@@ -55,9 +55,11 @@ these):
   that would not, or that would make no mana then (Overflowing Basin with none
   to pay for it); then the one of more colours that no land out makes, of more
   colours, of more kinds of mana with {C}, and the later name. So Botanical
-  Sanctum waits for Yavimaya Coast and can then enter tapped: reads low.
-- Opal Palace and Hall of Oracles make {C} alone ("{1}, {T}: Add one mana of
-  any color" is not read). Reads low.
+  Sanctum waits for Yavimaya Coast and can then enter tapped: reads low. And
+  Opal Palace or Hall of Oracles, beside a mana that pays for a colour, goes
+  before a land that makes either colour for nothing, since it makes {C} too:
+  Island, then the Palace before Command Tower, and no {G}{U} on turn 2. Reads
+  low.
 - Life is not tracked: Breeding Pool's 2 life is always paid, so it enters
   untapped, and Yavimaya Coast's damage is not counted: reads high, slightly.
   The {C} that the Coast can make instead pays for nothing:
@@ -77,8 +79,8 @@ these):
   graveyard) and Reality Shift, aimed at a creature of ours (its top card, face
   down): which way is unknown.
 - What the lands do beside making mana is not read (floors): Fountainport's
-  Treasure and cards, and the abilities of Alchemist's Refuge, Hall of Oracles,
-  Opal Palace, Otawara, Soaring City and Rogue's Passage.
+  Treasure and cards, the +1/+1 counters of Hall of Oracles and Opal Palace, and
+  the abilities of Alchemist's Refuge, Otawara, Soaring City and Rogue's Passage.
 - A castable spell is read by its printed mana cost, {X} as 0, whether or not
   it has a target: reads high, Stonecoil Serpent ({X}) with no mana at all. A
   cost that something lowers is read as printed (The Great Henge; Fierce
@@ -121,8 +123,8 @@ DECK = ManaDeck(
         "Otawara, Soaring City": Land("U"),
         "Alchemist's Refuge": Land("C"),
         "Fountainport": Land("C"),
-        "Hall of Oracles": Land("C"),
-        "Opal Palace": Land("C"),
+        "Hall of Oracles": Land("C", converts=Conversion("{1}", "UG")),
+        "Opal Palace": Land("C", converts=Conversion("{1}", "UG")),
         "Reliquary Tower": Land("C"),
         "Rogue's Passage": Land("C"),
         "Fabled Passage": Fetch("Basic", untapped_from=4),

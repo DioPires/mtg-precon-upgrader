@@ -330,6 +330,7 @@ READ_APART = {
     "scorched-orbit": {"Lotus Field": {"played": (False, True)}},                 # there, two lands given up
     "exponential-growth": {
         "Flooded Grove": makes("C", "UGC"), "Overflowing Basin": {**makes("", "UG"), **IDLE},
+        "Opal Palace": makes(ANY, "C"), "Hall of Oracles": makes(ANY, "C"),
         "Simic Growth Chamber": {"played": (True, False)}},                       # there, no land to return
     "stampede-acres": {"Fire-Lit Thicket": makes("C", "RGC"), "Wooded Bastion": makes("C", "WGC")},
     "the-white-forge": {"Nykthos, Shrine to Nyx": makes("C", "WC")},              # there, its {2} ability
@@ -649,6 +650,10 @@ class BothSimulatorsTests(unittest.TestCase):
             # The Swamp's {B} pays for the {R} that is missing; the goldfish does not read the ability.
             ("hoard-and-bleed", "The Mycosynth Gardens", ["Swamp", "Swamp", "The Mycosynth Gardens"], [], [], 2,
              "The Mycosynth Gardens", "Swamp"),
+            ("exponential-growth", "Opal Palace", ["Island", "Island", "Opal Palace"], [], [], 2, "Opal Palace",
+             "Island"),
+            ("exponential-growth", "Hall of Oracles", ["Island", "Island", "Hall of Oracles"], [], [], 2,
+             "Hall of Oracles", "Island"),
             ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),
             ("eternal-agony", "Cabal Coffers", ["Mountain", "Cabal Coffers", "Shivan Gorge"], [], [], 2,
              "Shivan Gorge", "Cabal Coffers"),

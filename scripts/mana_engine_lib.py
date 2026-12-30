@@ -1338,7 +1338,7 @@ def pay_each(pool: tuple[int, ...], cost: Cost) -> tuple[tuple[int, ...], ...]:
     """What is left after ``cost`` for each choice of the mana that pays it
     (``spend``), each in one order; none when nothing pays. The ways multiply
     with the converters, the distinct sources and the cost: measured for these
-    decks, with at most three converters, not for any declaration."""
+    decks, with at most five converters, not for any declaration."""
     if len(pool) < cost.total:
         return ()
     symbols, lefts = [bit for bit, count in zip(COLOUR_BITS, cost.pips) for _ in range(count)], {pool}

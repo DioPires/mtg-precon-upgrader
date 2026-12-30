@@ -11483,7 +11483,8 @@ MULLIGAN_READINGS = {
                           "card and the mana simulation make {C}, and Overflowing Basin, whose mana costs {1}, makes "
                           "one mana here as the only land, where they make none (both read high). Simic Signet makes "
                           "one mana of either colour here with its {1} not paid, where they turn a mana into {G}{U}: "
-                          "beside the mana that cast it the two pay for the same sources.",
+                          "beside the mana that cast it the two pay for the same sources. Opal Palace and Hall of "
+                          "Oracles make {C} alone here, where they can also turn a mana into {G} or {U} (read low).",
     "stampede-acres": "Fire-Lit Thicket and Wooded Bastion make one mana of either of their colours here with no such "
                       "mana to pay for their ability, where the cards and the mana simulation make {C} (read high).",
     "witherbloom-the-balancer": "Twilight Mire makes {B} or {G} here with no such mana to pay for its ability, where "

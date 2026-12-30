@@ -396,7 +396,7 @@ class TableReader:
             # What it makes for nothing; and, for what it could produce, what its other ability makes.
             atoms = [self.resolve(a) for a in spec["converts"]["free"]]
             if could:
-                atoms = [frozenset().union(*atoms, *spec["converts"]["makes"])]
+                atoms = [frozenset().union(*atoms, *(a for made in self.converted(spec) for a in made))]
         else:
             atoms = [self.resolve(a) for a in spec.get("mana", [])]
         if me.get("imprinted"):
@@ -417,6 +417,11 @@ class TableReader:
                     atoms = [atoms[0] | candidate[0]]
         return atoms
 
+    def converted(self, spec: dict) -> list:
+        """The mana of an ability that costs a mana, for each reading of it."""
+        return [[self.resolve(made)] if made == "cmd" else [frozenset(letter) for letter in made]
+                for made in spec["converts"]["makes"]]
+
     def swamp_extras(self, p: dict, board: list) -> list:
         """What the board adds as ``p`` is tapped for mana, a Swamp (Crypt
         Ghast)."""
@@ -436,7 +441,7 @@ class TableReader:
                 does, extras = self.spec(p["name"])["converts"], self.swamp_extras(p, board)
                 free = self.atoms(p, board)
                 found.append((free + extras if free else [], does["takes"],
-                              [[frozenset(letter) for letter in reading] + extras for reading in does["makes"]]))
+                              [made + extras for made in self.converted(self.spec(p["name"]))]))
         return found
 
     def highest(self, atoms: list, converters: list, keys: list) -> tuple:

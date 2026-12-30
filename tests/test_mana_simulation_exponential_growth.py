@@ -883,18 +883,18 @@ class SimicSignetTests(unittest.TestCase):
         # (had the {U} or the {G} paid it, a {C} would stand among them).
         # Three Visits takes a {G} and a {U} or the other {G}; Breeding Pool
         # enters untapped: {U}{G} or {U}{U}, and one of either.
-        game = kept([TOWER, "Opal Palace", "Alchemist's Refuge", CHAMBER, "Three Visits"],
+        game = kept([TOWER, "Rogue's Passage", "Alchemist's Refuge", CHAMBER, "Three Visits"],
                     [BLANK] * 4 + ["Simic Signet"], ["Breeding Pool"], last=5)
         self.assertEqual((held(game), points(game)), ([], [(1, 1, 3, 0), (2, 2, 0, 0), {(1, 1, 0, 1), (2, 0, 0, 1)}]))
 
     def test_later_it_takes_a_mana_of_the_lands(self):
         # Cast on turn 2 off its two lands. Turn 3 with two Islands: one {U}
-        # pays, {U} and {G}{U}, two blue. With Reliquary Tower and Opal Palace:
+        # pays, {U} and {G}{U}, two blue. With Reliquary Tower and Rogue's Passage:
         # one {C} pays, {C} and {G}{U}, which pays Simic Ascendancy ({G}{U}). (On
         # turn 2 the castable spell is the Signet.)
         self.assertEqual(points(kept(["Island", "Island", "Simic Signet"], last=3)), [(2, 1, 0, 0)])
         self.assertEqual(record(["Island", "Island", "Simic Signet"])["u_by_turn"][3], [2])
-        colourless = [TOWER, "Opal Palace", "Simic Signet", "Simic Ascendancy"]
+        colourless = [TOWER, "Rogue's Passage", "Simic Signet", "Simic Ascendancy"]
         self.assertEqual((points(kept(colourless, last=3)), castable(colourless, 3)), ([(1, 1, 1, 0)], [0, 1, 1]))
 
 
@@ -1013,10 +1013,10 @@ class LandFactsTests(unittest.TestCase):
     def test_each_land_alone(self):
         # The turn's mana on turns 1 and 2 with no other land, and the turns
         # whose land drop entered tapped. With no other mana to pay for them,
-        # Flooded Grove makes {C} and Overflowing Basin, untapped, nothing.
-        # Kept readings: Exotic Orchard either colour (high: no
-        # opponent has a land here), Opal Palace and Hall of Oracles {C}
-        # alone. Breeding Pool's 2 life is paid. Fabled Passage finds nothing.
+        # Flooded Grove, Opal Palace and Hall of Oracles make {C} and
+        # Overflowing Basin, untapped, nothing. Kept reading: Exotic Orchard
+        # either colour (high: no opponent has a land here). Breeding Pool's
+        # 2 life is paid. Fabled Passage finds nothing.
         blue, green, colourless, either, none = (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1), (0, 0, 0, 0)
         for land, first, second, drops in (
                 ("Island", blue, blue, {1: 0, 2: 0}), ("Forest", green, green, {1: 0, 2: 0}),
@@ -1079,14 +1079,40 @@ class LandFactsTests(unittest.TestCase):
         self.assertEqual([figures(one_game(lands[:last]), last)[:3] for last in (2, 3)], [(2, 1, 1), (3, 3, 3)])
         self.assertEqual(points(kept(lands, last=3)), [{(1, 0, 0, 2), (0, 1, 0, 2), (1, 1, 1, 0)}])
 
-    def test_opal_palace_and_hall_of_oracles_never_make_a_colour(self):
-        # Turn 2: an Island and either: {U}{C} do not pay Hardened Scales
-        # ({G}). By the cards the Island pays "{1}, {T}: Add one mana of any
-        # color": low.
+    def test_opal_palace_and_hall_of_oracles_turn_a_mana_into_either_colour(self):
+        # "{T}: Add {C}. / {1}, {T}: Add one mana of any color" (the Palace:
+        # "in your commander's color identity"). Turn 2: an Island pays either
+        # for the {G} of Hardened Scales, a Forest for the {U} of Mystic
+        # Remora; it is then the only mana, no Simic Ascendancy ({G}{U}).
+        # Unpaid, two mana: the basic land's and {C}.
+        for land in ("Opal Palace", "Hall of Oracles"):
+            for basic, spell, want in (("Island", "Hardened Scales", (2, 1, 1)), ("Forest", "Mystic Remora", (2, 1, 1)),
+                                       ("Island", "Simic Ascendancy", (2, 1, 1))):
+                with self.subTest(land=land, basic=basic, spell=spell):
+                    self.assertEqual((castable([basic, land, spell], 2), figures(one_game([basic, land]), 2)[:3]),
+                                     ([0, int(spell != "Simic Ascendancy")], want))
+
+    def test_opal_palace_and_hall_of_oracles_alone_make_colourless(self):
+        # Neither pays for itself: {C}, for no {G} of the Scales drawn on turn
+        # 1 (in the seven, a hand of one land, a paid mulligan would bottom
+        # them). Beside each other, turn 2, the {C} of one pays the other for
+        # one mana of either colour.
         for land in ("Opal Palace", "Hall of Oracles"):
             with self.subTest(land=land):
-                self.assertEqual((points(kept(["Island", land], last=2)),
-                                  castable(["Island", land, "Hardened Scales"], 2)), ([(1, 0, 1, 0)], [0, 0]))
+                self.assertEqual((figures(one_game([land]), 2)[:3], castable([land], 2, ["Hardened Scales"])),
+                                 ((1, 0, 0), [0, 0]))
+        both = ["Opal Palace", "Hall of Oracles"]
+        self.assertEqual((figures(one_game(both), 2)[:3], castable([*both, "Hardened Scales"], 2)),
+                         ((2, 1, 1), [0, 1]))
+
+    def test_opal_palace_and_hall_of_oracles_beside_one_basic_land(self):
+        # Turn 3, an Island and both: {U}{C}{C}, 3. The {C} of one pays the
+        # other: {U} and one of either colour, two blue, Simic Ascendancy
+        # ({G}{U}). A second {G} (Primordial Hydra, {X}{G}{G}, {X} as 0) would
+        # take a mana to pay for each, and there is one.
+        hand = ["Island", "Opal Palace", "Hall of Oracles"]
+        self.assertEqual(figures(one_game(hand), 3)[:3], (3, 2, 1))
+        self.assertEqual([castable([*hand, spell], 3)[2] for spell in ("Simic Ascendancy", "Primordial Hydra")], [1, 0])
 
     def test_fountainport_makes_no_treasure(self):
         # Turn 5: four Islands and Fountainport. Turn 6 (no land): the same
@@ -1240,8 +1266,9 @@ class MulliganTests(unittest.TestCase):
         # enter without that card, it would be below a Forest or an Island and
         # bottomed for it.) With nothing left to reveal it enters tapped: last,
         # on turn 6, or on turn 5, by name before Botanical Sanctum, tapped too
-        # beside four. A floor.
-        colourless = ["Rogue's Passage", TOWER, "Opal Palace", "Hall of Oracles", "Fountainport"]
+        # beside four. A floor. (Of the lands of {C} Opal Palace and Hall of
+        # Oracles go down from turn 2, when a mana can pay for their colours.)
+        colourless = ["Rogue's Passage", "Opal Palace", "Hall of Oracles", TOWER, "Fountainport"]
         coloured = ["Yavimaya Coast", "Exotic Orchard", "Command Tower", "Otawara, Soaring City"]
         last, fifth = ([*colourless, SNARL], {5}), ([*coloured, SNARL, "Botanical Sanctum"], {4, 5})
         for card, (lands, tapped) in ((WILDERNESS, last), ("Sodden Verdure", last), ("Forest", fifth),
