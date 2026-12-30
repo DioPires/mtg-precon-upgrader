@@ -583,10 +583,25 @@
       "description": "Peer halves opponent's life, then Bloodletter doubles the life loss. Opponent goes from any life total to 0.",
       "sources": [
         {
+          "type": "ai-inferred",
+          "name": "Card-text analysis",
+          "detail": "Read off both cards' text: Peer into the Abyss makes its target lose half their life, rounded up, and Bloodletter of Aclazotz doubles life an opponent loses during our turn, so the loss is at least their whole life total. Commander Spellbook listed it as variant 1561-5342 until its corpus of 2026-12-30."
+        }
+      ]
+    },
+    {
+      "title": "Peer into the Abyss + Wound Reflection",
+      "cards": [
+        "Peer into the Abyss",
+        "Wound Reflection"
+      ],
+      "description": "Peer makes the target opponent lose half their life, rounded up. Wound Reflection triggers at each end step, four times a turn cycle; at ours it makes each opponent lose life equal to the life they lost this turn, so Peer's target is at 0 or less by our end step.",
+      "sources": [
+        {
           "type": "commanderspellbook",
           "name": "Commander Spellbook",
-          "url": "https://commanderspellbook.com/combo/1561-5342/",
-          "detail": "One-shot kill from any life total"
+          "url": "https://commanderspellbook.com/combo/1561-4475/",
+          "detail": "Target opponent loses the game at our end step"
         }
       ]
     },

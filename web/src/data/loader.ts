@@ -365,7 +365,8 @@ import type { DeckTierBLoops } from './tierB';
 // v265 -> v266 (2026-12-30): the Turbulent lands enter untapped with three other lands of ours out in every deck (owner decision 2026-12-29): creeping-corruption commander by turn 3 21.3% to 20.3%; eternal-harvest, exponential-growth and stampede-acres by 0.6 at most
 // v266 -> v267 (2026-12-30): Minas Tirith always enters tapped in the mana simulation (owner decision 2026-12-29): anvil-chorus commander by turn 4 82.1% to 80.4%, the-white-forge by turn 5 67.5% to 65.9%
 // v267 -> v268 (2026-12-30): a spell // land card always pays its 3 life to enter untapped (owner decision 2026-12-29): eternal-harvest commander by turn 4 72.3% to 73.8%, creeping-corruption 61.6% to 62.7% and health 74.9 (B) to 75.0 (A)
-const STORAGE_PREFIX = 'gv1-deck-data-v268:';
+// v268 -> v269 (2026-12-30): eternal-agony lists the Peer into the Abyss + Wound Reflection combo as a synergy, and two combos Commander Spellbook delisted are cited from card text: eternal-agony health 72.3 to 72.4, synergy share 9.1 to 8.7
+const STORAGE_PREFIX = 'gv1-deck-data-v269:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the
