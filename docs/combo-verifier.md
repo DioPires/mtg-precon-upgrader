@@ -201,9 +201,10 @@ qualifier read as `unknown`, or missing, makes the pair `no`:
    sacrificed partner goes.
 
 Not modelled (owner decision 9): whether the reanimator can legally be targeted.
-Spellbook lists Faceless Butcher exiling Karmic Guide (protection from black) in
-variant 2034-3991-4681, and Hostage Taker and Mardu Siegebreaker with Karmic Guide
-still close as computed loops.
+Faceless Butcher is black and Karmic Guide has protection from black, so the Butcher
+cannot exile her; Spellbook's corpus of 2026-12-30 no longer lists the 20 variants of
+that pair (2034-3991-4681 among them). The model still closes the pair, and Hostage
+Taker and Mardu Siegebreaker with Karmic Guide, as computed loops.
 
 `exile_until_leaves` requires the exiled object to be a **creature** (the loop exiles
 the reanimator, a creature), so a warder that only exiles artifacts/enchantments
@@ -327,16 +328,20 @@ none either: the same 1,226 variant ids, with the same templates, close in Pytho
 (`tests/test_combo_verifier.py::test_every_baseline_closing_variant_still_closes_and_none_is_gained`)
 and in the browser copy (`web/src/lib/comboVerify.test.ts`, "every Spellbook
 variant the Python verifier closes closes in the browser copy"), both against
-`tests/fixtures/combo_closing_variants.json`. On the default 2,000-combo sample
+`tests/fixtures/combo_closing_variants.json`. On corpus 2026-12-30 it closes **1,207
+of 56,403** (1 `untap_mana`, 1,206 `graveyard_return`): Spellbook delisted 19 of the
+1,226, all Karmic Guide + Faceless Butcher with an outlet, and no new variant closes;
+the fixture holds the 1,207. On the default 2,000-combo sample
 (most popular first) it closes **5** (1 `untap_mana`, 4 `graveyard_return`). Across
 the KB, 61 cards pass step 1's free-outlet rule (84 before it), 54 of them are loop
 outlets once the outlet qualifiers and the Aura rule are read, and 1 card is an
 amplifier candidate (Forsaken Monument).
 
 Step 2 measured the graveyard-return cores (a reanimator and a partner that closed
-with a free outlet before step 2): of 298, Spellbook lists 72; 104 still close (the
+with a free outlet before step 2): of 298, Spellbook listed 72; 104 still close (the
 72 listed and 32 unlisted, which read "Computed loop — not verified") and 194 are
-refused by the pair rule, so nothing is shown for them. 15 Redemption Choir pairs
+refused by the pair rule, so nothing is shown for them. On corpus 2026-12-30 the 104
+are 71 listed and 33 unlisted (Karmic Guide + Faceless Butcher was delisted). 15 Redemption Choir pairs
 stay guarded. Of the core-outlet combinations, none Spellbook lists is refused.
 This is
 **KB-extraction-bound, not verifier-bound**: the dominant miss classes are

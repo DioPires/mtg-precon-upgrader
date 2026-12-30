@@ -1300,9 +1300,10 @@ def test_readers_count_each_distinct_cost_once():
 def test_every_baseline_closing_variant_still_closes_and_none_is_gained():
     """Every Spellbook variant the KB covers, through the Python verifier that writes
     the committed files: thousands of combos no e2e pastes."""
-    # Expected value: the 1,226 Spellbook variant ids the verifier closed at
-    # 79e15c3a (tests/fixtures/combo_closing_variants.json, measured before any
-    # qualifier existed), through qe1_regression's own enumeration.
+    # Expected value: the Spellbook variant ids the verifier closed at 79e15c3a
+    # (tests/fixtures/combo_closing_variants.json, measured before any qualifier
+    # existed), through qe1_regression's own enumeration: 1,226 then, 1,207 since
+    # the corpus of 2026-12-30 delisted 19.
     want = json.loads((ROOT / "tests" / "fixtures" / "combo_closing_variants.json").read_text())
     kb = _kb()
     matcher = json.loads((ROOT / "data" / "spellbook" / "matcher-index.json").read_text())
