@@ -3,9 +3,10 @@
 Expected values are read off the card texts in data/card-metadata.json
 (2026-12-21) and the module's own choices, which its declaration and the shared
 engine state (scripts/mana_engine_lib.py: LandPlace): which land it plays
-first (one that enters untapped, then the most colours that no land out makes,
-then the most colours, then the most kinds of mana, {C} one of them, ties by
-the later name; Reflecting Pool by what it would copy from the lands out),
+first (one with mana that turn: untapped, and with something to make it from;
+then the most colours that no land out makes, then the most colours, then the
+most kinds of mana, {C} one of them, ties by the later name; Reflecting Pool by
+what it would copy from the lands out),
 which land a fetch finds (the same order, but of lands that bring as many new
 colours one that costs no life first), and which Forest-typed land Three Visits
 and Nature's Lore find (the same order). Each game runs
@@ -51,16 +52,15 @@ class LandTests(unittest.TestCase):
     def test_reflecting_pool_makes_a_type_another_land_could_produce(self):
         # "{T}: Add one mana of any type that a land you control could
         # produce." Alone it makes nothing; a tapped land counts; colourless
-        # is a type. With no other land out it goes after a Swamp and Bonders'
-        # Enclave, and before Path of Ancestry, which enters tapped.
+        # is a type. With no other land out it goes after a Swamp, Bonders'
+        # Enclave and even Path of Ancestry, which enters tapped.
         cases = {
             # Swamp on turn 1; the Pool on turn 2 copies {B}.
             "beside a Swamp": (["Reflecting Pool", "Swamp"], [1, 2], (0, 0, 2, 0, 0)),
             # Path of Ancestry ("This land enters tapped. {T}: Add one mana of
-            # any color in your commander's color identity.") on turn 2,
-            # tapped: the Pool copies its five colours.
-            "beside a tapped Path of Ancestry": (["Reflecting Pool", "Path of Ancestry"], [0, 1],
-                                                 (1, 1, 1, 1, 1)),
+            # any color in your commander's color identity.") on turn 1,
+            # tapped; the Pool on turn 2 copies its five colours.
+            "beside Path of Ancestry": (["Reflecting Pool", "Path of Ancestry"], [0, 2], (2, 2, 2, 2, 2)),
             # Bonders' Enclave: "{T}: Add {C}."; the Pool copies {C}.
             "beside Bonders' Enclave": (["Reflecting Pool", "Bonders' Enclave"], [1, 2], (0, 0, 0, 0, 0)),
             # Sol Ring ({1}) cannot be paid by a Pool alone.
@@ -1223,11 +1223,12 @@ class MulliganTests(unittest.TestCase):
 
 
 class LandOrderTests(unittest.TestCase):
-    """The land drop's order on turn 1's empty battlefield, written lowest
-    first: a fetch land with nothing to find; a tapped land, then an untapped
-    one; of each the fewer colours, then the fewer kinds of mana, {C} one of
-    them; a tie goes to the later name. Reflecting Pool makes nothing here;
-    Cavern of Souls counts with every colour and {C}."""
+    """The order in which a paid mulligan bottoms lands, the first to go first:
+    a fetch land with nothing to find; a tapped land, then an untapped one; of
+    each the fewer colours, then the fewer kinds of mana, {C} one of them; a
+    tie goes to the later name. Reflecting Pool makes nothing here and counts
+    as untapped all the same; Cavern of Souls counts with every colour and
+    {C}."""
 
     ORDER = [
         "Fabled Passage", "Flooded Strand",
@@ -1249,8 +1250,7 @@ class LandOrderTests(unittest.TestCase):
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Off the kept game: the record does not say which land was bottomed.
         # Two sevens of Atarkas (no source) are mulliganed; the third deal,
-        # seven lands, is kept and bottoms the land the land drop ranks
-        # lowest. Each neighbouring pair of ORDER, either of the two held six
+        # seven lands, is kept and bottoms the lowest. Each neighbouring pair of ORDER, either of the two held six
         # times.
         rest = [ATARKA] * 14
         for lower, higher in zip(self.ORDER, self.ORDER[1:]):

@@ -39,6 +39,10 @@ these):
 - No life is tracked: the shock lands' 2 is always paid, and the pain lands',
   the fetch lands', Mana Confluence's and City of Brass's is not counted. The
   {C} of the pain lands pays for nothing: no cost here asks for it.
+- Reflecting Pool as the only land would make nothing, so the land drop ranks
+  it with the lands that enter tapped (owner decision 2026-12-30), and among
+  them by the usual terms: it makes no colour, so after each that brings one,
+  and before a fetch land with nothing to find.
 - Reflecting Pool is read once a turn, after the land drop: a land that a
   search puts out later that turn adds no type to an unspent Pool until the
   next (a floor: Swamp, Reflecting Pool and Forest, Three Visits finding

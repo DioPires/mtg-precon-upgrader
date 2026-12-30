@@ -5,12 +5,14 @@ through the other simulator, the goldfish (scripts/export_simulation_results.py)
 
 The lands expected are worked by hand from the order (owner decisions
 2026-12-30) and the card texts (data/card-metadata.json, 2026-12-30). In this
-order: a land that enters untapped and is no creature; the more of the
-commander's colours that no land out makes; a real land before a spell // land
-card; the more of the commander's colours; the more kinds of mana, {C} one of
-them; the last name. A fetch land goes by the land it would find, and of lands
-that bring as many new colours finds one that costs no life first; a search asks
-for no such thing.
+order: a land whose mana is there this turn, one that enters untapped, is no
+creature and makes mana where it stands (a paid mulligan, which ranks its lands
+on an empty battlefield, does not ask that last, and bottoms every real land
+before a spell // land card); the more of the commander's colours that no land
+out makes; a real land before a spell // land card; the more of the commander's
+colours; the more kinds of mana, {C} one of them; the last name. A fetch land
+goes by the land it would find, and of lands that bring as many new colours
+finds one that costs no life first; a search asks for no such thing.
 
 A game's record tells most lands apart by the mana of a turn. Where it does not
 (two lands of the same colours), and for the order they came out in, which no
@@ -225,6 +227,27 @@ class OneOrderTests(unittest.TestCase):
                 BLANK, "Underground River"], [], ["Watery Grave", "Underground River", pool, "Watery Grave"], 3,
              "3 U3 B3"))
 
+    def test_a_land_that_makes_no_mana_where_it_stands(self):
+        pool, ridge, coffers = "Reflecting Pool", "Shadowblood Ridge", "Cabal Coffers"
+        bog, leechridden = "Bojuka Bog", "Leechridden Swamp"
+        self.check(
+            # Nothing to copy on turn 1: the Bog, tapped, whose {B} it copies on turn 2. (The Pool first: "1 B1".)
+            ("Reflecting Pool alone", "hoard-and-bleed", [pool, bog], [], [], [bog, pool], 2, "2 B2"),
+            # It copies {B} on turn 2, before Mines of Moria, tapped, which brings the missing {R}.
+            ("Reflecting Pool beside a land", "hoard-and-bleed", ["Swamp", pool, "Mines of Moria"], [], [],
+             ["Swamp", pool, "Mines of Moria"], 2, "2 B2"),
+            # "{1}, {T}: Add {B}{R}.", read as one mana of either beside another mana. (The Ridge first: "0".)
+            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B2 R1"),
+            # Before Turbulent Crater, tapped, of the same colours and a later name.
+            ("Shadowblood Ridge beside a land", "hoard-and-bleed", ["Swamp", ridge, "Turbulent Crater"], [], [],
+             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B2 R1"),
+            # "{2}, {T}: Add {B} for each Swamp you control.": nothing beside two Swamps, so Leechridden Swamp, tapped,
+            # goes on turn 3, the third. (The Coffers first: "3 B3".)
+            ("Cabal Coffers beside two Swamps", "eternal-agony", ["Swamp", "Swamp", coffers, leechridden], [], [],
+             ["Swamp", "Swamp", leechridden, coffers], 4, "4 B4"),
+            ("Cabal Coffers beside three Swamps", "eternal-agony", ["Swamp"] * 3 + [coffers, leechridden], [], [],
+             ["Swamp"] * 3 + [coffers, leechridden], 4, "4 B4"))
+
     def test_mana_for_spells_of_one_kind(self):
         cavern, plaza, seedcore = "Cavern of Souls", "Plaza of Heroes", "The Seedcore"
         self.check(
@@ -281,7 +304,8 @@ def makes(here, there):
     return {"colours": (here.replace("C", ""), there.replace("C", "")), "kinds": (here, there)}
 
 
-POOL = makes(ANY, "")
+IDLE = {"usable": (False, True)}    # untapped, with no mana to make yet: there, played ahead of a tapped land
+POOL = {**makes(ANY, ""), **IDLE}
 READ_APART = {
     "chain-ignition": {
         "Cascade Bluffs": makes("C", "URC"), "Riverpyre Verge": makes("R", "UR"), "Reflecting Pool": POOL,
@@ -289,11 +313,13 @@ READ_APART = {
         "Riverglide Pathway // Lavaglide Pathway": {"colours": ("UR", "U", "R")}},    # out: there, one face
     "creeping-corruption": {"Reflecting Pool": POOL},
     "eternal-agony": {
-        "Tainted Peak": makes("C", "BRC"), "Graven Cairns": makes("C", "BRC"), "Cabal Coffers": makes("", "B")},
+        "Tainted Peak": makes("C", "BRC"), "Graven Cairns": makes("C", "BRC"),
+        "Cabal Coffers": {**makes("", "B"), **IDLE}},
     "gathering-shadow": {"Gloomlake Verge": makes("U", "UB")},
     "hidden-legion": {"Reflecting Pool": POOL},
     "hoard-and-bleed": {
-        "Shadowblood Ridge": makes("", "BR"), "Spire of Industry": makes("C", "BRC"), "Reflecting Pool": POOL},
+        "Shadowblood Ridge": {**makes("", "BR"), **IDLE}, "Spire of Industry": makes("C", "BRC"),
+        "Reflecting Pool": POOL},
     "perpetual-bloom": {
         "Hushwood Verge": makes("G", "WG"), "Gathering Place": makes("C", "WGC"),
         "Plaza of Heroes": {"colours": ("", "WG")}},                              # for legendary spells alone
@@ -375,6 +401,8 @@ class LandDrop:
         grants = {name: (types, 0) for name, (types, _) in game.engine.grants.items()}
         with patch.object(game.engine, "grants", grants):
             self.plain = self.reading()        # but for the colour that a land out grants the others
+        # A land that has that colour alone to make is usable all the same.
+        self.plain |= {key: value for key, value in self.read.items() if key[1] == "usable"}
 
     def fetch(self, name):
         return hasattr(self.game.deck.lands.get(name), "finds")
@@ -392,7 +420,7 @@ class LandDrop:
         game, deck, lands, read = self.game, self.game.engine, self.game.deck.lands, {}
 
         def mana(name, where, entered=True):
-            made = game.land_makes(name, entered)
+            made = game.land_makes(name, entered) if where == "out" else game.would_make(name)
             colourless = made and (name in deck.colourless_too or name in deck.copies and any(
                 deck.could_make[other] & engine.COLOURLESS for other in game.lands))
             kinds = letters(engine.bits_of(made) | engine.COLOURLESS * bool(colourless))
@@ -410,12 +438,14 @@ class LandDrop:
                 continue
             if not self.fetch(name):
                 mana(name, "hand")
-                read[name, "usable", "hand"] = not (game.enters_tapped(name) or lands[name].creature)
+                read[name, "usable", "hand"] = read[name, "kinds", "hand"] != "" and not (
+                    game.enters_tapped(name) or lands[name].creature)
                 read[name, "a real land", "hand"] = game.cards.is_a(name, "Land")
                 continue
             for found in deck.of_types[lands[name].finds].intersection(game.library):
                 mana(found, name)
-                read[name, "usable", found] = not (game.found_tapped(lands[name], found) or lands[found].creature)
+                read[name, "usable", found] = read[found, "kinds", name] != "" and not (
+                    game.found_tapped(lands[name], found) or lands[found].creature)
                 read[found, "costs no life", name] = not lands[found].pays_life
         return read
 
@@ -519,6 +549,24 @@ class BothSimulatorsTests(unittest.TestCase):
             game.play_turn(turn)
         return seen
 
+    def dealt_drops(self, deck_id, hand, draws, library, turns):
+        order = dealt(hand, draws, library)
+        with pinned(order):
+            game = deck_module(deck_id).commander_mulligan(list(order), CARDS, land_cards(deck_id, order))
+        return self.drops(deck_id, game, turns)
+
+    def test_a_land_whose_mana_is_all_granted_is_usable_in_both(self):
+        # Beside Urborg, "Each land is a Swamp in addition to its other land
+        # types.", Cabal Coffers makes {B}: on turn 2, before Leechridden
+        # Swamp, tapped. (Once it is out its ability counts two Swamps, one
+        # short of making more than the {2} it costs.)
+        urborg, coffers = "Urborg, Tomb of Yawgmoth", "Cabal Coffers"
+        for hand in ([urborg, coffers, "Leechridden Swamp"], ["Leechridden Swamp", coffers, urborg]):
+            with self.subTest(hand=hand):
+                self.assertEqual([drop[1:5] for drop in self.dealt_drops("eternal-agony", hand, [], [], 3)], [
+                    (out, (land, None), (land, None), []) for out, land in (
+                        ((), urborg), ((urborg,), coffers), ((urborg, coffers), "Leechridden Swamp"))])
+
     def test_no_land_drop_differs_but_for_a_listed_cause(self):
         for deck_id in DECKS:
             simulation = deck_module(deck_id).ENGINE
@@ -559,6 +607,12 @@ class BothSimulatorsTests(unittest.TestCase):
             ("hoard-and-bleed", "Spire of Industry", ["Spire of Industry", "Swamp"], [], [], 1, "Swamp",
              "Spire of Industry"),
             ("hoard-and-bleed", pool, [tower, pool, "Swamp"], [], [], 2, pool, "Swamp"),
+            # Untapped, with no mana to make yet, against a land that enters tapped.
+            ("hoard-and-bleed", pool, [pool, "Mines of Moria"], [], [], 1, "Mines of Moria", pool),
+            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Bojuka Bog"], [], [], 1, "Bojuka Bog",
+             "Shadowblood Ridge"),
+            ("eternal-agony", "Cabal Coffers", ["Swamp", "Cabal Coffers", "Leechridden Swamp"], [], [], 2,
+             "Leechridden Swamp", "Cabal Coffers"),
             ("perpetual-bloom", "Hushwood Verge", ["Hushwood Verge", tower], [], [], 1, tower, "Hushwood Verge"),
             # With no basic land out it makes {C} from its second turn on: Eiganjo's {W} is out, {G} missing.
             ("perpetual-bloom", "Gathering Place", [
@@ -594,10 +648,8 @@ class BothSimulatorsTests(unittest.TestCase):
         )
         for deck_id, cause, hand, draws, library, turn, here, there in games:
             with self.subTest(deck_id, cause=cause):
-                order = dealt(hand, draws, library)
-                with pinned(order):
-                    game = deck_module(deck_id).commander_mulligan(list(order), CARDS, land_cards(deck_id, order))
                 here, there = (land if isinstance(land, tuple) else (land, None) for land in (here, there))
-                self.assertEqual(self.drops(deck_id, game, turn)[-1][2:], (here, there, [], there))
+                self.assertEqual(self.dealt_drops(deck_id, hand, draws, library, turn)[-1][2:],
+                                 (here, there, [], there))
         listed = {(deck_id, name) for deck_id, names in READ_APART.items() for name in names}
         self.assertEqual(listed - {game[:2] for game in games}, set())

@@ -49,10 +49,13 @@ these):
   while it is tapped: reads high, slightly.
 - The land drop goes by what a land would make on the board as it stands
   (``mana_engine_lib.LandPlace``), whatever the turn needs. So Tainted Peak goes
-  as a land of {C} while no Swamp is out, and Cabal Coffers, below three Swamps,
-  as one that makes nothing; the place of Urborg does not count the {B} it
-  brings the others; and Blackcleave Cliffs waits for the untapped lands of both
-  colours of a later name and can then enter tapped: reads low.
+  as a land of {C} while no Swamp is out; Cabal Coffers, below three Swamps and
+  with no Urborg out, makes nothing and ranks with the lands that enter tapped
+  (owner decision 2026-12-30), among them by the usual terms: after each, since
+  each makes a colour, and before a fetch land with nothing to find; the place
+  of Urborg does not count the {B} it brings the others; and Blackcleave Cliffs
+  waits for the untapped lands of both colours of a later name and can then
+  enter tapped: reads low.
 - Bloodstained Mire is cracked as it is played, never kept as a Swamp beside
   Urborg: for a land that enters untapped, of those the one of the most colours
   that no land out makes, then one that costs no life. So with neither colour

@@ -1446,16 +1446,17 @@ class LandTextTests(unittest.TestCase):
 
     def test_a_rock_that_enters_tapped_opens_no_land_the_turn_it_is_cast(self):
         # creeping-corruption's Glistening Sphere, the last card its turn casts,
-        # has no land that waits for other mana. T1 a Peak ({R}), tapped. T2 a
-        # second: they and the Stone's {C} pay the Stone {1}, the Sphere
-        # {1} ({U}, tapped) and the Map {1}, which finds the Sieve ({C}; {U}
-        # beside a {U}): {C} that turn, {U} and the Sphere's on T3. (mana, {U}.)
-        lands = {"Peak": engine.Land("R", engine.NeedsOtherLands(1)),
-                 "Sieve": engine.Land("C", richer=("U", engine.NeedsOtherMana("U")), types="Meadow")}
-        rocks = {"Stone": engine.Rock("{1}", "C"), "Sphere": engine.Rock("{1}", "U", tapped=True)}
-        stats = self.played(lands, ["Peak", "Peak", "Map", "Sphere", "Stone"], bottom=["Sieve"], rocks=rocks,
+        # has no land that waits for other mana. T1 a Peak ({R}) and the Stone
+        # {1} ({C}). T2 the Sieve ({C}; {U} beside a {U}): three mana for the
+        # Sphere {2} ({U}, tapped) and the Map {1}. No {U} is out, so the Map
+        # finds the Isle. (Were the Sphere untapped the Sieve would make {U},
+        # and the Peak come out by its name.) T3 five mana, {U} 3.
+        lands = {"Peak": engine.Land("R", types="Meadow"), "Isle": engine.Land("U", types="Meadow"),
+                 "Sieve": engine.Land("C", richer=("U", engine.NeedsOtherMana("U")))}
+        rocks = {"Stone": engine.Rock("{1}", "C"), "Sphere": engine.Rock("{2}", "U", tapped=True)}
+        stats = self.played(lands, ["Peak", "Sieve", "Sphere", "Stone"], ["Blank", "Map"], ["Isle", "Peak"], rocks,
                             searches={"Map": engine.LandSearch("Meadow", (engine.Goes.BATTLEFIELD,))})
-        self.assertEqual([self.by_turn(stats, key, 3) for key in ("mana_by_turn", "u_by_turn")], [[0, 2, 5], [0, 0, 2]])
+        self.assertEqual([self.by_turn(stats, key, 3) for key in ("mana_by_turn", "u_by_turn")], [[1, 3, 5], [0, 1, 3]])
 
     def test_every_land_out_has_the_granted_type(self):
         # T1 the Well; T2 a Field ({R}, of no type). T3 the Shore, tapped
@@ -1571,13 +1572,13 @@ class ArtifactLandTests(unittest.TestCase):
         # The Sieve makes nothing, or {B} or {R} beside a Marsh. In the hand
         # with the Peak ({R}): T1 the Peak, T2 the Sieve, nothing. Beside a
         # Bog, out since T1, it has two colours: T2 the Sieve, before the Peak
-        # drawn, each bringing {R}. And before a Crag that enters tapped ({R}),
-        # on T1: nothing.
+        # drawn, each bringing {R}. And after a Crag that enters tapped ({R}):
+        # T1 the Crag, T2 the Sieve.
         lands = {"Sieve": engine.Land("", richer=("BR", engine.NeedsLand("Marsh"))), "Peak": engine.Land("R"),
                  "Bog": engine.Land("B", types="Marsh"), "Crag": engine.Land("R", engine.Tapped())}
         for hand, draws, want in ((["Peak", "Sieve"], [], [(1, 0, 1), (1, 0, 1)]),
                                   (["Bog", "Sieve"], ["Blank", "Peak"], [(1, 1, 0), (2, 2, 1), (3, 2, 2)]),
-                                  (["Crag", "Sieve"], [], [(0, 0, 0), (0, 0, 0), (1, 0, 1)])):
+                                  (["Crag", "Sieve"], [], [(0, 0, 0), (1, 0, 1), (1, 0, 1)])):
             for held in (hand, hand[::-1]):
                 with self.subTest(hand=held):
                     self.assertEqual(self.played(lands, held, [*draws, "Blank", "Blank"], len(want)), want)
@@ -2234,6 +2235,38 @@ class FindTests(unittest.TestCase):
                     self.assertEqual([self.played(library, **how).lands[1:] for how in (
                         {"untapped_from": 1}, {"untapped_from": 4}, {}, {"goes": (self.TAPPED,)})],
                         [[land] for land in want])
+
+    def test_a_land_that_would_make_no_mana_is_no_better_than_a_tapped_one(self):
+        # The Sieve makes one mana of any colour beside a Marsh, else nothing.
+        # {W} out: the Heath, tapped, for its {G}. Beside the Well, a Marsh
+        # that makes {G}: the Sieve, for its mana this turn, and where both
+        # enter tapped for two new colours, {W} and {U}, against one.
+        with patch.dict(self.LANDS, {"Sieve": engine.Land("", richer=("WUG", engine.NeedsLand("Marsh")),
+                                                          types="Meadow")}):
+            for out, found in (("Bog", "Heath"), ("Well", "Sieve")):
+                for how in ({"untapped_from": 1}, {"untapped_from": 4}, {}, {"goes": (self.TAPPED,)}):
+                    for library in (["Heath", "Sieve"], ["Sieve", "Heath"]):
+                        with self.subTest(out=out, library=library, **how):
+                            self.assertEqual(self.played(library, out, **how).lands[1:], [found])
+
+    def test_a_paid_mulligan_takes_a_fetch_land_by_an_untapped_find(self):
+        # The paid seven: the Delta, the Heath, tapped, and five Fields. No
+        # land out, the Delta would find the Sieve, which makes nothing yet but
+        # enters untapped, rather than the Heath: the Heath goes. (By the land
+        # drop's find, a Heath, the Delta would, the earlier name.) No fetch
+        # land of a deck finds a land that makes nothing.
+        deck = engine.ManaDeck("probe-deck", "WUG", "{9}", rocks={}, searches={}, lands={
+            "Field": self.LANDS["Field"], "Heath": self.LANDS["Heath"], "Delta": engine.Fetch("Meadow", 1),
+            "Sieve": engine.Land("", richer=("WUG", engine.NeedsLand("Marsh")), types="Meadow"),
+            "Fen": engine.Land("G", types="Marsh")})
+        metadata = {**{name: {"type_line": "Land"} for name in deck.lands}, "Blank": {"type_line": "Sorcery"}}
+        for library in (["Heath", "Sieve"], ["Sieve", "Heath"]):
+            with self.subTest(library=library):
+                order = [*library, *["Blank"] * 10, "Delta", "Heath", *["Field"] * 5]
+                with patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    game = engine.ManaEngine(deck).commander_mulligan(list(order), metadata, set(deck.lands))
+                self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
+                                 (2, "Heath", ["Delta", *["Field"] * 5]))
 
     def test_a_land_out_counts_the_colour_it_is_granted(self):
         # Beside the Well, {C} of its own and {G} as a Marsh, the Field's {W} is
@@ -4349,7 +4382,8 @@ class DeclarationTests(unittest.TestCase):
                                        "", " ", "Meadow ", " Meadow", "Meadow  Marsh", "Medow", "Meadow Medow",
                                        "Field", ("Meadow",), None)))),
             ("an Aura not filled in", {"creatures": {"Odd Vine": engine.LandAura}}, "Odd Vine"),
-            *((f"an Aura for a land that {label}", {"lands": {**no_copies, "Odd Land": odd}, **aura("G", "Meadow")},
+            *((f"an Aura for a land that {label}", {
+                "lands": {**no_copies, "Odd Land": odd}, "searches": {}, **aura("G", "Meadow")},
                "Odd Vine: LandAura(") for label, odd in (
                 ("makes nothing until its condition holds", engine.Land(
                     "", types="Meadow", richer=("WG", engine.NeedsArtifact()))),
@@ -4429,6 +4463,11 @@ class DeclarationTests(unittest.TestCase):
             ("a search for a land type no land has", search("Isle", to_hand), "Odd Map"),
             ("a search whose second land type no land has", search("Meadow Isle", to_hand), "Odd Map"),
             ("a search for no land type", search("", to_hand), "Odd Map"),
+            ("a search that can find a land that waits for other mana", {"searches": {
+                "Odd Map": engine.LandSearch("Glade Marsh", to_hand)}, "lands": {
+                    **self.GOOD["lands"], "Odd Land": engine.Land("C", richer=("WG", engine.NeedsOtherMana("W")),
+                                                                  types="Marsh")}},
+             "Odd Map is not read beside Odd Land: "),
             ("a search for a land by its name", search("Field", to_hand), "Odd Map"),
             ("a creature that is no Creature", {"creatures": {"Odd Druid": SimpleNamespace(makes="W")}}, "Odd Druid"),
             ("a creature of another colour", {"creatures": {"Odd Druid": engine.Creature("U")}}, "Odd Druid"),

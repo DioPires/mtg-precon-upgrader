@@ -158,13 +158,13 @@ class LandTests(unittest.TestCase):
         # is a type; The Seedcore could produce any colour ("{T}: Add one
         # mana of any color. Spend this mana only to cast Phyrexian creature
         # spells.": the Pool copies the type, not the restriction). With no
-        # other land out it goes after every untapped land and before Path of
-        # Ancestry, which enters tapped.
+        # other land out it goes after Path of Ancestry too, which enters
+        # tapped and brings colours.
         for hand, want in (
                 # The Swamp; then the Pool copies {B}.
                 ([POOL, "Swamp"], [(1, 0, 0, 1, 0), (2, 0, 0, 2, 0)]),
-                # The Pool (nothing); Path enters tapped and the Pool copies it.
-                ([POOL, "Path of Ancestry"], [(0, 0, 0, 0, 0), (1, 1, 1, 1, 1)]),
+                # Path, tapped; then the Pool copies it, untapped by now.
+                ([POOL, "Path of Ancestry"], [(0, 0, 0, 0, 0), (2, 2, 2, 2, 2)]),
                 # Inkmoth Nexus: "{T}: Add {C}."; the Pool copies {C}.
                 ([POOL, NEXUS], [(1, 0, 0, 0, 0), (2, 0, 0, 0, 0)]),
                 # The Seedcore; then each of the two makes any of W/U/B/G.
@@ -882,9 +882,10 @@ class MulliganTests(unittest.TestCase):
                 (["Swamp", "Island", "Forest", "Overgrown Tomb", LLANOWAR, BIRDS, HIERARCH], LLANOWAR),
                 # Five lands: a real land before Agadeem's Awakening, and of
                 # those the one the land drop takes last on an empty
-                # battlefield: the Citadel, tapped; the Moor, tapped, of two
-                # colours; the Delta, with nothing to find; the Pool, which
-                # copies nothing yet; the Forest, by name.
+                # battlefield, where the Pool, which copies nothing yet, counts
+                # as untapped here: the Citadel, tapped; the Moor, tapped, of
+                # two colours; the Delta, with nothing to find; the Pool; the
+                # Forest, by name.
                 (["Swamp", "Island", AGADEEM, CITADEL, POOL, LLANOWAR, BIRDS], CITADEL),
                 (["Swamp", "Island", MOOR, CITADEL, POOL, LLANOWAR, BIRDS], MOOR),
                 (["Swamp", POOL, BASTION, DELTA, "Brushland", LLANOWAR, BIRDS], DELTA),

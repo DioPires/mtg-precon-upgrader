@@ -24,7 +24,10 @@ these):
 - Reflecting Pool copies what the other lands out could produce, The
   Seedcore's any colour among it and free of the restriction, whatever each
   land costs to use; the {C} it could copy beside a colour pays for nothing: no
-  cost here asks for {C}. Alone it makes nothing.
+  cost here asks for {C}. Alone it makes nothing, so the land drop ranks it
+  with the lands that enter tapped (owner decision 2026-12-30), and among them
+  by the usual terms: it makes no colour, so after each that brings one, and
+  before a fetch land with nothing to find.
 - Turbulent Moor enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
 - Agadeem's Awakening is played as the land on its back alone, Agadeem, the

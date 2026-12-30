@@ -30,11 +30,14 @@ Bluffs, whose {U/R} pays for no spell, gets none of them. What this misreads:
   colour (``placed_as_colourless``), since a player plays the basic first. It
   goes after every untapped land that makes a colour, but for a spell // land
   card whose colour a land out makes; before a Cascade Bluffs that would make
-  {C} alone, Riptide Laboratory, a Reflecting Pool with nothing to copy and any
-  land that would enter tapped. Each land that goes down first delays its
-  colour: reads low. (Cavern, two Islands and Harmonic Prodigy in the hand: the
-  second Island goes down on turn 2 and the Prodigy waits for turn 3, where the
-  Cavern could have paid its {R}.)
+  {C} alone, Riptide Laboratory, any land that would enter tapped and a
+  Reflecting Pool with nothing to copy. Each land that goes down first delays
+  its colour: reads low. (Cavern, two Islands and Harmonic Prodigy in the hand:
+  the second Island goes down on turn 2 and the Prodigy waits for turn 3, where
+  the Cavern could have paid its {R}.)
+- Reflecting Pool with nothing to copy ranks in the land drop with the lands
+  that enter tapped (owner decision 2026-12-30), and among them by the usual
+  terms: it makes no colour, so after each that brings one.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):

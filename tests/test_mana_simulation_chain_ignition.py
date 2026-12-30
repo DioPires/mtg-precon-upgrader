@@ -237,16 +237,22 @@ def by_turn(stats, key, turns):
 class ReflectingPoolTests(unittest.TestCase):
     def test_the_pool_reads_the_other_lands_tapped_ones_included(self):
         # The kept seven: Reflecting Pool, Valakut Awakening // Valakut
-        # Stoneforge and five fillers. Turn 1: the Pool (the modal land is
-        # played last); it is the only land, so it makes nothing. Turn 2:
-        # Valakut Stoneforge enters tapped; the Pool makes {R}, the one type
-        # the Stoneforge could produce. Turn 3: the Stoneforge {R} and the
-        # Pool {R}: two red, no blue.
+        # Stoneforge and five fillers. Turn 1: the Stoneforge, tapped (the
+        # Pool, the only land, would make nothing). Turn 2: the Pool makes
+        # {R}, the one type the Stoneforge could produce, and so does the
+        # Stoneforge: two red, no blue; turn 3 the same.
         stats = pinned_game([POOL, STONEFORGE] + [RUN_FILLER] * 5)
         self.assertEqual(
             (by_turn(stats, "mana_by_turn", (1, 2, 3)), by_turn(stats, "r_by_turn", (1, 2, 3)),
              by_turn(stats, "u_by_turn", (1, 2, 3)), stats["tapped_land_turns"]),
-            ([[0], [1], [2]], [[0], [1], [2]], [[0], [0], [0]], {1: 0, 2: 1}))
+            ([[0], [2], [2]], [[0], [2], [2]], [[0], [0], [0]], {1: 1, 2: 0}))
+
+    def test_a_tapped_land_is_copied_the_turn_it_enters(self):
+        # Turn 1 an Island, turn 2 the Pool, {U}. Turn 3, the Stoneforge
+        # drawn, tapped: two mana still, the Pool's now {U} or {R}.
+        stats = pinned_game(["Island", POOL] + [RUN_FILLER] * 5, [RUN_FILLER] * 11 + [STONEFORGE] + [RUN_FILLER] * 2)
+        self.assertEqual([by_turn(stats, key, (2, 3)) for key in ("mana_by_turn", "u_by_turn", "r_by_turn")],
+                         [[[2], [2]], [[2], [2]], [[0], [1]]])
 
     def test_beside_an_island_the_pool_makes_blue_only(self):
         # The kept seven: Reflecting Pool, Island and five fillers. Turn 1:
@@ -804,28 +810,31 @@ class LandEntryTests(unittest.TestCase):
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order, written lowest first: a fetch land with nothing
-    to find; a land that would enter tapped; then the fewer colours no land
-    out makes; a spell // land card before a real land; the fewer colours; the
-    fewer kinds of mana ({C} of Shivan Reef and Cascade Bluffs is one); a tie
-    goes to the later name. Cavern of Souls counts as no colour, and above
-    Riptide Laboratory for its three kinds. Frostboil Snarl is tapped in both
-    lists: no neighbour of it there is an Island or Mountain card."""
+    to find; a land with no mana this turn, one that would enter tapped or has
+    nothing to copy; then the fewer colours no land out makes; a spell // land
+    card before a real land; the fewer colours; the fewer kinds of mana ({C} of
+    Shivan Reef and Cascade Bluffs is one); a tie goes to the later name.
+    Cavern of Souls counts as no colour, and above Riptide Laboratory for its
+    three kinds. Frostboil Snarl is tapped in every list: no neighbour of it
+    there is an Island or Mountain card."""
 
     TWO_COLOURS = ["City of Brass", "Command Tower", "Exotic Orchard", "Fiery Islet", "Mana Confluence"]
     # On an empty battlefield, where Reflecting Pool makes nothing, Cascade
     # Bluffs {C} and Riverpyre Verge {R}, and no library holds an Island.
     REAL = [
         "Polluted Delta",
+        POOL,
         SNARL, "Stormcarved Coast", "Sulfur Falls", "Turbulent Springs",
-        POOL, BLUFFS, "Riptide Laboratory", "Cavern of Souls"]
+        BLUFFS, "Riptide Laboratory", "Cavern of Souls"]
     COLOURED = [
         "Island", "Mountain", OTAWARA, VERGE,
         *TWO_COLOURS, "Riverglide Pathway // Lavaglide Pathway", "Spirebluff Canal", "Steam Vents",
         "Training Center", "Shivan Reef"]
-    ORDER = [REAL[0], STONEFORGE, *REAL[1:], LABORATORY, PEAK, SPRINGS, *COLOURED]
+    ORDER = [*REAL[:2], STONEFORGE, *REAL[2:], LABORATORY, PEAK, SPRINGS, *COLOURED]
 
-    # The paid mulligan's: every real land before a spell // land card.
-    BOTTOM_ORDER = [*REAL, *COLOURED, STONEFORGE, LABORATORY, PEAK, SPRINGS]
+    # The paid mulligan's: every real land before a spell // land card, and
+    # the Pool, with nothing to copy yet, among the untapped lands all the same.
+    BOTTOM_ORDER = [REAL[0], *REAL[2:6], POOL, *REAL[6:], *COLOURED, STONEFORGE, LABORATORY, PEAK, SPRINGS]
 
     # On turn 4 beside three Shivan Reefs: no colour is new; Spirebluff Canal
     # and, with no Island or Mountain out, Sulfur Falls enter tapped, and the
@@ -866,6 +875,14 @@ class LandOrderTests(unittest.TestCase):
             for hand in ([other, SNARL, "Island"], [SNARL, other, "Island"]):
                 with self.subTest(hand=hand):
                     self.assertEqual(self.held(hand), sorted({*hand} - {played_first}))
+
+    def test_the_bluffs_count_the_pool_that_would_copy_them(self):
+        # T1 Riptide Laboratory, T2 the Pool: {C}{C}. T3 the Bluffs or an
+        # Island, drawn: beside the Bluffs the Pool makes {U} or {R}, which
+        # opens the Bluffs' own, two missing colours to one. (The Island: no
+        # {R}.)
+        self.assertEqual(played(["Riptide Laboratory", POOL], [BLANK, BLUFFS, "Island"], last=3)[0],
+                         [(1, 0, 0), (2, 0, 0), (3, 2, 2)])
 
     def test_the_pool_beside_an_island_stands_among_the_lands_of_one_colour(self):
         # The Delta goes first and finds the Island; the Pool then makes {U}:

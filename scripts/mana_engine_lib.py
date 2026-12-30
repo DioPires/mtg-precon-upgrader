@@ -141,7 +141,8 @@ class NeedsOtherMana:
     """A condition of a land's ``richer`` mana: another permanent, out and
     untapped as the turn's cards begin to be cast, makes a mana that ``makes``
     writes: "UR", one that may be blue or red; "UR C", one of those or a
-    colourless one. A land that itself waits for other mana does not count."""
+    colourless one. A land that itself waits for other mana does not count. A
+    deck declares no search (``LandSearch``) that could find the land."""
     makes: str
 
 
@@ -337,7 +338,11 @@ class LandPlace(NamedTuple):
     read it, and nothing else ranks a land (``Game.place`` fills it in). What a
     land would make is read on the board as it stands: its ``richer`` mana when
     its condition holds, what a land that copies finds to copy, a mana that a
-    land out ``grants``, and either face of a land of two.
+    land out ``grants``, and either face of a land of two. One that would make
+    none there (Reflecting Pool with nothing to copy, Cabal Coffers below three
+    Swamps) is no more usable this turn than one that enters tapped; but a paid
+    mulligan does not ask it, since the empty battlefield it reads says nothing
+    of where the land will stand.
 
     A fetch land in the hand takes the place of the land it would find, as a
     real land of its own name; with nothing to find it goes after every other
@@ -348,7 +353,7 @@ class LandPlace(NamedTuple):
     it beside one (a pain land), or where a land that copies finds it. A colour
     that a land out grants brings no {C} into the count: beside Urborg, Tomb of
     Yawgmoth, High Market ("{T}: Add {C}.") counts one kind, the {B}."""
-    usable: bool        # enters untapped, for life or not, and is no creature, whether or not it would make mana
+    usable: bool        # its mana is there this turn: enters untapped, for life or not, is no creature, makes some
     new_colours: int    # the deck's colours it would make that no land out makes; rocks do not count
     real_land: bool     # its front face is a land: a spell // land card can still be the spell
     colours: int        # the deck's colours it would make
@@ -706,6 +711,11 @@ class ManaDeck:
                     and all(isinstance(goes, Goes) for goes in search.goes)):
                 raise self.refusal(f"{name}: {search} is not read: it finds land types of the deck, "
                                    "and each land goes where Goes says")
+            waits = [land for land in self.lands_of(search.finds)
+                     if self.lands[land].richer and isinstance(self.lands[land].richer[1], NeedsOtherMana)]
+            if waits:
+                raise self.refusal(f"{name} is not read beside {' and '.join(sorted(waits))}: it could find a land "
+                                   "that waits for other mana, which would count the mana that paid for the search")
         for name, creature in self.creatures.items():
             if not (isinstance(creature, CreatureColours | AddsToLands | LandAura) or isinstance(creature, Creature)
                     and self.reads_mana(creature.makes) and is_kind(creature.per)
@@ -1503,6 +1513,19 @@ class Game:
                 return (bits_of(made) & COLOURED | brought,)
         return made
 
+    def would_make(self, name: str) -> Pool:
+        """The mana of a land that would come out now, read with it out: a land
+        that waits for other mana can have it of one that copies, which copies
+        what this one could make."""
+        if name not in self.engine.waiting:
+            return self.land_makes(name)
+        self.lands.append(name)
+        self.came_out.append(self.turn)
+        made = self.land_makes(name)
+        self.lands.pop()
+        self.came_out.pop()
+        return made
+
     def holds(self, condition: NeedsLand | NeedsOtherMana | NeedsArtifact | EnteredOrLand, entered: bool) -> bool:
         """Whether the condition of a land's ``richer`` mana holds; ``entered``
         as in ``land_makes``."""
@@ -1526,31 +1549,33 @@ class Game:
                     out |= mana
         return out & COLOURED
 
-    def place(self, name: str, tapped: bool, out: int, fetch: str = "") -> LandPlace:
+    def place(self, name: str, tapped: bool, out: int, fetch: str = "", mulligan: bool = False) -> LandPlace:
         """The place of a land that would come out now, ``tapped`` or not,
         beside lands that make the colours ``out`` (``colours_out``); with
-        ``fetch``, that of the fetch land in the hand that would find it."""
-        engine, made = self.engine, self.land_makes(name)
+        ``fetch``, that of the fetch land in the hand that would find it; for a
+        paid ``mulligan``, whether or not it would make mana."""
+        engine, made = self.engine, self.would_make(name)
         colourless_too = made != () and (name in engine.colourless_too or name in engine.copies and any(
             engine.could_make[other] & COLOURLESS for other in self.lands))
-        key = name, made, tapped, out, colourless_too, fetch
+        key = name, made, tapped, out, colourless_too, fetch, mulligan
         if (place := self.cards.places.get(key)) is None:
             land, kinds = self.deck.lands[name], bits_of(made) & (COLOURED | COLOURLESS) | COLOURLESS * colourless_too
             colours = 0 if land.placed_as_colourless else kinds & COLOURED
             place = self.cards.places[key] = LandPlace(
-                not (tapped or land.creature), (colours & ~out).bit_count(),
+                (made != () or mulligan) and not (tapped or land.creature), (colours & ~out).bit_count(),
                 self.cards.is_a(name, "Land"), colours.bit_count(), kinds.bit_count(), fetch or name)
         return place
 
-    def land_rank(self, name: str, out: int) -> LandPlace:
-        """The place in the land drop of a land in the hand."""
+    def land_rank(self, name: str, out: int, mulligan: bool = False) -> LandPlace:
+        """The place of a land in the hand, in the land drop or for a paid
+        ``mulligan``."""
         land = self.engine.land(name)
         if not isinstance(land, Fetch):
-            return self.place(name, self.enters_tapped(name), out)
-        found = self.would_find(land, out)
+            return self.place(name, self.enters_tapped(name), out, mulligan=mulligan)
+        found = self.would_find(land, out, mulligan)
         if found is None:
             return LandPlace(False, -1, True, 0, 0, name)
-        return self.place(found, self.found_tapped(land, found), out, name)
+        return self.place(found, self.found_tapped(land, found), out, name, mulligan)
 
     def put_land(self, name: str, tapped: bool) -> Pool:
         """Returns the mana the land adds to the turn's."""
@@ -1847,11 +1872,12 @@ class Game:
         return max(self.engine.of_types[types].intersection(self.library),
                    key=lambda name: self.place(name, tapped or self.enters_tapped(name), out), default=None)
 
-    def would_find(self, land: Fetch, out: int) -> str | None:
+    def would_find(self, land: Fetch, out: int, mulligan: bool = False) -> str | None:
         """The land of the library that a fetch land finds, beside lands that
-        make the colours ``out``."""
-        return max(self.engine.of_types[land.finds].intersection(self.library), key=lambda name: self.place(
-            name, self.found_tapped(land, name), out).found(self.deck.lands[name].pays_life), default=None)
+        make the colours ``out``, or for a paid ``mulligan`` would."""
+        return max(self.engine.of_types[land.finds].intersection(self.library), default=None, key=lambda name: (
+            self.place(name, self.found_tapped(land, name), out, mulligan=mulligan)
+            .found(self.deck.lands[name].pays_life)))
 
     def found_tapped(self, land: Fetch, found: str) -> bool:
         """Whether the land that a fetch land finds enters tapped."""
@@ -2405,7 +2431,7 @@ class ManaEngine(Simulation):
         return set() if self.sources.isdisjoint(game.hand) else OpeningHand(game).castable()
 
     def land_rank(self, game: Game, name: str) -> tuple:
-        return game.land_rank(name, game.colours_out()).bottomed()
+        return game.land_rank(name, game.colours_out(), mulligan=True).bottomed()
 
     # Statistics
 

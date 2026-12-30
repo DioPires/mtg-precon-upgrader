@@ -131,15 +131,14 @@ def by_turn(stats, key, turns):
 class ReflectingPoolTests(unittest.TestCase):
     def test_the_pool_reads_the_other_lands_tapped_ones_included(self):
         # The kept seven: Reflecting Pool, Bojuka Bog and five fillers. Turn
-        # 1: the Pool (untapped, Bog enters tapped); it is the only land, so
-        # it makes nothing. Turn 2: Bog enters tapped; the Pool makes {B},
-        # the one type Bog could produce. Turn 3: Bog {B} and the Pool {B}:
-        # two black, no red.
+        # 1: the Bog, tapped (the Pool, the only land, would make nothing).
+        # Turn 2: the Pool makes {B}, the one type the Bog could produce, and
+        # so does the Bog: two black, no red; turn 3 the same.
         stats = pinned_game([POOL, "Bojuka Bog"] + [FILLER] * 5)
         self.assertEqual(
             (by_turn(stats, "mana_by_turn", (1, 2, 3)), by_turn(stats, "b_by_turn", (1, 2, 3)),
              by_turn(stats, "r_by_turn", (1, 2, 3)), stats["tapped_land_turns"]),
-            ([[0], [1], [2]], [[0], [1], [2]], [[0], [0], [0]], {1: 0, 2: 1}))
+            ([[0], [2], [2]], [[0], [2], [2]], [[0], [0], [0]], {1: 1, 2: 0}))
 
     def test_beside_a_swamp_the_pool_makes_black_only(self):
         # The kept seven: Reflecting Pool, Swamp and five fillers. Turn 1:
@@ -776,7 +775,8 @@ class MulliganTests(unittest.TestCase):
         # the dearest rock of a hand of fewer than five lands, the first drawn
         # among equals (a seven is drawn from its last card). With five or
         # more, a land: the lowest in the order of the land drop, no spell //
-        # land card while a real land is held.
+        # land card while a real land is held, and no land for making nothing
+        # yet: Bojuka Bog, tapped, before Shadowblood Ridge.
         for seven, bottom in ((["Swamp"] * 3 + [PETAL, SIGNET, "Skullclamp", FILLER], FILLER),
                               (["Swamp"] * 3 + [PETAL, SIGNET, STONE, "Skullclamp"], "Skullclamp"),
                               (["Swamp"] * 3 + [PETAL, SOL_RING, SIGNET, TALISMAN], TALISMAN),
@@ -826,18 +826,18 @@ class LandDropTests(unittest.TestCase):
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order, written lowest first: a fetch land with nothing
-    to find; a land that would enter tapped before one that would not; then the
-    fewer colours that no land out makes; then the two spell // land cards;
-    then the fewer colours and the fewer kinds of mana, {C} one of them; a tie
-    goes to the later name."""
+    to find; a land with no mana this turn, tapped or with nothing to make it
+    from, before one with some; then the fewer colours that no land out makes;
+    then the two spell // land cards; then the fewer colours and the fewer
+    kinds of mana, {C} one of them; a tie goes to the later name."""
 
     # On an empty battlefield, where Reflecting Pool and Shadowblood Ridge make
     # nothing and the Spire {C}.
     ORDER = [
         MIRE, PASSAGE, VISTA,
+        POOL, RIDGE,
         MALAKIR, BOG, MINES,
         "Dragonskull Summit", "Haunted Ridge", MARSH, CRATER,
-        POOL, RIDGE,
         HALLS, MARKET, SPIRE, GARDENS, VAULT, FAULT,
         FELL, FURNACE, "Mountain", "Swamp", WHISPERS,
         "Blackcleave Cliffs", CRYPT, "City of Brass", "Command Tower", "Exotic Orchard", "Luxury Suite",
@@ -877,6 +877,20 @@ class LandOrderTests(unittest.TestCase):
                 self.assertEqual((self.held(hand, last=3), self.held(hand, last=4)),
                                  (sorted([lower, higher]), [lower]))
 
+    def test_the_ridge_counts_the_pool_that_would_copy_it(self):
+        # The Pool alone is out and makes nothing. With the Ridge beside it, it
+        # makes a colour the Ridge could produce, which pays the Ridge's {1}:
+        # before the Bog, tapped. No played game of the deck gets there: either
+        # land in the hand goes down before the Pool, and a turn draws one.
+        for hand in ([RIDGE, BOG], [BOG, RIDGE]):
+            with self.subTest(hand=hand):
+                game = kept([POOL], bottom=hand)
+                game.start_turn(2)
+                game.hand = list(hand)
+                self.assertEqual((game.lands, game.land_to_play()), ([POOL], RIDGE))
+                game.play_land(RIDGE)
+                self.assertEqual((game.lands, len(game.pool())), ([POOL, RIDGE], 2))
+
     def test_the_pool_beside_a_swamp_stands_among_the_lands_of_one_colour(self):
         # T1 the Swamp; the Pool then makes {B}, no new colour: on T2 after the
         # Mountain and, by name, a second Swamp; before a land of {C} and Fell
@@ -888,8 +902,11 @@ class LandOrderTests(unittest.TestCase):
 
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Either of the two held six times. The place is that of the first
-        # land drop, but for the two spell // land cards, after every other.
-        order = [*(land for land in self.ORDER if land not in (MALAKIR, FELL)), MALAKIR, FELL]
+        # land drop, but for the two spell // land cards, after every other,
+        # and the Pool and the Ridge, after every tapped land.
+        order = [land for land in self.ORDER if land not in (MALAKIR, FELL, POOL, RIDGE)]
+        order[order.index(CRATER) + 1:order.index(CRATER) + 1] = [POOL, RIDGE]
+        order += [MALAKIR, FELL]
         for lower, higher in zip(order, order[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):

@@ -546,7 +546,8 @@ def castable(stats, *turns):
 
 
 class LandDropTests(unittest.TestCase):
-    """Which of the lands in the hand is played: an untapped land; then the
+    """Which of the lands in the hand is played: a land with mana that turn,
+    one that enters untapped and does not net nothing (Cabal Coffers); then the
     most colours that no land out makes; then the most colours; then the most
     kinds of mana, {C} one of them; then the later name, each land by what it
     would make on the turn. Each game holds two lands that change places if
@@ -710,10 +711,11 @@ class LandsOutTests(unittest.TestCase):
 
     def test_the_lands_of_one_colour_or_none(self):
         # The Castle, untapped from T2 on beside the Swamp, goes after the
-        # Mountain, whose {R} is missing. The Coffers net nothing.
+        # Mountain, whose {R} is missing. The Coffers net nothing beside one
+        # Swamp: after Leechridden Swamp, though it enters tapped.
         self.assertEqual(self.lands_out(
             [CASTLE, TOWER, GORGE, COFFERS, CAIRNS, BLANK, BLANK], ["Swamp", "Mountain", ASH, LEECHRIDDEN]),
-            ["Swamp", "Mountain", CASTLE, GORGE, TOWER, CAIRNS, ASH, COFFERS, LEECHRIDDEN])
+            ["Swamp", "Mountain", CASTLE, GORGE, TOWER, CAIRNS, ASH, LEECHRIDDEN, COFFERS])
 
     def test_the_same_lands_beside_urborg(self):
         # The Mountain makes both colours there, and Graven Cairns, whose card

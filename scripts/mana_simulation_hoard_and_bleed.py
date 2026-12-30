@@ -16,6 +16,11 @@ these):
   Reads high: beside a Swamp it pays {B}{B}. Reads low: beside a {C} it does
   not pay {B}{R}, and a mana that comes later in the turn, a Lotus Petal's or
   a rock's, does not open it.
+- While the Ridge would make nothing, and Reflecting Pool with no other land
+  out, the land drop ranks each with the lands that enter tapped (owner
+  decision 2026-12-30), and among them by the usual terms: each makes no
+  colour, so after a land that brings one, the Ridge before the Pool by name,
+  and both before a fetch land with nothing to find.
 - The Mycosynth Gardens makes {C} alone. Reads low: its mana of any colour for
   {1}, and its turning into a copy of an artifact of ours. Reflecting Pool
   copies those colours all the same, as the card says.
