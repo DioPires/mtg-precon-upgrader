@@ -181,7 +181,7 @@ uv run python experiments/blood-engine/bench/compare.py --json experiments/blood
 # --labels: stage1 first, which the others are set against, then those labels, today lto, ids, buffers, payment, records and threads.
 # --pairs GROUPS: chosen at the run, a multiple, for each layout, of twice its sides, Python one of them: with seven labels
 # 16, 32, 48 and so on. Another number is refused. Every binary plays on one thread but in the layout "one process", which the
-# labels that play on several threads have beside the others.
+# labels that play on several threads have beside the others. With 32 groups it took 51 min at a load of 3 to 72 (run 1).
 uv run python experiments/blood-engine/bench/compare.py --labels stage1 lto ids buffers payment records threads --pairs GROUPS --json experiments/blood-engine/bench/results/compare_867d9008_stage1b_runN.json
 
 # The shuffles' share of Python's loop: 100,000 games, 5 repeats a deck.
@@ -502,6 +502,8 @@ Stage 2 ports a second simulator, the goldfish: `simulate_goldfish_game` in `scr
 
 ## Results
 
+**Stage 1b, its final run** (2026-12-30, 32 groups a deck, a load of 3 to 72; `results.md`, The final run of stage 1b): with all six changes the engine alone takes 48.4, 58.9 and 43.2 times less CPU than Python on one core (anvil-chorus, zada-hedron-grinder, broodfire-hatchery) and 4.87, 5.25 and 4.16 times less than stage 1. End to end, Python's part of the work included, 36.5, 42.2 and 24.4 times less. Zada-hedron-grinder's three figures are of the nine groups in which Python ran fast, the other decks' of all 32; over all 32 zada-hedron-grinder has 69.2 and 48.1 against Python, swollen by a slow Python in that run, and 5.20 against stage 1. An export has gained nothing yet: the exporter still calls Python. The rest of this section is stage 1's own run.
+
 `bench/compare.py`, 100,000 games, n = 7 pairs a deck and layout after one warm-up pair, 2026-12-29 00:03 to 00:15 UTC, Apple M5 Pro, 18 cores, Python 3.13.13, Blood 0.0.26, binary sha1 `0914dc2b`. Void samples: 0, which rests on one distinct comparison a deck: the seeds are fixed, so each side's record is the same at every sample. Each pair ran Python first, as the script did then, so effects of the order are not controlled. Every raw sample: `bench/results/compare_867d9008_0914dc2b_run2.json`.
 
 This is run 2, on the final binary. After it, the benchmark scripts got argument checks and the no-overwrite rule, which change no timed region, and the adapter's `decoded`, which is inside Blood's end-to-end and parallel figures, got more checks: they add 0.002 to 0.003 s of CPU for anvil-chorus and zada-hedron-grinder and 0.005 to 0.007 s for broodfire-hatchery, under 0.5% of their CPU (measured once on 2026-12-29, raw output not kept; `results.md`, One-off measurements). Run 1 (`..._run1.json`, 2026-12-28, load 97 to 185) came before the adapter checked the binary's whole answer; its engine-alone CPU ratios are 10.3, 12.1 and 11.3, its end-to-end ones 9.8, 11.4 and 9.9. `results.md` has both side by side.
@@ -686,6 +688,28 @@ Those marked * were seen on trial sources of 2026-12-29 whose output was not kep
 - `match held { .Ok(value) => value, ... }` bound by `let` gives a copy of `value`, tables and all, and neither the compiler nor `blood lint` says so. `blood profile --alloc` did (`clone<...>`, once a run). Calling on in the arm reads it in place.
 - `std.perf`'s allocation counters are each thread's own: read outside a task they miss what it took. `blood profile --alloc` counts all threads.
 - The pool costs 233 kB in the binary (648 to 881), and nothing measurable on one thread.
+
+### Stage 1b as a whole: which kinds of change paid
+
+From the final run, which timed every binary in the same groups (`results.md`, The final run of stage 1b; `bench/results/final_run_steps_run1.txt`). It has no control, so the verdicts are those of each change's own section; its figure for each change in the engine's CPU on one core agrees with that change's own run. The peak memory does not always: `records` took 17, 17 and 23% off the binary's peak here, and 19, 20 and 41% in its own run. Each row is against the binary before it, in the order anvil-chorus, zada-hedron-grinder, broodfire-hatchery.
+
+| Kind of change | Engine's CPU, one core | As a multiple | End to end, one core, wall | Section of `results.md` |
+|---|---|---|---|---|
+| Ids in place of strings, tables read by id | 58, 58 and 52% less | 2.4, 2.4 and 2.1x | 54, 53 and 43% less | Change 2 |
+| Payment without lists | 35, 38 and 37% less | 1.5, 1.6 and 1.6x | 29, 30 and 26% less | Change 4 |
+| Storage reused from turn to turn and game to game | 12, 12 and 9% less | 1.14, 1.14 and 1.10x | 10, 11 and 7% less | Change 3 |
+| Flags alone, `--lto thin` | 8, 8 and 6% less | 1.09, 1.08 and 1.07x | 8, 7 and 5% less | Change 1 |
+| Records in arrays | 5, 9 and 7% less | 1.06, 1.10 and 1.08x | 4, 6 and 4% less | Change 5 |
+| Threads, on one thread | 1% less on each, within the noise in change 6 | 1.01x | 0, 1 and 1% less | Change 6 |
+| All six | 79, 81 and 76% less | 4.87, 5.20 and 4.16x | 74, 75 and 64% less | The final run |
+
+- **The port line for line gave 10.0, 11.3 and 10.4 times against Python in this run, writing it for Blood 4.2 to 5.2 times more** (zada-hedron-grinder's 11.3 in the groups in which Python ran fast; 12.9 over all). Two of the six changes, ids and payment, make most of the second. Their two multiples multiplied are 3.7, 3.8 and 3.3; that is arithmetic, not a timed combination: `buffers` came between them, and the two were never timed together alone.
+- **Profile again after each large change: the first ranking did not predict the second gain.** In stage 1's profile name lookup was 40 to 46% of the samples, allocating 17 to 22% and payment logic 6 to 13% (`results.md`, Between stages). Ids, aimed at the first, gave the most, 52 to 58%; but reused storage, aimed at allocating, gave 9 to 12%, and payment 35 to 38%. The profile taken after ids had 28 to 37% of the samples inside payment, whatever they did there, allocating included (`results.md`, Change 4), which is near what the change gave.
+- **Removing over 99% of the allocations left the peak nearly unchanged here.** `ids`, `buffers` and `payment` did so, and each left the binary's peak on one core within about 1% of the one before. It fell with `records` (17, 17 and 23%) and with `threads` on one thread (39, 37 and 46%), the changes to what is held at once: the records and the answer's text. What made it fall with `records` was not measured (`results.md`, Change 5).
+- **As the engine gets faster, what stands around it becomes the figure.** Python's part (the request, the answer read and checked, the merge) stayed at 0.07 to 0.21 s of CPU throughout: 6 to 16% of an end-to-end run with `stage1`, 25 to 44% with `threads`, and 73 to 86% of the wall time of one process on 16 threads. So records in arrays, 5 to 9% off the engine, are 4 to 6% off the whole. Measure that share early: it says when the next gain is no longer in the engine.
+- **In 16 processes the wall time gained least**: from stage 1 to the last binary 30, 27 and 20% less (1.42, 1.37 and 1.25x), where their CPU time fell by 70, 70 and 64%. Threads pay in one process that plays all the chunks, not in processes of one chunk each, where `threads` took 2 to 3% more CPU than `records` on two decks and 4% more memory in the largest process.
+- **Time the whole once at the end.** In the engine's CPU on one core, against stage 1, the direct figure came within 4% of the one chained from the six changes' own runs on two decks; on broodfire-hatchery it was 5.8% below it, 4.16 for 4.41, the intervals apart, though each change by itself agreed. Medians do not multiply: even this run's own six medians multiply to 4.23 there. Against Python it was 12.1% below, 43.2 for 49.2, and the first link, Python to `stage1`, was itself 6.5% below, 10.4 for 11.2, the intervals apart; the rest is not attributed.
+- **A ratio against Python needs Python's own samples looked at.** Its CPU for the same games fell into two regimes, about 10 and 15 s on zada-hedron-grinder, and the median ratio went with the slower: 69.2, or 58.9 in the fast groups, and end to end 48.1 or 42.2. The ratio between two binaries hardly moved (5.20 and 5.25).
 
 ### JSON, stdin, timing
 

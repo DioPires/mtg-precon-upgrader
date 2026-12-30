@@ -1,0 +1,143 @@
+Command, from the repository root, with the script below as rev.py: python3 rev.py
+Settings: no timing; it reads kept results files alone. Figures added to the documents after the final run's review: the medians without the first three groups, the groups in which Python ran fast end to end, `threads` against `records` in parallel, the adapter's share of the CPU in parallel, the largest worker against Python's, and each change's peak memory beside its own run's.
+--- rev.py
+import json,statistics as st
+B='experiments/blood-engine/bench/results/'
+R=json.load(open(B+'compare_867d9008_stage1b_run1.json')); L=list(R["binaries"]); med=st.median; M=2**20
+size=(R["pairs"]+1)*(len(L)+1)
+def groups(d,start,k=len(L)+1):
+    g=[{} for _ in range(R["pairs"]+1)]
+    for s in d["samples"][start:start+(R["pairs"]+1)*k]: g[s["pair"]][s["label"]]=s
+    return g[1:]
+print("1. absolute medians, anvil one core, all -> without groups 1-3")
+g=groups(R["decks"][0],0)
+F={"engine CPU":lambda s:s.get("loop_cpu_s") if s["label"]=="python" else s["binaries"][0]["cpu_s"],"loop wall":lambda s:s.get("loop_wall_s"),"e2e CPU":lambda s:s["cpu_s"],"e2e wall":lambda s:s["wall_s"],
+"binary peak MiB":lambda s:None if s["label"]=="python" else s["largest_child_peak_bytes"]/M,"driver peak MiB":lambda s:s["driver_peak_bytes"]/M}
+for n,f in F.items():
+    for l in ["python"]+L:
+        v=[f(x[l]) for x in g]
+        if v[0] is None: continue
+        a,b=med(v),med(v[3:]); print(f"  {n} {l}: {a:.3f} -> {b:.3f} {100*(b/a-1):+.1f}%")
+print("3. fast groups (<12.5)")
+for d in R["decks"]:
+    g=[x for x in groups(d,0) if x["python"]["loop_cpu_s"]<12.5]
+    for l in ("stage1","threads"):
+        print(" ",d["deck"],len(g),l,"engine %.2f e2e cpu %.2f wall %.2f"%(med(x["python"]["loop_cpu_s"]/x[l]["binaries"][0]["cpu_s"] for x in g),med(x["python"]["cpu_s"]/x[l]["cpu_s"] for x in g),med(x["python"]["wall_s"]/x[l]["wall_s"] for x in g)))
+print("6. threads vs records, parallel; 9. adapter's CPU share, parallel; 8. workers")
+for d in R["decks"]:
+    p=groups(d,size); o=groups(d,2*size,2)
+    for k in("cpu_s","wall_s"): r=med(x["threads"][k]/x["records"][k] for x in p); print(" ",d["deck"],k,f"now/before {r:.4f}, before/now {med(x['records'][k]/x['threads'][k] for x in p):.4f}")
+    for l in L:
+        sh=[(x[l]["cpu_s"]-sum(b["cpu_s"] for b in x[l]["binaries"])) for x in p]; q=[a/x[l]["cpu_s"]*100 for a,x in zip(sh,p)]
+        w=med(x["python"]["largest_child_peak_bytes"]/x[l]["largest_child_peak_bytes"] for x in p)
+        print(f"    {l}: n binaries {len(p[0][l]['binaries'])}, adapter {med(sh):.3f} s {med(q):.1f}% ({min(q):.0f} to {max(q):.0f}); largest worker python/label {w:.2f} ({100*(1/w-1):+.1f}%)")
+    w=med(x["python"]["largest_child_peak_bytes"]/x["threads"]["largest_child_peak_bytes"] for x in o); print("    one process:",f"{w:.2f} ({100*(1/w-1):+.1f}%)")
+print("2. the binary's peak on one core, now over before: this run (final_run_steps_run1.txt, part 1), then the change's own run; medians, 95% intervals")
+import re
+C={"lto":"stage1_lto_run1","ids":"lto_ids_run1","buffers":"ids_buffers_run2","payment":"buffers_payment_run4","records":"payment_records_run1","threads":"records_threads_run2"}
+deck=None
+for line in open(B+"final_run_steps_run1.txt").read().split("--- output")[1].split("\n2. ")[0].splitlines():
+    m=re.match(r"^(\S+), 32 groups",line); deck=m[1] if m else deck
+    m=re.match(r"  peak memory, one core, the binary: (\S+) to (\S+): (\S+) \((\S+) to (\S+)\)",line)
+    if m:
+        f=next(d for d in json.load(open(B+f"compare_stages_{C[m[2]]}.json"))["decks"] if d["deck"]==deck)["figures"]
+        k=[k for k in f if "peak" in k][0]; d=f[k]["change"]; a,b,c=map(float,m.group(3,4,5))
+        print(f"  {deck} {m[2]}: {a:.4f} ({b:.4f} to {c:.4f}); {d['median']:.4f} ({d['low']:.4f} to {d['high']:.4f})",'overlap' if b<=d['high'] and d['low']<=c else 'apart')
+--- output
+1. absolute medians, anvil one core, all -> without groups 1-3
+  engine CPU python: 11.015 -> 10.502 -4.7%
+  engine CPU stage1: 1.089 -> 1.057 -2.9%
+  engine CPU lto: 0.975 -> 0.965 -1.0%
+  engine CPU ids: 0.417 -> 0.413 -1.0%
+  engine CPU buffers: 0.358 -> 0.356 -0.4%
+  engine CPU payment: 0.236 -> 0.233 -1.1%
+  engine CPU records: 0.225 -> 0.221 -2.0%
+  engine CPU threads: 0.224 -> 0.220 -1.9%
+  e2e CPU python: 11.019 -> 10.506 -4.7%
+  e2e CPU stage1: 1.163 -> 1.128 -2.9%
+  e2e CPU lto: 1.047 -> 1.040 -0.7%
+  e2e CPU ids: 0.488 -> 0.485 -0.7%
+  e2e CPU buffers: 0.431 -> 0.428 -0.7%
+  e2e CPU payment: 0.307 -> 0.305 -0.5%
+  e2e CPU records: 0.301 -> 0.291 -3.3%
+  e2e CPU threads: 0.297 -> 0.292 -1.7%
+  e2e wall python: 11.107 -> 10.661 -4.0%
+  e2e wall stage1: 1.186 -> 1.134 -4.4%
+  e2e wall lto: 1.051 -> 1.045 -0.6%
+  e2e wall ids: 0.493 -> 0.488 -0.9%
+  e2e wall buffers: 0.433 -> 0.429 -0.8%
+  e2e wall payment: 0.308 -> 0.306 -0.7%
+  e2e wall records: 0.305 -> 0.294 -3.9%
+  e2e wall threads: 0.299 -> 0.293 -2.0%
+  binary peak MiB stage1: 18.805 -> 17.828 -5.2%
+  binary peak MiB lto: 18.336 -> 17.797 -2.9%
+  binary peak MiB ids: 17.945 -> 17.797 -0.8%
+  binary peak MiB buffers: 17.812 -> 17.812 +0.0%
+  binary peak MiB payment: 18.297 -> 17.734 -3.1%
+  binary peak MiB records: 15.000 -> 14.781 -1.5%
+  binary peak MiB threads: 9.602 -> 8.578 -10.7%
+  driver peak MiB python: 86.898 -> 86.703 -0.2%
+  driver peak MiB stage1: 89.102 -> 88.938 -0.2%
+  driver peak MiB lto: 89.148 -> 88.984 -0.2%
+  driver peak MiB ids: 89.477 -> 89.172 -0.3%
+  driver peak MiB buffers: 89.141 -> 89.047 -0.1%
+  driver peak MiB payment: 89.359 -> 89.141 -0.2%
+  driver peak MiB records: 90.070 -> 90.062 -0.0%
+  driver peak MiB threads: 90.094 -> 90.016 -0.1%
+3. fast groups (<12.5)
+  anvil-chorus 20 stage1 engine 9.73 e2e cpu 9.13 wall 9.12
+  anvil-chorus 20 threads engine 47.20 e2e cpu 35.40 wall 35.51
+  zada-hedron-grinder 9 stage1 engine 11.27 e2e cpu 10.48 wall 10.48
+  zada-hedron-grinder 9 threads engine 58.90 e2e cpu 42.18 wall 42.30
+  broodfire-hatchery 25 stage1 engine 10.41 e2e cpu 8.77 wall 8.77
+  broodfire-hatchery 25 threads engine 43.06 e2e cpu 24.28 wall 24.24
+6. threads vs records, parallel; 9. adapter's CPU share, parallel; 8. workers
+  anvil-chorus cpu_s now/before 1.0179, before/now 0.9824
+  anvil-chorus wall_s now/before 1.0193, before/now 0.9811
+    stage1: n binaries 16, adapter 0.130 s 9.1% (8 to 12); largest worker python/label 6.31 (-84.2%)
+    lto: n binaries 16, adapter 0.133 s 9.8% (9 to 11); largest worker python/label 6.30 (-84.1%)
+    ids: n binaries 16, adapter 0.131 s 20.7% (19 to 23); largest worker python/label 6.25 (-84.0%)
+    buffers: n binaries 16, adapter 0.136 s 22.9% (20 to 26); largest worker python/label 6.22 (-83.9%)
+    payment: n binaries 16, adapter 0.136 s 31.0% (28 to 37); largest worker python/label 6.23 (-83.9%)
+    records: n binaries 16, adapter 0.131 s 31.5% (30 to 37); largest worker python/label 10.40 (-90.4%)
+    threads: n binaries 16, adapter 0.143 s 32.5% (30 to 38); largest worker python/label 10.01 (-90.0%)
+    one process: 1.92 (-48.0%)
+  zada-hedron-grinder cpu_s now/before 1.0289, before/now 0.9719
+  zada-hedron-grinder wall_s now/before 1.0103, before/now 0.9898
+    stage1: n binaries 16, adapter 0.128 s 10.5% (9 to 12); largest worker python/label 6.32 (-84.2%)
+    lto: n binaries 16, adapter 0.126 s 11.0% (10 to 14); largest worker python/label 6.28 (-84.1%)
+    ids: n binaries 16, adapter 0.125 s 21.5% (20 to 25); largest worker python/label 6.23 (-84.0%)
+    buffers: n binaries 16, adapter 0.127 s 24.1% (22 to 29); largest worker python/label 6.20 (-83.9%)
+    payment: n binaries 16, adapter 0.132 s 34.0% (31 to 38); largest worker python/label 6.26 (-84.0%)
+    records: n binaries 16, adapter 0.127 s 35.1% (32 to 40); largest worker python/label 10.38 (-90.4%)
+    threads: n binaries 16, adapter 0.128 s 35.2% (32 to 40); largest worker python/label 9.96 (-90.0%)
+    one process: 1.86 (-46.2%)
+  broodfire-hatchery cpu_s now/before 0.9981, before/now 1.0019
+  broodfire-hatchery wall_s now/before 0.9917, before/now 1.0084
+    stage1: n binaries 16, adapter 0.274 s 16.2% (15 to 18); largest worker python/label 3.94 (-74.6%)
+    lto: n binaries 16, adapter 0.272 s 17.1% (16 to 19); largest worker python/label 3.93 (-74.5%)
+    ids: n binaries 16, adapter 0.269 s 29.3% (29 to 33); largest worker python/label 3.91 (-74.4%)
+    buffers: n binaries 16, adapter 0.273 s 31.4% (30 to 34); largest worker python/label 3.90 (-74.3%)
+    payment: n binaries 16, adapter 0.266 s 40.7% (40 to 43); largest worker python/label 3.92 (-74.5%)
+    records: n binaries 16, adapter 0.270 s 43.5% (42 to 46); largest worker python/label 12.20 (-91.8%)
+    threads: n binaries 16, adapter 0.269 s 43.4% (42 to 48); largest worker python/label 11.76 (-91.5%)
+    one process: 1.65 (-39.4%)
+2. the binary's peak on one core, now over before: this run (final_run_steps_run1.txt, part 1), then the change's own run; medians, 95% intervals
+  anvil-chorus lto: 1.0009 (0.9982 to 1.0022); 1.0040 (0.9977 to 1.0374) overlap
+  anvil-chorus ids: 0.9956 (0.9681 to 1.0004); 1.0072 (0.9786 to 1.0474) overlap
+  anvil-chorus buffers: 1.0018 (0.9961 to 1.0041); 1.0059 (0.9989 to 1.0183) overlap
+  anvil-chorus payment: 0.9956 (0.9947 to 0.9982); 1.0164 (0.9620 to 1.0339) overlap
+  anvil-chorus records: 0.8309 (0.8282 to 0.8335); 0.8124 (0.7823 to 0.8268) apart
+  anvil-chorus threads: 0.6057 (0.5787 to 0.6603); 0.6037 (0.5769 to 0.6307) overlap
+  zada-hedron-grinder lto: 1.0228 (0.9726 to 1.0573); 1.0164 (0.9891 to 1.0451) overlap
+  zada-hedron-grinder ids: 0.9893 (0.9467 to 1.0000); 0.9965 (0.9487 to 1.0166) overlap
+  zada-hedron-grinder buffers: 1.0044 (0.9771 to 1.0275); 1.0119 (0.9799 to 1.0660) overlap
+  zada-hedron-grinder payment: 0.9891 (0.9525 to 1.0000); 1.0260 (1.0007 to 1.0600) apart
+  zada-hedron-grinder records: 0.8259 (0.8125 to 0.8332); 0.7952 (0.7774 to 0.8022) apart
+  zada-hedron-grinder threads: 0.6297 (0.5820 to 0.6927); 0.5819 (0.5547 to 0.6225) overlap
+  broodfire-hatchery lto: 1.0004 (1.0004 to 1.0239); 0.9968 (0.9800 to 1.0010) overlap
+  broodfire-hatchery ids: 0.9984 (0.9770 to 1.0000); 0.9987 (0.9700 to 1.0003) overlap
+  broodfire-hatchery buffers: 1.0012 (1.0008 to 1.0024); 0.9802 (0.9522 to 1.0347) overlap
+  broodfire-hatchery payment: 0.9984 (0.9984 to 0.9986); 0.9883 (0.9413 to 1.0347) overlap
+  broodfire-hatchery records: 0.7747 (0.7744 to 0.7747); 0.5926 (0.5811 to 0.6170) apart
+  broodfire-hatchery threads: 0.5401 (0.5401 to 0.5411); 0.5507 (0.5413 to 0.5635) apart

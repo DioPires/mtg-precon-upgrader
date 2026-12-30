@@ -1,0 +1,509 @@
+Command, from the repository root, with the script below as steps.py: python3 steps.py compare_867d9008_stage1b_run1.json
+Settings: no timing; it reads kept results files alone (the final run's, the runs of the changes that the ledger's table "Stage 1b so far" quotes, and stage 1's against Python).
+--- steps.py
+"""Off the final run's samples: each binary against the one before it, group by group, and the ratios chained from
+the runs of the changes (compare_stages.py) beside the ones measured directly here. No figure of memory is chained."""
+import json, math, random, statistics, sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+RESULTS = Path("experiments/blood-engine/bench/results")
+RUN = json.loads((RESULTS / sys.argv[1]).read_text())
+LABELS = list(RUN["binaries"])
+CHANGES = {"lto": "stage1_lto_run1", "ids": "lto_ids_run1", "buffers": "ids_buffers_run2",
+           "payment": "buffers_payment_run4", "records": "payment_records_run1", "threads": "records_threads_run2"}
+STAGE_1 = "compare_867d9008_0914dc2b_run2.json"     # Python against stage 1, the run that the ledger quotes
+median = statistics.median
+
+
+def interval(draw, seed=20261229, times=10_000):
+    """2.5th and 97.5th percentiles of ``draw``, as compare_stages.py takes them."""
+    generator = random.Random(seed)
+    found = sorted(draw(generator) for _ in range(times))
+    tail = math.floor(0.025 * times)
+    return found[tail], found[-1 - tail]
+
+
+def again(generator, ratios):
+    return median(generator.choices(ratios, k=len(ratios)))
+
+
+def groups(deck, layout):
+    """Each timed group's samples by label. The layouts follow one another in the file, each with its warm-up group."""
+    size = (RUN["pairs"] + 1) * (len(LABELS) + 1)
+    start = {"one_core": 0, "parallel": size}[layout]
+    played = deck["samples"][start:start + size]
+    assert {each["side"] for each in played} == {f"python_{layout}", f"blood_{layout}"}
+    found = [{} for _ in range(RUN["pairs"] + 1)]
+    for each in played:
+        found[each["pair"]][each["label"]] = each
+    assert all(len(group) == len(LABELS) + 1 for group in found)
+    return found[1:]
+
+
+FIGURES = {"engine alone, one core, CPU": ("one_core", lambda s: s["binaries"][0]["cpu_s"]),
+           "loop, one core, wall": ("one_core", lambda s: s["loop_s"]),
+           "end to end, one core, CPU": ("one_core", lambda s: s["cpu_s"]),
+           "end to end, one core, wall": ("one_core", lambda s: s["wall_s"]),
+           "parallel, CPU": ("parallel", lambda s: s["cpu_s"]),
+           "parallel, wall": ("parallel", lambda s: s["wall_s"]),
+           "peak memory, one core, the binary": ("one_core", lambda s: s["largest_child_peak_bytes"]),
+           "peak memory, parallel, the largest binary": ("parallel", lambda s: s["largest_child_peak_bytes"])}
+
+
+def main():
+    assert all(deck["void_samples"] == 0 for deck in RUN["decks"])
+    print("1. Now over before, group by group: median (95% interval). No control stands beside them: no verdict.")
+    for deck in RUN["decks"]:
+        print(f"\n{deck['deck']}, {len(groups(deck, 'one_core'))} groups")
+        for name, (layout, read) in FIGURES.items():
+            played = groups(deck, layout)
+            for before, now in zip(LABELS, LABELS[1:]):
+                ratios = [read(group[now]) / read(group[before]) for group in played]
+                low, high = interval(lambda g: again(g, ratios))
+                print(f"  {name}: {before} to {now}: {median(ratios):.4f} ({low:.4f} to {high:.4f})")
+    print("\n2. CPU of the binary on one core, first over label: chained from the runs of the changes (the product of the "
+          "inverted medians; each run's pairs drawn again apart for the interval), and direct, off this run's groups.")
+    print("   And Python over label: chained on from " + STAGE_1 + ", and direct.")
+    old = {deck["deck"]: deck for deck in json.loads((RESULTS / STAGE_1).read_text())["decks"]}
+    runs = {label: {d["deck"]: d["figures"]["cpu_s"]["change"]["ratios"] for d in
+                    json.loads((RESULTS / f"compare_stages_{name}.json").read_text())["decks"]}
+            for label, name in CHANGES.items()}
+    for deck in RUN["decks"]:
+        print(f"\n{deck['deck']}")
+        played = groups(deck, "one_core")
+        cpu = FIGURES["engine alone, one core, CPU"][1]
+        python = old[deck["deck"]]["figures"]
+        python = python.get("stage1", python)["engine_one_core"]["cpu_s"]["python_over_blood"]["samples"]
+        for place, label in enumerate(LABELS):
+            chain = [runs[each][deck["deck"]] for each in LABELS[1:place + 1]]
+            for against, start, direct in (("stage1", [], [cpu(g["stage1"]) / cpu(g[label]) for g in played]),
+                                           ("python", [python], [g["python"]["loop_cpu_s"] / cpu(g[label])
+                                                                 for g in played])):
+                if against == label:
+                    continue
+                chained = math.prod([median(r) for r in start]) / math.prod(median(r) for r in chain)
+                a, b = interval(lambda g: math.prod([again(g, r) for r in start]) / math.prod(again(g, r) for r in chain))
+                c, d = interval(lambda g: again(g, direct))
+                print(f"  {against} over {label}: chained {chained:.3f} ({a:.3f} to {b:.3f}), direct {median(direct):.3f} "
+                      f"({c:.3f} to {d:.3f}), direct over chained {median(direct) / chained:.3f}, intervals "
+                      f"{'overlap' if a <= d and c <= b else 'apart'}")
+
+    print("\n3. When each group began and the one-minute load then. The harness records no time of a sample: these add up the "
+          "samples' own wall times from the run's start.")
+    at = datetime.fromisoformat(RUN["started"])
+    for deck in RUN["decks"]:
+        for place, each in enumerate(deck["samples"]):
+            if each["position"] == 1:
+                if each["pair"] == 0:
+                    print(f"\n{deck['deck']}, {each['side']} and beside it:", end="")
+                print(f" {each['pair']} {at:%H:%M:%S} {each['loadavg_before'][0]:.0f};", end="")
+            at += timedelta(seconds=each["whole_process"]["wall_s"])
+    print(f"\nThe sum ends {at:%H:%M:%S}; the report says {RUN['ended']}.")
+    out = [1, 2, 3]
+    print(f"\n4. {RUN['decks'][0]['deck']} on one core with all groups and without groups {out}, which another program's test "
+          "suite overlapped: medians (95% intervals, 2,000 resamples).")
+    played = groups(RUN["decks"][0], "one_core")
+    kept = [group for number, group in enumerate(played, 1) if number not in out]
+    for name, (layout, read) in FIGURES.items():
+        if layout != "one_core":
+            continue
+        own = (lambda s: s["loop_cpu_s"]) if name.startswith("engine") else read
+        for now in LABELS:
+            for against in dict.fromkeys(("python", LABELS[0], LABELS[max(LABELS.index(now) - 1, 0)])):
+                if against == now or (against == "python" and name.startswith("peak")):
+                    continue
+                said = []
+                for these in (played, kept):
+                    ratios = [(own if against == "python" else read)(g[against]) / read(g[now]) for g in these]
+                    low, high = interval(lambda g: again(g, ratios), times=2_000)
+                    said.append((median(ratios), f"{median(ratios):.3f} ({low:.3f} to {high:.3f})"))
+                print(f"  {name}: {against} over {now}: {said[0][1]}, without {said[1][1]}, "
+                      f"{(said[1][0] / said[0][0] - 1) * 100:+.1f}%")
+
+    print("\n5. Outside the binary, end to end: the sample's figure less its binary's (one core, one process), median, and its "
+          "share of the sample's figure, median (least to most). It is the adapter's: the request, the answer read and "
+          "checked, the merge.")
+    for deck in RUN["decks"]:
+        for name, side, key in (("one core, CPU", "blood_one_core", "cpu_s"), ("one core, wall", "blood_one_core", "wall_s"),
+                                ("one process on 16 threads, wall", "blood_one_process", "wall_s")):
+            for label in LABELS:
+                rest = [(s[key] - s["binaries"][0][key], (s[key] - s["binaries"][0][key]) / s[key]) for s in deck["samples"]
+                        if s["side"] == side and s["label"] == label and not s["warm_up"]]
+                if rest:
+                    share = [part * 100 for _, part in rest]
+                    print(f"  {deck['deck']}, {name}, {label}: {median(r for r, _ in rest):.3f} s, "
+                          f"{median(share):.0f}% ({min(share):.0f} to {max(share):.0f})")
+    print("\n6. Python's CPU on one core falls into two regimes on zada-hedron-grinder. The groups parted at 12.5 s of Python's "
+          "own CPU: medians. The parting is by Python's figure, so it leans the ratios against Python down in the first and up "
+          "in the second.")
+    cpu = FIGURES["engine alone, one core, CPU"][1]
+    for deck in RUN["decks"]:
+        played = groups(deck, "one_core")
+        print(f"  {deck['deck']}, Python's CPU s in the groups' order: "
+              + " ".join(f"{g['python']['loop_cpu_s']:.2f}" for g in played))
+        for name, held in (("under 12.5", lambda s: s < 12.5), ("12.5 and more", lambda s: s >= 12.5)):
+            part = [g for g in played if held(g["python"]["loop_cpu_s"])]
+            print(f"    {name}: {len(part)} groups, load before Python's sample {median(g['python']['loadavg_before'][0] for g in part):.1f}, "
+                  f"Python {median(g['python']['loop_cpu_s'] for g in part):.2f} s; Python over label "
+                  + ", ".join(f"{l} {median(g['python']['loop_cpu_s'] / cpu(g[l]) for g in part):.1f}" for l in LABELS)
+                  + "; stage1 over label " + ", ".join(f"{l} {median(cpu(g['stage1']) / cpu(g[l]) for g in part):.2f}" for l in LABELS[1:]))
+
+
+main()
+--- output
+1. Now over before, group by group: median (95% interval). No control stands beside them: no verdict.
+
+anvil-chorus, 32 groups
+  engine alone, one core, CPU: stage1 to lto: 0.9180 (0.9139 to 0.9253)
+  engine alone, one core, CPU: lto to ids: 0.4209 (0.4113 to 0.4249)
+  engine alone, one core, CPU: ids to buffers: 0.8782 (0.8653 to 0.8835)
+  engine alone, one core, CPU: buffers to payment: 0.6494 (0.6459 to 0.6543)
+  engine alone, one core, CPU: payment to records: 0.9463 (0.9397 to 0.9504)
+  engine alone, one core, CPU: records to threads: 0.9894 (0.9847 to 1.0001)
+  loop, one core, wall: stage1 to lto: 0.9189 (0.9133 to 0.9317)
+  loop, one core, wall: lto to ids: 0.4162 (0.4122 to 0.4215)
+  loop, one core, wall: ids to buffers: 0.8764 (0.8564 to 0.8812)
+  loop, one core, wall: buffers to payment: 0.6442 (0.6396 to 0.6495)
+  loop, one core, wall: payment to records: 0.9274 (0.9231 to 0.9408)
+  loop, one core, wall: records to threads: 0.9911 (0.9809 to 1.0075)
+  end to end, one core, CPU: stage1 to lto: 0.9240 (0.9188 to 0.9310)
+  end to end, one core, CPU: lto to ids: 0.4585 (0.4543 to 0.4642)
+  end to end, one core, CPU: ids to buffers: 0.8964 (0.8829 to 0.9027)
+  end to end, one core, CPU: buffers to payment: 0.7079 (0.7047 to 0.7133)
+  end to end, one core, CPU: payment to records: 0.9591 (0.9532 to 0.9655)
+  end to end, one core, CPU: records to threads: 1.0001 (0.9876 to 1.0051)
+  end to end, one core, wall: stage1 to lto: 0.9243 (0.9189 to 0.9372)
+  end to end, one core, wall: lto to ids: 0.4603 (0.4565 to 0.4665)
+  end to end, one core, wall: ids to buffers: 0.8978 (0.8728 to 0.9030)
+  end to end, one core, wall: buffers to payment: 0.7117 (0.7069 to 0.7176)
+  end to end, one core, wall: payment to records: 0.9620 (0.9510 to 0.9757)
+  end to end, one core, wall: records to threads: 0.9989 (0.9837 to 1.0091)
+  parallel, CPU: stage1 to lto: 0.9292 (0.9235 to 0.9379)
+  parallel, CPU: lto to ids: 0.4792 (0.4746 to 0.4861)
+  parallel, CPU: ids to buffers: 0.9185 (0.9104 to 0.9300)
+  parallel, CPU: buffers to payment: 0.7523 (0.7375 to 0.7610)
+  parallel, CPU: payment to records: 0.9450 (0.9361 to 0.9633)
+  parallel, CPU: records to threads: 1.0179 (1.0036 to 1.0340)
+  parallel, wall: stage1 to lto: 0.9581 (0.9161 to 0.9901)
+  parallel, wall: lto to ids: 0.7340 (0.7034 to 0.7669)
+  parallel, wall: ids to buffers: 0.9904 (0.9620 to 1.0287)
+  parallel, wall: buffers to payment: 0.9714 (0.9545 to 1.0163)
+  parallel, wall: payment to records: 0.9428 (0.8870 to 1.0036)
+  parallel, wall: records to threads: 1.0193 (1.0007 to 1.0670)
+  peak memory, one core, the binary: stage1 to lto: 1.0009 (0.9982 to 1.0022)
+  peak memory, one core, the binary: lto to ids: 0.9956 (0.9681 to 1.0004)
+  peak memory, one core, the binary: ids to buffers: 1.0018 (0.9961 to 1.0041)
+  peak memory, one core, the binary: buffers to payment: 0.9956 (0.9947 to 0.9982)
+  peak memory, one core, the binary: payment to records: 0.8309 (0.8282 to 0.8335)
+  peak memory, one core, the binary: records to threads: 0.6057 (0.5787 to 0.6603)
+  peak memory, parallel, the largest binary: stage1 to lto: 1.0012 (1.0000 to 1.0049)
+  peak memory, parallel, the largest binary: lto to ids: 1.0097 (1.0073 to 1.0122)
+  peak memory, parallel, the largest binary: ids to buffers: 1.0048 (1.0024 to 1.0072)
+  peak memory, parallel, the largest binary: buffers to payment: 0.9976 (0.9952 to 1.0012)
+  peak memory, parallel, the largest binary: payment to records: 0.5983 (0.5964 to 0.6000)
+  peak memory, parallel, the largest binary: records to threads: 1.0403 (1.0364 to 1.0407)
+
+zada-hedron-grinder, 32 groups
+  engine alone, one core, CPU: stage1 to lto: 0.9236 (0.9105 to 0.9323)
+  engine alone, one core, CPU: lto to ids: 0.4235 (0.4198 to 0.4290)
+  engine alone, one core, CPU: ids to buffers: 0.8755 (0.8571 to 0.8923)
+  engine alone, one core, CPU: buffers to payment: 0.6156 (0.6089 to 0.6314)
+  engine alone, one core, CPU: payment to records: 0.9123 (0.9014 to 0.9325)
+  engine alone, one core, CPU: records to threads: 0.9871 (0.9740 to 0.9978)
+  loop, one core, wall: stage1 to lto: 0.9252 (0.9036 to 0.9385)
+  loop, one core, wall: lto to ids: 0.4166 (0.4005 to 0.4265)
+  loop, one core, wall: ids to buffers: 0.8713 (0.8447 to 0.9008)
+  loop, one core, wall: buffers to payment: 0.6005 (0.5882 to 0.6228)
+  loop, one core, wall: payment to records: 0.8920 (0.8794 to 0.9140)
+  loop, one core, wall: records to threads: 0.9805 (0.9659 to 0.9946)
+  end to end, one core, CPU: stage1 to lto: 0.9309 (0.9175 to 0.9388)
+  end to end, one core, CPU: lto to ids: 0.4685 (0.4615 to 0.4752)
+  end to end, one core, CPU: ids to buffers: 0.8932 (0.8834 to 0.9107)
+  end to end, one core, CPU: buffers to payment: 0.6896 (0.6749 to 0.7075)
+  end to end, one core, CPU: payment to records: 0.9356 (0.9196 to 0.9496)
+  end to end, one core, CPU: records to threads: 0.9929 (0.9761 to 1.0013)
+  end to end, one core, wall: stage1 to lto: 0.9319 (0.9157 to 0.9490)
+  end to end, one core, wall: lto to ids: 0.4678 (0.4464 to 0.4771)
+  end to end, one core, wall: ids to buffers: 0.8888 (0.8757 to 0.9221)
+  end to end, one core, wall: buffers to payment: 0.6952 (0.6687 to 0.7092)
+  end to end, one core, wall: payment to records: 0.9358 (0.9098 to 0.9527)
+  end to end, one core, wall: records to threads: 0.9938 (0.9703 to 1.0190)
+  parallel, CPU: stage1 to lto: 0.9389 (0.9284 to 0.9443)
+  parallel, CPU: lto to ids: 0.5075 (0.5017 to 0.5200)
+  parallel, CPU: ids to buffers: 0.9123 (0.9041 to 0.9216)
+  parallel, CPU: buffers to payment: 0.7433 (0.7258 to 0.7541)
+  parallel, CPU: payment to records: 0.9287 (0.9118 to 0.9470)
+  parallel, CPU: records to threads: 1.0289 (1.0085 to 1.0450)
+  parallel, wall: stage1 to lto: 0.9712 (0.9394 to 1.0193)
+  parallel, wall: lto to ids: 0.7704 (0.7457 to 0.8183)
+  parallel, wall: ids to buffers: 0.9871 (0.9522 to 1.0428)
+  parallel, wall: buffers to payment: 0.9863 (0.9384 to 1.0456)
+  parallel, wall: payment to records: 0.9849 (0.9406 to 1.0171)
+  parallel, wall: records to threads: 1.0103 (0.9660 to 1.0855)
+  peak memory, one core, the binary: stage1 to lto: 1.0228 (0.9726 to 1.0573)
+  peak memory, one core, the binary: lto to ids: 0.9893 (0.9467 to 1.0000)
+  peak memory, one core, the binary: ids to buffers: 1.0044 (0.9771 to 1.0275)
+  peak memory, one core, the binary: buffers to payment: 0.9891 (0.9525 to 1.0000)
+  peak memory, one core, the binary: payment to records: 0.8259 (0.8125 to 0.8332)
+  peak memory, one core, the binary: records to threads: 0.6297 (0.5820 to 0.6927)
+  peak memory, parallel, the largest binary: stage1 to lto: 1.0074 (1.0049 to 1.0098)
+  peak memory, parallel, the largest binary: lto to ids: 1.0049 (1.0024 to 1.0098)
+  peak memory, parallel, the largest binary: ids to buffers: 1.0049 (1.0024 to 1.0085)
+  peak memory, parallel, the largest binary: buffers to payment: 0.9927 (0.9903 to 0.9952)
+  peak memory, parallel, the largest binary: payment to records: 0.6034 (0.6000 to 0.6053)
+  peak memory, parallel, the largest binary: records to threads: 1.0442 (1.0402 to 1.0466)
+
+broodfire-hatchery, 32 groups
+  engine alone, one core, CPU: stage1 to lto: 0.9383 (0.9312 to 0.9404)
+  engine alone, one core, CPU: lto to ids: 0.4820 (0.4764 to 0.4872)
+  engine alone, one core, CPU: ids to buffers: 0.9051 (0.8993 to 0.9198)
+  engine alone, one core, CPU: buffers to payment: 0.6283 (0.6183 to 0.6404)
+  engine alone, one core, CPU: payment to records: 0.9254 (0.9206 to 0.9347)
+  engine alone, one core, CPU: records to threads: 0.9939 (0.9888 to 1.0004)
+  loop, one core, wall: stage1 to lto: 0.9426 (0.9337 to 0.9501)
+  loop, one core, wall: lto to ids: 0.4723 (0.4655 to 0.4775)
+  loop, one core, wall: ids to buffers: 0.9031 (0.8937 to 0.9132)
+  loop, one core, wall: buffers to payment: 0.6130 (0.5996 to 0.6252)
+  loop, one core, wall: payment to records: 0.8824 (0.8750 to 0.8911)
+  loop, one core, wall: records to threads: 0.9960 (0.9934 to 1.0024)
+  end to end, one core, CPU: stage1 to lto: 0.9477 (0.9398 to 0.9530)
+  end to end, one core, CPU: lto to ids: 0.5693 (0.5623 to 0.5712)
+  end to end, one core, CPU: ids to buffers: 0.9367 (0.9288 to 0.9439)
+  end to end, one core, CPU: buffers to payment: 0.7445 (0.7310 to 0.7502)
+  end to end, one core, CPU: payment to records: 0.9625 (0.9549 to 0.9681)
+  end to end, one core, CPU: records to threads: 0.9937 (0.9876 to 0.9981)
+  end to end, one core, wall: stage1 to lto: 0.9516 (0.9405 to 0.9593)
+  end to end, one core, wall: lto to ids: 0.5679 (0.5617 to 0.5710)
+  end to end, one core, wall: ids to buffers: 0.9350 (0.9243 to 0.9470)
+  end to end, one core, wall: buffers to payment: 0.7447 (0.7280 to 0.7533)
+  end to end, one core, wall: payment to records: 0.9608 (0.9569 to 0.9678)
+  end to end, one core, wall: records to threads: 0.9937 (0.9825 to 0.9976)
+  parallel, CPU: stage1 to lto: 0.9443 (0.9324 to 0.9494)
+  parallel, CPU: lto to ids: 0.5737 (0.5693 to 0.5760)
+  parallel, CPU: ids to buffers: 0.9501 (0.9292 to 0.9639)
+  parallel, CPU: buffers to payment: 0.7578 (0.7405 to 0.7635)
+  parallel, CPU: payment to records: 0.9473 (0.9281 to 0.9631)
+  parallel, CPU: records to threads: 0.9981 (0.9844 to 1.0134)
+  parallel, wall: stage1 to lto: 0.9952 (0.9614 to 1.0051)
+  parallel, wall: lto to ids: 0.8487 (0.8418 to 0.8572)
+  parallel, wall: ids to buffers: 0.9966 (0.9829 to 1.0218)
+  parallel, wall: buffers to payment: 0.9459 (0.9255 to 0.9717)
+  parallel, wall: payment to records: 0.9976 (0.9838 to 1.0366)
+  parallel, wall: records to threads: 0.9917 (0.9671 to 1.0093)
+  peak memory, one core, the binary: stage1 to lto: 1.0004 (1.0004 to 1.0239)
+  peak memory, one core, the binary: lto to ids: 0.9984 (0.9770 to 1.0000)
+  peak memory, one core, the binary: ids to buffers: 1.0012 (1.0008 to 1.0024)
+  peak memory, one core, the binary: buffers to payment: 0.9984 (0.9984 to 0.9986)
+  peak memory, one core, the binary: payment to records: 0.7747 (0.7744 to 0.7747)
+  peak memory, one core, the binary: records to threads: 0.5401 (0.5401 to 0.5411)
+  peak memory, parallel, the largest binary: stage1 to lto: 1.0006 (1.0000 to 1.0023)
+  peak memory, parallel, the largest binary: lto to ids: 1.0034 (1.0011 to 1.0046)
+  peak memory, parallel, the largest binary: ids to buffers: 1.0034 (1.0023 to 1.0057)
+  peak memory, parallel, the largest binary: buffers to payment: 0.9954 (0.9943 to 0.9966)
+  peak memory, parallel, the largest binary: payment to records: 0.3219 (0.3208 to 0.3223)
+  peak memory, parallel, the largest binary: records to threads: 1.0356 (1.0355 to 1.0393)
+
+2. CPU of the binary on one core, first over label: chained from the runs of the changes (the product of the inverted medians; each run's pairs drawn again apart for the interval), and direct, off this run's groups.
+   And Python over label: chained on from compare_867d9008_0914dc2b_run2.json, and direct.
+
+anvil-chorus
+  python over stage1: chained 10.259 (9.558 to 10.304), direct 10.050 (9.671 to 10.493), direct over chained 0.980, intervals overlap
+  stage1 over lto: chained 1.081 (1.073 to 1.087), direct 1.089 (1.081 to 1.094), direct over chained 1.008, intervals overlap
+  python over lto: chained 11.086 (10.293 to 11.194), direct 10.985 (10.598 to 11.363), direct over chained 0.991, intervals overlap
+  stage1 over ids: chained 2.582 (2.544 to 2.650), direct 2.607 (2.575 to 2.689), direct over chained 1.010, intervals overlap
+  python over ids: chained 26.486 (24.453 to 27.264), direct 26.203 (25.248 to 28.183), direct over chained 0.989, intervals overlap
+  stage1 over buffers: chained 2.885 (2.808 to 3.002), direct 2.976 (2.944 to 3.036), direct over chained 1.031, intervals overlap
+  python over buffers: chained 29.596 (27.259 to 30.889), direct 29.829 (29.216 to 31.223), direct over chained 1.008, intervals overlap
+  stage1 over payment: chained 4.460 (4.324 to 4.654), direct 4.578 (4.500 to 4.745), direct over chained 1.026, intervals overlap
+  python over payment: chained 45.753 (42.127 to 47.855), direct 45.225 (44.627 to 49.575), direct over chained 0.988, intervals overlap
+  stage1 over records: chained 4.717 (4.568 to 4.943), direct 4.828 (4.779 to 5.045), direct over chained 1.024, intervals overlap
+  python over records: chained 48.385 (44.542 to 50.903), direct 48.292 (46.815 to 51.995), direct over chained 0.998, intervals overlap
+  stage1 over threads: chained 4.720 (4.582 to 4.991), direct 4.867 (4.806 to 5.034), direct over chained 1.031, intervals overlap
+  python over threads: chained 48.416 (44.722 to 51.254), direct 48.429 (47.266 to 53.225), direct over chained 1.000, intervals overlap
+
+zada-hedron-grinder
+  python over stage1: chained 12.111 (11.425 to 12.586), direct 12.886 (12.061 to 14.491), direct over chained 1.064, intervals overlap
+  stage1 over lto: chained 1.087 (1.073 to 1.095), direct 1.083 (1.073 to 1.098), direct over chained 0.996, intervals overlap
+  python over lto: chained 13.169 (12.332 to 13.726), direct 13.686 (13.033 to 17.110), direct over chained 1.039, intervals overlap
+  stage1 over ids: chained 2.571 (2.521 to 2.614), direct 2.544 (2.470 to 2.578), direct over chained 0.990, intervals overlap
+  python over ids: chained 31.134 (29.023 to 32.519), direct 32.234 (30.395 to 38.821), direct over chained 1.035, intervals overlap
+  stage1 over buffers: chained 2.896 (2.829 to 2.993), direct 2.925 (2.869 to 2.965), direct over chained 1.010, intervals overlap
+  python over buffers: chained 35.077 (32.638 to 36.949), direct 36.818 (35.190 to 45.254), direct over chained 1.050, intervals overlap
+  stage1 over payment: chained 4.661 (4.549 to 4.821), direct 4.691 (4.549 to 4.802), direct over chained 1.006, intervals overlap
+  python over payment: chained 56.446 (52.520 to 59.586), direct 60.661 (56.631 to 74.117), direct over chained 1.075, intervals overlap
+  stage1 over records: chained 5.235 (5.080 to 5.421), direct 5.154 (5.018 to 5.208), direct over chained 0.984, intervals overlap
+  python over records: chained 63.399 (58.640 to 66.768), direct 67.353 (62.009 to 78.944), direct over chained 1.062, intervals overlap
+  stage1 over threads: chained 5.398 (5.179 to 5.672), direct 5.203 (5.051 to 5.284), direct over chained 0.964, intervals overlap
+  python over threads: chained 65.368 (60.000 to 69.530), direct 69.153 (63.754 to 76.595), direct over chained 1.058, intervals overlap
+
+broodfire-hatchery
+  python over stage1: chained 11.151 (11.068 to 11.489), direct 10.429 (10.381 to 10.512), direct over chained 0.935, intervals apart
+  stage1 over lto: chained 1.072 (1.070 to 1.080), direct 1.066 (1.063 to 1.074), direct over chained 0.994, intervals overlap
+  python over lto: chained 11.959 (11.855 to 12.374), direct 11.089 (10.984 to 11.211), direct over chained 0.927, intervals apart
+  stage1 over ids: chained 2.269 (2.227 to 2.291), direct 2.208 (2.186 to 2.228), direct over chained 0.973, intervals overlap
+  python over ids: chained 25.303 (24.761 to 26.208), direct 22.949 (22.733 to 23.340), direct over chained 0.907, intervals apart
+  stage1 over buffers: chained 2.485 (2.435 to 2.521), direct 2.440 (2.405 to 2.465), direct over chained 0.982, intervals overlap
+  python over buffers: chained 27.709 (27.098 to 28.736), direct 25.499 (25.068 to 25.755), direct over chained 0.920, intervals apart
+  stage1 over payment: chained 3.965 (3.860 to 4.049), direct 3.888 (3.825 to 3.916), direct over chained 0.981, intervals overlap
+  python over payment: chained 44.211 (43.040 to 46.079), direct 40.149 (39.947 to 40.815), direct over chained 0.908, intervals apart
+  stage1 over records: chained 4.360 (4.234 to 4.458), direct 4.146 (4.111 to 4.219), direct over chained 0.951, intervals apart
+  python over records: chained 48.624 (47.190 to 50.753), direct 43.265 (42.867 to 44.419), direct over chained 0.890, intervals apart
+  stage1 over threads: chained 4.413 (4.271 to 4.526), direct 4.156 (4.128 to 4.215), direct over chained 0.942, intervals apart
+  python over threads: chained 49.211 (47.644 to 51.449), direct 43.247 (42.700 to 43.902), direct over chained 0.879, intervals apart
+
+3. When each group began and the one-minute load then. The harness records no time of a sample: these add up the samples' own wall times from the run's start.
+
+anvil-chorus, python_one_core and beside it: 0 02:44:16 14; 1 02:44:51 29; 2 02:46:34 49; 3 02:47:06 39; 4 02:47:26 33; 5 02:49:20 59; 6 02:50:30 64; 7 02:53:41 68; 8 02:53:57 55; 9 02:54:12 44; 10 02:54:30 33; 11 02:54:58 29; 12 02:55:34 29; 13 02:55:57 28; 14 02:56:17 24; 15 02:56:33 20; 16 02:56:48 18; 17 02:57:05 15; 18 02:57:20 13; 19 02:57:36 11; 20 02:57:51 10; 21 02:58:07 9; 22 02:58:22 8; 23 02:58:37 8; 24 02:58:51 7; 25 02:59:06 6; 26 02:59:22 5; 27 02:59:36 5; 28 02:59:51 5; 29 03:00:06 5; 30 03:00:22 5; 31 03:00:54 14; 32 03:01:18 17;
+anvil-chorus, python_parallel and beside it: 0 03:01:37 16; 1 03:01:41 18; 2 03:01:45 19; 3 03:01:51 20; 4 03:01:55 19; 5 03:01:59 21; 6 03:02:02 21; 7 03:02:07 21; 8 03:02:11 22; 9 03:02:15 20; 10 03:02:19 20; 11 03:02:22 20; 12 03:02:25 19; 13 03:02:30 21; 14 03:02:34 21; 15 03:02:37 21; 16 03:02:41 21; 17 03:02:45 22; 18 03:02:49 21; 19 03:02:53 20; 20 03:02:56 20; 21 03:02:59 19; 22 03:03:03 19; 23 03:03:06 18; 24 03:03:09 17; 25 03:03:14 17; 26 03:03:19 17; 27 03:03:25 18; 28 03:03:30 19; 29 03:03:35 19; 30 03:03:40 20; 31 03:03:46 21; 32 03:03:52 21;
+anvil-chorus, python_parallel and beside it: 0 03:03:57 22; 1 03:03:58 22; 2 03:03:59 21; 3 03:04:01 21; 4 03:04:02 21; 5 03:04:03 20; 6 03:04:04 20; 7 03:04:06 20; 8 03:04:07 20; 9 03:04:08 19; 10 03:04:10 19; 11 03:04:11 19; 12 03:04:13 19; 13 03:04:14 19; 14 03:04:16 19; 15 03:04:18 18; 16 03:04:21 18; 17 03:04:23 18; 18 03:04:26 18; 19 03:04:28 18; 20 03:04:30 18; 21 03:04:31 18; 22 03:04:33 18; 23 03:04:34 19; 24 03:04:36 19; 25 03:04:37 19; 26 03:04:39 19; 27 03:04:42 19; 28 03:04:45 21; 29 03:04:49 21; 30 03:04:53 21; 31 03:04:57 21; 32 03:05:00 21;
+zada-hedron-grinder, python_one_core and beside it: 0 03:05:04 22; 1 03:05:20 18; 2 03:05:35 17; 3 03:05:50 14; 4 03:06:05 12; 5 03:06:30 14; 6 03:06:52 15; 7 03:07:16 16; 8 03:07:40 15; 9 03:08:03 14; 10 03:08:28 14; 11 03:08:51 16; 12 03:09:18 21; 13 03:09:41 19; 14 03:10:08 20; 15 03:10:23 17; 16 03:10:37 14; 17 03:10:52 12; 18 03:11:08 11; 19 03:11:23 10; 20 03:11:38 9; 21 03:12:04 13; 22 03:12:28 14; 23 03:12:53 16; 24 03:13:18 16; 25 03:13:43 16; 26 03:14:08 16; 27 03:14:33 16; 28 03:14:59 21; 29 03:15:24 24; 30 03:15:53 23; 31 03:16:17 25; 32 03:16:46 24;
+zada-hedron-grinder, python_parallel and beside it: 0 03:17:08 27; 1 03:17:14 28; 2 03:17:21 28; 3 03:17:29 27; 4 03:17:37 28; 5 03:17:44 25; 6 03:17:47 25; 7 03:17:50 25; 8 03:17:54 23; 9 03:17:58 23; 10 03:18:05 23; 11 03:18:12 24; 12 03:18:18 25; 13 03:18:24 25; 14 03:18:32 26; 15 03:18:40 26; 16 03:18:47 26; 17 03:18:53 27; 18 03:18:56 28; 19 03:18:59 27; 20 03:19:03 27; 21 03:19:07 27; 22 03:19:10 27; 23 03:19:14 25; 24 03:19:17 25; 25 03:19:20 26; 26 03:19:23 26; 27 03:19:26 24; 28 03:19:29 26; 29 03:19:32 26; 30 03:19:35 24; 31 03:19:38 24; 32 03:19:41 22;
+zada-hedron-grinder, python_parallel and beside it: 0 03:19:44 21; 1 03:19:46 21; 2 03:19:47 21; 3 03:19:48 21; 4 03:19:50 19; 5 03:19:51 19; 6 03:19:53 19; 7 03:19:54 19; 8 03:19:55 19; 9 03:19:57 19; 10 03:19:58 19; 11 03:20:00 21; 12 03:20:01 21; 13 03:20:03 21; 14 03:20:04 22; 15 03:20:05 22; 16 03:20:07 22; 17 03:20:08 22; 18 03:20:09 21; 19 03:20:11 21; 20 03:20:12 21; 21 03:20:13 21; 22 03:20:15 20; 23 03:20:16 20; 24 03:20:17 20; 25 03:20:18 20; 26 03:20:20 20; 27 03:20:21 20; 28 03:20:22 20; 29 03:20:24 18; 30 03:20:25 18; 31 03:20:26 18; 32 03:20:28 18;
+broodfire-hatchery, python_one_core and beside it: 0 03:20:29 20; 1 03:20:48 16; 2 03:21:08 13; 3 03:21:27 10; 4 03:21:45 8; 5 03:22:04 8; 6 03:22:24 7; 7 03:22:43 6; 8 03:23:02 5; 9 03:23:20 4; 10 03:23:38 4; 11 03:23:56 4; 12 03:24:15 3; 13 03:24:33 3; 14 03:24:51 3; 15 03:25:12 4; 16 03:25:40 8; 17 03:26:03 7; 18 03:26:28 11; 19 03:26:47 9; 20 03:27:06 7; 21 03:27:25 6; 22 03:27:44 6; 23 03:28:03 5; 24 03:28:22 5; 25 03:28:41 5; 26 03:29:00 4; 27 03:29:20 5; 28 03:29:39 5; 29 03:29:59 5; 30 03:30:23 8; 31 03:30:49 8; 32 03:31:15 10;
+broodfire-hatchery, python_parallel and beside it: 0 03:31:37 9; 1 03:31:42 9; 2 03:31:47 8; 3 03:31:52 10; 4 03:31:57 10; 5 03:32:02 10; 6 03:32:07 11; 7 03:32:12 10; 8 03:32:17 10; 9 03:32:22 10; 10 03:32:27 11; 11 03:32:32 11; 12 03:32:37 11; 13 03:32:42 10; 14 03:32:47 11; 15 03:32:52 12; 16 03:32:58 11; 17 03:33:03 11; 18 03:33:08 13; 19 03:33:13 12; 20 03:33:18 12; 21 03:33:24 12; 22 03:33:29 11; 23 03:33:34 11; 24 03:33:39 10; 25 03:33:44 11; 26 03:33:49 10; 27 03:33:54 11; 28 03:33:59 10; 29 03:34:04 10; 30 03:34:09 10; 31 03:34:15 10; 32 03:34:21 10;
+broodfire-hatchery, python_parallel and beside it: 0 03:34:27 12; 1 03:34:29 12; 2 03:34:32 11; 3 03:34:34 11; 4 03:34:36 12; 5 03:34:38 12; 6 03:34:40 11; 7 03:34:42 11; 8 03:34:44 11; 9 03:34:46 12; 10 03:34:49 12; 11 03:34:51 11; 12 03:34:53 11; 13 03:34:55 12; 14 03:34:58 12; 15 03:35:00 12; 16 03:35:02 12; 17 03:35:05 11; 18 03:35:08 11; 19 03:35:10 11; 20 03:35:13 11; 21 03:35:15 11; 22 03:35:17 11; 23 03:35:20 11; 24 03:35:22 10; 25 03:35:24 10; 26 03:35:27 12; 27 03:35:29 12; 28 03:35:31 14; 29 03:35:33 14; 30 03:35:35 14; 31 03:35:37 17; 32 03:35:39 17;
+The sum ends 03:35:40; the report says 2026-12-30T03:35:41+00:00.
+
+4. anvil-chorus on one core with all groups and without groups [1, 2, 3], which another program's test suite overlapped: medians (95% intervals, 2,000 resamples).
+  engine alone, one core, CPU: python over stage1: 10.050 (9.671 to 10.490), without 10.029 (9.668 to 10.488), -0.2%
+  engine alone, one core, CPU: python over lto: 10.985 (10.538 to 11.388), without 10.972 (10.538 to 11.401), -0.1%
+  engine alone, one core, CPU: stage1 over lto: 1.089 (1.081 to 1.094), without 1.089 (1.081 to 1.096), +0.0%
+  engine alone, one core, CPU: python over ids: 26.203 (25.248 to 27.896), without 26.073 (25.105 to 27.608), -0.5%
+  engine alone, one core, CPU: stage1 over ids: 2.607 (2.575 to 2.684), without 2.597 (2.575 to 2.676), -0.4%
+  engine alone, one core, CPU: lto over ids: 2.376 (2.352 to 2.431), without 2.371 (2.352 to 2.399), -0.2%
+  engine alone, one core, CPU: python over buffers: 29.829 (29.246 to 31.223), without 29.814 (29.103 to 31.095), -0.1%
+  engine alone, one core, CPU: stage1 over buffers: 2.976 (2.943 to 3.034), without 2.976 (2.943 to 3.073), -0.0%
+  engine alone, one core, CPU: ids over buffers: 1.139 (1.132 to 1.155), without 1.138 (1.132 to 1.155), -0.1%
+  engine alone, one core, CPU: python over payment: 45.225 (44.627 to 48.746), without 44.948 (44.404 to 47.649), -0.6%
+  engine alone, one core, CPU: stage1 over payment: 4.578 (4.500 to 4.739), without 4.575 (4.497 to 4.748), -0.1%
+  engine alone, one core, CPU: buffers over payment: 1.540 (1.528 to 1.548), without 1.538 (1.528 to 1.548), -0.1%
+  engine alone, one core, CPU: python over records: 48.292 (46.825 to 51.798), without 47.909 (46.467 to 51.154), -0.8%
+  engine alone, one core, CPU: stage1 over records: 4.828 (4.782 to 5.045), without 4.823 (4.772 to 5.062), -0.1%
+  engine alone, one core, CPU: payment over records: 1.057 (1.053 to 1.064), without 1.058 (1.053 to 1.066), +0.1%
+  engine alone, one core, CPU: python over threads: 48.429 (47.269 to 52.849), without 47.672 (47.197 to 49.891), -1.6%
+  engine alone, one core, CPU: stage1 over threads: 4.867 (4.806 to 5.034), without 4.867 (4.787 to 5.061), -0.0%
+  engine alone, one core, CPU: records over threads: 1.011 (1.000 to 1.015), without 1.011 (0.999 to 1.015), -0.0%
+  loop, one core, wall: python over stage1: 10.188 (9.733 to 10.696), without 10.130 (9.715 to 10.696), -0.6%
+  loop, one core, wall: python over lto: 10.920 (10.579 to 11.594), without 11.029 (10.621 to 11.642), +1.0%
+  loop, one core, wall: stage1 over lto: 1.088 (1.073 to 1.095), without 1.088 (1.077 to 1.096), +0.0%
+  loop, one core, wall: python over ids: 26.714 (25.572 to 28.830), without 26.711 (25.545 to 28.315), -0.0%
+  loop, one core, wall: stage1 over ids: 2.632 (2.603 to 2.724), without 2.624 (2.603 to 2.714), -0.3%
+  loop, one core, wall: lto over ids: 2.403 (2.373 to 2.426), without 2.402 (2.368 to 2.422), -0.0%
+  loop, one core, wall: python over buffers: 30.381 (29.563 to 32.136), without 30.295 (29.286 to 32.155), -0.3%
+  loop, one core, wall: stage1 over buffers: 3.013 (2.980 to 3.101), without 3.013 (2.978 to 3.101), -0.0%
+  loop, one core, wall: ids over buffers: 1.141 (1.135 to 1.168), without 1.141 (1.134 to 1.166), -0.0%
+  loop, one core, wall: python over payment: 46.250 (45.521 to 47.419), without 46.348 (45.507 to 47.419), +0.2%
+  loop, one core, wall: stage1 over payment: 4.668 (4.585 to 5.046), without 4.666 (4.584 to 4.939), -0.1%
+  loop, one core, wall: buffers over payment: 1.552 (1.540 to 1.563), without 1.552 (1.537 to 1.563), -0.0%
+  loop, one core, wall: python over records: 50.655 (49.536 to 54.799), without 50.607 (49.070 to 53.043), -0.1%
+  loop, one core, wall: stage1 over records: 5.041 (5.001 to 5.357), without 5.025 (4.996 to 5.386), -0.3%
+  loop, one core, wall: payment over records: 1.078 (1.063 to 1.083), without 1.078 (1.063 to 1.083), -0.0%
+  loop, one core, wall: python over threads: 51.051 (49.982 to 54.131), without 50.605 (49.788 to 51.904), -0.9%
+  loop, one core, wall: stage1 over threads: 5.057 (4.943 to 5.277), without 5.049 (4.924 to 5.277), -0.2%
+  loop, one core, wall: records over threads: 1.009 (0.993 to 1.020), without 1.009 (0.993 to 1.016), -0.0%
+  end to end, one core, CPU: python over stage1: 9.414 (9.068 to 9.800), without 9.400 (9.067 to 9.830), -0.1%
+  end to end, one core, CPU: python over lto: 10.233 (9.841 to 10.525), without 10.213 (9.841 to 10.525), -0.2%
+  end to end, one core, CPU: stage1 over lto: 1.082 (1.074 to 1.088), without 1.082 (1.074 to 1.089), -0.0%
+  end to end, one core, CPU: python over ids: 22.367 (21.469 to 23.462), without 22.215 (21.453 to 23.460), -0.7%
+  end to end, one core, CPU: stage1 over ids: 2.364 (2.341 to 2.408), without 2.362 (2.338 to 2.411), -0.1%
+  end to end, one core, CPU: lto over ids: 2.181 (2.154 to 2.201), without 2.180 (2.154 to 2.192), -0.1%
+  end to end, one core, CPU: python over buffers: 24.832 (24.342 to 25.539), without 24.731 (24.303 to 25.539), -0.4%
+  end to end, one core, CPU: stage1 over buffers: 2.631 (2.613 to 2.679), without 2.632 (2.616 to 2.691), +0.0%
+  end to end, one core, CPU: ids over buffers: 1.116 (1.108 to 1.128), without 1.115 (1.108 to 1.123), -0.1%
+  end to end, one core, CPU: python over payment: 34.667 (34.377 to 36.728), without 34.487 (34.192 to 36.631), -0.5%
+  end to end, one core, CPU: stage1 over payment: 3.722 (3.666 to 3.770), without 3.724 (3.667 to 3.770), +0.0%
+  end to end, one core, CPU: buffers over payment: 1.413 (1.402 to 1.418), without 1.412 (1.402 to 1.417), -0.0%
+  end to end, one core, CPU: python over records: 36.654 (35.224 to 38.510), without 36.252 (35.098 to 38.510), -1.1%
+  end to end, one core, CPU: stage1 over records: 3.874 (3.844 to 3.950), without 3.890 (3.840 to 3.950), +0.4%
+  end to end, one core, CPU: payment over records: 1.043 (1.036 to 1.049), without 1.044 (1.035 to 1.049), +0.1%
+  end to end, one core, CPU: python over threads: 36.518 (35.523 to 37.957), without 35.935 (35.285 to 37.528), -1.6%
+  end to end, one core, CPU: stage1 over threads: 3.893 (3.846 to 3.939), without 3.893 (3.855 to 3.939), +0.0%
+  end to end, one core, CPU: records over threads: 1.000 (0.995 to 1.013), without 1.000 (0.992 to 1.013), +0.0%
+  end to end, one core, wall: python over stage1: 9.462 (9.038 to 9.903), without 9.406 (9.017 to 9.903), -0.6%
+  end to end, one core, wall: python over lto: 10.074 (9.780 to 10.689), without 10.186 (9.814 to 10.753), +1.1%
+  end to end, one core, wall: stage1 over lto: 1.082 (1.068 to 1.088), without 1.082 (1.070 to 1.089), +0.0%
+  end to end, one core, wall: python over ids: 22.317 (21.384 to 23.882), without 22.310 (21.327 to 23.676), -0.0%
+  end to end, one core, wall: stage1 over ids: 2.367 (2.343 to 2.429), without 2.365 (2.343 to 2.417), -0.1%
+  end to end, one core, wall: lto over ids: 2.173 (2.143 to 2.191), without 2.164 (2.142 to 2.189), -0.4%
+  end to end, one core, wall: python over buffers: 24.669 (24.067 to 25.942), without 24.654 (23.787 to 26.177), -0.1%
+  end to end, one core, wall: stage1 over buffers: 2.625 (2.608 to 2.664), without 2.625 (2.609 to 2.664), +0.0%
+  end to end, one core, wall: ids over buffers: 1.114 (1.107 to 1.145), without 1.112 (1.107 to 1.144), -0.1%
+  end to end, one core, wall: python over payment: 34.441 (33.597 to 34.911), without 34.460 (33.702 to 34.911), +0.1%
+  end to end, one core, wall: stage1 over payment: 3.699 (3.653 to 3.790), without 3.704 (3.657 to 3.790), +0.1%
+  end to end, one core, wall: buffers over payment: 1.405 (1.393 to 1.414), without 1.405 (1.394 to 1.416), +0.0%
+  end to end, one core, wall: python over records: 36.035 (35.018 to 37.344), without 36.011 (34.873 to 37.163), -0.1%
+  end to end, one core, wall: stage1 over records: 3.850 (3.831 to 3.957), without 3.852 (3.837 to 3.957), +0.1%
+  end to end, one core, wall: payment over records: 1.039 (1.025 to 1.051), without 1.037 (1.023 to 1.050), -0.2%
+  end to end, one core, wall: python over threads: 36.261 (35.404 to 37.490), without 35.943 (35.189 to 37.047), -0.9%
+  end to end, one core, wall: stage1 over threads: 3.883 (3.798 to 3.936), without 3.886 (3.803 to 3.936), +0.1%
+  end to end, one core, wall: records over threads: 1.001 (0.991 to 1.017), without 1.001 (0.990 to 1.013), -0.0%
+  peak memory, one core, the binary: stage1 over lto: 0.999 (0.998 to 1.002), without 0.999 (0.999 to 1.002), +0.0%
+  peak memory, one core, the binary: stage1 over ids: 1.002 (0.997 to 1.041), without 1.001 (0.997 to 1.033), -0.1%
+  peak memory, one core, the binary: lto over ids: 1.004 (1.000 to 1.033), without 1.002 (0.998 to 1.030), -0.3%
+  peak memory, one core, the binary: stage1 over buffers: 0.998 (0.996 to 1.001), without 0.998 (0.996 to 1.004), +0.0%
+  peak memory, one core, the binary: ids over buffers: 0.998 (0.996 to 1.004), without 0.998 (0.997 to 1.004), +0.0%
+  peak memory, one core, the binary: stage1 over payment: 1.003 (1.000 to 1.010), without 1.003 (1.000 to 1.008), -0.0%
+  peak memory, one core, the binary: buffers over payment: 1.004 (1.000 to 1.005), without 1.004 (1.000 to 1.005), +0.0%
+  peak memory, one core, the binary: stage1 over records: 1.207 (1.201 to 1.219), without 1.207 (1.200 to 1.227), +0.0%
+  peak memory, one core, the binary: payment over records: 1.203 (1.200 to 1.207), without 1.205 (1.200 to 1.207), +0.2%
+  peak memory, one core, the binary: stage1 over threads: 2.081 (1.923 to 2.090), without 2.083 (1.933 to 2.092), +0.1%
+  peak memory, one core, the binary: records over threads: 1.651 (1.510 to 1.728), without 1.712 (1.531 to 1.731), +3.7%
+
+5. Outside the binary, end to end: the sample's figure less its binary's (one core, one process), median, and its share of the sample's figure, median (least to most). It is the adapter's: the request, the answer read and checked, the merge.
+  anvil-chorus, one core, CPU, stage1: 0.072 s, 6% (6 to 8)
+  anvil-chorus, one core, CPU, lto: 0.074 s, 7% (7 to 8)
+  anvil-chorus, one core, CPU, ids: 0.073 s, 15% (15 to 17)
+  anvil-chorus, one core, CPU, buffers: 0.073 s, 17% (16 to 19)
+  anvil-chorus, one core, CPU, payment: 0.072 s, 24% (22 to 27)
+  anvil-chorus, one core, CPU, records: 0.074 s, 25% (22 to 28)
+  anvil-chorus, one core, CPU, threads: 0.073 s, 25% (24 to 29)
+  anvil-chorus, one core, wall, stage1: 0.070 s, 6% (2 to 9)
+  anvil-chorus, one core, wall, lto: 0.072 s, 7% (3 to 10)
+  anvil-chorus, one core, wall, ids: 0.071 s, 14% (8 to 17)
+  anvil-chorus, one core, wall, buffers: 0.072 s, 16% (9 to 23)
+  anvil-chorus, one core, wall, payment: 0.071 s, 23% (14 to 41)
+  anvil-chorus, one core, wall, records: 0.073 s, 24% (12 to 35)
+  anvil-chorus, one core, wall, threads: 0.071 s, 24% (10 to 40)
+  anvil-chorus, one process on 16 threads, wall, threads: 0.080 s, 73% (64 to 78)
+  zada-hedron-grinder, one core, CPU, stage1: 0.074 s, 7% (6 to 8)
+  zada-hedron-grinder, one core, CPU, lto: 0.074 s, 8% (7 to 9)
+  zada-hedron-grinder, one core, CPU, ids: 0.076 s, 17% (15 to 20)
+  zada-hedron-grinder, one core, CPU, buffers: 0.073 s, 18% (17 to 20)
+  zada-hedron-grinder, one core, CPU, payment: 0.073 s, 27% (25 to 29)
+  zada-hedron-grinder, one core, CPU, records: 0.072 s, 29% (27 to 32)
+  zada-hedron-grinder, one core, CPU, threads: 0.071 s, 29% (27 to 32)
+  zada-hedron-grinder, one core, wall, stage1: 0.071 s, 7% (6 to 10)
+  zada-hedron-grinder, one core, wall, lto: 0.072 s, 7% (7 to 13)
+  zada-hedron-grinder, one core, wall, ids: 0.076 s, 16% (13 to 22)
+  zada-hedron-grinder, one core, wall, buffers: 0.071 s, 18% (16 to 19)
+  zada-hedron-grinder, one core, wall, payment: 0.070 s, 26% (24 to 29)
+  zada-hedron-grinder, one core, wall, records: 0.071 s, 27% (25 to 36)
+  zada-hedron-grinder, one core, wall, threads: 0.069 s, 27% (25 to 35)
+  zada-hedron-grinder, one process on 16 threads, wall, threads: 0.070 s, 76% (70 to 80)
+  broodfire-hatchery, one core, CPU, stage1: 0.212 s, 16% (15 to 18)
+  broodfire-hatchery, one core, CPU, lto: 0.212 s, 17% (15 to 18)
+  broodfire-hatchery, one core, CPU, ids: 0.212 s, 29% (26 to 34)
+  broodfire-hatchery, one core, CPU, buffers: 0.213 s, 31% (30 to 33)
+  broodfire-hatchery, one core, CPU, payment: 0.211 s, 42% (41 to 43)
+  broodfire-hatchery, one core, CPU, records: 0.214 s, 44% (42 to 46)
+  broodfire-hatchery, one core, CPU, threads: 0.212 s, 44% (43 to 47)
+  broodfire-hatchery, one core, wall, stage1: 0.209 s, 16% (15 to 18)
+  broodfire-hatchery, one core, wall, lto: 0.209 s, 16% (14 to 17)
+  broodfire-hatchery, one core, wall, ids: 0.209 s, 29% (26 to 35)
+  broodfire-hatchery, one core, wall, buffers: 0.210 s, 31% (29 to 32)
+  broodfire-hatchery, one core, wall, payment: 0.208 s, 41% (40 to 43)
+  broodfire-hatchery, one core, wall, records: 0.211 s, 43% (40 to 45)
+  broodfire-hatchery, one core, wall, threads: 0.209 s, 43% (42 to 46)
+  broodfire-hatchery, one process on 16 threads, wall, threads: 0.239 s, 86% (84 to 89)
+
+6. Python's CPU on one core falls into two regimes on zada-hedron-grinder. The groups parted at 12.5 s of Python's own CPU: medians. The parting is by Python's figure, so it leans the ratios against Python down in the first and up in the second.
+  anvil-chorus, Python's CPU s in the groups' order: 17.59 13.50 13.18 14.49 12.85 15.48 11.20 10.26 11.70 11.92 13.86 13.48 13.06 11.03 10.20 11.00 10.36 10.48 10.50 10.45 10.22 9.98 9.98 9.99 10.17 9.96 9.87 9.92 9.48 13.90 13.91 12.96
+    under 12.5: 20 groups, load before Python's sample 9.9, Python 10.24 s; Python over label stage1 9.7, lto 10.7, ids 25.2, buffers 29.2, payment 44.5, records 46.6, threads 47.2; stage1 over label lto 1.09, ids 2.58, buffers 2.95, payment 4.51, records 4.78, threads 4.80
+    12.5 and more: 12 groups, load before Python's sample 29.7, Python 13.68 s; Python over label stage1 10.7, lto 11.5, ids 29.0, buffers 33.3, payment 51.1, records 54.5, threads 54.5; stage1 over label lto 1.08, ids 2.71, buffers 3.08, payment 4.77, records 5.07, threads 5.07
+  zada-hedron-grinder, Python's CPU s in the groups' order: 11.01 10.27 10.34 16.36 14.46 15.14 16.08 14.25 15.79 15.33 15.67 15.35 17.49 10.05 9.89 10.19 11.13 10.31 10.53 16.47 14.87 15.46 16.28 14.75 15.65 16.09 15.08 16.28 16.39 14.73 17.44 12.94
+    under 12.5: 9 groups, load before Python's sample 14.0, Python 10.31 s; Python over label stage1 11.3, lto 12.2, ids 28.6, buffers 33.1, payment 52.8, records 58.2, threads 58.9; stage1 over label lto 1.08, ids 2.53, buffers 2.94, payment 4.71, records 5.15, threads 5.25
+    12.5 and more: 23 groups, load before Python's sample 16.3, Python 15.65 s; Python over label stage1 14.1, lto 16.7, ids 36.3, buffers 43.4, payment 73.8, records 77.0, threads 74.0; stage1 over label lto 1.08, ids 2.56, buffers 2.92, payment 4.61, records 5.16, threads 5.15
+  broodfire-hatchery, Python's CPU s in the groups' order: 12.21 11.48 11.42 11.94 11.95 11.92 11.83 11.40 11.34 11.33 11.52 11.92 11.25 11.87 16.88 12.87 15.25 11.83 11.76 11.78 11.78 11.92 11.88 12.05 11.88 12.00 12.03 12.19 15.24 16.96 15.18 14.27
+    under 12.5: 25 groups, load before Python's sample 5.6, Python 11.87 s; Python over label stage1 10.4, lto 11.1, ids 22.9, buffers 25.4, payment 40.1, records 43.0, threads 43.1; stage1 over label lto 1.07, ids 2.20, buffers 2.44, payment 3.88, records 4.13, threads 4.15
+    12.5 and more: 7 groups, load before Python's sample 8.0, Python 15.24 s; Python over label stage1 10.7, lto 11.7, ids 27.3, buffers 29.6, payment 46.0, records 51.1, threads 52.3; stage1 over label lto 1.07, ids 2.27, buffers 2.40, payment 3.90, records 4.26, threads 4.47

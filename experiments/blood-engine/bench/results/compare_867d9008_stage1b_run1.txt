@@ -1,0 +1,681 @@
+Command, bash, from the repository root: caffeinate -i uv run python -u experiments/blood-engine/bench/compare.py --labels stage1 lto ids buffers payment records threads --pairs 32 --json experiments/blood-engine/bench/results/compare_867d9008_stage1b_run1.json
+Settings: tree 91dc686b, clean but for the results file; 100,000 games a deck, the default; 32 groups after a warm-up a layout; BLOOD_THREADS set by the script (its "threads" line). Every sample: compare_867d9008_stage1b_run1.json.
+Three parts: the wait for a load of 15 or less, read every two minutes; what the command printed, between two readings of the clock and the load; and readings every 30 s while it ran, from 02:50:32 on (time; 1-, 5- and 15-minute load; the side, deck and label playing, blank where none was seen, or Python's, which has no label), by a loop of pgrep and sysctl beside the run, started again at 02:55:15 with a stricter filter. For three minutes from 02:52:17 a second such loop read once a second (not kept).
+Another program's test suite, which started Blood binaries and Python games, ran from 02:42:38 to 02:47:24 (reported by its operator). Which groups that touches: final_run_steps_run1.txt, parts 3 and 4.
+No path or name was cut from this file: it held none.
+--- the wait
+Wed Dec 30 02:22:15 UTC 2026 load 26.43
+Wed Dec 30 02:24:15 UTC 2026 load 19.56
+Wed Dec 30 02:26:15 UTC 2026 load 20.85
+Wed Dec 30 02:28:15 UTC 2026 load 39.45
+Wed Dec 30 02:30:15 UTC 2026 load 53.46
+Wed Dec 30 02:32:15 UTC 2026 load 22.30
+Wed Dec 30 02:34:15 UTC 2026 load 21.79
+Wed Dec 30 02:36:15 UTC 2026 load 17.60
+Wed Dec 30 02:38:15 UTC 2026 load 16.99
+Wed Dec 30 02:40:15 UTC 2026 load 15.61
+Wed Dec 30 02:42:15 UTC 2026 load 18.55
+Wed Dec 30 02:44:15 UTC 2026 load 14.22
+--- output
+Wed Dec 30 02:44:15 UTC 2026
+load averages: 14.22 18.16 21.08
+started: 2026-12-30T02:44:16+00:00
+python: 3.13.13 (main, May 10 2026, 19:20:37) [Clang 22.1.3 ]
+blood: blood 0.0.26 (#26b18274, store vintage #33f2e756)
+platform: macOS-27.3-arm64-arm-64bit-Mach-O
+cpu: Apple M5 Pro
+cpu_count: 18
+cores: {'Super': 6, 'Performance': 12}
+binaries: {'stage1': {'commit': 'f7ee7534', 'flags': (), 'sha1': '0914dc2b4ec2a3483313b11c9c8d7ba7c621e138'}, 'lto': {'commit': 'f7ee7534', 'flags': ('--lto', 'thin'), 'sha1': '24d00a1dc191b97505a92a9b7b5bf6ea796c1c33'}, 'ids': {'commit': '67fb268b', 'flags': ('--lto', 'thin'), 'sha1': '05f511b16b2d8556a92670f293950b9a38ccfde4'}, 'buffers': {'commit': '5406b85f', 'flags': ('--lto', 'thin'), 'sha1': '6ce3437c47b6f49b2d1526b7f54f66cced41bdda'}, 'payment': {'commit': 'dbb479e9', 'flags': ('--lto', 'thin'), 'sha1': '11f21cb3ce792afd88d6a0232e973dc9929c50f3'}, 'records': {'commit': 'f0bda3a8', 'flags': ('--lto', 'thin'), 'sha1': '5ba75ad1986f2f221e198b71cdb1a279a6668eba'}, 'threads': {'commit': 'ed02aa8d', 'flags': ('--lto', 'thin'), 'sha1': 'acf305fbaf1ecb2bbe4be869d3309106bda5c057'}}
+games: 100000
+pairs: 32
+threads: {'one_core': 1, 'parallel': 1, 'one_process': 16}
+
+anvil-chorus: 0 void samples
+  one_core, groups with each side 1st, 2nd and so on: python 4/4/4/4/4/4/4/4, stage1 4/4/4/4/4/4/4/4, lto 4/4/4/4/4/4/4/4, ids 4/4/4/4/4/4/4/4, buffers 4/4/4/4/4/4/4/4, payment 4/4/4/4/4/4/4/4, records 4/4/4/4/4/4/4/4, threads 4/4/4/4/4/4/4/4
+  parallel, groups with each side 1st, 2nd and so on: python 4/4/4/4/4/4/4/4, stage1 4/4/4/4/4/4/4/4, lto 4/4/4/4/4/4/4/4, ids 4/4/4/4/4/4/4/4, buffers 4/4/4/4/4/4/4/4, payment 4/4/4/4/4/4/4/4, records 4/4/4/4/4/4/4/4, threads 4/4/4/4/4/4/4/4
+  one_process, groups with each side 1st, 2nd and so on: python 16/16, threads 16/16
+  stage1: loop_one_core wall_s: python median 11.103 min 9.494, blood median 1.102 min 1.007; ratio min 2.84 median 10.19 max 22.64
+  stage1: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 1.089 min 1.015; ratio min 8.07 median 10.05 max 13.00
+  stage1: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 1.186 min 1.086; ratio min 2.60 median 9.46 max 21.47
+  stage1: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 1.163 min 1.085; ratio min 7.47 median 9.41 max 12.12
+  stage1: blood_process_one_core wall_s: median 1.115 min 1.018
+  stage1: blood_process_one_core cpu_s: median 1.089 min 1.015
+  stage1: blood_process_one_core peak_bytes: median 19718144.000 min 18595840.000
+  stage1: parallel wall_s: python median 1.599 min 0.994, blood median 0.198 min 0.163; ratio min 3.95 median 8.07 max 12.31
+  stage1: parallel cpu_s: python median 14.976 min 14.019, blood median 1.424 min 1.343; ratio min 9.65 median 10.69 max 11.49
+  stage1: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  stage1: peak_memory one_core blood: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 89.1 MiB, largest_child_peak_bytes 18.8 MiB, children_peak_sum_bytes 18.8 MiB
+  stage1: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  stage1: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.5 MiB, largest_child_peak_bytes 6.4 MiB, children_peak_sum_bytes 95.0 MiB
+  lto: loop_one_core wall_s: python median 11.103 min 9.494, blood median 0.972 min 0.913; ratio min 2.70 median 10.92 max 61.84
+  lto: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 0.975 min 0.920; ratio min 10.14 median 10.98 max 14.12
+  lto: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 1.051 min 0.990; ratio min 2.36 median 10.07 max 58.83
+  lto: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 1.047 min 0.988; ratio min 9.40 median 10.23 max 13.12
+  lto: blood_process_one_core wall_s: median 0.982 min 0.923
+  lto: blood_process_one_core cpu_s: median 0.975 min 0.920
+  lto: blood_process_one_core peak_bytes: median 19226624.000 min 18612224.000
+  lto: parallel wall_s: python median 1.599 min 0.994, blood median 0.199 min 0.159; ratio min 5.34 median 8.03 max 13.64
+  lto: parallel cpu_s: python median 14.976 min 14.019, blood median 1.346 min 1.245; ratio min 10.52 median 11.46 max 12.34
+  lto: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  lto: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 89.1 MiB, largest_child_peak_bytes 18.3 MiB, children_peak_sum_bytes 18.3 MiB
+  lto: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  lto: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.8 MiB, largest_child_peak_bytes 6.4 MiB, children_peak_sum_bytes 94.9 MiB
+  ids: loop_one_core wall_s: python median 11.103 min 9.494, blood median 0.413 min 0.388; ratio min 11.35 median 26.71 max 205.24
+  ids: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 0.417 min 0.396; ratio min 23.94 median 26.20 max 32.44
+  ids: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 0.493 min 0.466; ratio min 9.18 median 22.32 max 170.79
+  ids: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 0.488 min 0.466; ratio min 20.35 median 22.37 max 27.23
+  ids: blood_process_one_core wall_s: median 0.424 min 0.399
+  ids: blood_process_one_core cpu_s: median 0.417 min 0.396
+  ids: blood_process_one_core peak_bytes: median 18817024.000 min 17448960.000
+  ids: parallel wall_s: python median 1.599 min 0.994, blood median 0.143 min 0.116; ratio min 5.93 median 11.00 max 21.42
+  ids: parallel cpu_s: python median 14.976 min 14.019, blood median 0.634 min 0.583; ratio min 20.29 median 23.90 max 27.08
+  ids: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  ids: peak_memory one_core blood: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 89.5 MiB, largest_child_peak_bytes 17.9 MiB, children_peak_sum_bytes 17.9 MiB
+  ids: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  ids: peak_memory parallel blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 87.6 MiB, largest_child_peak_bytes 6.5 MiB, children_peak_sum_bytes 95.3 MiB
+  buffers: loop_one_core wall_s: python median 11.103 min 9.494, blood median 0.351 min 0.341; ratio min 13.43 median 30.38 max 229.34
+  buffers: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 0.358 min 0.347; ratio min 27.01 median 29.83 max 37.60
+  buffers: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 0.433 min 0.419; ratio min 11.53 median 24.67 max 181.58
+  buffers: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 0.431 min 0.418; ratio min 22.54 median 24.83 max 30.89
+  buffers: blood_process_one_core wall_s: median 0.361 min 0.351
+  buffers: blood_process_one_core cpu_s: median 0.358 min 0.347
+  buffers: blood_process_one_core peak_bytes: median 18677760.000 min 18579456.000
+  buffers: parallel wall_s: python median 1.599 min 0.994, blood median 0.147 min 0.112; ratio min 6.06 median 10.90 max 22.27
+  buffers: parallel cpu_s: python median 14.976 min 14.019, blood median 0.590 min 0.535; ratio min 21.97 median 26.06 max 30.33
+  buffers: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  buffers: peak_memory one_core blood: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 89.1 MiB, largest_child_peak_bytes 17.8 MiB, children_peak_sum_bytes 17.8 MiB
+  buffers: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  buffers: peak_memory parallel blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 6.5 MiB, children_peak_sum_bytes 96.0 MiB
+  payment: loop_one_core wall_s: python median 11.103 min 9.494, blood median 0.229 min 0.215; ratio min 20.06 median 46.25 max 356.05
+  payment: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 0.236 min 0.222; ratio min 42.66 median 45.23 max 60.17
+  payment: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 0.308 min 0.292; ratio min 13.35 median 34.44 max 269.07
+  payment: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 0.307 min 0.291; ratio min 31.99 median 34.67 max 44.21
+  payment: blood_process_one_core wall_s: median 0.239 min 0.225
+  payment: blood_process_one_core cpu_s: median 0.236 min 0.222
+  payment: blood_process_one_core peak_bytes: median 19185664.000 min 18497536.000
+  payment: parallel wall_s: python median 1.599 min 0.994, blood median 0.139 min 0.109; ratio min 7.08 median 11.96 max 22.86
+  payment: parallel cpu_s: python median 14.976 min 14.019, blood median 0.439 min 0.389; ratio min 29.93 median 34.07 max 41.23
+  payment: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  payment: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 89.4 MiB, largest_child_peak_bytes 18.3 MiB, children_peak_sum_bytes 18.3 MiB
+  payment: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  payment: peak_memory parallel blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 6.5 MiB, children_peak_sum_bytes 94.1 MiB
+  records: loop_one_core wall_s: python median 11.103 min 9.494, blood median 0.216 min 0.203; ratio min 20.54 median 50.66 max 368.67
+  records: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 0.225 min 0.214; ratio min 38.16 median 48.29 max 62.55
+  records: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 0.305 min 0.284; ratio min 13.03 median 36.04 max 259.82
+  records: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 0.301 min 0.284; ratio min 29.64 median 36.65 max 45.89
+  records: blood_process_one_core wall_s: median 0.231 min 0.217
+  records: blood_process_one_core cpu_s: median 0.225 min 0.214
+  records: blood_process_one_core peak_bytes: median 15728640.000 min 15384576.000
+  records: parallel wall_s: python median 1.599 min 0.994, blood median 0.131 min 0.111; ratio min 7.54 median 11.63 max 21.40
+  records: parallel cpu_s: python median 14.976 min 14.019, blood median 0.415 min 0.365; ratio min 31.76 median 36.36 max 42.14
+  records: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  records: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.1 MiB, largest_child_peak_bytes 15.0 MiB, children_peak_sum_bytes 15.0 MiB
+  records: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  records: peak_memory parallel blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 86.8 MiB, largest_child_peak_bytes 3.9 MiB, children_peak_sum_bytes 60.6 MiB
+  threads: loop_one_core wall_s: python median 11.103 min 9.494, blood median 0.214 min 0.199; ratio min 23.39 median 51.05 max 154.83
+  threads: engine_one_core cpu_s: python median 11.015 min 9.484, blood median 0.224 min 0.210; ratio min 43.98 median 48.43 max 62.47
+  threads: end_to_end_one_core wall_s: python median 11.107 min 9.499, blood median 0.299 min 0.278; ratio min 18.88 median 36.26 max 110.47
+  threads: end_to_end_one_core cpu_s: python median 11.019 min 9.488, blood median 0.297 min 0.277; ratio min 33.25 median 36.52 max 45.66
+  threads: blood_process_one_core wall_s: median 0.229 min 0.213
+  threads: blood_process_one_core cpu_s: median 0.224 min 0.210
+  threads: blood_process_one_core peak_bytes: median 10067968.000 min 8912896.000
+  threads: parallel wall_s: python median 1.599 min 0.994, blood median 0.148 min 0.112; ratio min 6.78 median 11.28 max 16.74
+  threads: parallel cpu_s: python median 14.976 min 14.019, blood median 0.435 min 0.378; ratio min 31.59 median 35.70 max 37.76
+  threads: one_process wall_s: python median 1.077 min 0.917, blood median 0.107 min 0.088; ratio min 7.85 median 11.05 max 28.98
+  threads: one_process cpu_s: python median 14.265 min 13.932, blood median 0.320 min 0.304; ratio min 42.52 median 45.88 max 49.64
+  threads: peak_memory one_core python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.9 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.1 MiB, largest_child_peak_bytes 9.6 MiB, children_peak_sum_bytes 9.6 MiB
+  threads: peak_memory parallel python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 84.8 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory parallel blood: driver_peak_before_bytes 38.2 MiB, driver_peak_bytes 87.6 MiB, largest_child_peak_bytes 4.0 MiB, children_peak_sum_bytes 63.3 MiB
+  threads: peak_memory one_process python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 83.4 MiB, largest_child_peak_bytes 40.3 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory one_process blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 89.5 MiB, largest_child_peak_bytes 20.9 MiB, children_peak_sum_bytes 20.9 MiB
+  stage1 over lto: loop_one_core wall_s: ratio min 0.72 median 1.09 max 5.46
+  stage1 over lto: engine_one_core cpu_s: ratio min 1.05 median 1.09 max 1.28
+  stage1 over lto: end_to_end_one_core wall_s: ratio min 0.68 median 1.08 max 5.59
+  stage1 over lto: end_to_end_one_core cpu_s: ratio min 1.04 median 1.08 max 1.29
+  stage1 over lto: peak_memory_one_core driver_peak_before_bytes: ratio min 0.96 median 1.00 max 1.01
+  stage1 over lto: peak_memory_one_core driver_peak_bytes: ratio min 0.88 median 1.00 max 1.12
+  stage1 over lto: peak_memory_one_core largest_child_peak_bytes: ratio min 0.86 median 1.00 max 1.19
+  stage1 over lto: peak_memory_one_core children_peak_sum_bytes: ratio min 0.86 median 1.00 max 1.19
+  stage1 over lto: parallel wall_s: ratio min 0.71 median 1.04 max 1.51
+  stage1 over lto: parallel cpu_s: ratio min 0.99 median 1.08 max 1.12
+  stage1 over lto: peak_memory_parallel driver_peak_before_bytes: ratio min 0.96 median 0.99 max 1.03
+  stage1 over lto: peak_memory_parallel driver_peak_bytes: ratio min 0.91 median 1.00 max 1.07
+  stage1 over lto: peak_memory_parallel largest_child_peak_bytes: ratio min 0.98 median 1.00 max 1.01
+  stage1 over lto: peak_memory_parallel children_peak_sum_bytes: ratio min 0.95 median 1.00 max 1.07
+  stage1 over ids: loop_one_core wall_s: ratio min 1.46 median 2.63 max 29.45
+  stage1 over ids: engine_one_core cpu_s: ratio min 2.35 median 2.61 max 3.16
+  stage1 over ids: end_to_end_one_core wall_s: ratio min 1.39 median 2.37 max 25.86
+  stage1 over ids: end_to_end_one_core cpu_s: ratio min 2.14 median 2.36 max 2.80
+  stage1 over ids: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over ids: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 1.00 max 1.10
+  stage1 over ids: peak_memory_one_core largest_child_peak_bytes: ratio min 0.85 median 1.00 max 1.19
+  stage1 over ids: peak_memory_one_core children_peak_sum_bytes: ratio min 0.85 median 1.00 max 1.19
+  stage1 over ids: parallel wall_s: ratio min 1.17 median 1.42 max 2.27
+  stage1 over ids: parallel cpu_s: ratio min 2.07 median 2.23 max 2.52
+  stage1 over ids: peak_memory_parallel driver_peak_before_bytes: ratio min 0.96 median 1.00 max 1.02
+  stage1 over ids: peak_memory_parallel driver_peak_bytes: ratio min 0.87 median 0.99 max 1.09
+  stage1 over ids: peak_memory_parallel largest_child_peak_bytes: ratio min 0.98 median 0.99 max 1.00
+  stage1 over ids: peak_memory_parallel children_peak_sum_bytes: ratio min 0.96 median 1.00 max 1.06
+  stage1 over buffers: loop_one_core wall_s: ratio min 1.29 median 3.01 max 35.13
+  stage1 over buffers: engine_one_core cpu_s: ratio min 2.64 median 2.98 max 3.70
+  stage1 over buffers: end_to_end_one_core wall_s: ratio min 1.16 median 2.62 max 30.34
+  stage1 over buffers: end_to_end_one_core cpu_s: ratio min 2.36 median 2.63 max 3.24
+  stage1 over buffers: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over buffers: peak_memory_one_core driver_peak_bytes: ratio min 0.94 median 1.00 max 1.10
+  stage1 over buffers: peak_memory_one_core largest_child_peak_bytes: ratio min 0.91 median 1.00 max 1.19
+  stage1 over buffers: peak_memory_one_core children_peak_sum_bytes: ratio min 0.91 median 1.00 max 1.19
+  stage1 over buffers: parallel wall_s: ratio min 1.03 median 1.42 max 2.27
+  stage1 over buffers: parallel cpu_s: ratio min 2.24 median 2.44 max 2.82
+  stage1 over buffers: peak_memory_parallel driver_peak_before_bytes: ratio min 0.96 median 1.00 max 1.01
+  stage1 over buffers: peak_memory_parallel driver_peak_bytes: ratio min 0.91 median 1.00 max 1.07
+  stage1 over buffers: peak_memory_parallel largest_child_peak_bytes: ratio min 0.98 median 0.99 max 1.00
+  stage1 over buffers: peak_memory_parallel children_peak_sum_bytes: ratio min 0.95 median 0.99 max 1.05
+  stage1 over payment: loop_one_core wall_s: ratio min 1.21 median 4.67 max 50.55
+  stage1 over payment: engine_one_core cpu_s: ratio min 3.96 median 4.58 max 5.45
+  stage1 over payment: end_to_end_one_core wall_s: ratio min 0.87 median 3.70 max 39.69
+  stage1 over payment: end_to_end_one_core cpu_s: ratio min 3.27 median 3.72 max 4.50
+  stage1 over payment: peak_memory_one_core driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.02
+  stage1 over payment: peak_memory_one_core driver_peak_bytes: ratio min 0.89 median 1.00 max 1.06
+  stage1 over payment: peak_memory_one_core largest_child_peak_bytes: ratio min 0.85 median 1.00 max 1.19
+  stage1 over payment: peak_memory_one_core children_peak_sum_bytes: ratio min 0.85 median 1.00 max 1.19
+  stage1 over payment: parallel wall_s: ratio min 1.07 median 1.42 max 2.87
+  stage1 over payment: parallel cpu_s: ratio min 2.77 median 3.23 max 3.84
+  stage1 over payment: peak_memory_parallel driver_peak_before_bytes: ratio min 0.96 median 1.00 max 1.01
+  stage1 over payment: peak_memory_parallel driver_peak_bytes: ratio min 0.90 median 1.00 max 1.08
+  stage1 over payment: peak_memory_parallel largest_child_peak_bytes: ratio min 0.98 median 0.99 max 1.00
+  stage1 over payment: peak_memory_parallel children_peak_sum_bytes: ratio min 0.94 median 1.01 max 1.07
+  stage1 over records: loop_one_core wall_s: ratio min 1.24 median 5.04 max 53.74
+  stage1 over records: engine_one_core cpu_s: ratio min 4.06 median 4.83 max 5.60
+  stage1 over records: end_to_end_one_core wall_s: ratio min 0.84 median 3.85 max 40.41
+  stage1 over records: end_to_end_one_core cpu_s: ratio min 3.36 median 3.87 max 4.45
+  stage1 over records: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.02
+  stage1 over records: peak_memory_one_core driver_peak_bytes: ratio min 0.90 median 1.00 max 1.07
+  stage1 over records: peak_memory_one_core largest_child_peak_bytes: ratio min 1.09 median 1.21 max 1.43
+  stage1 over records: peak_memory_one_core children_peak_sum_bytes: ratio min 1.09 median 1.21 max 1.43
+  stage1 over records: parallel wall_s: ratio min 1.17 median 1.47 max 2.64
+  stage1 over records: parallel cpu_s: ratio min 2.90 median 3.44 max 3.92
+  stage1 over records: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 0.99 max 1.03
+  stage1 over records: peak_memory_parallel driver_peak_bytes: ratio min 0.89 median 1.00 max 1.08
+  stage1 over records: peak_memory_parallel largest_child_peak_bytes: ratio min 1.63 median 1.65 max 1.69
+  stage1 over records: peak_memory_parallel children_peak_sum_bytes: ratio min 1.52 median 1.57 max 1.63
+  stage1 over threads: loop_one_core wall_s: ratio min 1.33 median 5.06 max 54.55
+  stage1 over threads: engine_one_core cpu_s: ratio min 4.39 median 4.87 max 5.80
+  stage1 over threads: end_to_end_one_core wall_s: ratio min 1.16 median 3.88 max 42.44
+  stage1 over threads: end_to_end_one_core cpu_s: ratio min 3.38 median 3.89 max 4.60
+  stage1 over threads: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.01
+  stage1 over threads: peak_memory_one_core driver_peak_bytes: ratio min 0.89 median 1.00 max 1.06
+  stage1 over threads: peak_memory_one_core largest_child_peak_bytes: ratio min 1.54 median 2.08 max 2.49
+  stage1 over threads: peak_memory_one_core children_peak_sum_bytes: ratio min 1.54 median 2.08 max 2.49
+  stage1 over threads: parallel wall_s: ratio min 0.83 median 1.42 max 2.69
+  stage1 over threads: parallel cpu_s: ratio min 2.96 median 3.35 max 3.84
+  stage1 over threads: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 0.99 max 1.04
+  stage1 over threads: peak_memory_parallel driver_peak_bytes: ratio min 0.90 median 0.99 max 1.06
+  stage1 over threads: peak_memory_parallel largest_child_peak_bytes: ratio min 1.57 median 1.59 max 1.61
+  stage1 over threads: peak_memory_parallel children_peak_sum_bytes: ratio min 1.46 median 1.50 max 1.56
+
+zada-hedron-grinder: 0 void samples
+  one_core, groups with each side 1st, 2nd and so on: python 4/4/4/4/4/4/4/4, stage1 4/4/4/4/4/4/4/4, lto 4/4/4/4/4/4/4/4, ids 4/4/4/4/4/4/4/4, buffers 4/4/4/4/4/4/4/4, payment 4/4/4/4/4/4/4/4, records 4/4/4/4/4/4/4/4, threads 4/4/4/4/4/4/4/4
+  parallel, groups with each side 1st, 2nd and so on: python 4/4/4/4/4/4/4/4, stage1 4/4/4/4/4/4/4/4, lto 4/4/4/4/4/4/4/4, ids 4/4/4/4/4/4/4/4, buffers 4/4/4/4/4/4/4/4, payment 4/4/4/4/4/4/4/4, records 4/4/4/4/4/4/4/4, threads 4/4/4/4/4/4/4/4
+  one_process, groups with each side 1st, 2nd and so on: python 16/16, threads 16/16
+  stage1: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.947 min 0.878; ratio min 10.04 median 13.07 max 23.62
+  stage1: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.944 min 0.883; ratio min 10.74 median 12.89 max 18.72
+  stage1: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 1.034 min 0.955; ratio min 9.18 median 11.90 max 21.67
+  stage1: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 1.019 min 0.950; ratio min 9.88 median 11.86 max 17.36
+  stage1: blood_process_one_core wall_s: median 0.962 min 0.889
+  stage1: blood_process_one_core cpu_s: median 0.944 min 0.883
+  stage1: blood_process_one_core peak_bytes: median 19800064.000 min 17252352.000
+  stage1: parallel wall_s: python median 1.381 min 0.976, blood median 0.172 min 0.149; ratio min 6.19 median 7.82 max 18.17
+  stage1: parallel cpu_s: python median 14.972 min 14.181, blood median 1.239 min 1.180; ratio min 11.52 median 12.10 max 13.68
+  stage1: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  stage1: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.4 MiB, largest_child_peak_bytes 18.9 MiB, children_peak_sum_bytes 18.9 MiB
+  stage1: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  stage1: peak_memory parallel blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 86.4 MiB, largest_child_peak_bytes 6.4 MiB, children_peak_sum_bytes 95.1 MiB
+  lto: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.892 min 0.814; ratio min 10.39 median 13.96 max 27.79
+  lto: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.874 min 0.818; ratio min 11.49 median 13.69 max 20.42
+  lto: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 0.972 min 0.889; ratio min 9.44 median 12.35 max 25.27
+  lto: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 0.945 min 0.885; ratio min 10.52 median 12.54 max 18.76
+  lto: blood_process_one_core wall_s: median 0.904 min 0.825
+  lto: blood_process_one_core cpu_s: median 0.874 min 0.818
+  lto: blood_process_one_core peak_bytes: median 20168704.000 min 17334272.000
+  lto: parallel wall_s: python median 1.381 min 0.976, blood median 0.166 min 0.146; ratio min 5.73 median 8.24 max 20.98
+  lto: parallel cpu_s: python median 14.972 min 14.181, blood median 1.153 min 1.105; ratio min 12.07 median 13.06 max 15.37
+  lto: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  lto: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.9 MiB, largest_child_peak_bytes 19.2 MiB, children_peak_sum_bytes 19.2 MiB
+  lto: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  lto: peak_memory parallel blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 85.7 MiB, largest_child_peak_bytes 6.4 MiB, children_peak_sum_bytes 95.5 MiB
+  ids: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.365 min 0.338; ratio min 25.90 median 32.61 max 67.05
+  ids: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.370 min 0.345; ratio min 27.84 median 32.23 max 48.34
+  ids: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 0.444 min 0.413; ratio min 19.45 median 25.87 max 54.94
+  ids: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 0.442 min 0.412; ratio min 23.02 median 26.49 max 40.51
+  ids: blood_process_one_core wall_s: median 0.375 min 0.348
+  ids: blood_process_one_core cpu_s: median 0.370 min 0.345
+  ids: blood_process_one_core peak_bytes: median 19808256.000 min 18530304.000
+  ids: parallel wall_s: python median 1.381 min 0.976, blood median 0.128 min 0.112; ratio min 5.68 median 10.94 max 26.66
+  ids: parallel cpu_s: python median 14.972 min 14.181, blood median 0.583 min 0.545; ratio min 21.81 median 25.76 max 30.60
+  ids: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  ids: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 91.0 MiB, largest_child_peak_bytes 18.9 MiB, children_peak_sum_bytes 18.9 MiB
+  ids: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  ids: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.2 MiB, largest_child_peak_bytes 6.5 MiB, children_peak_sum_bytes 94.6 MiB
+  buffers: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.318 min 0.296; ratio min 29.49 median 36.93 max 72.32
+  buffers: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.323 min 0.303; ratio min 30.36 median 36.82 max 53.02
+  buffers: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 0.405 min 0.372; ratio min 23.31 median 28.92 max 58.03
+  buffers: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 0.399 min 0.371; ratio min 24.90 median 29.87 max 43.50
+  buffers: blood_process_one_core wall_s: median 0.331 min 0.306
+  buffers: blood_process_one_core cpu_s: median 0.323 min 0.303
+  buffers: blood_process_one_core peak_bytes: median 20021248.000 min 18563072.000
+  buffers: parallel wall_s: python median 1.381 min 0.976, blood median 0.131 min 0.111; ratio min 4.93 median 10.82 max 27.00
+  buffers: parallel cpu_s: python median 14.972 min 14.181, blood median 0.532 min 0.497; ratio min 23.51 median 28.23 max 33.88
+  buffers: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  buffers: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.6 MiB, largest_child_peak_bytes 19.1 MiB, children_peak_sum_bytes 19.1 MiB
+  buffers: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  buffers: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.5 MiB, largest_child_peak_bytes 6.5 MiB, children_peak_sum_bytes 95.3 MiB
+  payment: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.192 min 0.180; ratio min 47.01 median 62.33 max 121.61
+  payment: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.199 min 0.187; ratio min 49.46 median 60.66 max 87.06
+  payment: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 0.273 min 0.257; ratio min 33.34 median 43.62 max 86.17
+  payment: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 0.271 min 0.256; ratio min 36.24 median 43.31 max 64.06
+  payment: blood_process_one_core wall_s: median 0.204 min 0.191
+  payment: blood_process_one_core cpu_s: median 0.199 min 0.187
+  payment: blood_process_one_core peak_bytes: median 19292160.000 min 18481152.000
+  payment: parallel wall_s: python median 1.381 min 0.976, blood median 0.133 min 0.107; ratio min 4.43 median 11.03 max 26.58
+  payment: parallel cpu_s: python median 14.972 min 14.181, blood median 0.393 min 0.353; ratio min 32.06 median 38.22 max 45.70
+  payment: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  payment: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.4 MiB, largest_child_peak_bytes 18.4 MiB, children_peak_sum_bytes 18.4 MiB
+  payment: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  payment: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.5 MiB, largest_child_peak_bytes 6.4 MiB, children_peak_sum_bytes 93.1 MiB
+  records: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.176 min 0.158; ratio min 50.03 median 74.92 max 116.25
+  records: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.185 min 0.169; ratio min 55.42 median 67.35 max 93.19
+  records: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 0.258 min 0.238; ratio min 31.83 median 49.29 max 77.76
+  records: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 0.255 min 0.237; ratio min 38.20 median 47.46 max 67.00
+  records: blood_process_one_core wall_s: median 0.191 min 0.172
+  records: blood_process_one_core cpu_s: median 0.185 min 0.169
+  records: blood_process_one_core peak_bytes: median 15933440.000 min 15335424.000
+  records: parallel wall_s: python median 1.381 min 0.976, blood median 0.130 min 0.106; ratio min 7.77 median 11.08 max 25.14
+  records: parallel cpu_s: python median 14.972 min 14.181, blood median 0.362 min 0.329; ratio min 36.93 median 41.42 max 48.99
+  records: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  records: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.4 MiB, largest_child_peak_bytes 15.2 MiB, children_peak_sum_bytes 15.2 MiB
+  records: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  records: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 85.7 MiB, largest_child_peak_bytes 3.9 MiB, children_peak_sum_bytes 60.7 MiB
+  threads: loop_one_core wall_s: python median 17.746 min 9.951, blood median 0.177 min 0.160; ratio min 51.08 median 73.45 max 114.56
+  threads: engine_one_core cpu_s: python median 15.111 min 9.893, blood median 0.186 min 0.171; ratio min 52.88 median 69.15 max 88.64
+  threads: end_to_end_one_core wall_s: python median 17.754 min 9.956, blood median 0.261 min 0.240; ratio min 30.50 median 46.98 max 78.15
+  threads: end_to_end_one_core cpu_s: python median 15.118 min 9.897, blood median 0.256 min 0.239; ratio min 38.15 median 48.06 max 64.36
+  threads: blood_process_one_core wall_s: median 0.192 min 0.174
+  threads: blood_process_one_core cpu_s: median 0.186 min 0.171
+  threads: blood_process_one_core peak_bytes: median 10321920.000 min 8716288.000
+  threads: parallel wall_s: python median 1.381 min 0.976, blood median 0.133 min 0.107; ratio min 4.55 median 10.94 max 24.70
+  threads: parallel cpu_s: python median 14.972 min 14.181, blood median 0.373 min 0.331; ratio min 33.94 median 40.76 max 45.88
+  threads: one_process wall_s: python median 1.001 min 0.939, blood median 0.093 min 0.087; ratio min 9.47 median 10.80 max 13.15
+  threads: one_process cpu_s: python median 14.332 min 14.185, blood median 0.269 min 0.262; ratio min 51.23 median 53.06 max 55.14
+  threads: peak_memory one_core python: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 87.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory one_core blood: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 90.4 MiB, largest_child_peak_bytes 9.8 MiB, children_peak_sum_bytes 9.8 MiB
+  threads: peak_memory parallel python: driver_peak_before_bytes 38.1 MiB, driver_peak_bytes 84.3 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory parallel blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 86.2 MiB, largest_child_peak_bytes 4.0 MiB, children_peak_sum_bytes 63.5 MiB
+  threads: peak_memory one_process python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 83.4 MiB, largest_child_peak_bytes 40.2 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory one_process blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 90.3 MiB, largest_child_peak_bytes 21.5 MiB, children_peak_sum_bytes 21.5 MiB
+  stage1 over lto: loop_one_core wall_s: ratio min 0.82 median 1.08 max 1.38
+  stage1 over lto: engine_one_core cpu_s: ratio min 0.95 median 1.08 max 1.29
+  stage1 over lto: end_to_end_one_core wall_s: ratio min 0.83 median 1.07 max 1.35
+  stage1 over lto: end_to_end_one_core cpu_s: ratio min 0.95 median 1.07 max 1.26
+  stage1 over lto: peak_memory_one_core driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.02
+  stage1 over lto: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 1.00 max 1.06
+  stage1 over lto: peak_memory_one_core largest_child_peak_bytes: ratio min 0.84 median 0.98 max 1.22
+  stage1 over lto: peak_memory_one_core children_peak_sum_bytes: ratio min 0.84 median 0.98 max 1.22
+  stage1 over lto: parallel wall_s: ratio min 0.80 median 1.03 max 1.75
+  stage1 over lto: parallel cpu_s: ratio min 1.03 median 1.07 max 1.16
+  stage1 over lto: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.02
+  stage1 over lto: peak_memory_parallel driver_peak_bytes: ratio min 0.93 median 1.00 max 1.14
+  stage1 over lto: peak_memory_parallel largest_child_peak_bytes: ratio min 0.99 median 0.99 max 1.01
+  stage1 over lto: peak_memory_parallel children_peak_sum_bytes: ratio min 0.96 median 1.00 max 1.03
+  stage1 over ids: loop_one_core wall_s: ratio min 1.16 median 2.55 max 4.57
+  stage1 over ids: engine_one_core cpu_s: ratio min 1.92 median 2.54 max 3.42
+  stage1 over ids: end_to_end_one_core wall_s: ratio min 1.07 median 2.26 max 4.14
+  stage1 over ids: end_to_end_one_core cpu_s: ratio min 1.70 median 2.28 max 3.07
+  stage1 over ids: peak_memory_one_core driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over ids: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 0.99 max 1.05
+  stage1 over ids: peak_memory_one_core largest_child_peak_bytes: ratio min 0.89 median 1.00 max 1.13
+  stage1 over ids: peak_memory_one_core children_peak_sum_bytes: ratio min 0.89 median 1.00 max 1.13
+  stage1 over ids: parallel wall_s: ratio min 0.90 median 1.33 max 1.95
+  stage1 over ids: parallel cpu_s: ratio min 1.89 median 2.09 max 2.31
+  stage1 over ids: peak_memory_parallel driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over ids: peak_memory_parallel driver_peak_bytes: ratio min 0.94 median 1.01 max 1.07
+  stage1 over ids: peak_memory_parallel largest_child_peak_bytes: ratio min 0.98 median 0.99 max 1.00
+  stage1 over ids: peak_memory_parallel children_peak_sum_bytes: ratio min 0.95 median 1.00 max 1.04
+  stage1 over buffers: loop_one_core wall_s: ratio min 1.43 median 2.98 max 4.95
+  stage1 over buffers: engine_one_core cpu_s: ratio min 2.20 median 2.92 max 3.80
+  stage1 over buffers: end_to_end_one_core wall_s: ratio min 1.26 median 2.54 max 4.48
+  stage1 over buffers: end_to_end_one_core cpu_s: ratio min 1.90 median 2.54 max 3.37
+  stage1 over buffers: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over buffers: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 0.99 max 1.06
+  stage1 over buffers: peak_memory_one_core largest_child_peak_bytes: ratio min 0.90 median 1.00 max 1.12
+  stage1 over buffers: peak_memory_one_core children_peak_sum_bytes: ratio min 0.90 median 1.00 max 1.12
+  stage1 over buffers: parallel wall_s: ratio min 0.78 median 1.35 max 1.78
+  stage1 over buffers: parallel cpu_s: ratio min 2.04 median 2.33 max 2.56
+  stage1 over buffers: peak_memory_parallel driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over buffers: peak_memory_parallel driver_peak_bytes: ratio min 0.95 median 1.01 max 1.08
+  stage1 over buffers: peak_memory_parallel largest_child_peak_bytes: ratio min 0.97 median 0.98 max 0.99
+  stage1 over buffers: peak_memory_parallel children_peak_sum_bytes: ratio min 0.94 median 1.00 max 1.04
+  stage1 over payment: loop_one_core wall_s: ratio min 2.63 median 4.87 max 8.79
+  stage1 over payment: engine_one_core cpu_s: ratio min 3.58 median 4.69 max 6.43
+  stage1 over payment: end_to_end_one_core wall_s: ratio min 1.91 median 3.68 max 6.84
+  stage1 over payment: end_to_end_one_core cpu_s: ratio min 2.76 median 3.68 max 5.07
+  stage1 over payment: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.04
+  stage1 over payment: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 1.00 max 1.07
+  stage1 over payment: peak_memory_one_core largest_child_peak_bytes: ratio min 0.81 median 1.02 max 1.20
+  stage1 over payment: peak_memory_one_core children_peak_sum_bytes: ratio min 0.81 median 1.02 max 1.20
+  stage1 over payment: parallel wall_s: ratio min 0.70 median 1.35 max 1.81
+  stage1 over payment: parallel cpu_s: ratio min 2.65 median 3.07 max 3.45
+  stage1 over payment: peak_memory_parallel driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over payment: peak_memory_parallel driver_peak_bytes: ratio min 0.92 median 1.00 max 1.13
+  stage1 over payment: peak_memory_parallel largest_child_peak_bytes: ratio min 0.98 median 0.99 max 1.04
+  stage1 over payment: peak_memory_parallel children_peak_sum_bytes: ratio min 0.96 median 1.02 max 1.08
+  stage1 over records: loop_one_core wall_s: ratio min 2.61 median 5.47 max 9.96
+  stage1 over records: engine_one_core cpu_s: ratio min 3.83 median 5.15 max 7.09
+  stage1 over records: end_to_end_one_core wall_s: ratio min 1.73 median 3.97 max 7.35
+  stage1 over records: end_to_end_one_core cpu_s: ratio min 2.84 median 3.97 max 5.44
+  stage1 over records: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.04
+  stage1 over records: peak_memory_one_core driver_peak_bytes: ratio min 0.92 median 1.00 max 1.06
+  stage1 over records: peak_memory_one_core largest_child_peak_bytes: ratio min 1.05 median 1.24 max 1.44
+  stage1 over records: peak_memory_one_core children_peak_sum_bytes: ratio min 1.05 median 1.24 max 1.44
+  stage1 over records: parallel wall_s: ratio min 1.03 median 1.39 max 1.82
+  stage1 over records: parallel cpu_s: ratio min 2.77 median 3.46 max 3.75
+  stage1 over records: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.02
+  stage1 over records: peak_memory_parallel driver_peak_bytes: ratio min 0.94 median 1.01 max 1.11
+  stage1 over records: peak_memory_parallel largest_child_peak_bytes: ratio min 1.62 median 1.65 max 1.67
+  stage1 over records: peak_memory_parallel children_peak_sum_bytes: ratio min 1.52 median 1.57 max 1.62
+  stage1 over threads: loop_one_core wall_s: ratio min 3.06 median 5.53 max 9.43
+  stage1 over threads: engine_one_core cpu_s: ratio min 3.85 median 5.20 max 6.85
+  stage1 over threads: end_to_end_one_core wall_s: ratio min 2.10 median 3.98 max 7.13
+  stage1 over threads: end_to_end_one_core cpu_s: ratio min 2.84 median 3.99 max 5.33
+  stage1 over threads: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over threads: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 1.00 max 1.05
+  stage1 over threads: peak_memory_one_core largest_child_peak_bytes: ratio min 1.41 median 2.02 max 2.47
+  stage1 over threads: peak_memory_one_core children_peak_sum_bytes: ratio min 1.41 median 2.02 max 2.47
+  stage1 over threads: parallel wall_s: ratio min 0.72 median 1.37 max 2.03
+  stage1 over threads: parallel cpu_s: ratio min 2.75 median 3.32 max 3.65
+  stage1 over threads: peak_memory_parallel driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over threads: peak_memory_parallel driver_peak_bytes: ratio min 0.97 median 1.00 max 1.12
+  stage1 over threads: peak_memory_parallel largest_child_peak_bytes: ratio min 1.56 median 1.58 max 1.60
+  stage1 over threads: peak_memory_parallel children_peak_sum_bytes: ratio min 1.45 median 1.50 max 1.54
+
+broodfire-hatchery: 0 void samples
+  one_core, groups with each side 1st, 2nd and so on: python 4/4/4/4/4/4/4/4, stage1 4/4/4/4/4/4/4/4, lto 4/4/4/4/4/4/4/4, ids 4/4/4/4/4/4/4/4, buffers 4/4/4/4/4/4/4/4, payment 4/4/4/4/4/4/4/4, records 4/4/4/4/4/4/4/4, threads 4/4/4/4/4/4/4/4
+  parallel, groups with each side 1st, 2nd and so on: python 4/4/4/4/4/4/4/4, stage1 4/4/4/4/4/4/4/4, lto 4/4/4/4/4/4/4/4, ids 4/4/4/4/4/4/4/4, buffers 4/4/4/4/4/4/4/4, payment 4/4/4/4/4/4/4/4, records 4/4/4/4/4/4/4/4, threads 4/4/4/4/4/4/4/4
+  one_process, groups with each side 1st, 2nd and so on: python 16/16, threads 16/16
+  stage1: loop_one_core wall_s: python median 11.958 min 11.261, blood median 1.124 min 1.063; ratio min 8.55 median 10.64 max 15.35
+  stage1: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 1.145 min 1.083; ratio min 8.37 median 10.43 max 14.36
+  stage1: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 1.363 min 1.291; ratio min 6.96 median 8.77 max 12.69
+  stage1: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 1.360 min 1.289; ratio min 6.98 median 8.80 max 12.13
+  stage1: blood_process_one_core wall_s: median 1.150 min 1.088
+  stage1: blood_process_one_core cpu_s: median 1.145 min 1.083
+  stage1: blood_process_one_core peak_bytes: median 41172992.000 min 41107456.000
+  stage1: parallel wall_s: python median 1.317 min 1.177, blood median 0.332 min 0.306; ratio min 3.41 median 3.95 max 4.76
+  stage1: parallel cpu_s: python median 18.070 min 16.939, blood median 1.696 min 1.626; ratio min 10.11 median 10.65 max 11.18
+  stage1: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  stage1: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.7 MiB, largest_child_peak_bytes 39.3 MiB, children_peak_sum_bytes 39.3 MiB
+  stage1: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  stage1: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 173.4 MiB, largest_child_peak_bytes 13.6 MiB, children_peak_sum_bytes 200.1 MiB
+  lto: loop_one_core wall_s: python median 11.958 min 11.261, blood median 1.056 min 0.986; ratio min 8.81 median 11.26 max 17.03
+  lto: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 1.072 min 1.002; ratio min 8.92 median 11.09 max 15.88
+  lto: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 1.290 min 1.210; ratio min 7.15 median 9.24 max 13.99
+  lto: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 1.285 min 1.208; ratio min 7.36 median 9.24 max 13.27
+  lto: blood_process_one_core wall_s: median 1.078 min 1.007
+  lto: blood_process_one_core cpu_s: median 1.072 min 1.002
+  lto: blood_process_one_core peak_bytes: median 41246720.000 min 41123840.000
+  lto: parallel wall_s: python median 1.317 min 1.177, blood median 0.325 min 0.304; ratio min 3.36 median 4.01 max 4.88
+  lto: parallel cpu_s: python median 18.070 min 16.939, blood median 1.594 min 1.537; ratio min 10.74 median 11.26 max 11.85
+  lto: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  lto: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.7 MiB, largest_child_peak_bytes 39.3 MiB, children_peak_sum_bytes 39.3 MiB
+  lto: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  lto: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 173.2 MiB, largest_child_peak_bytes 13.6 MiB, children_peak_sum_bytes 200.7 MiB
+  ids: loop_one_core wall_s: python median 11.958 min 11.261, blood median 0.504 min 0.470; ratio min 17.40 median 23.88 max 35.75
+  ids: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 0.522 min 0.486; ratio min 17.96 median 22.95 max 32.68
+  ids: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 0.735 min 0.692; ratio min 11.54 median 16.35 max 24.47
+  ids: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 0.733 min 0.691; ratio min 12.53 median 16.32 max 23.19
+  ids: blood_process_one_core wall_s: median 0.526 min 0.490
+  ids: blood_process_one_core cpu_s: median 0.522 min 0.486
+  ids: blood_process_one_core peak_bytes: median 41189376.000 min 41123840.000
+  ids: parallel wall_s: python median 1.317 min 1.177, blood median 0.278 min 0.260; ratio min 3.40 median 4.78 max 5.90
+  ids: parallel cpu_s: python median 18.070 min 16.939, blood median 0.913 min 0.879; ratio min 18.65 median 19.70 max 20.49
+  ids: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  ids: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.7 MiB, largest_child_peak_bytes 39.3 MiB, children_peak_sum_bytes 39.3 MiB
+  ids: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  ids: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 173.9 MiB, largest_child_peak_bytes 13.7 MiB, children_peak_sum_bytes 199.2 MiB
+  buffers: loop_one_core wall_s: python median 11.958 min 11.261, blood median 0.455 min 0.425; ratio min 19.94 median 26.56 max 35.73
+  buffers: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 0.473 min 0.442; ratio min 21.13 median 25.50 max 32.45
+  buffers: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 0.685 min 0.649; ratio min 13.04 median 17.55 max 23.78
+  buffers: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 0.684 min 0.648; ratio min 14.24 median 17.55 max 22.45
+  buffers: blood_process_one_core wall_s: median 0.476 min 0.447
+  buffers: blood_process_one_core cpu_s: median 0.473 min 0.442
+  buffers: blood_process_one_core peak_bytes: median 41222144.000 min 41123840.000
+  buffers: parallel wall_s: python median 1.317 min 1.177, blood median 0.280 min 0.253; ratio min 4.25 median 4.75 max 5.99
+  buffers: parallel cpu_s: python median 18.070 min 16.939, blood median 0.864 min 0.819; ratio min 19.60 median 20.75 max 21.63
+  buffers: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  buffers: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.7 MiB, largest_child_peak_bytes 39.3 MiB, children_peak_sum_bytes 39.3 MiB
+  buffers: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  buffers: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 173.2 MiB, largest_child_peak_bytes 13.7 MiB, children_peak_sum_bytes 199.5 MiB
+  payment: loop_one_core wall_s: python median 11.958 min 11.261, blood median 0.279 min 0.261; ratio min 35.81 median 42.83 max 56.86
+  payment: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 0.297 min 0.278; ratio min 34.97 median 40.15 max 50.13
+  payment: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 0.510 min 0.484; ratio min 18.76 median 23.48 max 30.62
+  payment: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 0.509 min 0.482; ratio min 19.88 median 23.44 max 29.00
+  payment: blood_process_one_core wall_s: median 0.301 min 0.282
+  payment: blood_process_one_core cpu_s: median 0.297 min 0.278
+  payment: blood_process_one_core peak_bytes: median 41156608.000 min 41140224.000
+  payment: parallel wall_s: python median 1.317 min 1.177, blood median 0.263 min 0.247; ratio min 4.28 median 5.02 max 6.04
+  payment: parallel cpu_s: python median 18.070 min 16.939, blood median 0.654 min 0.615; ratio min 25.96 median 27.45 max 29.47
+  payment: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  payment: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.6 MiB, largest_child_peak_bytes 39.2 MiB, children_peak_sum_bytes 39.2 MiB
+  payment: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  payment: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 172.7 MiB, largest_child_peak_bytes 13.7 MiB, children_peak_sum_bytes 194.1 MiB
+  records: loop_one_core wall_s: python median 11.958 min 11.261, blood median 0.249 min 0.231; ratio min 39.31 median 48.56 max 65.39
+  records: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 0.278 min 0.259; ratio min 37.38 median 43.27 max 54.77
+  records: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 0.494 min 0.466; ratio min 19.58 median 24.50 max 32.85
+  records: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 0.492 min 0.464; ratio min 20.83 median 24.43 max 30.97
+  records: blood_process_one_core wall_s: median 0.282 min 0.263
+  records: blood_process_one_core cpu_s: median 0.278 min 0.259
+  records: blood_process_one_core peak_bytes: median 31883264.000 min 31883264.000
+  records: parallel wall_s: python median 1.317 min 1.177, blood median 0.270 min 0.243; ratio min 3.39 median 4.97 max 5.44
+  records: parallel cpu_s: python median 18.070 min 16.939, blood median 0.619 min 0.583; ratio min 26.36 median 28.90 max 30.77
+  records: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  records: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.7 MiB, largest_child_peak_bytes 30.4 MiB, children_peak_sum_bytes 30.4 MiB
+  records: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  records: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 173.3 MiB, largest_child_peak_bytes 4.4 MiB, children_peak_sum_bytes 69.0 MiB
+  threads: loop_one_core wall_s: python median 11.958 min 11.261, blood median 0.248 min 0.230; ratio min 42.89 median 48.54 max 65.76
+  threads: engine_one_core cpu_s: python median 11.916 min 11.252, blood median 0.277 min 0.257; ratio min 39.81 median 43.25 max 55.37
+  threads: end_to_end_one_core wall_s: python median 11.971 min 11.274, blood median 0.490 min 0.461; ratio min 21.34 median 24.43 max 33.71
+  threads: end_to_end_one_core cpu_s: python median 11.929 min 11.265, blood median 0.490 min 0.460; ratio min 22.30 median 24.38 max 31.69
+  threads: blood_process_one_core wall_s: median 0.281 min 0.261
+  threads: blood_process_one_core cpu_s: median 0.277 min 0.257
+  threads: blood_process_one_core peak_bytes: median 17252352.000 min 17219584.000
+  threads: parallel wall_s: python median 1.317 min 1.177, blood median 0.265 min 0.245; ratio min 4.30 median 4.93 max 5.79
+  threads: parallel cpu_s: python median 18.070 min 16.939, blood median 0.616 min 0.586; ratio min 26.04 median 28.89 max 30.56
+  threads: one_process wall_s: python median 1.431 min 1.074, blood median 0.282 min 0.233; ratio min 4.32 median 5.12 max 6.17
+  threads: one_process cpu_s: python median 17.835 min 16.310, blood median 0.543 min 0.509; ratio min 31.34 median 32.40 max 33.98
+  threads: peak_memory one_core python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 175.8 MiB, largest_child_peak_bytes 0.0 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory one_core blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 187.7 MiB, largest_child_peak_bytes 16.5 MiB, children_peak_sum_bytes 16.5 MiB
+  threads: peak_memory parallel python: driver_peak_before_bytes 37.8 MiB, driver_peak_bytes 167.2 MiB, largest_child_peak_bytes 53.7 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory parallel blood: driver_peak_before_bytes 37.9 MiB, driver_peak_bytes 172.1 MiB, largest_child_peak_bytes 4.5 MiB, children_peak_sum_bytes 71.6 MiB
+  threads: peak_memory one_process python: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 167.3 MiB, largest_child_peak_bytes 53.5 MiB, children_peak_sum_bytes 0.0 MiB
+  threads: peak_memory one_process blood: driver_peak_before_bytes 38.0 MiB, driver_peak_bytes 188.0 MiB, largest_child_peak_bytes 32.5 MiB, children_peak_sum_bytes 32.5 MiB
+  stage1 over lto: loop_one_core wall_s: ratio min 0.90 median 1.06 max 1.14
+  stage1 over lto: engine_one_core cpu_s: ratio min 0.91 median 1.07 max 1.12
+  stage1 over lto: end_to_end_one_core wall_s: ratio min 0.91 median 1.05 max 1.12
+  stage1 over lto: end_to_end_one_core cpu_s: ratio min 0.92 median 1.06 max 1.11
+  stage1 over lto: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over lto: peak_memory_one_core driver_peak_bytes: ratio min 0.91 median 1.00 max 1.10
+  stage1 over lto: peak_memory_one_core largest_child_peak_bytes: ratio min 0.79 median 1.00 max 1.10
+  stage1 over lto: peak_memory_one_core children_peak_sum_bytes: ratio min 0.79 median 1.00 max 1.10
+  stage1 over lto: parallel wall_s: ratio min 0.88 median 1.00 max 1.26
+  stage1 over lto: parallel cpu_s: ratio min 1.00 median 1.06 max 1.13
+  stage1 over lto: peak_memory_parallel driver_peak_before_bytes: ratio min 0.96 median 1.00 max 1.02
+  stage1 over lto: peak_memory_parallel driver_peak_bytes: ratio min 0.86 median 1.00 max 1.10
+  stage1 over lto: peak_memory_parallel largest_child_peak_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over lto: peak_memory_parallel children_peak_sum_bytes: ratio min 0.93 median 1.00 max 1.10
+  stage1 over ids: loop_one_core wall_s: ratio min 1.99 median 2.25 max 2.99
+  stage1 over ids: engine_one_core cpu_s: ratio min 1.97 median 2.21 max 2.77
+  stage1 over ids: end_to_end_one_core wall_s: ratio min 1.66 median 1.86 max 2.46
+  stage1 over ids: end_to_end_one_core cpu_s: ratio min 1.71 median 1.86 max 2.34
+  stage1 over ids: peak_memory_one_core driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over ids: peak_memory_one_core driver_peak_bytes: ratio min 0.99 median 1.00 max 1.08
+  stage1 over ids: peak_memory_one_core largest_child_peak_bytes: ratio min 0.87 median 1.00 max 1.40
+  stage1 over ids: peak_memory_one_core children_peak_sum_bytes: ratio min 0.87 median 1.00 max 1.40
+  stage1 over ids: parallel wall_s: ratio min 0.95 median 1.18 max 1.47
+  stage1 over ids: parallel cpu_s: ratio min 1.75 median 1.84 max 1.96
+  stage1 over ids: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.02
+  stage1 over ids: peak_memory_parallel driver_peak_bytes: ratio min 0.89 median 1.00 max 1.10
+  stage1 over ids: peak_memory_parallel largest_child_peak_bytes: ratio min 0.96 median 1.00 max 1.03
+  stage1 over ids: peak_memory_parallel children_peak_sum_bytes: ratio min 0.94 median 1.02 max 1.06
+  stage1 over buffers: loop_one_core wall_s: ratio min 2.01 median 2.49 max 3.46
+  stage1 over buffers: engine_one_core cpu_s: ratio min 2.10 median 2.44 max 3.10
+  stage1 over buffers: end_to_end_one_core wall_s: ratio min 1.64 median 1.98 max 2.80
+  stage1 over buffers: end_to_end_one_core cpu_s: ratio min 1.72 median 1.99 max 2.55
+  stage1 over buffers: peak_memory_one_core driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.03
+  stage1 over buffers: peak_memory_one_core driver_peak_bytes: ratio min 0.91 median 1.00 max 1.16
+  stage1 over buffers: peak_memory_one_core largest_child_peak_bytes: ratio min 0.82 median 1.00 max 1.40
+  stage1 over buffers: peak_memory_one_core children_peak_sum_bytes: ratio min 0.82 median 1.00 max 1.40
+  stage1 over buffers: parallel wall_s: ratio min 1.08 median 1.20 max 1.44
+  stage1 over buffers: parallel cpu_s: ratio min 1.86 median 1.96 max 2.05
+  stage1 over buffers: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.02
+  stage1 over buffers: peak_memory_parallel driver_peak_bytes: ratio min 0.93 median 1.00 max 1.12
+  stage1 over buffers: peak_memory_parallel largest_child_peak_bytes: ratio min 0.96 median 0.99 max 1.03
+  stage1 over buffers: peak_memory_parallel children_peak_sum_bytes: ratio min 0.93 median 1.00 max 1.08
+  stage1 over payment: loop_one_core wall_s: ratio min 3.14 median 4.04 max 5.51
+  stage1 over payment: engine_one_core cpu_s: ratio min 3.20 median 3.89 max 4.81
+  stage1 over payment: end_to_end_one_core wall_s: ratio min 2.03 median 2.66 max 3.60
+  stage1 over payment: end_to_end_one_core cpu_s: ratio min 2.16 median 2.66 max 3.35
+  stage1 over payment: peak_memory_one_core driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over payment: peak_memory_one_core driver_peak_bytes: ratio min 0.89 median 1.00 max 1.16
+  stage1 over payment: peak_memory_one_core largest_child_peak_bytes: ratio min 0.74 median 1.00 max 1.33
+  stage1 over payment: peak_memory_one_core children_peak_sum_bytes: ratio min 0.74 median 1.00 max 1.33
+  stage1 over payment: parallel wall_s: ratio min 1.12 median 1.26 max 1.46
+  stage1 over payment: parallel cpu_s: ratio min 2.42 median 2.59 max 2.82
+  stage1 over payment: peak_memory_parallel driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.02
+  stage1 over payment: peak_memory_parallel driver_peak_bytes: ratio min 0.94 median 1.01 max 1.10
+  stage1 over payment: peak_memory_parallel largest_child_peak_bytes: ratio min 0.96 median 1.00 max 1.03
+  stage1 over payment: peak_memory_parallel children_peak_sum_bytes: ratio min 0.95 median 1.04 max 1.09
+  stage1 over records: loop_one_core wall_s: ratio min 3.53 median 4.55 max 6.34
+  stage1 over records: engine_one_core cpu_s: ratio min 3.48 median 4.15 max 5.41
+  stage1 over records: end_to_end_one_core wall_s: ratio min 2.10 median 2.77 max 3.87
+  stage1 over records: end_to_end_one_core cpu_s: ratio min 2.26 median 2.78 max 3.58
+  stage1 over records: peak_memory_one_core driver_peak_before_bytes: ratio min 0.96 median 1.00 max 1.03
+  stage1 over records: peak_memory_one_core driver_peak_bytes: ratio min 0.95 median 1.00 max 1.16
+  stage1 over records: peak_memory_one_core largest_child_peak_bytes: ratio min 1.23 median 1.29 max 1.82
+  stage1 over records: peak_memory_one_core children_peak_sum_bytes: ratio min 1.23 median 1.29 max 1.82
+  stage1 over records: parallel wall_s: ratio min 0.86 median 1.25 max 1.50
+  stage1 over records: parallel cpu_s: ratio min 2.43 median 2.72 max 2.94
+  stage1 over records: peak_memory_parallel driver_peak_before_bytes: ratio min 0.97 median 1.00 max 1.03
+  stage1 over records: peak_memory_parallel driver_peak_bytes: ratio min 0.96 median 1.00 max 1.10
+  stage1 over records: peak_memory_parallel largest_child_peak_bytes: ratio min 3.07 median 3.10 max 3.20
+  stage1 over records: peak_memory_parallel children_peak_sum_bytes: ratio min 2.75 median 2.90 max 3.04
+  stage1 over threads: loop_one_core wall_s: ratio min 3.55 median 4.55 max 6.37
+  stage1 over threads: engine_one_core cpu_s: ratio min 3.53 median 4.16 max 5.31
+  stage1 over threads: end_to_end_one_core wall_s: ratio min 2.11 median 2.79 max 3.97
+  stage1 over threads: end_to_end_one_core cpu_s: ratio min 2.28 median 2.79 max 3.62
+  stage1 over threads: peak_memory_one_core driver_peak_before_bytes: ratio min 0.99 median 1.00 max 1.03
+  stage1 over threads: peak_memory_one_core driver_peak_bytes: ratio min 0.93 median 1.00 max 1.16
+  stage1 over threads: peak_memory_one_core largest_child_peak_bytes: ratio min 2.29 median 2.39 max 3.36
+  stage1 over threads: peak_memory_one_core children_peak_sum_bytes: ratio min 2.29 median 2.39 max 3.36
+  stage1 over threads: parallel wall_s: ratio min 1.07 median 1.25 max 1.51
+  stage1 over threads: parallel cpu_s: ratio min 2.44 median 2.75 max 2.92
+  stage1 over threads: peak_memory_parallel driver_peak_before_bytes: ratio min 0.98 median 1.00 max 1.02
+  stage1 over threads: peak_memory_parallel driver_peak_bytes: ratio min 0.96 median 1.00 max 1.09
+  stage1 over threads: peak_memory_parallel largest_child_peak_bytes: ratio min 2.96 median 2.99 max 3.08
+  stage1 over threads: peak_memory_parallel children_peak_sum_bytes: ratio min 2.66 median 2.79 max 2.92
+
+Written: experiments/blood-engine/bench/results/compare_867d9008_stage1b_run1.json
+exit code 0
+Wed Dec 30 03:35:41 UTC 2026
+load averages: 15.85 11.09 13.31
+--- readings beside it
+02:50:32 { 63.77 44.92 32.83 } blood_one_core anvil-chorus records
+02:51:02 { 68.70 47.95 34.35 } python_one_core anvil-chorus 
+02:51:32 { 71.63 50.59 35.77 } python_one_core anvil-chorus 
+02:52:02 { 71.32 52.53 36.99 } python_one_core anvil-chorus 
+02:52:32 { 69.02 53.76 37.97 } python_one_core anvil-chorus 
+02:53:02 { 67.51 54.87 38.92 } python_one_core anvil-chorus 
+02:53:32 { 68.49 56.33 40.00 } blood_one_core anvil-chorus ids
+02:54:03 { 50.60 53.41 39.52 } python_one_core anvil-chorus 
+02:54:33 { 33.11 48.88 38.36 } blood_one_core anvil-chorus stage1
+02:55:03 { 29.31 46.33 37.79 } blood_one_core anvil-chorus lto
+02:55:15 { 30.59 45.79 37.75 } python_one_core anvil-chorus 
+02:55:45 { 28.90 43.95 37.36 } python_one_core anvil-chorus 
+02:56:15 { 24.31 41.45 36.69 } blood_one_core anvil-chorus lto
+02:56:45 { 18.27 38.36 35.73 } blood_one_core anvil-chorus records
+02:57:15 { 13.39 35.28 34.71 } python_one_core anvil-chorus 
+02:57:45 { 9.96 32.35 33.66 } python_one_core anvil-chorus 
+02:58:15 { 8.65 29.90 32.73 } python_one_core anvil-chorus 
+02:58:45 { 7.01 27.47 31.75 } python_one_core anvil-chorus 
+02:59:15 { 5.58 25.16 30.76 } python_one_core anvil-chorus 
+02:59:45 { 5.04 23.15 29.84 } python_one_core anvil-chorus 
+03:00:15 { 4.75 21.37 28.96 } python_one_core anvil-chorus 
+03:00:45 { 12.60 21.66 28.80 } python_one_core anvil-chorus 
+03:01:15 { 16.65 21.79 28.60 } blood_one_core anvil-chorus stage1
+03:01:45 { 19.39 21.89 28.40 } blood_parallel anvil-chorus records
+03:02:15 { 20.33 21.92 28.18 } blood_parallel anvil-chorus buffers
+03:02:45 { 22.07 22.12 28.03 } 
+03:03:15 { 17.30 20.94 27.40 } python_parallel anvil-chorus 
+03:03:45 { 20.97 21.43 27.35 } python_parallel anvil-chorus 
+03:04:15 { 18.88 20.93 26.96 } python_parallel anvil-chorus 
+03:04:45 { 20.70 21.08 26.80 } python_parallel anvil-chorus 
+03:05:16 { 19.32 20.79 26.50 } python_one_core zada-hedron-grinder 
+03:05:46 { 14.80 19.57 25.86 } python_one_core zada-hedron-grinder 
+03:06:16 { 12.33 18.48 25.25 } python_one_core zada-hedron-grinder 
+03:06:46 { 15.66 18.67 25.08 } python_one_core zada-hedron-grinder 
+03:07:16 { 16.27 18.49 24.79 } blood_one_core zada-hedron-grinder lto
+03:07:46 { 14.51 17.91 24.36 } python_one_core zada-hedron-grinder 
+03:08:16 { 14.55 17.59 24.02 } python_one_core zada-hedron-grinder 
+03:08:46 { 16.41 17.68 23.83 } python_one_core zada-hedron-grinder 
+03:09:16 { 20.54 18.52 23.92 } python_one_core zada-hedron-grinder 
+03:09:46 { 18.80 18.21 23.61 } python_one_core zada-hedron-grinder 
+03:10:16 { 18.13 18.16 23.41 } python_one_core zada-hedron-grinder 
+03:10:46 { 12.37 16.76 22.72 } python_one_core zada-hedron-grinder 
+03:11:16 { 10.05 15.78 22.16 } python_one_core zada-hedron-grinder 
+03:11:46 { 10.24 15.21 21.72 } python_one_core zada-hedron-grinder 
+03:12:16 { 14.20 15.70 21.67 } python_one_core zada-hedron-grinder 
+03:12:46 { 16.80 16.11 21.61 } python_one_core zada-hedron-grinder 
+03:13:16 { 16.11 16.05 21.40 } blood_one_core zada-hedron-grinder payment
+03:13:46 { 16.32 16.05 21.21 } blood_one_core zada-hedron-grinder lto
+03:14:17 { 15.13 15.82 20.95 } python_one_core zada-hedron-grinder 
+03:14:47 { 22.97 17.53 21.38 } python_one_core zada-hedron-grinder 
+03:15:17 { 23.54 18.06 21.44 } python_one_core zada-hedron-grinder 
+03:15:47 { 23.86 18.70 21.55 } python_one_core zada-hedron-grinder 
+03:16:17 { 25.33 19.56 21.76 } blood_one_core zada-hedron-grinder lto
+03:16:47 { 24.48 19.96 21.84 } python_one_core zada-hedron-grinder 
+03:17:17 { 27.75 21.26 22.24 } python_parallel zada-hedron-grinder 
+03:17:47 { 25.49 21.38 22.25 } python_parallel zada-hedron-grinder 
+03:18:17 { 24.99 21.57 22.29 } python_parallel zada-hedron-grinder 
+03:18:47 { 26.31 22.20 22.49 } blood_parallel zada-hedron-grinder buffers
+03:19:17 { 25.09 22.40 22.56 } blood_parallel zada-hedron-grinder buffers
+03:19:47 { 20.64 21.68 22.29 } python_parallel zada-hedron-grinder 
+03:20:17 { 20.05 21.45 22.19 } python_parallel zada-hedron-grinder 
+03:20:47 { 16.41 20.47 21.81 } blood_one_core broodfire-hatchery ids
+03:21:17 { 11.33 18.86 21.18 } python_one_core broodfire-hatchery 
+03:21:47 { 7.89 17.31 20.54 } blood_one_core broodfire-hatchery payment
+03:22:17 { 7.58 16.40 20.10 } python_one_core broodfire-hatchery 
+03:22:47 { 5.73 15.12 19.51 } python_one_core broodfire-hatchery 
+03:23:17 { 4.32 13.88 18.90 } blood_one_core broodfire-hatchery lto
+03:23:48 { 3.74 12.82 18.35 } python_one_core broodfire-hatchery 
+03:24:18 { 3.34 11.86 17.81 } blood_one_core broodfire-hatchery ids
+03:24:48 { 2.87 10.94 17.26 } python_one_core broodfire-hatchery 
+03:25:18 { 4.69 10.55 16.90 } python_one_core broodfire-hatchery 
+03:25:48 { 7.88 10.78 16.76 } python_one_core broodfire-hatchery 
+03:26:18 { 7.61 10.42 16.42 } python_one_core broodfire-hatchery 
+03:26:48 { 8.87 10.54 16.26 } blood_one_core broodfire-hatchery ids
+03:27:18 { 6.74 9.86 15.82 } python_one_core broodfire-hatchery 
+03:27:48 { 5.81 9.32 15.41 } python_one_core broodfire-hatchery 
+03:28:18 { 5.19 8.83 15.02 } blood_one_core broodfire-hatchery stage1
+03:28:48 { 4.60 8.34 14.63 } python_one_core broodfire-hatchery 
+03:29:18 { 5.19 8.11 14.33 } python_one_core broodfire-hatchery 
+03:29:48 { 4.37 7.64 13.94 } python_one_core broodfire-hatchery 
+03:30:18 { 5.91 7.66 13.73 } python_one_core broodfire-hatchery 
+03:30:48 { 8.27 8.13 13.69 } blood_one_core broodfire-hatchery ids
+03:31:18 { 9.98 8.52 13.63 } python_one_core broodfire-hatchery 
+03:31:48 { 8.31 8.27 13.37 } blood_parallel broodfire-hatchery lto
+03:32:18 { 10.05 8.76 13.37 } python_parallel broodfire-hatchery 
+03:32:48 { 10.94 9.10 13.33 } blood_parallel broodfire-hatchery records
+03:33:18 { 11.91 9.53 13.34 } python_parallel broodfire-hatchery 
+03:33:48 { 10.45 9.38 13.15 } blood_parallel broodfire-hatchery threads
+03:34:18 { 10.19 9.42 13.04 } blood_parallel broodfire-hatchery records
+03:34:48 { 12.01 9.94 13.10 } python_parallel broodfire-hatchery 
+03:35:18 { 10.50 9.78 12.93 } python_parallel broodfire-hatchery 

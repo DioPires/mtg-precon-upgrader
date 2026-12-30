@@ -224,7 +224,7 @@ This section's earlier version had 41% for broodfire-hatchery's name lookup and 
 
 ## Stage 1b
 
-Each change against the last one kept before it (a rejected change is skipped), never against Python: that is timed once, at the end. How a verdict is reached: `README.md`, One change against another.
+Each change against the last one kept before it (a rejected change is skipped), never against Python: that was timed once, at the end (The final run of stage 1b, below). How a verdict is reached: `README.md`, One change against another.
 
 ### Stage 1b so far
 
@@ -1374,7 +1374,7 @@ In the raw files of this change `$WORK` is a scratch folder outside the reposito
 
 ## The final-run harness
 
-`bench/compare.py` with several labels: Python and each binary in one run (`README.md`, Several binaries against Python: the schedule). The final run itself has not been made.
+`bench/compare.py` with several labels: Python and each binary in one run (`README.md`, Several binaries against Python: the schedule). The final run itself was made on 2026-12-30: The final run of stage 1b, below.
 
 Since change 6 a run that lists a label of several threads has a third layout, one process: Python's pool of 16 workers beside one process of that label on 16 threads. Every other Blood process is told to play on one, and the report says so (`threads`). With today's seven labels the least number of groups is 16. Its tests and mutations: Correctness runs of change 6.
 
@@ -1423,6 +1423,320 @@ Checks that the command works, not measurements to quote: 3,200 games a deck in 
 
 Smoke run on the five binaries, 2026-12-29, 15:01 to 15:02, load 36 before and 49 after: `--labels stage1 lto ids buffers payment --games 32 --pairs 12`, the fewest games and groups that the command takes with six sides. **Not a measurement: at 32 games a Blood loop takes about a millisecond, and no figure of it is to be quoted.** It shows that the command and its report work: on all three decks 156 samples (13 groups of six sides in two layouts), each side twice at each of the six positions, `figures` for the five labels, `against_first` for the four after `stage1`, one set of 16 records for all five at every sample, 0 void samples. 69.86 s. Raw: `compare_867d9008_stage1b_smoke_run1.json`.
 
+## The final run of stage 1b
+
+Python, stage 1 and the binary of each of the six changes, in one run. **In short, engine alone on one core, CPU, medians of the paired ratios**: `threads`, the last binary, against Python 48.4, 58.9 and 43.2 times as fast (anvil-chorus, zada-hedron-grinder, broodfire-hatchery), and against stage 1 4.87, 5.20 and 4.16 times over all groups. Zada-hedron-grinder's 58.9 is of the nine groups in which Python ran fast; over all 32 it is 69.2, swollen by a slow Python; against stage 1 those nine have 5.25 (Python's two regimes, below). End to end on one core, the adapter's part included, 36.5, 42.2 (48.1 over all groups) and 24.4 times against Python in CPU, and 36.3, 42.3 (47.0) and 24.4 in wall time. An export as a whole has gained nothing yet: the exporter still calls Python.
+
+- **Command**: `bench/compare.py --labels stage1 lto ids buffers payment records threads --pairs 32`, on tree `91dc686b`; 100,000 games a deck in 16 chunks. 32 groups a deck and layout after a warm-up. `README.md` leaves the number open (16, 32, 48 and so on); the plan asks for 20 pairs at least, and 32 is the least that has them. 48 would have taken about 76 minutes at this run's pace.
+- **Raw**: `compare_867d9008_stage1b_run1.json`, every sample; `compare_867d9008_stage1b_run1.txt`, the output, the wait and the load every 30 s; `final_run_steps_run1.txt`, with its script, what is worked out from the samples here and not by the harness: each binary against the one before, the chained ratios, the times of the groups, the adapter's share, the two regimes; `final_run_steps_run2.txt`, the same for the figures added after the review; `final_run_steps_run3.txt`, that once more, corrected: run 2's script asked for a key that does not exist and so left out, without a word, the loops' wall time in its part 1. No figure here came from that line of run 2.
+- **When**: 2026-12-30, 02:44:16 to 03:35:41 UTC, 51 min. It waited from 02:22:15 for a load of 15 or less, which came at 02:44:15.
+- **Load**, one minute: 14.2 at the start, 15.9 at the end. That it started under 15 says nothing of the run: other sessions worked on the machine, and it went from 2.8 to 71.6 meanwhile.
+
+| Load before a timed sample | One core | Parallel | One process |
+|---|---|---|---|
+| anvil-chorus | 4.5 to 68.8, median 16.6 | 17.0 to 22.3, median 20.1 | 18.1 to 22.3, median 18.9 |
+| zada-hedron-grinder | 8.3 to 28.1, median 15.8 | 20.6 to 27.9, median 25.6 | 18.4 to 21.7, median 20.1 |
+| broodfire-hatchery | 2.8 to 16.4, median 5.9 | 8.3 to 13.1, median 10.6 | 10.4 to 17.1, median 11.4 |
+
+- **Held**: 0 void samples; Python's record is the baseline's at every sample, and all seven binaries gave the same 16 records at every sample; each side stood 4 times at each of the eight positions (16 times at each of two in the last layout).
+- **This run has no control pair**, so it gives no verdict on a change: those stand under each change. What it gives is every binary against Python and against stage 1 off the same groups.
+- **What each clock holds**, as in stage 1's runs (Inside, under their table). Engine alone, CPU: Python, its 16 `run_chunk` calls in its own process; Blood, its whole process, the request read and the answer written included. The loops, wall: the same calls; Blood, the sum of its own loop timers. End to end: from the decklist and card data in memory to the merged record in memory, so Blood's holds the adapter's part too. None of them times an export.
+- **Read the CPU ratios.** The machine was loaded: the wall times, those in parallel above all, are of this machine under that load, and one group's ratio of two wall times goes up to 369.
+
+**Three groups overlapped with another test suite, and are kept.** A suite of another worktree, which starts Blood binaries and Python games, ran from 02:42:38 to 02:47:24. The harness records no time of a sample, but its start, the order and each sample's own wall time; added up they end at 03:35:40, where the report has 03:35:41, so a group's start is known to about a second. The suite covers anvil-chorus's warm-up, which no figure uses, and its groups 1, 2 and 3 on one core; group 4 began at 02:47:26. Without the three, the medians of anvil-chorus's **paired ratios** on one core move by 1.6% or less, but one, the peak memory of `records` over that of `threads`, by 3.7% (1.65 to 1.71), and each stays inside the interval it had with them (`final_run_steps_run1.txt`, part 4). Its **absolute medians** move more: Python's engine CPU from 11.015 to 10.502 s (-4.7%) and its wall time end to end by -4.0%; the binaries' engine CPU by -0.4 to -2.9%, end to end by -0.5 to -3.3% in CPU and -0.6 to -4.4% in wall time, and the loops' own wall time by -0.6 to -4.5% (`final_run_steps_run3.txt`, part 1); their peak memory by 0 to -5.2%, but that of `threads` from 9.602 to 8.578 MiB (-10.7%) (`final_run_steps_run2.txt`, part 1). The tables hold all 32 groups; read anvil-chorus's seconds and MiB with that in mind, its ratios as they stand. The load stayed high after it, 33 to 68 at the start of groups 4 to 10, from other work.
+
+How to read the tables: medians, the least in brackets; a ratio is the median of the 32 groups' own, with the least and the most, then what the binary takes less (-) or more (+). "12x" is 12 times as fast (for memory, a 12th of it), "-1.2x" 1.2 times as slow (or as large).
+
+**Engine alone, one core, CPU.**
+
+| Deck | Binary | Python, s | Blood, s | Python over it | `stage1` over it |
+|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 11.01 (9.48) | 1.089 (1.015) | 10.0x (8.07 to 13.0), -90.0% | 1 |
+| anvil-chorus | `lto` | 11.01 (9.48) | 0.975 (0.920) | 11.0x (10.1 to 14.1), -90.9% | 1.09x (1.05 to 1.28), -8.2% |
+| anvil-chorus | `ids` | 11.01 (9.48) | 0.417 (0.396) | 26.2x (23.9 to 32.4), -96.2% | 2.61x (2.35 to 3.16), -61.6% |
+| anvil-chorus | `buffers` | 11.01 (9.48) | 0.358 (0.347) | 29.8x (27.0 to 37.6), -96.6% | 2.98x (2.64 to 3.70), -66.4% |
+| anvil-chorus | `payment` | 11.01 (9.48) | 0.236 (0.222) | 45.2x (42.7 to 60.2), -97.8% | 4.58x (3.96 to 5.45), -78.2% |
+| anvil-chorus | `records` | 11.01 (9.48) | 0.225 (0.214) | 48.3x (38.2 to 62.6), -97.9% | 4.83x (4.06 to 5.60), -79.3% |
+| anvil-chorus | `threads` | 11.01 (9.48) | 0.224 (0.210) | 48.4x (44.0 to 62.5), -97.9% | 4.87x (4.39 to 5.80), -79.5% |
+| zada-hedron-grinder | `stage1` | 15.11 (9.89) | 0.944 (0.883) | 12.9x (10.7 to 18.7), -92.2% | 1 |
+| zada-hedron-grinder | `lto` | 15.11 (9.89) | 0.874 (0.818) | 13.7x (11.5 to 20.4), -92.7% | 1.08x (0.95 to 1.29), -7.6% |
+| zada-hedron-grinder | `ids` | 15.11 (9.89) | 0.370 (0.345) | 32.2x (27.8 to 48.3), -96.9% | 2.54x (1.92 to 3.42), -60.7% |
+| zada-hedron-grinder | `buffers` | 15.11 (9.89) | 0.323 (0.303) | 36.8x (30.4 to 53.0), -97.3% | 2.92x (2.20 to 3.80), -65.8% |
+| zada-hedron-grinder | `payment` | 15.11 (9.89) | 0.199 (0.187) | 60.7x (49.5 to 87.1), -98.4% | 4.69x (3.58 to 6.43), -78.7% |
+| zada-hedron-grinder | `records` | 15.11 (9.89) | 0.185 (0.169) | 67.4x (55.4 to 93.2), -98.5% | 5.15x (3.83 to 7.09), -80.6% |
+| zada-hedron-grinder | `threads` | 15.11 (9.89) | 0.186 (0.171) | 69.2x (52.9 to 88.6), -98.6% | 5.20x (3.85 to 6.85), -80.8% |
+| broodfire-hatchery | `stage1` | 11.92 (11.25) | 1.145 (1.083) | 10.4x (8.37 to 14.4), -90.4% | 1 |
+| broodfire-hatchery | `lto` | 11.92 (11.25) | 1.072 (1.002) | 11.1x (8.92 to 15.9), -91.0% | 1.07x (0.91 to 1.12), -6.2% |
+| broodfire-hatchery | `ids` | 11.92 (11.25) | 0.522 (0.486) | 22.9x (18.0 to 32.7), -95.6% | 2.21x (1.97 to 2.77), -54.7% |
+| broodfire-hatchery | `buffers` | 11.92 (11.25) | 0.473 (0.442) | 25.5x (21.1 to 32.4), -96.1% | 2.44x (2.10 to 3.10), -59.0% |
+| broodfire-hatchery | `payment` | 11.92 (11.25) | 0.297 (0.278) | 40.1x (35.0 to 50.1), -97.5% | 3.89x (3.20 to 4.81), -74.3% |
+| broodfire-hatchery | `records` | 11.92 (11.25) | 0.278 (0.259) | 43.3x (37.4 to 54.8), -97.7% | 4.15x (3.48 to 5.41), -75.9% |
+| broodfire-hatchery | `threads` | 11.92 (11.25) | 0.277 (0.257) | 43.2x (39.8 to 55.4), -97.7% | 4.16x (3.53 to 5.31), -75.9% |
+
+**The loops, one core, wall.** For `threads` the land checks and the tables are in none of its timers (Change 6).
+
+| Deck | Binary | Python, s | Blood, s | Python over it | `stage1` over it |
+|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 11.10 (9.49) | 1.102 (1.007) | 10.2x (2.84 to 22.6), -90.2% | 1 |
+| anvil-chorus | `lto` | 11.10 (9.49) | 0.972 (0.913) | 10.9x (2.70 to 61.8), -90.8% | 1.09x (0.72 to 5.46), -8.1% |
+| anvil-chorus | `ids` | 11.10 (9.49) | 0.413 (0.388) | 26.7x (11.4 to 205.2), -96.3% | 2.63x (1.46 to 29.5), -62.0% |
+| anvil-chorus | `buffers` | 11.10 (9.49) | 0.351 (0.341) | 30.4x (13.4 to 229.3), -96.7% | 3.01x (1.29 to 35.1), -66.8% |
+| anvil-chorus | `payment` | 11.10 (9.49) | 0.229 (0.215) | 46.3x (20.1 to 356.1), -97.8% | 4.67x (1.21 to 50.5), -78.6% |
+| anvil-chorus | `records` | 11.10 (9.49) | 0.216 (0.203) | 50.7x (20.5 to 368.7), -98.0% | 5.04x (1.24 to 53.7), -80.2% |
+| anvil-chorus | `threads` | 11.10 (9.49) | 0.214 (0.199) | 51.1x (23.4 to 154.8), -98.0% | 5.06x (1.33 to 54.5), -80.2% |
+| zada-hedron-grinder | `stage1` | 17.75 (9.95) | 0.947 (0.878) | 13.1x (10.0 to 23.6), -92.3% | 1 |
+| zada-hedron-grinder | `lto` | 17.75 (9.95) | 0.892 (0.814) | 14.0x (10.4 to 27.8), -92.8% | 1.08x (0.82 to 1.38), -7.5% |
+| zada-hedron-grinder | `ids` | 17.75 (9.95) | 0.365 (0.338) | 32.6x (25.9 to 67.1), -96.9% | 2.55x (1.16 to 4.57), -60.8% |
+| zada-hedron-grinder | `buffers` | 17.75 (9.95) | 0.318 (0.296) | 36.9x (29.5 to 72.3), -97.3% | 2.98x (1.43 to 4.95), -66.4% |
+| zada-hedron-grinder | `payment` | 17.75 (9.95) | 0.192 (0.180) | 62.3x (47.0 to 121.6), -98.4% | 4.87x (2.63 to 8.79), -79.5% |
+| zada-hedron-grinder | `records` | 17.75 (9.95) | 0.176 (0.158) | 74.9x (50.0 to 116.3), -98.7% | 5.47x (2.61 to 10.0), -81.7% |
+| zada-hedron-grinder | `threads` | 17.75 (9.95) | 0.177 (0.160) | 73.4x (51.1 to 114.6), -98.6% | 5.53x (3.06 to 9.43), -81.9% |
+| broodfire-hatchery | `stage1` | 11.96 (11.26) | 1.124 (1.063) | 10.6x (8.55 to 15.3), -90.6% | 1 |
+| broodfire-hatchery | `lto` | 11.96 (11.26) | 1.056 (0.986) | 11.3x (8.81 to 17.0), -91.1% | 1.06x (0.90 to 1.14), -5.7% |
+| broodfire-hatchery | `ids` | 11.96 (11.26) | 0.504 (0.470) | 23.9x (17.4 to 35.8), -95.8% | 2.25x (1.99 to 2.99), -55.5% |
+| broodfire-hatchery | `buffers` | 11.96 (11.26) | 0.455 (0.425) | 26.6x (19.9 to 35.7), -96.2% | 2.49x (2.01 to 3.46), -59.8% |
+| broodfire-hatchery | `payment` | 11.96 (11.26) | 0.279 (0.261) | 42.8x (35.8 to 56.9), -97.7% | 4.04x (3.14 to 5.51), -75.3% |
+| broodfire-hatchery | `records` | 11.96 (11.26) | 0.249 (0.231) | 48.6x (39.3 to 65.4), -97.9% | 4.55x (3.53 to 6.34), -78.0% |
+| broodfire-hatchery | `threads` | 11.96 (11.26) | 0.248 (0.230) | 48.5x (42.9 to 65.8), -97.9% | 4.55x (3.55 to 6.37), -78.0% |
+
+**End to end, one core, CPU.**
+
+| Deck | Binary | Python, s | Blood, s | Python over it | `stage1` over it |
+|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 11.02 (9.49) | 1.163 (1.085) | 9.41x (7.47 to 12.1), -89.4% | 1 |
+| anvil-chorus | `lto` | 11.02 (9.49) | 1.047 (0.988) | 10.2x (9.40 to 13.1), -90.2% | 1.08x (1.04 to 1.29), -7.6% |
+| anvil-chorus | `ids` | 11.02 (9.49) | 0.488 (0.466) | 22.4x (20.4 to 27.2), -95.5% | 2.36x (2.14 to 2.80), -57.7% |
+| anvil-chorus | `buffers` | 11.02 (9.49) | 0.431 (0.418) | 24.8x (22.5 to 30.9), -96.0% | 2.63x (2.36 to 3.24), -62.0% |
+| anvil-chorus | `payment` | 11.02 (9.49) | 0.307 (0.291) | 34.7x (32.0 to 44.2), -97.1% | 3.72x (3.27 to 4.50), -73.1% |
+| anvil-chorus | `records` | 11.02 (9.49) | 0.301 (0.284) | 36.7x (29.6 to 45.9), -97.3% | 3.87x (3.36 to 4.45), -74.2% |
+| anvil-chorus | `threads` | 11.02 (9.49) | 0.297 (0.277) | 36.5x (33.2 to 45.7), -97.3% | 3.89x (3.38 to 4.60), -74.3% |
+| zada-hedron-grinder | `stage1` | 15.12 (9.90) | 1.019 (0.950) | 11.9x (9.88 to 17.4), -91.6% | 1 |
+| zada-hedron-grinder | `lto` | 15.12 (9.90) | 0.945 (0.885) | 12.5x (10.5 to 18.8), -92.0% | 1.07x (0.95 to 1.26), -6.9% |
+| zada-hedron-grinder | `ids` | 15.12 (9.90) | 0.442 (0.412) | 26.5x (23.0 to 40.5), -96.2% | 2.28x (1.70 to 3.07), -56.1% |
+| zada-hedron-grinder | `buffers` | 15.12 (9.90) | 0.399 (0.371) | 29.9x (24.9 to 43.5), -96.7% | 2.54x (1.90 to 3.37), -60.7% |
+| zada-hedron-grinder | `payment` | 15.12 (9.90) | 0.271 (0.256) | 43.3x (36.2 to 64.1), -97.7% | 3.68x (2.76 to 5.07), -72.9% |
+| zada-hedron-grinder | `records` | 15.12 (9.90) | 0.255 (0.237) | 47.5x (38.2 to 67.0), -97.9% | 3.97x (2.84 to 5.44), -74.8% |
+| zada-hedron-grinder | `threads` | 15.12 (9.90) | 0.256 (0.239) | 48.1x (38.2 to 64.4), -97.9% | 3.99x (2.84 to 5.33), -74.9% |
+| broodfire-hatchery | `stage1` | 11.93 (11.26) | 1.360 (1.289) | 8.80x (6.98 to 12.1), -88.6% | 1 |
+| broodfire-hatchery | `lto` | 11.93 (11.26) | 1.285 (1.208) | 9.24x (7.36 to 13.3), -89.2% | 1.06x (0.92 to 1.11), -5.2% |
+| broodfire-hatchery | `ids` | 11.93 (11.26) | 0.733 (0.691) | 16.3x (12.5 to 23.2), -93.9% | 1.86x (1.71 to 2.34), -46.2% |
+| broodfire-hatchery | `buffers` | 11.93 (11.26) | 0.684 (0.648) | 17.5x (14.2 to 22.4), -94.3% | 1.99x (1.72 to 2.55), -49.6% |
+| broodfire-hatchery | `payment` | 11.93 (11.26) | 0.509 (0.482) | 23.4x (19.9 to 29.0), -95.7% | 2.66x (2.16 to 3.35), -62.4% |
+| broodfire-hatchery | `records` | 11.93 (11.26) | 0.492 (0.464) | 24.4x (20.8 to 31.0), -95.9% | 2.78x (2.26 to 3.58), -64.0% |
+| broodfire-hatchery | `threads` | 11.93 (11.26) | 0.490 (0.460) | 24.4x (22.3 to 31.7), -95.9% | 2.79x (2.28 to 3.62), -64.2% |
+
+**End to end, one core, wall.**
+
+| Deck | Binary | Python, s | Blood, s | Python over it | `stage1` over it |
+|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 11.11 (9.50) | 1.186 (1.086) | 9.46x (2.60 to 21.5), -89.4% | 1 |
+| anvil-chorus | `lto` | 11.11 (9.50) | 1.051 (0.990) | 10.1x (2.36 to 58.8), -90.1% | 1.08x (0.68 to 5.59), -7.6% |
+| anvil-chorus | `ids` | 11.11 (9.50) | 0.493 (0.466) | 22.3x (9.18 to 170.8), -95.5% | 2.37x (1.39 to 25.9), -57.8% |
+| anvil-chorus | `buffers` | 11.11 (9.50) | 0.433 (0.419) | 24.7x (11.5 to 181.6), -95.9% | 2.62x (1.16 to 30.3), -61.9% |
+| anvil-chorus | `payment` | 11.11 (9.50) | 0.308 (0.292) | 34.4x (13.3 to 269.1), -97.1% | 3.70x (0.87 to 39.7), -73.0% |
+| anvil-chorus | `records` | 11.11 (9.50) | 0.305 (0.284) | 36.0x (13.0 to 259.8), -97.2% | 3.85x (0.84 to 40.4), -74.0% |
+| anvil-chorus | `threads` | 11.11 (9.50) | 0.299 (0.278) | 36.3x (18.9 to 110.5), -97.2% | 3.88x (1.16 to 42.4), -74.2% |
+| zada-hedron-grinder | `stage1` | 17.75 (9.96) | 1.034 (0.955) | 11.9x (9.18 to 21.7), -91.6% | 1 |
+| zada-hedron-grinder | `lto` | 17.75 (9.96) | 0.972 (0.889) | 12.4x (9.44 to 25.3), -91.9% | 1.07x (0.83 to 1.35), -6.8% |
+| zada-hedron-grinder | `ids` | 17.75 (9.96) | 0.444 (0.413) | 25.9x (19.5 to 54.9), -96.1% | 2.26x (1.07 to 4.14), -55.8% |
+| zada-hedron-grinder | `buffers` | 17.75 (9.96) | 0.405 (0.372) | 28.9x (23.3 to 58.0), -96.5% | 2.54x (1.26 to 4.48), -60.7% |
+| zada-hedron-grinder | `payment` | 17.75 (9.96) | 0.273 (0.257) | 43.6x (33.3 to 86.2), -97.7% | 3.68x (1.91 to 6.84), -72.9% |
+| zada-hedron-grinder | `records` | 17.75 (9.96) | 0.258 (0.238) | 49.3x (31.8 to 77.8), -98.0% | 3.97x (1.73 to 7.35), -74.8% |
+| zada-hedron-grinder | `threads` | 17.75 (9.96) | 0.261 (0.240) | 47.0x (30.5 to 78.2), -97.9% | 3.98x (2.10 to 7.13), -74.9% |
+| broodfire-hatchery | `stage1` | 11.97 (11.27) | 1.363 (1.291) | 8.77x (6.96 to 12.7), -88.6% | 1 |
+| broodfire-hatchery | `lto` | 11.97 (11.27) | 1.290 (1.210) | 9.24x (7.15 to 14.0), -89.2% | 1.05x (0.91 to 1.12), -4.8% |
+| broodfire-hatchery | `ids` | 11.97 (11.27) | 0.735 (0.692) | 16.3x (11.5 to 24.5), -93.9% | 1.86x (1.66 to 2.46), -46.2% |
+| broodfire-hatchery | `buffers` | 11.97 (11.27) | 0.685 (0.649) | 17.6x (13.0 to 23.8), -94.3% | 1.98x (1.64 to 2.80), -49.4% |
+| broodfire-hatchery | `payment` | 11.97 (11.27) | 0.510 (0.484) | 23.5x (18.8 to 30.6), -95.7% | 2.66x (2.03 to 3.60), -62.4% |
+| broodfire-hatchery | `records` | 11.97 (11.27) | 0.494 (0.466) | 24.5x (19.6 to 32.8), -95.9% | 2.77x (2.10 to 3.87), -64.0% |
+| broodfire-hatchery | `threads` | 11.97 (11.27) | 0.490 (0.461) | 24.4x (21.3 to 33.7), -95.9% | 2.79x (2.11 to 3.97), -64.1% |
+
+**Parallel, CPU**: 16 workers of Python, 16 processes of Blood of one chunk and one thread each.
+
+| Deck | Binary | Python, s | Blood, s | Python over it | `stage1` over it |
+|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 14.98 (14.02) | 1.424 (1.343) | 10.7x (9.65 to 11.5), -90.6% | 1 |
+| anvil-chorus | `lto` | 14.98 (14.02) | 1.346 (1.245) | 11.5x (10.5 to 12.3), -91.3% | 1.08x (0.99 to 1.12), -7.1% |
+| anvil-chorus | `ids` | 14.98 (14.02) | 0.634 (0.583) | 23.9x (20.3 to 27.1), -95.8% | 2.23x (2.07 to 2.52), -55.1% |
+| anvil-chorus | `buffers` | 14.98 (14.02) | 0.590 (0.535) | 26.1x (22.0 to 30.3), -96.2% | 2.44x (2.24 to 2.82), -59.1% |
+| anvil-chorus | `payment` | 14.98 (14.02) | 0.439 (0.389) | 34.1x (29.9 to 41.2), -97.1% | 3.23x (2.77 to 3.84), -69.0% |
+| anvil-chorus | `records` | 14.98 (14.02) | 0.415 (0.365) | 36.4x (31.8 to 42.1), -97.2% | 3.44x (2.90 to 3.92), -70.9% |
+| anvil-chorus | `threads` | 14.98 (14.02) | 0.435 (0.378) | 35.7x (31.6 to 37.8), -97.2% | 3.35x (2.96 to 3.84), -70.1% |
+| zada-hedron-grinder | `stage1` | 14.97 (14.18) | 1.239 (1.180) | 12.1x (11.5 to 13.7), -91.7% | 1 |
+| zada-hedron-grinder | `lto` | 14.97 (14.18) | 1.153 (1.105) | 13.1x (12.1 to 15.4), -92.3% | 1.07x (1.03 to 1.16), -6.1% |
+| zada-hedron-grinder | `ids` | 14.97 (14.18) | 0.583 (0.545) | 25.8x (21.8 to 30.6), -96.1% | 2.09x (1.89 to 2.31), -52.2% |
+| zada-hedron-grinder | `buffers` | 14.97 (14.18) | 0.532 (0.497) | 28.2x (23.5 to 33.9), -96.5% | 2.33x (2.04 to 2.56), -57.1% |
+| zada-hedron-grinder | `payment` | 14.97 (14.18) | 0.393 (0.353) | 38.2x (32.1 to 45.7), -97.4% | 3.07x (2.65 to 3.45), -67.4% |
+| zada-hedron-grinder | `records` | 14.97 (14.18) | 0.362 (0.329) | 41.4x (36.9 to 49.0), -97.6% | 3.46x (2.77 to 3.75), -71.1% |
+| zada-hedron-grinder | `threads` | 14.97 (14.18) | 0.373 (0.331) | 40.8x (33.9 to 45.9), -97.5% | 3.32x (2.75 to 3.65), -69.8% |
+| broodfire-hatchery | `stage1` | 18.07 (16.94) | 1.696 (1.626) | 10.6x (10.1 to 11.2), -90.6% | 1 |
+| broodfire-hatchery | `lto` | 18.07 (16.94) | 1.594 (1.537) | 11.3x (10.7 to 11.9), -91.1% | 1.06x (1.00 to 1.13), -5.6% |
+| broodfire-hatchery | `ids` | 18.07 (16.94) | 0.913 (0.879) | 19.7x (18.7 to 20.5), -94.9% | 1.84x (1.75 to 1.96), -45.6% |
+| broodfire-hatchery | `buffers` | 18.07 (16.94) | 0.864 (0.819) | 20.7x (19.6 to 21.6), -95.2% | 1.96x (1.86 to 2.05), -49.1% |
+| broodfire-hatchery | `payment` | 18.07 (16.94) | 0.654 (0.615) | 27.4x (26.0 to 29.5), -96.4% | 2.59x (2.42 to 2.82), -61.4% |
+| broodfire-hatchery | `records` | 18.07 (16.94) | 0.619 (0.583) | 28.9x (26.4 to 30.8), -96.5% | 2.72x (2.43 to 2.94), -63.3% |
+| broodfire-hatchery | `threads` | 18.07 (16.94) | 0.616 (0.586) | 28.9x (26.0 to 30.6), -96.5% | 2.75x (2.44 to 2.92), -63.6% |
+
+**Parallel, wall.**
+
+| Deck | Binary | Python, s | Blood, s | Python over it | `stage1` over it |
+|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 1.60 (0.99) | 0.198 (0.163) | 8.07x (3.95 to 12.3), -87.6% | 1 |
+| anvil-chorus | `lto` | 1.60 (0.99) | 0.199 (0.159) | 8.03x (5.34 to 13.6), -87.6% | 1.04x (0.71 to 1.51), -4.2% |
+| anvil-chorus | `ids` | 1.60 (0.99) | 0.143 (0.116) | 11.0x (5.93 to 21.4), -90.9% | 1.42x (1.17 to 2.27), -29.6% |
+| anvil-chorus | `buffers` | 1.60 (0.99) | 0.147 (0.112) | 10.9x (6.06 to 22.3), -90.8% | 1.42x (1.03 to 2.27), -29.6% |
+| anvil-chorus | `payment` | 1.60 (0.99) | 0.139 (0.109) | 12.0x (7.08 to 22.9), -91.6% | 1.42x (1.07 to 2.87), -29.7% |
+| anvil-chorus | `records` | 1.60 (0.99) | 0.131 (0.111) | 11.6x (7.54 to 21.4), -91.4% | 1.47x (1.17 to 2.64), -32.1% |
+| anvil-chorus | `threads` | 1.60 (0.99) | 0.148 (0.112) | 11.3x (6.78 to 16.7), -91.1% | 1.42x (0.83 to 2.69), -29.8% |
+| zada-hedron-grinder | `stage1` | 1.38 (0.98) | 0.172 (0.149) | 7.82x (6.19 to 18.2), -87.2% | 1 |
+| zada-hedron-grinder | `lto` | 1.38 (0.98) | 0.166 (0.146) | 8.24x (5.73 to 21.0), -87.9% | 1.03x (0.80 to 1.75), -2.9% |
+| zada-hedron-grinder | `ids` | 1.38 (0.98) | 0.128 (0.112) | 10.9x (5.68 to 26.7), -90.9% | 1.33x (0.90 to 1.95), -24.8% |
+| zada-hedron-grinder | `buffers` | 1.38 (0.98) | 0.131 (0.111) | 10.8x (4.93 to 27.0), -90.8% | 1.35x (0.78 to 1.78), -26.1% |
+| zada-hedron-grinder | `payment` | 1.38 (0.98) | 0.133 (0.107) | 11.0x (4.43 to 26.6), -90.9% | 1.35x (0.70 to 1.81), -26.0% |
+| zada-hedron-grinder | `records` | 1.38 (0.98) | 0.130 (0.106) | 11.1x (7.77 to 25.1), -91.0% | 1.39x (1.03 to 1.82), -28.0% |
+| zada-hedron-grinder | `threads` | 1.38 (0.98) | 0.133 (0.107) | 10.9x (4.55 to 24.7), -90.9% | 1.37x (0.72 to 2.03), -27.2% |
+| broodfire-hatchery | `stage1` | 1.32 (1.18) | 0.332 (0.306) | 3.95x (3.41 to 4.76), -74.7% | 1 |
+| broodfire-hatchery | `lto` | 1.32 (1.18) | 0.325 (0.304) | 4.01x (3.36 to 4.88), -75.1% | 1.00x (0.88 to 1.26), -0.5% |
+| broodfire-hatchery | `ids` | 1.32 (1.18) | 0.278 (0.260) | 4.78x (3.40 to 5.90), -79.1% | 1.18x (0.95 to 1.47), -15.5% |
+| broodfire-hatchery | `buffers` | 1.32 (1.18) | 0.280 (0.253) | 4.75x (4.25 to 5.99), -78.9% | 1.20x (1.08 to 1.44), -16.7% |
+| broodfire-hatchery | `payment` | 1.32 (1.18) | 0.263 (0.247) | 5.02x (4.28 to 6.04), -80.1% | 1.26x (1.12 to 1.46), -20.7% |
+| broodfire-hatchery | `records` | 1.32 (1.18) | 0.270 (0.243) | 4.97x (3.39 to 5.44), -79.9% | 1.25x (0.86 to 1.50), -20.1% |
+| broodfire-hatchery | `threads` | 1.32 (1.18) | 0.265 (0.245) | 4.93x (4.30 to 5.79), -79.7% | 1.25x (1.07 to 1.51), -20.1% |
+
+**One process** of `threads` on 16 threads, beside Python's 16 workers once more, end to end. A block of groups of its own: not paired with the tables above.
+
+| Deck | Python, CPU s | Blood, CPU s | Python over it | Python, wall s | Blood, wall s | Python over it |
+|---|---|---|---|---|---|---|
+| anvil-chorus | 14.27 (13.93) | 0.320 (0.304) | 45.9x (42.5 to 49.6), -97.8% | 1.08 (0.92) | 0.107 (0.088) | 11.0x (7.85 to 29.0), -90.9% |
+| zada-hedron-grinder | 14.33 (14.19) | 0.269 (0.262) | 53.1x (51.2 to 55.1), -98.1% | 1.00 (0.94) | 0.093 (0.087) | 10.8x (9.47 to 13.2), -90.7% |
+| broodfire-hatchery | 17.84 (16.31) | 0.543 (0.509) | 32.4x (31.3 to 34.0), -96.9% | 1.43 (1.07) | 0.282 (0.233) | 5.12x (4.32 to 6.17), -80.5% |
+
+**Peak memory**, MiB, medians of the highest resident size of each process. "Python's" is Python's side: its own process and, in parallel, its largest worker. "Blood's Python process": before the timed part, and at its highest. "Sum" is of the 16 binaries' peaks, an upper bound of what they held at once, as is "at most", the median of each sample's own sum of its Python process and its binaries.
+
+| Deck | Layout | Binary | Python's | Blood's Python process | Largest binary | `stage1` over it | Sum | `stage1` over it | At most, both |
+|---|---|---|---|---|---|---|---|---|---|
+| anvil-chorus | one core | `stage1` | 86.9 | 37.8; 89.1 | 18.8 | 1 | 18.8 | the same | 107.9 |
+| anvil-chorus | one core | `lto` | 86.9 | 37.9; 89.1 | 18.3 | 1.00x (0.86 to 1.19), +0.1% | 18.3 | the same | 108.1 |
+| anvil-chorus | one core | `ids` | 86.9 | 37.8; 89.5 | 17.9 | 1.00x (0.85 to 1.19), -0.2% | 17.9 | the same | 108.6 |
+| anvil-chorus | one core | `buffers` | 86.9 | 37.8; 89.1 | 17.8 | 1.00x (0.91 to 1.19), +0.2% | 17.8 | the same | 108.3 |
+| anvil-chorus | one core | `payment` | 86.9 | 37.9; 89.4 | 18.3 | 1.00x (0.85 to 1.19), -0.3% | 18.3 | the same | 107.9 |
+| anvil-chorus | one core | `records` | 86.9 | 37.9; 90.1 | 15.0 | 1.21x (1.09 to 1.43), -17.2% | 15.0 | the same | 105.2 |
+| anvil-chorus | one core | `threads` | 86.9 | 37.9; 90.1 | 9.6 | 2.08x (1.54 to 2.49), -51.9% | 9.6 | the same | 100.1 |
+| anvil-chorus | parallel | `stage1` | 84.8; 40.3 | 38.0; 86.5 | 6.4 | 1 | 95.0 | 1 | 181.8 |
+| anvil-chorus | parallel | `lto` | 84.8; 40.3 | 38.0; 86.8 | 6.4 | 1.00x (0.98 to 1.01), +0.1% | 94.9 | 1.00x (0.95 to 1.07), -0.3% | 181.7 |
+| anvil-chorus | parallel | `ids` | 84.8; 40.3 | 38.1; 87.6 | 6.5 | -1.01x (0.98 to 1.00), +1.0% | 95.3 | 1.00x (0.96 to 1.06), +0.2% | 182.8 |
+| anvil-chorus | parallel | `buffers` | 84.8; 40.3 | 38.1; 86.9 | 6.5 | -1.01x (0.98 to 1.00), +1.5% | 96.0 | -1.01x (0.95 to 1.05), +1.1% | 183.2 |
+| anvil-chorus | parallel | `payment` | 84.8; 40.3 | 38.1; 86.9 | 6.5 | -1.01x (0.98 to 1.00), +1.2% | 94.1 | 1.01x (0.94 to 1.07), -0.7% | 181.4 |
+| anvil-chorus | parallel | `records` | 84.8; 40.3 | 38.1; 86.8 | 3.9 | 1.65x (1.63 to 1.69), -39.5% | 60.6 | 1.57x (1.52 to 1.63), -36.2% | 147.5 |
+| anvil-chorus | parallel | `threads` | 84.8; 40.3 | 38.2; 87.6 | 4.0 | 1.59x (1.57 to 1.61), -37.0% | 63.3 | 1.50x (1.46 to 1.56), -33.4% | 150.8 |
+| anvil-chorus | one process | `threads` | 83.4; 40.3 | 37.9; 89.5 | 20.9 | not in this layout | 20.9 | the same | 110.9 |
+| zada-hedron-grinder | one core | `stage1` | 87.8 | 37.9; 90.4 | 18.9 | 1 | 18.9 | the same | 110.4 |
+| zada-hedron-grinder | one core | `lto` | 87.8 | 37.9; 90.9 | 19.2 | -1.02x (0.84 to 1.22), +2.3% | 19.2 | the same | 110.2 |
+| zada-hedron-grinder | one core | `ids` | 87.8 | 37.9; 91.0 | 18.9 | 1.00x (0.89 to 1.13), 0.0% | 18.9 | the same | 110.3 |
+| zada-hedron-grinder | one core | `buffers` | 87.8 | 37.9; 90.6 | 19.1 | 1.00x (0.90 to 1.12), 0.0% | 19.1 | the same | 109.9 |
+| zada-hedron-grinder | one core | `payment` | 87.8 | 37.9; 90.4 | 18.4 | 1.02x (0.81 to 1.20), -2.1% | 18.4 | the same | 108.9 |
+| zada-hedron-grinder | one core | `records` | 87.8 | 37.9; 90.4 | 15.2 | 1.24x (1.05 to 1.44), -19.3% | 15.2 | the same | 105.3 |
+| zada-hedron-grinder | one core | `threads` | 87.8 | 38.1; 90.4 | 9.8 | 2.02x (1.41 to 2.47), -50.5% | 9.8 | the same | 100.0 |
+| zada-hedron-grinder | parallel | `stage1` | 84.3; 40.2 | 38.1; 86.4 | 6.4 | 1 | 95.1 | 1 | 183.0 |
+| zada-hedron-grinder | parallel | `lto` | 84.3; 40.2 | 38.1; 85.7 | 6.4 | -1.01x (0.99 to 1.01), +0.7% | 95.5 | 1.00x (0.96 to 1.03), -0.2% | 181.2 |
+| zada-hedron-grinder | parallel | `ids` | 84.3; 40.2 | 38.0; 86.2 | 6.5 | -1.01x (0.98 to 1.00), +1.2% | 94.6 | 1.00x (0.95 to 1.04), -0.2% | 181.0 |
+| zada-hedron-grinder | parallel | `buffers` | 84.3; 40.2 | 38.0; 86.5 | 6.5 | -1.02x (0.97 to 0.99), +2.0% | 95.3 | 1.00x (0.94 to 1.04), +0.2% | 182.2 |
+| zada-hedron-grinder | parallel | `payment` | 84.3; 40.2 | 38.0; 86.5 | 6.4 | -1.01x (0.98 to 1.04), +1.0% | 93.1 | 1.02x (0.96 to 1.08), -1.6% | 179.5 |
+| zada-hedron-grinder | parallel | `records` | 84.3; 40.2 | 38.0; 85.7 | 3.9 | 1.65x (1.62 to 1.67), -39.2% | 60.7 | 1.57x (1.52 to 1.62), -36.2% | 146.4 |
+| zada-hedron-grinder | parallel | `threads` | 84.3; 40.2 | 38.0; 86.2 | 4.0 | 1.58x (1.56 to 1.60), -36.6% | 63.5 | 1.50x (1.45 to 1.54), -33.1% | 149.8 |
+| zada-hedron-grinder | one process | `threads` | 83.4; 40.2 | 37.9; 90.3 | 21.5 | not in this layout | 21.5 | the same | 112.0 |
+| broodfire-hatchery | one core | `stage1` | 175.8 | 37.9; 187.7 | 39.3 | 1 | 39.3 | the same | 226.9 |
+| broodfire-hatchery | one core | `lto` | 175.8 | 37.9; 187.7 | 39.3 | 1.00x (0.79 to 1.10), 0.0% | 39.3 | the same | 227.0 |
+| broodfire-hatchery | one core | `ids` | 175.8 | 37.9; 187.7 | 39.3 | 1.00x (0.87 to 1.40), 0.0% | 39.3 | the same | 226.9 |
+| broodfire-hatchery | one core | `buffers` | 175.8 | 37.9; 187.7 | 39.3 | 1.00x (0.82 to 1.40), +0.1% | 39.3 | the same | 227.0 |
+| broodfire-hatchery | one core | `payment` | 175.8 | 37.9; 187.6 | 39.2 | 1.00x (0.74 to 1.33), 0.0% | 39.2 | the same | 226.9 |
+| broodfire-hatchery | one core | `records` | 175.8 | 37.9; 187.7 | 30.4 | 1.29x (1.23 to 1.82), -22.6% | 30.4 | the same | 218.1 |
+| broodfire-hatchery | one core | `threads` | 175.8 | 37.9; 187.7 | 16.5 | 2.39x (2.29 to 3.36), -58.2% | 16.5 | the same | 204.1 |
+| broodfire-hatchery | parallel | `stage1` | 167.2; 53.7 | 37.9; 173.4 | 13.6 | 1 | 200.1 | 1 | 374.0 |
+| broodfire-hatchery | parallel | `lto` | 167.2; 53.7 | 37.9; 173.2 | 13.6 | 1.00x (0.97 to 1.03), +0.1% | 200.7 | 1.00x (0.93 to 1.10), +0.4% | 373.7 |
+| broodfire-hatchery | parallel | `ids` | 167.2; 53.7 | 37.9; 173.9 | 13.7 | 1.00x (0.96 to 1.03), +0.5% | 199.2 | 1.02x (0.94 to 1.06), -1.6% | 372.7 |
+| broodfire-hatchery | parallel | `buffers` | 167.2; 53.7 | 37.9; 173.2 | 13.7 | -1.01x (0.96 to 1.03), +0.8% | 199.5 | 1.00x (0.93 to 1.08), +0.1% | 373.2 |
+| broodfire-hatchery | parallel | `payment` | 167.2; 53.7 | 37.9; 172.7 | 13.7 | 1.00x (0.96 to 1.03), +0.3% | 194.1 | 1.04x (0.95 to 1.09), -4.3% | 365.9 |
+| broodfire-hatchery | parallel | `records` | 167.2; 53.7 | 37.9; 173.3 | 4.4 | 3.10x (3.07 to 3.20), -67.7% | 69.0 | 2.90x (2.75 to 3.04), -65.5% | 242.3 |
+| broodfire-hatchery | parallel | `threads` | 167.2; 53.7 | 37.9; 172.1 | 4.5 | 2.99x (2.96 to 3.08), -66.6% | 71.6 | 2.79x (2.66 to 2.92), -64.1% | 243.8 |
+| broodfire-hatchery | one process | `threads` | 167.3; 53.5 | 38.0; 188.0 | 32.5 | not in this layout | 32.5 | the same | 220.6 |
+
+**The binary's own process** on one core, wall and CPU: the engine's CPU above is the second. Medians, the least in brackets.
+
+| Deck | `stage1` | `lto` | `ids` | `buffers` | `payment` | `records` | `threads` |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | 1.115 (1.018); 1.089 (1.015) | 0.982 (0.923); 0.975 (0.920) | 0.424 (0.399); 0.417 (0.396) | 0.361 (0.351); 0.358 (0.347) | 0.239 (0.225); 0.236 (0.222) | 0.231 (0.217); 0.225 (0.214) | 0.229 (0.213); 0.224 (0.210) |
+| zada-hedron-grinder | 0.962 (0.889); 0.944 (0.883) | 0.904 (0.825); 0.874 (0.818) | 0.375 (0.348); 0.370 (0.345) | 0.331 (0.306); 0.323 (0.303) | 0.204 (0.191); 0.199 (0.187) | 0.191 (0.172); 0.185 (0.169) | 0.192 (0.174); 0.186 (0.171) |
+| broodfire-hatchery | 1.150 (1.088); 1.145 (1.083) | 1.078 (1.007); 1.072 (1.002) | 0.526 (0.490); 0.522 (0.486) | 0.476 (0.447); 0.473 (0.442) | 0.301 (0.282); 0.297 (0.278) | 0.282 (0.263); 0.278 (0.259) | 0.281 (0.261); 0.277 (0.257) |
+
+**In parallel, less is gained than on one core.** From `stage1` to `threads` the CPU time falls by 70, 70 and 64%, the wall time by 30, 27 and 20% (1.42, 1.37 and 1.25x). Against Python the wall time is 11.3, 10.9 and 4.93 times as fast, where the CPU time is 35.7, 40.8 and 28.9 times less. What the adapter does in Python, which no change touches, is the likely reason (inferred for the wall time). Of the CPU time its share is measured: a sample's figure less that of its 16 binaries is 0.130, 0.128 and 0.274 s with `stage1`, 9.1, 10.5 and 16.2% of the whole, and 0.143, 0.128 and 0.269 s with `threads`, 32.5, 35.2 and 43.4% (medians; `final_run_steps_run2.txt`, part 9).
+
+**`threads` as 16 processes on one thread each, against `records`: no consistent speed-up observed.** CPU time -1.02x, -1.03x and 1.00x (+1.8, +2.9 and -0.2%), as ratios 1.0179 (1.0036 to 1.0340), 1.0289 (1.0085 to 1.0450) and 0.9981 (0.9844 to 1.0134), median and 95% interval; wall time -1.02x, -1.01x and 1.01x (+1.9, +1.0 and -0.8%), as ratios 1.0193 (1.0007 to 1.0670), 1.0103 (0.9660 to 1.0855) and 0.9917 (0.9671 to 1.0093); the largest process 4% larger on each (3.9 to 4.0, 3.9 to 4.0 and 4.4 to 4.5 MiB). No control stands beside these. Its cause was not measured. It is the layout that `threads` was made to replace.
+
+**One process on 16 threads against 16 processes** was not measured again: the table One process gives it against Python alone. The figures are change 6's, of 2026-12-29 (Change 6, threads): the binaries' wall time 75 to 28, 72 to 26 and 126 to 41 ms (2.7, 2.8 and 3.0x, or 63, 64 and 67% less; `compare_layouts_records_threads_run2.json`, load 6 to 7), the whole request with the adapter 152 to 97, 150 to 96 and 364 to 249 ms (1.6, 1.5 and 1.5x). Memory, a conditional estimate and no guaranteed saving: by resident size an estimated 22 and 24% less than the 16 held at once on anvil-chorus and zada-hedron-grinder (the median pair; the weak ends of the intervals are 15 and 18%), only if no living process's size fell by more than 48 KiB between two readings, which is observed and not guaranteed; not decided on broodfire-hatchery, by footprint on any deck, or at 400,000 games.
+
+**Outside the binary**: the adapter's part of an end-to-end figure (the request built, the answer read and checked, the merge), which stage 1b leaves as it is. The plan leaves the answer's format to stage 3 and asks for this share. Each sample's figure less its binary's, medians, and its share of the figure:
+
+| Deck | `stage1`, one core, CPU | `threads`, one core, CPU | `threads`, one process on 16 threads, wall |
+|---|---|---|---|
+| anvil-chorus | 0.072 s, 6% | 0.073 s, 25% | 0.080 s, 73% |
+| zada-hedron-grinder | 0.074 s, 7% | 0.071 s, 29% | 0.070 s, 76% |
+| broodfire-hatchery | 0.212 s, 16% | 0.212 s, 44% | 0.239 s, 86% |
+
+**Python's two regimes.** On zada-hedron-grinder Python's CPU on one core lies at 9.9 to 11.1 s in 9 groups (1 to 3 and 14 to 19) and at 12.9 to 17.5 in the other 23, in turns that last minutes; its median, 15.11 s, belongs to the second. The other decks have such groups too, fewer. The binaries do not slow down as much, so the ratio against Python hangs on how many slow groups there are, and that against stage 1 hardly. The groups parted at 12.5 s of Python's CPU, medians:
+
+| Deck | Python's CPU | Groups | Load, median | Python over `stage1` | Python over `threads` | `stage1` over `threads` |
+|---|---|---|---|---|---|---|
+| anvil-chorus | 10.24 s | 20 | 9.9 | 9.7 | 47.2 | 4.80 |
+| anvil-chorus | 13.68 s | 12 | 29.7 | 10.7 | 54.5 | 5.07 |
+| zada-hedron-grinder | 10.31 s | 9 | 14.0 | 11.3 | 58.9 | 5.25 |
+| zada-hedron-grinder | 15.65 s | 23 | 16.3 | 14.1 | 74.0 | 5.15 |
+| broodfire-hatchery | 11.87 s | 25 | 5.6 | 10.4 | 43.1 | 4.15 |
+| broodfire-hatchery | 15.24 s | 7 | 8.0 | 10.7 | 52.3 | 4.47 |
+
+The parting is by Python's own figure, which leans the ratios down in the first and up in the second. The cause was not measured; the load does not tell the two apart on zada-hedron-grinder. The first of each deck's rows is the careful reading: 47, 59 and 43 times. End to end the same groups give, for `threads`, 35.4, 42.2 and 24.3 times in CPU and 35.5, 42.3 and 24.2 in wall time (`final_run_steps_run2.txt`, part 3).
+
+**The chained ratios beside the direct ones.** Until now a binary's gain on stage 1 was the product of the changes' ratios, each from a run of its own. CPU of the binary on one core: chained from the runs that the table Stage 1b so far quotes, and from there on to Python by stage 1's run 2; direct, off this run's 32 groups; medians with 95% intervals (each run's pairs drawn again by itself for the chain). Peak memory is not chained.
+
+| Deck | Binary | `stage1` over it, chained | Direct | Direct against chained | Python over it, chained | Direct | Direct against chained |
+|---|---|---|---|---|---|---|---|
+| anvil-chorus | `stage1` | 1 | 1 | none | 10.3 (9.56 to 10.3) | 10.0 (9.67 to 10.5) | -2.0%, overlap |
+| anvil-chorus | `lto` | 1.08 (1.07 to 1.09) | 1.09 (1.08 to 1.09) | +0.8%, overlap | 11.1 (10.3 to 11.2) | 11.0 (10.6 to 11.4) | -0.9%, overlap |
+| anvil-chorus | `ids` | 2.58 (2.54 to 2.65) | 2.61 (2.58 to 2.69) | +1.0%, overlap | 26.5 (24.5 to 27.3) | 26.2 (25.2 to 28.2) | -1.1%, overlap |
+| anvil-chorus | `buffers` | 2.88 (2.81 to 3.00) | 2.98 (2.94 to 3.04) | +3.1%, overlap | 29.6 (27.3 to 30.9) | 29.8 (29.2 to 31.2) | +0.8%, overlap |
+| anvil-chorus | `payment` | 4.46 (4.32 to 4.65) | 4.58 (4.50 to 4.75) | +2.6%, overlap | 45.8 (42.1 to 47.9) | 45.2 (44.6 to 49.6) | -1.2%, overlap |
+| anvil-chorus | `records` | 4.72 (4.57 to 4.94) | 4.83 (4.78 to 5.04) | +2.4%, overlap | 48.4 (44.5 to 50.9) | 48.3 (46.8 to 52.0) | -0.2%, overlap |
+| anvil-chorus | `threads` | 4.72 (4.58 to 4.99) | 4.87 (4.81 to 5.03) | +3.1%, overlap | 48.4 (44.7 to 51.3) | 48.4 (47.3 to 53.2) | +0.0%, overlap |
+| zada-hedron-grinder | `stage1` | 1 | 1 | none | 12.1 (11.4 to 12.6) | 12.9 (12.1 to 14.5) | +6.4%, overlap |
+| zada-hedron-grinder | `lto` | 1.09 (1.07 to 1.09) | 1.08 (1.07 to 1.10) | -0.4%, overlap | 13.2 (12.3 to 13.7) | 13.7 (13.0 to 17.1) | +3.9%, overlap |
+| zada-hedron-grinder | `ids` | 2.57 (2.52 to 2.61) | 2.54 (2.47 to 2.58) | -1.0%, overlap | 31.1 (29.0 to 32.5) | 32.2 (30.4 to 38.8) | +3.5%, overlap |
+| zada-hedron-grinder | `buffers` | 2.90 (2.83 to 2.99) | 2.92 (2.87 to 2.96) | +1.0%, overlap | 35.1 (32.6 to 36.9) | 36.8 (35.2 to 45.3) | +5.0%, overlap |
+| zada-hedron-grinder | `payment` | 4.66 (4.55 to 4.82) | 4.69 (4.55 to 4.80) | +0.6%, overlap | 56.4 (52.5 to 59.6) | 60.7 (56.6 to 74.1) | +7.5%, overlap |
+| zada-hedron-grinder | `records` | 5.24 (5.08 to 5.42) | 5.15 (5.02 to 5.21) | -1.6%, overlap | 63.4 (58.6 to 66.8) | 67.4 (62.0 to 78.9) | +6.2%, overlap |
+| zada-hedron-grinder | `threads` | 5.40 (5.18 to 5.67) | 5.20 (5.05 to 5.28) | -3.6%, overlap | 65.4 (60.0 to 69.5) | 69.2 (63.8 to 76.6) | +5.8%, overlap |
+| broodfire-hatchery | `stage1` | 1 | 1 | none | 11.2 (11.1 to 11.5) | 10.4 (10.4 to 10.5) | -6.5%, apart |
+| broodfire-hatchery | `lto` | 1.07 (1.07 to 1.08) | 1.07 (1.06 to 1.07) | -0.6%, overlap | 12.0 (11.9 to 12.4) | 11.1 (11.0 to 11.2) | -7.3%, apart |
+| broodfire-hatchery | `ids` | 2.27 (2.23 to 2.29) | 2.21 (2.19 to 2.23) | -2.7%, overlap | 25.3 (24.8 to 26.2) | 22.9 (22.7 to 23.3) | -9.3%, apart |
+| broodfire-hatchery | `buffers` | 2.48 (2.44 to 2.52) | 2.44 (2.40 to 2.46) | -1.8%, overlap | 27.7 (27.1 to 28.7) | 25.5 (25.1 to 25.8) | -8.0%, apart |
+| broodfire-hatchery | `payment` | 3.96 (3.86 to 4.05) | 3.89 (3.83 to 3.92) | -1.9%, overlap | 44.2 (43.0 to 46.1) | 40.1 (39.9 to 40.8) | -9.2%, apart |
+| broodfire-hatchery | `records` | 4.36 (4.23 to 4.46) | 4.15 (4.11 to 4.22) | -4.9%, apart | 48.6 (47.2 to 50.8) | 43.3 (42.9 to 44.4) | -11.0%, apart |
+| broodfire-hatchery | `threads` | 4.41 (4.27 to 4.53) | 4.16 (4.13 to 4.21) | -5.8%, apart | 49.2 (47.6 to 51.4) | 43.2 (42.7 to 43.9) | -12.1%, apart |
+
+- **Against stage 1**: anvil-chorus agrees (the direct ratio 0.8 to 3.1% above the chained), zada-hedron-grinder agrees (3.6% below to 1.0% above), and broodfire-hatchery agrees up to `payment` (0.6 to 2.7% below) and not for the last two: `records` 4.9% and `threads` 5.8% below, the intervals apart. 4.16 times is measured where the chain had 4.41.
+- **Against Python**: anvil-chorus agrees (2.0% below to 0.8% above). Zada-hedron-grinder's intervals overlap, the direct ratios 3.5 to 7.5% above, with this run's slow Python in them. Broodfire-hatchery does not agree for any binary, and the first link, Python to `stage1`, already does not: 10.4 where stage 1's run had 11.2, 6.5% below, the intervals apart. `threads` is 12.1% below (43.2 where the chain had 49.2). What lies beyond the first link's 6.5% is not attributed to any change.
+- **Change by change the engine's CPU on one core agrees**: for each of the six changes on each of the three decks the interval of this run's ratio against the binary before overlaps that of the change's own run (part 1 of the raw file, beside the tables above). What was measured on broodfire-hatchery, `stage1` over `threads`: 4.413 chained from the changes' own runs; 4.227 as the product of this run's own six medians, 4.2% below the chain; 4.156 direct, 5.8% below it. Medians do not multiply, so the product need not be the direct figure even in one run; the difference is not attributed to single changes (`final_run_steps_run3.txt`, part a).
+- **The binary's peak on one core does not agree for `records`**: 16.9, 17.4 and 22.5% less than `payment` here, 18.8, 20.5 and 40.7% in the change's own run, the intervals apart on each deck. Apart too, by less: `payment` on zada-hedron-grinder (1.1% less here, 2.6% more there) and `threads` on broodfire-hatchery (46.0% and 44.9% less) (`final_run_steps_run2.txt`, part 2). The cause was not measured.
+- Why the runs differ was not measured. They met other loads on other hours. One known part: the runs of the changes count about 2 ms of `/usr/bin/time` with each binary's CPU, which makes the fastest look up to 1% slower, the other way from broodfire-hatchery's difference.
+- **Where the two differ, this run's figure is the one to quote**, since its sides ran in turn in one run.
+
+### Correctness run after the final run
+
+No code or test file changed for the final run: when the suite ran, the documents had been written and three raw files added. One rounded figure in this file was corrected while it ran. After it came text and raw notes alone: this row and the corrections of two reviews in the documents, one phrase in the header of `compare_867d9008_stage1b_run1.txt`, and `final_run_steps_run2.txt` and `final_run_steps_run3.txt`. The suite was not run again.
+
+| Check, 2026-12-30, UTC | Result | Time | Load | Raw |
+|---|---|---|---|---|
+| Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 03:39 to 03:43 | 2,307 passed | 255.44 s | 4 before, 5 after | `quick_all_labels_acf305fb_run6.txt` |
+
 ## Stage 2: the goldfish
 
 Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). There is no Blood goldfish in this folder yet, so there is nothing to compare; these are Python's medians, copied from its section "Python's goldfish timed", which has their ranges, their loads and what is timed.
@@ -1437,12 +1751,40 @@ Raw: `goldfish_baseline_run1.json` and `.txt` (`bench/goldfish_baseline.py`), 20
 
 ## Gains so far
 
-One row a stage and deck, against stage 0 (Python as it is) and against the stage before; a later stage adds its rows and changes none. Python's figures are those of the same pairs (run 2). Ratios are medians of the paired ratios. Memory is medians of peaks: on one core Python's one process; then Blood's Python process and its binary, read apart, and the most the two can have held at once (the median of each sample's sum). What they held at once was not measured.
+One row a stage and deck, against stage 0 (Python as it is) and against the stage before; a later stage adds its rows and changes none. Python's figures are those of the same pairs: for stage 1 its run 2, for stage 1b the final run (`compare_867d9008_stage1b_run1.json`), one row a change and deck. Ratios are medians of the paired ratios. Memory is medians of peaks: on one core Python's one process; then Blood's Python process and its binary, read apart, and the most the two can have held at once (the median of each sample's sum). What they held at once was not measured.
 
 | Stage | Deck | Engine alone, CPU | End to end on one core, CPU | End to end on one core, wall | Parallel, wall | Peak memory, one core | Largest worker, parallel | Against the stage before |
 |---|---|---|---|---|---|---|---|---|
 | 1, line for line | anvil-chorus | 14.38 to 1.40 s, ratio 10.3 | 14.38 to 1.50 s, ratio 9.6 | 28.91 to 2.93 s, ratio 8.6 | 3.20 to 0.23 s, ratio 14.6 | 89.0 MiB; Blood 89.8 and 20.0, at most 109.7 at once | 39.7 to 6.4 MiB | the same: stage 0 is the stage before |
 | 1, line for line | zada-hedron-grinder | 13.89 to 1.18 s, ratio 12.1 | 13.89 to 1.27 s, ratio 11.2 | 18.99 to 1.66 s, ratio 11.9 | 2.17 to 0.20 s, ratio 11.2 | 88.6 MiB (88.594); Blood 88.6 (88.578) and 21.1, at most 109.4 at once | 39.5 to 6.4 MiB | the same: stage 0 is the stage before |
 | 1, line for line | broodfire-hatchery | 16.69 to 1.49 s, ratio 11.2 | 16.71 to 1.77 s, ratio 9.4 | 26.91 to 2.95 s, ratio 10.1 | 5.21 to 0.54 s, ratio 9.9 | 198.9 MiB; Blood 200.0 and 55.3, at most 255.3 at once | 52.8 to 13.6 MiB | the same: stage 0 is the stage before |
+| 1b, change 1, `--lto thin` | anvil-chorus | 11.01 to 0.975 s, ratio 11.0 (-90.9%) | 11.02 to 1.047 s, ratio 10.2 (-90.2%) | 11.11 to 1.051 s, ratio 10.1 (-90.1%) | 1.60 to 0.199 s, ratio 8.03 (-87.6%) | 86.9 MiB; Blood 89.1 and 18.3, at most 108.1 at once | 40.3 to 6.4 MiB, ratio 6.30 (-84.1%) | `stage1`, which is also the stage before: engine CPU 1.09x (-8.2%); end to end CPU 1.08x (-7.6%); wall 1.08x (-7.6%); parallel wall 1.04x (-4.2%); binary's peak 1.00x (+0.1%); largest in parallel 1.00x (+0.1%) |
+| 1b, change 1, `--lto thin` | zada-hedron-grinder | 15.11 to 0.874 s, ratio 13.7 (-92.7%); 12.2 where Python ran fast | 15.12 to 0.945 s, ratio 12.5 (-92.0%); 11.3 where Python ran fast | 17.75 to 0.972 s, ratio 12.4 (-91.9%); 11.2 where Python ran fast | 1.38 to 0.166 s, ratio 8.24 (-87.9%) | 87.8 MiB; Blood 90.9 and 19.2, at most 110.2 at once | 40.2 to 6.4 MiB, ratio 6.28 (-84.1%) | `stage1`, which is also the stage before: engine CPU 1.08x (-7.6%); end to end CPU 1.07x (-6.9%); wall 1.07x (-6.8%); parallel wall 1.03x (-2.9%); binary's peak -1.02x (+2.3%); largest in parallel -1.01x (+0.7%) |
+| 1b, change 1, `--lto thin` | broodfire-hatchery | 11.92 to 1.072 s, ratio 11.1 (-91.0%) | 11.93 to 1.285 s, ratio 9.24 (-89.2%) | 11.97 to 1.290 s, ratio 9.24 (-89.2%) | 1.32 to 0.325 s, ratio 4.01 (-75.1%) | 175.8 MiB; Blood 187.7 and 39.3, at most 227.0 at once | 53.7 to 13.6 MiB, ratio 3.93 (-74.5%) | `stage1`, which is also the stage before: engine CPU 1.07x (-6.2%); end to end CPU 1.06x (-5.2%); wall 1.05x (-4.8%); parallel wall 1.00x (-0.5%); binary's peak 1.00x (0.0%); largest in parallel 1.00x (+0.1%) |
+| 1b, change 2, cards by number | anvil-chorus | 11.01 to 0.417 s, ratio 26.2 (-96.2%) | 11.02 to 0.488 s, ratio 22.4 (-95.5%) | 11.11 to 0.493 s, ratio 22.3 (-95.5%) | 1.60 to 0.143 s, ratio 11.0 (-90.9%) | 86.9 MiB; Blood 89.5 and 17.9, at most 108.6 at once | 40.3 to 6.5 MiB, ratio 6.25 (-84.0%) | `lto`: engine CPU 2.38x (-57.9%); end to end CPU 2.18x (-54.2%); wall 2.17x (-54.0%); parallel wall 1.36x (-26.6%); binary's peak 1.00x (-0.4%); largest in parallel -1.01x (+1.0%). `stage1`: engine CPU 2.61x (-61.6%); end to end CPU 2.36x (-57.7%); wall 2.37x (-57.8%); parallel wall 1.42x (-29.6%); binary's peak 1.00x (-0.2%); largest in parallel -1.01x (+1.0%) |
+| 1b, change 2, cards by number | zada-hedron-grinder | 15.11 to 0.370 s, ratio 32.2 (-96.9%); 28.6 where Python ran fast | 15.12 to 0.442 s, ratio 26.5 (-96.2%); 24.0 where Python ran fast | 17.75 to 0.444 s, ratio 25.9 (-96.1%); 24.1 where Python ran fast | 1.38 to 0.128 s, ratio 10.9 (-90.9%) | 87.8 MiB; Blood 91.0 and 18.9, at most 110.3 at once | 40.2 to 6.5 MiB, ratio 6.23 (-84.0%) | `lto`: engine CPU 2.36x (-57.7%); end to end CPU 2.13x (-53.2%); wall 2.14x (-53.2%); parallel wall 1.30x (-23.0%); binary's peak 1.01x (-1.1%); largest in parallel 1.00x (+0.5%). `stage1`: engine CPU 2.54x (-60.7%); end to end CPU 2.28x (-56.1%); wall 2.26x (-55.8%); parallel wall 1.33x (-24.8%); binary's peak 1.00x (0.0%); largest in parallel -1.01x (+1.2%) |
+| 1b, change 2, cards by number | broodfire-hatchery | 11.92 to 0.522 s, ratio 22.9 (-95.6%) | 11.93 to 0.733 s, ratio 16.3 (-93.9%) | 11.97 to 0.735 s, ratio 16.3 (-93.9%) | 1.32 to 0.278 s, ratio 4.78 (-79.1%) | 175.8 MiB; Blood 187.7 and 39.3, at most 226.9 at once | 53.7 to 13.7 MiB, ratio 3.91 (-74.4%) | `lto`: engine CPU 2.07x (-51.8%); end to end CPU 1.76x (-43.1%); wall 1.76x (-43.2%); parallel wall 1.18x (-15.1%); binary's peak 1.00x (-0.2%); largest in parallel 1.00x (+0.3%). `stage1`: engine CPU 2.21x (-54.7%); end to end CPU 1.86x (-46.2%); wall 1.86x (-46.2%); parallel wall 1.18x (-15.5%); binary's peak 1.00x (0.0%); largest in parallel 1.00x (+0.5%) |
+| 1b, change 3, lists kept | anvil-chorus | 11.01 to 0.358 s, ratio 29.8 (-96.6%) | 11.02 to 0.431 s, ratio 24.8 (-96.0%) | 11.11 to 0.433 s, ratio 24.7 (-95.9%) | 1.60 to 0.147 s, ratio 10.9 (-90.8%) | 86.9 MiB; Blood 89.1 and 17.8, at most 108.3 at once | 40.3 to 6.5 MiB, ratio 6.22 (-83.9%) | `ids`: engine CPU 1.14x (-12.2%); end to end CPU 1.12x (-10.4%); wall 1.11x (-10.2%); parallel wall 1.01x (-1.0%); binary's peak 1.00x (+0.2%); largest in parallel 1.00x (+0.5%). `stage1`: engine CPU 2.98x (-66.4%); end to end CPU 2.63x (-62.0%); wall 2.62x (-61.9%); parallel wall 1.42x (-29.6%); binary's peak 1.00x (+0.2%); largest in parallel -1.01x (+1.5%) |
+| 1b, change 3, lists kept | zada-hedron-grinder | 15.11 to 0.323 s, ratio 36.8 (-97.3%); 33.1 where Python ran fast | 15.12 to 0.399 s, ratio 29.9 (-96.7%); 27.1 where Python ran fast | 17.75 to 0.405 s, ratio 28.9 (-96.5%); 27.1 where Python ran fast | 1.38 to 0.131 s, ratio 10.8 (-90.8%) | 87.8 MiB; Blood 90.6 and 19.1, at most 109.9 at once | 40.2 to 6.5 MiB, ratio 6.20 (-83.9%) | `ids`: engine CPU 1.14x (-12.5%); end to end CPU 1.12x (-10.7%); wall 1.13x (-11.1%); parallel wall 1.01x (-1.3%); binary's peak 1.00x (+0.4%); largest in parallel 1.00x (+0.5%). `stage1`: engine CPU 2.92x (-65.8%); end to end CPU 2.54x (-60.7%); wall 2.54x (-60.7%); parallel wall 1.35x (-26.1%); binary's peak 1.00x (0.0%); largest in parallel -1.02x (+2.0%) |
+| 1b, change 3, lists kept | broodfire-hatchery | 11.92 to 0.473 s, ratio 25.5 (-96.1%) | 11.93 to 0.684 s, ratio 17.5 (-94.3%) | 11.97 to 0.685 s, ratio 17.6 (-94.3%) | 1.32 to 0.280 s, ratio 4.75 (-78.9%) | 175.8 MiB; Blood 187.7 and 39.3, at most 227.0 at once | 53.7 to 13.7 MiB, ratio 3.90 (-74.3%) | `ids`: engine CPU 1.10x (-9.5%); end to end CPU 1.07x (-6.3%); wall 1.07x (-6.5%); parallel wall 1.00x (-0.3%); binary's peak 1.00x (+0.1%); largest in parallel 1.00x (+0.3%). `stage1`: engine CPU 2.44x (-59.0%); end to end CPU 1.99x (-49.6%); wall 1.98x (-49.4%); parallel wall 1.20x (-16.7%); binary's peak 1.00x (+0.1%); largest in parallel -1.01x (+0.8%) |
+| 1b, change 4, payment without lists | anvil-chorus | 11.01 to 0.236 s, ratio 45.2 (-97.8%) | 11.02 to 0.307 s, ratio 34.7 (-97.1%) | 11.11 to 0.308 s, ratio 34.4 (-97.1%) | 1.60 to 0.139 s, ratio 12.0 (-91.6%) | 86.9 MiB; Blood 89.4 and 18.3, at most 107.9 at once | 40.3 to 6.5 MiB, ratio 6.23 (-83.9%) | `buffers`: engine CPU 1.54x (-35.1%); end to end CPU 1.41x (-29.2%); wall 1.41x (-28.8%); parallel wall 1.03x (-2.9%); binary's peak 1.00x (-0.4%); largest in parallel 1.00x (-0.2%). `stage1`: engine CPU 4.58x (-78.2%); end to end CPU 3.72x (-73.1%); wall 3.70x (-73.0%); parallel wall 1.42x (-29.7%); binary's peak 1.00x (-0.3%); largest in parallel -1.01x (+1.2%) |
+| 1b, change 4, payment without lists | zada-hedron-grinder | 15.11 to 0.199 s, ratio 60.7 (-98.4%); 52.8 where Python ran fast | 15.12 to 0.271 s, ratio 43.3 (-97.7%); 38.6 where Python ran fast | 17.75 to 0.273 s, ratio 43.6 (-97.7%); 38.5 where Python ran fast | 1.38 to 0.133 s, ratio 11.0 (-90.9%) | 87.8 MiB; Blood 90.4 and 18.4, at most 108.9 at once | 40.2 to 6.4 MiB, ratio 6.26 (-84.0%) | `buffers`: engine CPU 1.62x (-38.4%); end to end CPU 1.45x (-31.0%); wall 1.44x (-30.5%); parallel wall 1.01x (-1.4%); binary's peak 1.01x (-1.1%); largest in parallel 1.01x (-0.7%). `stage1`: engine CPU 4.69x (-78.7%); end to end CPU 3.68x (-72.9%); wall 3.68x (-72.9%); parallel wall 1.35x (-26.0%); binary's peak 1.02x (-2.1%); largest in parallel -1.01x (+1.0%) |
+| 1b, change 4, payment without lists | broodfire-hatchery | 11.92 to 0.297 s, ratio 40.1 (-97.5%) | 11.93 to 0.509 s, ratio 23.4 (-95.7%) | 11.97 to 0.510 s, ratio 23.5 (-95.7%) | 1.32 to 0.263 s, ratio 5.02 (-80.1%) | 175.8 MiB; Blood 187.6 and 39.2, at most 226.9 at once | 53.7 to 13.7 MiB, ratio 3.92 (-74.5%) | `buffers`: engine CPU 1.59x (-37.2%); end to end CPU 1.34x (-25.5%); wall 1.34x (-25.5%); parallel wall 1.06x (-5.4%); binary's peak 1.00x (-0.2%); largest in parallel 1.00x (-0.5%). `stage1`: engine CPU 3.89x (-74.3%); end to end CPU 2.66x (-62.4%); wall 2.66x (-62.4%); parallel wall 1.26x (-20.7%); binary's peak 1.00x (0.0%); largest in parallel 1.00x (+0.3%) |
+| 1b, change 5, records in arrays | anvil-chorus | 11.01 to 0.225 s, ratio 48.3 (-97.9%) | 11.02 to 0.301 s, ratio 36.7 (-97.3%) | 11.11 to 0.305 s, ratio 36.0 (-97.2%) | 1.60 to 0.131 s, ratio 11.6 (-91.4%) | 86.9 MiB; Blood 90.1 and 15.0, at most 105.2 at once | 40.3 to 3.9 MiB, ratio 10.4 (-90.4%) | `payment`: engine CPU 1.06x (-5.4%); end to end CPU 1.04x (-4.1%); wall 1.04x (-3.8%); parallel wall 1.06x (-5.7%); binary's peak 1.20x (-16.9%); largest in parallel 1.67x (-40.2%). `stage1`: engine CPU 4.83x (-79.3%); end to end CPU 3.87x (-74.2%); wall 3.85x (-74.0%); parallel wall 1.47x (-32.1%); binary's peak 1.21x (-17.2%); largest in parallel 1.65x (-39.5%) |
+| 1b, change 5, records in arrays | zada-hedron-grinder | 15.11 to 0.185 s, ratio 67.4 (-98.5%); 58.2 where Python ran fast | 15.12 to 0.255 s, ratio 47.5 (-97.9%); 41.7 where Python ran fast | 17.75 to 0.258 s, ratio 49.3 (-98.0%); 41.8 where Python ran fast | 1.38 to 0.130 s, ratio 11.1 (-91.0%) | 87.8 MiB; Blood 90.4 and 15.2, at most 105.3 at once | 40.2 to 3.9 MiB, ratio 10.4 (-90.4%) | `payment`: engine CPU 1.10x (-8.8%); end to end CPU 1.07x (-6.4%); wall 1.07x (-6.4%); parallel wall 1.02x (-1.5%); binary's peak 1.21x (-17.4%); largest in parallel 1.66x (-39.7%). `stage1`: engine CPU 5.15x (-80.6%); end to end CPU 3.97x (-74.8%); wall 3.97x (-74.8%); parallel wall 1.39x (-28.0%); binary's peak 1.24x (-19.3%); largest in parallel 1.65x (-39.2%) |
+| 1b, change 5, records in arrays | broodfire-hatchery | 11.92 to 0.278 s, ratio 43.3 (-97.7%) | 11.93 to 0.492 s, ratio 24.4 (-95.9%) | 11.97 to 0.494 s, ratio 24.5 (-95.9%) | 1.32 to 0.270 s, ratio 4.97 (-79.9%) | 175.8 MiB; Blood 187.7 and 30.4, at most 218.1 at once | 53.7 to 4.4 MiB, ratio 12.2 (-91.8%) | `payment`: engine CPU 1.08x (-7.5%); end to end CPU 1.04x (-3.7%); wall 1.04x (-3.9%); parallel wall 1.00x (-0.2%); binary's peak 1.29x (-22.5%); largest in parallel 3.11x (-67.8%). `stage1`: engine CPU 4.15x (-75.9%); end to end CPU 2.78x (-64.0%); wall 2.77x (-64.0%); parallel wall 1.25x (-20.1%); binary's peak 1.29x (-22.6%); largest in parallel 3.10x (-67.7%) |
+| 1b, change 6, threads | anvil-chorus | 11.01 to 0.224 s, ratio 48.4 (-97.9%) | 11.02 to 0.297 s, ratio 36.5 (-97.3%) | 11.11 to 0.299 s, ratio 36.3 (-97.2%) | 16 processes: 1.60 to 0.148 s, ratio 11.3 (-91.1%); one process on 16 threads: 1.08 to 0.107 s, ratio 11.0 (-90.9%) | 86.9 MiB; Blood 90.1 and 9.6, at most 100.1 at once | 16 processes: 40.3 to 4.0 MiB, ratio 10.0 (-90.0%); one process on 16 threads: 40.3 to 20.9 MiB, ratio 1.92 (-48.0%) | `records`: engine CPU 1.01x (-1.1%); end to end CPU 1.00x (0.0%); wall 1.00x (-0.1%); parallel wall -1.02x (+1.9%); binary's peak 1.65x (-39.4%); largest in parallel -1.04x (+4.0%). `stage1`: engine CPU 4.87x (-79.5%); end to end CPU 3.89x (-74.3%); wall 3.88x (-74.2%); parallel wall 1.42x (-29.8%); binary's peak 2.08x (-51.9%); largest in parallel 1.59x (-37.0%) |
+| 1b, change 6, threads | zada-hedron-grinder | 15.11 to 0.186 s, ratio 69.2 (-98.6%); 58.9 where Python ran fast | 15.12 to 0.256 s, ratio 48.1 (-97.9%); 42.2 where Python ran fast | 17.75 to 0.261 s, ratio 47.0 (-97.9%); 42.3 where Python ran fast | 16 processes: 1.38 to 0.133 s, ratio 10.9 (-90.9%); one process on 16 threads: 1.00 to 0.093 s, ratio 10.8 (-90.7%) | 87.8 MiB; Blood 90.4 and 9.8, at most 100.0 at once | 16 processes: 40.2 to 4.0 MiB, ratio 10.0 (-90.0%); one process on 16 threads: 40.2 to 21.5 MiB, ratio 1.86 (-46.2%) | `records`: engine CPU 1.01x (-1.3%); end to end CPU 1.01x (-0.7%); wall 1.01x (-0.6%); parallel wall -1.01x (+1.0%); binary's peak 1.59x (-37.0%); largest in parallel -1.04x (+4.4%). `stage1`: engine CPU 5.20x (-80.8%); end to end CPU 3.99x (-74.9%); wall 3.98x (-74.9%); parallel wall 1.37x (-27.2%); binary's peak 2.02x (-50.5%); largest in parallel 1.58x (-36.6%) |
+| 1b, change 6, threads | broodfire-hatchery | 11.92 to 0.277 s, ratio 43.2 (-97.7%) | 11.93 to 0.490 s, ratio 24.4 (-95.9%) | 11.97 to 0.490 s, ratio 24.4 (-95.9%) | 16 processes: 1.32 to 0.265 s, ratio 4.93 (-79.7%); one process on 16 threads: 1.43 to 0.282 s, ratio 5.12 (-80.5%) | 175.8 MiB; Blood 187.7 and 16.5, at most 204.1 at once | 16 processes: 53.7 to 4.5 MiB, ratio 11.8 (-91.5%); one process on 16 threads: 53.5 to 32.5 MiB, ratio 1.65 (-39.4%) | `records`: engine CPU 1.01x (-0.6%); end to end CPU 1.01x (-0.6%); wall 1.01x (-0.6%); parallel wall 1.01x (-0.8%); binary's peak 1.85x (-46.0%); largest in parallel -1.04x (+3.6%). `stage1`: engine CPU 4.16x (-75.9%); end to end CPU 2.79x (-64.2%); wall 2.79x (-64.1%); parallel wall 1.25x (-20.1%); binary's peak 2.39x (-58.2%); largest in parallel 2.99x (-66.6%) |
+
+How to read the rows of stage 1b, which are cumulative: each binary holds the changes before it.
+
+- All of them come from one run on a loaded machine, off the same 32 groups a deck and layout (The final run of stage 1b). Nothing in them is chained from other runs. The Python of these rows is not that of stage 1's rows, and stage 1's rows stay as they are: in the final run `stage1` itself has 10.0, 12.9 and 10.4 for the engine's CPU, where its rows have 10.3, 12.1 and 11.2; in parallel, wall, 8.07, 7.82 and 3.95, where its rows have 14.6, 11.2 and 9.9 (-44.6, -29.9 and -60.0%); and on broodfire-hatchery a peak of 39.3 MiB for the binary, where its row has 55.3 (-29.0%). It is the same binary in both: this is variation between two runs, not a change of the binary (`final_run_steps_run3.txt`, part b).
+- **So compare stages through the last column alone**, whose two sides ran in the same run, and not by reading a column downwards. Read downwards, `threads` in parallel (11.3, 10.9 and 4.93) looks slower than stage 1; in the same run it is 1.42, 1.37 and 1.25 times as fast.
+- In brackets: what Blood takes less (-) or more (+) than the side it is set against. "-1.02x" is 1.02 times as slow or as large.
+- The last column holds two comparisons, medians of the groups' own ratios: against the change before, and against `stage1`, the stage before. "Binary's peak" is the binary's highest resident size on one core, "largest in parallel" that of the largest of the 16 processes. This run has no control, so no figure there is a verdict: a change's verdict stands in its own section.
+- Zada-hedron-grinder's ratios against Python on one core are swollen by this run's slow Python. In the groups in which Python ran fast `threads` has 58.9 for the engine's CPU, where the row has 69.2; end to end 42.2 in CPU, where it has 48.1, and 42.3 in wall time, where it has 47.0; `stage1` has 11.3 for the engine's CPU, not 12.9. Each of its rows has both (`final_run_steps_run3.txt`, part 3).
+- "Largest worker" has the ratio of the largest single processes, Python's over Blood's, and says nothing of what the processes held together, which was not measured; nor was it for the two processes on one core, whose column has no ratio for that reason.
+- One process on 16 threads was timed beside Python in groups of its own, so its row does not compare it with the 16 processes. Change 6 does: 63 to 67% less wall time for the binaries; its saving of memory is a conditional estimate.
 
 As a whole, an export has gained nothing yet: the exporter still calls Python.
