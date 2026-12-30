@@ -200,12 +200,14 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 # paid for (its cost, and its search's when used that turn, paid from those
 # lands in play order, one mana each; the card and what it brings in beside
 # them), the total and each colour at its own highest of the two; every
-# other turn is read with all its permanents untapped. On the cast turn two
-# readings come from the card's text, not the table: an Aura whose mana comes
+# other turn is read with all its permanents untapped. On the cast turn one
+# reading comes from the card's text, not the table: an Aura whose mana comes
 # from tapping the land it enchants (Utopia Sprawl) adds nothing unless a land
-# of that type is left untapped, and a noncreature card whose mana ability
-# costs mana (a Signet's "{1}, {T}: Add {B}{R}.") makes its printed mana from
-# that many lands left unspent, nothing when none is left. Each table field
+# of that type is left untapped. An ability that costs a mana (the table's
+# "converts": a filter land's, a Signet's) is used or not as makes the most:
+# every way to pay for each such permanent with a mana that another one made
+# is played out, the total and each colour at the highest of all, and a rock
+# with one has it on the turn it is cast. Each table field
 # reads as its _about defines it; a board term
 # that makes more mana replaces the card's own mana, one of equal size and one
 # mana joins its colours (the goldfish's reading, M4 and M5). The rules the
@@ -254,7 +256,7 @@ def coloured_filler(colours: frozenset) -> str:
 # The table fields that give a card mana (or lands): a card with any of them
 # is probed where its mana shows, or listed in NOT_PROBED.
 MANA_KEYS = {"mana", "once", "board", "faces", "landfall", "onCast", "landGrant", "eachLandIs", "imprint",
-             "ramp", "fetch", "crack", "turns"}
+             "ramp", "fetch", "crack", "turns", "converts"}
 BASIC_TYPES = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
 
 
@@ -390,6 +392,11 @@ class TableReader:
         spec = self.spec(me["name"])
         if me.get("face") is not None:
             atoms = [self.resolve(a) for a in spec["faces"][me["face"]]]
+        elif "converts" in spec:
+            # What it makes for nothing; and, for what it could produce, what its other ability makes.
+            atoms = [self.resolve(a) for a in spec["converts"]["free"]]
+            if could:
+                atoms = [frozenset().union(*atoms, *spec["converts"]["makes"])]
         else:
             atoms = [self.resolve(a) for a in spec.get("mana", [])]
         if me.get("imprinted"):
@@ -410,27 +417,62 @@ class TableReader:
                     atoms = [atoms[0] | candidate[0]]
         return atoms
 
+    def swamp_extras(self, p: dict, board: list) -> list:
+        """What the board adds as ``p`` is tapped for mana, a Swamp (Crypt
+        Ghast)."""
+        if not self.is_land(p["name"]) or "Swamp" not in self.types(p["name"], board):
+            return []
+        return [self.resolve(text.split(":")[2]) for owner in board if not owner.get("offline")
+                for text in self.spec(owner["name"]).get("board", []) if text.startswith("extra:swampsTapped:")]
+
+    def converters(self, board: list) -> list:
+        """The untapped permanents with an ability that costs a mana: what each
+        makes for nothing, what pays for the ability, and each reading of what
+        it makes then. What a Swamp's tap adds comes with either, so it never
+        pays for that permanent's own ability."""
+        found = []
+        for p in board:
+            if "converts" in self.spec(p["name"]) and not (p.get("tapped") or p.get("offline")):
+                does, extras = self.spec(p["name"])["converts"], self.swamp_extras(p, board)
+                free = self.atoms(p, board)
+                found.append((free + extras if free else [], does["takes"],
+                              [[frozenset(letter) for letter in reading] + extras for reading in does["makes"]]))
+        return found
+
+    def highest(self, atoms: list, converters: list, keys: list) -> tuple:
+        """The most mana, and the most of each colour, that ``atoms`` and the
+        permanents ``converters`` give: each is tapped for its free mana, or
+        for what its ability makes once one of the mana there pays."""
+        best = (len(atoms),) + tuple(sum(1 for a in atoms if colour in a) for colour in keys)
+        for i, (free, takes, makes) in enumerate(converters):
+            others, after = converters[:i] + converters[i + 1:], [atoms + free]
+            for paid in {a for a in atoms if takes == "{1}" or a & set(takes)}:
+                left = list(atoms)
+                left.remove(paid)
+                after += [left + reading for reading in makes]
+            for each in after:
+                best = tuple(map(max, best, self.highest(each, others, keys)))
+        return best
+
     def board_atoms(self, board: list) -> list:
         """The mana the battlefield makes: each untapped permanent whose mana
-        is online, with the extras a permanent adds (Crypt Ghast, Forsaken
-        Monument), and the turn's one-shot mana."""
+        is online, but one with an ability that costs a mana (``converters``),
+        with the extras a permanent adds (Crypt Ghast, Forsaken Monument), and
+        the turn's one-shot mana."""
         out = []
         for p in board:
-            if p.get("tapped") or p.get("offline"):
+            if p.get("tapped") or p.get("offline") or "converts" in self.spec(p["name"]):
                 continue
-            out += self.atoms(p, board)
+            out += self.atoms(p, board) + self.swamp_extras(p, board)
         for owner in board:
             if owner.get("offline"):
                 continue
             for text in self.spec(owner["name"]).get("board", []):
                 parts = text.split(":")
-                if parts[0] != "extra":
+                if parts[0] != "extra" or parts[1] == "swampsTapped":     # the latter: swamp_extras
                     continue
                 colours = self.resolve(parts[2])
-                if parts[1] == "swampsTapped":
-                    out += [colours for p in board if not p.get("tapped") and self.is_land(p["name"])
-                            and "Swamp" in self.types(p["name"], board)]
-                elif parts[1] == "colorlessSources":
+                if parts[1] == "colorlessSources":
                     out += [colours for p in board if p is not owner and not p.get("tapped")
                             and any("C" in a for a in self.atoms(p, board))]
                 elif parts[1] == "creatureSources":
@@ -497,8 +539,7 @@ class TableReader:
 
 
 def turn_reading(reader: TableReader, board: list, keys: list) -> tuple:
-    atoms = reader.board_atoms(board)
-    return (len(atoms),) + tuple(sum(1 for a in atoms if colour in a) for colour in keys)
+    return reader.highest(reader.board_atoms(board), reader.converters(board), keys)
 
 
 def spendable_reading(reader: TableReader, before: list, after: list, keys: list) -> tuple:
@@ -934,9 +975,7 @@ class DeckGuard:
         beside them. Read off the card's text on that turn only: an Aura whose
         mana comes from the land it enchants being tapped (Utopia Sprawl:
         "Enchant Forest"; its table gate) adds nothing unless a land of that
-        type is left untapped; a noncreature card whose mana ability costs
-        mana ("{1}, {T}: Add {B}{R}.", a Signet) makes its printed mana once,
-        from that many lands left untapped, and nothing when none is left."""
+        type is left untapped."""
         meta, spec = self.metadata[card], self.reader.spec(card)
         before = [{"name": name, "tapped": False} for name in lands[:turn]]
         paid = mana_paid((meta.get("mana_cost") or "").split(" // ")[0])
@@ -966,13 +1005,6 @@ class DeckGuard:
                 if parts[:2] == ["gate", "anyType"] and not any(
                         set(parts[2].split("|")) & self.reader.types(p["name"], after) for p in unspent):
                     mine["offline"] = True
-        ability = re.search(r"\{(\d+)\}, \{T\}: Add ((?:\{[WUBRGC]\})+)\.", meta.get("oracle_text") or "")
-        if mine is not None and ability and "Creature" not in self.reader.face(card) and mine.get("offline"):
-            cost = int(ability.group(1))
-            if len(unspent) >= cost:
-                for p in unspent[:cost]:
-                    p["tapped"] = True
-                mine["once"] = [frozenset(c) for c in re.findall(r"\{([WUBRGC])\}", ability.group(2))]
         return before, after
 
     def cast_boards(self, card: str, lands: list, turn: int, last: int, finds: list,
@@ -1014,7 +1046,7 @@ class DeckGuard:
                         played.append({"name": name, "tapped": True, "turn": t})
                     board = [dict(p, tapped=p.get("tapped") and p.get("turn") == t) for p in played]
             if me is not None and not me.get("used"):
-                online = spec.get("from") == "now" or t > me["since"]
+                online = spec.get("from") == "now" or t > me["since"] or "converts" in spec
                 perm = {"name": card, "offline": not online}
                 # One-shot mana waits, unspent, on a source that stays (Mana
                 # Vault); one sacrificed for it (Lotus Petal) is read on its
@@ -1135,10 +1167,6 @@ ACCEPTED_DIFFERENCES = {
         "reads": {"mana": ["WUBRG"], "from": "next", "taps": True}, "why": ANY_COLOUR},
     ("stampede-acres", "Birds of Paradise"): {
         "reads": {"mana": ["WUBRG"], "from": "next", "taps": True}, "why": ANY_COLOUR},
-    ("hoard-and-bleed", "Reflecting Pool"): {
-        "values": {"after The Mycosynth Gardens": (2, 2, 1, 1, 0)},
-        "why": "beside The Mycosynth Gardens the module reads the card (its {1}, {T}: any colour counts, CR 106.7 "
-               "ignores costs); the table nets that ability away and has no field for what a land could produce"},
     ("titan-convergence", "Ugin's Labyrinth"): {
         "values": {"drop, nothing to imprint": (2, 2, 0)}, "why": "kept: always {C}{C} (the imprint read as met)"},
     ("titan-convergence", "Urza's Workshop"): {
@@ -1153,10 +1181,6 @@ ACCEPTED_DIFFERENCES = {
     ("perpetual-bloom", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("stampede-acres", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("verdant-tide", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
-    ("chain-ignition", "Cascade Bluffs"): {
-        "reads": {"mana": ["C"], "board": ["gate:atLeast:Basic:1:UR"]},
-        "why": "kept: {C} alone, one mana of U or R while another coloured source is untapped (here: a basic)"},
-    ("eternal-agony", "Graven Cairns"): {"reads": {"mana": ["C"]}, "why": "kept: {C} only"},
     ("eternal-agony", "Mana Vault"): {"reads": {}, "why": "parked: Mana Vault is not played (simulator plan)"},
     ("exponential-growth", "Simic Growth Chamber"): {
         "reads": {"mana": ["G", "U"], "entry": "tapped"}, "why": "kept: its return of a land is not played"},
@@ -1176,9 +1200,6 @@ ACCEPTED_DIFFERENCES = {
         # U 2, B 1, R 2, G 2.
         "values": {"cast": (3, 4, 1, 2, 1, 1, 2, 1, 2, 1, 2, 2)},
         "why": "kept: a mana creature making one mana of any colour (the card only turns {1} into one)"},
-    ("hoard-and-bleed", "Shadowblood Ridge"): {
-        "reads": {"board": ["gate:atLeast:Land:2:BR"]},
-        "why": "kept: nothing alone, one mana of B or R beside another source"},
     ("perpetual-bloom", "Utopia Sprawl"): {
         "reads": {"board": ["gate:anyType:Forest:W"], "from": "now"},
         # The module's stated floor: no {W} the turn it is cast. Turn 2: two
@@ -1276,12 +1297,10 @@ NOT_PROBED = {
 # Kept readings that no probe can tell from the table's: the guard checks
 # nothing about them (no stale check). Of the rows of the plan's kept table
 # (tablefix-recheck.md B) that are still kept, those a probe can tell are in
-# ACCEPTED_DIFFERENCES, and the NO_LEGEND and FILTER_NETTED rows are here. The
-# entries after those are readings of the change of 2026-12-22:
+# ACCEPTED_DIFFERENCES, and the NO_LEGEND rows are here. The entries after
+# those are readings of the change of 2026-12-22:
 # tests/test_mana_simulation_mana_cards.py pins the Farmer's and the Temple's on
 # games that show them; the other three are floors.
-FILTER_NETTED = ("kept: one free mana of either colour, as the table nets a filter land; the two differ only in "
-                 "{C}, which the module does not report")
 NO_LEGEND = ("kept: always tapped; the table's 'untapped beside a legendary creature' is always read unmet (the "
              "guard supplies no legendary creature beside a land, and the deck's commander is not out when the land "
              "enters on any probe), so the two agree on every probe")
@@ -1310,12 +1329,6 @@ KEPT_NOT_PROBED = {
     ("the-white-forge", "Minas Tirith"): NO_LEGEND,
     ("gathering-shadow", "Barad-dûr"): NO_LEGEND,
     ("hoard-and-bleed", "Mines of Moria"): NO_LEGEND,
-    ("gathering-shadow", "Cascade Bluffs"): FILTER_NETTED,
-    ("eternal-harvest", "Twilight Mire"): FILTER_NETTED,
-    ("witherbloom-the-balancer", "Twilight Mire"): FILTER_NETTED,
-    ("stampede-acres", "Fire-Lit Thicket"): FILTER_NETTED,
-    ("stampede-acres", "Wooded Bastion"): FILTER_NETTED,
-    ("perpetual-bloom", "Wooded Bastion"): FILTER_NETTED,
     ("anvil-chorus", "Stoic Farmer"): (
         "its Plains goes to the hand and waits for the next turn's land drop, as the table reads it; on a turn with "
         "no land played the card allows it at once (a floor), and a cast probe plays a land every turn"),
@@ -1360,18 +1373,17 @@ EXTRA_BOARD_READINGS = {
     # not read: CR 106.7), so the Pool makes {U} or {R}: U 1, R 2 on turn 3.
     ("chain-ignition", "Reflecting Pool", "after Riverpyre Verge, no Island or Mountain"): (2, 2, 1, 2, 0),
     # Rakdos Signet ({2}; "{1}, {T}: Add {B}{R}."): turn 2, two Mountains pay
-    # it and none is left for its {1}: 2, B 0, R 2. Turn 3: three Mountains
-    # and the Signet's one netted mana of B or R (the table's stand-in): 4,
-    # B 1, R 4.
-    ("eternal-agony", "Rakdos Signet", "cast from two Mountains"): (2, 4, 0, 2, 1, 4),
+    # it and none is left for its {1}: 2, B 0, R 2. Turn 3: one of three
+    # Mountains pays its {1} for {B}{R}, two are left: 4, B 1, R 3.
+    ("eternal-agony", "Rakdos Signet", "cast from two Mountains"): (2, 4, 0, 2, 1, 3),
     # Turn 3: two of three Mountains pay it; the third pays its {1} for
-    # {B}{R}: 2 then, 3 before the cast: 3, B 1, R 3. Turn 4: four Mountains
-    # and the stand-in: 5, B 1, R 5.
-    ("eternal-agony", "Rakdos Signet", "cast from three Mountains, one spare"): (3, 5, 1, 3, 1, 5),
+    # {B}{R}: 2 then, 3 before the cast: 3, B 1, R 3. Turn 4: one of four
+    # Mountains pays it, three are left: 5, B 1, R 4.
+    ("eternal-agony", "Rakdos Signet", "cast from three Mountains, one spare"): (3, 5, 1, 3, 1, 4),
     # Simic Signet ({2}; "{1}, {T}: Add {G}{U}."), the same from Forests: U
     # then G.
-    ("exponential-growth", "Simic Signet", "cast from two Forests"): (2, 4, 0, 2, 1, 4),
-    ("exponential-growth", "Simic Signet", "cast from three Forests, one spare"): (3, 5, 1, 3, 1, 5),
+    ("exponential-growth", "Simic Signet", "cast from two Forests"): (2, 4, 0, 2, 1, 3),
+    ("exponential-growth", "Simic Signet", "cast from three Forests, one spare"): (3, 5, 1, 3, 1, 4),
     # Utopia Sprawl ({G}; "Enchant Forest ... Whenever enchanted Forest is
     # tapped for mana, its controller adds an additional one mana of the
     # chosen color."), the table's gate crediting a commander colour (G or
@@ -1531,8 +1543,9 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Rakdos Signet ({2}; {1}, {T}: Add {B}{R}), eternal-agony, paid by
         # its basics in name order (Mountain, Swamp): turn 2, two lands
         # before it, nothing after it (no land left for its {1}): 2, {B} 1,
-        # {R} 1. Turn 3: Mountain, Swamp, Mountain and the Signet's one mana
-        # of {B} or {R} (the table nets its {1}): 4, {B} 2, {R} 3.
+        # {R} 1. Turn 3: Mountain, Swamp, Mountain, and the Signet's {B}{R}
+        # for one of them: 4, {B} 2 when a Mountain pays, {R} 3 when the
+        # Swamp does.
         # Arcane Signet ({2}; {T}: Add one mana of any color in your
         # commander's color identity), gathering-shadow (U, B, R), paid by
         # its basics in name order: turn 2, Island and Mountain before it

@@ -10,20 +10,13 @@ the rocks pay for.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Shadowblood Ridge makes one mana of {B} or {R} for nothing while another
-  land or a rock, out and untapped as the turn's cards begin to be cast, makes
-  a mana, {C} too, and nothing otherwise (the card: {1} paid in, {B}{R} out).
-  Reads high: beside a Swamp it pays {B}{B}. Reads low: beside a {C} it does
-  not pay {B}{R}, and a mana that comes later in the turn, a Lotus Petal's or
-  a rock's, does not open it.
-- While the Ridge would make nothing, and Reflecting Pool with no other land
-  out, the land drop ranks each with the lands that enter tapped (owner
-  decision 2026-12-30), and among them by the usual terms: each makes no
-  colour, so after a land that brings one, the Ridge before the Pool by name,
-  and both before a fetch land with nothing to find.
-- The Mycosynth Gardens makes {C} alone. Reads low: its mana of any colour for
-  {1}, and its turning into a copy of an artifact of ours. Reflecting Pool
-  copies those colours all the same, as the card says.
+- While Shadowblood Ridge, with no other mana to pay for its ability, and
+  Reflecting Pool, with no other land out, would make nothing, the land drop
+  ranks each with the lands that enter tapped (owner decision 2026-12-30), and
+  among them by the usual terms: each makes no colour, so after a land that
+  brings one, the Ridge before the Pool by name, and both before a fetch land
+  with nothing to find.
+- The Mycosynth Gardens never becomes a copy of an artifact of ours. Reads low.
 - Spire of Industry's colours are read as the turn's cards begin to be cast.
   Reads low: a rock cast that turn opens them from the next turn; Lotus
   Petal, used up, never does; nor do the artifacts that are never cast here
@@ -86,8 +79,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Copies, Fetch, Land, ManaDeck, ManaEngine, NeedsArtifact,
-    NeedsLand, NeedsOtherLands, NeedsOtherMana, Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Conversion, Copies, Fetch, Land, ManaDeck, ManaEngine,
+    NeedsArtifact, NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="hoard-and-bleed",
@@ -114,9 +107,9 @@ DECK = ManaDeck(
         "Bojuka Bog": Land("B", Tapped()),
         "Mines of Moria": Land("R", Tapped()),
         "Spire of Industry": Land("C", richer=("BR", NeedsArtifact())),
-        "Shadowblood Ridge": Land("", richer=("BR", NeedsOtherMana("BR C"))),
+        "Shadowblood Ridge": Land("", converts=Conversion("{1}", "B R")),
         "Reflecting Pool": Land(Copies()),
-        "The Mycosynth Gardens": Land("C", types="Sphere", could="BR"),
+        "The Mycosynth Gardens": Land("C", types="Sphere", converts=Conversion("{1}", "BR")),
         "Treasure Vault": Land("C"),
         "High Market": Land("C"),
         "Dragon-Cursed Halls": Land("C"),

@@ -344,7 +344,7 @@ def points(game):
     Halfling's {G}, {C}) counts."""
     green, colourless = mana_engine_lib.BIT["G"], mana_engine_lib.BIT["C"]
     halfling = green | mana_engine_lib.RESTRICTED
-    return [tuple(point.pool.count(mana) for mana in (green, halfling, colourless)) for point in game.points]
+    return [tuple(point.pools[0].count(mana) for mana in (green, halfling, colourless)) for point in game.points]
 
 
 def castable(hand, last, draws=(), bottom=()):

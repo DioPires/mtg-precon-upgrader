@@ -17,11 +17,9 @@ land put into the hand can be the turn's land drop if none was played.
 
 Pools are read as the module's (U, G, C, flexible) counts, flexible being one
 mana of {U} or {G}. Arcane Signet and Birds of Paradise each add one flexible
-(card text: any one colour, here {U} or {G}). Simic Signet on the turn it is
-cast: one mana left after its {2} pays its {1} and becomes {G}{U}; with none
-left it adds nothing. On later turns it adds one flexible: that is the
-module's stand-in for its text (it takes {1} and adds {G}{U}, one mana more
-than it takes), not the text itself. Nature's Lore and Three Visits find any
+(card text: any one colour, here {U} or {G}). Simic Signet takes one mana of
+another card and adds {G}{U}, on the turn it is cast too, from what its {2}
+leaves; with none there it adds nothing. Nature's Lore and Three Visits find any
 Forest card, basic or not, which enters as its own text says (ForestSearchTests).
 
 How the module plays Kodama's Reach (its choices, where the card leaves them
@@ -39,7 +37,8 @@ rock, an untapped land a search found or the land drop Kodama's Reach
 played; a creature cast that turn adds nothing). The turn's total and each
 colour are the highest over those points, and Zimone and "a spell castable"
 count when payable at one of them. The module pays a generic cost with {C}
-first, then {U}, then {G}, then mana of either colour.
+first, then {U}, then {G}, then mana of either colour; with a card out that
+turns a mana into other mana (Simic Signet), every way to pay stays open.
 """
 
 import importlib
@@ -109,12 +108,19 @@ def held(game):
 
 
 def points(game):
-    """The mana of each point of the game's last turn, as ({U}, {G}, {C}, one
-    mana of either colour) counts; mana of any other kind fails the test."""
+    """The most mana of each point of the game's last turn, as ({U}, {G}, {C},
+    one mana of either colour) counts, the abilities that take a mana used
+    where they add to it; where there is more than one such mana, the set of
+    them. Mana of any other kind fails the test."""
     blue, green, colourless = (mana_engine_lib.BIT[symbol] for symbol in "UGC")
     kinds = (blue, green, colourless, blue | green)
-    assert all({*point.pool} <= {*kinds} for point in game.points), [point.pool for point in game.points]
-    return [tuple(point.pool.count(mana) for mana in kinds) for point in game.points]
+    found = []
+    for point in game.points:
+        ways = [*game.cards.manas(point.pools)]
+        assert all({*way} <= {*kinds} for way in ways), ways
+        most = {tuple(way.count(mana) for mana in kinds) for way in ways if len(way) == max(map(len, ways))}
+        found.append(most if len(most) > 1 else most.pop())
+    return found
 
 
 def bottomed(seven):
@@ -423,10 +429,9 @@ class SpendableManaTests(unittest.TestCase):
         # Simic Signet: "{1}, {T}: Add {G}{U}." The kept seven: Forest,
         # Forest, Simic Signet. Turn 2: two Forests ({G}{G}, 2) pay the
         # Signet; nothing is left for its {1}: no blue that turn. Turn 3 (no
-        # land): the Forests and the Signet (the module's stand-in, one mana
-        # of either colour): 3, 1 blue.
+        # land): one {G} pays it, {G}{G}{U}: 3, 1 blue, 2 green.
         stats = one_game(["Forest", "Forest", "Simic Signet"])
-        self.assertEqual([figures(stats, t)[:3] for t in (2, 3)], [(2, 0, 2), (3, 1, 3)])
+        self.assertEqual([figures(stats, t)[:3] for t in (2, 3)], [(2, 0, 2), (3, 1, 2)])
 
     def test_simic_signet_turns_a_spare_mana_into_green_and_blue_the_turn_it_is_cast(self):
         # The kept seven: three Forests; turn 3 draws Simic Signet. Turn 3:
@@ -758,17 +763,17 @@ class LandTableTests(unittest.TestCase):
         stats = one_game(["Island", "Island", SNARL])
         self.assertEqual([figures(stats, turn) for turn in (1, 2, 3)], [(1, 1, 1, 0), (2, 2, 1, 0), (3, 3, 1, 1)])
 
-    def test_filter_lands_are_netted_to_one_green_or_blue(self):
-        # Overflowing Basin ("{1}, {T}: Add {G}{U}.", table: one {U} or {G})
-        # and Flooded Grove ("{T}: Add {C}. {G/U}, {T}: Add {G}{G}, {G}{U}, or
-        # {U}{U}.", table: one {U}, {G} or {C}) are netted: one free mana of
-        # their colours (decision 1). Each enters untapped and makes both
-        # colours, so it is the first land drop; then two Islands, and Zimone
-        # on turn 3.
-        for land in ("Overflowing Basin", "Flooded Grove"):
+    def test_filter_lands_beside_an_island(self):
+        # Overflowing Basin ("{1}, {T}: Add {G}{U}.") and Flooded Grove ("{T}:
+        # Add {C}. {G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}."). With nothing out
+        # to pay, neither makes a colour: an Island on turn 1. Turn 2: beside it
+        # each brings {G}, before the second Island; the {U} pays: {G}{U}, or two
+        # of either. Turn 3: the second Island's {U} more, Zimone.
+        for land, second, third in (("Overflowing Basin", (2, 1, 1, 0), (3, 2, 1, 1)),
+                                    ("Flooded Grove", (2, 2, 2, 0), (3, 3, 2, 1))):
             with self.subTest(land=land):
                 stats = one_game(["Island", "Island", land])
-                self.assertEqual((figures(stats, 1), figures(stats, 3)), ((1, 1, 1, 0), (3, 3, 1, 1)))
+                self.assertEqual([figures(stats, turn) for turn in (1, 2, 3)], [(1, 1, 0, 0), second, third])
 
     def test_exotic_orchard_makes_the_commanders_colours(self):
         # Exotic Orchard: "{T}: Add one mana of any color that a land an
@@ -868,8 +873,7 @@ class LandTableTests(unittest.TestCase):
 
 class SimicSignetTests(unittest.TestCase):
     """"{1}, {T}: Add {G}{U}." Its cast turn with nothing, a {G}, a {C}, or a
-    {G} and a {U} left is in SpendableManaTests. On later turns it is one mana
-    of either colour, a stand-in."""
+    {G} and a {U} left is in SpendableManaTests."""
 
     def test_a_colourless_mana_pays_its_one_beside_a_green_and_a_blue(self):
         # Turns 1 to 3 three lands of {C}; turn 4 Simic Growth Chamber,
@@ -877,23 +881,21 @@ class SimicSignetTests(unittest.TestCase):
         # green before that turn, so Three Visits waits. The Signet's {2} takes
         # {C}{C}; {C}, {U}, {G} are left, and the {C} pays its {1}: {U}{U}{G}{G}
         # (had the {U} or the {G} paid it, a {C} would stand among them).
-        # Three Visits takes a {G} and, generic taking blue before green, a
-        # {U}; Breeding Pool enters untapped: {U}{G} and one of either.
+        # Three Visits takes a {G} and a {U} or the other {G}; Breeding Pool
+        # enters untapped: {U}{G} or {U}{U}, and one of either.
         game = kept([TOWER, "Opal Palace", "Alchemist's Refuge", CHAMBER, "Three Visits"],
                     [BLANK] * 4 + ["Simic Signet"], ["Breeding Pool"], last=5)
-        self.assertEqual((held(game), points(game)), ([], [(1, 1, 3, 0), (2, 2, 0, 0), (1, 1, 0, 1)]))
+        self.assertEqual((held(game), points(game)), ([], [(1, 1, 3, 0), (2, 2, 0, 0), {(1, 1, 0, 1), (2, 0, 0, 1)}]))
 
-    def test_later_it_is_one_mana_of_either_colour_whatever_is_beside_it(self):
-        # Cast on turn 2 off its two lands. Turn 3 with two Islands: {U}{U}
-        # and one of either, so three blue: high, by the card one {U} pays for
-        # {G}{U}, two blue at most. With Reliquary Tower and Opal Palace:
-        # {C}{C} and one of either, which does not pay Simic Ascendancy
-        # ({G}{U}): low, by the card a {C} becomes {G}{U}. (On turn 2 the
-        # castable spell is the Signet.)
-        self.assertEqual(points(kept(["Island", "Island", "Simic Signet"], last=3)), [(2, 0, 0, 1)])
-        self.assertEqual(record(["Island", "Island", "Simic Signet"])["u_by_turn"][3], [3])
+    def test_later_it_takes_a_mana_of_the_lands(self):
+        # Cast on turn 2 off its two lands. Turn 3 with two Islands: one {U}
+        # pays, {U} and {G}{U}, two blue. With Reliquary Tower and Opal Palace:
+        # one {C} pays, {C} and {G}{U}, which pays Simic Ascendancy ({G}{U}). (On
+        # turn 2 the castable spell is the Signet.)
+        self.assertEqual(points(kept(["Island", "Island", "Simic Signet"], last=3)), [(2, 1, 0, 0)])
+        self.assertEqual(record(["Island", "Island", "Simic Signet"])["u_by_turn"][3], [2])
         colourless = [TOWER, "Opal Palace", "Simic Signet", "Simic Ascendancy"]
-        self.assertEqual((points(kept(colourless, last=3)), castable(colourless, 3)), ([(0, 0, 2, 1)], [0, 1, 0]))
+        self.assertEqual((points(kept(colourless, last=3)), castable(colourless, 3)), ([(1, 1, 1, 0)], [0, 1, 1]))
 
 
 class SimicGrowthChamberTests(unittest.TestCase):
@@ -1010,9 +1012,9 @@ class LandFactsTests(unittest.TestCase):
 
     def test_each_land_alone(self):
         # The turn's mana on turns 1 and 2 with no other land, and the turns
-        # whose land drop entered tapped. Kept readings: Flooded Grove and
-        # Overflowing Basin one free mana of either colour (high here: by
-        # their cards {C} and nothing), Exotic Orchard either colour (high: no
+        # whose land drop entered tapped. With no other mana to pay for them,
+        # Flooded Grove makes {C} and Overflowing Basin, untapped, nothing.
+        # Kept readings: Exotic Orchard either colour (high: no
         # opponent has a land here), Opal Palace and Hall of Oracles {C}
         # alone. Breeding Pool's 2 life is paid. Fabled Passage finds nothing.
         blue, green, colourless, either, none = (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1), (0, 0, 0, 0)
@@ -1021,7 +1023,8 @@ class LandFactsTests(unittest.TestCase):
                 ("Otawara, Soaring City", blue, blue, {1: 0, 2: 0}),
                 ("Breeding Pool", either, either, {1: 0, 2: 0}), ("Command Tower", either, either, {1: 0, 2: 0}),
                 ("Exotic Orchard", either, either, {1: 0, 2: 0}), ("Yavimaya Coast", either, either, {1: 0, 2: 0}),
-                ("Flooded Grove", either, either, {1: 0, 2: 0}), ("Overflowing Basin", either, either, {1: 0, 2: 0}),
+                ("Flooded Grove", colourless, colourless, {1: 0, 2: 0}),
+                ("Overflowing Basin", none, none, {1: 0, 2: 0}),
                 ("Botanical Sanctum", either, either, {1: 0, 2: 0}),
                 ("Dreamroot Cascade", none, either, {1: 1, 2: 0}), ("Hinterland Harbor", none, either, {1: 1, 2: 0}),
                 ("Sodden Verdure", none, either, {1: 1, 2: 0}), (SNARL, none, either, {1: 1, 2: 0}),
@@ -1057,13 +1060,24 @@ class LandFactsTests(unittest.TestCase):
                 game = kept(out, [BLANK] * len(out) + [land], last=len(out) + 1)
                 self.assertEqual((game.lands[-1], len(out) in game.tapped), (land, tapped))
 
-    def test_the_filter_lands_beside_another_land_read_low(self):
-        # Turn 2. Reliquary Tower and Overflowing Basin: {C} and one of either
-        # do not pay {G}{U} (by the card the {C} becomes {G}{U}). An Island and
-        # Flooded Grove: {U} and one of either do not pay {G}{G} (by the card
-        # the {U} becomes {G}{G}).
-        self.assertEqual(castable([TOWER, "Overflowing Basin", "Simic Ascendancy"], 2), [0, 0])
-        self.assertEqual(castable(["Island", "Flooded Grove", "Primordial Hydra"], 2), [0, 0])
+    def test_the_filter_lands_take_a_mana_of_another_land(self):
+        # Turn 2. Reliquary Tower's {C} pays Overflowing Basin, {G}{U}: Simic
+        # Ascendancy ({G}{U}). An Island's {U} pays Flooded Grove, {G}{G}:
+        # Primordial Hydra ({X}{G}{G}, {X} as 0). The Tower's {C} pays no {G/U}:
+        # {C}{C}.
+        self.assertEqual(castable([TOWER, "Overflowing Basin", "Simic Ascendancy"], 2), [0, 1])
+        self.assertEqual(castable(["Island", "Flooded Grove", "Primordial Hydra"], 2), [0, 1])
+        self.assertEqual(points(kept([TOWER, "Flooded Grove"], last=2)), [(0, 0, 2, 0)])
+
+    def test_the_filter_lands_pay_for_each_other(self):
+        # Turn 2 the Grove and the Basin alone: the Grove's {C} pays the Basin,
+        # {G}{U}, and neither pays the Grove, tapped for that {C}: 2, not a
+        # {U}{U} (Counterspell). Turn 3 Reliquary Tower too: its {C} pays the
+        # Basin, whose {G} or {U} then pays the Grove: 3, up to three of a
+        # colour; or the Grove's {C} does, beside the Tower's.
+        lands = ["Flooded Grove", "Overflowing Basin", TOWER]
+        self.assertEqual([figures(one_game(lands[:last]), last)[:3] for last in (2, 3)], [(2, 1, 1), (3, 3, 3)])
+        self.assertEqual(points(kept(lands, last=3)), [{(1, 0, 0, 2), (0, 1, 0, 2), (1, 1, 1, 0)}])
 
     def test_opal_palace_and_hall_of_oracles_never_make_a_colour(self):
         # Turn 2: an Island and either: {U}{C} do not pay Hardened Scales
@@ -1084,16 +1098,21 @@ class LandFactsTests(unittest.TestCase):
 
 class LandOrderTests(unittest.TestCase):
     """The land drop's order, written lowest first: Fabled Passage with
-    nothing to find; a land that enters tapped before one that does not; among
-    each a land of {C}, then one of one colour, then one of both, then one of
-    both and {C}; a tie goes to the later name. Vineglimmer Snarl, whose place
-    the hand decides, stands apart."""
+    nothing to find; a land that makes no mana that turn before one that does,
+    Overflowing Basin, with nothing to pay for its ability, below those that
+    enter tapped; among each a land of {C}, then one of one colour, then one of
+    both, then one of both and {C}; a tie goes to the later name. Vineglimmer
+    Snarl, whose place the hand decides, stands apart."""
 
     TAPPED = ["Dreamroot Cascade", "Hinterland Harbor", "Simic Growth Chamber", "Sodden Verdure",
               "Turbulent Wilderness"]
-    ORDER = [PASSAGE, *TAPPED, "Alchemist's Refuge", "Fountainport", "Hall of Oracles", "Opal Palace",
-             "Reliquary Tower", "Rogue's Passage", "Forest", "Island", "Otawara, Soaring City", "Botanical Sanctum",
-             "Breeding Pool", "Command Tower", "Exotic Orchard", "Overflowing Basin", "Flooded Grove", "Yavimaya Coast"]
+    ORDER = [PASSAGE, "Overflowing Basin", *TAPPED, "Alchemist's Refuge", "Flooded Grove", "Fountainport",
+             "Hall of Oracles", "Opal Palace", "Reliquary Tower", "Rogue's Passage", "Forest", "Island",
+             "Otawara, Soaring City", "Botanical Sanctum", "Breeding Pool", "Command Tower", "Exotic Orchard",
+             "Yavimaya Coast"]
+
+    # The paid mulligan's: Overflowing Basin among the untapped lands all the same.
+    BOTTOM_ORDER = [PASSAGE, *TAPPED, "Overflowing Basin", *ORDER[7:]]
 
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
         # Turn 1, nothing out.
@@ -1104,10 +1123,10 @@ class LandOrderTests(unittest.TestCase):
 
     def test_the_snarls_place(self):
         # Beside a Forest it would enter untapped: after Yavimaya Coast, before
-        # Overflowing Basin. With no Forest or Island card in the hand it would
+        # Exotic Orchard. With no Forest or Island card in the hand it would
         # enter tapped: before Simic Growth Chamber, after Alchemist's Refuge.
         for hand, played in ((["Yavimaya Coast", SNARL, "Forest"], "Yavimaya Coast"),
-                             (["Overflowing Basin", SNARL, "Forest"], SNARL),
+                             (["Exotic Orchard", SNARL, "Forest"], SNARL),
                              ([CHAMBER, SNARL], SNARL), (["Alchemist's Refuge", SNARL], "Alchemist's Refuge")):
             with self.subTest(hand=hand):
                 self.assertEqual(kept(hand).lands, [played])
@@ -1130,9 +1149,18 @@ class LandOrderTests(unittest.TestCase):
                 game = kept(hand, draws, last=turn)
                 self.assertEqual((game.lands, held(game)), (["Island"] * (turn - 1) + [want], [left]))
 
+    def test_the_mana_of_a_filter_land_pays_for_the_basin(self):
+        # Turn 1: Flooded Grove, since Overflowing Basin would make nothing.
+        # Turn 2: the Grove's {C} would pay the Basin's {1} for {G}{U}, two
+        # colours no land out makes: before a Forest or an Island, just drawn.
+        for basic in ("Forest", "Island"):
+            with self.subTest(basic=basic):
+                game = kept(["Flooded Grove", "Overflowing Basin"], [BLANK, basic], last=2)
+                self.assertEqual((game.lands, held(game)), (["Flooded Grove", "Overflowing Basin"], [basic]))
+
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Either of the two held six times.
-        for lower, higher in zip(self.ORDER, self.ORDER[1:]):
+        for lower, higher in zip(self.BOTTOM_ORDER, self.BOTTOM_ORDER[1:]):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     self.assertEqual(bottomed(seven)[1], (2, lower, 6))
@@ -1157,6 +1185,16 @@ class MulliganTests(unittest.TestCase):
                             ("Kodama's Reach", 2), ("Stonecoil Serpent", 2)):
             with self.subTest(card=card):
                 self.assertEqual(dict(record(["Forest", card])["mulligan_attempts"]), {taken: 1})
+
+    def test_a_land_that_takes_a_mana_as_the_only_land(self):
+        # Overflowing Basin alone makes nothing and casts nothing. Flooded Grove
+        # alone makes {C}: Sol Ring, neither Llanowar Elves nor Birds of
+        # Paradise {G}. Each is a source beside another land.
+        for hand, taken in ((["Overflowing Basin", "Sol Ring"], 2), (["Flooded Grove", "Sol Ring"], 0),
+                            (["Flooded Grove", "Llanowar Elves"], 2), (["Flooded Grove", "Birds of Paradise"], 2),
+                            (["Overflowing Basin", TOWER], 0), (["Flooded Grove", TOWER], 0)):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(record(hand)["mulligan_attempts"]), {taken: 1})
 
     def test_a_source_the_hand_cannot_cast_does_not_count(self):
         # Two rocks or two creatures and no land; Birds of Paradise beside an
@@ -1196,20 +1234,25 @@ class MulliganTests(unittest.TestCase):
                 self.assertEqual(bottomed(seven)[1], (2, bottom, 6))
 
     def test_the_snarl_is_ranked_before_the_bottomed_card_leaves(self):
-        # The Snarl, a land it could reveal and five untapped lands of neither
-        # type. It ranks as an untapped land of both colours: the other is the
-        # lowest and is bottomed. (Ranked as it would enter without that card,
-        # it would be below a Forest or an Island and bottomed for it.) With
-        # nothing left to reveal it goes last, on turn 6, tapped. A floor.
+        # The Snarl, a land it could reveal and five lands of neither type that
+        # rank above it with nothing out. It ranks as an untapped land of both
+        # colours: the other is the lowest and is bottomed. (Ranked as it would
+        # enter without that card, it would be below a Forest or an Island and
+        # bottomed for it.) With nothing left to reveal it enters tapped: last,
+        # on turn 6, or on turn 5, by name before Botanical Sanctum, tapped too
+        # beside four. A floor.
         colourless = ["Rogue's Passage", TOWER, "Opal Palace", "Hall of Oracles", "Fountainport"]
-        both = ["Yavimaya Coast", "Flooded Grove", "Overflowing Basin", "Exotic Orchard", "Command Tower"]
-        for card, five in ((WILDERNESS, colourless), ("Sodden Verdure", colourless), ("Forest", both),
-                           ("Island", both)):
+        coloured = ["Yavimaya Coast", "Exotic Orchard", "Command Tower", "Otawara, Soaring City"]
+        last, fifth = ([*colourless, SNARL], {5}), ([*coloured, SNARL, "Botanical Sanctum"], {4, 5})
+        for card, (lands, tapped) in ((WILDERNESS, last), ("Sodden Verdure", last), ("Forest", fifth),
+                                      ("Island", fifth)):
             with self.subTest(card=card):
-                game, bottom = bottomed([SNARL, card, *five])
+                game, bottom = bottomed([card, *lands])
+                entered = set()
                 for turn in range(1, 7):
                     game.play_turn(turn)
-                self.assertEqual((bottom, game.lands, game.tapped), ((2, card, 6), [*five, SNARL], {5}))
+                    entered |= game.tapped
+                self.assertEqual((bottom, game.lands, entered), ((2, card, 6), lands, tapped))
 
 
 class ZimoneTests(unittest.TestCase):

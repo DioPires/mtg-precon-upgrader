@@ -131,8 +131,9 @@ def points(game):
     """The mana of each point of the game's last turn, as ({W}, {C}) counts;
     mana of any other kind fails the test."""
     white, colourless = mana_engine_lib.BIT["W"], mana_engine_lib.BIT["C"]
-    assert all({*point.pool} <= {white, colourless} for point in game.points), [point.pool for point in game.points]
-    return [(point.pool.count(white), point.pool.count(colourless)) for point in game.points]
+    pools = [point.pools[0] for point in game.points]
+    assert all({*pool} <= {white, colourless} for pool in pools), pools
+    return [(pool.count(white), pool.count(colourless)) for pool in pools]
 
 
 def bottomed(seven):

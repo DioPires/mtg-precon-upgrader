@@ -31,7 +31,8 @@ The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 paid for; the turn's total and each colour are the highest over those
 points, and Smaug and "a spell castable" count when payable at one of them.
 The module pays a generic cost with {C} first, then {B}, then {R}, then
-mana of either colour.
+mana of either colour; with Shadowblood Ridge or The Mycosynth Gardens out
+every way to pay stays open.
 """
 
 import copy
@@ -43,6 +44,7 @@ from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_hoard_and_bleed")
 import mana_engine_lib
+from tests.test_mana_simulation_mana_cards import left_pays
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 FILLER = "Mycosynth Lattice"
@@ -90,11 +92,17 @@ def kept(hand, draws=(), bottom=(), last=1):
 
 
 def points(game):
-    """The mana of each point of the game's last turn, as ({B}, {R}, {C}, {B}
-    or {R}) counts."""
+    """The most mana of each point of the game's last turn, as ({B}, {R}, {C},
+    {B} or {R}) counts, the abilities that take a mana used where they add to
+    it; where there is more than one such mana, the set of them."""
     bit = mana_engine_lib.BIT
-    return [tuple(point.pool.count(mana) for mana in (bit["B"], bit["R"], bit["C"], bit["B"] | bit["R"]))
-            for point in game.points]
+    found = []
+    for point in game.points:
+        ways = [*game.cards.manas(point.pools)]
+        most = {tuple(way.count(mana) for mana in (bit["B"], bit["R"], bit["C"], bit["B"] | bit["R"]))
+                for way in ways if len(way) == max(map(len, ways))}
+        found.append(most if len(most) > 1 else most.pop())
+    return found
 
 
 def castable(hand, last, draws=()):
@@ -168,9 +176,9 @@ class ReflectingPoolTests(unittest.TestCase):
 
     def test_the_pool_reads_the_types_a_land_could_produce_not_what_it_is_counted_as(self):
         # The Mycosynth Gardens: "{T}: Add {C}." and "{1}, {T}: Add one mana
-        # of any color.": the module counts its mana as {C}, yet it could
-        # produce every colour (costs ignored), so the Pool beside it makes
-        # {B} or {R}. Treasure Vault ("{T}: Add {C}.") could produce {C}
+        # of any color.": it could produce every colour (costs ignored), so the
+        # Pool beside it makes {B} or {R}, its own or, paying for it, the
+        # Gardens' one. Treasure Vault ("{T}: Add {C}.") could produce {C}
         # only: the Pool makes {C}. Turn 2, both lands out untapped: (mana,
         # black, red).
         gardens = pinned_game([POOL, "The Mycosynth Gardens"] + [FILLER] * 5)
@@ -349,7 +357,8 @@ class RockCastTests(unittest.TestCase):
     before it leave: Lotus Petal {0}, Sol Ring {1}, Arcane Signet {2},
     Talisman of Indulgence {2}, Fellwar Stone {2} ("{T}: Add one mana of any
     color that a land an opponent controls could produce.": {B} or {R} here).
-    Generic takes {C}, then {B}, then {R}, then mana of either colour."""
+    With neither Shadowblood Ridge nor The Mycosynth Gardens out, generic takes
+    {C}, then {B}, then {R}, then mana of either colour."""
 
     ROCKS = [SIGNET, STONE, PETAL, SOL_RING, TALISMAN]
 
@@ -418,18 +427,32 @@ class RockCastTests(unittest.TestCase):
 
     def test_what_a_rock_takes_beside_the_ridge_or_the_spire(self):
         # Swamp, Shadowblood Ridge, Mountain (played in that order: the Ridge
-        # makes no mana alone and either colour beside a land), the Signet
-        # drawn on T3: {B}, {R} and the Ridge's one of either; {2} takes the
-        # {B} and the {R}. Spire of Industry in the Ridge's place, played last,
-        # makes {C} with no artifact out: {2} takes it first, then the {B}. The
+        # makes no mana alone and both colours beside a land), the Signet
+        # drawn on T3. The {B} or the {R} pays the Ridge's {1}: {R}{B}{R} or
+        # {B}{B}{R}. The Signet's {2} takes any two: a {B} or an {R} is
+        # left, beside the Signet's one of either; or it takes the two basic
+        # lands' and the Signet's mana pays the Ridge, {B}{R}. Spire of
+        # Industry in the Ridge's place, played last, makes {C} with no artifact
+        # out: {2} takes it first, then the {B}. The
         # Swamp, Treasure Vault (by name before the Spire, {C} each) and, T3,
         # the Spire, whose colours the Vault opens: one of either, {B} and {C};
         # {2} takes the {C} and the {B}.
-        for lands, want in (([RIDGE, "Swamp", "Mountain"], [(1, 1, 0, 1), (0, 0, 0, 2)]),
+        for lands, want in (([RIDGE, "Swamp", "Mountain"], [{(1, 2, 0, 0), (2, 1, 0, 0)},
+                                                            {(1, 0, 0, 1), (0, 1, 0, 1), (1, 1, 0, 0)}]),
                             ([SPIRE, "Swamp", "Mountain"], [(1, 1, 1, 0), (0, 1, 0, 1)]),
                             ([SPIRE, "Swamp", VAULT], [(1, 0, 1, 1), (0, 0, 0, 2)])):
             with self.subTest(lands=lands):
                 self.assertEqual(points(kept(lands, [BLANK, BLANK, SIGNET], last=3)), want)
+
+    def test_what_a_rock_leaves_beside_the_ridge_pays_for_bloodghast(self):
+        # The same three lands and the Signet: the Mountain pays the Ridge,
+        # {B}{R} beside the Swamp's {B}; the Signet takes {B}{R}, and the {B}
+        # left and its own one of either are Bloodghast's {B}{B}. For {R}{R} it
+        # takes {B}{B}. Two mana are left, no third.
+        probe = {**METADATA, "Red": {"type_line": "Sorcery", "mana_cost": "{R}{R}"},
+                 "Three": {"type_line": "Sorcery", "mana_cost": "{B}{B}{R}"}}
+        self.assertEqual([left_pays(sim, spell, 3, [RIDGE, "Swamp", "Mountain"], [BLANK, BLANK, SIGNET], metadata=probe)
+                          for spell in ("Bloodghast", "Red", "Three")], [True, True, False])
 
 
 class LotusPetalTests(unittest.TestCase):
@@ -512,77 +535,82 @@ class SpireOfIndustryTests(unittest.TestCase):
 
 
 class ShadowbloodRidgeTests(unittest.TestCase):
-    """"{1}, {T}: Add {B}{R}." Kept: one mana of {B} or {R} for nothing while
-    another land or a rock, out and untapped as the turn's cards begin to be
-    cast, makes a mana, {C} too; nothing otherwise. The land drop places it by
-    what it would make."""
+    """"{1}, {T}: Add {B}{R}.": nothing without another card's mana, {C} too, to
+    pay the {1}. The land drop places it by what it would make."""
 
     def test_alone_it_makes_nothing(self):
-        # Nor do two of them (made up: the deck has one), each of which waits
-        # for another source; the Swamp drawn on T3 opens both.
+        # Nor do two of them (made up: the deck has one). The Swamp drawn on T3
+        # pays the one, {B}{R}, and the {B} or the {R} of that the other: {R}
+        # and {B}{R}, or {B} and {B}{R}.
         self.assertEqual(played([RIDGE], last=2)[0], [(0, 0, 0)] * 2)
-        self.assertEqual(played([RIDGE, RIDGE], [BLANK, BLANK, "Swamp"], last=3)[0], [(0, 0, 0), (0, 0, 0), (3, 3, 2)])
+        self.assertEqual(played([RIDGE, RIDGE], [BLANK, BLANK, "Swamp"], last=3)[0], [(0, 0, 0), (0, 0, 0), (3, 2, 2)])
 
-    def test_what_opens_it(self):
-        # T1 the Ridge, nothing. T2 the other land: of one colour; of {C}
-        # alone; Reflecting Pool, which copies the Ridge's own colours; the
-        # Bog, tapped, on T2 nothing and on T3 a black mana.
-        for land, want in (("Swamp", [(2, 2, 1)] * 2), ("Mountain", [(2, 1, 2)] * 2), (MARKET, [(2, 1, 1)] * 2),
-                           (GARDENS, [(2, 1, 1)] * 2), (POOL, [(2, 2, 2)] * 2), (BOG, [(0, 0, 0), (2, 2, 1)])):
+    def test_what_pays_for_it(self):
+        # T1 the Ridge, nothing. T2 the other land, whose mana becomes {B}{R}:
+        # of one colour; of {C} alone; Reflecting Pool, which copies the Ridge's
+        # own colours; the Bog, tapped, on T2 nothing and on T3 a black mana.
+        for land, want in (("Swamp", [(2, 1, 1)] * 2), ("Mountain", [(2, 1, 1)] * 2), (MARKET, [(2, 1, 1)] * 2),
+                           (GARDENS, [(2, 1, 1)] * 2), (POOL, [(2, 1, 1)] * 2), (BOG, [(0, 0, 0), (2, 1, 1)])):
             with self.subTest(beside=land):
                 self.assertEqual(played([RIDGE], [BLANK, land], last=3)[0], [(0, 0, 0), *want])
 
-    def test_a_rock_opens_it_from_the_turn_after(self):
-        # T1 the Ridge, nothing; the Petal's one pays Sol Ring: {C}{C}, and
-        # the Ridge stays shut that turn: 2 mana, never 3. T2: {C}{C} and the
-        # Ridge's one of either colour.
+    def test_a_rock_pays_for_it_the_turn_it_is_cast(self):
+        # T1 the Ridge, nothing; Lotus Petal's one of any colour pays it,
+        # {B}{R}, or Sol Ring. The Ring is paid by the Petal, and a {C} of it
+        # pays the Ridge: {C}{B}{R}; or by the Ridge's {B} or {R}: the other
+        # and {C}{C}. T2, no Petal: {C}{B}{R}.
         self.assertEqual([points(kept([RIDGE, PETAL, SOL_RING], last=turn)) for turn in (1, 2)],
-                         [[(0, 0, 0, 0), (0, 0, 0, 1), (0, 0, 2, 0)], [(0, 0, 2, 1)]])
-        self.assertEqual(played([RIDGE, PETAL, SOL_RING], last=2)[0], [(2, 1, 1), (3, 1, 1)])
+                         [[(0, 0, 0, 0), (1, 1, 0, 0), {(1, 1, 1, 0), (0, 1, 2, 0), (1, 0, 2, 0)}],
+                          [(1, 1, 1, 0)]])
+        self.assertEqual(played([RIDGE, PETAL, SOL_RING], last=2)[0], [(3, 1, 1), (3, 1, 1)])
 
-    def test_its_one_mana_is_free_and_of_either_colour(self):
-        # The kept reading, high and low. Beside a Swamp it pays Bloodghast
-        # {B}{B} on T2 (the card: {B} in, {B}{R} out). Beside High Market it
-        # does not pay Oni-Cult Anvil {B}{R} (the card: {C} in, {B}{R} out).
+    def test_it_makes_one_of_each_colour(self):
+        # Beside a Swamp it does not pay Bloodghast {B}{B} on T2: {B} in, {B}{R}
+        # out. Beside High Market it pays Oni-Cult Anvil {B}{R}: {C} in.
         self.assertEqual([castable([RIDGE, "Swamp", "Bloodghast"], 2), castable([RIDGE, MARKET, "Oni-Cult Anvil"], 2)],
-                         [[0, 1], [0, 0]])
+                         [[0, 0], [0, 1]])
 
     def test_it_goes_down_by_what_it_would_make(self):
         # T1 alone, nothing: after the Swamp and after the Spire's {C}.
-        for other, want in (("Swamp", [(1, 1, 0), (2, 2, 1)]), (SPIRE, [(1, 0, 0), (2, 1, 1)])):
+        for other, want in (("Swamp", [(1, 1, 0), (2, 1, 1)]), (SPIRE, [(1, 0, 0), (2, 1, 1)])):
             for hand in ([RIDGE, other], [other, RIDGE]):
                 with self.subTest(hand=hand):
                     self.assertEqual(played(hand, last=2)[0], want)
-        # T2 beside the Swamp: {B} or {R}, before the Mountain drawn.
-        self.assertEqual(played([RIDGE, "Swamp"], [BLANK, "Mountain"], last=2)[0], [(1, 1, 0), (2, 2, 1)])
+        # T2 beside the Swamp: {B} and {R}, before the Mountain drawn, which
+        # brings the {R} alone.
+        self.assertEqual(kept([RIDGE, "Swamp"], [BLANK, "Mountain"], last=2).lands, ["Swamp", RIDGE])
 
 
 class CouldProduceTests(unittest.TestCase):
     """Reflecting Pool beside a land that makes less than it could."""
 
-    def test_the_pool_copies_what_the_unlit_spire_and_the_shut_ridge_could_make(self):
+    def test_the_pool_copies_what_the_unlit_spire_and_the_unpaid_ridge_could_make(self):
         # Costs and conditions are ignored (CR 106.7). T1 the Spire, {C}, T2
         # the Pool: {C} and one of either. T1 the Ridge, T2 the Bog, tapped,
-        # T3 the Pool, drawn: the Bog's {B}, the Pool's one of either, which
-        # both open the Ridge's.
+        # T3 the Pool, drawn: the Bog's {B} pays the Ridge, {B}{R}, beside the
+        # Pool's one of either.
         self.assertEqual(played([SPIRE], [BLANK, POOL], last=2)[0], [(1, 0, 0), (2, 1, 1)])
-        self.assertEqual(played([RIDGE], [BLANK, BOG, POOL], last=3)[0], [(0, 0, 0), (0, 0, 0), (3, 3, 2)])
+        self.assertEqual(played([RIDGE], [BLANK, BOG, POOL], last=3)[0], [(0, 0, 0), (0, 0, 0), (3, 2, 2)])
 
 
 class MycosynthGardensTests(unittest.TestCase):
     """"{T}: Add {C}.", "{1}, {T}: Add one mana of any color." and "{X}, {T}:
     This land becomes a copy of target nontoken artifact you control with mana
-    value X.": {C} here (kept), while Reflecting Pool beside it copies any
-    colour (ReflectingPoolTests)."""
+    value X.", which is not read (reads low). Reflecting Pool beside it copies
+    any colour (ReflectingPoolTests)."""
 
-    def test_it_makes_colourless_mana_alone(self):
-        # T1 a Mountain (a land of one colour goes first), T2 the Gardens: 2,
-        # no black: Fatal Push {B} is payable on neither (the card: T2, the
-        # {R} into the Gardens).
+    def test_it_turns_a_mana_into_one_of_any_colour(self):
+        # T1 a Mountain (a land of one colour goes first), T2 the Gardens: {R}
+        # and {C}, 2, or the {R} becomes a {B}, 1. Fatal Push {B} is payable
+        # from T2 on, and beside High Market {C} from T2 on too; no {B} and {R}
+        # both, Oni-Cult Anvil.
         for hand in (["Mountain", GARDENS], [GARDENS, "Mountain"]):
             with self.subTest(hand=hand):
-                self.assertEqual(played(hand, last=2)[0], [(1, 0, 1), (2, 0, 1)])
-        self.assertEqual(castable(["Mountain", GARDENS, "Fatal Push"], 3), [0, 0, 0])
+                self.assertEqual(played(hand, last=2)[0], [(1, 0, 1), (2, 1, 1)])
+        for beside, spell, want in (("Mountain", "Fatal Push", [0, 1, 1]), (MARKET, "Fatal Push", [0, 1, 1]),
+                                    ("Mountain", "Oni-Cult Anvil", [0, 0, 0])):
+            with self.subTest(beside=beside, spell=spell):
+                self.assertEqual(castable([beside, GARDENS, spell], 3), want)
 
 
 class FetchLandTests(unittest.TestCase):
@@ -645,11 +673,12 @@ class FetchLandTests(unittest.TestCase):
         # times: a Mountain. With one that makes red, black too or not, black
         # or nothing is missing: a Swamp, the later name. One that makes
         # neither: a Swamp, then a Mountain; the Spire has no artifact here.
-        # The Ridge makes nothing alone and both beside the Swamp.
+        # The Ridge and the Gardens make neither alone, and both beside the
+        # Swamp, which pays for them.
         black, red, neither = ["Mountain"] * 2, ["Swamp"] * 2, ["Swamp", "Mountain"]
         for land, want in ((BOG, black), (MALAKIR, black), (FELL, black), (WHISPERS, black), (FURNACE, red),
-                           (MINES, red), ("Command Tower", red), (RIDGE, red), (MARKET, neither),
-                           (GARDENS, neither), (SPIRE, neither)):
+                           (MINES, red), ("Command Tower", red), (RIDGE, red), (GARDENS, red),
+                           (MARKET, neither), (SPIRE, neither)):
             for bottom in (["Swamp", "Mountain"], ["Mountain", "Swamp"]):
                 with self.subTest(land=land, bottom=bottom):
                     self.assertEqual([kept(hand, [BLANK] * len(hand) + [VISTA], bottom, last=len(hand) + 1).lands[-1]
@@ -761,6 +790,13 @@ class MulliganTests(unittest.TestCase):
             with self.subTest(card=card):
                 self.assertEqual(dict(played(["Swamp", card])[1]["mulligan_attempts"]), {taken: 1})
 
+    def test_the_ridge_as_the_only_land(self):
+        # It makes nothing alone. Lotus Petal {0} is cast all the same and is
+        # one source, the Ridge, which it pays, the other; Sol Ring is not cast.
+        for hand, taken in (([RIDGE, SOL_RING], 2), ([RIDGE, SIGNET], 2), ([RIDGE, PETAL], 0), ([RIDGE, MARKET], 0)):
+            with self.subTest(hand=hand):
+                self.assertEqual(dict(played(hand)[1]["mulligan_attempts"]), {taken: 1})
+
     def test_a_hand_of_more_than_five_lands_goes_back(self):
         # The front faces alone: five Swamps and a spell // land card are kept.
         for hand, taken in ((["Swamp"] * 2, 0), (["Swamp"] * 5, 0), (["Swamp"] * 6, 2), (["Swamp"] * 7, 2),
@@ -832,7 +868,7 @@ class LandOrderTests(unittest.TestCase):
     kinds of mana, {C} one of them; a tie goes to the later name."""
 
     # On an empty battlefield, where Reflecting Pool and Shadowblood Ridge make
-    # nothing and the Spire {C}.
+    # nothing, the Spire {C} and the Gardens {C}.
     ORDER = [
         MIRE, PASSAGE, VISTA,
         POOL, RIDGE,
@@ -846,17 +882,17 @@ class LandOrderTests(unittest.TestCase):
 
     # On turn 4 beside three Sulfurous Springs, no colour missing: Blackcleave
     # Cliffs, Dragonskull Summit and Smoldering Marsh enter tapped, Haunted
-    # Ridge and Turbulent Crater untapped; the Ridge makes {B} or {R} and the
-    # Pool {B}, {R} or {C}.
+    # Ridge and Turbulent Crater untapped; the Ridge makes {B}{R}, and the Pool
+    # and the Gardens {B}, {R} or {C}.
     LATE_ORDER = [
         MALAKIR, BOG, MINES,
         "Blackcleave Cliffs", "Dragonskull Summit", MARSH,
         FELL,
-        HALLS, MARKET, SPIRE, GARDENS, VAULT, FAULT,
+        HALLS, MARKET, SPIRE, VAULT, FAULT,
         FURNACE, "Mountain", "Swamp", WHISPERS,
         CRYPT, "City of Brass", "Command Tower", "Exotic Orchard", "Haunted Ridge", "Luxury Suite",
         "Mana Confluence", "Mount Doom", RIDGE, CRATER,
-        POOL, "Sulfurous Springs"]
+        POOL, "Sulfurous Springs", GARDENS]
 
     def held(self, hand, bottom=(), last=1):
         return sorted(card for card in kept(hand, bottom=bottom, last=last).hand if card != BLANK)
@@ -870,8 +906,12 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual(self.held(hand), [lower])
 
     def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
-        # Three Sulfurous Springs (made up: the deck has one) go first.
-        for lower, higher in zip(self.LATE_ORDER, self.LATE_ORDER[1:]):
+        # Three Sulfurous Springs (made up: the deck has one) go first, but for
+        # the Gardens: beside one Springs they already go before the next, by
+        # name.
+        *earlier, last = self.LATE_ORDER
+        self.assertEqual(kept(["Sulfurous Springs"] * 2 + [last], last=2).lands, ["Sulfurous Springs", last])
+        for lower, higher in zip(earlier, earlier[1:]):
             with self.subTest(lower=lower, higher=higher):
                 hand = ["Sulfurous Springs"] * 3 + [higher, lower]
                 self.assertEqual((self.held(hand, last=3), self.held(hand, last=4)),
@@ -889,7 +929,7 @@ class LandOrderTests(unittest.TestCase):
                 game.hand = list(hand)
                 self.assertEqual((game.lands, game.land_to_play()), ([POOL], RIDGE))
                 game.play_land(RIDGE)
-                self.assertEqual((game.lands, len(game.pool())), ([POOL, RIDGE], 2))
+                self.assertEqual((game.lands, max(map(len, game.cards.manas((game.pool(),))))), ([POOL, RIDGE], 2))
 
     def test_the_pool_beside_a_swamp_stands_among_the_lands_of_one_colour(self):
         # T1 the Swamp; the Pool then makes {B}, no new colour: on T2 after the

@@ -20,10 +20,6 @@ these):
   untapped, of those the one of more colours that no land out makes, then one
   that costs no life. It finds what the deck has of its types: no Swamp (Verdant
   Catacombs) and no Island (Flooded Strand).
-- Wooded Bastion ("{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}.") is one free
-  mana of either colour. Reads high where the other lands do not pay for the
-  ability (alone it makes {C}); low where one mana, turned into two, would be
-  of the colours a cost needs.
 - Plaza of Heroes and Delighted Halfling make {C}, and {G} or {W} for a
   legendary spell alone, Kwia among them. The colour figures count that
   colour: reads high. The land drop, a paid mulligan, the fetch lands and Three
@@ -39,10 +35,10 @@ these):
 - Somberwald Sage's mana pays for creature spells alone, Kwia too; the turn's
   total and its colours count it in full: reads high.
 - The Bovine's mana, and the Sage's, is each all of one colour, chosen when a
-  symbol first needs it, not looking ahead: from a Forest, a Plains and the
-  Bovine, {1}{G} takes the two lands' and {G}{W} is then not payable (the
-  Forest and one green mana of the Bovine's would pay the first, the Plains and
-  the other the second). Reads low.
+  symbol first needs it. With no Wooded Bastion out that does not look ahead:
+  from a Forest, a Plains and the Bovine, {1}{G} takes the two lands' and
+  {G}{W} is then not payable (the Forest and one green mana of the Bovine's
+  would pay the first, the Plains and the other the second). Reads low.
 - Utopia Sprawl's colour, a choice as it enters, is always {W}: reads low where
   a cost lacks {G}. It goes on a land that is a Forest, and adds
   nothing on the turn it is cast: reads low, by one mana where that land did
@@ -126,8 +122,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Creature, CreatureColours, EnteredOrLand, Fetch, Goes, Land, LandAura, LandSearch, ManaDeck,
-    ManaEngine, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
+    AtMostOtherLands, Conversion, Creature, CreatureColours, EnteredOrLand, Fetch, Goes, Land, LandAura, LandSearch,
+    ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 ANY_COLOUR_FOR_A_LEGEND = OnlyFor("GW", "Legendary")
 
@@ -147,7 +143,7 @@ DECK = ManaDeck(
         "Brushland": Land("GWC"),
         "Horizon Canopy": Land("GW"),
         "Bountiful Promenade": Land("GW"),
-        "Wooded Bastion": Land("GWC"),
+        "Wooded Bastion": Land("C", converts=Conversion("{G/W}", "GW GW")),
         "Command Tower": Land("GW"),
         "Mana Confluence": Land("GW"),
         "Forbidden Orchard": Land("GW"),

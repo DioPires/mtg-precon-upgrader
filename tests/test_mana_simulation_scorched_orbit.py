@@ -94,7 +94,7 @@ def held(game):
 def pools(game):
     """The mana of each point of the last turn, each mana by what it can be, in
     the order the turn's pool holds them."""
-    return [["".join(symbol for symbol in "WUBRGC" if mana & mana_engine_lib.BIT[symbol]) for mana in point.pool]
+    return [["".join(symbol for symbol in "WUBRGC" if mana & mana_engine_lib.BIT[symbol]) for mana in point.pools[0]]
             for point in game.points]
 
 

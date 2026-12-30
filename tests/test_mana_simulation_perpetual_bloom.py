@@ -125,13 +125,13 @@ class LandRuleTests(unittest.TestCase):
         # The fetch lands: the next tests.
         both, white, green, none = (1, 1, 0, 0, 0, 1), (1, 1, 0, 0, 0, 0), (1, 0, 0, 0, 0, 1), (1, 0, 0, 0, 0, 0)
         cases = {
-            **dict.fromkeys([GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", "Wooded Bastion", TOWER,
+            **dict.fromkeys([GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", TOWER,
                              "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes"], (1, both, 4)),
             "Razorverge Thicket": (1, both, 3), FARMLAND: (0, both, 4), "Sunpetal Grove": (0, both, 3),
             VISTA: (0, both, 3), "Castle Ardenvale": (0, white, 3), WITCH: (1, white, 4), BALA: (0, green, 3),
             **dict.fromkeys(["Plains", "Eiganjo, Seat of the Empire"], (1, white, 4)),
             **dict.fromkeys(["Forest", "Boseiju, Who Endures", "Hushwood Verge"], (1, green, 4)),
-            **dict.fromkeys(["Gathering Place", CANYONS, TOWNSHIP], (1, none, 4))}
+            **dict.fromkeys(["Gathering Place", "Wooded Bastion", CANYONS, TOWNSHIP], (1, none, 4))}
         got = {}
         for land in cases:
             first, fourth = drawn_game([], draws=[land]), drawn_game([], draws=[CANYONS] * 3 + [land])
@@ -145,16 +145,28 @@ class LandRuleTests(unittest.TestCase):
     def test_what_each_land_makes(self):
         # One (mana, {W}, {G}) on turn 4, untapped, after three Winding Canyons
         # ({C} each); Plaza of Heroes' colour counted ("only to cast a
-        # legendary spell"); Wooded Bastion as one mana of either colour (a
-        # stand-in: "{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}").
-        both = [GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", "Wooded Bastion", TOWER, FARMLAND,
-                "Mana Confluence", "Forbidden Orchard", "Plaza of Heroes"]
+        # legendary spell"); Wooded Bastion {C} (the next test).
+        both = [GARDEN, "Brushland", "Horizon Canopy", "Bountiful Promenade", TOWER, FARMLAND, "Mana Confluence",
+                "Forbidden Orchard", "Plaza of Heroes"]
         cases = {**dict.fromkeys(both, (4, 1, 1)), "Boseiju, Who Endures": (4, 0, 1), "Forest": (4, 0, 1),
-                 "Eiganjo, Seat of the Empire": (4, 1, 0), "Plains": (4, 1, 0), TOWNSHIP: (4, 0, 0)}
+                 "Eiganjo, Seat of the Empire": (4, 1, 0), "Plains": (4, 1, 0), TOWNSHIP: (4, 0, 0),
+                 "Wooded Bastion": (4, 0, 0)}
         got = {}
         for land in cases:
             stats = drawn_game([], draws=[CANYONS] * 3 + [land])
             got[land] = tuple(turns(stats, figure, 4)[-1] for figure in (MANA, WHITE, GREEN))
+        self.assertEqual(got, cases)
+
+    def test_wooded_bastion_takes_a_green_or_a_white_for_two_of_either(self):
+        # "{T}: Add {C}. {G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}." Turn 2's
+        # (mana, {W}, {G}) beside the land of turn 1: a Plains or a Forest pays;
+        # Winding Canyons' {C} does not, nor Plaza of Heroes' colour, "only to
+        # cast a legendary spell", which the figures count alone.
+        cases = {"Plains": (2, 2, 2), "Forest": (2, 2, 2), CANYONS: (2, 0, 0), "Plaza of Heroes": (2, 1, 1)}
+        got = {}
+        for land in cases:
+            stats = drawn_game([], draws=[land, "Wooded Bastion"])
+            got[land] = tuple(turns(stats, figure, 2)[-1] for figure in (MANA, WHITE, GREEN))
         self.assertEqual(got, cases)
 
     def test_which_lands_each_fetch_land_finds(self):
@@ -282,15 +294,17 @@ class LandRuleTests(unittest.TestCase):
     def test_a_land_drop_takes_the_higher_of_two_lands(self):
         # Turn 1, nothing out; the order written lowest first. The fetch lands,
         # with nothing to find; those that enter tapped, the Recovery's, then of
-        # {W}, then of both colours; untapped, of {C}, Plaza of Heroes the last
+        # {W}, then of both colours; untapped, of {C}, Wooded Bastion with no
+        # mana there to pay for its colours among them, Plaza of Heroes the last
         # of them (its colours, for legendary spells, are no colour here but
         # kinds of mana); of one colour, the Enchanter's the first; of both;
         # of both and {C}. A tie goes to the later name.
         order = ["Flooded Strand", "Prismatic Vista", "Verdant Catacombs", "Windswept Heath", BALA,
-                 "Castle Ardenvale", VISTA, FARMLAND, "Sunpetal Grove", TOWNSHIP, CANYONS, "Plaza of Heroes",
+                 "Castle Ardenvale", VISTA, FARMLAND, "Sunpetal Grove", TOWNSHIP, CANYONS, "Wooded Bastion",
+                 "Plaza of Heroes",
                  WITCH, "Boseiju, Who Endures", "Eiganjo, Seat of the Empire", "Forest", "Hushwood Verge", "Plains",
                  "Bountiful Promenade", TOWER, "Forbidden Orchard", "Horizon Canopy", "Mana Confluence",
-                 "Razorverge Thicket", GARDEN, "Brushland", "Gathering Place", "Wooded Bastion"]
+                 "Razorverge Thicket", GARDEN, "Brushland", "Gathering Place"]
         for lower, higher in zip(order, order[1:]):
             for hand in ([lower, higher], [higher, lower]):
                 with self.subTest(hand=hand):
@@ -878,6 +892,25 @@ class ManaOfOneColourTests(unittest.TestCase):
         for type_line, cost in cases:
             metadata = {**METADATA, "Probe": {"type_line": type_line, "mana_cost": cost, "colors": ["W", "G"]}}
             got[type_line, cost] = self.castable("Probe", [SAGE, BOVINE], 5, metadata)
+        self.assertEqual(got, cases)
+
+    def test_what_their_mana_pays_of_wooded_bastion(self):
+        # "{T}: Add {C}. / {G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}.", in the
+        # Township's place. Turn 3: the Forest's {G} pays the Bastion, whose two
+        # and {C} cast the Sage or the Bovine. Turn 4, beside {G} and {C}, for a
+        # made-up spell. The Bovine's {W} pays the Bastion: {G}{W}, {W}{W}, and
+        # the Forest's {G}: {W}{W}{W}{G}. The Sage's pays no ability: a creature
+        # has {W}{W}{W} and, the Forest paying the Bastion, any two of {G} and
+        # {W}; a sorcery those two alone, no third.
+        cases = {(BOVINE, "Sorcery", "{G}{W}{W}"): 1, (BOVINE, "Sorcery", "{W}{W}{W}{G}"): 1,
+                 (SAGE, "Creature", "{W}{W}{W}{G}{G}"): 1,
+                 (SAGE, "Sorcery", "{G}{W}"): 1, (SAGE, "Sorcery", "{G}{W}{W}"): 0}
+        got = {}
+        for card, type_line, cost in cases:
+            metadata = {**METADATA, "Probe": {"type_line": type_line, "mana_cost": cost, "colors": ["W", "G"]}}
+            stats = drawn_game(["Forest", "Winding Canyons", "Wooded Bastion", "Probe"], draws=[HERD] * 2 + [card],
+                               metadata=metadata)
+            got[card, type_line, cost] = stats["castable_spell_by_turn"][4]
         self.assertEqual(got, cases)
 
 

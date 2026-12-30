@@ -237,11 +237,11 @@ class OneOrderTests(unittest.TestCase):
             # It copies {B} on turn 2, before Mines of Moria, tapped, which brings the missing {R}.
             ("Reflecting Pool beside a land", "hoard-and-bleed", ["Swamp", pool, "Mines of Moria"], [], [],
              ["Swamp", pool, "Mines of Moria"], 2, "2 B2"),
-            # "{1}, {T}: Add {B}{R}.", read as one mana of either beside another mana. (The Ridge first: "0".)
-            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B2 R1"),
+            # "{1}, {T}: Add {B}{R}.": the Bog's {B} pays it on turn 2. (The Ridge first: "0".)
+            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B1 R1"),
             # Before Turbulent Crater, tapped, of the same colours and a later name.
             ("Shadowblood Ridge beside a land", "hoard-and-bleed", ["Swamp", ridge, "Turbulent Crater"], [], [],
-             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B2 R1"),
+             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B1 R1"),
             # "{2}, {T}: Add {B} for each Swamp you control.": nothing beside two Swamps, so Leechridden Swamp, tapped,
             # goes on turn 3, the third. (The Coffers first: "3 B3".)
             ("Cabal Coffers beside two Swamps", "eternal-agony", ["Swamp", "Swamp", coffers, leechridden], [], [],
@@ -317,23 +317,27 @@ READ_APART = {
     "eternal-agony": {
         "Tainted Peak": makes("C", "BRC"), "Graven Cairns": makes("C", "BRC"),
         "Cabal Coffers": {**makes("", "B"), **IDLE}, "Blightstep Pathway // Searstep Pathway": FACE},
-    "eternal-harvest": {"Darkbore Pathway": FACE},
-    "gathering-shadow": {"Gloomlake Verge": makes("U", "UB")},
+    "eternal-harvest": {"Twilight Mire": makes("C", "BGC"), "Darkbore Pathway": FACE},
+    "gathering-shadow": {"Cascade Bluffs": makes("C", "URC"), "Gloomlake Verge": makes("U", "UB")},
     "hidden-legion": {"Reflecting Pool": POOL},
     "hoard-and-bleed": {
         "Shadowblood Ridge": {**makes("", "BR"), **IDLE}, "Spire of Industry": makes("C", "BRC"),
-        "Reflecting Pool": POOL},
+        "The Mycosynth Gardens": makes(ANY, "C"), "Reflecting Pool": POOL},
     "perpetual-bloom": {
+        "Wooded Bastion": makes("C", "WGC"),
         "Hushwood Verge": makes("G", "WG"), "Gathering Place": makes("C", "WGC"),
         "Plaza of Heroes": {"colours": ("", "WG")}},                              # for legendary spells alone
     "scorched-orbit": {"Lotus Field": {"played": (False, True)}},                 # there, two lands given up
-    "exponential-growth": {"Simic Growth Chamber": {"played": (True, False)}},    # there, no land to return
+    "exponential-growth": {
+        "Flooded Grove": makes("C", "UGC"), "Overflowing Basin": {**makes("", "UG"), **IDLE},
+        "Simic Growth Chamber": {"played": (True, False)}},                       # there, no land to return
+    "stampede-acres": {"Fire-Lit Thicket": makes("C", "RGC"), "Wooded Bastion": makes("C", "WGC")},
     "the-white-forge": {"Nykthos, Shrine to Nyx": makes("C", "WC")},              # there, its {2} ability
     "verdant-tide": {
         "Nykthos, Shrine to Nyx": makes("G", "GC"),
         "The Shire": {"usable": (False, True)},          # here, always tapped; there, with a legendary creature
         "Elven Passage": {"usable": (True, False)}},     # there, no Elf in a card that it plays as a land
-    "witherbloom-the-balancer": {"Tainted Wood": makes("C", "BGC")},
+    "witherbloom-the-balancer": {"Tainted Wood": makes("C", "BGC"), "Twilight Mire": makes("C", "BGC")},
     "zada-hedron-grinder": {"Cavern of Souls": {"colours": ("", "R")}},
 }
 NOT_THERE = {"a real land", "costs no life"}    # the terms that the goldfish has not: every land is both
@@ -627,6 +631,24 @@ class BothSimulatorsTests(unittest.TestCase):
             ("chain-ignition", pool, [tower, pool, "Mountain"], [], [], 2, pool, "Mountain"),
             ("creeping-corruption", pool, [tower, pool, "Swamp"], [], [], 2, pool, "Swamp"),
             ("eternal-agony", "Tainted Peak", ["Tainted Peak", "Swamp"], [], [], 1, "Swamp", "Tainted Peak"),
+            # Alone, a land whose colours another mana pays for, against one that makes a colour, or enters tapped.
+            ("eternal-harvest", "Twilight Mire", ["Twilight Mire", "Swamp"], [], [], 1, "Swamp", "Twilight Mire"),
+            ("exponential-growth", "Flooded Grove", ["Flooded Grove", "Forest"], [], [], 1, "Forest", "Flooded Grove"),
+            ("exponential-growth", "Overflowing Basin", ["Overflowing Basin", "Forest"], [], [], 1, "Forest",
+             "Overflowing Basin"),
+            ("exponential-growth", "Overflowing Basin", ["Overflowing Basin", "Dreamroot Cascade"], [], [], 1,
+             "Dreamroot Cascade", "Overflowing Basin"),
+            ("gathering-shadow", "Cascade Bluffs", ["Cascade Bluffs", "Island"], [], [], 1, "Island",
+             "Cascade Bluffs"),
+            ("perpetual-bloom", "Wooded Bastion", ["Wooded Bastion", "Plains"], [], [], 1, "Plains", "Wooded Bastion"),
+            ("stampede-acres", "Fire-Lit Thicket", ["Fire-Lit Thicket", "Forest"], [], [], 1, "Forest",
+             "Fire-Lit Thicket"),
+            ("stampede-acres", "Wooded Bastion", ["Wooded Bastion", "Plains"], [], [], 1, "Plains", "Wooded Bastion"),
+            ("witherbloom-the-balancer", "Twilight Mire", ["Twilight Mire", "Swamp"], [], [], 1, "Swamp",
+             "Twilight Mire"),
+            # The Swamp's {B} pays for the {R} that is missing; the goldfish does not read the ability.
+            ("hoard-and-bleed", "The Mycosynth Gardens", ["Swamp", "Swamp", "The Mycosynth Gardens"], [], [], 2,
+             "The Mycosynth Gardens", "Swamp"),
             ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),
             ("eternal-agony", "Cabal Coffers", ["Mountain", "Cabal Coffers", "Shivan Gorge"], [], [], 2,
              "Shivan Gorge", "Cabal Coffers"),

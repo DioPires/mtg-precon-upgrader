@@ -10,18 +10,19 @@ other spells in the hand are read as payable or not.
 Cavern of Souls makes {C}, or one mana of any colour, {U} or {R} here, for a
 creature spell of its chosen type, Wizard here (the owner's reading): Vivi, and
 each Wizard creature, read off the front half of the type line. For every other
-cost, a rock's among them, it is colourless, so it pays generic right after {C}.
+cost, a rock's among them, it is colourless, so it pays generic right after {C}
+(with no Cascade Bluffs out).
 Reflecting Pool copies its colours for any spell, as the card says; Cascade
 Bluffs, whose {U/R} pays for no spell, gets none of them. What this misreads:
 - The {U} and {R} figures count it as each: reads high on a turn with no such
   spell to cast.
-- No payment looks ahead to the next cost. Once it has paid a rock's generic,
-  its colour is gone: reads low. (A Mountain, then the Cavern, Trinket Mage in
-  the hand, Sol Ring drawn on turn 2: the Cavern pays the Ring and the Mage waits
-  for turn 3, where the Mountain could have paid the Ring and the Cavern the
-  Mage's {U}.) And Vivi's {U} or {R} takes a land that makes it for any spell
-  before the Cavern, which then pays only a generic cost or another Wizard:
-  reads low beside Mox Amber.
+- With no Cascade Bluffs out, no payment looks ahead to the next cost. Once it
+  has paid a rock's generic, its colour is gone: reads low. (A Mountain, then
+  the Cavern, Trinket Mage in the hand, Sol Ring drawn on turn 2: the Cavern
+  pays the Ring and the Mage waits for turn 3, where the Mountain could have
+  paid the Ring and the Cavern the Mage's {U}.) Nor does Vivi's: her {U} or
+  {R} takes a land that makes it for any spell before the Cavern, which then
+  pays only a generic cost or another Wizard: reads low beside Mox Amber.
   (Cavern, Sol Ring, Mox Amber and Mana Drain in the hand; Frostboil Snarl drawn
   on turn 2, a Mountain on turn 3: she takes the Snarl, the Mountain and {C},
   and the Drain waits for turn 4, where the Cavern could have paid her {U}, and
@@ -41,11 +42,6 @@ Bluffs, whose {U/R} pays for no spell, gets none of them. What this misreads:
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Cascade Bluffs makes {C}, or one mana of {U} or {R} while another source of
-  one (a land, a rock, Mox Amber beside Vivi) is out and untapped as the
-  turn's cards begin to be cast (the card: {C}, or two mana for one of {U} or
-  {R} paid in). Reads low: the second mana's colour, and a source that comes
-  later in the turn.
 - Riverglide Pathway // Lavaglide Pathway is played as one face for the game:
   the one whose colour the lands out do not make then (the rocks are not
   counted); when they lack both or neither, the one whose colour fewer of the
@@ -110,8 +106,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Category, Copies, Fetch, Land, ManaDeck, ManaEngine,
-    NeedsCommander, NeedsInHand, NeedsLand, NeedsOtherLands, NeedsOtherMana, OnlyFor, Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Category, Conversion, Copies, Fetch, Land, ManaDeck,
+    ManaEngine, NeedsCommander, NeedsInHand, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="chain-ignition",
@@ -137,7 +133,7 @@ DECK = ManaDeck(
         "Fiery Islet": Land("UR"),
         "Riverglide Pathway // Lavaglide Pathway": Land("U", back="R"),
         "Riverpyre Verge": Land("R", richer=("UR", NeedsLand("Island Mountain"))),
-        "Cascade Bluffs": Land("C", richer=("UR", NeedsOtherMana("UR"))),
+        "Cascade Bluffs": Land("C", converts=Conversion("{U/R}", "UR UR")),
         "Reflecting Pool": Land(Copies()),
         "Otawara, Soaring City": Land("U"),
         "Cavern of Souls": Land("C", only_for=OnlyFor("UR", "Wizard Creature"), placed_as_colourless=True),

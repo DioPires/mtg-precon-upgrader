@@ -8,9 +8,6 @@ and the spells in the hand are read as payable or not.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Cascade Bluffs makes one free mana of {U} or {R} (the card: {C}, or two mana
-  for one of {U} or {R} paid in). Reads high as the only land and low beside
-  a source of the other colour.
 - Chrome Mox makes one mana of {U}, {B} or {R} with no card exiled: reads
   high.
 - Barad-dûr always enters tapped (the card: untapped beside a legendary
@@ -33,7 +30,7 @@ these):
   those the one of the most colours of {U}, {B} and {R} that no land out makes
   (the rocks are not counted), then one that costs no life. The library is not
   shuffled afterwards.
-- What the lands do beside making one mana is not read (floors): The Grey
+- What the lands do beside making mana is not read (floors): The Grey
   Havens' mana off a graveyard, the channel of Otawara and Takenuma, and the
   other abilities of Barad-dûr, The Black Gate, Minas Morgul, Mount Doom,
   Bojuka Bog and Rogue's Passage.
@@ -54,8 +51,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands,
-    Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Conversion, Fetch, Land, ManaDeck, ManaEngine, NeedsLand,
+    NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="gathering-shadow",
@@ -83,7 +80,7 @@ DECK = ManaDeck(
         "Underground River": Land("UBC"),
         "Sulfurous Springs": Land("BRC"),
         "Shivan Reef": Land("URC"),
-        "Cascade Bluffs": Land("URC"),
+        "Cascade Bluffs": Land("C", converts=Conversion("{U/R}", "UR UR")),
         "Gloomlake Verge": Land("U", richer=("UB", NeedsLand("Island Swamp"))),
         "Command Tower": Land("UBR"),
         "Exotic Orchard": Land("UBR"),

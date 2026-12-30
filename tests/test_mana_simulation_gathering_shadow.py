@@ -551,22 +551,26 @@ class CommanderTests(unittest.TestCase):
 
 
 class CascadeBluffsTests(unittest.TestCase):
-    """"{T}: Add {C}. {U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}." Kept reading
-    (owner, 2026-12-27): one mana, {U} or {R}, with nothing paid in."""
+    """"{T}: Add {C}. {U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}.": the second
+    is paid with a {U} or an {R} that another card made."""
 
-    def test_it_makes_blue_or_red_alone(self):
-        # Turn 1, no other land: Consider {U} is castable. (By the card: {C}
-        # alone, not castable; reads high.)
+    def test_it_makes_no_colour_beside_no_mana_that_pays(self):
+        # Turn 1 alone, turn 2 beside Rogue's Passage: {C}, then {C}{C}, and
+        # Consider {U} waits.
         stats = drawn_game(["Cascade Bluffs", "Consider"], draws=[LORD, "Rogue's Passage"])
-        self.assertEqual((turns(stats, 1, 2), colours(stats, 1), castable(stats, 1)), ([1, 2], (1, 0, 1), [1]))
+        self.assertEqual([(*turns(stats, turn), *colours(stats, turn), *castable(stats, 2)[turn - 1:turn])
+                          for turn in (1, 2)], [(1, 0, 0, 0, 0), (2, 0, 0, 0, 0)])
 
-    def test_it_makes_no_two_of_a_colour_the_other_land_lacks(self):
-        # Beside an Island: {U}{U} pays Counterspell, and {R}{R} for Moria
-        # Marauder is not there. (By the card the Island's {U} pays for {R}{R}:
-        # castable; reads low.)
-        for spell, want in (("Counterspell", [0, 1, 1]), ("Moria Marauder", [0, 0, 0])):
-            with self.subTest(spell=spell):
-                self.assertEqual(castable(drawn_game(["Cascade Bluffs", "Island", spell]), 3), want)
+    def test_a_mana_of_its_colours_pays_for_two_of_either(self):
+        # Turn 2 beside an Island, whose {U} pays: {U}{U} for Counterspell,
+        # {R}{R} for Moria Marauder, {U}{R}, but no {B}. A Swamp's {B} pays for
+        # neither: {B} and {C}.
+        for land, spell, want in (("Island", "Counterspell", [0, 1, 1]), ("Island", "Moria Marauder", [0, 1, 1]),
+                                  ("Swamp", "Counterspell", [0, 0, 0]), ("Swamp", "Moria Marauder", [0, 0, 0])):
+            with self.subTest(beside=land, spell=spell):
+                self.assertEqual(castable(drawn_game(["Cascade Bluffs", land, spell]), 3), want)
+        self.assertEqual([colours(drawn_game(["Cascade Bluffs", land]), 2) for land in ("Island", "Swamp")],
+                         [(2, 0, 2), (0, 1, 0)])
 
 
 class RockTests(unittest.TestCase):
@@ -653,17 +657,18 @@ class LandOrderTests(unittest.TestCase):
     Marsh, Stormcarved Coast and the two Turbulent lands. Gloomlake Verge and
     Urborg, Tomb of Yawgmoth make one colour here."""
 
-    COLOURLESS_TOO = ["Cascade Bluffs", "Shivan Reef", "Sulfurous Springs", "Underground River"]
+    # On an empty battlefield Cascade Bluffs makes {C} alone.
+    PAIN_LANDS = ["Shivan Reef", "Sulfurous Springs", "Underground River"]
     ORDER = [
         "Bloodstained Mire", "Polluted Delta",
         "Barad-dûr", "Bojuka Bog", "Minas Morgul, Dark Fortress",
         "Dragonskull Summit", "Drowned Catacomb", "Smoldering Marsh", "Stormcarved Coast", "Sulfur Falls",
         "Turbulent Springs", "Turbulent Wetlands",
-        "Rogue's Passage", "The Grey Havens",
+        "Cascade Bluffs", "Rogue's Passage", "The Grey Havens",
         "Gloomlake Verge", "Island", "Mountain", "Otawara, Soaring City", "Swamp", "Takenuma, Abandoned Mire",
         "The Black Gate", "Urborg, Tomb of Yawgmoth",
         "Blackcleave Cliffs", "Blood Crypt", "Darkslick Shores", "Luxury Suite", "Morphic Pool", "Mount Doom",
-        "Steam Vents", "Training Center", "Watery Grave", *COLOURLESS_TOO,
+        "Steam Vents", "Training Center", "Watery Grave", *PAIN_LANDS,
         "Command Tower", "Exotic Orchard"]
 
     # The same on turn 4 beside two Exotic Orchards and Command Tower, no
@@ -679,7 +684,8 @@ class LandOrderTests(unittest.TestCase):
         "Gloomlake Verge", "Island", "Mountain", "Otawara, Soaring City", "Swamp", "Takenuma, Abandoned Mire",
         "The Black Gate", "Urborg, Tomb of Yawgmoth",
         "Blood Crypt", "Luxury Suite", "Morphic Pool", "Mount Doom", "Steam Vents", "Stormcarved Coast",
-        "Training Center", "Turbulent Springs", "Turbulent Wetlands", "Watery Grave", *COLOURLESS_TOO]
+        "Training Center", "Turbulent Springs", "Turbulent Wetlands", "Watery Grave", "Cascade Bluffs",
+        *PAIN_LANDS]
 
     def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
         # Off the played game's hand: the record does not say which of two

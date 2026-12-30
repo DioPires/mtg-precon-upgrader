@@ -10,19 +10,17 @@ in the hand.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Twilight Mire ("{T}: Add {C}. {B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}.")
-  is one free {B} or {G}, a kept reading: reads high (with no other mana of
-  either colour it makes {C} alone) or low (with a {B} it would make {G}{G}).
 - Turbulent Fen enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
 - Agadeem's Awakening and Hagra Mauling are played as the lands on their backs
   alone; in the hand each is a castable spell too.
 - Darkbore Pathway is played as one face for the game: the one whose colour the
-  lands out do not make then (Twilight Mire makes both; the rocks and the
-  creatures are not counted) or, when they lack both or neither, the one whose
-  colour fewer of the hand's other lands make, else the front, {B} (owner
-  decision 2026-12-30). The hand's spells are not read; nor, beside Urborg and a
-  land of green, that the back would make {B} or {G}. Both read low.
+  lands out do not make then (Twilight Mire makes both beside a {B} or a {G};
+  the rocks and the creatures are not counted) or, when they lack both or
+  neither, the one whose colour fewer of the hand's other lands make, else the
+  front, {B} (owner decision 2026-12-30). The hand's spells are not read; nor,
+  beside Urborg and a land of green, that the back would make {B} or {G}. Both
+  read low.
 - Urborg, Tomb of Yawgmoth ("Each land is a Swamp in addition to its other
   land types."): every land out makes {B} beside its own mana from the turn
   Urborg enters, and one that makes only {C} makes {B} alone (no cost here asks
@@ -107,8 +105,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
-    NeedsLand, NeedsOtherLands, Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Conversion, Creature, Fetch, Goes, Land, LandSearch, ManaDeck,
+    ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-harvest",
@@ -129,7 +127,7 @@ DECK = ManaDeck(
         "Llanowar Wastes": Land("BGC"),
         "Nurturing Peatland": Land("BG"),
         "Overgrown Tomb": Land("BG", types="Swamp Forest", pays_life=True),
-        "Twilight Mire": Land("BGC"),
+        "Twilight Mire": Land("C", converts=Conversion("{B/G}", "BG BG")),
         "Undergrowth Stadium": Land("BG"),
         "Darkbore Pathway": Land("B", back="G"),
         "Blooming Marsh": Land("BG", AtMostOtherLands(2)),

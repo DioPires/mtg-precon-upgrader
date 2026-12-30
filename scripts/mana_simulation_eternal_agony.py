@@ -17,14 +17,6 @@ these):
   other lands make, else the front, {B} (owner decision 2026-12-30). The hand's
   spells are not read; nor, beside Urborg and a land of red, that the back
   would make {B} or {R}. Both read low.
-- Graven Cairns makes {C}, or {B} beside Urborg: its filter ability, which
-  turns a {B} or a {R} into two mana of either, is not played. Reads low.
-- Rakdos Signet ("{1}, {T}: Add {B}{R}."): on the turn it is cast one mana
-  left pays its {1} and becomes {B}{R}, and with none left it adds nothing; of
-  a {B} and a {R} left with no {C}, either pays, and what stays is {B}, {R} and
-  one of either. On every later turn it is one mana of either colour, a
-  stand-in: reads low (it would turn one mana into both colours) or high (with
-  no other mana it would make none).
 - Cabal Coffers ("{2}, {T}: Add {B} for each Swamp you control.") makes that
   many {B} less two, and none below three Swamps. Which mana pays its {2} is
   not taken out of the colours of the other lands: red can read high, and
@@ -101,8 +93,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AddsToLands, AtMostOtherLands, Fetch, Land, ManaDeck, ManaEngine, NeedsLand,
-    NeedsOtherLands, PerType, Rock, Signet, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AddsToLands, AtMostOtherLands, Conversion, Fetch, Land, ManaDeck, ManaEngine,
+    NeedsLand, NeedsOtherLands, PerType, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="eternal-agony",
@@ -127,7 +119,7 @@ DECK = ManaDeck(
         "Turbulent Crater": Land("BR", OPPONENTS_CONTROL_EIGHT_LANDS, "Swamp Mountain"),
         "Tainted Peak": Land("C", richer=("BR", NeedsLand("Swamp"))),
         "Ash Barrens": Land("C"),
-        "Graven Cairns": Land("C", could="BR"),
+        "Graven Cairns": Land("C", converts=Conversion("{B/R}", "BR BR")),
         "Phyrexian Tower": Land("C"),
         "Shivan Gorge": Land("C"),
         "Cabal Coffers": Land(PerType("B", "Swamp", less=2)),
@@ -137,7 +129,7 @@ DECK = ManaDeck(
     rocks={
         "Sol Ring": Rock("{1}", "C C"),
         "Arcane Signet": Rock("{2}", "BR"),
-        "Rakdos Signet": Signet("{2}", "BR"),
+        "Rakdos Signet": Rock("{2}", "", converts=Conversion("{1}", "B R")),
         "Talisman of Indulgence": Rock("{2}", "BR"),
     },
     searches={},

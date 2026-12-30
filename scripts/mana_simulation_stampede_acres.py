@@ -7,11 +7,12 @@ Baylen, and those in the hand (The Great Henge and Elspeth, Storm Slayer among
 them), read off the front half of the type line. That is {R}, {G} or {W} here:
 no legendary spell of the deck costs {U} or {B}, and the figures of those two
 colours do not count it. For every other cost, each mana card's among them, it
-is colourless, so it pays generic right after {C}. The {R}, {G} and {W} figures
-count it as each: reads high on a turn with no legendary spell to cast. Reads
-low once it has paid another card's generic: no payment looks ahead to the next
-cost (Plains, two Forests, the Halfling, Sol Ring just drawn: its mana pays the
-Ring, and Elspeth's second {W} is gone, where a Forest could have paid).
+is colourless, so it pays generic right after {C} (with neither filter land
+out). The {R}, {G} and {W} figures count it as each: reads high on a turn with
+no legendary spell to cast. Reads low once it has paid another card's generic:
+with neither filter land out, no payment looks ahead to the next cost (Plains,
+two Forests, the Halfling, Sol Ring just drawn: its mana pays the Ring, and
+Elspeth's second {W} is gone, where a Forest could have paid).
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
@@ -22,9 +23,7 @@ these):
   be cracked later: reads low.
 - The three shock lands' 2 life and Horizon Canopy's 1 are always paid and no
   life is tracked. The {C} of the pain lands (Battlefield Forge, Brushland,
-  Karplusan Forest) and of the filter lands (Fire-Lit Thicket, Wooded
-  Bastion) pays for nothing: no cost here asks for it. A filter land makes one
-  mana of either colour, its hybrid cost netted.
+  Karplusan Forest) pays for nothing: no cost here asks for it.
 - Spire Garden and Spectator Seating enter untapped (three opponents).
   Turbulent Steppe enters untapped with three other lands out, a stand-in for
   "unless your opponents control eight or more lands". Reads high or low.
@@ -40,8 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
-    NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Conversion, Creature, Fetch, Goes, Land, LandSearch, ManaDeck,
+    ManaEngine, NeedsLand, NeedsOtherLands, OnlyFor, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="stampede-acres",
@@ -66,8 +65,8 @@ DECK = ManaDeck(
         "Clifftop Retreat": Land("RW", NeedsLand("Mountain Plains")),
         "Rootbound Crag": Land("RG", NeedsLand("Mountain Forest")),
         "Sunpetal Grove": Land("GW", NeedsLand("Forest Plains")),
-        "Fire-Lit Thicket": Land("RGC"),
-        "Wooded Bastion": Land("GWC"),
+        "Fire-Lit Thicket": Land("C", converts=Conversion("{R/G}", "RG RG")),
+        "Wooded Bastion": Land("C", converts=Conversion("{G/W}", "GW GW")),
         "Spire Garden": Land("RG"),
         "Spectator Seating": Land("RW"),
         "Karplusan Forest": Land("RGC"),

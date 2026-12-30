@@ -27,9 +27,6 @@ games have none and 32% two or more), and no token is counted.
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Twilight Mire makes one mana of {B} or {G} for nothing (the card: {C}, or
-  two mana for one of {B} or {G} paid in). Reads high alone, low beside
-  another source.
 - Tainted Wood makes {C}, or one of {B} or {G} with a land that is a Swamp out
   (Swamp, Overgrown Tomb, Underground Mortuary), read as the turn's cards
   begin to be cast: one that Three Visits finds later that turn does not
@@ -83,8 +80,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mana_engine_lib
 from mana_engine_lib import (
-    AtMostOtherLands, Creature, CreatureColours, Fetch, Goes, Land, LandSearch, LessPerCreature, ManaDeck,
-    ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
+    AtMostOtherLands, Conversion, Creature, CreatureColours, Fetch, Goes, Land, LandSearch, LessPerCreature,
+    ManaDeck, ManaEngine, NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 DECK = ManaDeck(
     deck_id="witherbloom-the-balancer",
@@ -101,7 +98,7 @@ DECK = ManaDeck(
         "Command Tower": Land("BG"),
         "Exotic Orchard": Land("BG"),
         "Llanowar Wastes": Land("BGC"),
-        "Twilight Mire": Land("BGC"),
+        "Twilight Mire": Land("C", converts=Conversion("{B/G}", "BG BG")),
         "Blooming Marsh": Land("BG", AtMostOtherLands(2)),
         "Deathcap Glade": Land("BG", NeedsOtherLands(2)),
         "Woodland Cemetery": Land("BG", NeedsLand("Swamp Forest")),

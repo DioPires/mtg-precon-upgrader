@@ -6905,8 +6905,8 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     Where it still reads a hand otherwise than the mana simulations do, or
     than the cards, each deck's method text says with its own cards
     (goldfish_mulligan_methodology, MULLIGAN_READINGS): restricted mana that
-    no declaration states pays for every source; a filter land makes a colour
-    with nothing paid; a land that returns a land waits for one; a card that
+    no declaration states pays for every source; a filter land and a Signet
+    make a colour with nothing paid; a land that returns a land waits for one; a card that
     only adds to the mana of others is no source; a source that the mana
     simulation does not play counts here alone; Chrome Mox needs a card in the
     hand to exile; and the lands go in the goldfish's order
@@ -11477,23 +11477,37 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
 # What the mulligan reads otherwise than the card, or than the deck's mana
 # simulation, and no declaration says: each deck's own cards, by hand.
 MULLIGAN_READINGS = {
-    "eternal-harvest": "Twilight Mire makes {B} or {G} with no such mana to pay for its ability, as in the mana "
-                       "simulation, where the card makes {C} (reads high).",
-    "exponential-growth": "Flooded Grove makes {G} or {U} with no such mana to pay for its ability, where the card "
-                          "makes {C}, and Overflowing Basin, whose mana costs {1}, makes one mana as the only land, "
-                          "where the card makes none, both as in the mana simulation (read high).",
-    "stampede-acres": "Fire-Lit Thicket and Wooded Bastion make either of their colours with no such mana to pay for "
-                      "their ability, as in the mana simulation, where the cards make {C} (read high).",
-    "witherbloom-the-balancer": "Twilight Mire makes {B} or {G} with no such mana to pay for its ability, as in the "
-                                "mana simulation, where the card makes {C} (reads high).",
+    "eternal-harvest": "Twilight Mire makes {B} or {G} here with no such mana to pay for its ability, where the card "
+                       "and the mana simulation make {C} (reads high).",
+    "exponential-growth": "Flooded Grove makes {G} or {U} here with no such mana to pay for its ability, where the "
+                          "card and the mana simulation make {C}, and Overflowing Basin, whose mana costs {1}, makes "
+                          "one mana here as the only land, where they make none (both read high). Simic Signet makes "
+                          "one mana of either colour here with its {1} not paid, where they turn a mana into {G}{U}: "
+                          "beside the mana that cast it the two pay for the same sources.",
+    "stampede-acres": "Fire-Lit Thicket and Wooded Bastion make one mana of either of their colours here with no such "
+                      "mana to pay for their ability, where the cards and the mana simulation make {C} (read high).",
+    "witherbloom-the-balancer": "Twilight Mire makes {B} or {G} here with no such mana to pay for its ability, where "
+                                "the card and the mana simulation make {C} (reads high).",
+    "gathering-shadow": "Cascade Bluffs makes {U} or {R} here with no such mana to pay for its ability, where the card "
+                        "and the mana simulation make {C}: no source of the deck costs a coloured mana, so no hand "
+                        "reads otherwise for it.",
+    "chain-ignition": "Cascade Bluffs makes {U} or {R} here with no such mana to pay for its ability, where the card "
+                      "and the mana simulation make {C}: no source of the deck costs a coloured mana, so no hand reads "
+                      "otherwise for it.",
     "eternal-agony": "Beside Urborg, Tomb of Yawgmoth alone Cabal Coffers makes {B} as a Swamp: it is still no source "
-                     "there (reads low, as in the mana simulation), though its {B} pays for a rock.",
-    "hoard-and-bleed": "Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land, and none in the mana "
-                       "simulation (reads high).",
+                     "there (reads low, as in the mana simulation), though its {B} pays for a rock. Graven Cairns "
+                     "makes {B} or {R} here with no such mana to pay for its ability, where the card and the mana "
+                     "simulation make {C}, and Rakdos Signet one mana of either colour with its {1} not paid, where "
+                     "they turn a mana into {B}{R}: no source counted here costs a coloured mana, so no hand reads "
+                     "otherwise for them.",
+    "hoard-and-bleed": "Shadowblood Ridge, whose mana costs {1}, makes one mana here as the only land, where the card "
+                       "and the mana simulation make none (reads high). The Mycosynth Gardens makes {C} alone here, "
+                       "where they can also turn a mana into one of any colour: no source of the deck costs a "
+                       "coloured mana, so no hand reads otherwise for it.",
     "perpetual-bloom": "Gathering Place makes {C} without a basic land, also on the turn it enters, when the card and "
-                       "the mana simulation make {G} or {W} (reads low). Wooded Bastion makes {G} or {W} with no "
-                       "such mana to pay for its ability, as in the mana simulation, where the card makes {C} (reads "
-                       "high).",
+                       "the mana simulation make {G} or {W} (reads low). Wooded Bastion makes {G} or {W} here "
+                       "with no such mana to pay for its ability, where the card and the mana simulation make {C} "
+                       "(reads high).",
     "tidal-legion": "Hydro-Channeler's mana, for instants and sorceries alone, pays for any source (reads high).",
     "titan-convergence": "Beside Eye of Ugin and one other land Scorched Ruins makes four mana on turn 3, and is "
                          "still no source (reads low, as in the mana simulation). Eldrazi Temple's second {C}, for "

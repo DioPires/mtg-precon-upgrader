@@ -101,7 +101,8 @@ class RockCastTests(unittest.TestCase):
             with self.subTest(rock=rock):
                 kept = kept_game(["Island"] * 3, [BLANK, BLANK, rock], last=3)
                 self.assertEqual((kept.rocks, rock in kept.hand,
-                                  [(point.pool.count(blue), point.pool.count(colourless)) for point in kept.points]),
+                                  [(point.pools[0].count(blue), point.pools[0].count(colourless))
+                                   for point in kept.points]),
                                  ([rock], False, points))
 
     def test_a_rock_is_cast_only_when_its_cost_is_paid(self):

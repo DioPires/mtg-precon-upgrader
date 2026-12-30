@@ -370,7 +370,8 @@ import type { DeckTierBLoops } from './tierB';
 // v270 -> v271 (2026-12-30): a land that makes no mana where it stands is not played as usable this turn in the mana simulations (owner decision 2026-12-30): five decks, eternal-agony commander by turn 4 77.3% to 77.6% and health 72.4 to 72.5
 // v271 -> v272 (2026-12-30): chain-ignition's Riverglide Pathway is read by its faces (owner decision 2026-12-30): commander by turn 3 83.3% to 82.9%, no red source on turn 1 13.2% to 19.3%
 // v272 -> v273 (2026-12-30): a Pathway whose faces tie takes the colour its hand's other lands do not make (owner decision 2026-12-30): chain-ignition commander by turn 3 82.9% to 83.2%, eternal-agony by turn 4 77.6% to 78.0%, eternal-harvest 73.5% to 73.9%
-const STORAGE_PREFIX = 'gv1-deck-data-v273:';
+// v273 -> v274 (2026-12-30): a mana ability that costs mana (filter lands, Signets, Shadowblood Ridge, Overflowing Basin, The Mycosynth Gardens) is paid for with mana in the mana simulations (plan decision 9, 2026-12-29): nine decks, stampede-acres castable on turn 1 55.1% to 53.6% and health 74.9 to 74.7, eternal-agony commander by turn 4 78.0% to 78.5%
+const STORAGE_PREFIX = 'gv1-deck-data-v274:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

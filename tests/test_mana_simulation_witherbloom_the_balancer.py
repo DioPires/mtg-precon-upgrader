@@ -38,7 +38,8 @@ the pool is looked at after the land drop and after each card paid for; the
 turn's total and each colour are the highest over those points, and
 Witherbloom (with the creatures out at that point) and "a spell castable"
 count when payable at one of them. A generic cost is paid with {C} first,
-then {B}, then {G}, then mana of either colour.
+then {B}, then {G}, then mana of either colour; with Twilight Mire out every
+way to pay stays open.
 
 Each case runs the module's simulation (``_run_chunk``, the function the
 exporter's ``run_parallel`` runs for each chunk, or ``run_simulation``, which
@@ -417,7 +418,8 @@ class CastOrderTests(unittest.TestCase):
         game = game_of(*deal)
         for turn in (1, 2):
             game.play_turn(turn)
-        self.assertEqual([(len(point.pool), *(sum(1 for made in point.pool if made & BIT[colour]) for colour in "BG"))
+        self.assertEqual([(len(point.pools[0]), *(
+            sum(1 for made in point.pools[0] if made & BIT[colour]) for colour in "BG"))
                           for point in game.points], [(3, 0, 3), (4, 0, 2), (3, 1, 2), (1, 1, 1)])
 
 
@@ -772,11 +774,16 @@ class LandReadingTests(unittest.TestCase):
     Memorial to Folly "enters tapped", {B}; Krosan Verge "enters tapped",
     {C}."""
 
-    def test_twilight_mire_is_a_free_mana_of_either_colour(self):
-        # Kept: the card alone makes {C} ("{B/G}, {T}: Add {B}{B}, {B}{G}, or
-        # {G}{G}." costs one). T1: one, {B} or {G}, which pays Llanowar Elves.
-        # T2: the two.
-        self.assertEqual(on(played([MIRE, LLANOWAR]), 1, 2), [(1, 1, 1), (2, 1, 2)])
+    def test_twilight_mire_takes_a_black_or_a_green_for_two_of_either(self):
+        # "{T}: Add {C}. {B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}." Beside a
+        # Swamp, on T2: its {B} pays for two, each {B} or {G}; one pays
+        # Llanowar Elves, which the Swamp alone did not on T1. T3 (no land): the
+        # {B} or the Elves' {G} pays, so the third mana is {G}, or {B}. Beside
+        # High Market, {C}: the Mire is the T1 land, {C}, then two {C}, and the
+        # Elves wait.
+        for land, want in (("Swamp", [(1, 1, 0), (2, 2, 2), (3, 3, 3)]), (MARKET, [(1, 0, 0), (2, 0, 0), (2, 0, 0)])):
+            with self.subTest(beside=land):
+                self.assertEqual(on(played([land, MIRE, LLANOWAR]), 1, 2, 3), want)
 
     def test_the_cemetery_enters_untapped_beside_a_swamp_or_a_forest(self):
         # "This land enters tapped unless you control a Swamp or a Forest."
@@ -800,13 +807,14 @@ class LandReadingTests(unittest.TestCase):
         # The later name first, by what each is that turn. The record tells
         # few of these apart, so the lands out are read: the Marsh is tapped
         # beside three lands, the Glade beside fewer than two, the Cemetery
-        # with no Swamp or Forest out, the Castle with no Swamp. The Mire and
-        # the Wastes make {C} beside both colours, three kinds of mana; the
+        # with no Swamp or Forest out, the Castle with no Swamp. The Wastes and,
+        # from T2 on, the Mire make {C} beside both colours, three kinds of mana;
+        # alone on T1 the Mire makes {C}. The
         # Broodpit, a spell // land card, waits for each real land.
         marsh, glade, cemetery, castle = "Blooming Marsh", "Deathcap Glade", "Woodland Cemetery", "Castle Locthwain"
         for hand, draws, bottom, want in (
                 ([marsh, glade, "Llanowar Wastes", TOMB, MIRE], [cemetery, "Command Tower", "Exotic Orchard"], [],
-                 [MIRE, "Llanowar Wastes", TOMB, cemetery, "Exotic Orchard", glade, "Command Tower", marsh]),
+                 ["Llanowar Wastes", MIRE, TOMB, cemetery, "Exotic Orchard", glade, "Command Tower", marsh]),
                 ([marsh, "Command Tower"], [], [], ["Command Tower", marsh]),
                 ([TOMB, cemetery], [BLANK, MIRE], [], [TOMB, MIRE, cemetery]),
                 ([TOMB, cemetery], [BLANK, CATACOMBS], ["Swamp"], [TOMB, cemetery, "Swamp"]),

@@ -13391,27 +13391,40 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         cases = {
             "chain-ignition": ["Never counted: Mox Amber (it makes no mana before a legendary creature is out).",
                                "Cavern of Souls makes {C} for a source that is not a Wizard Creature card, as in the "
-                               "mana simulation."],
-            "gathering-shadow": ["asks for none (the mana simulation reads high): Chrome Mox."],
-            "stampede-acres": ["Fire-Lit Thicket and Wooded Bastion make either of their colours"],
-            "eternal-harvest": ["Twilight Mire makes {B} or {G} with no such mana"],
-            "witherbloom-the-balancer": ["Twilight Mire makes {B} or {G} with no such mana"],
-            "hoard-and-bleed": ["Shadowblood Ridge, whose mana costs {1}, makes one mana as the only land"],
+                               "mana simulation.", "Cascade Bluffs makes {U} or {R} here with no such mana"],
+            "gathering-shadow": ["asks for none (the mana simulation reads high): Chrome Mox.",
+                                 "Cascade Bluffs makes {U} or {R} here with no such mana"],
+            "stampede-acres": ["Fire-Lit Thicket and Wooded Bastion make one mana of either of their colours here "
+                               "with no such mana to pay for their ability, where the cards and the mana simulation "
+                               "make {C} (read high)."],
+            "eternal-harvest": ["Twilight Mire makes {B} or {G} here with no such mana to pay for its ability, where "
+                                "the card and the mana simulation make {C} (reads high)."],
+            "witherbloom-the-balancer": ["Twilight Mire makes {B} or {G} here with no such mana to pay for its "
+                                         "ability, where the card and the mana simulation make {C} (reads high)."],
+            "hoard-and-bleed": ["Shadowblood Ridge, whose mana costs {1}, makes one mana here as the only land, where "
+                                "the card and the mana simulation make none (reads high).",
+                                "The Mycosynth Gardens makes {C} alone here"],
             "scorched-orbit": ["No land for the mulligan, though the goldfish plays it: Lotus Field."],
             "the-white-forge": ["(each counts, but for the one named below, whether or not it makes mana",
                                 "and two others are two sources without it: Lotus Field."],
             "exponential-growth": ["since it returns itself, where the mana simulation counts its mana (the mana "
                                    "simulation reads high): Simic Growth Chamber.",
-                                   "Overflowing Basin, whose mana costs {1}, makes one mana as the only land",
+                                   "Overflowing Basin, whose mana costs {1}, makes one mana here as the only land, "
+                                   "where they make none (both read high).",
+                                   "Simic Signet makes one mana of either colour here with its {1} not paid",
                                    "(each counts, whether or not it makes mana",
                                    "no other creature (reads low): The Great Henge."],
             "hidden-legion": ["from the command zone, as in the mana simulation: Firdoch Core."],
             "verdant-tide": ["(reads low beside it)"],
             "eternal-agony": ["and two others are two sources without it: Cabal Coffers.",
                               "Cabal Coffers makes {B} as a Swamp: it is still no source there (reads low", "does not count it as one: Mana Vault.",
-                              "it only adds to the mana of others: Crypt Ghast."],
+                              "it only adds to the mana of others: Crypt Ghast.",
+                              "Graven Cairns makes {B} or {R} here with no such mana",
+                              "Rakdos Signet one mana of either colour with its {1} not paid"],
             "perpetual-bloom": ["Plaza of Heroes makes {C} for a source that is not a Legendary card",
-                                "Somberwald Sage makes no mana for a source that is not a Creature card"],
+                                "Somberwald Sage makes no mana for a source that is not a Creature card",
+                                "Wooded Bastion makes {G} or {W} here with no such mana to pay for its ability, where "
+                                "the card and the mana simulation make {C} (reads high)."],
             "titan-convergence": ["(each counts, but for those named below, whether or not it makes mana",
                                   "it makes no mana: Eye of Ugin. A land that is no source, as in the mana simulation, "
                                   "since beside one other land it makes no mana of its own, though its mana pays for "
@@ -13448,7 +13461,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                  "Flooded Strand", "Hydro-Channeler", "Sakura-Tribe Elder", "Eye of Ugin", "Scorched Ruins",
                  "Twilight Mire", "Flooded Grove", "Overflowing Basin", "Wooded Bastion", "Fire-Lit Thicket",
                  "The Great Henge", "Firdoch Core", "Utopia Sprawl", "Elven Passage", "Chrome Mox",
-                 "Faeburrow Elder", "Somberwald Sage", "Ugin's Labyrinth", "Urza's Workshop"}
+                 "Faeburrow Elder", "Somberwald Sage", "Ugin's Labyrinth", "Urza's Workshop", "Cascade Bluffs",
+                 "Graven Cairns", "Rakdos Signet", "Simic Signet", "The Mycosynth Gardens"}
         for deck_id, text in texts.items():
             names = " / ".join(SubstituteFleetTests().deck_context(deck_id)[1]["profiles"])
             with self.subTest(deck_id):

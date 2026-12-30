@@ -540,7 +540,8 @@ class CastOrderTests(unittest.TestCase):
         game, found = kept(dealt([SPHERE, TENDER, LLANOWAR, SOL_RING, "Forest", "Swamp", "Temple Garden"])), []
         for turn in (1, 2, 3, 4):
             game.play_turn(turn)
-            found.append([(len(point.pool), *(sum(1 for made in point.pool if made & BIT[colour]) for colour in "WUBG"))
+            found.append([(len(point.pools[0]), *(
+                sum(1 for made in point.pools[0] if made & BIT[colour]) for colour in "WUBG"))
                           for point in game.points])
         self.assertEqual(found, [[(1, 1, 0, 0, 1), (2, 0, 0, 0, 0)],
                                  [(4, 1, 0, 1, 1), (3, 0, 0, 1, 0), (0, 0, 0, 0, 0)],
@@ -577,7 +578,7 @@ class RockAndCreatureTests(unittest.TestCase):
         game = kept(dealt(["Watery Grave", "Swamp", "Island", "Forest"], [BLANK] * 3 + [SPHERE]))
         for turn in (1, 2, 3, 4):
             game.play_turn(turn)
-        self.assertEqual([len(point.pool) for point in game.points], [4, 1])
+        self.assertEqual([len(point.pools[0]) for point in game.points], [4, 1])
 
     def test_each_creature_makes_its_mana_from_the_turn_after_it_is_cast(self):
         # The last land the card costs is played on the turn it is cast: the
@@ -744,7 +745,8 @@ class SeedcoreTests(unittest.TestCase):
         game, found = kept(dealt(["Breeding Pool", "Island", SEEDCORE, BASTION], [BLANK] * 3 + [SIGNET, SPHERE])), []
         for turn in range(1, 6):
             game.play_turn(turn)
-            found.append([(len(point.pool), *(sum(1 for made in point.pool if made & BIT[colour]) for colour in "WUBG"))
+            found.append([(len(point.pools[0]), *(
+                sum(1 for made in point.pools[0] if made & BIT[colour]) for colour in "WUBG"))
                           for point in game.points])
         self.assertEqual(found[3:], [[(4, 1, 3, 1, 2), (3, 1, 3, 1, 2)], [(5, 2, 4, 2, 3), (2, 1, 2, 1, 2)]])
 
@@ -949,7 +951,7 @@ class CommanderTurnTests(unittest.TestCase):
         game, found = kept(dealt(self.LANDS + ["Forest"])), []
         for turn in range(1, 6):
             game.play_turn(turn)
-            found.append([len(point.pool) for point in game.points])
+            found.append([len(point.pools[0]) for point in game.points])
         self.assertEqual(found, [[1], [2], [3], [4], [4]])
 
     def test_merged_chunks_keep_each_games_turn_in_chunk_order(self):

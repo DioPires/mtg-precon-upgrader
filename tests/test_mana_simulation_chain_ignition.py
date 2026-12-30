@@ -19,10 +19,9 @@ rulings (inventory of the mana-table fix, Scryfall rulings 2025-07-25) a
 tapped land counts, costs are ignored, and the Pool makes nothing with no
 other land; rocks are not lands. Valakut Stoneforge (the land face of Valakut
 Awakening): "This land enters tapped." and "{T}: Add {R}." Cascade Bluffs:
-"{T}: Add {C}." and "{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}." (the module's
-stated reading, kept: flexible while another coloured source is untapped,
-colourless otherwise). Polluted Delta: "Search your library for an Island or
-Swamp card, put it onto the battlefield". Vivi Ornitier costs {1}{U}{R};
+"{T}: Add {C}." and "{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}." Polluted
+Delta: "Search your library for an Island or Swamp card, put it onto the
+battlefield". Vivi Ornitier costs {1}{U}{R};
 Hullbreaker Horror ({5}{U}{U}) is the filler of the whole-run games, never a
 land and never cast there. Mountain adds {R}.
 
@@ -31,7 +30,8 @@ The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 paid for, Vivi last; the turn's total and each colour are the highest over those
 points, and Vivi and "a spell castable" count when payable at one of them.
 The module pays a generic cost with {C} first, then Cavern of Souls' mana
-(CavernOfSoulsTests), then {U}, then {R}, then mana of either colour.
+(CavernOfSoulsTests), then {U}, then {R}, then mana of either colour; with
+Cascade Bluffs out every way to pay stays open.
 """
 
 import copy
@@ -95,7 +95,7 @@ def points(game):
     """The mana of each point of the game's last turn, as ({U}, {R}, {C}, {U}
     or {R}) counts."""
     bit = mana_engine_lib.BIT
-    return [tuple(point.pool.count(mana) for mana in (bit["U"], bit["R"], bit["C"], bit["U"] | bit["R"]))
+    return [tuple(point.pools[0].count(mana) for mana in (bit["U"], bit["R"], bit["C"], bit["U"] | bit["R"]))
             for point in game.points]
 
 
@@ -298,15 +298,14 @@ class ReflectingPoolTests(unittest.TestCase):
 
 
 class CascadeBluffsTests(unittest.TestCase):
-    def test_cascade_bluffs_reads_as_before(self):
-        # The module's kept reading of "{T}: Add {C}." and "{U/R}, {T}: Add
-        # {U}{U}, {U}{R}, or {R}{R}.": {C} with no other coloured source
-        # untapped; one {U} or {R} beside one. The Bluffs and one other land
-        # in the kept seven, both out and untapped on turn 2: (mana, blue,
-        # red). Beside an Island: {U} and {U} or {R}. Beside Riptide
-        # Laboratory ({C}): two {C}. Beside Reflecting Pool, which makes {U}
-        # or {R} (the Bluffs could produce both): two of {U} or {R}.
-        cases = [("Island", ([2], [2], [1])),
+    def test_cascade_bluffs_beside_one_other_land(self):
+        # "{T}: Add {C}." and "{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}.":
+        # {C}, or two mana, each {U} or {R}, for the {U} or {R} of another
+        # card. The Bluffs and one other land in the kept seven, both out and
+        # untapped on turn 2: (mana, blue, red). An Island's {U} pays. Riptide
+        # Laboratory's {C} does not: two {C}. Reflecting Pool makes {U} or {R}
+        # (the Bluffs could produce both), which pays.
+        cases = [("Island", ([2], [2], [2])),
                  ("Riptide Laboratory", ([2], [0], [0])),
                  (POOL, ([2], [2], [2]))]
         for other, want in cases:
@@ -629,54 +628,61 @@ class RiverpyreVergeTests(unittest.TestCase):
 
 
 class CascadeBluffsReadingTests(unittest.TestCase):
-    """"{T}: Add {C}. {U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}." Kept reading
-    (owner, 2026-12-27): {C} alone, or one {U} or {R} beside another coloured
-    source, read as the turn's cards begin to be cast. Its place in the land
+    """"{T}: Add {C}. {U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}.": the second
+    is paid with a {U} or an {R} that another card made. Its place in the land
     drop is that of the mana it would make then. (mana, blue, red) by turn."""
 
-    def test_a_coloured_source_out_and_untapped_opens_its_colours(self):
+    def test_a_blue_or_a_red_mana_pays_for_two(self):
         cases = {
             # Either colour pays its cost.
-            "red alone": ([BLUFFS, "Mountain"], [(1, 0, 1), (2, 1, 2)]),
-            "two sources": ([BLUFFS, "Island", "Mountain"], [(1, 0, 1), (2, 1, 2), (3, 2, 2)]),
+            "red alone": ([BLUFFS, "Mountain"], [(1, 0, 1), (2, 2, 2)]),
+            # T3: the Mountain pays, {U} and two of either; or the Island does.
+            "two sources": ([BLUFFS, "Island", "Mountain"], [(1, 0, 1), (2, 2, 2), (3, 3, 3)]),
             "a rock": ([BLUFFS, "Riptide Laboratory", "Arcane Signet"], [(1, 0, 0), (2, 1, 1), (3, 2, 2)]),
             # Valakut Stoneforge, tapped on T2, is no source until T3.
-            "a tapped land": ([BLUFFS, STONEFORGE], [(1, 0, 0), (1, 0, 0), (2, 1, 2)]),
+            "a tapped land": ([BLUFFS, STONEFORGE], [(1, 0, 0), (1, 0, 0), (2, 2, 2)]),
+            # The Petal's {U} or {R} pays the turn it is cast; it is gone on T2.
+            "Lotus Petal": ([BLUFFS, "Lotus Petal"], [(2, 2, 2), (1, 0, 0)]),
         }
         for label, (hand, want) in cases.items():
             with self.subTest(label):
                 self.assertEqual(played(hand, last=len(want))[0], want)
 
-    def test_colourless_mana_and_a_source_that_comes_later_do_not(self):
+    def test_colourless_mana_and_mana_for_creature_spells_alone_do_not(self):
         cases = {
             # T1 the Cavern, which counts for both colours. Its coloured mana
             # casts creature spells alone and pays no {U/R} of an ability.
             "Cavern of Souls": ([BLUFFS, "Cavern of Souls"], [(1, 1, 1), (2, 1, 1)]),
             "Sol Ring": ([BLUFFS, "Sol Ring"], [(2, 0, 0), (3, 0, 0)]),
-            # Read before the Petal, which is gone on T2.
-            "Lotus Petal": ([BLUFFS, "Lotus Petal"], [(2, 1, 1), (1, 0, 0)]),
             # T1: Bluffs {C} pays Sol Ring, {C}{C} the Signet, whose {U} or
-            # {R} is the turn's one; T2, no land: the Signet, a source as the
-            # turn begins, the Bluffs' and {C}{C}.
+            # {R} is the turn's one, the Bluffs being tapped; T2, no land: the
+            # Signet pays the Bluffs, beside {C}{C}.
             "a rock of the turn": ([BLUFFS, "Sol Ring", "Arcane Signet"], [(2, 1, 1), (4, 2, 2)]),
         }
         for label, (hand, want) in cases.items():
             with self.subTest(label):
                 self.assertEqual(played(hand, last=2)[0], want)
 
-    def test_its_one_mana_is_of_either_colour_not_two_of_one(self):
-        # Beside an Island: {U}{U} pays Mana Drain, {U} and {R} Prismari
-        # Charm; {R}{R} for Crackle with Power ({X} as 0) is not there. (By
-        # the card the Island's {U} pays for it: reads low.)
-        for spell, want in (("Mana Drain", [0, 1]), ("Prismari Charm", [0, 1]), ("Crackle with Power", [0, 0])):
+    def test_its_two_mana_are_two_of_one_colour_or_one_of_each(self):
+        # The Island's {U} pays: {U}{U} for Mana Drain, {U}{R} for Prismari
+        # Charm, {R}{R} for Crackle with Power ({X} as 0).
+        for spell, want in (("Mana Drain", [0, 1]), ("Prismari Charm", [0, 1]), ("Crackle with Power", [0, 1])):
             with self.subTest(spell=spell):
                 self.assertEqual(castable([BLUFFS, "Island", spell], 2), want)
+
+    def test_the_turn_that_reads_vivi_as_payable_casts_her(self):
+        # {1}{U}{R}. T3: the Mountain's {R} pays the Bluffs, whose {U} and {R}
+        # and the Laboratory's {C} pay for her. Mox Amber makes its mana beside
+        # her from T4 on: the three lands' and its one.
+        figures, stats = played([BLUFFS, "Mountain", "Riptide Laboratory", "Mox Amber"])
+        self.assertEqual((stats["commander_castable_turn"], figures),
+                         ([3], [(1, 0, 1), (2, 2, 2), (3, 2, 2), (4, 3, 3)]))
 
     def test_its_place_is_that_of_the_mana_it_makes(self):
         # With no coloured source out it makes {C} alone: T1 after an Island,
         # Command Tower and, by its name, Riptide Laboratory. T2, the Mountain
         # out, it makes both colours: before the Island, of one.
-        for other, want in (("Island", [(1, 1, 0), (2, 2, 1)]), ("Command Tower", [(1, 1, 1), (2, 2, 2)])):
+        for other, want in (("Island", [(1, 1, 0), (2, 2, 2)]), ("Command Tower", [(1, 1, 1), (2, 2, 2)])):
             with self.subTest(beside=other):
                 self.assertEqual(played([other, BLUFFS], last=2)[0], want)
         self.assertEqual(kept([BLUFFS, "Riptide Laboratory"]).hand.count("Riptide Laboratory"), 0)

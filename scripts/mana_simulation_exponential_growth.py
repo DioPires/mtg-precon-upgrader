@@ -11,18 +11,6 @@ leave. Zimone is never cast: each of a turn's points is read as paying for her
 
 Stand-ins and floors (each fact below is read off its card's text but for
 these):
-- Flooded Grove ("{T}: Add {C}. {G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}.")
-  and Overflowing Basin ("{1}, {T}: Add {G}{U}.") are each one free mana of
-  either colour. Reads high where the other lands do not pay for the ability
-  (alone the Grove makes {C} and the Basin nothing), and the Basin's beside an
-  Island counts as a second blue; low where they do: the Basin turns a {C}
-  into both colours, the Grove a {U} into {G}{G}.
-- Simic Signet ("{1}, {T}: Add {G}{U}."): on the turn it is cast one mana left
-  pays its {1} and becomes {G}{U}, and with none left it adds nothing; of a {G}
-  and a {U} left with no {C}, either pays, and what stays is {G}, {U} and one of
-  either. On every later turn it is one mana of either colour, a stand-in:
-  reads low (it would turn a {C} into both colours) or high (beside two Islands
-  it counts as a third blue).
 - Simic Growth Chamber ("When this land enters, return a land you control to
   its owner's hand.") returns none. Reads high by one land until the land
   returned would be played again, on a turn with no other land to play. Reads
@@ -42,8 +30,8 @@ these):
   bottoms leaves the hand, so when that card is the only one the Snarl could
   reveal, the Snarl, ranked as untapped, enters tapped unless another such card
   is in the hand when it enters. Examples, each beside the Snarl and five
-  untapped lands of neither type: Turbulent Wilderness or Sodden Verdure; a
-  Forest or an Island, where the five make both colours.
+  lands of neither type that rank above the card: Turbulent Wilderness or
+  Sodden Verdure; a Forest or an Island.
 - Fabled Passage is cracked as it is played, before the fourth land too, for a
   basic land, which enters tapped unless four or more lands are out once it is
   there. It is never kept to be cracked later: reads low. With no basic land
@@ -64,14 +52,15 @@ these):
 - No mulligan counts Kami as a mana source (``never_counted``): reads low.
 - The land drop has one order (``mana_engine_lib.LandPlace``), whatever colour
   or untapped mana the turn needs: a land that would enter untapped before one
-  that would not; then the one of more colours that no land out makes, of more
+  that would not, or that would make no mana then (Overflowing Basin with none
+  to pay for it); then the one of more colours that no land out makes, of more
   colours, of more kinds of mana with {C}, and the later name. So Botanical
   Sanctum waits for Yavimaya Coast and can then enter tapped: reads low.
 - Opal Palace and Hall of Oracles make {C} alone ("{1}, {T}: Add one mana of
   any color" is not read). Reads low.
 - Life is not tracked: Breeding Pool's 2 life is always paid, so it enters
   untapped, and Yavimaya Coast's damage is not counted: reads high, slightly.
-  The {C} that the Coast and Flooded Grove can make instead pays for nothing:
+  The {C} that the Coast can make instead pays for nothing:
   no cost here asks for {C}. Neutral, but for the damage it would save.
 - No other card is cast, so what the rest would add is not read (floors): the
   {G}{G} of The Great Henge; the Treasures of Goldvein Hydra; the permanent card
@@ -104,8 +93,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mana_engine_lib
 from mana_engine_lib import (
-    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Creature, Fetch, Goes, Land, LandSearch, ManaDeck, ManaEngine,
-    NeedsInHand, NeedsLand, NeedsOtherLands, Rock, Signet, Tapped)
+    OPPONENTS_CONTROL_EIGHT_LANDS, AtMostOtherLands, Conversion, Creature, Fetch, Goes, Land, LandSearch, ManaDeck,
+    ManaEngine, NeedsInHand, NeedsLand, NeedsOtherLands, Rock, Tapped)
 
 ANY_FOREST = LandSearch("Forest", (Goes.BATTLEFIELD,))
 
@@ -125,8 +114,8 @@ DECK = ManaDeck(
         "Vineglimmer Snarl": Land("UG", NeedsInHand("Forest Island")),
         "Command Tower": Land("UG"),
         "Exotic Orchard": Land("UG"),
-        "Flooded Grove": Land("UGC"),
-        "Overflowing Basin": Land("UG"),
+        "Flooded Grove": Land("C", converts=Conversion("{G/U}", "UG UG")),
+        "Overflowing Basin": Land("", converts=Conversion("{1}", "G U")),
         "Yavimaya Coast": Land("UGC"),
         "Simic Growth Chamber": Land("G U", Tapped()),
         "Otawara, Soaring City": Land("U"),
@@ -141,7 +130,7 @@ DECK = ManaDeck(
     rocks={
         "Sol Ring": Rock("{1}", "C C"),
         "Arcane Signet": Rock("{2}", "UG"),
-        "Simic Signet": Signet("{2}", "UG"),
+        "Simic Signet": Rock("{2}", "", converts=Conversion("{1}", "G U")),
     },
     searches={
         "Three Visits": ANY_FOREST,

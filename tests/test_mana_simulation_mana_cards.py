@@ -54,7 +54,8 @@ def left_pays(sim, spell, turn, seven, draws=(), library=(), metadata=METADATA):
     kept.cards.read_costs(spell)            # a card the game need not hold
     for each in range(1, turn + 1):
         kept.play_turn(each)
-    return any(kept.cards.pay(spell, kept.points[-1].pool, cost) is not None for cost in kept.cards.spells[spell])
+    return any(kept.cards.pay(spell, kept.points[-1], cost) is not None
+               for cost in kept.cards.spells[spell])
 
 
 def stopped(deck_id, basic, name, **broken):

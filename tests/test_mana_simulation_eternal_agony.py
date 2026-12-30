@@ -29,10 +29,10 @@ Expected values are read off the card texts (data/card-metadata.json,
   {C}{C}."; Arcane Signet {2}: one mana of the commander's colours;
   Talisman of Indulgence {2}: "{T}: Add {C}." and "{T}: Add {B} or {R}."
   (counted as {B} or {R}).
-- Rakdos Signet {2}: "{1}, {T}: Add {B}{R}." On the turn it is cast, one
-  mana left after its {2} pays its {1} and becomes {B}{R}; with none left it
-  adds nothing. On later turns the module keeps its stand-in, one mana of
-  either colour.
+- Rakdos Signet {2}: "{1}, {T}: Add {B}{R}." One mana of another card pays
+  its {1}, on the turn it is cast one that its {2} left; with none it adds
+  nothing. Graven Cairns: "{T}: Add {C}." and "{B/R}, {T}: Add {B}{B},
+  {B}{R}, or {R}{R}."
 
 A mana is {B}, {R}, {C} or either of {B} and {R}; the last counts in both
 colour figures. Under the spendable-mana reading (owner-approved plan, decisions 2 and 3, 2026-11-30)
@@ -42,7 +42,8 @@ Valgavoth and "a spell castable" count when payable at one of them. Crypt
 Ghast's extra {B} counts from the turn after it is cast: the lands that pay
 for it are spent, and the module does not credit a Swamp left untapped
 after it (a floor). A generic cost is paid with {C} first, then {B}, then
-{R}, then mana of either colour.
+{R}, then mana of either colour; with Graven Cairns or Rakdos Signet out every
+way to pay stays open.
 
 Each case runs the module's simulation (``_run_chunk``, the function the
 exporter's ``run_parallel`` runs for each chunk) with the random generator
@@ -254,7 +255,7 @@ class SpendableManaTests(unittest.TestCase):
         # The kept seven: Mountain, Mountain, Rakdos Signet and four fillers.
         # Turn 2: two Mountains ({R}{R}, 2) pay the Signet; nothing is left
         # for its {1}: no black that turn. Turn 3 (no land): the Mountains and
-        # the Signet (stand-in): 3, 1 black.
+        # the Signet, whose {1} one {R} pays: 3, 1 black.
         stats = pinned_game(["Mountain", "Mountain", "Rakdos Signet"] + [FILLER] * 4)
         self.assertEqual((first_turns(stats, "mana_by_turn", 3), first_turns(stats, "b_by_turn", 3)),
                          ([1, 2, 3], [0, 0, 1]))
@@ -327,11 +328,12 @@ class UrborgTests(unittest.TestCase):
                          ([0, 1], (2, 2, 1)))
 
     def test_a_land_that_makes_no_coloured_mana_makes_black_beside_urborg(self):
-        # Each "{T}: Add {C}." (Graven Cairns' filter is not played). Turn 1
-        # Urborg, turn 2 the land: two mana, both {B}.
-        for land in ("Ash Barrens", "Graven Cairns", "Phyrexian Tower", "Shivan Gorge"):
+        # Each "{T}: Add {C}.". Turn 1 Urborg, turn 2 the land: two mana, both
+        # {B}. Graven Cairns too, or Urborg's {B} pays for two of {B} or {R}.
+        for land, want in (("Ash Barrens", (2, 2, 0)), ("Phyrexian Tower", (2, 2, 0)), ("Shivan Gorge", (2, 2, 0)),
+                           ("Graven Cairns", (2, 2, 2))):
             with self.subTest(land=land):
-                self.assertEqual(turn(drawn_game([URBORG, land]), 2), (2, 2, 0))
+                self.assertEqual(turn(drawn_game([URBORG, land]), 2), want)
 
     def test_cabal_coffers_taps_as_a_swamp_when_its_own_ability_makes_less(self):
         # "{2}, {T}: Add {B} for each Swamp you control.", read as that many
@@ -449,11 +451,13 @@ class UrborgTests(unittest.TestCase):
         # whose {C}{C} pays Arcane Signet. Turn 2, the Coffers: {B}{B}{C}{C}
         # and the Signet, 5, pay the Ghast. Turn 3 (no land): Urborg {B}{B},
         # the Coffers {B}{B}, {C}{C} and the Signet's {B} or {R}: 7.
-        # (C) Urborg, Graven Cairns and two Swamps pay the Ghast on turn 4.
-        # Turn 5 (no land): four lands, {B}{B} each.
+        # (C) Urborg, Graven Cairns and two Swamps pay the Ghast on turn 4: a
+        # {B} pays the Cairns for two of {B} or {R}. Turn 5 (no land): the three
+        # others {B}{B} each, one of which pays the Cairns for two of either and,
+        # a Swamp tapped, {B}: 8, two of them red.
         cases = {"A": ([COFFERS, "Swamp", "Swamp", "Swamp"], 4, (4, 4, 0), (12, 12, 0)),
                  "B": ([COFFERS, "Sol Ring", "Arcane Signet"], 2, (5, 3, 1), (7, 5, 1)),
-                 "C": (["Graven Cairns", "Swamp", "Swamp"], 4, (4, 4, 0), (8, 8, 0))}
+                 "C": (["Graven Cairns", "Swamp", "Swamp"], 4, (4, 4, 2), (8, 8, 2))}
         for case, (cards, cast, before, after) in cases.items():
             with self.subTest(case=case):
                 stats = drawn_game([URBORG, "Crypt Ghast"] + cards)
@@ -461,10 +465,11 @@ class UrborgTests(unittest.TestCase):
 
     def test_coffers_and_cairns_are_no_swamps_for_crypt_ghast_without_urborg(self):
         # Three Swamps and Graven Cairns pay the Ghast on turn 4. Turn 5, the
-        # Coffers: the Swamps {B}{B} each, the Coffers' three Swamps less 2,
-        # Cairns {C}: 8, 7 of it black.
+        # Coffers: the Swamps {B}{B} each, the Coffers' three Swamps less 2, and
+        # one {B} becomes two of {B} or {R} through the Cairns, which add no
+        # third: 8.
         stats = drawn_game(["Swamp", "Swamp", "Swamp", "Graven Cairns", "Crypt Ghast"], [FILLER] * 4 + [COFFERS])
-        self.assertEqual((turn(stats, 4), turn(stats, 5)), ((4, 3, 0), (8, 7, 0)))
+        self.assertEqual((turn(stats, 4), turn(stats, 5)), ((4, 4, 2), (8, 8, 2)))
 
 
 class FetchTests(unittest.TestCase):
@@ -620,14 +625,13 @@ class LandDropTests(unittest.TestCase):
         self.games({"Swamp": ([PEAK, "Swamp"], [], [1], [(1, 1, 0)]),
                     "Mountain": ([PEAK, "Mountain"], [], [1], [(1, 0, 1)])})
 
-    def test_a_land_that_gains_only_black_beside_urborg(self):
+    def test_a_land_that_gains_only_black_and_the_cairns_beside_urborg(self):
         # T1 Urborg. The Swamps on T2 and T3, by name; T4 the Marsh, untapped
         # beside two basics, for {R}; T5 the other land: {B}, or for Cabal
         # Coffers the five Swamps less two. A land whose card prints {C} alone
-        # counts one kind, the {B}. Graven Cairns' prints {C} beside colours:
-        # two kinds, so on T2, and the Marsh, tapped beside one basic on T4, on
-        # T5.
-        for land, want in (("Graven Cairns", [(4, 4, 0), (5, 5, 1)]), ("Phyrexian Tower", [(4, 4, 1), (5, 5, 1)]),
+        # counts one kind, the {B}. Graven Cairns brings {R}, which Urborg's {B}
+        # pays for: T2, and the Marsh, tapped beside one basic on T4, on T5.
+        for land, want in (("Graven Cairns", [(4, 4, 2), (5, 5, 3)]), ("Phyrexian Tower", [(4, 4, 1), (5, 5, 1)]),
                            (GORGE, [(4, 4, 1), (5, 5, 1)]), (COFFERS, [(4, 4, 1), (7, 7, 1)]),
                            (CASTLE, [(4, 4, 1), (5, 5, 1)])):
             with self.subTest(land=land):
@@ -658,7 +662,8 @@ class LandDropTests(unittest.TestCase):
             "Mountain, Phyrexian Tower": (["Phyrexian Tower", "Mountain"], [], [1], [(1, 0, 1)]),
             "Mountain, Graven Cairns": (["Mountain", "Graven Cairns"], [], [1], [(1, 0, 1)]),
             "Ash Barrens, Cabal Coffers": ([COFFERS, ASH], [], [1], [(1, 0, 0)]),
-            "Castle Locthwain, Graven Cairns": (["Swamp", "Graven Cairns", CASTLE], [], [2], [(2, 2, 0)]),
+            # The Swamp's {B} pays for two of {B} or {R}: a colour that is missing.
+            "Graven Cairns, Castle Locthwain": (["Swamp", "Graven Cairns", CASTLE], [], [2], [(2, 2, 2)]),
             # With one Swamp out the Coffers net nothing.
             "Castle Locthwain, Cabal Coffers": (["Swamp", CASTLE, COFFERS], [], [2], [(2, 2, 0)]),
             # T2 the Mountain, for {R}; T5 the Coffers beside three Swamps.
@@ -711,20 +716,19 @@ class LandsOutTests(unittest.TestCase):
                          [CRYPT, PEAK, SUMMIT, ASH, CLIFFS])
 
     def test_the_lands_of_one_colour_or_none(self):
-        # The Castle, untapped from T2 on beside the Swamp, goes after the
-        # Mountain, whose {R} is missing. The Coffers net nothing beside one
-        # Swamp: after Leechridden Swamp, though it enters tapped.
+        # Beside the Swamp Graven Cairns make both colours, {R} missing, and {C}:
+        # before the Mountain. The Castle, untapped from T2 on, goes after the
+        # Mountain by name. The Coffers net nothing beside one Swamp: after Leechridden Swamp, though it enters tapped.
         self.assertEqual(self.lands_out(
             [CASTLE, TOWER, GORGE, COFFERS, CAIRNS, BLANK, BLANK], ["Swamp", "Mountain", ASH, LEECHRIDDEN]),
-            ["Swamp", "Mountain", CASTLE, GORGE, TOWER, CAIRNS, ASH, LEECHRIDDEN, COFFERS])
+            ["Swamp", CAIRNS, "Mountain", CASTLE, GORGE, TOWER, ASH, LEECHRIDDEN, COFFERS])
 
     def test_the_same_lands_beside_urborg(self):
-        # The Mountain makes both colours there, and Graven Cairns, whose card
-        # gives {C} beside colours, two kinds of mana. The others count as {B}
-        # alone.
+        # The Mountain makes both colours there, and Graven Cairns, which
+        # Urborg's {B} pays for, both and {C}. The others count as {B} alone.
         self.assertEqual(self.lands_out(
             [CASTLE, TOWER, "Mountain", GORGE, CAIRNS, BLANK, BLANK], [URBORG, "Swamp", COFFERS, ASH, LEECHRIDDEN]),
-            [URBORG, "Mountain", CAIRNS, "Swamp", GORGE, TOWER, CASTLE, COFFERS, ASH, LEECHRIDDEN])
+            [URBORG, CAIRNS, "Mountain", "Swamp", GORGE, TOWER, CASTLE, COFFERS, ASH, LEECHRIDDEN])
 
 
 class LandTests(unittest.TestCase):
@@ -922,10 +926,9 @@ class RockTests(unittest.TestCase):
 
 
 class RakdosSignetTests(unittest.TestCase):
-    """"{1}, {T}: Add {B}{R}." The turn it is cast, its {1} is paid by one mana
-    of what its {2} left: {C} first; a {B} and a {R}, either; else in the order
-    generic is paid. On later turns the module keeps a stand-in: one mana of
-    either colour, its {1} not asked for."""
+    """"{1}, {T}: Add {B}{R}." Its {1} is paid by one mana of another card, the
+    turn it is cast by one that its {2} left: {C} where there is one; a {B} or a
+    {R}, whichever serves."""
 
     def test_the_mana_left_pays_its_one(self):
         # T3: three lands of one colour pay {2} and one mana is left, which
@@ -970,16 +973,16 @@ class RakdosSignetTests(unittest.TestCase):
                 self.assertEqual((on(played(*deal), 2), left_pays(sim, spell, 2, *deal, metadata=probe)),
                                  ([(4, 2, 2)], True))
 
-    def test_on_later_turns_it_is_one_mana_of_either_colour(self):
-        # T2: two Swamps pay it. T3 (no land): {B}{B} and one: three mana, not
-        # four; red for Jeska's Will ({2}{R}), black for Necropotence
+    def test_on_later_turns_a_mana_of_a_land_pays_its_one(self):
+        # T2: two Swamps pay it. T3 (no land): {B}{B}, of which one becomes
+        # {B}{R}: three mana, two black: Jeska's Will ({2}{R}), not Necropotence
         # ({B}{B}{B}). (T2's castable spell is the Signet.)
         self.assertEqual([METADATA[card]["mana_cost"] for card in ("Jeska's Will", "Necropotence")],
                          ["{2}{R}", "{B}{B}{B}"])
-        for spell in ("Jeska's Will", "Necropotence"):
+        for spell, payable in (("Jeska's Will", 1), ("Necropotence", 0)):
             with self.subTest(spell=spell):
                 stats = played(["Swamp", "Swamp", RAKDOS_SIGNET, spell])
-                self.assertEqual((on(stats, 2, 3), castable(stats, 2, 3)), ([(2, 2, 0), (3, 3, 1)], [1, 1]))
+                self.assertEqual((on(stats, 2, 3), castable(stats, 2, 3)), ([(2, 2, 0), (3, 2, 1)], [1, payable]))
 
 
 class CryptGhastSwampTests(unittest.TestCase):
@@ -1105,8 +1108,9 @@ class MulliganTests(unittest.TestCase):
 
 
 class CostTests(unittest.TestCase):
-    """What a turn's mana pays for: generic takes {C}, then {B}, then {R}, then
-    mana of either colour."""
+    """What a turn's mana pays for: with neither Graven Cairns nor Rakdos
+    Signet out, generic takes {C}, then {B}, then {R}, then mana of either
+    colour."""
 
     def test_the_mana_that_pays_generic(self):
         # Two lands on T1 and T2, and Sol Ring ({1}) on T2: two mana before it,
@@ -1124,13 +1128,16 @@ class CostTests(unittest.TestCase):
 
     def test_the_turn_that_pays_for_valgavoth(self):
         # {2}{B}{R}. Four lands with both colours: T4, and four mana on T5 too.
-        # Black alone, or one land of both colours beside three of {C}: never.
+        # Black alone, or one land of both colours beside three of {C}: never;
+        # with Graven Cairns for one of the three, that land's mana becomes the
+        # {B}{R}: T4.
         both = played(["Swamp", "Swamp", "Mountain", GORGE])
         self.assertEqual((both["commander_castable_turn"], on(both, 5)), ([4], [(4, 2, 1)]))
         self.assertEqual([both["commander_by_turn"][t] for t in (3, 4, 10)], [0, 1, 1])
-        for hand in (["Swamp"] * 5, ["Command Tower", GORGE, ASH, "Graven Cairns"]):
+        for hand, first in ((["Swamp"] * 5, []), (["Command Tower", GORGE, ASH, "Phyrexian Tower"], []),
+                            (["Command Tower", GORGE, ASH, "Graven Cairns"], [4])):
             with self.subTest(hand=hand):
-                self.assertEqual(played(hand)["commander_castable_turn"], [])
+                self.assertEqual(played(hand)["commander_castable_turn"], first)
 
     def test_valgavoth_is_never_cast(self):
         # T4: four lands that pay for him, one point, all four mana left. The
@@ -1144,7 +1151,7 @@ class CostTests(unittest.TestCase):
                     game = engine.commander_mulligan(list(order), METADATA, {"Swamp", "Mountain", GORGE})
                 for number in (1, 2, 3, 4):
                     game.play_turn(number)
-                self.assertEqual(([len(point.pool) for point in game.points], game.commander_out), (left, out))
+                self.assertEqual(([len(point.pools[0]) for point in game.points], game.commander_out), (left, out))
 
     def test_a_spell_is_castable_at_its_printed_front_cost(self):
         # Exsanguinate {X}{B}{B}: {X} is 0. Unholy Annex {2}{B}, its front door.

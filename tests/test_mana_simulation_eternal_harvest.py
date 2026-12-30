@@ -41,7 +41,7 @@ The spendable-mana reading (owner-approved plan, decisions 2 and 3,
 paid for; the turn's total and each colour are the highest over those
 points, and Meren and "a spell castable" count when payable at one of them.
 A generic cost is paid with {C} first, then {B}, then {G}, then mana of
-either colour.
+either colour; with Twilight Mire out every way to pay stays open.
 
 The "tapped land drop" figure (etbTapped) counts the land the turn's land
 drop put onto the battlefield (a fetched land included) when it entered
@@ -125,7 +125,7 @@ class SymbolCostTests(unittest.TestCase):
             game = sim.commander_mulligan(list(order), metadata, {"Swamp", "Forest", HALL})
         for number in (1, 2, 3):
             game.play_turn(number)
-        self.assertEqual([sorted(point.pool) for point in game.points], [[B, G, C], [C]])
+        self.assertEqual([sorted(point.pools[0]) for point in game.points], [[B, G, C], [C]])
 
     def test_a_phyrexian_symbol_is_paid_with_life(self):
         self.assertEqual(METADATA[POD]["mana_cost"], "{3}{G/P}")
@@ -252,7 +252,7 @@ class RampSearchTests(unittest.TestCase):
                 seen = []
                 for number in (1, 2, 3):
                     game.play_turn(number)
-                    seen.append([len(point.pool) for point in game.points])
+                    seen.append([len(point.pools[0]) for point in game.points])
                 self.assertEqual((sorted(c for c in game.hand if c != FILLER), seen), (held, points))
 
 
@@ -725,11 +725,12 @@ class LandsOutTests(unittest.TestCase):
         return game.lands
 
     def test_the_lands_of_both_colours_that_always_enter_untapped(self):
-        # Twilight Mire and Llanowar Wastes make {C} too; then by name.
+        # Llanowar Wastes makes {C} too, and so does Twilight Mire once a {B} or
+        # a {G} is there to pay for its colours: on T2; then by name.
         self.assertEqual(self.lands_out(
             [TOMB, "Llanowar Wastes", "Undergrowth Stadium", "Nurturing Peatland", MIRE, BLANK, BLANK],
             [PATHWAY, "Command Tower"]),
-            [MIRE, "Llanowar Wastes", "Undergrowth Stadium", TOMB, "Nurturing Peatland", PATHWAY, "Command Tower"])
+            ["Llanowar Wastes", MIRE, "Undergrowth Stadium", TOMB, "Nurturing Peatland", PATHWAY, "Command Tower"])
 
     def test_the_lands_of_both_colours_on_a_condition(self):
         # T1: the Marsh alone would be untapped among those of both colours. T2:
@@ -771,14 +772,15 @@ class LandsOutTests(unittest.TestCase):
         # on a condition Castle Locthwain (a Swamp), Woodland Cemetery (a Swamp
         # or Forest), Deathcap Glade (two lands), Turbulent Fen (three), Vernal
         # Fen (two basics) and Blooming Marsh (two at most); beside Urborg the
-        # Forest, which the Catacombs find, and Boseiju make both colours.
+        # Forest, which the Catacombs find, and Boseiju make both colours; and
+        # Twilight Mire makes {C} alone with nothing out to pay for a colour.
         colourless_too = [MIRE, "Llanowar Wastes"]
         no_colour = [STRONGHOLD, PHYREXIAN_TOWER, MARKET, HALL]
         for out, places in (
-                ([], [*colourless_too, "Undergrowth Stadium", TOMB, "Nurturing Peatland", PATHWAY, "Command Tower",
-                      "Blooming Marsh", CATACOMBS, URBORG, TAKENUMA, "Swamp", "Forest", BOSEIJU, AGADEEM, *no_colour,
-                      CEMETERY, VERNAL_FEN, MORTUARY, "Turbulent Fen", "Deathcap Glade", ARBOR, CRYPT, CASTLE, BOG,
-                      HAGRA]),
+                ([], ["Llanowar Wastes", "Undergrowth Stadium", TOMB, "Nurturing Peatland", PATHWAY, "Command Tower",
+                      "Blooming Marsh", CATACOMBS, URBORG, TAKENUMA, "Swamp", "Forest", BOSEIJU, AGADEEM, STRONGHOLD,
+                      MIRE, PHYREXIAN_TOWER, MARKET, HALL, CEMETERY, VERNAL_FEN, MORTUARY, "Turbulent Fen",
+                      "Deathcap Glade", ARBOR, CRYPT, CASTLE, BOG, HAGRA]),
                 ([URBORG], [*colourless_too, CEMETERY, CATACOMBS, "Undergrowth Stadium", TOMB, "Nurturing Peatland",
                             "Forest", PATHWAY, "Command Tower", BOSEIJU, "Blooming Marsh", STRONGHOLD, TAKENUMA,
                             "Swamp", PHYREXIAN_TOWER, MARKET, HALL, CASTLE, AGADEEM, VERNAL_FEN, MORTUARY,
@@ -807,13 +809,13 @@ class LandsOutTests(unittest.TestCase):
     def test_what_every_land_counts_as_for_a_search(self):
         # The land alone, then the Catacombs. Of black, green is missing: the
         # Forest. Of green: the Swamp, or Overgrown Tomb for its life. Of both:
-        # a basic, which costs no life, the Swamp by name. Of none: the Tomb,
-        # both colours.
+        # a basic, which costs no life, the Swamp by name. Of none, Twilight
+        # Mire alone among them: the Tomb, both colours.
         black = [TAKENUMA, "Swamp", CASTLE, BOG, CRYPT, AGADEEM, HAGRA]
         green = ["Forest", BOSEIJU, ARBOR]
-        either = ["Command Tower", "Llanowar Wastes", "Nurturing Peatland", TOMB, MIRE, "Undergrowth Stadium",
+        either = ["Command Tower", "Llanowar Wastes", "Nurturing Peatland", TOMB, "Undergrowth Stadium",
                   "Blooming Marsh", "Deathcap Glade", "Turbulent Fen", MORTUARY, VERNAL_FEN, CEMETERY]
-        neither = [HALL, MARKET, PHYREXIAN_TOWER, STRONGHOLD]
+        neither = [HALL, MARKET, PHYREXIAN_TOWER, STRONGHOLD, MIRE]
         self.assertEqual({*black, *green, *either, *neither}, DECK_LANDS - {PATHWAY, CATACOMBS, URBORG})
         for lands, want in ((black, ["Forest", "Forest"]), (green, ["Swamp", TOMB]), (either, ["Swamp", "Forest"]),
                             (neither, [TOMB, TOMB])):
@@ -827,12 +829,11 @@ class LandTests(unittest.TestCase):
     """What each land makes and how it enters, alone and beside others."""
 
     def test_what_each_land_that_enters_untapped_makes_alone(self):
-        # Twilight Mire's own mana alone is {C}: the module's kept reading.
-        both = ("Blooming Marsh", "Command Tower", "Llanowar Wastes", "Nurturing Peatland", TOMB, MIRE,
+        both = ("Blooming Marsh", "Command Tower", "Llanowar Wastes", "Nurturing Peatland", TOMB,
                 "Undergrowth Stadium")
         makes = {"Swamp": (1, 1, 0), URBORG: (1, 1, 0), TAKENUMA: (1, 1, 0), PATHWAY: (1, 1, 0),
                  AGADEEM: (1, 1, 0), "Forest": (1, 0, 1), BOSEIJU: (1, 0, 1), **dict.fromkeys(both, (1, 1, 1)),
-                 HALL: (1, 0, 0), MARKET: (1, 0, 0), PHYREXIAN_TOWER: (1, 0, 0), STRONGHOLD: (1, 0, 0)}
+                 MIRE: (1, 0, 0), HALL: (1, 0, 0), MARKET: (1, 0, 0), PHYREXIAN_TOWER: (1, 0, 0), STRONGHOLD: (1, 0, 0)}
         for land, want in makes.items():
             with self.subTest(land=land):
                 stats = played([land])
@@ -879,11 +880,26 @@ class LandTests(unittest.TestCase):
             with self.subTest(land=land):
                 self.assertEqual(on(played(["Swamp", "Swamp"], [BLANK, BLANK, land]), 3, 4), [(2, 2, 0), want])
 
-    def test_twilight_mire_pays_a_green_alone(self):
-        # "{T}: Add {C}. {B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}.", read as
-        # one free {B} or {G}: T1 it pays Llanowar Elves, T2 (no land) the two
-        # make two mana. Its {C} would leave the Elves in the hand: (1, 0, 0).
-        self.assertEqual(on(played([MIRE, ELVES]), 1, 2), [(1, 1, 1), (2, 1, 2)])
+    def test_twilight_mire_takes_a_black_or_a_green_for_two_of_either(self):
+        # "{T}: Add {C}. {B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}." Beside a
+        # Swamp, on T2: its {B} pays for two, each {B} or {G}; one pays
+        # Llanowar Elves, which the Swamp alone did not on T1. T3 (no land): the
+        # {B} or the Elves' {G} pays, so the third mana is {G}, or {B}. Beside
+        # High Market, {C}: the Mire is the T1 land, {C}, then two {C}, and the
+        # Elves wait.
+        for land, want in (("Swamp", [(1, 1, 0), (2, 2, 2), (3, 3, 3)]), (MARKET, [(1, 0, 0), (2, 0, 0), (2, 0, 0)])):
+            with self.subTest(beside=land):
+                self.assertEqual(on(played([land, MIRE, ELVES]), 1, 2, 3), want)
+
+    def test_twilight_mire_pays_for_the_card_and_for_the_next(self):
+        # T3: the Forest pays the Mire, and High Market's {C} and a {B} of the
+        # Mire's pay The Soul Stone {1}{B}, drawn. The Mire's {G} is left beside the
+        # Stone's {B}: Assassin's Trophy {B}{G}. T4 (no land): the four, the
+        # Stone's among them.
+        self.assertEqual([METADATA[card]["mana_cost"] for card in (STONE, "Assassin's Trophy")], ["{1}{B}", "{B}{G}"])
+        hand, draws = ["Forest", MIRE, MARKET], [BLANK, BLANK, STONE]
+        self.assertTrue(left_pays(sim, "Assassin's Trophy", 3, hand, draws, metadata=METADATA))
+        self.assertEqual(on(played(hand, draws), 3, 4), [(3, 2, 2), (4, 3, 3)])
 
     def test_phyrexian_tower_sacrifices_no_creature(self):
         # T2: the Forest, the Tower's {C} and the Elves' {G}: three mana. "{T},
@@ -1049,7 +1065,7 @@ class LandSearchTests(unittest.TestCase):
                 self.assertEqual(Counter(game.hand), {"Forest": 3, BLANK: 3, card: 1})
                 for number in (1, 2, 3, 4):
                     game.play_turn(number)
-                self.assertEqual([sorted(point.pool) for point in game.points], [[G, G, G]])
+                self.assertEqual([sorted(point.pools[0]) for point in game.points], [[G, G, G]])
                 self.assertEqual((game.lands, card in game.hand, game.library[0]), (["Forest"] * 3, True, TOMB))
 
     def test_both_are_cast_in_one_turn_and_the_second_finds_what_the_first_left(self):
@@ -1124,7 +1140,7 @@ class ManaCardTests(unittest.TestCase):
                 points = []
                 for number in (1, 2):
                     game.play_turn(number)
-                    points.append([sorted(point.pool) for point in game.points])
+                    points.append([sorted(point.pools[0]) for point in game.points])
                 self.assertEqual(points, [[[G], []], [sorted([G, second])]])
 
 
@@ -1225,8 +1241,8 @@ class MulliganTests(unittest.TestCase):
 
 
 class CostTests(unittest.TestCase):
-    """What a turn's mana pays for: generic takes {C}, then {B}, then {G}, then
-    mana of either colour."""
+    """What a turn's mana pays for: with no Twilight Mire out, generic takes
+    {C}, then {B}, then {G}, then mana of either colour."""
 
     def test_the_mana_that_pays_generic(self):
         # Two lands on T1 and T2, and Sol Ring ({1}) on T2: two mana before it,
@@ -1262,7 +1278,7 @@ class CostTests(unittest.TestCase):
             game = sim.commander_mulligan(list(order), METADATA, {"Swamp", "Forest", MARKET})
         for number in (1, 2, 3, 4):
             game.play_turn(number)
-        self.assertEqual([len(point.pool) for point in game.points], [4])
+        self.assertEqual([len(point.pools[0]) for point in game.points], [4])
 
     def test_a_spell_is_castable_at_its_printed_front_cost(self):
         # Emeritus of Woe {3}{B}, not the {1}{B} of its other half. Overlord of

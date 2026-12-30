@@ -252,13 +252,13 @@ def turns(stats, key, last):
 
 
 class PaymentTests(unittest.TestCase):
-    """Which mana pays (the module's stated rule): each coloured symbol in
-    turn, the colour with the fewest sources for what it still needs first,
-    from the source of the fewest colours, among equals the one that stands
-    first (lands in play order). Then generic takes {C}; then Delighted
-    Halfling's (HalflingTests); then mana of one colour, in the order W, U, B,
-    R, G; then wider mana. Card texts beside
-    those above: Sacred Foundry {R} or {W}; Temple Garden, Brushland {G} or {W}; Karplusan
+    """Which mana pays with neither filter land out (beside one every way to
+    pay stays open: FilterLandTests): each coloured symbol in turn, the colour
+    with the fewest sources for what it still needs first, from the source of
+    the fewest colours, among equals the one that stands first (lands in play
+    order). Then generic takes {C}; then Delighted Halfling's (HalflingTests);
+    then mana of one colour, in the order W, U, B, R, G; then wider mana. Card
+    texts beside those above: Sacred Foundry {R} or {W}; Temple Garden, Brushland {G} or {W}; Karplusan
     Forest, Stomping Ground {R} or {G} (Brushland's and Karplusan Forest's {C}
     is not read); Mountain {R}; Peregrin Took {2}{G}."""
 
@@ -524,6 +524,16 @@ class MulliganTests(unittest.TestCase):
         self.assertEqual([dict(one_game([land, "Birds of Paradise"])["mulligan_attempts"])
                           for land in ("Forest", "Plains")], [{0: 1}, {2: 1}])
 
+    def test_a_filter_land_as_the_only_land_makes_colourless_alone(self):
+        # Its {C} casts Sol Ring {1}, no mana creature {G}; beside a Plains
+        # Wooded Bastion makes the {G}, Fire-Lit Thicket does not (two lands
+        # keep the hand in either case).
+        for land in ("Fire-Lit Thicket", "Wooded Bastion"):
+            with self.subTest(land=land):
+                self.assertEqual([dict(one_game([land, card], filler=HOOF)["mulligan_attempts"])
+                                  for card in ("Sol Ring", "Elvish Mystic", "Birds of Paradise", "Plains")],
+                                 [{0: 1}, {2: 1}, {2: 1}, {0: 1}])
+
 
 class CountTests(unittest.TestCase):
     def test_a_turn_without_a_colour_is_counted_for_each_colour(self):
@@ -544,6 +554,53 @@ class CountTests(unittest.TestCase):
                                  (castable, curves))
 
 
+class FilterLandTests(unittest.TestCase):
+    """Fire-Lit Thicket: "{T}: Add {C}. {R/G}, {T}: Add {R}{R}, {R}{G}, or
+    {G}{G}." Wooded Bastion: the same of "{G/W}", {G} and {W}. (mana, {R}, {G},
+    {W}) on the turn the lands of the opening hand are all out."""
+
+    def test_what_pays_for_one(self):
+        # A Mountain or a Forest pays for the Thicket, a Plains does not: {W}
+        # and {C}. Delighted Halfling's {C}, or a colour for a legendary spell
+        # alone, pays for no ability: T1 the Forest casts it, and T2 the Forest
+        # pays, beside the Halfling's one of any colour.
+        for seven, want in ((["Mountain", "Fire-Lit Thicket"], (2, 2, 2, 0)),
+                            (["Forest", "Fire-Lit Thicket"], (2, 2, 2, 0)),
+                            (["Plains", "Fire-Lit Thicket"], (2, 0, 0, 1)),
+                            (["Plains", "Wooded Bastion"], (2, 0, 2, 2)),
+                            (["Forest", "Fire-Lit Thicket", "Delighted Halfling"], (3, 3, 3, 1))):
+            with self.subTest(seven=seven):
+                stats = one_game(seven, filler=HOOF)
+                self.assertEqual(tuple(stats[f"{figure}_by_turn"][2][0] for figure in ("mana", "r", "g", "w")), want)
+
+    def test_one_pays_for_the_other(self):
+        # T3 beside a Plains: its {W} pays the Bastion for {G}{G} or {G}{W}, a
+        # {G} of it the Thicket. Baylen's {R}{G}{W} is {W} kept off the
+        # Bastion, {R}{G} off the Thicket; at most two {R}, three {G}, two {W}.
+        stats = one_game(["Plains", "Fire-Lit Thicket", "Wooded Bastion"], filler=HOOF)
+        self.assertEqual([stats[f"{figure}_by_turn"][3][0] for figure in ("mana", "r", "g", "w")], [3, 2, 3, 2])
+        self.assertEqual(stats["commander_castable_turn"], [3])
+
+    def test_the_land_of_fewer_colours_pays(self):
+        # T3 a Forest, Temple Garden and the Thicket: Baylen's {W} is the
+        # Garden's alone, so the Forest pays the Thicket for {R}{G}.
+        self.assertEqual(one_game(["Forest", "Temple Garden", "Fire-Lit Thicket"], filler=HOOF)[
+            "commander_castable_turn"], [3])
+
+    def test_what_a_rock_leaves_beside_one_pays_for_a_legendary_spell(self):
+        # T1 the Plains, T2 the Forest, which pays the Halfling, T3 the Thicket.
+        # T4, Sol Ring drawn: the Forest pays the Thicket, one of its two the Ring.
+        # Left: the Plains' {W}, the other {R} or {G}, the Ring's {C}{C} and
+        # the Halfling's {W}: Elspeth, Storm Slayer {3}{W}{W}, legendary, and
+        # no Elspeth that is not.
+        elspeth = "Elspeth, Storm Slayer"
+        self.assertEqual(METADATA[elspeth]["mana_cost"], "{3}{W}{W}")
+        plain = {**METADATA, elspeth: {**METADATA[elspeth], "type_line": "Planeswalker — Elspeth"}}
+        self.assertEqual([left_pays(sim, elspeth, 4, ["Plains", "Forest", "Fire-Lit Thicket", "Delighted Halfling"],
+                                    [HOOF] * 3 + ["Sol Ring"], metadata=metadata) for metadata in (METADATA, plain)],
+                         [True, False])
+
+
 class LandOrderTests(unittest.TestCase):
     """The land drop's order on turn 1's empty battlefield, written lowest
     first: a fetch land with nothing to find; a land that would enter tapped
@@ -551,17 +608,19 @@ class LandOrderTests(unittest.TestCase):
     mana, {C} one of them; a tie goes to the later name. Entering tapped here:
     Castle Ardenvale (no Plains), the check lands (none of their types), Canopy
     Vista (no basic land), the slow lands (no other land) and Turbulent Steppe
-    (the same)."""
+    (the same). The two filter lands make {C} alone: nothing pays for their
+    colours."""
 
     ORDER = [
         "Fabled Passage", "Prismatic Vista", "Windswept Heath",
         "Castle Ardenvale",
         "Canopy Vista", "Clifftop Retreat", "Overgrown Farmland", "Rockfall Vale", "Rootbound Crag", "Sunpetal Grove",
         "Turbulent Steppe",
+        "Fire-Lit Thicket", "Wooded Bastion",
         "Eiganjo, Seat of the Empire", "Forest", "Mountain", "Plains",
         "Horizon Canopy", "Inspiring Vantage", "Razorverge Thicket", "Sacred Foundry", "Spectator Seating",
         "Spire Garden", "Stomping Ground", "Temple Garden",
-        "Battlefield Forge", "Brushland", "Fire-Lit Thicket", "Karplusan Forest", "Wooded Bastion",
+        "Battlefield Forge", "Brushland", "Karplusan Forest",
         "Command Tower", "Exotic Orchard"]
 
     def test_the_order_names_every_land_of_the_deck(self):
