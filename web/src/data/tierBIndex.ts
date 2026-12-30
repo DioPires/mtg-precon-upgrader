@@ -6,7 +6,7 @@
 // verifier needs the loop-relevant RAW KB fields the lean feature index drops
 // (per-item provenance, events_emitted, activated costs, triggers, guards). This
 // module loads the committed derivative produced by scripts/build_tier_b_index.py:
-//   - /data/combo-kb/tier-b-index.json  (~4 MB; one record per candidate-member card)
+//   - /data/combo-kb/tier-b-index.json  (one record per loop-seed card or KB card matcher-index.json names)
 //
 // Like the matcher / feature / price indexes it BYPASSES the deckLoader localStorage
 // envelope (a multi-MB write risks evicting deck bundles) and is held in a
