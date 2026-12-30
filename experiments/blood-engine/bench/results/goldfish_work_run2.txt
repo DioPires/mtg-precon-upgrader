@@ -1,0 +1,43 @@
+Command, zsh, from the repository root: zsh $D/work.sh
+Settings: as goldfish_work_run1.txt, with 13 loops a turn in the third binary where that run had 8: the five passes of the turn's record and the readings of the attackers were left out of it
+Wed Dec 30 01:13:38 UTC 2026
+ 1:13  up 12 days, 16:14, 12 users, load averages: 35.78 43.53 48.88
+== the change of the third binary, against goldfish/
+--- board.blood
++++ board.blood
++pub fn Board.idle(board: Board, tables: Tables, times: u64) {
++    for _ in 0..times {
++        for permanent in board.permanents { let _ = tables.cards.at(permanent.card).tap_used.black_box() }
++    }
++}
++
+--- casts.blood
++++ casts.blood
++    board.idle(tables, 1)
++    for mana in pool.mana { let _ = mana.taps.black_box() }
+--- game.blood
++++ game.blood
++    game.board.idle(tables, 13)
++        game.board.idle(tables, 3)
+--- pool.blood
++++ pool.blood
++        if permanent.kind is .Land { board.idle(tables, 1) }
++    board.idle(tables, 4)
+1d0b5e7179ee433624cd17b52585e06c1547b230  old
+87212baa3f4d4af40cdcc580175acd6edba62a95  new
+a32188f3af5e490382921e31cc90079d97857b1e  listed
+old 1.89 real 1.32 user 0.01 sys 20263607244 instructions retired
+new 2.70 real 1.77 user 0.02 sys 23257143116 instructions retired
+listed 2.76 real 1.94 user 0.02 sys 26477665687 instructions retired
+old 1.91 real 1.32 user 0.01 sys 20261802221 instructions retired
+new 3.48 real 1.76 user 0.02 sys 23253210418 instructions retired
+listed 3.82 real 1.96 user 0.02 sys 26466403265 instructions retired
+old 1.91 real 1.32 user 0.02 sys 20271211858 instructions retired
+new 3.58 real 1.75 user 0.02 sys 23276783311 instructions retired
+listed 3.71 real 1.94 user 0.03 sys 26495154682 instructions retired
+056448d7e1d07aa549f27c4cefe1a5f643ff71e8  ans_listed
+056448d7e1d07aa549f27c4cefe1a5f643ff71e8  ans_new
+056448d7e1d07aa549f27c4cefe1a5f643ff71e8  ans_old
+Exit code: 0
+Wed Dec 30 01:14:04 UTC 2026
+ 1:14  up 12 days, 16:14, 12 users, load averages: 37.08 43.02 48.51

@@ -1,0 +1,25 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest -v -s experiments/blood-engine/tests/test_goldfish_blood.py -k 'exports_games or own_shuffles'
+Settings: the export's 10,000 games. Machine paths are cut to '...'
+Wed Dec 30 01:26:59 UTC 2026
+ 1:26  up 12 days, 16:27, 12 users, load averages: 24.33 35.95 42.44
+============================= test session starts ==============================
+platform darwin -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- .../python
+cachedir: .pytest_cache
+rootdir: ...
+configfile: pytest.ini
+collecting ... collected 212 items / 210 deselected / 2 selected
+
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil-2] 
+anvil-2: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: 5792c86fd585721a6ee3ef70b099fb9511d464b38821a4b3bb5a89905ef534ab
+  work, all games: {'asked': 585359, 'match': 868203, 'refresh_pool': 780964, 'assembly_tutor_cost': 296687}
+  the binary's games: 181.2 ms, with the digest 210.2 ms; Python's CPU, recording the trace and the deals: 34.3 s; load 22.4
+PASSED
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_binarys_own_shuffles_play_as_pythons_do[anvil-2] 
+133 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+PASSED
+
+====================== 2 passed, 210 deselected in 50.95s ======================
+Exit code: 0
+Wed Dec 30 01:27:51 UTC 2026
+ 1:27  up 12 days, 16:28, 12 users, load averages: 20.60 33.27 41.08

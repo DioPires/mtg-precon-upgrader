@@ -1,0 +1,37 @@
+Command, zsh, from the repository root: uv run python $D/pymut.py 5 6 7 8
+Settings: one-line edits of bench/ and adapter/, each put back after its run (pymut.py, a throwaway driver, not kept); those of bench/goldfish_compare.py: run 9
+Wed Dec 30 01:46:29 UTC 2026
+ 1:46  up 12 days, 16:47, 12 users, load averages: 14.96 12.23 18.88
+
+bench/goldfish_parity.py: 'if pinned and records != pinned["records"]:' -> 'if False:', -k 'another_exporter'
+E   assert 0 == 1
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_another_exporter_is_held_to_the_pinned_ones_further_games
+1 failed, 22 deselected in 1.12s
+
+bench/goldfish_parity.py: 'fingerprint([records, orders.games])' -> 'fingerprint([records])', -k 'another_exporter'
+E   AssertionError: assert 'd5f0fa0c75ed...597ef642e9bc3' == 'c060b072a4c9...cccc313db53f1'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_another_exporter_is_held_to_the_pinned_ones_further_games
+1 failed, 22 deselected in 0.78s
+
+adapter/goldfish_tables.py: 'profile["drawTapsSelf"] and bool(module["CAST_TURN_ACTIVATION_DRAW"].get(name))' -> 'profile["drawTapsSelf"]', -k 'other_reducers'
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-colourless-noncreature]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-colourless7-artifact]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-instantSorcery-nonartifact]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-x-creature]
+4 failed, 210 deselected in 2.40s
+
+adapter/goldfish_tables.py: 'matches=plain, matches_every_type=every_type)' -> 'matches=plain, matches_every_type=plain)', -k 'other_reducers'
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+E   AssertionError: assert [[Game(shuffl...1,2'])), ...]] == [[Game(shuffl...1,2'])), ...]]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-colourless7-artifact]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-instantSorcery-nonartifact]
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_other_reducers_and_a_tap_that_draws_nothing[anvil-2-x-creature]
+3 failed, 1 passed, 210 deselected in 2.39s
+Exit code: 0
+Wed Dec 30 01:46:37 UTC 2026
+ 1:46  up 12 days, 16:47, 12 users, load averages: 13.13 11.93 18.69

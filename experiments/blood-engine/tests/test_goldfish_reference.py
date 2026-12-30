@@ -27,12 +27,11 @@ import goldfish_reference
 import goldfish_trace
 import python_baseline
 import run
-from goldfish_records import GOLDFISH_GAMES, canon, generator, of_names
+from goldfish_records import EXPORTED, GOLDFISH_GAMES, canon, generator, of_names, published
 from goldfish_tables import tables_of
 from goldfish_wire import TURN_FIELDS, Dealt, Orders, Seeded, Start, game_fault
 
 exporter = goldfish_reference.exporter
-EXPORTED = 10_000               # the games a deck of the committed figures
 
 
 @pytest.fixture(scope="module", params=goldfish_reference.DECKS)
@@ -43,15 +42,6 @@ def deck(request):
 @pytest.fixture(scope="module")
 def anvil():
     return goldfish_reference.load("anvil-chorus")
-
-
-def published(deck) -> str:
-    """The two sections as an export of GOLDFISH_GAMES games writes them."""
-    if GOLDFISH_GAMES == EXPORTED:
-        file = python_baseline.PROJECT_ROOT / "data" / "commanders" / deck.deck_id / "simulation.json"
-        committed = json.loads(file.read_text())
-        return json.dumps([committed["goldfish"], committed["reliabilityMetrics"]["comboAssembly"]])
-    return json.dumps(exporter.compute_goldfish_section(*deck.section_args))
 
 
 def test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures(deck, monkeypatch):

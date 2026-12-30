@@ -1,0 +1,100 @@
+Command, zsh, from the repository root: for b in plain lto; do echo "== $b"; python3 $Q/prof.py $Q/bin/$b $Q/request100k.json $Q/runs/$b 8; python3 $Q/shares.py $Q/runs/$b experiments/blood-engine/bench/results/stage1_profile_2026-12-29/scripts; done
+Settings: macOS sample at 1 ms, 8 fresh processes a binary, 100,000 games each (6,250 off each of the export's 16 seeds, own shuffles), the binary built with --symbols; plain: without --lto thin, which keeps the functions apart; lto: as the listed binary. The scripts in $Q are throwaway ones, the samples are not kept
+Tue Dec 29 23:56:31 UTC 2026
+23:56  up 12 days, 14:57, 12 users, load averages: 29.45 34.20 45.73
+== plain
+{'run': 1, 'utc': '2026-12-29T23:56:35+00:00', 'load_before': 29.44873046875, 'cpu_s': 1.3854, 'peak_bytes': 74465280}
+{'run': 2, 'utc': '2026-12-29T23:56:39+00:00', 'load_before': 31.09423828125, 'cpu_s': 1.3957, 'peak_bytes': 74612736}
+{'run': 3, 'utc': '2026-12-29T23:56:42+00:00', 'load_before': 31.32666015625, 'cpu_s': 1.3859, 'peak_bytes': 73891840}
+{'run': 4, 'utc': '2026-12-29T23:56:46+00:00', 'load_before': 30.97998046875, 'cpu_s': 1.3887, 'peak_bytes': 75202560}
+{'run': 5, 'utc': '2026-12-29T23:56:50+00:00', 'load_before': 30.97998046875, 'cpu_s': 1.3888, 'peak_bytes': 74629120}
+{'run': 6, 'utc': '2026-12-29T23:56:53+00:00', 'load_before': 30.5810546875, 'cpu_s': 1.376, 'peak_bytes': 73383936}
+{'run': 7, 'utc': '2026-12-29T23:56:57+00:00', 'load_before': 31.8154296875, 'cpu_s': 1.3766, 'peak_bytes': 73744384}
+{'run': 8, 'utc': '2026-12-29T23:57:00+00:00', 'load_before': 31.8154296875, 'cpu_s': 1.3818, 'peak_bytes': 74596352}
+8 runs, 17136 samples
+INSIDE
+   33.9% (25.7% to 39.5%)  the search for a payment (Pool.allocate)
+   30.2% (24.4% to 37.7%)  the rest of a game
+   18.3% (10.3% to 20.8%)  the board read for mana (Pool.refresh)
+    4.0% (2.5% to 10.8%)  the assembly line (is_assembled)
+    2.6% (1.3% to 8.4%)  the turn's record (end_turn)
+    2.3% (1.8% to 2.7%)  a land searched for (find_land)
+    2.1% (1.5% to 5.8%)  the answer written
+    2.0% (1.4% to 4.7%)  the shuffle (Dealer.shuffled)
+    1.5% (0.8% to 3.0%)  convoke's ways (tap_ways)
+    0.5% (0.2% to 3.4%)  outside the games: start, stdin, stdout, exit
+STOOD IN
+   19.8% (15.9% to 28.0%)  goldfish_goldfish.Pool.match_pips
+   18.3% (10.3% to 20.8%)  goldfish_goldfish.Pool.refresh
+    7.9% (6.2% to 13.7%)  goldfish_goldfish.reduction
+    5.1% (4.0% to 9.0%)  goldfish_goldfish.Game.gather_candidates
+    4.5% (1.6% to 6.7%)  goldfish_goldfish.Pool.allocate
+    4.1% (3.1% to 5.6%)  std.slice.sort_by
+    3.5% (2.4% to 5.7%)  goldfish_goldfish.Game.play_land
+    2.6% (1.2% to 5.0%)  goldfish_goldfish.Game.end_turn
+    2.4% (1.4% to 4.5%)  goldfish_goldfish.Game.attack
+    1.9% (0.7% to 5.6%)  goldfish_goldfish.ids.CardSet.insert
+    1.9% (1.6% to 2.4%)  goldfish_goldfish.Game.find_land
+    1.5% (1.0% to 7.1%)  goldfish_goldfish.Search.line_up_pips
+    1.5% (0.7% to 4.5%)  goldfish_goldfish.augment
+    1.3% (1.0% to 5.2%)  goldfish_goldfish.Game.is_assembled
+    1.3% (0.9% to 4.1%)  goldfish_goldfish.Dealer.shuffled
+    1.2% (0.8% to 3.7%)  std.json.Writer.u64
+    1.1% (0.4% to 3.0%)  goldfish_goldfish.Pool.spend
+    0.9% (0.6% to 7.2%)  std.remove_in_bounds
+    0.8% (0.5% to 1.1%)  goldfish_goldfish.tap_ways
+    0.7% (0.2% to 2.6%)  goldfish_goldfish.Game.play_turn
+    0.6% (0.5% to 4.2%)  std.bytes.Bytes.push_u64
+    0.6% (0.4% to 1.1%)  goldfish_goldfish.Game.cast_one
+    0.5% (0.3% to 1.4%)  std.rt.splitmix_mix
+    0.5% (0.3% to 2.3%)  std.slice.sort
+== lto
+{'run': 1, 'utc': '2026-12-29T23:57:03+00:00', 'load_before': 32.7109375, 'cpu_s': 1.3624, 'peak_bytes': 73449472}
+{'run': 2, 'utc': '2026-12-29T23:57:06+00:00', 'load_before': 35.29638671875, 'cpu_s': 1.3539, 'peak_bytes': 73891840}
+{'run': 3, 'utc': '2026-12-29T23:57:10+00:00', 'load_before': 35.29638671875, 'cpu_s': 1.3631, 'peak_bytes': 74629120}
+{'run': 4, 'utc': '2026-12-29T23:57:13+00:00', 'load_before': 35.7529296875, 'cpu_s': 1.3526, 'peak_bytes': 74170368}
+{'run': 5, 'utc': '2026-12-29T23:57:15+00:00', 'load_before': 33.6103515625, 'cpu_s': 1.356, 'peak_bytes': 74563584}
+{'run': 6, 'utc': '2026-12-29T23:57:17+00:00', 'load_before': 33.6103515625, 'cpu_s': 1.3361, 'peak_bytes': 73515008}
+{'run': 7, 'utc': '2026-12-29T23:57:20+00:00', 'load_before': 32.11962890625, 'cpu_s': 1.3747, 'peak_bytes': 73564160}
+{'run': 8, 'utc': '2026-12-29T23:57:23+00:00', 'load_before': 32.11962890625, 'cpu_s': 1.3675, 'peak_bytes': 73859072}
+8 runs, 13245 samples
+INSIDE
+   33.6% (27.5% to 36.9%)  the search for a payment (Pool.allocate)
+   22.3% (19.5% to 25.2%)  the rest of a game
+   16.7% (13.1% to 25.5%)  the board read for mana (Pool.refresh)
+    8.6% (5.7% to 13.7%)  reductions (cast_cost)
+    5.0% (1.9% to 10.8%)  the answer written
+    3.2% (1.5% to 6.6%)  a land searched for (find_land)
+    2.9% (2.0% to 5.5%)  the assembly line (is_assembled)
+    2.7% (2.0% to 3.5%)  the shuffle (Dealer.shuffled)
+    1.5% (0.5% to 2.9%)  outside the games: start, stdin, stdout, exit
+    1.3% (1.0% to 2.0%)  convoke's ways (tap_ways)
+    0.8% (0.4% to 0.9%)  the order of the casts (cast_order)
+STOOD IN
+   20.8% (14.2% to 24.6%)  goldfish_goldfish.Pool.match_pips
+   16.7% (13.1% to 25.5%)  goldfish_goldfish.Pool.refresh
+    8.6% (5.7% to 13.7%)  goldfish_goldfish.cast_cost
+    4.8% (3.4% to 7.5%)  goldfish_goldfish.Game.play_turn
+    4.5% (3.7% to 7.5%)  goldfish_goldfish.Game.gather_candidates
+    3.5% (1.8% to 8.3%)  goldfish_goldfish.Pool.allocate
+    3.1% (1.7% to 5.6%)  goldfish_goldfish.Game.play
+    2.9% (1.8% to 4.4%)  <deduplicated_symbol>
+    2.8% (1.7% to 3.5%)  goldfish_goldfish.Game.attack
+    2.8% (1.9% to 4.6%)  goldfish_goldfish.Game.is_assembled
+    2.7% (1.1% to 3.4%)  goldfish_goldfish.Dealer.shuffled
+    2.4% (1.5% to 6.2%)  goldfish_goldfish.Game.find_land
+    2.1% (1.5% to 4.6%)  goldfish_goldfish.Search.line_up_pips
+    1.7% (1.0% to 6.9%)  goldfish_goldfish.augment
+    1.6% (1.0% to 3.9%)  std.json.Writer.u64
+    1.6% (0.8% to 6.3%)  std.bytes.Bytes.push_u64
+    1.5% (0.7% to 3.7%)  std.remove_in_bounds
+    1.1% (0.9% to 2.0%)  goldfish_goldfish.tap_ways
+    0.9% (0.3% to 5.9%)  std.slice.sort
+    0.9% (0.3% to 1.3%)  goldfish_goldfish.Pool.spend
+    0.8% (0.5% to 2.2%)  qfnthunk
+    0.8% (0.4% to 0.9%)  goldfish_goldfish.plain_cast_order
+    0.7% (0.2% to 2.9%)  _platform_memmove
+    0.5% (0.0% to 1.0%)  goldfish_goldfish.Board.enters_tapped
+Exit code: 0
+Tue Dec 29 23:57:23 UTC 2026
+23:57  up 12 days, 14:58, 12 users, load averages: 31.47 34.20 45.02

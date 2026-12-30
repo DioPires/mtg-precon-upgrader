@@ -4,12 +4,19 @@
 coverage does not see.
 
     uv run python experiments/blood-engine/bench/goldfish_reach.py --deck ID [--games N] --json OUT
+    uv run --with pytest python experiments/blood-engine/bench/goldfish_reach.py --tests FILE ... [PYTEST_ARG ...]
+        --json OUT
 
 The functions that ``simulate_goldfish_game`` can reach are compiled again, in
 memory, from a copy of their syntax tree in which each condition also counts
 itself, and stand in the exporter's place while the export's chunks are played.
 No file of the exporter is written. The games must be those of the exporter as it
 is, records, questions and counts of work alike, or the script stops.
+
+With --tests it is the games that these tests have Python play, all together; the
+tests must pass. What they play from tables (``goldfish_fields.playing_from``) asks
+a table in the place of ``spell_matches_reducer``, which is then not counted.
+What a function is called for outside a game is counted in neither.
 
 A site is one of these, with how often it gave each of its outcomes ("true" and
 "false" but for a loop):
@@ -122,11 +129,12 @@ class Counting(ast.NodeTransformer):
 @contextmanager
 def counted(source: str = SOURCE, start: str = GAME) -> Iterator[list[dict]]:
     """The sites of the functions of ``source`` that ``start`` can reach, counted
-    while they stand in the exporter's place."""
-    sites = []
+    in each call of ``start`` while they stand in the exporter's place."""
+    sites, under_way = [], []
 
     def saw_outcome(site: int, value):
-        sites[site]["outcomes"]["true" if value else "false"] += 1
+        if under_way:
+            sites[site]["outcomes"]["true" if value else "false"] += 1
         return value
 
     def saw_items(site: int, items: Iterable) -> Iterator:
@@ -140,8 +148,9 @@ def counted(source: str = SOURCE, start: str = GAME) -> Iterator[list[dict]]:
             raise
         finally:
             # Not by ``+=``: a KeyError in a generator that is dropped would only be printed, and the count lost.
-            seen = sites[site]["outcomes"]
-            seen[outcome] = seen.get(outcome, 0) + 1
+            if under_way:
+                seen = sites[site]["outcomes"]
+                seen[outcome] = seen.get(outcome, 0) + 1
     counting, body = Counting(source, sites), []
     for name, node in sorted(functions_of_a_game(source, start).items(), key=lambda item: item[1].lineno):
         # An enum made anew has members that are none of those that the exporter's tables (PIECE_SUPPLY) are keyed by.
@@ -152,6 +161,15 @@ def counted(source: str = SOURCE, start: str = GAME) -> Iterator[list[dict]]:
     code = compile(ast.fix_missing_locations(ast.Module(body, [])), "a counting copy of the exporter", "exec")
     with patch.dict(vars(exporter), {"saw_outcome": saw_outcome, "saw_items": saw_items}):
         exec(code, vars(exporter))
+        game = vars(exporter)[start]
+
+        def counted_game(*args):
+            under_way.append(True)
+            try:
+                return game(*args)
+            finally:
+                under_way.pop()
+        vars(exporter)[start] = counted_game
         yield sites
 
 
@@ -164,6 +182,18 @@ def reach(deck_id: str, games: int, source: str = SOURCE) -> dict:
     if found != expected:
         sys.exit(f"{deck_id}: the counting copy plays other games than the exporter")
     return {"deck": deck_id, "games": games, "seeds": [chunk.seed for chunk in chunks], "sites": sites}
+
+
+def reach_of_tests(pytest_args: list[str]) -> dict:
+    """The sites of the games that the tests play. The exporter's own tests, where one imports them, are given this
+    exporter."""
+    import pytest
+    with patch.dict(sys.modules, {"scripts.export_simulation_results": exporter}), counted() as sites:
+        code = pytest.main([*pytest_args, "-q", "-p", "no:cacheprovider"])
+    if code:
+        sys.exit(f"the tests ended with {code!r}")
+    [games] = [site for site in sites if site["function"] == GAME and site["text"] == "range(1, NUM_TURNS + 1)"]
+    return {"deck": "the tests' decks", "games": sum(games["outcomes"].values()), "sites": sites}
 
 
 def show(report: dict) -> None:
@@ -185,14 +215,19 @@ def show(report: dict) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="Count the outcomes of the conditions a goldfish game reads")
-    parser.add_argument("--deck", required=True, choices=goldfish_reference.DECKS)
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--deck", choices=goldfish_reference.DECKS)
+    what.add_argument("--tests", nargs="+", metavar="FILE", help="The games of these tests, not a deck's")
     parser.add_argument("--games", type=python_baseline.positive, default=exporter.GOLDFISH_GAMES,
                         help="Games, over the export's 16 chunks (default: the export's 10000)")
     parser.add_argument("--json", type=Path, required=True, metavar="OUT", help="Write every site to this new file")
-    args = parser.parse_args()
+    args, others = parser.parse_known_args()
+    if others and not args.tests:
+        parser.error(f"unrecognized arguments: {' '.join(others)}")
     with python_baseline.results_file(parser, args.json) as write:
         load = os.getloadavg()
-        report = {"command": " ".join(["python", *sys.argv]), "loadavg_before": load, **reach(args.deck, args.games)}
+        report = {"command": " ".join(["python", *sys.argv]), "loadavg_before": load,
+                  **(reach_of_tests([*args.tests, *others]) if args.tests else reach(args.deck, args.games))}
         write(report)
         show(report)
 

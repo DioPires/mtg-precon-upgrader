@@ -1,0 +1,19 @@
+Command, zsh, from the repository root: uv run --with pytest python $D/srcline.py
+Settings: as run 12, with the comments cut outside strings alone, and one more line
+Wed Dec 30 02:42:03 UTC 2026
+ 2:42  up 12 days, 17:42, 12 users, load averages: 18.20 20.41 22.22
+None: 
+  blood check: ['ok: check']; the test passes
+game: let _ = card_at(tables.numbers, 3)?
+  blood check: ['ok: check']; the test fails at: assert times_named("card_at") == {"tables": 5}
+game: let _ = cards_at(tables.numbers, [3])?
+  blood check: ['ok: check']; the test fails at: assert times_named("cards_at") == {"tables": 3}
+game: let _ = card_set(tables.numbers, [3])?
+  blood check: ['ok: check']; the test fails at: assert times_named("card_set") == {"tables": 5}
+game: let _ = ("Front // Back", card_at(tables.numbers, 3)?)
+  blood check: ['ok: check']; the test fails at: assert times_named("card_at") == {"tables": 5}; with each line cut at its first //, as before, it passes
+tables: priv fn more(tables: Tables) -> goldfish.ids.CardId fails { Refusal } { card_at(tables.numbers, 3)? }
+  blood check: ['ok: check']; the test fails at: assert times_named("card_at") == {"tables": 5}
+Exit code: 0
+Wed Dec 30 02:42:08 UTC 2026
+ 2:42  up 12 days, 17:42, 12 users, load averages: 18.42 20.42 22.21

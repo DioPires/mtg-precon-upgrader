@@ -1,0 +1,16 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q -s experiments/blood-engine/tests/test_goldfish_blood.py -k 'published or own_shuffles or as_often'
+Settings: BLOOD_PARITY_GAMES=10000; exporter and decks as at commit 6bc140d2
+Tue Dec 29 21:44:12 UTC 2026
+21:44  up 12 days, 12:44, 14 users, load averages: 8.03 7.14 10.98
+
+anvil: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: 5792c86fd585721a6ee3ef70b099fb9511d464b38821a4b3bb5a89905ef534ab
+  work, all games: {'asked': 585359, 'match': 868203, 'refresh_pool': 780964, 'assembly_tutor_cost': 296687}
+  the binary's games: 115.6 ms, with the digest 163.5 ms; Python's CPU, recording the trace and the deals: 26.7 s; load 8.9
+....
+133 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+.
+5 passed, 204 deselected in 35.02s
+Exit code: 0
+Tue Dec 29 21:44:47 UTC 2026
+21:44  up 12 days, 12:45, 14 users, load averages: 9.43 7.54 10.97

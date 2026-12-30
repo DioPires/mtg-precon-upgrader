@@ -1,0 +1,78 @@
+/// Mana and what is paid with it.
+namespace goldfish
+
+/// The six symbols in the order that every table, cost and trace has them in. A
+/// symbol is its place here.
+pub const WUBRGC: [u8; 6] = b"WUBRGC"
+
+/// Some of the six: what one mana may be, or the colours of a card.
+@derive(Copy, Eq)
+pub struct Colours {
+    /// The bit `1 << symbol` for each.
+    priv bits: u8
+}
+
+pub fn Colours.none() -> Colours {
+    Colours { bits: 0 }
+}
+
+/// Those of a text of the letters, or `.None` for a text with another letter.
+pub fn Colours.of(letters: str) -> Option<Colours> {
+    let bits: u8 = 0
+    let text: [u8] = letters
+    for letter in text {
+        let found = false
+        for symbol in 0..6 {
+            if WUBRGC[symbol] == letter {
+                bits |= 1u8 << symbol.to_u8()
+                found = true
+            }
+        }
+        if !found { return .None }
+    }
+    .Some(Colours { bits })
+}
+
+@inline(always)
+pub fn Colours.has(colours: Colours, symbol: u64) -> bool {
+    colours.bits.to_u64() >> symbol & 1 == 1
+}
+
+pub fn Colours.with(colours: Colours, others: Colours) -> Colours {
+    Colours { bits: colours.bits | others.bits }
+}
+
+pub fn Colours.among(colours: Colours, others: Colours) -> Colours {
+    Colours { bits: colours.bits & others.bits }
+}
+
+pub fn Colours.without(colours: Colours, others: Colours) -> Colours {
+    Colours { bits: colours.bits & ~others.bits }
+}
+
+/// How many: 0 to 6.
+pub fn Colours.len(colours: Colours) -> u64 {
+    colours.bits.popcount().to_u64()
+}
+
+/// Mana to pay. None of it is a hybrid symbol or {X}: the adapter refuses a deck
+/// with one.
+@derive(Copy)
+pub struct Cost {
+    pub generic: u32
+    /// By symbol.
+    pub pips: [u32; 6]
+    /// The sum of the seven, at most `MOST`.
+    pub total: u32
+}
+
+/// What a hold of an assembled line costs.
+pub fn Cost.nothing() -> Cost {
+    Cost { generic: 0, pips: [0; 6], total: 0 }
+}
+
+/// With so much generic mana less, as far as there is any (`reduced_cost`).
+pub fn Cost.less(cost: Cost, generic: u64) -> Cost {
+    let off = std.num.min(generic, cost.generic.to_u64()).to_u32()
+    Cost { generic: cost.generic - off, total: cost.total - off, ..cost }
+}

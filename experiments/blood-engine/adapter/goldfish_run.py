@@ -7,8 +7,16 @@ from typing import NamedTuple
 import run
 from goldfish_wire import Answer, Request, decoded, sendable
 
-# Every goldfish binary by its label, as ``run.STAGES`` has the mana engine's.
-STAGES: dict[str, run.Stage] = {}
+# Every goldfish binary by its label, as ``run.STAGES`` has the mana engine's: the
+# tests run each of them, by ``run.binary_of(label, stages=STAGES)``. Built in ``folder`` by ``blood build FLAGS -o BINARY``.
+ANVIL = "anvil-2"
+STAGES = {
+    # anvil-chorus, the whole game. The commit is written once the source has one. Its first binary, "anvil", did
+    # less than Python at five places (results-stage2.md, "Step 1, after its first review"); its source has no commit.
+    ANVIL: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+                     run.EXPERIMENT / "goldfish" / "build" / "anvil-2" / "goldfish",
+                     "87212baa3f4d4af40cdcc580175acd6edba62a95"),
+}
 
 
 class Result(NamedTuple):

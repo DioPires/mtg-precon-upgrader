@@ -1,0 +1,23 @@
+Command, zsh, from the repository root: cat $D/counts.py; uv run python $D/counts.py
+Settings: the work counts of the export's 10,000 games, on Python's libraries and on the binary's own shuffles; counts.py, a throwaway script, printed first
+Wed Dec 30 01:46:13 UTC 2026
+ 1:46  up 12 days, 16:46, 12 users, load averages: 17.69 12.58 19.11
+import sys
+B="experiments/blood-engine/"; sys.path[:0]=[B+"adapter",B+"bench"]
+import goldfish_reference as r, goldfish_run
+from goldfish_tables import tables_of
+from goldfish_wire import request_of
+d=r.load("anvil-chorus"); q=request_of(tables_of(d.decklist,d.context,d.threshold), r.export_chunks(10000),"digest")
+games=[g for c in goldfish_run.played(goldfish_run.binary_of(goldfish_run.ANVIL),q).answer.chunks for g in c]
+recorded={"asked":585359,"match":868203,"refresh_pool":780964,"assembly_tutor_cost":296687}   # goldfish_blood_run3.txt
+for n,t in recorded.items():
+    own=sum(getattr(g.work,n) for g in games); print(f"{n}: recorded {t/1e4:.2f} a game, own shuffles {own/1e4:.2f} ({(own/t-1)*100:+.2f}%)")
+print("libraries a game, own shuffles:", sum(g.shuffles for g in games)/1e4)
+asked: recorded 58.54 a game, own shuffles 59.17 (+1.09%)
+match: recorded 86.82 a game, own shuffles 87.55 (+0.84%)
+refresh_pool: recorded 78.10 a game, own shuffles 78.20 (+0.13%)
+assembly_tutor_cost: recorded 29.67 a game, own shuffles 29.70 (+0.11%)
+libraries a game, own shuffles: 1.5602
+Exit code: 0
+Wed Dec 30 01:46:14 UTC 2026
+ 1:46  up 12 days, 16:46, 12 users, load averages: 17.69 12.58 19.11

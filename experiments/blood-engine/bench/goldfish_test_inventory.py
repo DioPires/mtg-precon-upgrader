@@ -25,8 +25,9 @@ passed, after the game), games played in another process (a pool's), and games o
 a test that replaces ``simulate_goldfish_game`` itself. "later" is by kind of
 value: a kind that a later deck has can still hold a value that no deck has. For
 each test, of any group: ``deal_pinned``, whether each of its games is dealt by the
-test; ``tables_changed``, the exporter's tables that it changes; and
-``also_replaced``, the functions that it replaces and no game reaches.
+test; ``tables_changed``, the exporter's tables that it changes;
+``also_replaced``, the functions that it replaces and no game reaches; and
+``refused``, how many of its games the encoder refuses.
 """
 
 import argparse
@@ -187,7 +188,8 @@ def main():
         for test, games in inventory.games.items():
             group, why = group_of(games, later)
             _, others, tables = map(sorted, parted(games))
-            tests[test] = {"group": group, "for": why, "games": len(games), "tables_changed": tables,
+            tests[test] = {"group": group, "for": why, "games": len(games),
+                           "refused": sum(game["refusal"] is not None for game in games), "tables_changed": tables,
                            "also_replaced": others, "deal_pinned": all(game["pinned"] for game in games),
                            "deck_is_dealt": all(game["deck_is_dealt"] for game in games)}
         write({"command": " ".join(["python", *sys.argv]), "later_decks_have": sorted(later),
@@ -195,7 +197,9 @@ def main():
         print(f"\n{len(tests)} tests play a whole game, {sum(test['games'] for test in tests.values())} games")
         for group in GROUPS:
             of = [test for test in tests.values() if test["group"] == group]
-            print(f"{group}: {len(of)} tests, {sum(test['games'] for test in of)} games")
+            print(f"{group}: {len(of)} tests, {sum(test['games'] for test in of)} games, "
+                  f"{sum(test['refused'] for test in of)} refused by the encoder; tests with none refused: "
+                  f"{sum(not test['refused'] for test in of)}")
             for key in ("for", "tables_changed", "also_replaced"):
                 print(f"  {key}: {dict(Counter(each for test in of for each in test[key]).most_common())}")
         print("tests with a game whose hand and library are not its decklist:",

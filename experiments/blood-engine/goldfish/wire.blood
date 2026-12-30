@@ -1,0 +1,158 @@
+/// The wire request (adapter/goldfish_wire.py and goldfish_tables.py, whose
+/// docstrings are the contract): one struct here is one dataclass there. An unknown
+/// key is refused, and a missing one unless its type is an `Option`. What a number
+/// or a text may be is held in `Tables.of` and by the deals.
+namespace goldfish.wire
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+pub enum Trace { Off, Digest, Full }
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Cost {
+    pub generic: u32
+    pub W: u32
+    pub U: u32
+    pub B: u32
+    pub R: u32
+    pub G: u32
+    pub C: u32
+}
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "snake_case", deny_unknown_fields)
+pub enum Entry {
+    Untapped
+    Tapped
+    NeedsLegendaryCreature
+    NeedsLandType { types: Vec<str> }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct LandSearch {
+    pub to_battlefield: u32
+    pub to_hand: u32
+    pub basic_only: bool
+    pub types: Vec<str>
+    pub enters_tapped: bool
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Card {
+    pub name: str
+    pub mana_value: u32
+    pub cost: Cost
+    pub colours: str
+    pub is_land: bool
+    pub is_permanent: bool
+    pub is_creature: bool
+    pub is_legendary: bool
+    pub is_interaction: bool
+    pub is_threat: bool
+    pub is_draw: bool
+    pub makes: Vec<str>
+    pub mana_delay: u32
+    pub taps_for_mana: bool
+    pub vigilance: bool
+    pub enters_tapped: bool
+    pub entry: Option<Entry>
+    pub land_types: Vec<str>
+    pub library_land: bool
+    pub library_basic: bool
+    pub library_types: Vec<str>
+    pub search: Option<LandSearch>
+    pub draws: u32
+    pub impact: u32
+    pub combat: u32
+    pub tap_used: bool
+    pub reserved: bool
+    pub mulligan_keep: bool
+    pub line_member: bool
+    pub early: bool
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Reducer {
+    pub card: u64
+    pub generic: u32
+    pub matches: Vec<u64>
+    pub matches_every_type: Vec<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct AssemblyLine {
+    pub slots: Vec<Vec<u64>>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Tables {
+    pub turns: u32
+    pub lethal_damage: u32
+    pub meaningful_pressure: u32
+    pub commander: u64
+    pub commander_colours: str
+    pub cards: Vec<Card>
+    pub decklist: Vec<u64>
+    pub reducers: Vec<Reducer>
+    pub convoke: Vec<u64>
+    pub every_type_cards: Vec<u64>
+    pub assembly_lines: Vec<AssemblyLine>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Start {
+    pub hand: Vec<u64>
+    pub library: Vec<u64>
+}
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "snake_case", deny_unknown_fields)
+pub enum Deals {
+    Seeded { seed: u64, games: u64 }
+    /// A game's libraries, each from its bottom to its top.
+    Orders { games: Vec<Vec<Vec<u64>>> }
+    Dealt { games: Vec<Start> }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Request {
+    pub version: u64
+    pub trace: Trace
+    pub tables: Tables
+    pub chunks: Vec<Deals>
+}
+
+priv const VERSION: u64 = 1
+
+/// The request of a text. One of another version is refused as that, whatever else
+/// it holds. A fault in a deal, by the key that it is under, is said to be one.
+pub fn Request.read(text: [u8]) -> Request fails { goldfish.Refusal } {
+    let version = version_of(text) catch { bad => fail goldfish.Refusal { message: bad.format() } }
+    if version != VERSION {
+        fail goldfish.Refusal { message: "a request of version $version: this binary reads version $VERSION" }
+    }
+    std.json.decode_bytes<Request>(text) catch {
+        bad => fail goldfish.Refusal { message: "${if in_a_deal(bad) { "deal: " } else { "" }}${bad.format()}" },
+    }
+}
+
+priv fn version_of(text: [u8]) -> u64 fails { std.json.Bad } {
+    std.json.Cursor.new(text).field("version")?.as_u64()?
+}
+
+/// The keys of `Deals`; `tables` has none of their names.
+priv fn in_a_deal(bad: std.json.Bad) -> bool {
+    let .Some(field) = bad.field else { return false }
+    match field {
+        "seed" | "games" | "hand" | "library" => true,
+        _ => false,
+    }
+}

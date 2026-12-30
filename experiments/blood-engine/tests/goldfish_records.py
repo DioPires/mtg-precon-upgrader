@@ -1,11 +1,16 @@
 """What the goldfish tests share."""
 
+import json
+import os
 import random
 
 import goldfish_reference
+import python_baseline
 from records import GAMES
 
+RANDOM_DECKS = int(os.environ.get("BLOOD_RANDOM_DECKS", "40"))      # of goldfish_decks.at_random: seeds from 0
 GOLDFISH_GAMES = min(GAMES, goldfish_reference.exporter.GOLDFISH_GAMES)      # a deck; the export's 10,000 at most
+EXPORTED = 10_000               # the games a deck of the committed figures
 
 
 def canon(value) -> str:
@@ -25,3 +30,13 @@ def generator() -> int:
 
 def of_names(deck: goldfish_reference.Deck, cards: list[str]) -> list[int]:
     return [deck.names.index(card) for card in cards]
+
+
+def published(deck: goldfish_reference.Deck) -> str:
+    """The two sections as an export of GOLDFISH_GAMES games writes them. The
+    exporter's own count of games is the caller's to set."""
+    if GOLDFISH_GAMES == EXPORTED:
+        file = python_baseline.PROJECT_ROOT / "data" / "commanders" / deck.deck_id / "simulation.json"
+        committed = json.loads(file.read_text())
+        return json.dumps([committed["goldfish"], committed["reliabilityMetrics"]["comboAssembly"]])
+    return json.dumps(goldfish_reference.exporter.compute_goldfish_section(*deck.section_args))

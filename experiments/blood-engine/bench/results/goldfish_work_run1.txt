@@ -1,0 +1,43 @@
+Command, zsh, from the repository root: zsh $D/work.sh
+Settings: 100,000 games, own shuffles, one core; user CPU s and instructions of a whole process (/usr/bin/time -l), instructions being what load does not move. old: the binary anvil; new: anvil-2; listed: anvil-2 with the loops of Python's that the port still leaves out, as many as Python makes, each of which reads one flag a permanent. Throwaway scripts, not kept, but the change is below; answers are compared by sha1
+Wed Dec 30 01:12:27 UTC 2026
+ 1:12  up 12 days, 16:13, 12 users, load averages: 41.23 46.75 50.42
+== the change of the third binary, against goldfish/
+--- board.blood
++++ board.blood
++pub fn Board.idle(board: Board, tables: Tables, times: u64) {
++    for _ in 0..times {
++        for permanent in board.permanents { let _ = tables.cards.at(permanent.card).tap_used.black_box() }
++    }
++}
++
+--- casts.blood
++++ casts.blood
++    board.idle(tables, 1)
++    for mana in pool.mana { let _ = mana.taps.black_box() }
+--- game.blood
++++ game.blood
++    game.board.idle(tables, 8)
++        game.board.idle(tables, 3)
+--- pool.blood
++++ pool.blood
++        if permanent.kind is .Land { board.idle(tables, 1) }
++    board.idle(tables, 4)
+1d0b5e7179ee433624cd17b52585e06c1547b230  old
+87212baa3f4d4af40cdcc580175acd6edba62a95  new
+1b45bfdf201244419e2874ad0e2220d325a87528  listed
+old 1.42 real 1.29 user 0.02 sys 20283122511 instructions retired
+new 1.82 real 1.73 user 0.02 sys 23268204376 instructions retired
+listed 1.97 real 1.87 user 0.02 sys 26122022720 instructions retired
+old 1.40 real 1.29 user 0.02 sys 20297127072 instructions retired
+new 1.78 real 1.69 user 0.02 sys 23272464386 instructions retired
+listed 3.92 real 1.92 user 0.03 sys 26148831086 instructions retired
+old 1.89 real 1.31 user 0.02 sys 20285286665 instructions retired
+new 3.05 real 1.73 user 0.02 sys 23257177289 instructions retired
+listed 3.83 real 1.91 user 0.03 sys 26157171278 instructions retired
+056448d7e1d07aa549f27c4cefe1a5f643ff71e8  ans_listed
+056448d7e1d07aa549f27c4cefe1a5f643ff71e8  ans_new
+056448d7e1d07aa549f27c4cefe1a5f643ff71e8  ans_old
+Exit code: 0
+Wed Dec 30 01:12:48 UTC 2026
+ 1:12  up 12 days, 16:13, 12 users, load averages: 34.59 44.86 49.66

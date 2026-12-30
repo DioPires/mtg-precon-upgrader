@@ -2,7 +2,7 @@
 
 The ledger of this work; stage 2's own is [`results-stage2.md`](results-stage2.md), of which this file has a summary. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows, and the old ones stay. `README.md` and `roadmap.md` quote this file.
 
-How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared, busy machine: an Apple M5 Pro, macOS 27.3, Python 3.13.13. Python is `scripts/mana_engine_lib.py` at commit `867d9008`; Blood is 0.0.26, binary sha1 `0914dc2b`, unless a line says otherwise. Raw files are under `bench/results/`. Times of day are UTC.
+How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, busy but for run 4 of stage 2, quoted under Stage 2: an Apple M5 Pro, macOS 27.3, Python 3.13.13. Python is `scripts/mana_engine_lib.py` at commit `867d9008`; Blood is 0.0.26, binary sha1 `0914dc2b`, unless a line says otherwise. Raw files are under `bench/results/`. Times of day are UTC.
 
 ## Stage 0: Python as it is
 
@@ -822,9 +822,9 @@ n = 1 each, 2026-12-29, the binary `11f21cb3`, one run after another. Each raw f
 |---|---|---|---|---|
 | Same records as stage 1, `-k payment test_same_records.py`, 100,000 games a deck, 14:15 | 3 passed; every answer the same bytes, in one request and in a request a chunk | 10.82 s | 20 before, 18 after | `same_records_11f21cb3_run1.txt` |
 | Refusal cases, cards by number, storage between games, paying, shadow run, seeded, wire and the table of the binaries, `-k payment`, the tests' own few games, 14:15 to 14:16 | 185 passed; shadow run 41 records and 6 refusals, 103 and 1, 30 and 1, as stage 1 | 2.16 s | 18 before, 17 after | `refusals_payment_paying_storage_shadow_seeded_wire_11f21cb3_run1.txt` |
-| Full parity, `-k payment test_parity.py`, 100,000 games a deck, 14:16 to 14:23 | 4 passed, every test of the file that runs a binary | 446.54 s, beside other sessions' work | 17 before, 41 after | `parity_867d9008_11f21cb3_run1.txt` |
+| Full parity, `-k payment test_parity.py`, 100,000 games a deck, 14:16 to 14:23 | 4 passed, every test of the file that runs a binary | 446.54 s, beside other work | 17 before, 41 after | `parity_867d9008_11f21cb3_run1.txt` |
 | Quick, every test file, all five binaries, parity and same records at 320 games a deck, 14:23 to 14:25 | 1,124 passed | 109.37 s | 41 before, 44 after | `quick_all_labels_11f21cb3_run1.txt` |
-| The same again, by the session that had the change reviewed, before the second review (time not recorded) | 1,124 passed | 84.74 s | 26 | raw output not kept |
+| The same again, before the second review (time not recorded) | 1,124 passed | 84.74 s | 26 | raw output not kept |
 | Which tests `-k LABEL` picks, `--collect-only`, 14:25 | 192 of 1,124 for each of the five labels | | | `collected_by_label_run6.txt` |
 | The 59 requests that Python or the adapter refuses, every binary, 14:25 | `payment` refuses all of them, and the 59 tests pass; the earlier binaries play them | under 2 s | 47 | `refused_text_11f21cb3_run1.txt` |
 | The same on the second build, 14:12, before the third's source was written | it plays 50 and refuses the 9 with a symbol twice: 50 of the 59 tests fail | under 2 s | 12 | `refused_text_23f8ea9b_run1.txt` |
@@ -863,7 +863,7 @@ The first build, `5fd7533b`, whose source lacks the reader's check alone:
 | An earlier set of the first script, 13:27 | two edits did not build; the hand not priced first passed both tests it was given, in which an earlier point had read the cost or the first card was itself unpriced: a case in which no earlier point has was written in the place of one | not timed | 10 after | raw output not kept |
 | Which tests `-k LABEL` picks, `--collect-only`, 13:37 | 132 of 824 for each of the five labels | | | `collected_by_label_run4.txt` |
 | Quick, every test file, all five binaries, parity and same records at 320 games a deck, 13:36 to 13:37 | 824 passed | 61.01 s | 3 | raw output not kept |
-| The same again, by the session that reviewed the change, 13:55 | 824 passed | 66.02 s | 7 | raw output not kept |
+| The same again, 13:55 | 824 passed | 66.02 s | 7 | raw output not kept |
 
 No coverage run: of the Python measured, only a new entry of the table in `adapter/run.py` changed.
 
@@ -1038,7 +1038,7 @@ n = 1 each, 2026-12-29, the binary `5ba75ad1`. Each raw file starts with its com
 | Mutations, 15:35 to 15:39: 59 edits, 56 of one place and 3 of two, each against one named test; and two that no test is expected to tell, against every test of the file | the 59 all caught, on the tests' first form: 36 by a comparison (17 of them the one with Python's record, in `test_refusals.py`), 19 by the adapter's check of a record, 4 by the binary (two bounds, two refusals of what must be played). Superseded by run 3 | 246 s | 29 before, 31 after | `mutations_records_5ba75ad1_run1.txt` |
 | The 19 again, 15:40, against the answers' bytes | 16 fail there too. The other three, the two of the curve-out and the first figure alone, change nothing in those decks' few games | 10 s | 28 before, 29 after | `mutations_records_5ba75ad1_run2.txt` |
 | Which tests a label picks, `--collect-only`, 15:36 | before the review's fixes: 217 of 1,502 for each of the six labels with `-k "[LABEL or LABEL]"`; 238 with `-k records`: 21 tests of other labels or of none have "records" in their name | | | `collected_by_label_run8.txt`; `_run7.txt`: with the bracket before the label alone |
-| Quick again, by the session that reviewed the change, 15:49 to 15:52 | 1,502 passed | 183.01 s | 30 | not kept |
+| Quick again, 15:49 to 15:52 | 1,502 passed | 183.01 s | 30 | not kept |
 | `test_record_arrays.py` in its first form, all six binaries | 150 passed | 8.23 to 8.41 s | not noted | not kept |
 
 After the first review round, which changed tests and documents and not the source, the same binary:
@@ -1051,7 +1051,7 @@ After the first review round, which changed tests and documents and not the sour
 | Quick, every test file, all six binaries, parity and same records at 320 games a deck, 16:17 to 16:20 | 1,562 passed | 169.79 s | 46 before, 23 after | `quick_all_labels_5ba75ad1_run2.txt` |
 | Which tests a label picks, 16:17 | 227 of 1,562 for each label with `-k "[LABEL or LABEL]"`; 248 with `-k records` | | | `collected_by_label_run9.txt` |
 | The mana that each decklist's cards make together, every copy counted: the entries of the adapter's table of what a card makes, summed over the decklist | anvil-chorus 42, zada-hedron-grinder 36, broodfire-hatchery 42 | | | `decklists_mana_run1.txt` |
-| Quick again, by the session that reviewed the change, 16:22 to 16:25 | 1,562 passed | 194.62 s | 18 before | not kept |
+| Quick again, 16:22 to 16:25 | 1,562 passed | 194.62 s | 18 before | not kept |
 
 After the second round, which changed tests and documents alone, the same binary:
 
@@ -1331,7 +1331,7 @@ n = 1 each, 2026-12-29, the binary `acf305fb` unless a row says otherwise. Each 
 | Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 17:40 to 17:43 | 1,996 passed | 169.52 s | 10 before, 7 after | `quick_all_labels_acf305fb_run1.txt` |
 | Quick, under `coverage`, the same, 17:43 to 17:48 | 1,996 passed; 1,001 statements, 0 missed: `adapter/run.py` 160, `adapter/wire.py` 183, `bench/compare.py` 289, `bench/compare_layouts.py` 70, `bench/compare_stages.py` 124, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 17 data files unread, which can only hide lines: their names held a machine and a process number, as those of side processes do, and were taken out of the raw file; which processes wrote them can no longer be told | 311.47 s | 7 before, 22 after | `coverage_threads_acf305fb_run1.txt` |
 | Which tests a label picks, `--collect-only`, 17:40 | 252 of 1,996 for each label with `-k "[LABEL or LABEL]"`, 267 for `threads`; 313 with `-k records` | | | `collected_by_label_run11.txt` |
-| Quick again, by the session that directs this work, on the change as first staged, 17:52 to 17:56 | 1,996 passed | 258.08 s | 27 before, 15 after | raw output not kept |
+| Quick again, on the change as first staged, 17:52 to 17:56 | 1,996 passed | 258.08 s | 27 before, 15 after | raw output not kept |
 | **After the review of 2026-12-29**, the same binary; tests, `bench/` and documents changed: | | | | |
 | Same records as stage 1, 100,000 games a deck, 18:43 to 18:44, on 1 thread and on 16, now with the exit code, stderr and every record of both checked | 3 passed; the same bytes | 24.03 s | 62 before, 69 after | `same_records_acf305fb_run2.txt` |
 | Mutations against `test_same_records.py`, 320 games a deck, 18:17 to 18:18: 6 edits of the source, four of them on several threads alone, on three decks | all caught on each deck, at the exit code and stderr, the records, or the bytes | 20 s | 24 before, 21 after | `mutations_same_records_acf305fb_run1.txt` |
@@ -1341,7 +1341,7 @@ n = 1 each, 2026-12-29, the binary `acf305fb` unless a row says otherwise. Each 
 | Which tests a label picks, `--collect-only`, 18:44 | 252 of 2,018 for each label with `-k "[LABEL or LABEL]"`, 267 for `threads`; 313 with `-k records` | | | `collected_by_label_run12.txt` |
 | Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 18:44 to 19:18 | 2,018 passed | 397.00 s by pytest's own count; the clock went on 34 min, inferred: the machine slept meanwhile | 75 before, 139 after | `quick_all_labels_acf305fb_run2.txt` |
 | Quick, under `coverage`, the same, 19:18 to 19:26 | 2,018 passed; 1,074 statements, 0 missed: `adapter/run.py` 160, `adapter/wire.py` 183, `bench/compare.py` 289, `bench/compare_layouts.py` 102, `bench/compare_stages.py` 124, `bench/held_memory.py` 41, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 19 of 2,550 data files unread, which can only hide lines: databases cut short, the twelve measured of 0 to 48 KiB in whole pages, so of processes that ended while they wrote (inferred) | 505.06 s | 139 before, 38 after | `coverage_threads_acf305fb_run2.txt` |
-| Quick again, by the session that directs this work, on that state, 19:29 to 19:33 | 2,018 passed | 229.30 s | 30 before, 18 after | raw output not kept |
+| Quick again, on that state, 19:29 to 19:33 | 2,018 passed | 229.30 s | 30 before, 18 after | raw output not kept |
 | **After the second round, 2026-12-29**, the same binary; the memory's instrument, its tests and documents changed: | | | | |
 | Mutations of the harness, 20:11 to 20:27: 152 runs of 139 distinct edits, the first 84 of run 4 and 68 new or written anew, of the sampler, the bounds, their verdicts and `recompute_memory.py`; an edit counts as caught as in run 4 | all caught | 923 s | 25 before, 35 after | `mutations_harness_threads_run5.txt` |
 | Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 20:27 to 20:34 | 1 failed, 2,032 passed. `test_compare_stages.py` takes its own process of 256 MiB for the largest child of the test run; the new test of the memory had run `compare_layouts.py` at 100,000 games, which held 568 MiB. That test now plays 32,000 | 442.41 s | 36 before, 155 after | `quick_all_labels_acf305fb_run3.txt` |
@@ -1350,7 +1350,7 @@ n = 1 each, 2026-12-29, the binary `acf305fb` unless a row says otherwise. Each 
 | Which tests a label picks, `--collect-only`, 21:00 | 252 of 2,034 for each label with `-k "[LABEL or LABEL]"`, 267 for `threads`; 313 with `-k records` | | | `collected_by_label_run14.txt` |
 | Quick, every test file, all seven binaries, the state as handed over then, parity and same records at 320 games a deck, 21:00 to 21:05 | 2,034 passed | 296.96 s | 30 before, 25 after | `quick_all_labels_acf305fb_run4.txt` |
 | Quick, under `coverage`, the same, 21:05 to 21:12 | 2,034 passed; 1,160 statements, 0 missed: `adapter/run.py` 160, `adapter/wire.py` 183, `bench/compare.py` 290, `bench/compare_layouts.py` 121, `bench/compare_stages.py` 124, `bench/held_memory.py` 65, `bench/python_baseline.py` 128, `bench/recompute_memory.py` 42 and `bench/shuffle_share.py` 47, 100% each; 19 of 2,438 data files unread, which can only hide lines (the raw file's "not read: 11" leaves some out, as in the run of the third round) | 436.94 s | 25 before, 26 after | `coverage_threads_acf305fb_run4.txt` |
-| Quick again, by the session that directs this work, on that state, 21:14 to 21:18 | 2,034 passed | 215.07 s | 13 before, 8 after | raw output not kept |
+| Quick again, on that state, 21:14 to 21:18 | 2,034 passed | 215.07 s | 13 before, 8 after | raw output not kept |
 | **After the third round, 2026-12-29**, the same binary; wording, `bench/compare_layouts.py`'s refusal of a deck named twice and its files made as new ones, and their tests: | | | | |
 | Mutations of those, 21:24, 5 edits: the refusal left out, or only with the sampler; the readings written over a file made meanwhile; the condition left out of what either script prints. The other 153 were not run again; their texts are all still in the code | all caught | 22 s | 8 before, 9 after | `mutations_harness_threads_run8.txt` |
 | Quick, every test file, all seven binaries, parity and same records at 320 games a deck, 21:24 to 21:28 | 2,037 passed | 216.99 s | 9 before, 9 after | `quick_all_labels_acf305fb_run5.txt` |
@@ -1400,13 +1400,13 @@ n = 1 each, 2026-12-29. `compare.py` with several labels, before it was committe
 
 ### The harness on the five binaries
 
-n = 1 each, 2026-12-29, one run after another, on a machine that other sessions used. The harness as in the fifth version above, applied to `55b5aea3`, where `buffers` and `payment` are listed too, before its commit.
+n = 1 each, 2026-12-29, one run after another, on a machine used for other work too. The harness as in the fifth version above, applied to `55b5aea3`, where `buffers` and `payment` are listed too, before its commit.
 
 | Run | Result | Wall | Load | Raw |
 |---|---|---|---|---|
 | Quick, every test file, all five binaries, parity and same records at 320 games a deck, 14:49 to 14:51 | 1,160 passed: the 1,124 before it and 36 more | 143.58 s | 9 before, 19 after | `quick_harness_55b5aea3_run1.txt` |
 | Quick, under `coverage`, the same, 14:52 to 14:56 | 1,160 passed; 900 statements, 0 missed: `adapter/run.py` 154, `adapter/wire.py` 183, `bench/compare.py` 270, `bench/compare_stages.py` 118, `bench/python_baseline.py` 128 and `bench/shuffle_share.py` 47, 100% each; 15 data files unread, which can only hide lines | 230.88 s | 17 before, 27 after | `coverage_harness_55b5aea3_run1.txt` |
-| Quick again, by the session that applied the patch, 15:03 to 15:07, the staged change as committed | 1,160 passed | 244.93 s | 35 | raw output not kept |
+| Quick again, 15:03 to 15:07, the staged change as committed | 1,160 passed | 244.93 s | 35 | raw output not kept |
 | Which tests `-k LABEL` picks, `--collect-only`, before 14:49 | 192 of 1,160 for each of the five labels | | | raw output not kept |
 | Mutations of `bench/compare.py`, every edit of the versions above again, each against one named test, 14:56 to 15:01: 45 runs of 36 distinct edits (the 47 runs above count the peak's two runs twice, once in the fourth version and once in the fifth) | all caught; every edit's place was still there, and each test passed on the script as it is | 285 s, the whole pass | 22 before, 37 after | `mutations_harness_55b5aea3_run1.txt` |
 
@@ -1430,7 +1430,7 @@ Python, stage 1 and the binary of each of the six changes, in one run. **In shor
 - **Command**: `bench/compare.py --labels stage1 lto ids buffers payment records threads --pairs 32`, on tree `91dc686b`; 100,000 games a deck in 16 chunks. 32 groups a deck and layout after a warm-up. `README.md` leaves the number open (16, 32, 48 and so on); the plan asks for 20 pairs at least, and 32 is the least that has them. 48 would have taken about 76 minutes at this run's pace.
 - **Raw**: `compare_867d9008_stage1b_run1.json`, every sample; `compare_867d9008_stage1b_run1.txt`, the output, the wait and the load every 30 s; `final_run_steps_run1.txt`, with its script, what is worked out from the samples here and not by the harness: each binary against the one before, the chained ratios, the times of the groups, the adapter's share, the two regimes; `final_run_steps_run2.txt`, the same for the figures added after the review; `final_run_steps_run3.txt`, that once more, corrected: run 2's script asked for a key that does not exist and so left out, without a word, the loops' wall time in its part 1. No figure here came from that line of run 2.
 - **When**: 2026-12-30, 02:44:16 to 03:35:41 UTC, 51 min. It waited from 02:22:15 for a load of 15 or less, which came at 02:44:15.
-- **Load**, one minute: 14.2 at the start, 15.9 at the end. That it started under 15 says nothing of the run: other sessions worked on the machine, and it went from 2.8 to 71.6 meanwhile.
+- **Load**, one minute: 14.2 at the start, 15.9 at the end. That it started under 15 says nothing of the run: the machine did other work too, and it went from 2.8 to 71.6 meanwhile.
 
 | Load before a timed sample | One core | Parallel | One process |
 |---|---|---|---|
@@ -1739,7 +1739,22 @@ No code or test file changed for the final run: when the suite ran, the document
 
 ## Stage 2: the goldfish
 
-Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). There is no Blood goldfish in this folder yet, so there is nothing to compare; these are Python's medians, copied from its section "Python's goldfish timed", which has their ranges, their loads and what is timed.
+Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). Step 1, the Blood goldfish of anvil-chorus, is done; whether the other two decks follow is the owner's decision. Its ratios are of the port under a policy that departs from the plan's words and waits for the owner's answer: equal to Python in every decision, without Python's bookkeeping passes ("Work that the first binary left out" there).
+
+**anvil-chorus, run 4**, 2026-12-30, a quiet machine, the export's 10,000 games, n = 10 pairs after a warm-up, medians of the paired ratios, against pinned Python and against Python with the owner's separate speed-up patch. Which figure is of what, and the ranges: "Which figure to quote" and "The benchmark, run 4" there. Raw: `goldfish_compare_run4.json` and `.txt`.
+
+| | One core | 16 processes |
+|---|---|---|
+| **The engine alone on Python's exact games**, CPU | **107x and 72x less** | 115x and 79x less |
+| The engine alone on its own shuffles, CPU | 135x and 92x less | 136x and 93x less |
+| End to end on its own shuffles, CPU | 26x and 17x less | 23x and 16x less |
+| End to end on its own shuffles, wall | 26x and 17x faster | 2.3x and 1.7x faster |
+| End to end, peak memory, the processes summed, an upper bound | -1.5x against both (50% more) | 5.5x and 5.4x less |
+| Python's part of Blood's end-to-end CPU, on its own shuffles | 81% | 83% |
+
+"Its own shuffles" are other games than Python's, as many and off the same seeds, as an export would run the binary; only the first row sets the two on the same games.
+
+These are Python's medians for the three decks, copied from its section "Python's goldfish timed", which has their ranges, their loads and what is timed; for the other two decks there is nothing else.
 
 Raw: `goldfish_baseline_run1.json` and `.txt` (`bench/goldfish_baseline.py`), 2026-12-29, 14:39 to 15:02, the export's 10,000 games a deck, n = 10 samples a side and deck after a warm-up. **Indicative only**: the samples fall into two regimes, which a median hides, and no ratio is to be taken from them.
 

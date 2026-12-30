@@ -1,0 +1,131 @@
+/// Cards and permanents as numbers: the one place where a number becomes an id. An
+/// integer is none: the compiler refuses one where an id is asked for, and refuses
+/// `CardId { raw: .. }` outside this namespace. Neither derives `std.arena.Ordinal`,
+/// whose `of` would make an id of any number anywhere: an id's number stays in here,
+/// and what is kept by id is kept in the tables below. The one other part of the
+/// namespace is `Entries`, which gives permanents their ids, beside the board that has
+/// it (board.blood). Who names what makes an id is held by
+/// `test_a_number_becomes_an_id_in_one_place`.
+namespace goldfish.ids
+
+/// A card of the deck, all its copies alike: its place in the request's `cards`.
+/// Those stand in the order of their names, so the smaller id has the smaller name:
+/// where Python breaks a tie by name, comparing ids does.
+///
+/// One byte: `Numbers.of` refuses a deck of more different cards.
+@derive(Copy, Eq, Ord, Hash)
+pub struct CardId {
+    priv raw: u8
+}
+
+/// A permanent of a game, from when it enters and for good, as `id(record)` is
+/// Python's: no later one gets it, whether or not this one leaves. `Entries` gives
+/// them out, and the board alone has one.
+///
+/// Four bytes: a game has no more permanents than the deck has cards, which
+/// `Tables.of` holds below 2^31, and the commander.
+@derive(Copy, Eq, Hash)
+pub struct PermanentId {
+    priv raw: u32
+}
+
+/// How many cards a byte tells apart.
+priv const MOST_CARDS: u64 = 256
+
+/// How many different cards the deck has: what a number is held against before it
+/// is a card's.
+@derive(Copy)
+pub struct Numbers {
+    priv cards: u64
+}
+
+pub fn Numbers.of(cards: u64) -> Numbers fails { goldfish.Refusal } {
+    if cards > MOST_CARDS {
+        fail goldfish.Refusal { message: "tables: $cards different cards: this port tells $MOST_CARDS apart" }
+    }
+    Numbers { cards }
+}
+
+/// The card of a number of the request, or `.None` for a number that is none's.
+pub fn Numbers.mint_card(numbers: Numbers, number: u64) -> Option<CardId> {
+    if number >= numbers.cards { return .None }
+    .Some(CardId { raw: number.to_u8() })
+}
+
+pub fn Numbers.len(numbers: Numbers) -> u64 {
+    numbers.cards
+}
+
+/// A row for each card of the deck, in the order of their numbers. Only
+/// `Numbers.table` makes one, so none lacks a card.
+pub struct CardTable<T> {
+    priv rows: Vec<T>
+}
+
+pub fn Numbers.table<T>(numbers: Numbers, move rows: Vec<T>) -> CardTable<T> {
+    assert rows.len() == numbers.cards
+    CardTable { rows }
+}
+
+@inline(always)
+pub fn CardTable.at<T>(table: CardTable<T>, card: CardId) -> view T from { table } {
+    table.rows[card.raw.to_u64()]
+}
+
+pub fn CardTable.set<T>(mut table: CardTable<T>, card: CardId, move row: T) {
+    table.rows[card.raw.to_u64()] = move row
+}
+
+/// A row for each permanent of a game, `blank` until it is set.
+pub struct PermanentTable<T: std.Copy> {
+    priv rows: Vec<T>
+    priv blank: T
+}
+
+pub fn PermanentTable.new<T: std.Copy>(blank: T) -> PermanentTable<T> {
+    PermanentTable { rows: [], blank }
+}
+
+pub fn PermanentTable.clear<T: std.Copy>(mut table: PermanentTable<T>) {
+    table.rows.clear()
+}
+
+@inline(always)
+pub fn PermanentTable.at<T: std.Copy>(table: PermanentTable<T>, id: PermanentId) -> T {
+    let place = id.raw.to_u64()
+    if place < table.rows.len() { table.rows[place] } else { table.blank }
+}
+
+@inline(always)
+pub fn PermanentTable.set<T: std.Copy>(mut table: PermanentTable<T>, id: PermanentId, row: T) {
+    let place = id.raw.to_u64()
+    while table.rows.len() <= place {
+        table.rows.push(table.blank.clone())
+    }
+    table.rows[place] = row
+}
+
+/// Some of the deck's cards.
+@derive(Copy)
+pub struct CardSet {
+    priv words: [u64; 4]
+}
+
+pub fn CardSet.new() -> CardSet {
+    CardSet { words: [0; 4] }
+}
+
+pub fn CardSet.insert(mut set: CardSet, card: CardId) {
+    let word = (card.raw >> 6).to_u64()
+    set.words[word] |= 1u64 << (card.raw & 63)
+}
+
+pub fn CardSet.contains(set: CardSet, card: CardId) -> bool {
+    set.words[(card.raw >> 6).to_u64()] >> (card.raw & 63) & 1 == 1
+}
+
+/// Makes the compiler keep a set that nothing reads: work of Python's that the port
+/// does too, until step 5 may leave it out.
+pub fn CardSet.keep(set: CardSet) {
+    for word in set.words { let _ = word.black_box() }
+}

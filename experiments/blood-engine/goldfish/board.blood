@@ -1,0 +1,242 @@
+/// The battlefield: the one place that gives a permanent its id, finds it by it, and is
+/// gone through for the permanents that are out.
+///
+/// Python's record of a permanent has keys that are there only at need. Those whose
+/// value no table of this port can move have no field here, since the adapter refuses
+/// what would: `manaLastTurn`, `onceSpent`, `manaOnce`, `manaBoard`, `manaOnCast`,
+/// `manaLandfall`, `xPaid`, `landEngineTrigger`. `enteredTurn` is read by the combo
+/// lines alone, which are refused too, and `manaAtoms` is the card's own `makes`.
+namespace goldfish.ids
+
+/// The permanents that have entered in a game, counted. Its functions are this file's
+/// alone, which the compiler holds, so the board is what gives ids. No `Copy`: two
+/// would give one id twice (blood-lint.json keeps it so).
+pub struct Entries {
+    priv next: u32
+}
+
+priv fn Entries.none() -> Entries {
+    Entries { next: 0 }
+}
+
+/// The id of the permanent that enters now. A game has at most `most` of them, which is
+/// what the tables by permanent grow to: one more says that a game went on from the ids
+/// of the one before.
+priv fn Entries.mint_permanent(mut entries: Entries, most: u64) -> PermanentId {
+    assert entries.next.to_u64() < most
+    let id = PermanentId { raw: entries.next }
+    entries.next += 1
+    id
+}
+
+namespace goldfish
+
+/// What the record counts a permanent as.
+@derive(Copy, Eq)
+pub enum Kind {
+    Land
+    /// A mana source that was cast.
+    Ramp
+    Spell
+}
+
+@derive(Copy)
+pub struct Permanent {
+    pub id: goldfish.ids.PermanentId
+    pub card: goldfish.ids.CardId
+    pub kind: Kind
+    /// The first turn it makes mana in (`manaActiveTurn`). Of 32 bits, as the next
+    /// is: `Tables.of` holds the last turn and what is added to it below 2^31.
+    pub mana_from: u32
+    /// The first turn it attacks in (`combatReadyTurn`).
+    pub attacks_from: u32
+    pub impact: u32
+    pub combat: u32
+    pub is_threat: bool
+    pub tapped: bool
+}
+
+/// Whether the attack test counts it (`ready_attackers`): tapped or not.
+pub fn Permanent.is_ready(permanent: Permanent, turn: u32) -> bool {
+    permanent.combat > 0 && permanent.attacks_from <= turn
+}
+
+pub struct Board {
+    /// In the order they entered.
+    pub permanents: Vec<Permanent>
+    priv entries: goldfish.ids.Entries
+    /// By permanent, its place in `permanents`. None leaves in a game that this port
+    /// plays: what takes one out has the places after it to move.
+    priv places: goldfish.ids.PermanentTable<u32>
+}
+
+pub fn Board.new() -> Board {
+    Board {
+        permanents: [],
+        entries: goldfish.ids.Entries.none(),
+        places: goldfish.ids.PermanentTable.new(0),
+    }
+}
+
+pub fn Board.clear(mut board: Board) {
+    board.permanents.clear()
+    board.entries = goldfish.ids.Entries.none()
+}
+
+priv fn Board.place(board: Board, id: goldfish.ids.PermanentId) -> u64 {
+    let place = board.places.at(id).to_u64()
+    assert board.permanents[place].id == id
+    place
+}
+
+pub fn Board.at(board: Board, id: goldfish.ids.PermanentId) -> Permanent {
+    board.permanents[board.place(id)]
+}
+
+pub fn Board.tap(mut board: Board, id: goldfish.ids.PermanentId) {
+    let place = board.place(id)
+    board.permanents[place].tapped = true
+}
+
+pub fn Board.untap_all(mut board: Board) {
+    for permanent in mut board.permanents {
+        permanent.tapped = false
+    }
+}
+
+/// Whether a copy of the card is out.
+pub fn Board.has(board: Board, card: goldfish.ids.CardId) -> bool {
+    for permanent in board.permanents {
+        if permanent.card == card { return true }
+    }
+    false
+}
+
+/// Whether one of the cards is out.
+pub fn Board.has_any(board: Board, cards: goldfish.ids.CardSet) -> bool {
+    for permanent in board.permanents {
+        if cards.contains(permanent.card) { return true }
+    }
+    false
+}
+
+/// How many copies are out: at most the cards of the deck, below 2^31.
+pub fn Board.copies(board: Board, card: goldfish.ids.CardId) -> u64 {
+    let copies: u64 = 0
+    for permanent in board.permanents {
+        if permanent.card == card { copies += 1 }
+    }
+    copies
+}
+
+/// The colours that the lands out make.
+pub fn Board.land_colours(board: Board, tables: Tables) -> Colours {
+    let colours = Colours.none()
+    for permanent in board.permanents {
+        if permanent.kind is .Land {
+            colours = colours.with(tables.cards.at(permanent.card).makes_any)
+        }
+    }
+    colours
+}
+
+/// Whether the land would enter tapped now (`land_enters_tapped`).
+pub fn Board.enters_tapped(board: Board, tables: Tables, land: Card) -> bool {
+    let .Some(entry) = land.entry else { assert false }     // `Tables.of` refuses a land without one
+    match entry {
+        .Untapped => false,
+        .Tapped => true,
+        .NeedsLegendaryCreature => {
+            for permanent in board.permanents {
+                let card = tables.cards.at(permanent.card)
+                if card.is_legendary && card.is_creature { return false }
+            }
+            true
+        },
+        .NeedsLandType { types } => {
+            for permanent in board.permanents {
+                if permanent.kind is .Land && types.meets(tables.cards.at(permanent.card).land_types) { return false }
+            }
+            true
+        },
+    }
+}
+
+/// How good a land is to play, or to find: more is better, compared from the first
+/// field; the last tells any two cards apart (`land_play_score`,
+/// `choose_best_land_index`).
+@derive(Copy, Eq, Ord)
+pub struct LandScore {
+    /// 1 where its mana is there the turn it enters.
+    at_once: u64
+    new_colours: u64
+    our_colours: u64
+    colours: u64
+    pub land: goldfish.ids.CardId
+}
+
+pub fn Board.land_score(board: Board, tables: Tables, land: goldfish.ids.CardId, tapped: bool) -> LandScore {
+    let card = tables.cards.at(land)
+    let ours = card.makes_any.among(tables.commander_colours)
+    LandScore {
+        at_once: if tapped || card.is_creature { 0 } else { 1 },
+        new_colours: ours.without(board.land_colours(tables)).len(),
+        our_colours: ours.len(),
+        colours: card.makes_any.len(),
+        land,
+    }
+}
+
+/// The one way onto the battlefield, with the id given for it.
+priv fn Board.enter(mut board: Board, permanent: Permanent) -> goldfish.ids.PermanentId {
+    // Below 2^31 + 1, as the permanents are.
+    board.places.set(permanent.id, board.permanents.len().to_u32())
+    board.permanents.push(permanent)
+    permanent.id
+}
+
+/// The spell enters as a permanent (`resolve_cast_effects`).
+pub fn Board.put_spell(
+    mut board: Board,
+    tables: Tables,
+    spell: goldfish.ids.CardId,
+    turn: u32,
+) -> goldfish.ids.PermanentId {
+    let card = tables.cards.at(spell)
+    let id = board.entries.mint_permanent(tables.most_permanents())
+    board.enter(Permanent {
+        id,
+        card: spell,
+        kind: if card.is_mana_source() { .Ramp } else { .Spell },
+        mana_from: turn + card.mana_delay,
+        attacks_from: turn + (if card.combat > 0 { 1 } else { NO_ATTACK }),
+        impact: card.impact,
+        combat: card.combat,
+        is_threat: card.is_threat,
+        tapped: card.enters_tapped,
+    })
+}
+
+/// The land enters (`put_land_onto_battlefield`). A land creature is summoning sick:
+/// untapped, but its mana is the next turn's.
+pub fn Board.put_land(
+    mut board: Board,
+    tables: Tables,
+    land: goldfish.ids.CardId,
+    tapped: bool,
+    turn: u32,
+) -> goldfish.ids.PermanentId {
+    let later = tapped || tables.cards.at(land).is_creature
+    let id = board.entries.mint_permanent(tables.most_permanents())
+    board.enter(Permanent {
+        id,
+        card: land,
+        kind: .Land,
+        mana_from: if later { turn + 1 } else { turn },
+        attacks_from: NO_ATTACK,
+        impact: 0,
+        combat: 0,
+        is_threat: false,
+        tapped,
+    })
+}

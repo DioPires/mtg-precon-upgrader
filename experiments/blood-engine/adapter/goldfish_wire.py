@@ -47,20 +47,24 @@ The binary's side
 - Refused, beside what does not decode:
   - another ``version``;
   - tables that do not hold together: a card number that is not a place in
-    ``cards``, ``cards`` out of name order, a deck of fewer than 7 cards for
-    ``Seeded`` or ``Orders``. The adapter sends none that ``tables_of`` cannot
-    give (``goldfish_tables.canonical``, asked by ``request_of`` and again as a
-    request is sent), so a reader may rely on the rest: ``goldfish_tables.together``
-    names it. One part is not held: the cards that a ``Reducer`` matches may be
-    those of no filter of the exporter's, since the tables do not say the filter
-    (tables built by hand; ``tables_of`` asks the exporter);
-  - with "deal" in the message: a card that is no number; a library of ``Orders``, or a hand and library of
-    ``Dealt`` taken together, that is not a permutation of the decklist, copies
-    counted; no library, or more than three, for a game of ``Orders``; a game
-    that asks for a library it was not given, or that leaves one over; a chunk
-    of no games;
-  - with "total" in the message: a game whose damage or pressure passes 2^31 - 1
-    (``goldfish_tables.together`` keeps the adapter's requests from it).
+    ``cards``; ``cards`` out of name order, or more than 256; a land with no
+    entry; a letter or a land type that there is not; a number past 2^31 - 1, and,
+    of the sums that ``goldfish_tables.together`` holds, a cost's total, the mana
+    that the deck makes at once and the last turn with what is added to it. The
+    adapter sends none that ``tables_of`` cannot give (``goldfish_tables.canonical``,
+    asked by ``request_of`` and again as a request is sent), so a reader may rely
+    on the rest: ``together`` names it. One part is not held: the cards that a
+    ``Reducer`` matches may be those of no filter of the exporter's, since the
+    tables do not say the filter (tables built by hand; ``tables_of`` asks the
+    exporter);
+  - with "deal" in the message: a card that is no number; a deck of fewer than 7
+    cards for ``Seeded`` or ``Orders``; a library of ``Orders``, or a hand and
+    library of ``Dealt`` taken together, that is not a permutation of the
+    decklist, copies counted; no library, or more than three, for a game of
+    ``Orders``; a game that asks for a library it was not given, or that leaves
+    one over; a chunk of no games;
+  - with "total" in the message: a game whose pressure or damage, a turn's or all
+    of it, passes 2^31 - 1 (``together`` keeps the adapter's requests from it).
 
 The answer
     {"version": 1, "chunks": [[GAME, ...], ...]}

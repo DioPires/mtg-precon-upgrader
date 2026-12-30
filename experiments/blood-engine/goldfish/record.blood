@@ -1,0 +1,102 @@
+/// What a game gives: `simulate_goldfish_game`'s result, as the answer has it
+/// (adapter/goldfish_wire.py).
+namespace goldfish
+
+/// A turn's figures as it ends, in the order of the answer's `TURN_FIELDS`. The counts
+/// are of permanents and of mana, which `Tables.of` holds to `MOST`; pressure and the
+/// two of damage are refused past it (`total`).
+@derive(Copy)
+pub struct Turn {
+    pub lands: u32
+    pub ramp: u32
+    pub threats: u32
+    pub available_mana: u32
+    pub pressure: u32
+    pub combat: u32
+    pub cumulative_damage: u32
+    pub commander_cast: bool
+    pub first_threat: bool
+    pub meaningful_board: bool
+    pub lethal_proxy: bool
+}
+
+/// A sum of a game as its record holds it, or the game's refusal.
+pub fn total(sum: u64, of: str) -> u32 fails { Refusal } {
+    if sum > MOST {
+        fail Refusal { message: "total: a game's $of of $sum passes $MOST" }
+    }
+    sum.to_u32()
+}
+
+/// A chunk's games, each turn and each assembly line of one after those of the game
+/// before.
+pub struct Records {
+    turns: Vec<Turn>
+    /// The turn each line was first assembled in, or 0.
+    assembly: Vec<u32>
+    games: Vec<Played>
+}
+
+priv struct Played {
+    shuffles: u64
+    work: Option<Work>
+}
+
+pub fn Records.new() -> Records {
+    Records { turns: [], assembly: [], games: [] }
+}
+
+pub fn Records.turn(mut records: Records, turn: Turn) {
+    records.turns.push(turn)
+}
+
+/// The game whose turns were just added ends.
+pub fn Records.end_game(mut records: Records, shuffles: u64, assembly: Vec<u32>, move work: Option<Work>) {
+    records.assembly.append_copy(assembly)
+    records.games.push(Played { shuffles, work })
+}
+
+pub fn Records.write(records: Records, tables: Tables, mut out: std.json.Writer) {
+    let turns = tables.turns.to_u64()
+    let lines = tables.lines.len()
+    out.begin_array()
+    for index in 0..records.games.len() {
+        out.begin_object()
+        out.field_u64("shuffles", records.games[index].shuffles)
+        out.key("turns")
+        out.begin_array()
+        for at in index * turns..(index + 1) * turns {
+            records.turns[at].write(mut out)
+        }
+        out.end_array()
+        out.key("assembly")
+        out.begin_array()
+        for at in index * lines..(index + 1) * lines {
+            if records.assembly[at] == 0 { out.null() } else { out.u64(records.assembly[at].to_u64()) }
+        }
+        out.end_array()
+        if records.games[index].work is .Some(work) {
+            out.key("work")
+            work.write(mut out)
+        } else {
+            out.field_null("work")
+        }
+        out.end_object()
+    }
+    out.end_array()
+}
+
+priv fn Turn.write(turn: Turn, mut out: std.json.Writer) {
+    out.begin_array()
+    for count in [turn.lands, turn.ramp, turn.threats, turn.available_mana] {
+        out.u64(count.to_u64())
+    }
+    for sum in [turn.pressure, turn.combat, turn.cumulative_damage] {
+        out.u64(sum.to_u64())
+    }
+    for held in [turn.commander_cast, turn.first_threat, turn.meaningful_board, turn.lethal_proxy] {
+        out.u64(if held { 1 } else { 0 })
+    }
+    out.u64(0)          // comboLethal: no combo line is in the tables
+    out.end_array()
+}

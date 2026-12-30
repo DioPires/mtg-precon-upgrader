@@ -1,0 +1,140 @@
+/// Where a chunk's games get their cards from: the deals of the request, one of the
+/// three kinds.
+namespace goldfish
+
+/// The cards of a hand.
+pub const SEVEN: u64 = 7
+
+/// How far a chunk has come through its deals.
+pub struct Dealer {
+    /// Games begun.
+    priv game: u64
+    /// Libraries that the game under way has drawn a hand from.
+    pub shuffles: u64
+    /// The chunk's one generator, for `Seeded`.
+    priv rng: std.rand.Rng
+    /// By card, the copies that the decklist has.
+    priv copies: goldfish.ids.CardTable<u32>
+}
+
+pub fn Dealer.new(deals: goldfish.wire.Deals, tables: Tables) -> Dealer fails { Refusal } {
+    if deals.games() == 0 {
+        fail Refusal { message: "deal: a chunk of no games" }
+    }
+    if deals.games() > MOST {
+        fail Refusal { message: "deal: a chunk of ${deals.games()} games passes $MOST" }
+    }
+    if !(deals is .Dealt { .. }) && tables.decklist.len() < SEVEN {
+        fail Refusal { message: "deal: a decklist of ${tables.decklist.len()} cards has no first $SEVEN" }
+    }
+    let copies = tables.numbers.table(Vec.filled(tables.numbers.len(), 0u32))
+    for card in tables.decklist {
+        let counted = copies.at(card).to_owned()
+        copies.set(card, counted + 1)
+    }
+    Dealer {
+        game: 0,
+        shuffles: 0,
+        rng: std.rand.seeded(if deals is .Seeded { seed, .. } { seed } else { 0 }),
+        copies,
+    }
+}
+
+pub fn goldfish.wire.Deals.games(deals: goldfish.wire.Deals) -> u64 {
+    match deals {
+        .Seeded { games, .. } => games,
+        .Orders { games } => games.len(),
+        .Dealt { games } => games.len(),
+    }
+}
+
+pub fn Dealer.next_game(mut dealer: Dealer) {
+    dealer.game += 1
+    dealer.shuffles = 0
+}
+
+/// Deals the game's hand and the library under it, where the deals say both, as they
+/// do in place of a mulligan.
+pub fn Dealer.dealt(
+    dealer: Dealer,
+    deals: goldfish.wire.Deals,
+    tables: Tables,
+    mut hand: Vec<goldfish.ids.CardId>,
+    mut library: Vec<goldfish.ids.CardId>,
+) -> bool fails { Refusal } {
+    let .Dealt { games } = deals else { return false }
+    let place = dealer.game - 1
+    let left = dealer.copies.clone()
+    dealer.take(tables, games[place].hand, mut left, mut hand)?
+    dealer.take(tables, games[place].library, mut left, mut library)?
+    dealer.check_whole(tables, hand.len() + library.len())?
+    true
+}
+
+/// The library that the game draws its next seven from, in the empty `library`: the
+/// decklist, shuffled.
+pub fn Dealer.shuffled(
+    mut dealer: Dealer,
+    deals: goldfish.wire.Deals,
+    tables: Tables,
+    mut library: Vec<goldfish.ids.CardId>,
+) fails { Refusal } {
+    assert library.is_empty()
+    let next = dealer.shuffles
+    dealer.shuffles += 1
+    match deals {
+        .Seeded { .. } => {
+            library.append_copy(tables.decklist)
+            dealer.rng.shuffle(mut library)
+        },
+        .Orders { games } => {
+            let orders: view Vec<Vec<u64>> = games[dealer.game - 1]
+            if next >= orders.len() {
+                fail Refusal { message: "deal: game ${dealer.game - 1} asks for a library after its ${orders.len()}" }
+            }
+            let left = dealer.copies.clone()
+            dealer.take(tables, orders[next], mut left, mut library)?
+            dealer.check_whole(tables, library.len())?
+        },
+        .Dealt { .. } => assert false,
+    }
+}
+
+/// Refuses a game of `Orders` that leaves a library over, once it has kept a hand.
+pub fn Dealer.check_used(dealer: Dealer, deals: goldfish.wire.Deals) fails { Refusal } {
+    let .Orders { games } = deals else { return }
+    let game = dealer.game - 1
+    if dealer.shuffles < games[game].len() {
+        fail Refusal { message: "deal: game $game leaves ${games[game].len() - dealer.shuffles} libraries over" }
+    }
+}
+
+/// Moves the cards of `numbers` to the end of `zone`, each a copy out of `left`.
+priv fn Dealer.take(
+    dealer: Dealer,
+    tables: Tables,
+    numbers: Vec<u64>,
+    mut left: goldfish.ids.CardTable<u32>,
+    mut zone: Vec<goldfish.ids.CardId>,
+) fails { Refusal } {
+    let game = dealer.game - 1
+    for number in numbers {
+        let .Some(card) = tables.numbers.mint_card(number) else {
+            fail Refusal { message: "deal: game $game has $number, which is no card's number" }
+        }
+        let copies = left.at(card).to_owned()
+        if copies == 0 {
+            fail Refusal { message: "deal: game $game is not a permutation of the decklist: too many of $number" }
+        }
+        left.set(card, copies - 1)
+        zone.push(card)
+    }
+}
+
+/// No card is there too often, so as many cards as the decklist's are its own.
+priv fn Dealer.check_whole(dealer: Dealer, tables: Tables, cards: u64) fails { Refusal } {
+    let (game, whole) = (dealer.game - 1, tables.decklist.len())
+    if cards != whole {
+        fail Refusal { message: "deal: game $game is not a permutation of the decklist: $cards cards for its $whole" }
+    }
+}

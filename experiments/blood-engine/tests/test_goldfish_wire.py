@@ -1,6 +1,7 @@
 """The wire of the goldfish: its deals, its encoding and the checks of an answer
-(adapter/goldfish_wire.py, goldfish_run.py). Until a Blood binary is listed, a
-Python script stands in for one, which answers what Python's own games give.
+(adapter/goldfish_wire.py, goldfish_run.py). A Python script stands in for the
+binary, which answers what Python's own games give: test_goldfish_blood.py runs the
+Blood ones.
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_wire.py
 """
@@ -93,7 +94,7 @@ def test_deals_that_it_can():
 
 
 def test_the_request_on_the_wire():
-    # Not reached end to end: no Blood binary reads a request yet.
+    # Not reached end to end: a binary says what it plays, not what it read.
     chunks = [Seeded(seed=5, games=2), Orders(games=[[DECK]]), Dealt(games=[Start(hand=DECK[:7], library=DECK[7:])])]
     request = json.loads(encode(request_of(TABLES, chunks, "full")))
     assert list(request) == ["version", "trace", "tables", "chunks"]
@@ -231,7 +232,11 @@ def test_tables_built_by_hand_that_a_set_up_gives():
                     # The most that each sum may be.
                     of_card("Sol Ring", mana_delay=2**31 - 11), dict(turns=2**31 - 100) | FEEBLE,
                     of_card("Stoic Farmer", search=replace(SEARCH, to_battlefield=2**31 - 1)),
-                    dict(reducers=[replace(HORN, generic=2**31 - 1)])):
+                    dict(reducers=[replace(HORN, generic=2**31 - 1)]),
+                    # 2^31 - 1 mana at once.
+                    dict(decklist=[SOL_RING] * (2**16 - 1) + [STOIC], cards=[
+                        replace(card, makes=["C"] * {SOL_RING: 2**15, STOIC: 2**15 - 1}[index])
+                        if index in (SOL_RING, STOIC) else card for index, card in enumerate(TABLES.cards)])):
         changed = replace(TABLES, **changes)
         assert changed != TABLES and request_of(changed, []).tables is changed
 
@@ -295,7 +300,7 @@ def test_pythons_own_games_are_an_answer(binary, trace):
 
 
 def test_a_refusal_and_lines_that_are_no_timers(binary):
-    # Not reached end to end: no binary is listed yet, and a right one writes its timers.
+    # Not reached end to end: a right binary writes its timers.
     request = request_of(TABLES, [Seeded(seed=1, games=1)])
     games, _ = goldfish_reference.play(ANVIL, request.chunks[0])
     with pytest.raises(run.BloodError) as refusal:

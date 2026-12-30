@@ -1,0 +1,465 @@
+Command, zsh, from the repository root: uv run python run.py (a throwaway driver, not kept)
+One edit of a copy of goldfish/ at a time, built (blood build, no LTO) and put in the place of the listed binary; then, with BLOOD_PARITY_GAMES=320, `python -m pytest -q -x experiments/blood-engine/tests/test_goldfish_blood.py`, whose first failing test and the first two lines of its error stand under the edit. Three edits at a time.
+Edits 0 to 109: Tue Dec 29 21:06:23 UTC 2026, load averages: 22.58 30.39 45.24; to Tue Dec 29 21:13:25 UTC 2026, load averages: 24.60 25.85 37.10
+Edits 110 to 116, for tests that no edit before fails first: after them, 21:13 to 21:14 UTC; [-k NAME]: that test alone was run.
+The source and the tests are those of the binary 47ad9a261e3894286dd69d74ba09fa568141798b.
+
+0 fails: wire.blood: 'if version != VERSION {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-another version]
+    E   AssertionError: chunk 0 loop_ns 45875
+    E     
+1 fails: wire.blood: 'if in_a_deal(bad) { "deal: " } else { "" }' -> 'if false { "deal: " } else { "" }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a card that is no number]
+    E   AssertionError: assert ('deal' in 'field `games`: expected u64, found Token.Str at byte 48184') == ('a card that is no number' in {'a card that there is not': ({'version': 1, 'trace': 'off', 'tables': {'turns': 10, '
+2 fails: ids.blood: 'if cards > MOST_CARDS {' -> 'if cards > MOST_CARDS + 1 {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-257 cards]
+    E   AssertionError: blood blame: caller goldfish:goldfish.ids.Ordinal_for_CardId (expr 4)
+    E     blood trap: requires_violation in std.arena.narrow_u8 at std/arena.blood:30
+3 fails: ids.blood: 'if number >= numbers.cards { return .None }' -> 'if number > numbers.cards { return .None }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-commander: 72]
+    E   AssertionError: blood trap: bounds_check in std.arena.Arena.at_view at std/arena.blood:317: index 72 out of bounds for len 72
+    E     backtrace:
+4 fails: tables.blood: 'if before >= name {' -> 'if before > name {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a card twice]
+    E   AssertionError: chunk 0 loop_ns 39333
+    E     
+5 fails: tables.blood: 'if number.to_u64() > MOST {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-tables.turns past 2^31 - 1]
+    E   AssertionError: assert 'tables: 2147483648 is past 2147483647' in 'tables: 2147483747 as the last turn, with what is added to it: this port counts to 2147483647'
+6 fails: tables.blood: 'at_most(mana, "mana that the deck makes at once")?' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-2^31 mana at once]
+    E   IndexError: list index out of range
+7 fails: tables.blood: 'delay = std.num.max(delay, tables.cards.at(tables.commander).mana_delay.to_u64())' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-the same with the commander's, who is not in the decklist]
+    E   AssertionError: chunk 0 loop_ns 52042
+    E     
+8 fails: tables.blood: 'delay = std.num.max(delay, tables.cards.at(card).mana_delay.to_u64())' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a last turn past it with a card's delay]
+    E   AssertionError: chunk 0 loop_ns 36500
+    E     
+9 fails: tables.blood: 'at_most(tables.turns.to_u64() + delay, "as the last turn, with what is added to it")?' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a last turn past 2^31 - 1 with 99 added]
+    E   assert '2147483648 as the last turn' in "total: a game's damage of 2147483693 passes 2147483647"
+10 fails: tables.blood: '(given.is_land || given.library_land) && entry is .None' -> 'given.is_land && entry is .None'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a card that is a land in the library, with no entry]
+    E   AssertionError: chunk 0 loop_ns 34250
+    E     
+11 fails: tables.blood: 'if total > MOST {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a cost past 2^31 - 1]
+    E   AssertionError: chunk 0 loop_ns 34500
+    E     
+12 fails: mana.blood: 'if !found { return .None }' -> 'if false { return .None }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a mana of no such colour]
+    E   AssertionError: chunk 0 loop_ns 38583
+    E     
+13 fails: deals.blood: 'if deals.games() == 0 {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-no games in orders]
+    E   AssertionError: chunk 0 loop_ns 3084
+    E     
+14 fails: deals.blood: 'tables.decklist.len() < SEVEN {' -> 'tables.decklist.len() < SEVEN - 1 {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-six cards and a seed]
+    E   AssertionError: chunk 0 loop_ns 7083
+    E     
+15 fails: deals.blood: 'if copies == 0 {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a copy too many]
+    E   AssertionError: blood trap: integer_overflow in goldfish:goldfish.Dealer.take at deals.blood:125
+    E     backtrace:
+16 fails: deals.blood: 'if cards != whole {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a card short]
+    E   AssertionError: chunk 0 loop_ns 37208
+    E     
+17 fails: deals.blood: 'if dealer.shuffles < games[game].len() {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-a library over]
+    E   AssertionError: chunk 0 loop_ns 36042
+    E     
+18 fails: deals.blood: 'if next >= orders.len() {' -> 'if next > orders.len() {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-no library]
+    E   AssertionError: blood trap: bounds_check in goldfish:goldfish.Dealer.shuffled at deals.blood:92: index 0 out of bounds for len 0
+    E     backtrace:
+19 fails: deals.blood: 'dealer.shuffles = 0' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   run.BloodError: exit 2: deal: game 1 asks for a library after its 1
+20 fails: deals.blood: 'dealer.rng.shuffle(mut library)' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_seeded_chunk[anvil]
+    E   assert [Game(shuffles=3, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 3, 0, 0...sked=5, digest=1923288238, match=6, refresh_pool=53, combo_line_costs=0, assembly_tutor_
+21 fails: deals.blood: 'if deals is .Seeded { seed, .. } { seed } else { 0 }' -> 'if deals is .Seeded { .. } { 1 } else { 0 }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_seeded_chunk[anvil]
+    E   assert [Game(shuffles=1, turns=[[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0], [3, 1, 1, 4, 6, 0...ed=50, digest=1301155036, match=81, refresh_pool=78, combo_line_costs=0, assembly_tutor_
+22 fails: game.blood: 'lands == 2 && cheap_ramp == 0' -> 'lands == 2'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   run.BloodError: exit 2: chunk 0 loop_ns 414125
+    E   deal: game 19 asks for a library after its 2
+23 fails: game.blood: 'card.mana_value <= 2 {' -> 'card.mana_value <= 3 {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   run.BloodError: exit 2: deal: game 1 leaves 1 libraries over
+24 fails: game.blood: 'if mulligans == 2 || !' -> 'if mulligans == 1 || !'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   run.BloodError: exit 2: deal: game 0 leaves 1 libraries over
+25 fails: game.blood: 'insert_copy(0, card)' -> 'insert_copy(1, card)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-1]
+    E   AssertionError: question 18 of the first game
+    E   assert 'can 3:m:U0t,...WBG0t:: 3W no' == 'can 3:m:U0t,R0t,WBG0t:: 5 no'
+26 fails: game.blood: 'let kept: u64 = if card.mulligan_keep { 1 } else { 0 }' -> 'let kept: u64 = 0'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+27 fails: game.blood: 'if card.mulligan_keep || !card.is_interaction { 1 }' -> 'if card.mulligan_keep || card.is_interaction { 1 }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 11
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+28 fails: game.blood: 'if lands >= 5 && worst_land' -> 'if lands >= 6 && worst_land'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 15, game 16
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+29 fails: game.blood: 'game.board.untap_all()\n    game.draw()\n    game.play_land(tables, turn)' -> 'game.board.untap_all()\n    game.play_land(tables, turn)\n    game.draw()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+30 fails: game.blood: 'game.pool.begin(turn)\n    game.refresh(tables)' -> 'game.pool.begin(turn)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+31 fails: game.blood: 'game.is_assembled(tables, index, .None) && game.can_cast(Cost.nothing())' -> 'game.is_assembled(tables, index, .None)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-assembly_lines.slots: each line's first left out-changed52]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+32 fails: game.blood: 'game.candidates.sort()' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+33 fails: game.blood: 'let holds = game.count_holds(tables, .None)\n    for index in 0..game.candidates.len() {' -> 'let holds: u64 = 0\n    for index in 0..game.candidates.len() {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+34 fails: game.blood: 'game.refresh(tables)\n        game.discard(spell)' -> 'game.discard(spell)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+35 fails: game.blood: 'if !tapped.is_empty() { game.refresh(tables) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 5, game 14
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+36 fails: game.blood: 'card.is_interaction || card.reserved' -> 'card.is_interaction'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 18
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+37 fails: game.blood: 'if option.1.total > cost.total' -> 'if option.1.total >= cost.total'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 2
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+38 fails: game.blood: 'if card.line_member { game.count_holds(tables, .Some(spell)) } else { holds }' -> 'holds'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+39 fails: game.blood: '|| kept > 0 && never_held && game.pay(tables, cost, 0)' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_spell_that_is_never_held_back_asks_again[anvil]
+    E   AssertionError: assert ['can 1:m:U0t...: 0W no', ...] == ['can 1:m:U0t...: 0W no', ...]
+    E     
+40 fails: game.blood: 'game.refresh(tables)\n        game.found.clear()' -> 'game.found.clear()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 2
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+41 fails: game.blood: 'for _ in 0..std.num.min(card.draws.to_u64(), game.library.len()) { game.draw() }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 3
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+42 fails: game.blood: 'mana_from: turn + card.mana_delay' -> 'mana_from: turn'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 106 of the first game
+    E   assert 'can 7:m:BRGC...,5,36 2WW yes' == 'can 7:m:BRGC...,5,36 2WW yes'
+43 fails: game.blood: 'tapped: card.enters_tapped,' -> 'tapped: false,'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-3]
+    E   AssertionError: question 261 of the first game
+    E   assert 'can 4:m:UBG2...,8,28 0WC yes' == 'can 4:m:UBG2...7,8,28 0WC no'
+44 fails: game.blood: 'search.basic_only && !card.library_basic' -> 'false'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 2, game 1
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+45 fails: game.blood: '!search.types.is_empty() && !search.types.meets(card.library_types)' -> 'false'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-cards.library_types-changed32]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+46 fails: game.blood: 'if best is .Some(most) && score <= most { continue }\n        best = .Some(score)\n        at = place' -> 'best = .Some(score)\n        at = place'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 2
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+47 fails: game.blood: 'to_battlefield && search.enters_tapped || game' -> 'game'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 64 of the first game
+    E   assert 'can 6:m:BRGC...,6:0,5 0WW no' == 'can 6:m:BRGC...5,6:0,5 3W no'
+48 fails: game.blood: 'let _ = game.library.try_remove(at)' -> 'let _ = game.library.try_pop()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 2
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+49 fails: game.blood: 'if cast is .Some(card) { there.insert(card) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_commander_that_completes_a_line_as_she_is_cast[anvil]
+    E   AssertionError: assert ['can 1:m:W0t...c::0:0 0 yes'] == ['can 1:m:W0t...0 0 yes', ...]
+    E     
+50 fails: game.blood: 'if game.assembled[line] == 0 && game.is_assembled' -> 'if game.is_assembled'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-assembly_lines.slots: each line's first left out-changed52]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+51 fails: game.blood: 'for _ in 0..holds {\n        assert game.can_cast(Cost.nothing())\n    }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-assembly_lines.slots: each line's first left out-changed52]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+52 fails: game.blood: 'after.without(game.spent_attackers)' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-3]
+    E   AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E     
+53 fails: game.blood: 'if !tables.cards.at(permanent.card).vigilance { game.board.tap(id) }' -> 'game.board.tap(id)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-5]
+    E   AssertionError: question 93 of the first game
+    E   assert 'can 7:c:UBGC...9:0,7,9 0 yes' == 'can 7:c:UBGC...9:0,7,9 0 yes'
+54 SURVIVES: game.blood: 'game.pool.without(game.spent_attackers)' -> ''
+    ........................................................................ [ 36%]
+    ........................................................................ [ 72%]
+    .......................................................                  [100%]
+    199 passed in 16.76s
+55 fails: game.blood: 'game.refresh(tables)\n    game.pool.after_combat = true' -> 'game.pool.after_combat = true'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+56 fails: game.blood: 'game.pool.after_combat = true' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-assembly_lines.slots: each line's first left out-changed52]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+57 fails: game.blood: 'if permanent.tapped || !permanent.is_ready(turn)' -> 'if !permanent.is_ready(turn)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-cards.is_land-changed14]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+58 fails: game.blood: 'threats >= 2' -> 'threats >= 3'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-cards.impact-changed40]
+    E   ValueError: chunk 0, game 0: meaningfulBoard of turn 4: 0, not 1
+59 fails: game.blood: 'game.commander_out && pressure + 1 >= least' -> 'false'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-meaningful_pressure + 1-changed2]
+    E   ValueError: chunk 0, game 1: meaningfulBoard of turn 2: 0, not 1
+60 fails: game.blood: 'game.damage >= tables.lethal' -> 'game.damage > tables.lethal'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   ValueError: chunk 0, game 7: lethalProxy of turn 7: 0, not 1
+61 fails: game.blood: '.Ramp => ramp += 1,' -> '.Ramp => {},'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 1
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+62 fails: board.blood: 'card.is_legendary && card.is_creature' -> 'card.is_legendary'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 9
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+63 fails: board.blood: 'permanent.kind is .Land && types.meets' -> 'types.meets'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-3]
+    E   AssertionError: question 13 of the first game
+    E   assert 'can 2:m:W0t,...29t:: 0RC yes' == 'can 2:m:W0t,...o5t:: 0RC yes'
+64 fails: board.blood: 'let later = tapped || tables.cards.at(land).is_creature' -> 'let later = tapped'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: question 114 of the first game
+    E   assert 'can 6:m:UG0,...R14t:: 2G yes' == 'can 6:m:UG0,...3o5t:: 2G yes'
+65 fails: board.blood: 'if tapped || card.is_creature { 0 } else { 1 }' -> 'if tapped { 0 } else { 1 }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: assert [[Game(shuffl...,18'])), ...]] == [[Game(shuffl...,18'])), ...]]
+    E     
+66 fails: board.blood: 'ours.without(board.land_colours(tables)).len()' -> 'ours.len()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-6]
+    E   AssertionError: assert [[Game(shuffl...1:0'])), ...]] == [[Game(shuffl...0:0'])), ...]]
+    E     
+67 fails: board.blood: 'permanent.attacks_from <= turn' -> 'permanent.attacks_from < turn'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+68 fails: pool.blood: 'if pool.is_read && pool.read_as_it_stands(board) { return }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: assert [[Game(shuffl...,18'])), ...]] == [[Game(shuffl...,18'])), ...]]
+    E     
+69 fails: pool.blood: 'source.was_tapped { return false }' -> 'source.was_tapped { return true }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-19]
+    E   AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E     
+70 fails: pool.blood: 'std.num.max(card.makes.len(), before) - before' -> 'card.makes.len()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+71 fails: pool.blood: 'permanent.tapped && card.taps_for_mana { continue }' -> 'permanent.tapped { continue }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 32 of the first game
+    E   assert 'can 4:m::0,1,2:0 4 no' == 'can 4:m:BRGC...:0,1,2:0 4 no'
+72 fails: pool.blood: 'card.vigilance || !permanent.is_ready(turn) { return 0 }' -> '!permanent.is_ready(turn) { return 0 }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: question 40 of the first game
+    E   assert 'can 3:m:UG0,...G6o5t:: 3 yes' == 'can 3:m:UG0,...G6o5t:: 3 yes'
+73 fails: pool.blood: '2 + permanent.combat' -> '2'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: question 20 of the first game
+    E   assert 'can 2:m:UG0,...t,C3t:: 3 yes' == 'can 2:m:UG0,...t,C3t:: 3 yes'
+74 fails: pool.blood: 'if !(card.vigilance && card.is_creature) {' -> 'if !card.is_creature {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: assert [[Game(shuffl...,18'])), ...]] == [[Game(shuffl...,18'])), ...]]
+    E     
+75 fails: pool.blood: '.used { return 0 }' -> '.used { return 1 }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 95 of the first game
+    E   assert 'pay 7:m:WBRG...2,3,4,5,6:0,5' == 'pay 7:m:WBRG...1,2,4,5,6:0,5'
+76 SURVIVES: pool.blood: 'mana.order >= 2 && !pool.after_combat' -> 'mana.order >= 2'
+    ........................................................................ [ 36%]
+    ........................................................................ [ 72%]
+    .......................................................                  [100%]
+    199 passed in 25.84s
+77 fails: pool.blood: 'search.creatures.sort_by { a, b => a.rank.cmp(b.rank) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_of_two_payments_with_as_much_combat_the_one_with_the_least_attacker[anvil]
+    E   AssertionError: assert ['can 1:m::: ...:: 9 no', ...] == ['can 1:m::: ...:: 9 no', ...]
+    E     
+78 fails: pool.blood: 'choice.combat > combat { break }' -> 'choice.combat >= combat { break }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: assert [[Game(shuffl...,18'])), ...]] == [[Game(shuffl...,18'])), ...]]
+    E     
+79 fails: pool.blood: 'if least is .None {' -> 'if true {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-2]
+    E   AssertionError: question 51 of the first game
+    E   assert 'pay 3:m:G1o5...3,5,6:2,3,5,6' == 'pay 3:m:G1o5...2,3,5:1,2,3,5'
+80 fails: pool.blood: 'let again = pool.match_pips(mut search, mut trace, cost)\n            assert again' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 0
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+81 fails: pool.blood: 'search.choices.sort_by { a, b => a.combat.cmp(b.combat) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-3]
+    E   AssertionError: question 413 of the first game
+    E   assert 'pay 5:m:W0t,...6,49,51,54,57' == 'pay 5:m:W0t,...6,49,51,54,57'
+82 fails: pool.blood: 'rank.to_u64() << 3 | mana.colours.len()' -> 'rank.to_u64() << 3'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 60 of the first game
+    E   assert 'pay 6:m:BRGC...0,1,2,3,4,6:0' == 'pay 6:m:BRGC...1,2,4,5,6:0,5'
+83 fails: pool.blood: 'search.usable.sort_by { a, b => a.key.cmp(b.key) }      // stable: then by place' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 60 of the first game
+    E   assert 'pay 6:m:BRGC...0,1,2,3,4,6:0' == 'pay 6:m:BRGC...1,2,4,5,6:0,5'
+84 fails: pool.blood: 'search.pips.sort_by { a, b => makers[a].cmp(makers[b]) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 211 of the first game
+    E   assert 'pay 8:m:WUBC...,45:0,5,36,42' == 'pay 8:m:WUBC...,45:0,5,36,42'
+85 fails: pool.blood: 'for in_use in [true, false] {' -> 'for in_use in [false, true] {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 50 of the first game
+    E   assert 'pay 5:m:BRGC...2,3,4,5,6:0,5' == 'pay 5:m:BRGC...t:0,1,2,4,6:0'
+86 fails: pool.blood: 'seen[place] = true\n        let paid = pays[place]\n        if paid == 0 ||' -> 'let paid = pays[place]\n        seen[place] = paid == 0\n        if paid == 0 || false &&'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: question 181 of the first game
+    E   assert 'pay 8:m:BRGC...,39,40:0,5,36' == 'pay 8:m:BRGC...,42:0,5,36,42'
+87 fails: casts.blood: 'if every_type { reducer.matches_every_type } else { reducer.matches }' -> 'reducer.matches'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 5
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+88 fails: casts.blood: 'reducer.generic.to_u64() * copies' -> 'reducer.generic.to_u64()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_two_copies_of_a_reducer[anvil]
+    E   AssertionError: assert ['can 1:m:W0t...:: 2 no', ...] == ['can 1:m:W0t...:: 2 no', ...]
+    E     
+89 fails: casts.blood: 'permanent.is_ready(pool.turn) || card.tap_used' -> 'card.tap_used'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 9
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+90 fails: casts.blood: 'card.tap_used || !card' -> '!card'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: assert [[Game(shuffl...,8:'])), ...]] == [[Game(shuffl...,8:'])), ...]]
+    E     
+91 fails: casts.blood: 'if pool.mana.any({ mana => mana.source == id }) { continue }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-0]
+    E   AssertionError: assert [[Game(shuffl...,8:'])), ...]] == [[Game(shuffl...,8:'])), ...]]
+    E     
+92 fails: casts.blood: 'other.pips != cover.pips && is_within(cover, other)' -> 'false'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 13
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+93 fails: casts.blood: 'best.sort_by { a, b => cover_order(a, b) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-15]
+    E   AssertionError: question 184 of the first game
+    E   assert 'can 2:m:WRG3...7,8,32 0R yes' == 'can 2:m:WRG3...7,8,32 0B yes'
+94 fails: casts.blood: '[2, 4, 3, 1, 0]' -> '[0, 1, 2, 3, 4]'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-5]
+    E   AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E     
+95 fails: casts.blood: 'if card.early && first >= 5 {' -> 'if card.early && first >= 7 {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 4
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+96 fails: casts.blood: '!commander_out && dearer.contains(spell) && !card.early && first == 0' -> 'false'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 5
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+97 fails: casts.blood: '(card.makes.len() + found).to_i64()' -> 'card.makes.len().to_i64()'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 4, game 12
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+98 fails: casts.blood: 'if card.line_member { return (2, mana_value, 0 - impact) }' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 3
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+99 fails: casts.blood: 'return (3, 0 - impact, 0 - mana_value)' -> 'return (3, 0 - impact, mana_value)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 2, game 2
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+100 fails: casts.blood: 'return (4, mana_value, 0 - card.draws.to_i64())' -> 'return (4, mana_value, 0)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 3, game 7
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+101 fails: casts.blood: 'return (5, 0 - impact, 0 - mana_value)' -> 'return (5, 0 - impact, mana_value)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 5
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+102 fails: record.blood: 'if sum > MOST {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_most_damage_and_pressure_of_a_game[anvil]
+    E   assert (0, '{"versio...op_ns 9208\n') == (2, '', 'tota...2147483647\n')
+    E     
+103 fails: record.blood: 'if records.assembly[at] == 0 { out.null() } else' -> 'if false { out.null() } else'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   goldfish_schema.Refused: the answer: chunks: 0: 0: assembly: 0=0 is not a whole number from 1 to 2147483647 or None
+104 fails: trace.blood: 'if tapped_for_it { pool.sources[place].tapped_for_it } else { pool.sources[place].used }' -> 'pool.sources[place].used'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-cards.taps_for_mana-changed23]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+105 fails: trace.blood: 'trace.sorted.sort()' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 5
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+106 fails: trace.blood: 'trace.line.push_str(";0")' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[anvil-3]
+    E   AssertionError: assert [[Game(shuffl...t::'])), ...]] == [[Game(shuffl...t::'])), ...]]
+    E     
+107 fails: trace.blood: 'trace.crc = 0' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 1
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+108 fails: trace.blood: 'trace.numbers.clear()' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   AssertionError: chunk 0, game 1
+    E   assert Game(shuffles...estions=None)) == Game(shuffles...estions=None))
+109 fails: main.blood: 'std.sys.Stdio.eprintln("chunk $index loop_ns ${std.perf.now_ns() - start}")' -> 'std.sys.Stdio.eprintln("chunk 0 loop_ns ${std.perf.now_ns() - start}")'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil]
+    E   ValueError: stderr is not one line for each of 16 chunks, in order: 'chunk 0 loop_ns 403375\nchunk 0 loop_ns 359125\nchunk 0 loop_ns 321209\nchunk 0 loop_ns 323250\nchunk 0 loop_ns 331041\nchunk 0 loop_ns 321417\nchu
+110 fails: [-k each_question] deals.blood: 'games[place].hand, mut left, mut hand' -> 'games[place].hand, mut left, mut library'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_each_question_and_each_kind_of_deal[anvil]
+    E   AssertionError: assert [[Game(shuffl...1,2']))], ...] == [[Game(shuffl...1,2']))], ...]
+    E     
+111 fails: game.blood: 'game.assembled.clear()\n    for _ in tables.lines { game.assembled.push(0) }' -> 'for _ in game.assembled.len()..tables.lines.len() { game.assembled.push(0) }'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[anvil-assembly_lines.slots: each line's first left out-changed52]
+    E   AssertionError: assert [[Game(shuffl...=None)), ...]] == [[Game(shuffl...=None)), ...]]
+    E     
+112 fails: [-k right_beside] ids.blood: 'if cards > MOST_CARDS {' -> 'if cards >= MOST_CARDS {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_what_is_right_beside_the_refusals[anvil]
+    E   AssertionError: tables: 256 different cards: this port tells 256 apart
+    E     
+113 fails: [-k right_beside] tables.blood: 'if number > MOST {' -> 'if number >= MOST {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_what_is_right_beside_the_refusals[anvil]
+    E   AssertionError: tables: 2147483647 as the last turn, with what is added to it: this port counts to 2147483647
+    E     
+114 fails: [-k right_beside] tables.blood: 'if total > MOST {' -> 'if total >= MOST {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_what_is_right_beside_the_refusals[anvil]
+    E   AssertionError: tables: a cost of 2147483647 mana, past 2147483647: Stoic Farmer
+    E     
+115 fails: [-k first_chunk] deals.blood: '(dealer.game - 1, tables.decklist.len())' -> '(dealer.game, tables.decklist.len())'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_first_chunk_with_a_fault_is_named[anvil]
+    E   AssertionError: assert 'deal: game 2...ds for its 99' == 'deal: game 1...ds for its 99'
+    E     
+116 fails: [-k most_damage] record.blood: 'if sum > MOST {' -> 'if sum >= MOST {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_most_damage_and_pressure_of_a_game[anvil]
+    E   AssertionError: total: a game's pressure of 2147483647 passes 2147483647
+    E     
+117 edits: 115 fail a test, 2 survive
+
+Without its two checks, adapter/goldfish_run.py's binary_of (a plug-in that puts another in its place): test_a_binary_that_is_not_the_one_recorded: Failed: DID NOT RAISE ValueError
