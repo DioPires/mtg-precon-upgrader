@@ -17,6 +17,15 @@ these):
   brings one, the Ridge before the Pool by name, and both before a fetch land
   with nothing to find.
 - The Mycosynth Gardens never becomes a copy of an artifact of ours. Reads low.
+- The Gardens, whose colour takes a mana of another card, go after the untapped
+  lands that make a colour for nothing (owner decision 2026-12-30,
+  ``placed_as_colourless``): Swamp, then a Mountain before the Gardens, {B}{R}
+  on turn 2. Beside a mana that pays they go before the lands of {C} alone, and
+  before Fell Mire once a land out makes {B}. Reads low where only they would
+  bring a colour: a second Swamp goes down before them. A land drop and a fetch
+  land still look for the colour that the Gardens out could make. No fetch land
+  finds them, and a paid mulligan ranks them as a land of {C}, since it ranks
+  beside no other land.
 - Spire of Industry's colours are read as the turn's cards begin to be cast.
   Reads low: a rock cast that turn opens them from the next turn; Lotus
   Petal, used up, never does; nor do the artifacts that are never cast here
@@ -109,7 +118,8 @@ DECK = ManaDeck(
         "Spire of Industry": Land("C", richer=("BR", NeedsArtifact())),
         "Shadowblood Ridge": Land("", converts=Conversion("{1}", "B R")),
         "Reflecting Pool": Land(Copies()),
-        "The Mycosynth Gardens": Land("C", types="Sphere", converts=Conversion("{1}", "BR")),
+        "The Mycosynth Gardens": Land(
+            "C", types="Sphere", converts=Conversion("{1}", "BR"), placed_as_colourless=True),
         "Treasure Vault": Land("C"),
         "High Market": Land("C"),
         "Dragon-Cursed Halls": Land("C"),

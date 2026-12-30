@@ -55,11 +55,16 @@ these):
   that would not, or that would make no mana then (Overflowing Basin with none
   to pay for it); then the one of more colours that no land out makes, of more
   colours, of more kinds of mana with {C}, and the later name. So Botanical
-  Sanctum waits for Yavimaya Coast and can then enter tapped: reads low. And
-  Opal Palace or Hall of Oracles, beside a mana that pays for a colour, goes
-  before a land that makes either colour for nothing, since it makes {C} too:
-  Island, then the Palace before Command Tower, and no {G}{U} on turn 2. Reads
-  low.
+  Sanctum waits for Yavimaya Coast and can then enter tapped: reads low.
+- Opal Palace and Hall of Oracles, whose colour takes a mana of another card,
+  go after the untapped lands that make a colour for nothing (owner decision
+  2026-12-30, ``placed_as_colourless``): Island, then Command Tower before the
+  Palace, {G}{U} on turn 2. Beside a mana that pays they go before the lands of
+  {C} alone. Reads low where only they would bring a colour: from two Islands
+  and the Palace, Hardened Scales ({G}) waits for turn 3. A land drop, a search
+  and Fabled Passage still look for the colour that one of the two out could
+  make. No search and no Passage finds either, and a paid mulligan ranks both as
+  lands of {C}, since it ranks beside no other land.
 - Life is not tracked: Breeding Pool's 2 life is always paid, so it enters
   untapped, and Yavimaya Coast's damage is not counted: reads high, slightly.
   The {C} that the Coast can make instead pays for nothing:
@@ -123,8 +128,8 @@ DECK = ManaDeck(
         "Otawara, Soaring City": Land("U"),
         "Alchemist's Refuge": Land("C"),
         "Fountainport": Land("C"),
-        "Hall of Oracles": Land("C", converts=Conversion("{1}", "UG")),
-        "Opal Palace": Land("C", converts=Conversion("{1}", "UG")),
+        "Hall of Oracles": Land("C", converts=Conversion("{1}", "UG"), placed_as_colourless=True),
+        "Opal Palace": Land("C", converts=Conversion("{1}", "UG"), placed_as_colourless=True),
         "Reliquary Tower": Land("C"),
         "Rogue's Passage": Land("C"),
         "Fabled Passage": Fetch("Basic", untapped_from=4),

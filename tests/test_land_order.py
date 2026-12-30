@@ -247,7 +247,16 @@ class OneOrderTests(unittest.TestCase):
             ("Cabal Coffers beside two Swamps", "eternal-agony", ["Swamp", "Swamp", coffers, leechridden], [], [],
              ["Swamp", "Swamp", leechridden, coffers], 4, "4 B4"),
             ("Cabal Coffers beside three Swamps", "eternal-agony", ["Swamp"] * 3 + [coffers, leechridden], [], [],
-             ["Swamp"] * 3 + [coffers, leechridden], 4, "4 B4"))
+             ["Swamp"] * 3 + [coffers, leechridden], 4, "4 B4"),
+            # {C}, or a colour for a mana ("{1}, {T}: Add one mana of any color"), placed as colourless, declared:
+            # after a basic land that brings no colour, before a land of {C} alone, the later name.
+            ("Opal Palace", "exponential-growth", ["Opal Palace", "Island", "Island", "Reliquary Tower"], [], [],
+             ["Island", "Island", "Opal Palace", "Reliquary Tower"], 3, "3 U2 G1"),
+            ("Hall of Oracles", "exponential-growth", ["Hall of Oracles", "Island", "Island", "Reliquary Tower"], [],
+             [], ["Island", "Island", "Hall of Oracles", "Reliquary Tower"], 3, "3 U2 G1"),
+            ("The Mycosynth Gardens", "hoard-and-bleed", [
+                "The Mycosynth Gardens", "Swamp", "Swamp", "Treasure Vault"], [], [],
+             ["Swamp", "Swamp", "The Mycosynth Gardens", "Treasure Vault"], 3, "3 B2 R1"))
 
     def test_mana_for_spells_of_one_kind(self):
         cavern, plaza, seedcore = "Cavern of Souls", "Plaza of Heroes", "The Seedcore"
@@ -322,7 +331,7 @@ READ_APART = {
     "hidden-legion": {"Reflecting Pool": POOL},
     "hoard-and-bleed": {
         "Shadowblood Ridge": {**makes("", "BR"), **IDLE}, "Spire of Industry": makes("C", "BRC"),
-        "The Mycosynth Gardens": makes(ANY, "C"), "Reflecting Pool": POOL},
+        "The Mycosynth Gardens": {"kinds": (ANY, "C")}, "Reflecting Pool": POOL},
     "perpetual-bloom": {
         "Wooded Bastion": makes("C", "WGC"),
         "Hushwood Verge": makes("G", "WG"), "Gathering Place": makes("C", "WGC"),
@@ -330,7 +339,7 @@ READ_APART = {
     "scorched-orbit": {"Lotus Field": {"played": (False, True)}},                 # there, two lands given up
     "exponential-growth": {
         "Flooded Grove": makes("C", "UGC"), "Overflowing Basin": {**makes("", "UG"), **IDLE},
-        "Opal Palace": makes(ANY, "C"), "Hall of Oracles": makes(ANY, "C"),
+        "Opal Palace": {"kinds": (ANY, "C")}, "Hall of Oracles": {"kinds": (ANY, "C")},
         "Simic Growth Chamber": {"played": (True, False)}},                       # there, no land to return
     "stampede-acres": {"Fire-Lit Thicket": makes("C", "RGC"), "Wooded Bastion": makes("C", "WGC")},
     "the-white-forge": {"Nykthos, Shrine to Nyx": makes("C", "WC")},              # there, its {2} ability
@@ -647,13 +656,14 @@ class BothSimulatorsTests(unittest.TestCase):
             ("stampede-acres", "Wooded Bastion", ["Wooded Bastion", "Plains"], [], [], 1, "Plains", "Wooded Bastion"),
             ("witherbloom-the-balancer", "Twilight Mire", ["Twilight Mire", "Swamp"], [], [], 1, "Swamp",
              "Twilight Mire"),
-            # The Swamp's {B} pays for the {R} that is missing; the goldfish does not read the ability.
-            ("hoard-and-bleed", "The Mycosynth Gardens", ["Swamp", "Swamp", "The Mycosynth Gardens"], [], [], 2,
-             "The Mycosynth Gardens", "Swamp"),
-            ("exponential-growth", "Opal Palace", ["Island", "Island", "Opal Palace"], [], [], 2, "Opal Palace",
-             "Island"),
-            ("exponential-growth", "Hall of Oracles", ["Island", "Island", "Hall of Oracles"], [], [], 2,
-             "Hall of Oracles", "Island"),
+            # The basic land's mana pays for a colour, a kind of mana more than the other's {C}, though it counts
+            # for no colour; the goldfish does not read the ability, and takes the later name.
+            ("hoard-and-bleed", "The Mycosynth Gardens", ["Swamp", "The Mycosynth Gardens", "Treasure Vault"], [], [],
+             2, "The Mycosynth Gardens", "Treasure Vault"),
+            ("exponential-growth", "Opal Palace", ["Island", "Opal Palace", "Reliquary Tower"], [], [], 2,
+             "Opal Palace", "Reliquary Tower"),
+            ("exponential-growth", "Hall of Oracles", ["Island", "Hall of Oracles", "Reliquary Tower"], [], [], 2,
+             "Hall of Oracles", "Reliquary Tower"),
             ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),
             ("eternal-agony", "Cabal Coffers", ["Mountain", "Cabal Coffers", "Shivan Gorge"], [], [], 2,
              "Shivan Gorge", "Cabal Coffers"),

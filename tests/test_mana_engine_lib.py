@@ -4065,8 +4065,9 @@ class CardDataTests(unittest.TestCase):
         # colour is one of the commander's. Mana for a kind alone is
         # test_several_mana_of_one_colour_are_what_the_card_says's.
         # A mana card with a "Spend this mana only" and nothing declared would
-        # keep another reading; there is none. Three lands' colours the owner
-        # leaves out of the land order (placed_as_colourless).
+        # keep another reading; there is none. The owner leaves the colours
+        # of three of these lands out of the land order (placed_as_colourless),
+        # and of three that take a mana for theirs (Conversion).
         text = re.compile(r"\{T\}: Add \{(\w)\}\.\n\{T\}: Add one mana of any color\. "
                           r"Spend this mana only to cast (?:an? )?(\w+(?: \w+)?) spells?( of the chosen type)?[,.]")
         chosen = {"chain-ignition": "Wizard", "hidden-legion": "Dragon", "zada-hedron-grinder": "Goblin"}
@@ -4524,7 +4525,7 @@ class DeclarationTests(unittest.TestCase):
                 "converts": sieve, field: value}), "Odd Land: ") for field, value in (
                   ("richer", ("WG", meadow)), ("back", "G"), ("only_for", engine.OnlyFor("G", "Elf")),
                   ("pays_life", True), ("creature", True), ("turns", 3), ("grants", ("Marsh", "G")),
-                  ("gives_up", 1), ("given_up_as", 2), ("placed_as_colourless", True))),
+                  ("gives_up", 1), ("given_up_as", 2))),
             *((f"a land of {makes!r} that converts a mana", beside(no_copies_no_grant, makes, converts=sieve),
                "Odd Land: ") for makes in ("W G", "C C", " ", "U", engine.PerType("W", "Meadow"), engine.Copies())),
             ("a creature that adds to lands beside a land that makes nothing alone", {
@@ -4659,7 +4660,8 @@ class DeclarationTests(unittest.TestCase):
               for field in ("pays_life", "placed_as_colourless") for mark in (1, 0, "yes", None)),
             *((f"a land of {makes!r} placed as colourless, no mana of it for a kind", land(
                 makes, placed_as_colourless=True), "Odd Land: placed_as_colourless=True is not read: it is for a land "
-               "with mana for spells of a kind (only_for)") for makes in ("C", "W", "WG")),
+               "with mana for spells of a kind (only_for) or an ability that takes a mana (converts)")
+              for makes in ("C", "W", "WG")),
             *((f"a creature that counts {kind!r}", creature("G", kind), "Odd Druid")
               for kind in ("Elf Druid", " Elf", " ", None, ("Elf",))),
             ("facts of a creature that makes no mana", {"creatures": {"Odd Druid": engine.ManaCreature()}},

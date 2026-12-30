@@ -250,9 +250,10 @@ class Land:
     colour, and no mana (``makes`` "") below {C}.
     ``converts``: what it can be tapped for in place of ``makes`` once a mana
     pays for it; "{1}, {T}: Add {B}{R}." alone is ``makes`` "". The colours are
-    the land's, in its place too (``LandPlace``), while the other permanents out
-    make a mana that pays. Of the fields below it goes with ``types``, an entry
-    rule and nothing else.
+    the land's, in its place too (``LandPlace``) but with
+    ``placed_as_colourless``, while the other permanents out make a mana that
+    pays. It goes with an entry rule, ``types``, ``placed_as_colourless`` and
+    nothing else.
     ``grants``: a land type, and the colour of the mana that type brings. While
     the land is out, every land on the battlefield, itself among them, has the
     type too and its one mana may be of that colour too; a land that makes only
@@ -262,9 +263,9 @@ class Land:
     bring the others.
     ``only_for``: what its mana may be besides, for spells of a kind; a land
     that copies takes those colours free of the restriction.
-    ``placed_as_colourless``: for a land with ``only_for``, that its colours
-    count for no place (``LandPlace``), its own or another land's, but as kinds
-    of mana.
+    ``placed_as_colourless``: for a land with ``only_for`` or ``converts``, that
+    its colours count for no place (``LandPlace``), its own or another land's,
+    but as kinds of mana.
     ``pays_life``: it enters untapped by paying life ("you may pay 2 life. If
     you don't, it enters tapped"), which is always paid; read among the lands a
     fetch land can find alone (``LandPlace.found``).
@@ -680,14 +681,15 @@ class ManaDeck:
                                    "for")
             if land.converts is not None and not self.land_converts(land):
                 raise self.refusal(f"{name}: converts={land.converts!r} is not read: {CONVERSION_READ}, on a land of "
-                                   "one mana or none with an entry rule and types and nothing else declared")
+                                   "one mana or none with an entry rule, types, placed_as_colourless and nothing "
+                                   "else declared")
             if land.grants is not None and not self.reads_grants(land.grants):
                 raise self.refusal(f"{name}: grants={land.grants!r} is not read: it is a type of a land of the deck, "
                                    "not Basic, and one of the deck's colours")
             self.check_only_for(name, land)
-            if land.placed_as_colourless and land.only_for is None:
+            if land.placed_as_colourless and land.only_for is None and land.converts is None:
                 raise self.refusal(f"{name}: placed_as_colourless=True is not read: it is for a land with mana for "
-                                   "spells of a kind (only_for)")
+                                   "spells of a kind (only_for) or an ability that takes a mana (converts)")
             if land.back != "" and not self.reads_back(land):
                 raise self.refusal(f"{name}: back={land.back!r} is not read: it is one mana of a colour that the front "
                                    "does not make, on a land of no type whose front makes one mana, both with no "
@@ -972,7 +974,8 @@ class ManaDeck:
 
     def land_converts(self, land: Land) -> bool:
         return (self.reads_conversion(land.converts) and isinstance(land.makes, str) and len(land.makes.split()) <= 1
-                and land == Land(land.makes, land.entry, land.types, converts=land.converts))
+                and land == Land(land.makes, land.entry, land.types, converts=land.converts,
+                                 placed_as_colourless=land.placed_as_colourless))
 
     def reads_grants(self, grants: tuple[str, str]) -> bool:
         match grants:

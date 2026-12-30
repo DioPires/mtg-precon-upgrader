@@ -1184,6 +1184,38 @@ class LandOrderTests(unittest.TestCase):
                 game = kept(["Flooded Grove", "Overflowing Basin"], [BLANK, basic], last=2)
                 self.assertEqual((game.lands, held(game)), (["Flooded Grove", "Overflowing Basin"], [basic]))
 
+    def test_a_land_that_turns_a_mana_into_a_colour_goes_after_one_that_makes_it(self):
+        # Turn 1 the Island. Turn 2: Command Tower or Breeding Pool, drawn,
+        # {G}{U}: Simic Ascendancy. (The Palace or the Hall there: the Island's
+        # {U} pays for one mana, and the Ascendancy waits.) Turn 3: the land
+        # that is left. With a second Island in the drawn land's place it goes
+        # first too, and Hardened Scales {G} wait for turn 3: reads low.
+        for land, free in (("Opal Palace", "Command Tower"), ("Hall of Oracles", "Breeding Pool")):
+            with self.subTest(land=land):
+                draws = [BLANK, free]
+                self.assertEqual(kept(["Island", land], draws, last=3).lands, ["Island", free, land])
+                self.assertEqual((points(kept(["Island", land], [BLANK, "Command Tower"], last=2)),
+                                  castable(["Island", land, "Simic Ascendancy"], 2, draws)), ([(1, 0, 0, 1)], [0, 1]))
+                self.assertEqual(castable(["Island", "Island", land, "Hardened Scales"], 3), [0, 0, 1])
+
+    def test_a_land_that_turns_a_mana_into_a_colour_is_played_all_the_same(self):
+        # Turn 2, the only land in the hand; beside a land of {C}, whose name
+        # is the later, as one of more kinds of mana; and before a land that
+        # would enter tapped.
+        for land in ("Opal Palace", "Hall of Oracles"):
+            for other in (None, TOWER, CHAMBER):
+                with self.subTest(land=land, other=other):
+                    self.assertEqual(kept(["Island", land], [BLANK, other or BLANK], last=2).lands, ["Island", land])
+
+    def test_the_colour_such_a_land_could_make_is_still_missing(self):
+        # Turns 1 and 2 the Island and the land. Turn 3 Fabled Passage finds
+        # the Forest, for its {G}. (Were {G} there: the Island, the later name.)
+        for land in ("Opal Palace", "Hall of Oracles"):
+            for library in (["Forest", "Island"], ["Island", "Forest"]):
+                with self.subTest(land=land, library=library):
+                    self.assertEqual(kept(["Island", land], [BLANK, BLANK, PASSAGE], library, last=3).lands,
+                                     ["Island", land, "Forest"])
+
     def test_a_paid_mulligan_bottoms_the_lower_of_two_lands(self):
         # Either of the two held six times.
         for lower, higher in zip(self.BOTTOM_ORDER, self.BOTTOM_ORDER[1:]):

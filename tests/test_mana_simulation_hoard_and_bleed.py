@@ -612,6 +612,14 @@ class MycosynthGardensTests(unittest.TestCase):
             with self.subTest(beside=beside, spell=spell):
                 self.assertEqual(castable([beside, GARDENS, spell], 3), want)
 
+    def test_a_land_that_makes_a_colour_for_nothing_goes_first(self):
+        # T1 the Swamp. T2 the Mountain, drawn: {B}{R}, Oni-Cult Anvil. (The
+        # Gardens there: the Swamp's {B} pays for the {R}, one mana.) T3 the
+        # Gardens, the only land left.
+        hand, draws = ["Swamp", GARDENS], [BLANK, "Mountain"]
+        self.assertEqual(kept(hand, draws, last=3).lands, ["Swamp", "Mountain", GARDENS])
+        self.assertEqual(castable([*hand, "Oni-Cult Anvil"], 2, draws), [0, 1])
+
 
 class FetchLandTests(unittest.TestCase):
     """Bloodstained Mire "Search your library for a Swamp or Mountain card":
@@ -673,12 +681,12 @@ class FetchLandTests(unittest.TestCase):
         # times: a Mountain. With one that makes red, black too or not, black
         # or nothing is missing: a Swamp, the later name. One that makes
         # neither: a Swamp, then a Mountain; the Spire has no artifact here.
-        # The Ridge and the Gardens make neither alone, and both beside the
-        # Swamp, which pays for them.
+        # The Ridge makes neither alone, and both beside the Swamp, which pays
+        # for it; the Gardens' colour counts for none (placed_as_colourless).
         black, red, neither = ["Mountain"] * 2, ["Swamp"] * 2, ["Swamp", "Mountain"]
         for land, want in ((BOG, black), (MALAKIR, black), (FELL, black), (WHISPERS, black), (FURNACE, red),
-                           (MINES, red), ("Command Tower", red), (RIDGE, red), (GARDENS, red),
-                           (MARKET, neither), (SPIRE, neither)):
+                           (MINES, red), ("Command Tower", red), (RIDGE, red),
+                           (GARDENS, neither), (MARKET, neither), (SPIRE, neither)):
             for bottom in (["Swamp", "Mountain"], ["Mountain", "Swamp"]):
                 with self.subTest(land=land, bottom=bottom):
                     self.assertEqual([kept(hand, [BLANK] * len(hand) + [VISTA], bottom, last=len(hand) + 1).lands[-1]
@@ -882,17 +890,18 @@ class LandOrderTests(unittest.TestCase):
 
     # On turn 4 beside three Sulfurous Springs, no colour missing: Blackcleave
     # Cliffs, Dragonskull Summit and Smoldering Marsh enter tapped, Haunted
-    # Ridge and Turbulent Crater untapped; the Ridge makes {B}{R}, and the Pool
-    # and the Gardens {B}, {R} or {C}.
+    # Ridge and Turbulent Crater untapped; the Ridge makes {B}{R} and the Pool
+    # {B}, {R} or {C}. The Gardens stand among the lands of {C}, as the one of
+    # more kinds of mana.
     LATE_ORDER = [
         MALAKIR, BOG, MINES,
         "Blackcleave Cliffs", "Dragonskull Summit", MARSH,
         FELL,
-        HALLS, MARKET, SPIRE, VAULT, FAULT,
+        HALLS, MARKET, SPIRE, VAULT, FAULT, GARDENS,
         FURNACE, "Mountain", "Swamp", WHISPERS,
         CRYPT, "City of Brass", "Command Tower", "Exotic Orchard", "Haunted Ridge", "Luxury Suite",
         "Mana Confluence", "Mount Doom", RIDGE, CRATER,
-        POOL, "Sulfurous Springs", GARDENS]
+        POOL, "Sulfurous Springs"]
 
     def held(self, hand, bottom=(), last=1):
         return sorted(card for card in kept(hand, bottom=bottom, last=last).hand if card != BLANK)
@@ -906,12 +915,8 @@ class LandOrderTests(unittest.TestCase):
                     self.assertEqual(self.held(hand), [lower])
 
     def test_the_fourth_land_drop_takes_the_higher_of_two_lands(self):
-        # Three Sulfurous Springs (made up: the deck has one) go first, but for
-        # the Gardens: beside one Springs they already go before the next, by
-        # name.
-        *earlier, last = self.LATE_ORDER
-        self.assertEqual(kept(["Sulfurous Springs"] * 2 + [last], last=2).lands, ["Sulfurous Springs", last])
-        for lower, higher in zip(earlier, earlier[1:]):
+        # Three Sulfurous Springs (made up: the deck has one) go first.
+        for lower, higher in zip(self.LATE_ORDER, self.LATE_ORDER[1:]):
             with self.subTest(lower=lower, higher=higher):
                 hand = ["Sulfurous Springs"] * 3 + [higher, lower]
                 self.assertEqual((self.held(hand, last=3), self.held(hand, last=4)),
