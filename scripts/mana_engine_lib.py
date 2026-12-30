@@ -32,6 +32,7 @@ from functools import lru_cache, reduce
 from itertools import product
 from operator import or_
 from pathlib import Path
+from struct import Struct
 from types import MappingProxyType
 from typing import NamedTuple, Protocol, runtime_checkable
 
@@ -1253,11 +1254,17 @@ def symbol_order(mana: int) -> tuple[int, bool]:
     return (mana & (COLOURED | COLOURLESS)).bit_count(), mana >= RESTRICTED
 
 
+# By the colours a mana may be, a one in the 16 bits of each: a sum counts all five at once.
+ONE_OF_EACH = [sum(1 << 16 * place for place, bit in enumerate(COLOUR_BITS) if colours & bit)
+               for colours in range(COLOURED + 1)]
+FIVE_COUNTS = Struct("<5H")
+
+
 @lru_cache(maxsize=1 << 14)
 def counted(mana: tuple[int, ...]) -> tuple[int, ...]:
     """How much mana there is, and how much of it may be of each colour, in the
     order WUBRG."""
-    return len(mana), *[len([each for each in mana if each & bit]) for bit in COLOUR_BITS]
+    return len(mana), *FIVE_COUNTS.unpack(sum([ONE_OF_EACH[each & COLOURED] for each in mana]).to_bytes(10, "little"))
 
 
 @lru_cache(maxsize=1 << 14)          # few pools and costs, and the same ones game after game
@@ -1312,28 +1319,25 @@ def pay(pool: tuple[int, ...], cost: Cost) -> tuple[int, ...] | None:
     return None
 
 
-def narrower(mana: int, other: int) -> bool:
-    """Whether another mana may be all that this one may be and more, {C} below
-    any colour; not said of mana that is restricted or all of one colour."""
-    return mana < ONE_COLOUR and other < ONE_COLOUR and mana & other & COLOURED == mana & COLOURED != other & COLOURED
-
-
 def spend(pool: tuple[int, ...], takes: int) -> Iterable[tuple[int, ...]]:
-    """What is left of a pool once a mana that may be one of ``takes`` is
-    spent, for each that can be but those with a ``narrower`` one beside them.
-    Of mana that is all of one colour, the one that pays says the rest's: one
-    way for each colour."""
+    """What is left of a pool, sorted where the pool is, once a mana that may
+    be one of ``takes`` is spent, for each that can be but those with a
+    narrower one beside them: one of fewer of the same colours, {C} below any
+    colour, neither restricted nor all of one colour. Of mana that is all of
+    one colour, the one that pays says the rest's: one way for each colour."""
     payers = [mana for mana in {*pool} if mana & takes]
+    plain = [mana & COLOURED for mana in payers if mana < ONE_COLOUR] if len(payers) > 1 else ()
     for mana in payers:
-        if any(narrower(other, mana) for other in payers):
+        if mana < ONE_COLOUR and any([mana & other == other != mana & COLOURED for other in plain]):
             continue
-        left = list(pool)
-        left.remove(mana)
+        first = pool.index(mana)
+        left = pool[:first] + pool[first + 1:]
         if not mana & ONE_COLOUR:
-            yield tuple(left)
+            yield left
         else:
             for colour in [BIT[symbol] for symbol in "WUBRG" if mana & takes & BIT[symbol]]:
-                yield tuple([mana & ~(COLOURED | ONE_COLOUR) | colour if each == mana else each for each in left])
+                yield tuple(sorted([mana & ~(COLOURED | ONE_COLOUR) | colour if each == mana else each
+                                    for each in left]))
 
 
 @lru_cache(maxsize=1 << 14)
@@ -1344,9 +1348,9 @@ def pay_each(pool: tuple[int, ...], cost: Cost) -> tuple[tuple[int, ...], ...]:
     decks, with at most five converters, not for any declaration."""
     if len(pool) < cost.total:
         return ()
-    symbols, lefts = [bit for bit, count in zip(COLOUR_BITS, cost.pips) for _ in range(count)], {pool}
+    symbols, lefts = [bit for bit, count in zip(COLOUR_BITS, cost.pips) for _ in range(count)], {tuple(sorted(pool))}
     for takes in (*symbols, *cost.hybrid, *[COLOURED | COLOURLESS] * cost.generic):
-        lefts = {tuple(sorted(left)) for each in lefts for left in spend(each, takes)}
+        lefts = {left for each in lefts for left in spend(each, takes)}
     return tuple(sorted(lefts))
 
 
@@ -1470,21 +1474,23 @@ class Cards(CardFacts):
             lefts = dict.fromkeys([left + converters for pool in pools
                                    for mana, converters in self.ways(pool).values()
                                    for left in self.pay_each_from(name, mana, cost)])
-            open_yet = [left for left in lefts if converts(left)] if len(lefts) > 1 else []
-            self.paid[key] = tuple([left for left in lefts if not any(
-                left in self.ways(other) for other in open_yet if other != left)]) or None
+            if len(lefts) > 1:
+                later = {way for left in lefts if converts(left) for way in [*self.ways(left)][1:]}    # after itself
+                lefts = [left for left in lefts if left not in later]
+            self.paid[key] = tuple(lefts) or None
         return self.paid[key]
 
     def pays(self, name: str | None, point: "Point", cost: Cost) -> bool:
         """Whether ``pay`` finds a payment, by the same choices: any mana pays
-        generic, so beside a conversion the symbols alone are chosen for."""
+        generic, so beside a conversion the symbols alone are chosen for, and
+        by the one choice of the function ``pay`` first."""
         if not point.converting:
             return self.pay_from(name, point.pools[0], cost) is not None
         symbols = cost._replace(generic=0) if cost.generic else cost
         for mana in point.mana:
-            if self.restricting:
+            if self.restricted_in(mana):
                 mana, _ = self.for_card(name, mana)
-            if len(mana) >= cost.total and pay_each(mana, symbols):
+            if len(mana) >= cost.total and (pay(mana, symbols) is not None or pay_each(mana, symbols)):
                 return True
         return False
 
@@ -1526,7 +1532,7 @@ class Cards(CardFacts):
         """What is left of a pool once a mana that may be one of ``takes`` pays
         for an ability (``spend``): restricted mana as what it is for no spell
         of its kind, and mana for spells of a kind alone not at all."""
-        if not self.restricting:
+        if not self.restricted_in(pool):
             return spend(pool, takes)
         aside = tuple([mana for mana in pool if mana & self.for_no_ability])
         return [tuple([self.counted.get(mana, mana) for mana in left]) + aside for left in spend(
@@ -1550,11 +1556,16 @@ class Cards(CardFacts):
 
     def pay_each_from(self, name: str | None, pool: tuple[int, ...], cost: Cost) -> Iterable[tuple[int, ...]]:
         """``pay_each`` for a card, as ``pay_from`` is ``pay``."""
-        if not self.restricting:
+        if not self.restricted_in(pool):
             return pay_each(pool, cost)
         mana, aside = self.for_card(name, pool)
         return [tuple(sorted(tuple([self.counted.get(each, each) for each in left]) + aside))
                 for left in pay_each(mana, cost)]
+
+    def restricted_in(self, mana: tuple[int, ...]) -> bool:
+        """Whether some of the mana, in its settled order, is for spells of a
+        kind, whose marks are the highest bits."""
+        return self.restricting and mana != () and mana[-1] >= RESTRICTED
 
     def for_card(self, name: str | None, pool: tuple[int, ...]) -> tuple[tuple[int, ...], tuple[int, ...]]:
         """A pool's mana that may pay for a card, as what it may be for that

@@ -451,6 +451,16 @@ class SpendableManaTests(unittest.TestCase):
         stats = one_game(["Reliquary Tower", "Sol Ring"], draws=[FILLER, "Simic Signet"])
         self.assertEqual(figures(stats, 2)[:3], (3, 1, 1))
 
+    def test_hall_of_oracles_alone_pays_sol_ring_with_its_own_mana(self):
+        # Hall of Oracles: "{T}: Add {C}." and "{1}, {T}: Add one mana of any
+        # color." Turn 1: the Hall alone, 1 mana, whose {C} pays Sol Ring
+        # ({1}); the {C}{C} it adds are turn 1's most, 2, and nothing turns one
+        # into a colour, the Hall tapped. Turn 2, no land: {C}{C} and the Hall,
+        # its {C} or, for one of the two, a colour: 3, or 2 with 1 blue or 1
+        # green.
+        stats = one_game(["Hall of Oracles", "Sol Ring"])
+        self.assertEqual([figures(stats, turn)[:3] for turn in (1, 2)], [(2, 0, 0), (3, 1, 1)])
+
     def test_simic_signet_with_green_and_blue_left_keeps_either_colour(self):
         # Forest, Island and Sol Ring in the kept seven; turn 2 draws Simic
         # Signet. Turn 1: a land pays Sol Ring. Turn 2: both lands and Sol
