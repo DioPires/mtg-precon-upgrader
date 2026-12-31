@@ -6,13 +6,14 @@ tidal-legion, verdant-tide, witherbloom-the-balancer and
 zada-hedron-grinder).
 
 A deck module declares its facts as a ``ManaDeck`` and binds a ``ManaEngine``
-to it. The engine owns the turn, the payment, the mulligan and the
-statistics, and names no card. ``Simulation``, which it is built on, is what
-does not turn on how a turn is played: titan-convergence, which plays turns of
-its own, builds its module's class on it and declares its facts as an
-``OwnTurns``; another deck takes that way with the owner's yes alone. The
-hand-read mana table (tests/fixtures/goldfish_mana.json) checks a deck's
-declaration from outside: nothing here or in a deck module may read it.
+to it as ``ENGINE``, the one name by which the exporter and the tests call its
+games. The engine owns the turn, the payment, the mulligan and the statistics,
+and names no card. ``Simulation``, which it is built on, is what does not turn
+on how a turn is played: titan-convergence, which plays turns of its own,
+builds its module's class on it, binds that as its ``ENGINE`` and declares its
+facts as an ``OwnTurns``; another deck takes that way with the owner's yes
+alone. The hand-read mana table (tests/fixtures/goldfish_mana.json) checks a
+deck's declaration from outside: nothing here or in a deck module may read it.
 """
 
 import argparse
@@ -2370,7 +2371,8 @@ class Declaration(Protocol):
 
 class Simulation(ABC):
     """A deck's mana simulation, but for how a turn is played. Its bound
-    methods are the functions the exporter and the tests call on a deck module.
+    methods are the functions the exporter and the tests call, on a deck
+    module's ``ENGINE``.
     ``deck`` answers what ``Declaration`` lists, and one that lacks an answer
     is refused; the class of a kind of deck answers the rest, the abstract
     methods below, and Python refuses to make one that lacks an answer."""
@@ -2772,8 +2774,7 @@ class ManaEngine(Simulation):
 
     @property
     def rock_defs(self) -> dict:
-        """The mana values of the rocks that make mana, under the name every
-        deck module has."""
+        """The mana values of the rocks that make mana."""
         return {name: {"cmc": cost.total} for name, cost in self.rock_costs.items()
                 if not isinstance(self.deck.rocks[name], AddsToTaps)}
 

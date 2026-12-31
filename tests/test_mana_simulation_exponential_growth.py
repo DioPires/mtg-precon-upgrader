@@ -43,6 +43,7 @@ turns a mana into other mana (Simic Signet), every way to pay stays open.
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -81,8 +82,8 @@ def kept(seven, draws=(), bottom=(), last=1):
     that is no mana source (a blank, unless a dearer one is held) put on the
     bottom."""
     order = dealt(seven, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, {*order} & LANDS)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & LANDS)
     for turn in range(1, last + 1):
         game.play_turn(turn)
     return game
@@ -91,8 +92,8 @@ def kept(seven, draws=(), bottom=(), last=1):
 def record(seven, draws=(), bottom=()):
     """The record of the same game."""
     order = dealt(seven, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def castable(seven, last, draws=(), bottom=()):
@@ -129,8 +130,8 @@ def bottomed(seven):
     and hold the same 21 cards."""
     first = [*seven, *[BLANK] * 14]
     deals = iter([first, first, [*[BLANK] * 14, *seven]])
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-        game = sim.commander_mulligan(list(first), METADATA, {*seven} & LANDS)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.ENGINE.commander_mulligan(list(first), METADATA, {*seven} & LANDS)
     return game, (game.mulligan_attempt, game.library[0], len(game.hand))
 
 
@@ -305,8 +306,8 @@ class RampCastTests(unittest.TestCase):
         # tapped (one basic land out, not two): 0 and 1.
         def figure(seven, turn_2_draw):
             order = ["Island", "Forest"] + [FILLER] * 12 + [turn_2_draw, FILLER] + seven
-            with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                return sim.run_simulation(list(order), METADATA, 1)["tapped_land_turns"]
+            with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                return sim.ENGINE.run_simulation(list(order), METADATA, 1)["tapped_land_turns"]
 
         self.assertEqual(
             (figure(["Forest", "Llanowar Elves", "Kodama's Reach"] + [FILLER] * 4, "Island"),
@@ -381,8 +382,8 @@ def one_game(seven, draws=(), bottom=(), metadata=METADATA):
     game the run deals (a mulligan too) is dealt from this order."""
     seven = list(seven) + [FILLER] * (7 - len(seven))
     order = list(bottom) + [FILLER] * 12 + list(reversed(draws)) + seven
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def figures(stats, turn):
@@ -1404,8 +1405,8 @@ class DeckTests(unittest.TestCase):
         # mana creatures and the three searches among them. A swap that moves
         # these counts updates them by hand. No run shows them all: the console
         # prints the numbers, not which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count("Forest"), cards.count("Island"),
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
                          (99, 12, 4, {"lands": 37, "rocks": 3, "spells": 59},

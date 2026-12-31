@@ -45,7 +45,7 @@ after it (a floor). A generic cost is paid with {C} first, then {B}, then
 {R}, then mana of either colour; with Graven Cairns or Rakdos Signet out every
 way to pay stays open.
 
-Each case runs the module's simulation (``_run_chunk``, the function the
+Each case runs the module's simulation (``run_chunk``, the function the
 exporter's ``run_parallel`` runs for each chunk) with the random generator
 seeded, or with the shuffle pinned where the library order decides the case.
 """
@@ -86,15 +86,15 @@ GAMES = 10
 def seeded_run(deck, games=GAMES, metadata=METADATA):
     """The module's simulation run on ``deck``, the random generator seeded."""
     random.seed(SEED)
-    return sim._run_chunk((list(deck), metadata, games))
+    return sim.ENGINE.run_chunk((list(deck), metadata, games))
 
 
 def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     """The module's simulation run, one game, the shuffle pinned: ``seven`` is
     the opening hand and ``rest`` the library, drawn from its end."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim._run_chunk((list(order), metadata, 1))
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_chunk((list(order), metadata, 1))
 
 
 def first_turns(stats, key, upto):
@@ -686,8 +686,8 @@ class LandsOutTests(unittest.TestCase):
         """The lands out after a turn for each of ``hand`` and ``draws``."""
         order = [BLANK] * (14 - len(draws)) + list(reversed(draws)) + list(hand)
         self.assertEqual(len(hand), 7)
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            game = sim.commander_mulligan(list(order), METADATA, {
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            game = sim.ENGINE.commander_mulligan(list(order), METADATA, {
                 card for card in order if "Land" in METADATA.get(card, {}).get("type_line", "")})
         for number in range(1, len(hand) + len(draws) + 1):
             game.play_turn(number)
@@ -1031,8 +1031,8 @@ class MulliganTests(unittest.TestCase):
             self.assertTrue(left, "a mulligan more than the hands given")
             self.assertEqual(Counter(cards), Counter(left[0]))
             cards[:] = left.pop(0)
-        with patch.object(sim.random, "shuffle", dealt):
-            stats = sim._run_chunk((list(deck.elements()), METADATA, 1))
+        with patch.object(random, "shuffle", dealt):
+            stats = sim.ENGINE.run_chunk((list(deck.elements()), METADATA, 1))
         self.assertEqual(left, [])
         return stats
 
@@ -1143,11 +1143,11 @@ class CostTests(unittest.TestCase):
         # T4: four lands that pay for him, one point, all four mana left. The
         # same declaration with him cast shows what that would leave: a second
         # point, of no mana, and him out.
-        casting = sim.mana_engine_lib.ManaEngine(dataclasses.replace(sim.DECK, casts_commander=True))
+        casting = type(sim.ENGINE)(dataclasses.replace(sim.DECK, casts_commander=True))
         order = [BLANK] * 17 + ["Swamp", "Swamp", "Mountain", GORGE]
         for engine, left, out in ((sim.ENGINE, [4], False), (casting, [4, 0], True)):
             with self.subTest(casts_commander=engine.deck.casts_commander):
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
                     game = engine.commander_mulligan(list(order), METADATA, {"Swamp", "Mountain", GORGE})
                 for number in (1, 2, 3, 4):
                     game.play_turn(number)
@@ -1175,7 +1175,7 @@ class CostTests(unittest.TestCase):
                 self.assertEqual(castable(played(["Swamp"] * 4, [BLANK] * 3 + [card]), 4), [1])
 
     def test_the_composition_counts_the_ghast_among_the_spells(self):
-        counted = sim.classify_cards(
+        counted = sim.ENGINE.classify_cards(
             [PATHWAY, MIRE, SOL_RING, SIGNET, RAKDOS_SIGNET, TALISMAN, GHAST, "Mana Vault"], METADATA)
         self.assertEqual(counted, {"lands": [PATHWAY, MIRE], "rocks": [SOL_RING, SIGNET, RAKDOS_SIGNET, TALISMAN],
                                    "spells": [GHAST, "Mana Vault"]})

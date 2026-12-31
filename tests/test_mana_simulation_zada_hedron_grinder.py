@@ -13,6 +13,7 @@ Spree (SpreeTests).
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -28,8 +29,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     shuffle pinned: ``seven`` is the opening hand and ``rest`` the library,
     drawn from its end (the last card of ``rest`` is turn 1's draw)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def turns(stats, key, n):
@@ -266,8 +267,8 @@ class LandOrderTests(unittest.TestCase):
                              *(("Mountain", other) for other in self.OTHER_RED + self.COLOURLESS)):
             with self.subTest(other=other):
                 order = [BLANK] * 12 + [first, other] + [BLANK] * 5
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    kept = sim.commander_mulligan(list(order), METADATA, {first, other})
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    kept = sim.ENGINE.commander_mulligan(list(order), METADATA, {first, other})
                 kept.play_turn(1)
                 self.assertEqual((kept.lands, other in kept.hand), ([first], True))
 
@@ -278,8 +279,8 @@ class LandOrderTests(unittest.TestCase):
             with self.subTest(other=other):
                 blanks, lands = [BLANK] * 19, [BLANK] * 12 + ["Mountain"] * 6 + [other]
                 orders = iter((blanks, blanks, lands))
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
-                    kept = sim.commander_mulligan(list(lands), METADATA, {"Mountain", other})
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
+                    kept = sim.ENGINE.commander_mulligan(list(lands), METADATA, {"Mountain", other})
                 self.assertEqual((kept.mulligan_attempt, kept.library[0], kept.hand), (2, other, ["Mountain"] * 6))
 
     def test_other_untapped_red_lands_are_played_by_name_the_last_first(self):

@@ -12,6 +12,7 @@ left after a card is paid for plus what that card makes at once.
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -28,8 +29,8 @@ def module(deck_id):
 
 def run(deck_id, decklist, shuffle):
     sim = module(deck_id)
-    with patch.object(sim.random, "shuffle", shuffle):
-        return sim.run_simulation(decklist, METADATA, 1)
+    with patch.object(random, "shuffle", shuffle):
+        return sim.ENGINE.run_simulation(decklist, METADATA, 1)
 
 
 def game(deck_id, seven, draws=(), library=()):
@@ -48,8 +49,8 @@ def left_pays(sim, spell, turn, seven, draws=(), library=(), metadata=METADATA):
     card has a castable spell, that card, whatever is left."""
     order = [*library, *[FILLER] * (14 - len(library) - len(draws)), *reversed(draws),
              *seven, *[FILLER] * (7 - len(seven))]
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        kept = sim.commander_mulligan(list(order), {**metadata, FILLER: METADATA[FILLER]},
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        kept = sim.ENGINE.commander_mulligan(list(order), {**metadata, FILLER: METADATA[FILLER]},
                                       {*order} & {*sim.DECK.lands})
     kept.cards.read_costs(spell)            # a card the game need not hold
     for each in range(1, turn + 1):
@@ -63,9 +64,9 @@ def stopped(deck_id, basic, name, **broken):
     reaches: the card is the library's last, under 25 of a basic land, never
     drawn, and the run ends before the first shuffle."""
     sim, card = module(deck_id), {**METADATA[name], **broken}
-    with patch.object(sim.random, "shuffle") as shuffle, patch.dict(METADATA, {name: card}):
+    with patch.object(random, "shuffle") as shuffle, patch.dict(METADATA, {name: card}):
         try:
-            sim.run_simulation([name, *[basic] * 25], METADATA, 1)
+            sim.ENGINE.run_simulation([name, *[basic] * 25], METADATA, 1)
         except ValueError as why:
             assert not shuffle.called, f"{name}: stopped after a shuffle: {why}"
             return str(why)

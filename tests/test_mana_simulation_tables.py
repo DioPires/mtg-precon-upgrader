@@ -35,10 +35,15 @@ import ast
 import dataclasses
 import importlib
 import json
+import random
 import re
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import mana_engine_lib
 
 ROOT = Path(__file__).resolve().parent.parent
 BASICS = {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes", "Snow-Covered Plains",
@@ -125,7 +130,7 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 #
 # Every land and mana card of a deck against the hand-read mana table
 # (tests/fixtures/goldfish_mana.json), through its module's whole simulation
-# run (_run_chunk, the function the exporter calls) with the shuffle pinned.
+# run (run_chunk, the function the exporter calls) with the shuffle pinned.
 # The guard plays fixed games and compares, per probe, selected figures of the
 # module's record with the same figures read off the table: the total mana of
 # each turn the probe reads, the colours of one of those turns (both turns a
@@ -287,12 +292,12 @@ def pinned_run(sim, seven: list, rest: list, metadata: dict) -> dict:
     def pinned(cards):
         cards[:] = order
 
-    original = sim.random.shuffle
-    sim.random.shuffle = pinned
+    original = random.shuffle
+    random.shuffle = pinned
     try:
-        return sim._run_chunk((list(order), metadata, 1))
+        return sim.ENGINE.run_chunk((list(order), metadata, 1))
     finally:
-        sim.random.shuffle = original
+        random.shuffle = original
 
 
 class TableReader:
@@ -955,7 +960,7 @@ class DeckGuard:
         searches = spec.get("ramp") or spec.get("fetch")
         finds = self.search_targets(searches) if searches else []
         reads = tuple(t for t in ((turn, turn + 1, turn + 2) if searches else (turn, turn + 1))
-                      if t <= self.sim.NUM_TURNS)
+                      if t <= mana_engine_lib.NUM_TURNS)
         if len(reads) < 2:
             return None
         if spare:
@@ -1454,7 +1459,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Read off the declaration: a probe casts a card beside basics and
         # reads counts, the same for both readings.
         decks = {deck_id: sim.DECK for deck_id in self.colours
-                 if isinstance((sim := self.guard(deck_id).sim).DECK, sim.mana_engine_lib.ManaDeck)}
+                 if isinstance((sim := self.guard(deck_id).sim).DECK, mana_engine_lib.ManaDeck)}
         self.assertEqual({"anvil-chorus", "broodfire-hatchery", "chain-ignition", "creeping-corruption",
                               "eternal-agony", "eternal-harvest", "exponential-growth", "gathering-shadow",
                               "hidden-legion", "hoard-and-bleed", "perpetual-bloom", "scorched-orbit",
@@ -1467,7 +1472,7 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Of the table's "oneColour" cards: Wirewood Channeler counts Elves,
         # Transdimensional Bovine makes two, Nykthos is {C} alone. Priest of
         # Titania makes {G} for each Elf, Bloom Tender one of each colour.
-        engine = self.guard("hidden-legion").sim.mana_engine_lib
+        engine = mana_engine_lib
         deck = dataclasses.replace(self.guard("hidden-legion").sim.DECK, never_counted={})
         cases = (
             ("as declared", {}, []),
@@ -1499,10 +1504,10 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
         # Ketria Triome: "This land enters tapped." Read as untapped, the
         # guard names it on its own land drops and as Flooded Strand's find.
         guard = self.guard("hidden-legion")
-        engine, deck = guard.sim.mana_engine_lib, guard.sim.DECK
+        engine, deck = mana_engine_lib, guard.sim.DECK
         misread = dataclasses.replace(deck.lands["Ketria Triome"], entry=engine.Untapped())
         misread = dataclasses.replace(deck, lands={**deck.lands, "Ketria Triome": misread})
-        with patch.object(guard.sim, "_run_chunk", engine.ManaEngine(misread).run_chunk):
+        with patch.object(guard.sim, "ENGINE", mana_engine_lib.ManaEngine(misread)):
             problems = guard.problems(ACCEPTED_DIFFERENCES)
         self.assertTrue(problems, "the guard saw nothing")
         self.assertEqual([p for p in problems if "Ketria Triome" not in p], [])
@@ -1513,9 +1518,9 @@ class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
     def test_the_guard_names_a_land_misread_by_a_deck_with_its_own_turns(self):
         # Mirrorpool: "This land enters tapped."
         guard = self.guard("titan-convergence")
-        engine, deck = guard.sim.mana_engine_lib, guard.sim.DECK
+        engine, deck = mana_engine_lib, guard.sim.DECK
         misread = dataclasses.replace(deck, lands={**deck.lands, "Mirrorpool": engine.Land("C")})
-        with patch.object(guard.sim, "_run_chunk", guard.sim.TitanSimulation(misread).run_chunk):
+        with patch.object(guard.sim, "ENGINE", guard.sim.TitanSimulation(misread)):
             problems = guard.problems(ACCEPTED_DIFFERENCES)
         self.assertTrue(problems, "the guard saw nothing")
         self.assertEqual([p for p in problems if "titan-convergence: Mirrorpool: " not in p], [])

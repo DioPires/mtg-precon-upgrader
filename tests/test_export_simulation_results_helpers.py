@@ -2559,10 +2559,12 @@ class TurnOneDrawTests(unittest.TestCase):
              "6": 13.1, "7": 14.1, "8": 15.2, "9": 16.2, "10": 17.2})
 
     @staticmethod
-    def _rock_cost(rock: dict) -> int:
-        """A ROCK_DEFS entry's mana value (cmc in every fleet module since
-        armory-protocol's, which named it cast_generic, left with that deck)."""
-        return rock["cmc"]
+    def dearest_rock(module) -> tuple[str, int]:
+        """The deck's dearest rock and its mana value (titan-convergence's
+        rocks are its module's own table)."""
+        rocks = module.ROCK_DEFS if module.DECK.deck_id == "titan-convergence" else module.ENGINE.rock_defs
+        name = max(sorted(rocks), key=lambda rock: rocks[rock]["cmc"])
+        return name, rocks[name]["cmc"]
 
     def test_every_mana_simulation_plays_the_land_its_turn_1_draw_took(self):
         # Each deck's mana simulation through run_simulation, one game with
@@ -2586,9 +2588,7 @@ class TurnOneDrawTests(unittest.TestCase):
             with self.subTest(deck=deck_id):
                 module = importlib.import_module(
                     "mana_simulation_" + deck_id.replace("-", "_"))
-                rock = max(sorted(module.ROCK_DEFS),
-                           key=lambda name: self._rock_cost(module.ROCK_DEFS[name]))
-                cost = self._rock_cost(module.ROCK_DEFS[rock])
+                rock, cost = self.dearest_rock(module)
                 land = basic_of(deck_id)
                 metadata = {land: CARDS[land], self.FILLER: self.FILLER_CARD, **commander_of(deck_id),
                             rock: {"type_line": "Artifact", "mana_cost": "{%d}" % cost,
@@ -2599,7 +2599,7 @@ class TurnOneDrawTests(unittest.TestCase):
                                 + [rock] * 2)
                     args = (decklist, metadata)
                     with patch("random.shuffle"):
-                        stats = module.run_simulation(*args, num_games=1)
+                        stats = module.ENGINE.run_simulation(*args, num_games=1)
                     turn_one[top] = stats["mana_by_turn"][1]
                 expected = [2] if deck_id in ("zada-hedron-grinder", "scorched-orbit") else [1]
                 self.assertEqual(turn_one, {land: expected, self.FILLER: [0]})
@@ -2653,7 +2653,7 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
                             self.NINE: self.NINE_CARD, **commander_of(deck_id)}
                 args = ([land] * 9 + [self.NINE] + [self.BLANK] * 6, metadata)
                 with patch("random.shuffle"):
-                    stats = module.run_simulation(*args, num_games=1)
+                    stats = module.ENGINE.run_simulation(*args, num_games=1)
                 self.assertEqual(
                     (dict(stats["mulligan_attempts"]),
                      [stats["mana_by_turn"][turn] for turn in range(1, 11)],
@@ -2700,7 +2700,8 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
     def _titan_run(self, module, decklist, metadata, deals):
         """titan-convergence's run_simulation, one game."""
         with patch("random.shuffle", deals):
-            return module.run_simulation(decklist, {**metadata, **commander_of("titan-convergence")}, num_games=1)
+            return module.ENGINE.run_simulation(
+                decklist, {**metadata, **commander_of("titan-convergence")}, num_games=1)
 
     @staticmethod
     def _bad(decklist, blanks):
@@ -2713,9 +2714,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
     def _setup(self, deck_id):
         module = importlib.import_module("mana_simulation_" + deck_id.replace("-", "_"))
         land = basic_of(deck_id)
-        rock = max(sorted(module.ROCK_DEFS),
-                   key=lambda name: TurnOneDrawTests._rock_cost(module.ROCK_DEFS[name]))
-        cost = TurnOneDrawTests._rock_cost(module.ROCK_DEFS[rock])
+        rock, cost = TurnOneDrawTests.dearest_rock(module)
         metadata = {land: CARDS[land], self.BLANK: self.BLANK_CARD, **commander_of(deck_id),
                     rock: {"type_line": "Artifact", "mana_cost": "{%d}" % cost,
                            "cmc": float(cost), "oracle_text": "", "colors": []}}
@@ -2738,7 +2737,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                                     (blanks, [land] * 7 + [self.BLANK] * 2),
                                     ([land] * 7, [self.BLANK] * 9))
                 with patch("random.shuffle", deals):
-                    stats = module.run_simulation([land] * 7 + [self.BLANK] * 9, metadata,
+                    stats = module.ENGINE.run_simulation([land] * 7 + [self.BLANK] * 9, metadata,
                                                   num_games=1)
                 self.assertEqual(
                     (dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"]),
@@ -2767,7 +2766,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                     bad = self._bad(decklist, [self.BLANK] * 7)
                     deals = self._deals(bad, bad, (seven, [self.BLANK] * 9))
                     with patch("random.shuffle", deals):
-                        state = module.commander_mulligan(decklist, metadata, {land})
+                        state = module.ENGINE.commander_mulligan(decklist, metadata, {land})
                     card = rock if bottomed == "rock" else land
                     kept = list(seven)
                     kept.remove(card)
@@ -2855,7 +2854,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
                 decklist = seven + [self.BLANK] * 9
                 bad = self._bad(decklist, [self.BLANK] * 7)
                 with patch("random.shuffle", self._deals(bad, bad, (seven, [self.BLANK] * 9))):
-                    state = module.commander_mulligan(decklist, metadata, set(seven))
+                    state = module.ENGINE.commander_mulligan(decklist, metadata, set(seven))
                 kept = list(seven)
                 kept.remove(bottomed)
                 self.assertEqual((sorted(state.hand), state.library[0]),
@@ -2881,7 +2880,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         decklist = seven + [self.BLANK] * 9
         bad = self._bad(decklist, [self.BLANK] * 7)
         with patch("random.shuffle", self._deals(bad, bad, (seven, [self.BLANK] * 9))):
-            state = module.commander_mulligan(decklist, metadata, set(lands))
+            state = module.ENGINE.commander_mulligan(decklist, metadata, set(lands))
         self.assertEqual((sorted(state.hand), state.library[0]),
                          (sorted(lands + ["Llanowar Elves", "Birds of Paradise"]), "The Soul Stone"))
 
@@ -3009,7 +3008,7 @@ class ManaSimGemstoneCavernsTests(unittest.TestCase):
             with self.subTest(roll=label):
                 with patch("random.shuffle", ManaSimPaidMulliganCountTests._deals((seven, under))), \
                         patch("random.random", return_value=value) as roll:
-                    stats = module.run_simulation(seven + under, metadata, num_games=1)
+                    stats = module.ENGINE.run_simulation(seven + under, metadata, num_games=1)
                 if "Gemstone Caverns" in seven:
                     roll.assert_called_once_with()
                 else:

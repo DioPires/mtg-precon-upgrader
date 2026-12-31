@@ -55,7 +55,7 @@ class SymbolTableTests(unittest.TestCase):
     where it changes a figure the game records or stops the run."""
 
     def read(self, name, cost):
-        pips = module(name).parse_mana_cost(cost)
+        pips = module(name).ENGINE.parse_mana_cost(cost)
         return {key: pips[key] for key in expected(name)}
 
     def test_each_colour_and_x_reads_as_literal_pips(self):
@@ -106,7 +106,7 @@ class SymbolTableTests(unittest.TestCase):
                 symbol = re.findall(r"\{[^}]+\}", cost)[-1]
                 with self.subTest(module=name, cost=cost):
                     with self.assertRaises(ValueError) as raised:
-                        module(name).parse_mana_cost(cost)
+                        module(name).ENGINE.parse_mana_cost(cost)
                     message = str(raised.exception)
                     self.assertIn(f"mana_simulation_{name}", message)
                     self.assertIn(symbol, message)
@@ -152,7 +152,7 @@ class FleetCostTests(unittest.TestCase):
         total that is not the card's mana value (or its front door's, for a
         Room) less its Phyrexian symbols."""
         for deck_id, costs in fleet.items():
-            parse = module(deck_id.replace("-", "_")).parse_mana_cost
+            parse = module(deck_id.replace("-", "_")).ENGINE.parse_mana_cost
             for card, (cost, cmc) in costs.items():
                 try:
                     pips = parse(cost)
@@ -169,10 +169,7 @@ class FleetCostTests(unittest.TestCase):
         modules = {deck_id.replace("-", "_") for deck_id in self.decks()}
         self.assertEqual(modules - {NO_PARSER}, set(MODULE_COLOURS))
         self.assertIn(NO_PARSER, modules)
-        self.assertFalse(hasattr(module(NO_PARSER), "parse_mana_cost"))
-        # The one parser, of the engine that plays the module's own deck.
-        self.assertEqual({name: module(name).parse_mana_cost for name in MODULE_COLOURS},
-                         {name: module(name).ENGINE.parse_mana_cost for name in MODULE_COLOURS})
+        self.assertFalse(hasattr(module(NO_PARSER).ENGINE, "parse_mana_cost"))
 
     def test_every_deck_card_cost_is_read_by_its_deck_module(self):
         fleet = self.fleet_costs()
@@ -195,7 +192,7 @@ class FleetCostTests(unittest.TestCase):
         # The refusal itself, for the-white-forge's own declaration, naming the symbol.
         self.assertIn(f"the-white-forge: {card} ({{U}}{{U}}): mana_simulation_the_white_forge: {{U}} in "
                       "{U}{U} is not priced here", str(raised.exception))
-        self.assertEqual(module("perpetual_bloom").parse_mana_cost("{U}{U}")["total"], 2)
+        self.assertEqual(module("perpetual_bloom").ENGINE.parse_mana_cost("{U}{U}")["total"], 2)
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ drop put onto the battlefield (a fetched land included) when it entered
 tapped; a land a ramp card finds and a summoning-sick Dryad Arbor do not
 count (approved plan).
 
-A case runs the module's simulation (``_run_chunk``, the function the
+A case runs the module's simulation (``run_chunk``, the function the
 exporter's ``run_parallel`` runs for each chunk) with the random generator
 seeded, or with the shuffle pinned where the library order decides the case.
 Where no figure of a run shows it (a search with nothing to find, what a
@@ -91,7 +91,7 @@ HALL, MARKET = "Hall of Echoes", "High Market"
 PHYREXIAN_TOWER, STRONGHOLD = "Phyrexian Tower", "Volrath's Stronghold"
 SOL_RING, STONE, ELVES, BIRDS = "Sol Ring", "The Soul Stone", "Llanowar Elves", "Birds of Paradise"
 ELDER, SHAPER = "Sakura-Tribe Elder", "Simulacrum Shaper"
-DECK_LANDS = {card for card in sim.build_decklist(json.loads((
+DECK_LANDS = {card for card in sim.ENGINE.build_decklist(json.loads((
     ROOT / "data" / "commanders" / "eternal-harvest" / "deck.json").read_text()))
     if "Land" in METADATA[card]["type_line"] or "Land" in METADATA[card].get("back_face", {}).get("type_line", "")}
 SEED = 0xDEC1115
@@ -104,7 +104,7 @@ class SymbolCostTests(unittest.TestCase):
 
     def test_a_hybrid_symbol_is_one_mana_of_either_colour(self):
         self.assertEqual(METADATA[ARTISAN]["mana_cost"], "{B/G}{B/G}")
-        self.assertEqual(sim.parse_mana_cost(METADATA[ARTISAN]["mana_cost"])["total"], 2)
+        self.assertEqual(sim.ENGINE.parse_mana_cost(METADATA[ARTISAN]["mana_cost"])["total"], 2)
         for label, lands, want in (
                 ("B and G", ["Swamp", "Forest"], 1), ("two B", ["Swamp", "Swamp"], 1),
                 ("two flexible", ["Llanowar Wastes", "Command Tower"], 1),
@@ -121,8 +121,8 @@ class SymbolCostTests(unittest.TestCase):
         # is played at {B/G}{B/G}: T3's {B}, {G} and {C} pay it, the {C} left.
         metadata = {**METADATA, ELDER: {**METADATA[ELDER], "mana_cost": "{B/G}{B/G}"}}
         order = ["Swamp"] + [BLANK] * 9 + [ELDER, BLANK, BLANK] + ["Swamp", "Forest", HALL] + [BLANK] * 4
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            game = sim.commander_mulligan(list(order), metadata, {"Swamp", "Forest", HALL})
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            game = sim.ENGINE.commander_mulligan(list(order), metadata, {"Swamp", "Forest", HALL})
         for number in (1, 2, 3):
             game.play_turn(number)
         self.assertEqual([sorted(point.pools[0]) for point in game.points], [[B, G, C], [C]])
@@ -136,15 +136,15 @@ class SymbolCostTests(unittest.TestCase):
 def seeded_run(deck, games=GAMES, metadata=METADATA):
     """The module's simulation run on ``deck``, the random generator seeded."""
     random.seed(SEED)
-    return sim._run_chunk((list(deck), metadata, games))
+    return sim.ENGINE.run_chunk((list(deck), metadata, games))
 
 
 def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     """The module's simulation run, one game, the shuffle pinned: ``seven`` is
     the opening hand and ``rest`` the library, drawn from its end."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim._run_chunk((list(order), metadata, 1))
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_chunk((list(order), metadata, 1))
 
 
 def first_turns(stats, key, upto):
@@ -247,8 +247,8 @@ class RampSearchTests(unittest.TestCase):
             with self.subTest(case=case):
                 order = (basics + [FILLER] * 12 + ["Forest"] * 3
                          + ["Sakura-Tribe Elder", "Simulacrum Shaper"] + [FILLER] * 2)
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    game = sim.commander_mulligan(list(order), METADATA, {"Forest", "Swamp"})
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    game = sim.ENGINE.commander_mulligan(list(order), METADATA, {"Forest", "Swamp"})
                 seen = []
                 for number in (1, 2, 3):
                     game.play_turn(number)
@@ -528,8 +528,8 @@ class OneColourLandTests(unittest.TestCase):
                 lands = ["Swamp"] * 5 + [land, other]
                 orders = [lands + [FILLER] * 19, lands + [FILLER] * 19, [FILLER] * 19 + lands]
                 shuffles = iter(orders)
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(shuffles))):
-                    stats = sim._run_chunk((list(orders[0]), METADATA, 1))
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(shuffles))):
+                    stats = sim.ENGINE.run_chunk((list(orders[0]), METADATA, 1))
                 self.assertEqual((dict(stats["mulligan_attempts"]), turn(stats, 6)), ({2: 1}, want))
 
 
@@ -713,8 +713,8 @@ class LandsOutTests(unittest.TestCase):
         """A game with its opening hand kept."""
         order = [*bottom, *[BLANK] * (14 - len(draws)), *reversed(draws), *hand]
         self.assertEqual(len(hand), 7)
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            return sim.commander_mulligan(list(order), METADATA, {
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            return sim.ENGINE.commander_mulligan(list(order), METADATA, {
                 card for card in order if "Land" in METADATA[card]["type_line"]})
 
     def lands_out(self, hand, draws=(), bottom=()):
@@ -1060,8 +1060,8 @@ class LandSearchTests(unittest.TestCase):
         for card in (ELDER, SHAPER):
             with self.subTest(card=card):
                 order = [TOMB] + [BLANK] * 13 + [card] + [BLANK] * 3 + ["Forest"] * 3
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    game = sim.commander_mulligan(list(order), METADATA, {"Forest", TOMB})
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    game = sim.ENGINE.commander_mulligan(list(order), METADATA, {"Forest", TOMB})
                 self.assertEqual(Counter(game.hand), {"Forest": 3, BLANK: 3, card: 1})
                 for number in (1, 2, 3, 4):
                     game.play_turn(number)
@@ -1135,8 +1135,8 @@ class ManaCardTests(unittest.TestCase):
         for creature, second in ((ELVES, G), (BIRDS, B | G)):
             with self.subTest(creature=creature):
                 order = [BLANK] * 19 + ["Forest", creature]
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    game = sim.commander_mulligan(list(order), METADATA, {"Forest"})
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    game = sim.ENGINE.commander_mulligan(list(order), METADATA, {"Forest"})
                 points = []
                 for number in (1, 2):
                     game.play_turn(number)
@@ -1166,8 +1166,8 @@ class MulliganTests(unittest.TestCase):
             self.assertTrue(left, "a mulligan more than the hands given")
             self.assertEqual(Counter(cards), Counter(left[0]))
             cards[:] = left.pop(0)
-        with patch.object(sim.random, "shuffle", dealt):
-            stats = sim._run_chunk((list(deck.elements()), METADATA, 1))
+        with patch.object(random, "shuffle", dealt):
+            stats = sim.ENGINE.run_chunk((list(deck.elements()), METADATA, 1))
         self.assertEqual(left, [])
         return stats
 
@@ -1274,8 +1274,8 @@ class CostTests(unittest.TestCase):
         # T4: four lands that pay for her, one point, all four mana left. Cast,
         # she would leave a second point, of none.
         order = [BLANK] * 17 + ["Swamp", "Swamp", "Forest", MARKET]
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            game = sim.commander_mulligan(list(order), METADATA, {"Swamp", "Forest", MARKET})
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            game = sim.ENGINE.commander_mulligan(list(order), METADATA, {"Swamp", "Forest", MARKET})
         for number in (1, 2, 3, 4):
             game.play_turn(number)
         self.assertEqual([len(point.pools[0]) for point in game.points], [4])
@@ -1314,7 +1314,7 @@ class CostTests(unittest.TestCase):
     def test_the_composition_counts_the_mana_creatures_among_the_spells(self):
         # No game shows it: the groups are what simulation.json's deckComposition
         # and the console count, and a game plays a card the same in either.
-        counted = sim.classify_cards(
+        counted = sim.ENGINE.classify_cards(
             [PATHWAY, CATACOMBS, ARBOR, AGADEEM, HAGRA, SOL_RING, STONE, ELVES, BIRDS, ELDER, SHAPER], METADATA)
         self.assertEqual(counted, {"lands": [PATHWAY, CATACOMBS, ARBOR, AGADEEM, HAGRA],
                                    "rocks": [SOL_RING, STONE], "spells": [ELVES, BIRDS, ELDER, SHAPER]})

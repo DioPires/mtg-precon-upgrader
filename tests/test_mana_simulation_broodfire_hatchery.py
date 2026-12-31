@@ -20,6 +20,7 @@ battlefield when it entered tapped; a land a ramp spell finds does not count
 import copy
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -37,8 +38,8 @@ def pinned_game(seven, rest=(FILLER,) * 13, metadata=METADATA):
     shuffle pinned: ``seven`` is the opening hand and ``rest`` the library,
     drawn from its end (the last card of ``rest`` is turn 1's draw)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 class HybridCostTests(unittest.TestCase):
@@ -58,7 +59,7 @@ class HybridCostTests(unittest.TestCase):
         # and until then too few for the seven the card costs. {5} is the
         # Beacons'; each {R/G} takes {R} or {G}, never {C} or {W}.
         self.assertEqual(METADATA[RAPH]["mana_cost"], "{5}{R/G}{R/G}")
-        self.assertEqual(sim.parse_mana_cost(METADATA[RAPH]["mana_cost"])["total"], 7)
+        self.assertEqual(sim.ENGINE.parse_mana_cost(METADATA[RAPH]["mana_cost"])["total"], 7)
         for lands, want in (("CCCCCRG", 1), ("CCCCCGG", 1), ("CCCCCRR", 1), ("CCCCCCC", 0),
                             ("CCCCCCR", 0), ("CCCCCWR", 0)):
             with self.subTest(lands=lands):
@@ -277,8 +278,8 @@ class DeckTests(unittest.TestCase):
         # them. A swap that moves these counts updates them by hand. No run
         # shows them all: the console prints the lands, rocks and spells, not
         # how many of each basic nor which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), [cards.count(basic) for basic in ("Forest", "Mountain", "Plains")],
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
                          (99, [7, 5, 4], {"lands": 37, "rocks": 2, "spells": 60}, ["Arcane Signet", "Sol Ring"]))
@@ -318,8 +319,8 @@ class LandOrderTests(unittest.TestCase):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     deals = iter([rest + [FILLER] * 7, rest + [FILLER] * 7, rest + seven])
-                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.ENGINE.commander_mulligan(rest + seven, METADATA, set(seven))
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 

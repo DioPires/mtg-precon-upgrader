@@ -19,6 +19,7 @@ order W, U, B, R, G, then wider mana.
 import copy
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -45,8 +46,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     """run_simulation, one game, the shuffle pinned: ``seven`` is the opening
     hand and ``rest`` the library, drawn from its end."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 COLOSSUS = "Bygone Colossus"   # {9}: a filler no turn here can cast, so it never counts as a castable spell
@@ -65,16 +66,16 @@ def drawn_game(seven, draws=(), bottom=()):
     """run_simulation over that one game. Every deal is this one, so a hand
     that is mulliganed comes back, less the card a paid mulligan bottoms."""
     order = dealt(seven, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def kept(seven, draws=(), bottom=(), last=1):
     """The same game itself after turns 1 to ``last``: which lands are out, what
     the hand holds and the points of the turn are in no figure of the record."""
     order = dealt(seven, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, {*order} & LANDS)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & LANDS)
     for turn in range(1, last + 1):
         game.play_turn(turn)
     return game
@@ -445,7 +446,7 @@ class NeverPlayedTests(unittest.TestCase):
         # What no game shows: the composition, which is published and which no
         # turn reads; in a game the two are no lands. Sol Ring is the one rock;
         # Birds of Paradise is among the spells.
-        composition = sim.classify_cards(sim.build_decklist(DECK), METADATA)
+        composition = sim.ENGINE.classify_cards(sim.ENGINE.build_decklist(DECK), METADATA)
         self.assertEqual((len(composition["lands"]), NEVER_PLAYED <= {*composition["lands"]}, composition["rocks"],
                           len(composition["spells"]), BIRDS in composition["spells"]),
                          (39, True, ["Sol Ring"], 59, True))

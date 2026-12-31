@@ -55,7 +55,7 @@ def land_cards(deck_id, order):
 def lands_out(deck_id, order, turns):
     """The lands of one game in the order they came out, all of which stay."""
     with pinned(order):
-        game = deck_module(deck_id).commander_mulligan(list(order), CARDS, land_cards(deck_id, order))
+        game = deck_module(deck_id).ENGINE.commander_mulligan(list(order), CARDS, land_cards(deck_id, order))
     for turn in range(1, turns + 1):
         game.play_turn(turn)
     return game.lands
@@ -65,7 +65,7 @@ def mana_on(deck_id, order, turn):
     """What one game's record says of ``turn``: "3 B2 G1", three mana, two of
     which may be {B} and one {G}."""
     with pinned(order):
-        stats = deck_module(deck_id).run_simulation(list(order), CARDS, 1)
+        stats = deck_module(deck_id).ENGINE.run_simulation(list(order), CARDS, 1)
     colours = {colour: stats[f"{colour.lower()}_by_turn"][turn][0] for colour in DECKS[deck_id]}
     return " ".join([str(stats["mana_by_turn"][turn][0]), *(f"{colour}{n}" for colour, n in colours.items() if n)])
 
@@ -294,7 +294,7 @@ class OneOrderTests(unittest.TestCase):
                               ([SINK, *["Island"] * 4, "Command Beacon", "Lonely Sandbar"], "Lonely Sandbar")):
             for held in (seven, seven[::-1]):
                 with self.subTest(seven=held), pinned(dealt(held)):
-                    game = deck_module("tidal-legion").commander_mulligan(
+                    game = deck_module("tidal-legion").ENGINE.commander_mulligan(
                         dealt(held), CARDS, land_cards("tidal-legion", held))
                     self.assertEqual((game.mulligan_attempt, game.library[0], Counter(seven) - Counter(game.hand)),
                                      (2, bottom, Counter([bottom])))
@@ -598,7 +598,7 @@ class BothSimulatorsTests(unittest.TestCase):
     def dealt_drops(self, deck_id, hand, draws, library, turns):
         order = dealt(hand, draws, library)
         with pinned(order):
-            game = deck_module(deck_id).commander_mulligan(list(order), CARDS, land_cards(deck_id, order))
+            game = deck_module(deck_id).ENGINE.commander_mulligan(list(order), CARDS, land_cards(deck_id, order))
         return self.drops(deck_id, game, turns)
 
     def test_a_land_whose_mana_is_all_granted_is_usable_in_both(self):

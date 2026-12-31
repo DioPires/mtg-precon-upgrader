@@ -11,6 +11,7 @@ Sprawl, then the mana creatures by mana value, from one pool.
 import importlib
 import itertools
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -36,8 +37,8 @@ def one_game(seven, metadata=METADATA, bottom=()):
     (never drawn in ten turns). Every game the run deals (a mulligan too) is
     dealt from this order."""
     order = list(bottom) + [FILLER] * 15 + list(seven) + [FILLER] * (7 - len(seven))
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 HERD = "Storm Herd"   # {8}{W}{W}: a filler no turn here can cast, so it never counts as a castable spell
@@ -50,8 +51,8 @@ def drawn_game(seven, draws=(), filler=HERD, bottom=(), metadata=METADATA):
     where a search finds it and no draw reaches it."""
     later = list(draws) + [filler] * (15 - len(draws))
     order = list(bottom) + list(reversed(later)) + list(seven) + [filler] * (7 - len(seven))
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def played(seven, draws=(), last=1, bottom=()):
@@ -59,8 +60,8 @@ def played(seven, draws=(), last=1, bottom=()):
     later = list(draws) + [HERD] * (15 - len(draws))
     order = list(bottom) + list(reversed(later)) + list(seven) + [HERD] * (7 - len(seven))
     land_set = {card for card in order if "Land" in METADATA[card]["type_line"]}
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, land_set)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, land_set)
     for turn in range(1, last + 1):
         game.play_turn(turn)
     return game
@@ -325,7 +326,7 @@ class LandRuleTests(unittest.TestCase):
         # 34 lands by their front face and the two spell // land cards; the two
         # rocks; the rest spells, Utopia Sprawl and Three Visits among them.
         deck = json.loads((ROOT / "data" / "commanders" / "perpetual-bloom" / "deck.json").read_text())
-        classified = sim.classify_cards(sim.build_decklist(deck), METADATA)
+        classified = sim.ENGINE.classify_cards(sim.ENGINE.build_decklist(deck), METADATA)
         self.assertEqual({key: len(cards) for key, cards in classified.items()},
                          {"lands": 36, "rocks": 2, "spells": 61})
         self.assertEqual(sorted(classified["rocks"]), ["Arcane Signet", "Sol Ring"])
@@ -652,8 +653,8 @@ class MulliganTests(unittest.TestCase):
             for card in hand:
                 library.remove(card)
             library.extend(reversed(hand))
-        with patch.object(sim.random, "shuffle", shuffle):
-            game = sim.commander_mulligan(DECK, METADATA, land_set)
+        with patch.object(random, "shuffle", shuffle):
+            game = sim.ENGINE.commander_mulligan(DECK, METADATA, land_set)
         self.assertEqual(sorted(game.library + game.hand), sorted(DECK))
         return game
 
@@ -1039,8 +1040,8 @@ class HybridCostTests(unittest.TestCase):
                 self.assertEqual(self.castable(lands, self.MIKEY), want)
 
     def test_a_hybrid_cost_counts_toward_the_total(self):
-        self.assertEqual(sim.parse_mana_cost("{G/W}{G/W}")["total"], 2)
-        self.assertEqual(sim.parse_mana_cost("{1}{G/W}")["total"], 2)
+        self.assertEqual(sim.ENGINE.parse_mana_cost("{G/W}{G/W}")["total"], 2)
+        self.assertEqual(sim.ENGINE.parse_mana_cost("{1}{G/W}")["total"], 2)
 
     def test_hybrid_and_coloured_pips_share_the_pool(self):
         # A made-up {G}{G/W} creature needs a {G} and one more green or white.

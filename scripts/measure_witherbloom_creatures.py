@@ -82,7 +82,7 @@ def main() -> None:
 
     with patch.multiple(exporter, _run_goldfish_chunk=read_chunk, merge_goldfish_stats=merge):
         section, _ = exporter.compute_goldfish_section(
-            decklist=sim.build_decklist(deck_data), deck_data=deck_data,
+            decklist=sim.ENGINE.build_decklist(deck_data), deck_data=deck_data,
             metadata=json.loads(exporter.METADATA_FILE.read_text()),
             commander_name=committed["commanderTiming"]["name"], commander_colors=list(sim.DECK.colours),
             deck_id=sim.DECK.deck_id)

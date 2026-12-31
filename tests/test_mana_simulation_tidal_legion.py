@@ -18,6 +18,7 @@ Tree City (its {2} ability is not read: the module's floor).
 import copy
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -44,8 +45,8 @@ def pinned_game(seven, draws=()):
     ``draws`` the draws of turns 1, 2, ... in order, then COSTLY."""
     seven = list(seven) + [COSTLY] * (7 - len(seven))
     order = [COSTLY] * 12 + list(reversed(draws)) + seven
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def dealt(hand, draws=()):
@@ -58,8 +59,8 @@ def dealt(hand, draws=()):
 def held_game(hand, draws=()):
     """The record of one game dealt so."""
     order = dealt(hand, draws)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def kept_game(hand, draws=(), last=1):
@@ -67,8 +68,8 @@ def kept_game(hand, draws=(), last=1):
     in the hand, and in what order they came out, is in no figure of the
     record."""
     order = dealt(hand, draws)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        kept = sim.commander_mulligan(list(order), METADATA, {
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        kept = sim.ENGINE.commander_mulligan(list(order), METADATA, {
             card for card in order if card == SINK or "Land" in METADATA.get(card, {}).get("type_line", "")})
     for turn in range(1, last + 1):
         kept.play_turn(turn)
@@ -95,7 +96,8 @@ class RockCastTests(unittest.TestCase):
         expected = {"Arcane Signet": [(3, 0), (2, 0)], "Commander's Sphere": [(3, 0), (1, 0)],
                     "Patchwork Banner": [(3, 0), (1, 0)], "Sol Ring": [(3, 0), (2, 2), (0, 1)],
                     "Thought Vessel": [(3, 0), (1, 1)]}
-        self.assertEqual(sorted({card["name"] for card in DECK["decklist"]} & set(sim.ROCK_DEFS)), sorted(expected))
+        names = {card["name"] for card in DECK["decklist"]}
+        self.assertEqual(sorted(names & set(sim.ENGINE.rock_defs)), sorted(expected))
         blue, colourless = (mana_engine_lib.BIT[symbol] for symbol in "UC")
         for rock, points in expected.items():
             with self.subTest(rock=rock):
@@ -244,7 +246,7 @@ class CastOrderTests(unittest.TestCase):
         # T3, seven mana pay for any of them: a payoff has left the hand by
         # T10, any other spell is still castable from it.
         spells = [card["name"] for card in DECK["decklist"]
-                  if "Land" not in METADATA[card["name"]]["type_line"] and card["name"] not in sim.ROCK_DEFS]
+                  if "Land" not in METADATA[card["name"]]["type_line"] and card["name"] not in sim.ENGINE.rock_defs]
         self.assertEqual([spell for spell in spells
                           if not held_game(["Island"] * 7, [spell])["castable_spell_by_turn"][10]],
                          ["Deeproot Pilgrimage", "Lullmage Mentor", "Kindred Discovery", "Hullbreaker Horror",
@@ -394,8 +396,8 @@ class LandOrderTests(unittest.TestCase):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     rest = [BLANK] * 14
                     deals = iter([seven + rest, seven + rest, rest + seven])
-                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                        kept = sim.commander_mulligan(seven + rest, METADATA, set(seven))
+                    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.ENGINE.commander_mulligan(seven + rest, METADATA, set(seven))
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 
@@ -406,8 +408,8 @@ class DeckTests(unittest.TestCase):
         # rocks, 56 other cards. A swap that moves these counts updates them by
         # hand. No run shows them all: the console prints the lands, rocks and
         # spells, not which card is counted where.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count("Island"), {kind: len(names) for kind, names in kinds.items()}),
                          (99, 27, {"lands": 38, "rocks": 5, "spells": 56}))
         self.assertEqual((sorted(kinds["rocks"]), [kind for kind, names in kinds.items() if SINK in names]),
@@ -514,9 +516,9 @@ class LandEntryTests(unittest.TestCase):
         metadata = copy.deepcopy(METADATA)
         metadata["Made-up Land"] = {"type_line": "Land", "oracle_text": "{T}: Add {C}.", "cmc": 0}
         order = ["Made-up Land"] + [FILLER] * 13 + ["Island"] * 3 + [FILLER] * 4
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
             with self.assertRaisesRegex(ValueError, r"mana_simulation_tidal_legion: Made-up Land"):
-                sim.run_simulation(list(order), metadata, 1)
+                sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 if __name__ == "__main__":

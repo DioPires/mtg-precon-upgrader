@@ -158,12 +158,12 @@ amount.
 
 import itertools
 import math
+import random
 import sys
 from copy import copy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mana_engine_lib
 from mana_engine_lib import NUM_TURNS, CardFacts, Category, Land, OwnTurns, Simulation, Tapped
 
 # --- The lands ---
@@ -818,16 +818,7 @@ class TitanSimulation(Simulation):
         record["curve_out_games"] += cast_every_turn
 
 
-# What the exporter and the tests call on every deck's mana module (the tests
-# pin the shuffle through ``random``).
 ENGINE = TitanSimulation(DECK)
-random = mana_engine_lib.random
-build_decklist = ENGINE.build_decklist
-classify_cards = ENGINE.classify_cards
-commander_mulligan = ENGINE.commander_mulligan
-run_simulation = ENGINE.run_simulation
-_run_chunk = ENGINE.run_chunk
-merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
     ENGINE.main("Titan Convergence", "Zhulodok, Void Gorger")

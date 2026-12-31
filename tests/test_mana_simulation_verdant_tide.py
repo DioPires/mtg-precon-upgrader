@@ -23,6 +23,7 @@ a land out makes {G}.
 
 import importlib
 import json
+import random
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -46,8 +47,8 @@ def one_game(seven, draws=(), bottom=(), metadata=METADATA, filler=FILLER):
     order."""
     seven = list(seven) + [filler] * (7 - len(seven))
     order = list(bottom) + [filler] * 12 + list(reversed(draws)) + seven
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def figures(stats, turn):
@@ -123,7 +124,7 @@ class LandTableTests(unittest.TestCase):
         # Enchantment) is a spell; Disciple of Freyalise // Garden of
         # Freyalise (a modal card played by its land face) and a Snow-Covered
         # Forest are lands.
-        classified = sim.classify_cards(
+        classified = sim.ENGINE.classify_cards(
             ["Growing Rites of Itlimoc", "Disciple of Freyalise // Garden of Freyalise", FOREST], METADATA)
         self.assertEqual((classified["lands"], classified["spells"]),
                          (["Disciple of Freyalise // Garden of Freyalise", FOREST], ["Growing Rites of Itlimoc"]))
@@ -319,8 +320,8 @@ def played(hand, draws=(), bottom=(), last=4):
     """The record of one game dealt so, as (mana, green) on turns 1 to
     ``last``, and the record itself."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        stats = sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        stats = sim.ENGINE.run_simulation(list(order), METADATA, 1)
     return [(stats["mana_by_turn"][t][0], stats["g_by_turn"][t][0]) for t in range(1, last + 1)], stats
 
 
@@ -328,8 +329,8 @@ def kept(hand, draws=(), bottom=(), last=1):
     """The same game itself after turns 1 to ``last``: the cards out, the
     cards in the hand and the turn's points are in no figure of the record."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
     for turn in range(1, last + 1):
         game.play_turn(turn)
     return game
@@ -361,8 +362,8 @@ def bottomed(seven):
     # The two sevens before it are blanks and hold the same 21 cards.
     first = [*seven, *[BLANK] * 14]
     deals = iter([first, first, [*[BLANK] * 14, *seven]])
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-        game = sim.commander_mulligan(list(first), METADATA, {*seven} & {*LandOrderTests.ORDER})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.ENGINE.commander_mulligan(list(first), METADATA, {*seven} & {*LandOrderTests.ORDER})
     return game.mulligan_attempt, game.library[0], len(game.hand)
 
 
@@ -879,8 +880,8 @@ class TopCardTests(unittest.TestCase):
         # Ten cards: seven in the hand, three draws. T1 and T2 a creature on
         # top; T3 draws the last card.
         order = [COSTLY, COSTLY, BLANK, *[BLANK] * 5, FOREST, FOREST]
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            stats = sim.run_simulation(list(order), METADATA, 1)
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            stats = sim.ENGINE.run_simulation(list(order), METADATA, 1)
         self.assertEqual([stats["creature_on_top_by_turn"][t] for t in range(1, 11)], [1, 1, 0, 0, 0, 0, 0, 0, 0, 0])
 
     def test_it_is_read_after_the_turns_searches(self):
@@ -900,8 +901,8 @@ class DeckTests(unittest.TestCase):
         # rocks; 62 other cards, the nine mana creatures among them. A swap that
         # moves these counts updates them by hand. No run shows them all: the
         # console prints the numbers, not which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count(FOREST), {kind: len(names) for kind, names in kinds.items()},
                           sorted(kinds["rocks"])),
                          (99, 25, {"lands": 35, "rocks": 2, "spells": 62}, [NECKLACE, SOL_RING]))

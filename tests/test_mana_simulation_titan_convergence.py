@@ -31,11 +31,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 sim = importlib.import_module("scripts.mana_simulation_titan_convergence")
+# The engine that module binds: it puts scripts/ on the path.
+import mana_engine_lib
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
 MONOLITH = "Darksteel Monolith"
 FILLER = "Not of This World"   # an instant: never a land drop or a mana card here
-DECKLIST = sim.build_decklist(json.loads(
+DECKLIST = sim.ENGINE.build_decklist(json.loads(
     (ROOT / "data" / "commanders" / "titan-convergence" / "deck.json").read_text()))
 
 
@@ -50,8 +52,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     shuffle pinned: ``seven`` is the opening hand and ``rest`` the library,
     drawn from its end (the last card of ``rest`` is turn 1's draw)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def mana(stats, turns):
@@ -111,8 +113,8 @@ class MulliganTests(unittest.TestCase):
         wastes, blanks = ["Wastes"] * 10, [FILLER] * 7
         back, third = [*seven, *wastes, *blanks], [*blanks, *wastes, *seven]
         deals = iter([back, back, third])
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-            stats = sim.run_simulation(list(back), METADATA, 1)
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+            stats = sim.ENGINE.run_simulation(list(back), METADATA, 1)
         self.assertEqual(stats["mulligan_attempts"], {2: 1})
         return stats["mana_by_turn"][10][0]
 
@@ -192,7 +194,7 @@ class DarksteelMonolithTests(unittest.TestCase):
     among the spells, and a turn does not cast it as a rock."""
 
     def test_it_is_classified_as_a_spell(self):
-        classified = sim.classify_cards([MONOLITH, "Sol Ring", "Wastes"], METADATA)
+        classified = sim.ENGINE.classify_cards([MONOLITH, "Sol Ring", "Wastes"], METADATA)
         self.assertEqual((MONOLITH in classified["spells"], MONOLITH in classified["rocks"],
                           "Sol Ring" in classified["rocks"]), (True, False, True))
 
@@ -379,7 +381,7 @@ class GemstoneCavernsMonumentTests(unittest.TestCase):
         # Emrakul is exiled. Turns 1 to 4: a Wastes each beside it, 2, 3, 4
         # and 5; turn 4's five pay the Monument. Turn 5: four Wastes, {C}{C}
         # each, and the Caverns' one mana of a colour: 9.
-        with patch.object(sim.random, "random", return_value=0.0):
+        with patch.object(random, "random", return_value=0.0):
             stats = pinned_game(self.SEVEN)
         self.assertEqual(mana(stats, 6), [2, 3, 4, 5, 9, 9])
 
@@ -387,7 +389,7 @@ class GemstoneCavernsMonumentTests(unittest.TestCase):
         # The starting player: the Caverns stays in the hand, is played as a
         # land and has no luck counter, so it taps for {C}. Turn 5: five
         # lands pay the Monument. Turn 6: five lands, {C}{C} each: 10.
-        with patch.object(sim.random, "random", return_value=0.99):
+        with patch.object(random, "random", return_value=0.99):
             stats = pinned_game(self.SEVEN)
         self.assertEqual(mana(stats, 6), [1, 2, 3, 4, 5, 10])
 
@@ -888,7 +890,7 @@ class OrderOfPlayTests(unittest.TestCase):
         # not the dearer Forsaken Monument. Turns 1 to 4: the Caverns and a
         # Wastes each, 5 on turn 4, which cast the Monument. Turn 5: four
         # Wastes at two each and the Caverns' one of a colour, 9.
-        with patch.object(sim.random, "random", return_value=0.0):
+        with patch.object(random, "random", return_value=0.0):
             stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 4 + ["Forsaken Monument", "Titan's Presence"])
         self.assertEqual(mana(stats, 5), [2, 3, 4, 5, 9])
 
@@ -896,7 +898,7 @@ class OrderOfPlayTests(unittest.TestCase):
         # Nothing else is there: the Monument ({5}) goes and Sol Ring ({1})
         # stays. Turn 1: the Caverns and a Wastes, 2; the Ring, 3. Turns 2 to
         # 4: 3, 4 and 5 lands and the Ring's two.
-        with patch.object(sim.random, "random", return_value=0.0):
+        with patch.object(random, "random", return_value=0.0):
             stats = self.game(["Gemstone Caverns"] + ["Wastes"] * 4 + ["Forsaken Monument", "Sol Ring"])
         self.assertEqual(mana(stats, 5), [3, 5, 6, 7, 7])
 
@@ -905,7 +907,7 @@ class OrderOfPlayTests(unittest.TestCase):
         # which makes no mana, goes to the bottom. Five Wastes beside the
         # Caverns: one is exiled. Turns 1 to 4: the Caverns and a Wastes each,
         # 5 on turn 4, and no fifth Wastes.
-        with patch.object(sim.random, "random", return_value=0.0):
+        with patch.object(random, "random", return_value=0.0):
             stats = self.game(["Gemstone Caverns", "Eye of Ugin"] + ["Wastes"] * 5)
         self.assertEqual(mana(stats, 6), [2, 3, 4, 5, 5, 5])
 
@@ -965,8 +967,7 @@ class DeclarationTests(unittest.TestCase):
     something else of a card than DECK does."""
 
     def game(self, hand, rest=(FILLER,) * 12, **changes):
-        run = sim.TitanSimulation(dataclasses.replace(sim.DECK, **changes)).run_simulation
-        with patch.object(sim, "run_simulation", run):
+        with patch.object(sim, "ENGINE", sim.TitanSimulation(dataclasses.replace(sim.DECK, **changes))):
             return pinned_game(hand, rest)
 
     def test_a_card_that_is_declared_no_source_is_no_mana_card(self):
@@ -1010,7 +1011,7 @@ class DeclaredLandGuardTests(unittest.TestCase):
     from the values below and the cards' text; a land given up in the large
     game is a Wastes, which makes least."""
 
-    LAND = sim.mana_engine_lib.Land
+    LAND = mana_engine_lib.Land
     MORE, ENTRY, GIVES = "makes", "entry", "gives_up"
     ONE = {MORE: ([2, 3, 3, 3], [0, 0], [19, 19]),        # {C}{C}, and one for the Monument
            ENTRY: ([1, 1, 2, 2], [0, 1], [16, 18]),
@@ -1057,16 +1058,16 @@ class DeclaredLandGuardTests(unittest.TestCase):
     def substituted(self, name, field):
         land = sim.DECK.lands[name]
         value = {self.MORE: f"{land.makes} C".strip(), self.GIVES: 1,
-                 self.ENTRY: sim.mana_engine_lib.Untapped() if land.entry == sim.Tapped() else sim.Tapped()}[field]
+                 self.ENTRY: mana_engine_lib.Untapped() if land.entry == sim.Tapped() else sim.Tapped()}[field]
         land = dataclasses.replace(land, **{field: value})
         return dataclasses.replace(sim.DECK, lands={**sim.DECK.lands, name: land})
 
     def game(self, deck, hand, draws=(), starts=False):
         """One game; ``draws`` from turn 1 on; ``starts``: Gemstone Caverns
         begins on the battlefield."""
-        run = sim.TitanSimulation(deck).run_simulation
         hand = [*hand, *[FILLER] * (7 - len(hand))]
-        with patch.object(sim, "run_simulation", run), patch.object(sim.random, "random", lambda: 0.9 * (not starts)):
+        with patch.object(sim, "ENGINE", sim.TitanSimulation(deck)), \
+                patch.object(random, "random", lambda: 0.9 * (not starts)):
             return pinned_game(hand, [FILLER] * (12 - len(draws)) + [*reversed(draws)])
 
     def figures(self, deck, name, field):
@@ -1133,9 +1134,9 @@ class ManaValueTests(unittest.TestCase):
         entry = {key: value for key, value in METADATA[COSTLY].items() if key != "cmc"}
         for label, broken in (("none", entry), ("null", {**entry, "cmc": None}), ("text", {**entry, "cmc": "13"}),
                               ("a truth", {**entry, "cmc": True})):
-            with self.subTest(label), patch.object(sim.random, "shuffle") as shuffle:
+            with self.subTest(label), patch.object(random, "shuffle") as shuffle:
                 with self.assertRaises(Exception) as stopped:
-                    sim.run_simulation(order, {**METADATA, COSTLY: broken}, 1)
+                    sim.ENGINE.run_simulation(order, {**METADATA, COSTLY: broken}, 1)
                 self.assertEqual((type(stopped.exception), str(stopped.exception)),
                                  (ValueError, f"{COSTLY}: no mana value in the card data"))
                 self.assertFalse(shuffle.called)

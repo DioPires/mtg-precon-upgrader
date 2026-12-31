@@ -44,6 +44,7 @@ then the later name.
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -72,8 +73,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     shuffle pinned: ``seven`` is the opening hand and ``rest`` the library,
     drawn from its end (the last card of ``rest`` is turn 1's draw)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def turns(stats, key, n):
@@ -95,9 +96,9 @@ def kept(seven, draws=(), bottom=(), last=1):
     bottom. A shuffle after the deal fails the test."""
     order = dealt(seven, draws, bottom)
     lands = {card for card in order if "Land" in METADATA[card]["type_line"]}
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, lands)
-    with patch.object(sim.random, "shuffle", side_effect=AssertionError("shuffled after the deal")):
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, lands)
+    with patch.object(random, "shuffle", side_effect=AssertionError("shuffled after the deal")):
         for turn in range(1, last + 1):
             game.play_turn(turn)
     return game
@@ -106,8 +107,8 @@ def kept(seven, draws=(), bottom=(), last=1):
 def record(seven, draws=(), bottom=()):
     """The record of the same game."""
     order = dealt(seven, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def mana(last, seven, draws=(), bottom=(), key="mana_by_turn"):
@@ -143,8 +144,8 @@ def bottomed(seven):
     first = [*seven, *[BLANK] * 14]
     deals = iter([first, first, [*[BLANK] * 14, *seven]])
     lands = {card for card in seven if "Land" in METADATA[card]["type_line"]}
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-        game = sim.commander_mulligan(list(first), METADATA, lands)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.ENGINE.commander_mulligan(list(first), METADATA, lands)
     return game.mulligan_attempt, game.library[0], len(game.hand)
 
 
@@ -157,10 +158,10 @@ class RockCastTests(unittest.TestCase):
         # Plains on turns 1 to 4; turn 5 draws the rock and no land, and the
         # rock is cast. The turn's points: the four Plains, then what is left
         # once the rock's cost is paid plus the rock's mana from its text.
-        deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
+        deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ENGINE.rock_defs))
         expected = {SIGNET: [(4, 0), (3, 0)], RING: [(4, 0), (3, 2)], STONE: [(4, 0), (3, 0)],
                     AURACITE: [(4, 0), (1, 0)]}
-        self.assertEqual((deck_rocks, sorted(sim.ROCK_DEFS)), (sorted(expected), sorted(expected)))
+        self.assertEqual((deck_rocks, sorted(sim.ENGINE.rock_defs)), (sorted(expected), sorted(expected)))
         for rock, want in expected.items():
             with self.subTest(rock=rock):
                 game = kept([P] * 4, [BLANK] * 4 + [rock], last=5)
@@ -828,8 +829,8 @@ class DeckTests(unittest.TestCase):
         # among them. A swap that moves these counts updates them by hand. No
         # run shows them all: the console prints the numbers, not which cards
         # are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count(P), {kind: len(names) for kind, names in kinds.items()},
                           sorted(kinds["rocks"]), {MAP, SOLEMN, MONUMENT} <= {*kinds["spells"]}),
                          (99, 21, {"lands": 36, "rocks": 4, "spells": 59}, [SIGNET, RING, STONE, AURACITE], True))

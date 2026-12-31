@@ -110,7 +110,6 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mana_engine_lib
 from mana_engine_lib import (
     AddsToTaps, Category, Goes, Land, LandSearch, ManaDeck, ManaEngine, NeedsLand, Rock, Tapped)
 
@@ -153,19 +152,7 @@ DECK = ManaDeck(
     never_counted={"Forsaken Monument": "it makes no mana itself"},
 )
 
-# What the exporter and the tests call on every deck's mana module (the tests
-# pin the shuffle through ``random``).
 ENGINE = ManaEngine(DECK)
-NUM_TURNS = mana_engine_lib.NUM_TURNS
-random = mana_engine_lib.random
-ROCK_DEFS = ENGINE.rock_defs
-parse_mana_cost = ENGINE.parse_mana_cost
-build_decklist = ENGINE.build_decklist
-classify_cards = ENGINE.classify_cards
-commander_mulligan = ENGINE.commander_mulligan
-run_simulation = ENGINE.run_simulation
-_run_chunk = ENGINE.run_chunk
-merge_stats = ENGINE.merge_stats
 
 if __name__ == "__main__":
     ENGINE.main("The White Forge", "Gandalf the White")

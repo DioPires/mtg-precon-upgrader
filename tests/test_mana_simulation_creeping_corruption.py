@@ -30,6 +30,7 @@ symbol is one mana that either of its colours pays (owner decision
 import importlib
 import itertools
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -63,7 +64,7 @@ def dealt(hand, draws=(), bottom=()):
 def shuffled_to(*orders):
     """Each shuffle deals the next of ``orders``, the last one for good."""
     left = list(orders)
-    return patch.object(sim.random, "shuffle",
+    return patch.object(random, "shuffle",
                         lambda cards: cards.__setitem__(slice(None), left.pop(0) if left[1:] else left[0]))
 
 
@@ -71,7 +72,7 @@ def played(hand, draws=(), bottom=(), metadata=METADATA):
     """The record of one game dealt so."""
     order = dealt(hand, draws, bottom)
     with shuffled_to(order):
-        return sim.run_simulation(list(order), metadata, 1)
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def kept(*orders):
@@ -79,7 +80,7 @@ def kept(*orders):
     the order they came out, its turn's points and its library are in no
     figure of the record."""
     with shuffled_to(*orders):
-        return sim.commander_mulligan(list(orders[-1]), METADATA, {
+        return sim.ENGINE.commander_mulligan(list(orders[-1]), METADATA, {
             card for card in orders[-1] if "Land" in METADATA.get(card, {}).get("type_line", "")})
 
 
@@ -134,7 +135,7 @@ class SymbolCostTests(unittest.TestCase):
         # one mana, never. T2: with a {W} (Godless Shrine: {W} or {B}) or a
         # {U} among two; {C}{B} and {C}{C} have neither.
         probe = {**METADATA, "Probe": {"type_line": "Sorcery", "mana_cost": "{1}{W/U}", "cmc": 2, "colors": []}}
-        self.assertEqual(sim.parse_mana_cost("{1}{W/U}")["total"], 2)   # a game reads only whether it is zero
+        self.assertEqual(sim.ENGINE.parse_mana_cost("{1}{W/U}")["total"], 2)   # a game reads only whether it is zero
         for lands, want in (((BASTION, "Godless Shrine"), 1), ((BASTION, "Island"), 1), (("Swamp", "Island"), 1),
                             ((BASTION, "Swamp"), 0), ((BASTION, NEXUS), 0)):
             with self.subTest(lands=lands):
@@ -920,7 +921,7 @@ class CompositionTests(unittest.TestCase):
         # Awakening among them), three rocks and 59 spells, the five mana
         # creatures among them. No game reads where a card is counted.
         deck = json.loads((ROOT / "data" / "commanders" / "creeping-corruption" / "deck.json").read_text())
-        found = sim.classify_cards(sim.build_decklist(deck), METADATA)
+        found = sim.ENGINE.classify_cards(sim.ENGINE.build_decklist(deck), METADATA)
         self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 3, "spells": 59})
         self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET, SPHERE]))
         self.assertLessEqual({LLANOWAR, DEEP_SHADOW, HIERARCH, BIRDS, TENDER}, {*found["spells"]})
@@ -958,7 +959,7 @@ class CommanderTurnTests(unittest.TestCase):
         # No fixed game reaches the merge: a run is one chunk. The Forest
         # drawn on turn 5, never, and in the opening hand.
         chunks = [played(self.LANDS, [BLANK] * 4 + ["Forest"]), played(self.LANDS), played(self.LANDS + ["Forest"])]
-        self.assertEqual(sim.merge_stats(chunks)["commander_castable_turn"], [5, 4])
+        self.assertEqual(sim.ENGINE.merge_stats(chunks)["commander_castable_turn"], [5, 4])
 
 
 if __name__ == "__main__":

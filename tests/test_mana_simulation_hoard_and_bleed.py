@@ -38,6 +38,7 @@ every way to pay stays open.
 import copy
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -74,8 +75,8 @@ def played(hand, draws=(), bottom=(), last=4):
     """The record of one game dealt so, as (mana, black, red) on turns 1 to
     ``last``, and the record itself."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        stats = sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        stats = sim.ENGINE.run_simulation(list(order), METADATA, 1)
     return [tuple(stats[key][t][0] for key in ("mana_by_turn", "b_by_turn", "r_by_turn"))
             for t in range(1, last + 1)], stats
 
@@ -84,8 +85,8 @@ def kept(hand, draws=(), bottom=(), last=1):
     """The same game itself after turns 1 to ``last``: the cards out, the
     cards in the hand and the turn's points are in no figure of the record."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
     for turn in range(1, last + 1):
         game.play_turn(turn)
     return game
@@ -118,8 +119,8 @@ def bottomed(seven):
     number of cards left in the hand."""
     rest = [BLANK] * 14
     deals = iter([rest + [BLANK] * 7, rest + [BLANK] * 7, rest + list(seven)])
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-        game = sim.commander_mulligan(rest + list(seven), METADATA, {*seven} & {*LandOrderTests.ORDER})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.ENGINE.commander_mulligan(rest + list(seven), METADATA, {*seven} & {*LandOrderTests.ORDER})
     return game.mulligan_attempt, game.library[0], len(game.hand)
 
 
@@ -128,8 +129,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     hand and ``rest`` the library, drawn from its end (turn 1 draws
     ``rest[-1]``)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def by_turn(stats, key, turns):
@@ -370,7 +371,8 @@ class RockCastTests(unittest.TestCase):
         # The Petal is used up: of the rocks it alone is not out.
         expected = {SIGNET: (1, 0, 0, 1), TALISMAN: (1, 0, 0, 1), STONE: (1, 0, 0, 1), PETAL: (3, 0, 0, 1),
                     SOL_RING: (2, 0, 2, 0)}
-        self.assertEqual((sorted({card["name"] for card in DECK["decklist"]} & set(sim.ROCK_DEFS)), sorted(expected)),
+        names = {card["name"] for card in DECK["decklist"]}
+        self.assertEqual((sorted(names & set(sim.ENGINE.rock_defs)), sorted(expected)),
                          (self.ROCKS,) * 2)
         for rock, then in expected.items():
             with self.subTest(rock=rock):
@@ -972,8 +974,8 @@ class DeckTests(unittest.TestCase):
         # 54 other cards. A swap that moves these counts updates them by hand.
         # No run shows them all: the console prints the lands, rocks and
         # spells, not how many of each basic nor which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), [cards.count(basic) for basic in ("Swamp", "Mountain")],
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
                          (99, [5, 5], {"lands": 40, "rocks": 5, "spells": 54}, RockCastTests.ROCKS))

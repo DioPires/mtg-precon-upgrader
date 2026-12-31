@@ -41,7 +41,7 @@ count when payable at one of them. A generic cost is paid with {C} first,
 then {B}, then {G}, then mana of either colour; with Twilight Mire out every
 way to pay stays open.
 
-Each case runs the module's simulation (``_run_chunk``, the function the
+Each case runs the module's simulation (``run_chunk``, the function the
 exporter's ``run_parallel`` runs for each chunk, or ``run_simulation``, which
 it calls) with the random generator seeded, or with the shuffle pinned where
 the library order decides the case.
@@ -72,15 +72,15 @@ GAMES = 10
 def seeded_run(deck, games=GAMES, metadata=METADATA):
     """The module's simulation run on ``deck``, the random generator seeded."""
     random.seed(SEED)
-    return sim._run_chunk((list(deck), metadata, games))
+    return sim.ENGINE.run_chunk((list(deck), metadata, games))
 
 
 def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     """The module's simulation run, one game, the shuffle pinned: ``seven`` is
     the opening hand and ``rest`` the library, drawn from its end."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim._run_chunk((list(order), metadata, 1))
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_chunk((list(order), metadata, 1))
 
 
 def turns(stats, key, upto):
@@ -276,8 +276,8 @@ class BojukaBogTests(unittest.TestCase):
         lands = ["Swamp"] * 5 + ["Bojuka Bog", "Krosan Verge"]
         orders = [lands + [FILLER] * 19, lands + [FILLER] * 19, [FILLER] * 19 + lands]
         shuffles = iter(orders)
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(shuffles))):
-            stats = sim._run_chunk((list(orders[0]), METADATA, 1))
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(shuffles))):
+            stats = sim.ENGINE.run_chunk((list(orders[0]), METADATA, 1))
         self.assertEqual((dict(stats["mulligan_attempts"]), colours(stats, 7)), ({2: 1}, (6, 6, 0)))
 
 
@@ -333,16 +333,16 @@ def dealt(hand, draws=(), bottom=()):
 def played(hand, draws=(), bottom=()):
     """The record of one game dealt so."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def game_of(hand, draws=(), bottom=()):
     """One game dealt so, no turn played: the lands out, in the order they came
     out, and what she costs at a point are in no figure of the record."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.commander_mulligan(list(order), METADATA, {*order} & {*sim.DECK.lands})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & {*sim.DECK.lands})
 
 
 def lands_out(hand, draws=(), bottom=()):
@@ -479,8 +479,8 @@ class MulliganTests(unittest.TestCase):
         shuffle orders the same cards."""
         last = dealt(hand, draws)
         orders = iter([[*last[14 - len(draws):], *last[:14 - len(draws)]]] * 2 + [last])
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
-            return sim.run_simulation(list(last), METADATA, 1)
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders))):
+            return sim.ENGINE.run_simulation(list(last), METADATA, 1)
 
     def test_which_cards_keep_a_hand_with_one_land(self):
         # A Forest does not cast Arcane Signet {2}.
@@ -543,7 +543,7 @@ class CompositionTests(unittest.TestCase):
         # basic), two rocks and 60 spells, the six mana creatures and Three
         # Visits among them. No game reads where a card is counted.
         deck = json.loads((ROOT / "data" / "commanders" / "witherbloom-the-balancer" / "deck.json").read_text())
-        found = sim.classify_cards(sim.build_decklist(deck), METADATA)
+        found = sim.ENGINE.classify_cards(sim.ENGINE.build_decklist(deck), METADATA)
         self.assertEqual({kind: len(names) for kind, names in found.items()}, {"lands": 37, "rocks": 2, "spells": 60})
         self.assertEqual(sorted(found["rocks"]), sorted([SOL_RING, SIGNET]))
         self.assertLessEqual({LLANOWAR, DEEP_SHADOW, BIRDS, CUB, TENDER, VITALITY}, {*found["spells"]})

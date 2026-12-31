@@ -8,6 +8,7 @@ Haymaker: {R}{G}{W}); Chromatic Lantern costs {3}; Forest adds {G}, Plains {W}.
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -26,8 +27,8 @@ def hand_after(last, seven, draws=()):
     cards: the record does not hold it, the kept game does."""
     order = [FILLER] * 12 + list(reversed(draws)) + list(seven) + [FILLER] * (7 - len(seven))
     lands = {card for card in order if "Land" in METADATA[card]["type_line"]}
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        kept = sim.commander_mulligan(list(order), METADATA, lands)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        kept = sim.ENGINE.commander_mulligan(list(order), METADATA, lands)
     for turn in range(1, last + 1):
         kept.play_turn(turn)
     return kept.hand
@@ -41,7 +42,7 @@ class RockCastTests(unittest.TestCase):
         # {C}{C}) leaves one land and {C}{C}, 3; Arcane Signet ({2}, adds
         # one) leaves 1, below the two lands before it, 2. Turn 3 (no land):
         # the lands and the rock, 4 and 3 (2 had it not been cast).
-        deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ROCK_DEFS))
+        deck_rocks = sorted({c["name"] for c in DECK["decklist"]} & set(sim.ENGINE.rock_defs))
         self.assertEqual(deck_rocks, ["Arcane Signet", "Sol Ring"])
         for rock, mana in (("Arcane Signet", [2, 3]), ("Sol Ring", [3, 4])):
             with self.subTest(rock=rock):
@@ -82,8 +83,8 @@ def one_game(seven, draws=(), bottom=(), metadata=METADATA, filler=FILLER):
     Every game the run deals (a mulligan too) is dealt from this order."""
     seven = list(seven) + [filler] * (7 - len(seven))
     order = list(bottom) + [filler] * 12 + list(reversed(draws)) + seven
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 class OnePoolTests(unittest.TestCase):
@@ -504,8 +505,8 @@ class DeckTests(unittest.TestCase):
         # swap that moves these counts updates them by hand. No run shows them
         # all: the console prints the lands, rocks and spells, not how many of
         # each basic nor which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), [cards.count(basic) for basic in ("Plains", "Forest", "Mountain")],
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
                          (99, [5, 4, 1], {"lands": 37, "rocks": 2, "spells": 60}, ["Arcane Signet", "Sol Ring"]))
@@ -640,8 +641,8 @@ class LandOrderTests(unittest.TestCase):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     deals = iter([rest + [HOOF] * 7, rest + [HOOF] * 7, rest + seven])
-                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.ENGINE.commander_mulligan(rest + seven, METADATA, set(seven))
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 

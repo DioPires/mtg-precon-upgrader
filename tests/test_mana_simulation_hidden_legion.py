@@ -10,12 +10,13 @@ what it would copy from the lands out),
 which land a fetch finds (the same order, but of lands that bring as many new
 colours one that costs no life first), and which Forest-typed land Three Visits
 and Nature's Lore find (the same order). Each game runs
-through _run_chunk, the function the exporter calls, with the shuffle pinned.
+through run_chunk, the function the exporter calls, with the shuffle pinned.
 The Ur-Dragon's colour identity is {W}{U}{B}{R}{G}.
 """
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -30,11 +31,11 @@ FILLER = "Swords to Plowshares"
 
 
 def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
-    """_run_chunk, one game, the shuffle pinned: ``seven`` is the opening hand
+    """run_chunk, one game, the shuffle pinned: ``seven`` is the opening hand
     and ``rest`` the library, drawn from its end (turn 1 draws ``rest[-1]``)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim._run_chunk((list(order), metadata, 1))
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_chunk((list(order), metadata, 1))
 
 
 def turns(stats, *ts):
@@ -1293,8 +1294,8 @@ class DeckTests(unittest.TestCase):
         # rocks, 57 other cards. A swap that moves these counts updates them by
         # hand. No run shows them all: the console prints the lands, rocks and
         # spells, not how many of each basic nor which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         basics = [cards.count(basic) for basic in ("Forest", "Mountain", "Plains", "Island", "Swamp")]
         self.assertEqual((len(cards), basics,
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
@@ -1316,8 +1317,8 @@ class MulliganTests(unittest.TestCase):
         rest = [ATARKA] * 14
         seven = ["Forest"] * 4 + ["Sol Ring", "Elvish Archdruid", "Three Tree Mascot"]
         deals = iter([[*seven, *rest], [*seven, *rest], [*rest, *seven]])
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-            kept = sim.commander_mulligan(rest + seven, METADATA, {"Forest"})
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+            kept = sim.ENGINE.commander_mulligan(rest + seven, METADATA, {"Forest"})
         self.assertEqual((kept.mulligan_attempt, kept.library[0]), (2, "Three Tree Mascot"))
 
     def test_a_mulligan_counts_firdoch_core_where_the_hand_can_cast_it(self):
@@ -1330,8 +1331,8 @@ class MulliganTests(unittest.TestCase):
             rest = [ATARKA] * 14
             deals = iter([[*seven, *rest], [*seven, *rest], [*rest, *reversed(seven)]])
             with self.subTest(lands=lands), patch.object(
-                    sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                kept = sim.commander_mulligan(rest + seven, METADATA, set(lands))
+                    random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                kept = sim.ENGINE.commander_mulligan(rest + seven, METADATA, set(lands))
                 self.assertEqual((kept.mulligan_attempt, kept.library[0]), (2, bottom))
 
 
@@ -1370,8 +1371,8 @@ class LandOrderTests(unittest.TestCase):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     deals = iter([rest + [ATARKA] * 7, rest + [ATARKA] * 7, rest + seven])
-                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.ENGINE.commander_mulligan(rest + seven, METADATA, set(seven))
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 

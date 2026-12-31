@@ -126,8 +126,9 @@ def deck_module(deck_id):
 
 
 class ModuleContractTests(unittest.TestCase):
-    """The names and types the exporter and the tests rely on. No game shows
-    them: its record says nothing of the functions beside run_simulation."""
+    """What the exporter and the tests rely on of a deck module: its ENGINE, by
+    that one name, and the methods and types they read off it. No game shows
+    them: its record says nothing of the methods beside run_simulation."""
 
     # By deck: a basic land and its colour (Plains and {W} where none is
     # named); and what {X}{3}{W} // {W}{W}, of that colour, reads as.
@@ -182,15 +183,30 @@ class ModuleContractTests(unittest.TestCase):
         for deck_id in DECKS:
             for name in (f"scripts.{module_name(deck_id)}", module_name(deck_id)):
                 with self.subTest(module=name):
-                    self.check(importlib.import_module(name), deck_id)
+                    self.check(importlib.import_module(name).ENGINE, deck_id)
+
+    def test_a_deck_module_ends_in_engine_and_its_command_line_and_names_engine_nowhere_else(self):
+        """Read off the code, as no run shows it. Before the last two
+        statements it sees ENGINE only as a variable read or assigned
+        (ast.Name): an import as ENGINE or a parameter called ENGINE goes
+        unseen. That is all it checks: a module may read the engine library in
+        any way, and a second name that it gives to a method of its DECK or to
+        a part of the library passes."""
+        for deck_id in EVERY_DECK:
+            *before, bound, command_line = ast.parse(module_file(deck_id).read_text()).body
+            with self.subTest(deck=deck_id):
+                self.assertRegex(ast.unparse(bound), r"^ENGINE = \w+\(DECK\)$")
+                self.assertRegex(ast.unparse(command_line), r"^if __name__ == '__main__':\n    ENGINE\.main\(.*\)$")
+                self.assertNotIn("ENGINE", {node.id for part in before for node in ast.walk(part)
+                                            if isinstance(node, ast.Name)})
 
     def check(self, sim, deck_id):
         cards = sim.build_decklist(deck_data(deck_id))
         self.assertEqual({type(card) for card in cards}, {str})
         self.assertEqual({kind: type(names) for kind, names in sim.classify_cards(cards, METADATA).items()},
                          {"lands": list, "rocks": list, "spells": list})
-        # The exporter sends _run_chunk to worker processes.
-        run_chunk = pickle.loads(pickle.dumps(sim._run_chunk))
+        # The exporter sends run_chunk to worker processes.
+        run_chunk = pickle.loads(pickle.dumps(sim.run_chunk))
         chunk = run_chunk((cards, METADATA, 2))
         self.assertEqual(sum(chunk["mulligan_attempts"].values()), 2)
         self.assertEqual(sum(sim.merge_stats([chunk, chunk])["mulligan_attempts"].values()), 4)
@@ -205,9 +221,7 @@ class ModuleContractTests(unittest.TestCase):
         kept.play_turn(1)
         self.assertEqual((len(kept.hand), len(kept.library)), (6, 13))
         self.assertEqual(sim.parse_mana_cost("{X}{3}{W} // {W}{W}".replace("W", colour)), self.PARSED[deck_id])
-        self.assertEqual({rock: entry["cmc"] for rock, entry in sim.ROCK_DEFS.items()}, self.ROCKS[deck_id])
-        self.assertEqual(sim.NUM_TURNS, 10)
-        self.assertIs(sim.random, random)
+        self.assertEqual({rock: entry["cmc"] for rock, entry in sim.rock_defs.items()}, self.ROCKS[deck_id])
 
     def test_a_spell_land_card_is_published_among_the_lands_and_a_mana_creature_among_the_spells(self):
         # The exporter's composition is not read off a game.
@@ -216,7 +230,7 @@ class ModuleContractTests(unittest.TestCase):
                                     ("eternal-harvest", "Birds of Paradise", "spells"),
                                     ("verdant-tide", "Llanowar Elves", "spells")):
             with self.subTest(deck=deck_id, card=name):
-                self.assertEqual(deck_module(deck_id).classify_cards([name, "Sol Ring"], METADATA),
+                self.assertEqual(deck_module(deck_id).ENGINE.classify_cards([name, "Sol Ring"], METADATA),
                                  {"lands": [], "rocks": ["Sol Ring"], "spells": [], kind: [name]})
 
 
@@ -494,7 +508,7 @@ class LandRuleTests(unittest.TestCase):
                 *((deck, "Mountain", 4, "Ojer Axonil, Deepest Might // Temple of Power", None)
                   for deck in ("chain-ignition", "zada-hedron-grinder"))):
             with self.subTest(deck=deck_id, card=card):
-                sim, metadata = deck_module(deck_id), {**METADATA, **({card: data} if data else {})}
+                sim, metadata = deck_module(deck_id).ENGINE, {**METADATA, **({card: data} if data else {})}
                 self.assertEqual(sim.classify_cards([basic, card], metadata),
                                  {"lands": [basic], "rocks": [], "spells": [card]})
                 stats = self.play(sim, [basic] * cost + [card], metadata)
@@ -515,7 +529,8 @@ class LandRuleTests(unittest.TestCase):
                 ("zada-hedron-grinder", "Mountain", "Valakut Awakening // Valakut Stoneforge", 1)):
             for damage in ("", None, "Instant"):
                 with self.subTest(deck=deck_id, card=name, type_line=damage):
-                    sim, metadata = deck_module(deck_id), {**METADATA, name: {**METADATA[name], "type_line": damage}}
+                    sim = deck_module(deck_id).ENGINE
+                    metadata = {**METADATA, name: {**METADATA[name], "type_line": damage}}
                     self.assertEqual(sim.classify_cards([name], metadata),
                                      {"lands": [name], "rocks": [], "spells": []})
                     if not damage:
@@ -538,7 +553,7 @@ class LandRuleTests(unittest.TestCase):
                                       ("a land in front", abbey, METADATA)):
             with self.subTest(label, card=card):
                 with self.assertRaisesRegex(ValueError, f"mana_simulation_tidal_legion: {card} has no land entry"):
-                    deck_module("tidal-legion").run_simulation([card] + ["Island"] * 17, metadata, 1)
+                    deck_module("tidal-legion").ENGINE.run_simulation([card] + ["Island"] * 17, metadata, 1)
 
     def test_a_kept_game_names_a_land_with_no_entry_as_it_would_play_it(self):
         # No run gets there: it stops before its first shuffle. The decks'
@@ -546,7 +561,7 @@ class LandRuleTests(unittest.TestCase):
         abbey = "Westvale Abbey // Ormendahl, Profane Prince"
         order = ["Sapphire Medallion"] * 18 + [abbey] * 2
         with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            game = deck_module("tidal-legion").commander_mulligan(list(order), METADATA, {abbey})
+            game = deck_module("tidal-legion").ENGINE.commander_mulligan(list(order), METADATA, {abbey})
         with self.assertRaises(Exception) as refused:
             game.play_turn(1)
         self.assertIs(type(refused.exception), ValueError)
@@ -619,7 +634,7 @@ class TypeLineTests(unittest.TestCase):
         # cost that is no text either, of which the type line is named.
         for deck_id, name in (("witherbloom-the-balancer", "Llanowar Elves"),
                               ("anvil-chorus", "Swords to Plowshares")):
-            sim = deck_module(deck_id)
+            sim = deck_module(deck_id).ENGINE
             decklist = sim.build_decklist(deck_data(deck_id))
             self.assertIn(name, decklist)
             for broken in ({"type_line": 5}, {"type_line": 5, "mana_cost": 5}):
@@ -685,7 +700,7 @@ class ManaCostTests(unittest.TestCase):
                 ("a land never played", "scorched-orbit", "Glacial Chasm"),
                 ("the commander", "creeping-corruption", "Atraxa, Praetors' Voice"),
                 ("the commander", "verdant-tide", "Eladamri, Korvecdal")):
-            sim = deck_module(deck_id)
+            sim = deck_module(deck_id).ENGINE
             decklist = sorted(sim.build_decklist(deck_data(deck_id)), key=lambda card: card == name)
             self.assertEqual(decklist[-1] == name, kind != "the commander", name)
             for cost in (None, 0, False, [], {}, 5, True, ["{G}"], {"front": "{G}"}):
@@ -702,7 +717,7 @@ class ManaCostTests(unittest.TestCase):
         # Two Swamps and Viscera Seer {B}: castable from T1; with a blank cost,
         # or none, on no turn, and the run goes on. A mana creature with none
         # stops it, as one with a blank cost does (BlankManaCostTests).
-        sim = deck_module("witherbloom-the-balancer")
+        sim = deck_module("witherbloom-the-balancer").ENGINE
 
         def castable(name, cost):
             card = {key: value for key, value in METADATA[name].items() if key != "mana_cost"} | cost
@@ -761,7 +776,7 @@ class ManaCostTests(unittest.TestCase):
     def test_a_card_whose_front_is_a_land_is_no_castable_spell_whatever_its_cost(self):
         # The data is broken by hand: no land has a mana cost. The third Swamp
         # waits in the hand for turn 3.
-        sim = deck_module("witherbloom-the-balancer")
+        sim = deck_module("witherbloom-the-balancer").ENGINE
         with patch.object(random, "shuffle"):
             stats = sim.run_simulation(dealt(["Swamp"] * 3), {
                 **METADATA, "Blank": {"type_line": "Sorcery"}, "Swamp": {**METADATA["Swamp"], "mana_cost": "{B}"}}, 1)
@@ -810,7 +825,7 @@ class RecordTests(unittest.TestCase):
 
     def test_a_run_and_a_merged_run_return_the_decks_keys_and_whole_numbers(self):
         for deck_id, colours in EVERY_DECK.items():
-            sim = deck_module(deck_id)
+            sim = deck_module(deck_id).ENGINE
             cards = sim.build_decklist(deck_data(deck_id))
             first, second = sim.run_simulation(cards, METADATA, 20), sim.run_simulation(cards, METADATA, 30)
             merged = sim.merge_stats([first, second])
@@ -842,12 +857,12 @@ class RecordTests(unittest.TestCase):
         # two; never off three Wastes.
         chunks = [game(TITAN, hand, draws) for hand, draws in (
             (["Wastes"] * 5, ["Wastes"] * 2), (["Wastes"] * 5 + ["Sol Ring"], []), (["Wastes"] * 3, []))]
-        self.assertEqual(deck_module(TITAN).merge_stats(chunks)["cascade_ready_turns"], [7, 5])
+        self.assertEqual(deck_module(TITAN).ENGINE.merge_stats(chunks)["cascade_ready_turns"], [7, 5])
 
     def test_merging_leaves_its_records_as_they_were(self):
         for deck_id in EVERY_DECK:
             with self.subTest(deck=deck_id):
-                sim = deck_module(deck_id)
+                sim = deck_module(deck_id).ENGINE
                 cards = sim.build_decklist(deck_data(deck_id))
                 records = [sim.run_simulation(cards, METADATA, games) for games in (20, 30)]
                 before = copy.deepcopy(records)
@@ -1898,12 +1913,12 @@ class OneColourTests(unittest.TestCase):
         # Two of them out could each make another colour; the engine reads
         # one. No legal deck holds two. Through both functions that deal a
         # game; stopped before it, no game shows this.
-        sim = deck_module("hidden-legion")
+        sim = deck_module("hidden-legion").ENGINE
         decklist = sim.build_decklist({"decklist": [{"name": "Forest", "quantity": 9},
                                                     {"name": "Wirewood Channeler", "quantity": 2}]})
-        for label, deal in (("a run", lambda: sim._run_chunk((decklist, METADATA, 1))),
+        for label, deal in (("a run", lambda: sim.run_chunk((decklist, METADATA, 1))),
                             ("an opening hand", lambda: sim.commander_mulligan(decklist, METADATA, {"Forest"}))):
-            with self.subTest(label), patch.object(sim.random, "shuffle") as shuffle:
+            with self.subTest(label), patch.object(random, "shuffle") as shuffle:
                 with self.assertRaises(ValueError) as stopped:
                     deal()
                 self.assertIn("mana_simulation_hidden_legion: Wirewood Channeler", str(stopped.exception))
@@ -3683,9 +3698,9 @@ class CardDataTests(unittest.TestCase):
         # says which cards of the deck are lands.
         for deck_id in DECKS:
             with self.subTest(deck=deck_id):
-                sim = deck_module(deck_id)
-                held = {name for name in sim.build_decklist(deck_data(deck_id)) if sim.ENGINE.is_land(name, METADATA)}
-                declared = set(sim.DECK.lands)
+                sim = deck_module(deck_id).ENGINE
+                held = {name for name in sim.build_decklist(deck_data(deck_id)) if sim.is_land(name, METADATA)}
+                declared = set(sim.deck.lands)
                 self.assertEqual(declared, held, f"{deck_id}: with no entry: {sorted(held - declared)}; "
                                                  f"declared and not in the deck: {sorted(declared - held)}")
 
@@ -5108,12 +5123,12 @@ import importlib, json, sys
 opened = []
 sys.addaudithook(lambda event, args: event == "open" and opened.append(str(args[0])))
 sys.path.insert(0, {str(ROOT / "scripts")!r})
-sim = importlib.import_module(sys.argv[1])
+sim = importlib.import_module(sys.argv[1]).ENGINE
 imported = list(opened)
 metadata = json.load(open({str(METADATA_FILE)!r}))
 cards = sim.build_decklist(json.load(open(sys.argv[2])))
 opened.clear()
-sim._run_chunk((cards, metadata, 50))
+sim.run_chunk((cards, metadata, 50))
 print(json.dumps([imported, list(opened), sys.modules["mana_engine_lib"].__spec__.origin]))
 """
 

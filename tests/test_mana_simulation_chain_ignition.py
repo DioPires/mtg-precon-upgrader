@@ -38,6 +38,7 @@ import copy
 import importlib
 import itertools
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -74,8 +75,8 @@ def played(hand, draws=(), bottom=(), last=4):
     """The record of one game dealt so, as (mana, blue, red) on turns 1 to
     ``last``, and the record itself."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        stats = sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        stats = sim.ENGINE.run_simulation(list(order), METADATA, 1)
     return [tuple(stats[key][t][0] for key in ("mana_by_turn", "u_by_turn", "r_by_turn"))
             for t in range(1, last + 1)], stats
 
@@ -84,8 +85,8 @@ def kept(hand, draws=(), bottom=(), last=1):
     """The same game itself after turns 1 to ``last``: the cards out, the
     cards in the hand and the turn's points are in no figure of the record."""
     order = dealt(hand, draws, bottom)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        game = sim.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        game = sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & {*LandOrderTests.ORDER})
     for turn in range(1, last + 1):
         game.play_turn(turn)
     return game
@@ -123,7 +124,8 @@ class RockCastTests(unittest.TestCase):
                     "Lotus Petal": [(3, 0, 0, 0), (3, 0, 0, 1), (1, 0, 0, 0)],
                     "Sol Ring": [(3, 0, 0, 0), (2, 0, 2, 0)], "Talisman of Creativity": [(3, 0, 0, 0), (1, 0, 0, 1)],
                     "Thought Vessel": [(3, 0, 0, 0), (1, 0, 1, 0)]}
-        self.assertEqual(sorted({card["name"] for card in DECK["decklist"]} & set(sim.ROCK_DEFS) - {"Mox Amber"}),
+        names = {card["name"] for card in DECK["decklist"]}
+        self.assertEqual(sorted(names & set(sim.ENGINE.rock_defs) - {"Mox Amber"}),
                          self.ROCKS)
         self.assertEqual(sorted(expected), self.ROCKS)
         for rock in self.ROCKS:
@@ -227,8 +229,8 @@ def pinned_game(seven, rest=(RUN_FILLER,) * 12):
     hand and ``rest`` the library, drawn from its end (turn 1 draws
     ``rest[-1]``)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), METADATA, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), METADATA, 1)
 
 
 def by_turn(stats, key, turns):
@@ -426,8 +428,8 @@ def bottomed(seven):
     the card at the library's bottom, the cards left in the hand."""
     rest = [BLANK] * 14
     deals = iter([rest + [BLANK] * 7, rest + [BLANK] * 7, rest + list(seven)])
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-        game = sim.commander_mulligan(rest + list(seven), METADATA, {*seven} & {*LandOrderTests.ORDER})
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        game = sim.ENGINE.commander_mulligan(rest + list(seven), METADATA, {*seven} & {*LandOrderTests.ORDER})
     return game.mulligan_attempt, game.library[0], len(game.hand)
 
 
@@ -857,9 +859,9 @@ class LandEntryTests(unittest.TestCase):
         metadata = copy.deepcopy(METADATA)
         metadata["Made-up Land"] = {"type_line": "Land", "oracle_text": "{T}: Add {C}.", "cmc": 0}
         order = ["Made-up Land"] + [RUN_FILLER] * 13 + ["Island"] * 3 + [RUN_FILLER] * 4
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
             with self.assertRaisesRegex(ValueError, r"mana_simulation_chain_ignition: Made-up Land"):
-                sim.run_simulation(list(order), metadata, 1)
+                sim.ENGINE.run_simulation(list(order), metadata, 1)
 
     def test_a_fetchland_goes_as_the_land_it_finds_by_its_own_name(self):
         # The kept seven: Polluted Delta, Mountain and five fillers; the
@@ -982,8 +984,8 @@ class DeckTests(unittest.TestCase):
         # among them. A swap that moves these counts updates them by hand. No
         # run shows them all: the console prints the lands, rocks and spells,
         # not how many of each basic nor which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), [cards.count(basic) for basic in ("Island", "Mountain")],
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
                          (99, [5, 3], {"lands": 33, "rocks": 5, "spells": 61}, RockCastTests.ROCKS))

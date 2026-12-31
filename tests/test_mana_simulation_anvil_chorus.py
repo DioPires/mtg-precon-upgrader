@@ -16,6 +16,7 @@ three modal land faces always pay the 3 life.
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -31,8 +32,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     shuffle pinned: ``seven`` is the opening hand and ``rest`` the library,
     drawn from its end (the last card of ``rest`` is turn 1's draw)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 # A card of the deck ({5}{W}{W}{W}) that is neither a land nor a rock, and
@@ -237,8 +238,9 @@ class FixedGameTests(unittest.TestCase):
             order = (["Plains"] * plains + [COSTLY] * 3 + ["Solemn Simulacrum", "Windbrisk Heights"] + [COSTLY] * 4
                      + ["War Room"] * 3 + ["War Room"] * 4 + ["Sol Ring", MAP, "Stoic Farmer"])
             with self.subTest(plains=plains):
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    kept = sim.commander_mulligan(list(order), METADATA, {"Plains", "War Room", "Windbrisk Heights"})
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    kept = sim.ENGINE.commander_mulligan(
+                        list(order), METADATA, {"Plains", "War Room", "Windbrisk Heights"})
                 for turn in range(1, 10):
                     kept.play_turn(turn)
                 self.assertEqual((kept.mulligan_attempt, [card for card in kept.hand if card in searches],
@@ -307,7 +309,7 @@ class FixedGameTests(unittest.TestCase):
         # parser, not through that function.
         for cost, quoted in ((" {S} ", " {S} "), (" {S} // {W}", "{S}")):
             for label, read in (("game", lambda: game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))),
-                                ("parser", lambda: sim.parse_mana_cost(cost))):
+                                ("parser", lambda: sim.ENGINE.parse_mana_cost(cost))):
                 with self.subTest(cost=cost, read=label), self.assertRaises(ValueError) as refused:
                     read()
                 with self.subTest(cost=cost, read=label, part="message"):
@@ -350,9 +352,9 @@ class PaidMulliganTests(unittest.TestCase):
         """The kept game: two sevens of Cavalries, then ``seven``."""
         cavalries = [COSTLY] * 14
         deals = iter([seven + cavalries, seven + cavalries, cavalries + seven])
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
             try:
-                return sim.commander_mulligan(seven + cavalries, metadata, land_set)
+                return sim.ENGINE.commander_mulligan(seven + cavalries, metadata, land_set)
             except (TypeError, ValueError) as error:
                 self.fail(f"the mulligan stopped: {error!r}")
 
@@ -402,8 +404,8 @@ class LandOrderTests(unittest.TestCase):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     rest = [COSTLY] * 14
                     deals = iter([seven + rest, seven + rest, rest + seven])
-                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                        kept = sim.commander_mulligan(seven + rest, METADATA, set(seven))
+                    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.ENGINE.commander_mulligan(seven + rest, METADATA, set(seven))
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
 
@@ -417,8 +419,8 @@ class DeckTests(unittest.TestCase):
         # the console prints the lands, the modal ones among them, the rocks
         # and the spells, not how many Plains nor which card is counted where.
         deck = json.loads((ROOT / "data" / "commanders" / "anvil-chorus" / "deck.json").read_text())
-        cards = sim.build_decklist(deck)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(deck)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), cards.count("Plains"), {kind: len(names) for kind, names in kinds.items()}),
                          (99, 29, {"lands": 39, "rocks": 2, "spells": 58}))
         self.assertEqual((sorted(kinds["rocks"]), {MAP, "Solemn Simulacrum", "Stoic Farmer"} - set(kinds["spells"]),
@@ -432,7 +434,7 @@ class MalformedDecklistTests(unittest.TestCase):
         # fixed game reaches it: a game is dealt the names already read.
         for quantity in (0, 1):
             with self.subTest(quantity=quantity), self.assertRaises(KeyError):
-                sim.build_decklist({"decklist": [{"quantity": quantity}]})
+                sim.ENGINE.build_decklist({"decklist": [{"quantity": quantity}]})
 
 
 class MergeTests(unittest.TestCase):
@@ -442,7 +444,7 @@ class MergeTests(unittest.TestCase):
     def test_two_chunks_add_up(self):
         # One game of four Plains (Fíli payable on turn 4) and one of three
         # War Rooms and four Swords (three mana from turn 3, no {W} at all).
-        merged = sim.merge_stats([game(["Plains"] * 4), game(["War Room"] * 3 + [FILLER] * 4)])
+        merged = sim.ENGINE.merge_stats([game(["Plains"] * 4), game(["War Room"] * 3 + [FILLER] * 4)])
         self.assertEqual((merged["mana_by_turn"][4], merged["w_by_turn"][4], merged["zero_w_by_turn"][1],
                           merged["commander_by_turn"][4], merged["commander_castable_turn"]),
                          ([4, 3], [4, 0], 1, 1, [4]))
@@ -450,7 +452,7 @@ class MergeTests(unittest.TestCase):
 
     def test_a_count_of_games_adds_up(self):
         # Three Plains and four Swords curve out: two such games, 2.
-        self.assertEqual(sim.merge_stats([game(["Plains"] * 3 + [FILLER] * 4)] * 2)["curve_out_games"], 2)
+        self.assertEqual(sim.ENGINE.merge_stats([game(["Plains"] * 3 + [FILLER] * 4)] * 2)["curve_out_games"], 2)
 
 
 if __name__ == "__main__":

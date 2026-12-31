@@ -16,6 +16,7 @@ Wetlands untapped from the fourth land drop (DEC-688 / DEC-946).
 
 import importlib
 import json
+import random
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -36,8 +37,8 @@ def pinned_game(seven, rest=(FILLER,) * 12, metadata=METADATA):
     hand and ``rest`` the library, drawn from its end (turn 1 draws
     ``rest[-1]``)."""
     order = list(rest) + list(seven)
-    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-        return sim.run_simulation(list(order), metadata, 1)
+    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+        return sim.ENGINE.run_simulation(list(order), metadata, 1)
 
 
 def turns(stats, *ts):
@@ -73,7 +74,7 @@ class HybridCostTests(unittest.TestCase):
         # The Grey Havens and Rogue's Passage {C}. Three lands pay {1} and two
         # of {B} or {R}, or do not, from turn 3 on.
         self.assertEqual(METADATA[GOBLIN]["mana_cost"], "{1}{B/R}{B/R}")
-        self.assertEqual(sim.parse_mana_cost(METADATA[GOBLIN]["mana_cost"])["total"], 3)
+        self.assertEqual(sim.ENGINE.parse_mana_cost(METADATA[GOBLIN]["mana_cost"])["total"], 3)
         land = {"B": ["Swamp"] * 3, "R": ["Mountain"] * 2, "U": ["Otawara, Soaring City"],
                 "C": ["The Grey Havens", "Rogue's Passage"]}
         for mana, want in (("BRC", 1), ("BBB", 1), ("RRC", 1), ("UBC", 0), ("BCC", 0), ("BR", 0)):
@@ -716,8 +717,8 @@ class LandOrderTests(unittest.TestCase):
         """The lands left in the hand after each of turns 1 to 4 of
         drawn_game's game."""
         order = [*bottom, *[LORD] * (13 - len(bottom) - len(draws)), *reversed(draws), *hand, *[LORD] * (7 - len(hand))]
-        with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-            game = sim.commander_mulligan(order, METADATA, {*self.ORDER})
+        with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+            game = sim.ENGINE.commander_mulligan(order, METADATA, {*self.ORDER})
         left = []
         for turn in (1, 2, 3, 4):
             game.play_turn(turn)
@@ -741,8 +742,8 @@ class LandOrderTests(unittest.TestCase):
             for seven in ([lower] + [higher] * 6, [higher] + [lower] * 6):
                 with self.subTest(lower=lower, higher=higher, seven=seven[1]):
                     deals = iter([rest + [FILLER] * 7, rest + [FILLER] * 7, rest + seven])
-                    with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
-                        kept = sim.commander_mulligan(rest + seven, METADATA, set(seven))
+                    with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(deals))):
+                        kept = sim.ENGINE.commander_mulligan(rest + seven, METADATA, set(seven))
                     self.assertEqual((kept.mulligan_attempt, kept.library[0], len(kept.hand)), (2, lower, 6))
 
     def test_the_land_drop_takes_the_higher_of_two_lands(self):
@@ -767,8 +768,8 @@ class DeckTests(unittest.TestCase):
         # moves these counts updates them by hand. No run shows them all: the
         # console prints the lands, rocks and spells, not how many of each
         # basic nor which cards are the rocks.
-        cards = sim.build_decklist(DECK)
-        kinds = sim.classify_cards(cards, METADATA)
+        cards = sim.ENGINE.build_decklist(DECK)
+        kinds = sim.ENGINE.classify_cards(cards, METADATA)
         self.assertEqual((len(cards), [cards.count(basic) for basic in ("Island", "Swamp", "Mountain")],
                           {kind: len(names) for kind, names in kinds.items()}, sorted(kinds["rocks"])),
                          (99, [1, 2, 2], {"lands": 39, "rocks": 7, "spells": 53},
