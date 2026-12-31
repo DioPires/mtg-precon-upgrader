@@ -44,6 +44,7 @@ from mana_engine_lib import (
     NeverPlayed,
     OnlyFor,
     bits_of,
+    face_to_play,
 )
 
 
@@ -52,9 +53,10 @@ class MulliganDeclaration(Protocol):
     """What the goldfish reads of a deck's mana declaration, and all it reads,
     as mana_engine_lib.Declaration lists what a mana simulation reads: its
     mulligan, the lands placed as colourless and those that cost life
-    (build_goldfish_context marks both in the profiles, the first for land_place
-    and colours_out, the second for crack_target), an order of land drops of the
-    deck's own (land_ranks) and its method text (goldfish_mulligan_methodology).
+    (build_goldfish_context marks both in the profiles, the first for
+    land_place, colours_out and colours_held, the second for crack_target), an
+    order of land drops of the deck's own (land_ranks) and its method text
+    (goldfish_mulligan_methodology).
     ``mana_declaration`` refuses a declaration that lacks an answer."""
     lands: Mapping[str, Land | Fetch | NeverPlayed]     # its lands, and the ones its games never play
     creatures: Mapping[str, ManaCreature]   # some make mana for spells of a kind alone
@@ -7149,6 +7151,30 @@ def crack_target(name: str, turn: int, library: list[str], profiles: dict, comma
         key=lambda place: place.found(bool(profiles[place.name].get("paysLife"))), default=None)
 
 
+def colours_held(turn: int, library: list[str], hand: list[str], permanents: list[dict], battlefield_lands: list[dict],
+                 profiles: dict, context: dict) -> list[int]:
+    """The bits of the colours that the order of lands counts for each land of
+    the ``hand`` that the goldfish may play: those it would make now, of a fetch
+    land those of its find, and none for one placed as colourless."""
+    commander_colors, held = context["commanderColors"], []
+    out = colours_out(permanents, profiles, turn, commander_colors)
+    for name in hand:
+        profile = profiles[name]
+        if not profile["isLand"] or profile.get("neverPlayed") or name in context["handOnlyPieces"]:
+            continue
+        if profile["landCrack"]:
+            rest = list(hand)
+            rest.remove(name)
+            find = crack_target(name, turn, library, profiles, commander_colors, battlefield_lands, permanents, rest,
+                                out)
+            if find is None:
+                continue
+            name = find.name
+        held.append(0 if profiles[name].get("placedAsColourless") else COLOURED & land_would_make(
+            name, turn, permanents, profiles, commander_colors, found=bool(profile["landCrack"])))
+    return held
+
+
 def takes_enough(name: str, turn: int, permanents: list[dict], profiles: dict) -> bool:
     """Whether the lands out that land ``name`` may take as it enters are as
     many as it takes (lands_to_give_up, the selection that pays it)."""
@@ -7469,18 +7495,26 @@ def colours_out(permanents: list[dict], profiles: dict, turn: int, commander_col
     return out & COLOURED
 
 
-def land_place(name: str, turn: int, tapped: bool, out: int, permanents: list[dict], profiles: dict,
-               commander_colors: list[str], found: bool = False, mulligan: bool = False) -> LandPlace:
-    """The place (mana_engine_lib.LandPlace) of a land that would come out now,
-    ``tapped`` or not, beside lands that make the colours ``out``
-    (colours_out), by the mana it would then make: of a Pathway either face, or
-    its front where it is ``found`` by a fetch land. For a paid ``mulligan``,
-    usable whether or not it would make any."""
+def land_would_make(name: str, turn: int, permanents: list[dict], profiles: dict, commander_colors: list[str],
+                    found: bool = False) -> int:
+    """The bits of the mana that a land would make now if it came out
+    (land_makes): of a Pathway either face, or its front where it is ``found``
+    by a fetch land."""
     profile, kinds = profiles[name], 0
     faces = profile["landFaces"] or [profile["manaAtoms"]]
     for atoms in faces[:1] if found else faces:
         land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaBoard": profile["manaBoard"]}
         kinds |= land_makes(land, [*permanents, land], profiles, turn, commander_colors)
+    return kinds
+
+
+def land_place(name: str, turn: int, tapped: bool, out: int, permanents: list[dict], profiles: dict,
+               commander_colors: list[str], found: bool = False, mulligan: bool = False) -> LandPlace:
+    """The place (mana_engine_lib.LandPlace) of a land that would come out now,
+    ``tapped`` or not, beside lands that make the colours ``out``
+    (colours_out), by the mana it would then make (land_would_make). For a paid
+    ``mulligan``, usable whether or not it would make any."""
+    profile, kinds = profiles[name], land_would_make(name, turn, permanents, profiles, commander_colors, found)
     return LandPlace.of(kinds, (kinds != 0 or mulligan) and usable_this_turn(profile, tapped), out,
                         profile["libraryLand"], bool(profile.get("placedAsColourless")), name)
 
@@ -8197,14 +8231,16 @@ def metrics_from_board(turn: int, permanents: list[dict], profiles: dict, comman
 
 def put_land_onto_battlefield(land_name: str, turn: int, tapped: bool, permanents: list[dict],
                               battlefield_lands: list[dict], profiles: dict,
-                              commander_colors: list[str], played: bool = True) -> dict:
+                              commander_colors: list[str], played: bool = True, held: Collection[int] = ()) -> dict:
     """Record a land entering the goldfish battlefield and return its record.
 
     A card with two land faces (a Pathway) played from the hand enters as the
-    face that adds a commander colour not yet among the lands, the front on a
-    tie (M6); put onto the battlefield (``played=False``: a land search, a
-    fetch land's crack) it enters front face up. A
-    Saga's mana lasts its ``manaTurns``; then it leaves (leave_battlefield).
+    face that adds a commander colour not yet among the lands, then the one
+    whose colour the fewer lands in the hand make (``held``, colours_held), then
+    the front, as in the mana simulations (mana_engine_lib.face_to_play); put
+    onto the battlefield (``played=False``: a land search, a fetch land's crack)
+    it enters front face up. A Saga's mana lasts its ``manaTurns``; then it
+    leaves (leave_battlefield).
     A land that enters tapped is tapped until the next untap step (one
     state for every own-{T} check). The record carries the land's one-shot
     and on-cast mana too.
@@ -8214,8 +8250,9 @@ def put_land_onto_battlefield(land_name: str, turn: int, tapped: bool, permanent
     if profile["landFaces"] and not played:
         atoms = profile["landFaces"][0]
     elif profile["landFaces"]:
-        missing = mana_bits([commander_colors]) & ~colours_out(permanents, profiles, turn, commander_colors)
-        atoms = max(profile["landFaces"], key=lambda face: (mana_bits(face) & missing).bit_count())
+        faces = [(mana_bits(face) & mana_bits([commander_colors]),) for face in profile["landFaces"]]
+        atoms = profile["landFaces"][faces.index(face_to_play(
+            faces, colours_out(permanents, profiles, turn, commander_colors), held))]
     record = {
         "name": land_name,
         "kind": "land",
@@ -9544,7 +9581,9 @@ def drop_land(land_name: str, turn: int, library: list[str], hand: list[str], pe
     else:
         record = put_land_onto_battlefield(
             land_name, turn, land_enters_tapped(profile["landEntry"], battlefield_lands, permanents, profiles, hand),
-            permanents, battlefield_lands, profiles, context["commanderColors"])
+            permanents, battlefield_lands, profiles, context["commanderColors"],
+            held=colours_held(turn, library, hand, permanents, battlefield_lands, profiles, context)
+            if len(profile["landFaces"] or ()) > 1 else ())
         landfall += landfall_mana(permanents, record, profiles)
     if floating is None:
         pool.add(landfall)
@@ -11543,11 +11582,16 @@ GOLDFISH_LAND_DROPS = {
 
 
 def goldfish_land_drops_methodology(context: dict, deck_id: str) -> str:
-    """The paragraph on land drops: the order, and the deck's lands that its
-    mana declaration places as colourless."""
-    placed = ", ".join(sorted(name for name, profile in context["profiles"].items()
-                              if profile.get("placedAsColourless")))
+    """The paragraph on land drops: the order, how the deck's lands of two
+    faces are played, and its lands that its mana declaration places as
+    colourless."""
+    profiles = context["profiles"]
+    placed, two_faces = (", ".join(sorted(name for name, profile in profiles.items() if profile.get(key)))
+                         for key in ("placedAsColourless", "landFaces"))
     return GOLDFISH_LAND_DROPS.get(deck_id, GOLDFISH_LAND_ORDER) + (
+        f" {two_faces}, a land on both faces, goes by the colours of either and enters as the face whose colour no "
+        "land out makes; of both or neither, as the one whose colour fewer lands of the hand make; else as its front."
+        if two_faces else "") + (
         f" Placed as a land that makes no colour, as in the mana simulation: {placed}." if placed else "")
 
 

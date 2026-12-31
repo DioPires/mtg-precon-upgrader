@@ -9260,6 +9260,26 @@ class ManaRoundFiveUnitTests(unittest.TestCase):
             usable.append(exporter.land_place(temple, 2, False, 0, permanents, profiles, ["G"]).usable)
         self.assertEqual(usable, [False, False, False, True])
 
+    def test_the_lands_of_the_hand_that_a_pathway_s_face_looks_at(self):
+        # The colours of each land that may still be played, a Plains {W} and
+        # Brightclimb Pathway {W} and {B}; Polluted Delta those of its find, a
+        # Swamp or a Pathway's front face, or nothing without one. None for a
+        # land placed as colourless; a card kept for a combo line and a land the
+        # goldfish never plays are not looked at. No deck of the fleet with a
+        # Pathway has the last two, nor a Pathway that a fetch land finds.
+        context = dict(self.context(["Plains", "Brightclimb Pathway", "Polluted Delta", "Swamp", "Mind Stone",
+                                     "Probe Swamp Pathway"], ["W", "B"]), handOnlyPieces=frozenset({"Kept"}))
+        plains, white, black = context["profiles"]["Plains"], exporter.BIT["W"], exporter.BIT["B"]
+        context["profiles"] = {**context["profiles"], "Kept": plains, "Placed": dict(plains, placedAsColourless=True),
+                               "Never": dict(plains, neverPlayed=True)}
+        for hand, library, want in (
+                (["Plains", "Brightclimb Pathway", "Mind Stone", "Plains"], [], [white, white | black, white]),
+                (["Polluted Delta"], ["Swamp"], [black]), (["Polluted Delta"], ["Probe Swamp Pathway"], [black]),
+                (["Polluted Delta"], ["Plains"], []),
+                (["Kept", "Never", "Placed"], [], [0])):
+            with self.subTest(hand=hand, library=library):
+                self.assertEqual(exporter.colours_held(1, library, hand, [], [], context["profiles"], context), want)
+
     def test_a_search_chooses_a_land_usable_this_turn_as_a_land_drop_does(self):
         # Item 9. Nature's Lore (a Forest card, onto the battlefield
         # untapped): a plain Forest, not Probe Treefolk Land (a land creature:
@@ -23403,11 +23423,15 @@ class FleetReducerStep3MethodologyTests(unittest.TestCase):
             "land goes by the land it finds: the first by this order, but of lands with mana to make that turn that "
             "bring as many new colours, one that costs no life.",
             "Land drops go by the order of the deck's mana simulation: first the land with which all the lands make",
-            "Placed as a land that makes no colour, as in the mana simulation: Hall of Oracles, Opal Palace.")
-        self.assertEqual({deck_id: [fragment in text(deck_id) for fragment in fragments]
-                          for deck_id in ("tidal-legion", "exponential-growth", "titan-convergence")}, {
-            "tidal-legion": [True, True, False, False], "exponential-growth": [True, True, False, True],
-            "titan-convergence": [True, False, True, False]})
+            "Placed as a land that makes no colour, as in the mana simulation: Hall of Oracles, Opal Palace.",
+            "Darkbore Pathway, a land on both faces, goes by the colours of either and enters as the face whose "
+            "colour no land out makes; of both or neither, as the one whose colour fewer lands of the hand make; "
+            "else as its front.")
+        decks = ("tidal-legion", "exponential-growth", "titan-convergence", "eternal-harvest")
+        self.assertEqual({deck_id: [fragment in text(deck_id) for fragment in fragments] for deck_id in decks}, {
+            "tidal-legion": [True, True, False, False, False], "exponential-growth": [True, True, False, True, False],
+            "titan-convergence": [True, False, True, False, False],
+            "eternal-harvest": [True, True, False, False, True]})
 
     def test_a_grant_alone_and_the_convoke_improvise_floor(self):
         # An affinity granted to instants and sorceries only (no "self"), in

@@ -430,15 +430,14 @@ def is_a(card, *words):
     return all(word in METADATA[card]["type_line"] for word in words)
 
 
-FACE = {"by the hand": (True, False)}    # here a land of two faces breaks its tie by the hand; there, the front
 # A fetch land with nothing to find: here gone all the same; there it stays, with no mana of its own.
 STAYS = {"Bloodstained Mire", "Fabled Passage", "Flooded Strand", "Marsh Flats", "Polluted Delta", "Prismatic Vista",
          "Verdant Catacombs", "Windswept Heath", "Wooded Foothills", "Elven Passage"}
 # "alone": all the terms of a land that one of the two alone can play, by the one that does.
 READ_APART = {
-    "chain-ignition": {"Cascade Bluffs": FILTER, "Riverglide Pathway // Lavaglide Pathway": FACE},
-    "eternal-agony": {"Graven Cairns": FILTER, "Blightstep Pathway // Searstep Pathway": FACE},
-    "eternal-harvest": {"Twilight Mire": FILTER, "Darkbore Pathway": FACE},
+    "chain-ignition": {"Cascade Bluffs": FILTER},
+    "eternal-agony": {"Graven Cairns": FILTER},
+    "eternal-harvest": {"Twilight Mire": FILTER},
     "gathering-shadow": {"Cascade Bluffs": FILTER},
     "hoard-and-bleed": {"Shadowblood Ridge": TURNS_A_MANA, "The Mycosynth Gardens": NOT_CREDITED},
     "exponential-growth": {
@@ -520,8 +519,7 @@ def order(read, bottomed=False):
         held |= {name: read[find, "colours", name] if (find := found(name)) else ""
                  for name, colours in held.items() if colours is None}
         return max(read[land, "faces", "hand"], key=lambda colour: (
-            colour not in out, read[land, "by the hand", "hand"] and -sum(
-                read[name, "copies", "hand"] for name in held if colour in held[name])))
+            colour not in out, -sum(read[name, "copies", "hand"] for name in held if colour in held[name])))
 
     playable = {name for (name, term, _), value in read.items() if term == "played" and value}
     if bottomed:       # every real land before a spell // land card, the third of its terms
@@ -659,7 +657,6 @@ class LandDrop:
             read[name, "copies", "hand"] = game.hand.count(name)
             if name in deck.faces:
                 read[name, "faces", "hand"] = [letters(engine.bits_of(face)) for face in deck.faces[name]]
-                read[name, "by the hand", "hand"] = True
             if not self.fetch(name):
                 mana(name, "hand")
                 read[name, "usable", "hand"] = (self.bottomed or read[name, "kinds", "hand"] != "") and not (
@@ -702,7 +699,6 @@ class LandDrop:
             faces = self.profiles[name]["landFaces"]
             if faces:
                 read[name, "faces", "hand"] = [word(set().union(*face)) for face in faces]
-                read[name, "by the hand", "hand"] = False
             if not self.fetch(name):
                 would_make(name, "hand", faces or [self.profiles[name]["manaAtoms"]])
                 read[name, "usable", "hand"] = usable(name)
@@ -1116,11 +1112,9 @@ class BothSimulatorsTests(unittest.TestCase):
     def test_each_listed_cause_is_there(self):
         """One game a cause, played from the hand, the draws and the library:
         the turn, and the land that each simulator plays on it, a fetch land
-        with the land that it finds, a land of two faces with its face. A cause
-        that is gone comes off the list."""
+        with the land that it finds. A cause that is gone comes off the list."""
         tower, forest, nykthos = "Command Tower", "Snow-Covered Forest", "Nykthos, Shrine to Nyx"
-        growth, mire, darkbore = "Simic Growth Chamber", "Bloodstained Mire", "Darkbore Pathway"
-        riverglide, place = "Riverglide Pathway // Lavaglide Pathway", "Gathering Place"
+        growth, mire, place = "Simic Growth Chamber", "Bloodstained Mire", "Gathering Place"
         games = (
             # Alone, a land whose colours another mana pays for, against one that makes a colour, or enters tapped.
             ("chain-ignition", "Cascade Bluffs", ["Cascade Bluffs", "Mountain"], [], [], 1, "Mountain",
@@ -1186,10 +1180,6 @@ class BothSimulatorsTests(unittest.TestCase):
             # Tower stays for the mana it would make beside the two others, 1 + 4, as much as with a second Wastes.
             (TITAN, "Scorched Ruins", ["Eldrazi Temple", "Wastes", "Urza's Tower", "Scorched Ruins"],
              [BLANK, BLANK, BLANK, "Wastes"], [], 4, "Scorched Ruins", "Wastes"),
-            # Both colours missing, that of the front in the hand.
-            ("chain-ignition", riverglide, [riverglide, "Island"], [], [], 1, (riverglide, "R"), (riverglide, "U")),
-            ("eternal-agony", BLIGHTSTEP, [BLIGHTSTEP, "Swamp"], [], [], 1, (BLIGHTSTEP, "R"), (BLIGHTSTEP, "B")),
-            ("eternal-harvest", darkbore, [darkbore, "Swamp"], [], [], 1, (darkbore, "G"), (darkbore, "B")),
         )
         for deck_id, cause, hand, draws, library, turn, here, there in games:
             with self.subTest(deck_id, cause=cause):
@@ -1212,6 +1202,38 @@ class BothSimulatorsTests(unittest.TestCase):
                 self.assertEqual(self.dealt_drops(deck_id, [name], [], [], 1)[-1][2:], ((name, None), there, [], there))
         listed = {(deck_id, name) for deck_id, names in READ_APART.items() for name in names}
         self.assertEqual(listed - {game[:2] for game in games}, set())
+
+    def test_the_face_that_a_pathway_is_played_as(self):
+        """The Pathway played on its turn, and its face, in both: the colour that
+        no land out makes; of both or neither, the one that fewer lands in the
+        hand make; else the front."""
+        riverglide, darkbore = "Riverglide Pathway // Lavaglide Pathway", "Darkbore Pathway"
+        chain, delta, stupor = "chain-ignition", "Polluted Delta", "Sink into Stupor // Soporific Springs"
+        for label, deck_id, pathway, hand, draws, library, face in (
+                # Riverglide "{T}: Add {U}.", Lavaglide "{T}: Add {R}."; Blightstep {B}, Searstep {R}; Darkbore {B},
+                # Slitherbore {G}. Alone, the front.
+                ("no other land", chain, riverglide, [riverglide], [], [], "U"),
+                ("the front's colour in the hand", chain, riverglide, [riverglide, "Island"], [], [], "R"),
+                ("the back's", chain, riverglide, [riverglide, "Mountain"], [], [], "U"),
+                ("black, red", "eternal-agony", BLIGHTSTEP, [BLIGHTSTEP, "Swamp"], [], [], "R"),
+                ("black, green", "eternal-harvest", darkbore, [darkbore, "Swamp"], [], [], "G"),
+                ("two lands to one", chain, riverglide, [riverglide, "Mountain", "Island", "Island"], [], [], "R"),
+                ("one to two", chain, riverglide, [riverglide, "Island", "Mountain", "Mountain"], [], [], "U"),
+                # The Delta, "a Swamp or Island card", would find: an Island; Steam Vents, of both colours; nothing.
+                ("a fetch land by its find", chain, riverglide, [riverglide, delta], [], ["Island"], "R"),
+                ("a find of both", chain, riverglide, [riverglide, delta], [], ["Steam Vents"], "U"),
+                ("a fetch land with nothing to find", chain, riverglide, [riverglide, delta], [], [], "U"),
+                # Soporific Springs: "{T}: Add {U}."
+                ("a spell // land card by its land", chain, riverglide, [riverglide, stupor], [], [], "R"),
+                # A Mountain out: {U} is missing, whatever the hand makes.
+                ("the missing colour first", chain, riverglide, ["Mountain", "Island"], [BLANK, riverglide], [], "U"),
+                # A Mountain and an Island out: neither is missing, and an Island is left in the hand.
+                ("none missing", chain, riverglide, ["Mountain", "Island", "Island"], [BLANK, BLANK, riverglide], [],
+                 "R")):
+            for dealt_hand in (hand, hand[::-1]):
+                with self.subTest(label, hand=dealt_hand):
+                    drop = self.dealt_drops(deck_id, dealt_hand, draws, library, max(1, len(draws)))[-1]
+                    self.assertEqual(drop[2:], ((pathway, face), (pathway, face), [], (pathway, face)))
 
     def test_every_artifact_out_counts_toward_metalcraft(self):
         # Turn 1: the Workshop's {C} casts Sol Ring, its two Mind Stone, whose one Wayfarer's Bauble: nothing is left
