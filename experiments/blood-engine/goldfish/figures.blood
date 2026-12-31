@@ -1,0 +1,106 @@
+/// A chunk's games summed up: the answer of figures (adapter/goldfish_wire.py, "The
+/// answer of figures", which names the keys written here; adapter/goldfish_figures.py is
+/// their type). It is made of the chunk's records once they are all played, and takes
+/// nothing else of a game.
+///
+/// A count is of the chunk's games, 2^31 - 1 at most, and is kept in 64 bits.
+namespace goldfish
+
+pub fn Records.write_figures(records: Records, tables: Tables, mut out: std.json.Writer) {
+    let turns = tables.turns.to_u64()
+    out.begin_object()
+    out.field_u64("games", records.games.len())
+    records.write_histograms(turns, "lands", |turn| turn.lands, mut out)
+    records.write_histograms(turns, "ramp", |turn| turn.ramp, mut out)
+    records.write_histograms(turns, "threats", |turn| turn.threats, mut out)
+    records.write_histograms(turns, "available_mana", |turn| turn.available_mana, mut out)
+    records.write_histograms(turns, "pressure", |turn| turn.pressure, mut out)
+    records.write_histograms(turns, "combat", |turn| turn.combat, mut out)
+    records.write_histograms(turns, "cumulative_damage", |turn| turn.cumulative_damage, mut out)
+    records.write_counts(turns, "commander_cast", |turn| turn.commander_cast, mut out)
+    records.write_counts(turns, "first_threat", |turn| turn.first_threat, mut out)
+    records.write_counts(turns, "meaningful_board", |turn| turn.meaningful_board, mut out)
+    records.write_counts(turns, "lethal_proxy", |turn| turn.lethal_proxy, mut out)
+    records.write_counts(turns, "combo_lethal", |turn| turn.combo_lethal, mut out)
+    records.write_assembled(turns, tables.lines.len(), mut out)
+    out.end_object()
+}
+
+/// By turn, each value that `field` has in some game, rising, and in how many games. They
+/// are few beside the games, so each game's is looked for among those before it.
+priv fn Records.write_histograms(
+    records: Records,
+    turns: u64,
+    key: str,
+    field: |Turn| -> u32,
+    mut out: std.json.Writer,
+) {
+    let values: Vec<u32> = []
+    let counts: Vec<u64> = []
+    out.key(key)
+    out.begin_array()
+    for turn in 0..turns {
+        values.clear()
+        counts.clear()
+        for game in 0..records.games.len() {
+            let value = field(records.turns[game * turns + turn])
+            let at = values.view_of().partition_point(|known| known < value)
+            if at == values.len() || values[at] != value {
+                // `at` is no more than either length.
+                values.insert_copy(at, value) catch { NotFound => assert false }
+                counts.insert_copy(at, 0) catch { NotFound => assert false }
+            }
+            counts[at] += 1
+        }
+        out.begin_object()
+        out.key("values")
+        out.begin_array()
+        for value in values { out.u64(value.to_u64()) }
+        out.end_array()
+        out.key("counts")
+        out.begin_array()
+        for count in counts { out.u64(count) }
+        out.end_array()
+        out.end_object()
+    }
+    out.end_array()
+}
+
+/// By turn, the games that `held` in it.
+priv fn Records.write_counts(
+    records: Records,
+    turns: u64,
+    key: str,
+    held: |Turn| -> bool,
+    mut out: std.json.Writer,
+) {
+    out.key(key)
+    out.begin_array()
+    for turn in 0..turns {
+        let games: u64 = 0
+        for game in 0..records.games.len() {
+            if held(records.turns[game * turns + turn]) { games += 1 }
+        }
+        out.u64(games)
+    }
+    out.end_array()
+}
+
+/// By assembly line and turn, the games in which the line was assembled by then.
+priv fn Records.write_assembled(records: Records, turns: u64, lines: u64, mut out: std.json.Writer) {
+    out.key("assembled")
+    out.begin_array()
+    for line in 0..lines {
+        out.begin_array()
+        for turn in 1..=turns {
+            let games: u64 = 0
+            for game in 0..records.games.len() {
+                let first = records.assembly[game * lines + line].to_u64()      // 0: never
+                if first != 0 && first <= turn { games += 1 }
+            }
+            out.u64(games)
+        }
+        out.end_array()
+    }
+    out.end_array()
+}

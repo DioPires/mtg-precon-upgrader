@@ -1,0 +1,35 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest -q -p no:cacheprovider --tb=line experiments/blood-engine/tests/test_goldfish_blood.py -k number_becomes_an_id
+Settings: three sources: as it is; goldfish/wire.blood with a line more that reads an id's number; the same with the line in the attribute's place. Machine paths are cut to '...' or a variable
+Thu Dec 31 19:31:43 UTC 2026
+19:31  up 14 days, 10:32, 12 users, load averages: 24.40 27.41 24.02
+--- as it is
+.                                                                        [100%]
+1 passed, 2369 deselected in 1.07s
+--- a line more
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert {'ids': 13, '...2, 'board': 1} == {'ids': 13, '... 1, 'wire': 1}
+
+      Omitting 2 identical items, use -vv to show
+      Differing items:
+      {'wire': 2} != {'wire': 1}
+      Use -v to get more diff
+.../experiments/blood-engine/tests/test_goldfish_blood.py:1239: AssertionError: assert {'ids': 13, '...2, 'board': 1} == {'ids': 13, '... 1, 'wire': 1}
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_number_becomes_an_id_in_one_place
+1 failed, 2369 deselected in 0.80s
+--- in the attribute's place
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert {} == {'wire': 1}
+
+      Right contains 1 more item:
+      {'wire': 1}
+      Use -v to get more diff
+.../experiments/blood-engine/tests/test_goldfish_blood.py:1240: AssertionError: assert {} == {'wire': 1}
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_number_becomes_an_id_in_one_place
+1 failed, 2369 deselected in 1.08s
+Thu Dec 31 19:31:48 UTC 2026
+19:31  up 14 days, 10:32, 12 users, load averages: 23.81 27.24 23.98
+Afterwards: trailing blanks cut.

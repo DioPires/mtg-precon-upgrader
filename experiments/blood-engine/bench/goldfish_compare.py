@@ -3,7 +3,7 @@
 games a deck, in its 16 chunks.
 
     uv run python experiments/blood-engine/bench/goldfish_compare.py [--patched CHECKOUT --further FILE]
-        [--label LABEL] [--games N] [--pairs N] [--json OUT]
+        [--label LABEL] [--answers records figures audited] [--games N] [--pairs N] [--json OUT]
 
 Sides
 - pinned     this checkout's scripts/export_simulation_results.py;
@@ -12,6 +12,13 @@ Sides
              export's seeds: how an export would run it;
 - recorded   the Blood binary on the libraries that Python's shuffles gave: the
              same games as Python's, but it reads 10,000 libraries first.
+The last two are the binary's answer of records. ``--answers`` names what it is timed
+sending, for a label that sends more: "figures", each chunk's in place of its games'
+records (goldfish_wire.py), as shuffled-figures and recorded-figures; "audited", figures
+with the records of one chunk of the run, the one that ``goldfish_wire.audit_of``
+chooses, as shuffled-audited and recorded-audited: with 16 processes one of them has it.
+Such a label has to be named (``--label figures-1 --answers records figures``): without
+``--label`` it is one that sends records alone.
 
 Before anything is timed every side plays the games once. Every side but
 ``shuffled``, which plays others, must give the same record of every game: the
@@ -32,10 +39,13 @@ Figures
 - engine      Python, inside the calls of ``_run_goldfish_chunk``; Blood, its
               processes, start, request and answer included. With 16 processes
               the CPU of Python's pool from its start to its end; no wall time.
+              With an answer of figures the binary makes them, and they are in it:
+              no figure to set beside an engine's that sends records.
 - loop        Blood's games alone, by its own timer (one core).
 - end_to_end  from the deck's context in memory to the merged result in memory:
               for Blood the tables, the request, its answer's checks and the
-              chunks' figures are in it, all of them Python's work.
+              chunks' lists, made of the games or of the figures, are in it, all
+              of them Python's work.
 - peak        the highest resident size of the process that plays, Python's with
               its imports and card data; with 16 processes the sum of theirs, each
               read as the process ends, idle ones too. An upper bound of what they
@@ -48,10 +58,14 @@ Figures
 
 The sides alternate, and so does which goes first. The first round is a warm-up,
 kept in the file and left out of the figures. The file is written again after each
-sample, so a run that is cut short leaves those it took. Every sample must give the merged
-result that its side gave first, which for all but ``shuffled`` is one and the
-same, or the script stops. CPU is user and system time. A comparison is pair by
-pair: the median of the ratios, and their range.
+sample, so a run that is cut short leaves those it took. Every sample must give the same
+values: a fingerprint of each chunk's lists, sorted, and its counts, taken after the
+clock has stopped, or the script stops. It is one for all sides that play Python's
+games, and another for all that shuffle themselves. It shows that two chunks hold the
+same values, not that they are of the same games: that is shown before, by the records
+of every game, which a binary is asked for whatever it is timed sending. CPU is user
+and system time. A comparison is pair by pair: the median of the ratios, and their
+range; of figures and of an audit beside the records of the same deals too.
 """
 
 import argparse
@@ -75,10 +89,20 @@ import python_baseline
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "adapter"))
 
 SIDES = ("pinned", "patched", "shuffled", "recorded")
+DEALS = ("shuffled", "recorded")                    # those of them that Blood plays
+ANSWERS = ("records", "figures", "audited")         # what Blood sends; "audited": figures, and a chunk's records too
+# "shuffled" asks for records, "shuffled-figures" and "shuffled-audited" for the others.
+ASKING = tuple(f"{deal}-{answer}" for answer in ANSWERS[1:] for deal in DEALS)
 SAME_GAMES = ("pinned", "patched", "recorded")
 LAYOUTS = ("one_core", "processes")
 HERE = Path(__file__).resolve()
 MIB = 1 << 20
+
+
+def asks(side: str) -> tuple[str, str]:
+    """What a side plays, one of ``SIDES``, and what it asks for, one of ``ANSWERS``."""
+    plays, _, answer = side.partition("-")
+    return plays, answer or "records"
 
 
 # --- One side, once, in a process of its own ---
@@ -116,23 +140,27 @@ def play_python(reference, deck, chunks, layout: str) -> tuple[list[dict], dict]
     return played, {"engine_cpu_s": cpu, "peak_mib": sum(peaks) / MIB, "processes": len(peaks)}
 
 
-def play_blood(reference, deck, deals, layout: str, binary: Path) -> tuple[list[dict], dict]:
+def play_blood(reference, deck, deals, layout: str, binary: Path, answer: str) -> tuple[list[dict], dict]:
     import goldfish_merge
     import goldfish_run
     import run
     from goldfish_tables import tables_of
-    from goldfish_wire import request_of
+    from goldfish_wire import audit_of, request_of
     seen = compare.watch_binaries(run)
     tables = tables_of(deck.decklist, deck.context, deck.threshold)
+    audited = audit_of(reference.exporter.GOLDFISH_SEED, len(deals)) if answer == "audited" else None
 
-    def play(chunks) -> goldfish_run.Result:
-        return goldfish_run.played(binary, request_of(tables, chunks))
+    def play(first: int, chunks: list) -> goldfish_run.Result:
+        """The run's chunks from ``first`` on: the one that is audited, if it is of them."""
+        return goldfish_run.played(binary, request_of(
+            tables, chunks, answer="records" if answer == "records" else "figures",
+            audit=audited - first if audited in range(first, first + len(chunks)) else None))
     if layout == "one_core":
-        results = [play(deals)]
+        results = [play(0, deals)]
     else:
         with ThreadPoolExecutor(workers(reference)) as pool:
-            results = list(pool.map(play, [[chunk] for chunk in deals]))
-    chunks = [goldfish_merge.chunk_of(games) for result in results for games in result.answer.chunks]
+            results = list(pool.map(play, range(len(deals)), [[chunk] for chunk in deals]))
+    chunks = [goldfish_merge.chunk_of_either(chunk) for result in results for chunk in result.answer.chunks]
     details = {"engine_cpu_s": sum(each["cpu_s"] for each in seen), "peak_mib": compare.peak_sum(seen) / MIB,
                "processes": len(seen)}
     if layout == "one_core":
@@ -146,7 +174,7 @@ def workers(reference) -> int:
 
 def deals_of(side: str, seeded: list, orders: Path) -> list:
     from goldfish_wire import Orders
-    return seeded if side != "recorded" else [Orders(**each) for each in json.loads(orders.read_text())]
+    return seeded if asks(side)[0] != "recorded" else [Orders(**each) for each in json.loads(orders.read_text())]
 
 
 def exporter_sha1() -> str:
@@ -157,6 +185,7 @@ def exporter_sha1() -> str:
 
 def play_side(side: str, layout: str, deck_id: str, games: int, label: str, orders: Path, admitted: str) -> dict:
     # Not at the top: the pool's processes import this file, and the export's own do not pay for these.
+    import goldfish_merge
     import goldfish_reference
     import goldfish_run
     import run
@@ -164,17 +193,18 @@ def play_side(side: str, layout: str, deck_id: str, games: int, label: str, orde
         sys.exit(f"{side}: the exporter here is not the one admitted, {admitted}")
     deck = goldfish_reference.load(deck_id)
     deals = deals_of(side, goldfish_reference.export_chunks(games), orders)
-    binary = run.binary_of(label, stages=goldfish_run.STAGES) if side in ("shuffled", "recorded") else None
+    plays, answer = asks(side)
+    binary = run.binary_of(label, stages=goldfish_run.STAGES) if plays in DEALS else None
     wall, cpu = time.perf_counter(), compare.cpu_s()
-    chunks, details = (play_blood(goldfish_reference, deck, deals, layout, binary) if binary else
+    chunks, details = (play_blood(goldfish_reference, deck, deals, layout, binary, answer) if binary else
                        play_python(goldfish_reference, deck, deals, layout))
-    merged = goldfish_reference.exporter.merge_goldfish_stats(chunks)
+    goldfish_reference.exporter.merge_goldfish_stats(chunks)
     wall, cpu = time.perf_counter() - wall, compare.cpu_s() - cpu
     driver = own_peak() / MIB
     alone = layout == "one_core" and not binary         # the process that plays is this one
     return {"end_to_end_wall_s": wall, "end_to_end_cpu_s": cpu, **details, "driver_peak_mib": driver,
             "end_to_end_peak_mib": driver if alone else driver + details["peak_mib"],
-            "fingerprint": python_baseline.fingerprint(merged)}
+            "fingerprint": python_baseline.fingerprint(list(map(goldfish_merge.in_order, chunks)))}
 
 
 def games_of_side(side: str, deck_id: str, games: int, label: str, orders: Path) -> dict:
@@ -205,7 +235,8 @@ def games_of_side(side: str, deck_id: str, games: int, label: str, orders: Path)
 class Bench:
     def __init__(self, args: argparse.Namespace, orders: Path):
         self.args, self.orders = args, orders
-        self.sides = [side for side in SIDES if side != "patched" or args.patched]
+        self.python = [side for side in SIDES if side not in DEALS and (side != "patched" or args.patched)]
+        self.sides = [*self.python, *(side for side in DEALS + ASKING if asks(side)[1] in args.answers)]
         self.exporters = {}     # by side, the sha1 of the one that was admitted
 
     def asked(self, side: str, layout: str) -> dict:
@@ -238,7 +269,8 @@ class Bench:
 
     def admitted(self) -> dict:
         further = self.args.patched and self.further()
-        found = {side: self.asked(side, "games") for side in self.sides}
+        # Each kind of deal by the binary's records, whatever it is to send when it is timed.
+        found = {side: self.asked(side, "games") for side in (*self.python, *DEALS)}
         for side in set(SAME_GAMES) & found.keys():
             if found[side]["games"] != found["pinned"]["games"]:
                 sys.exit(f"{self.args.deck}: {side} plays other games than pinned: it is not timed")
@@ -247,7 +279,7 @@ class Bench:
                     found[side]["exporter_sha1"] for side in ("pinned", "patched")]:
                 sys.exit(f"{self.args.further} is not of these two exporters")
             found["patched"]["further"] = {key: further[key] for key in ("deck", "games", "seeds", "records")}
-        self.exporters = {side: each["exporter_sha1"] for side, each in found.items()}
+        self.exporters = {side: found[asks(side)[0]]["exporter_sha1"] for side in self.sides}
         return found
 
     def samples(self, layout: str) -> Iterator[dict]:
@@ -259,11 +291,19 @@ class Bench:
 
 
 def figures_of(samples: list[dict]) -> dict:
-    """A layout's figures by side, each beside the pinned side's, once every sample gives what it must."""
-    of = {side: [each for each in samples if each["side"] == side] for side in SIDES}
+    """A layout's figures by side, each beside the pinned side's, and beside the same deals' with an
+    answer of records, once every sample gives what it must."""
+    of = {side: [each for each in samples if each["side"] == side] for side in SIDES + ASKING}
+    first = {}          # by whether they play Python's games, the first side's samples
     for side, taken in of.items():
-        if len({each["fingerprint"] for each in taken + (of["pinned"] if side in SAME_GAMES else [])}) > 1:
-            sys.exit(f"{side}: a sample gives another merged result than it must")
+        must = first.setdefault(asks(side)[0] in SAME_GAMES, taken) if taken else []
+        if len({each["fingerprint"] for each in taken + must}) > 1:
+            sys.exit(f"{side}: a sample gives other values than it must")
+
+    def over(other: str, timed: dict, keys: list[str]) -> dict:
+        return {key: python_baseline.summary([each[key] / timed[each["round"]][key]
+                                              for each in of[other] if each["round"]])
+                for key in keys if key in of[other][0]}
     found = {}
     for side, taken in of.items():
         timed = {each["round"]: each for each in taken if each["round"]}
@@ -273,10 +313,10 @@ def figures_of(samples: list[dict]) -> dict:
         loads = [each["loadavg_before"][0] for each in timed.values()]
         found[side] = {"load": [min(loads), max(loads)],
                        **{key: python_baseline.summary([each[key] for each in timed.values()]) for key in keys}}
-        found[side]["pinned_over_it"] = {
-            key: python_baseline.summary([each[key] / timed[each["round"]][key]
-                                          for each in of["pinned"] if each["round"]])
-            for key in keys if key in of["pinned"][0]}
+        found[side]["pinned_over_it"] = over("pinned", timed, keys)
+        plays, answer = asks(side)
+        if answer != "records" and of[plays]:
+            found[side]["records_over_it"] = over(plays, timed, keys)
     return found
 
 
@@ -285,11 +325,13 @@ def show(layout: str, figures: dict) -> None:
     for side, found in figures.items():
         print(f"  {side} (one-minute load before a sample {found['load'][0]:.1f} to {found['load'][1]:.1f})")
         for key, figure in found.items():
-            if key in ("load", "pinned_over_it"):
+            if key in ("load", "pinned_over_it", "records_over_it"):
                 continue
             line = f"    {key}: median {figure['median']:.3f} ({figure['min']:.3f} to {figure['max']:.3f})"
             if side != "pinned" and (ratio := found["pinned_over_it"].get(key)):
                 line += f"; pinned over it {ratio['median']:.2f} ({ratio['min']:.2f} to {ratio['max']:.2f})"
+            if ratio := found.get("records_over_it", {}).get(key):
+                line += f"; records over it {ratio['median']:.2f} ({ratio['min']:.2f} to {ratio['max']:.2f})"
             print(line, flush=True)
 
 
@@ -306,8 +348,11 @@ def main():
     parser.add_argument("--games", type=python_baseline.positive, default=10_000, help="Games (default: 10000)")
     parser.add_argument("--pairs", type=python_baseline.positive, default=10,
                         help="Rounds of every side, beside the warm-up (default: 10)")
+    parser.add_argument("--answers", nargs="+", choices=ANSWERS, default=["records"],
+                        help="What the binary is timed sending: each asked for is a side for each kind of deal "
+                             "(default: records)")
     parser.add_argument("--json", type=Path, metavar="OUT", help="Also write every sample to this new file")
-    parser.add_argument("--side", choices=SIDES, help=argparse.SUPPRESS)
+    parser.add_argument("--side", choices=SIDES + ASKING, help=argparse.SUPPRESS)
     parser.add_argument("--layout", choices=("games", *LAYOUTS), help=argparse.SUPPRESS)
     parser.add_argument("--orders", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--admitted", metavar="SHA1", help=argparse.SUPPRESS)
@@ -319,6 +364,8 @@ def main():
                  play_side(args.side, args.layout, args.deck, args.games, args.label, args.orders, args.admitted))
         print(json.dumps(found))
         return
+    if args.answers != ["records"] and args.label not in goldfish_run.WITH_FIGURES:
+        parser.error(f"--answers {' '.join(args.answers)}: {args.label} sends records alone")
     if bool(args.further) != bool(args.patched):
         parser.error("--patched and --further go together: a patched exporter is timed once held to further games")
     with python_baseline.results_file(parser, args.json) as write, tempfile.TemporaryDirectory() as folder:
@@ -326,9 +373,11 @@ def main():
         stage = goldfish_run.STAGES[args.label]
         report = {**compare.machine(), "deck": args.deck, "games": args.games, "pairs": args.pairs,
                   "binary": {"label": args.label, "flags": stage.flags, "sha1": stage.sha1},
+                  "answers": args.answers,
                   "admitted": bench.admitted(),
                   "figures": {}, "samples": []}
-        for key in ("started", "blood", "cpu", "cpu_count", "deck", "games", "pairs", "binary", "admitted"):
+        for key in ("started", "blood", "cpu", "cpu_count", "deck", "games", "pairs", "binary", "answers",
+                    "admitted"):
             print(f"{key}: {report[key]}", flush=True)
         for layout in LAYOUTS:
             for sample in bench.samples(layout):

@@ -32,7 +32,7 @@ GROUPS = [
      r"land_score|LandScore\..*|Board\.(enters_tapped|land_colours|put_land|looks_for)"),
     ("set-up: shuffle, hands, a chunk's state", r"Dealer\..*|Game\.(new|mulligan|should_mulligan|card_to_bottom)|"
      r"(Pool|Search|Payments|Board|Trace|Records)\.new"),
-    ("the answer written", r"Records\.write|Turn\.write"),
+    ("the answer written", r"Records\.write.*|Turn\.write"),
     ("the request read, the tables made", r"wire\..*|Tables\..*|.*\.read"),
     ("the rest of a game", r"Game\..*|Board\..*|Trace\..*|Records\..*|Colours\..*|Cost\..*|Card.*|Permanent\..*|total|"
      r".*\.trace\..*|play"),

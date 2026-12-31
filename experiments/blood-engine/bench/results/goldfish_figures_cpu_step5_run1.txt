@@ -1,0 +1,216 @@
+Command, zsh, from the repository root: uv run --with pytest python experiments/blood-engine/bench/results/goldfish_step5_scripts/figures_cpu.py experiments/blood-engine/bench/results/goldfish_figures_cpu_step5_run1.json 7
+Settings: Python's process CPU time alone; broodfire-2 plays the records, the figures are derived from them in Python
+Thu Dec 31 14:26:06 UTC 2026
+14:26  up 14 days,  5:26, 13 users, load averages: 13.87 28.83 29.64
+round 0 2026-12-31T14:26:13+00:00 (13.77490234375, 28.3271484375, 29.45263671875)
+round 1 2026-12-31T14:26:16+00:00 (13.77490234375, 28.3271484375, 29.45263671875)
+round 2 2026-12-31T14:26:18+00:00 (13.31201171875, 27.9892578125, 29.32666015625)
+round 3 2026-12-31T14:26:21+00:00 (13.31201171875, 27.9892578125, 29.32666015625)
+round 4 2026-12-31T14:26:23+00:00 (12.72607421875, 27.6240234375, 29.18994140625)
+round 5 2026-12-31T14:26:26+00:00 (12.72607421875, 27.6240234375, 29.18994140625)
+round 6 2026-12-31T14:26:29+00:00 (12.90771484375, 27.4140625, 29.1064453125)
+round 7 2026-12-31T14:26:31+00:00 (14.1162109375, 27.42333984375, 29.099609375)
+anvil-chorus {
+ "characters": {
+  "records": 3315947,
+  "figures": 125581,
+  "audited": 332906
+ },
+ "pairs": 17385,
+ "chunks": 16,
+ "games": 10000,
+ "audited_chunk": 3,
+ "cpu_ms": {
+  "records": {
+   "median": 647.9669999999995,
+   "min": 630.3040000000042,
+   "max": 741.1770000000004
+  },
+  "figures": {
+   "median": 12.874000000000052,
+   "min": 12.790999999999997,
+   "max": 13.97899999999197
+  },
+  "audited": {
+   "median": 58.119000000000476,
+   "min": 54.72099999999713,
+   "max": 64.67999999999563
+  },
+  "parts of the figures' decoded": {
+   "median": 6.689000000001499,
+   "min": 6.613999999997233,
+   "max": 8.047000000001248
+  }
+ },
+ "parts_median_ms": {
+  "records": {
+   "decoded": 616.223999999999,
+   "the exporter's chunks": 31.156000000002848,
+   "merge_goldfish_stats": 1.7810000000011428
+  },
+  "figures": {
+   "decoded": 7.0689999999977715,
+   "the exporter's chunks": 4.136000000000806,
+   "merge_goldfish_stats": 2.067000000000263
+  },
+  "audited": {
+   "decoded": 46.74700000000076,
+   "check_audit": 5.7480000000005305,
+   "the exporter's chunks": 3.7680000000008818,
+   "merge_goldfish_stats": 1.9499999999972317
+  },
+  "parts of the figures' decoded": {
+   "json.loads": 1.2019999999992592,
+   "held": 2.560000000000784,
+   "figures_from": 0.31900000000106843,
+   "the rules": 2.644999999997566
+  }
+ },
+ "records_over": {
+  "figures": 50.33144321889055,
+  "audited": 11.14897021628029
+ },
+ "tracemalloc_peak_mb": {
+  "records": 41.500426,
+  "figures": 13.36852,
+  "audited": 15.132171
+ },
+ "further_games_taken": 100000
+}
+zada-hedron-grinder {
+ "characters": {
+  "records": 3343191,
+  "figures": 129891,
+  "audited": 338882
+ },
+ "pairs": 18238,
+ "chunks": 16,
+ "games": 10000,
+ "audited_chunk": 3,
+ "cpu_ms": {
+  "records": {
+   "median": 672.0000000000006,
+   "min": 642.4219999999998,
+   "max": 768.5610000000054
+  },
+  "figures": {
+   "median": 12.776000000002341,
+   "min": 12.643999999999878,
+   "max": 16.231999999998692
+  },
+  "audited": {
+   "median": 60.979000000003225,
+   "min": 56.75199999999947,
+   "max": 72.71400000000128
+  },
+  "parts of the figures' decoded": {
+   "median": 7.482999999998796,
+   "min": 6.783000000002204,
+   "max": 8.94699999999915
+  }
+ },
+ "parts_median_ms": {
+  "records": {
+   "decoded": 631.4879999999991,
+   "the exporter's chunks": 38.37400000000102,
+   "merge_goldfish_stats": 2.1380000000004173
+  },
+  "figures": {
+   "decoded": 7.1430000000001215,
+   "the exporter's chunks": 3.9160000000002526,
+   "merge_goldfish_stats": 1.9600000000004059
+  },
+  "audited": {
+   "decoded": 47.897000000000745,
+   "check_audit": 5.789999999999296,
+   "the exporter's chunks": 3.7970000000004944,
+   "merge_goldfish_stats": 3.22199999999917
+  },
+  "parts of the figures' decoded": {
+   "json.loads": 1.346999999999099,
+   "held": 2.7930000000004895,
+   "figures_from": 0.3379999999992833,
+   "the rules": 2.911000000000996
+  }
+ },
+ "records_over": {
+  "figures": 52.59862241702234,
+  "audited": 11.020187277586793
+ },
+ "tracemalloc_peak_mb": {
+  "records": 41.510766,
+  "figures": 13.408102,
+  "audited": 15.174236
+ },
+ "further_games_taken": 100000
+}
+broodfire-hatchery {
+ "characters": {
+  "records": 3396754,
+  "figures": 339980,
+  "audited": 551903
+ },
+ "pairs": 53520,
+ "chunks": 16,
+ "games": 10000,
+ "audited_chunk": 3,
+ "cpu_ms": {
+  "records": {
+   "median": 696.1440000000003,
+   "min": 644.2069999999998,
+   "max": 824.9579999999987
+  },
+  "figures": {
+   "median": 22.73600000000009,
+   "min": 20.60300000000126,
+   "max": 27.88200000000174
+  },
+  "audited": {
+   "median": 67.01699999999988,
+   "min": 65.21500000000202,
+   "max": 80.66699999999472
+  },
+  "parts of the figures' decoded": {
+   "median": 13.88100000000314,
+   "min": 13.316000000001438,
+   "max": 15.980000000002548
+  }
+ },
+ "parts_median_ms": {
+  "records": {
+   "decoded": 656.3780000000002,
+   "the exporter's chunks": 37.02600000000089,
+   "merge_goldfish_stats": 2.028999999996728
+  },
+  "figures": {
+   "decoded": 15.371999999999275,
+   "the exporter's chunks": 5.582999999997895,
+   "merge_goldfish_stats": 1.9190000000008922
+  },
+  "audited": {
+   "decoded": 52.28100000000069,
+   "check_audit": 6.204999999999572,
+   "the exporter's chunks": 6.579999999999586,
+   "merge_goldfish_stats": 1.961999999998909
+  },
+  "parts of the figures' decoded": {
+   "json.loads": 2.9909999999979675,
+   "held": 3.589999999999094,
+   "figures_from": 0.4039999999996269,
+   "the rules": 6.643000000000399
+  }
+ },
+ "records_over": {
+  "figures": 30.618578465869,
+  "audited": 10.387573302296456
+ },
+ "tracemalloc_peak_mb": {
+  "records": 41.955334,
+  "figures": 15.070352,
+  "audited": 16.862713
+ },
+ "further_games_taken": 100000
+}
+Exit code: 0
+Thu Dec 31 14:27:03 UTC 2026
+14:27  up 14 days,  5:27, 13 users, load averages: 13.59 26.05 28.55

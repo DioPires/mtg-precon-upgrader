@@ -24,11 +24,12 @@ import goldfish_parity
 import goldfish_reach
 import goldfish_reference
 import goldfish_run
+import goldfish_stand_in
 import goldfish_tables
 import goldfish_test_inventory
 import python_baseline
 import run
-from goldfish_wire import Seeded
+from goldfish_wire import Orders, Seeded, Start
 
 BENCH = run.EXPERIMENT / "bench"
 
@@ -193,6 +194,83 @@ def test_further_games_are_held_to_pythons(tmp_path):
     assert shown["line 0"] == sum(game.assembly[0] is not None for game in games)
     assert shown["comboLethal"] == 0
     assert "every record, digest and count of work is Python's" in done.stdout
+    assert report["figures"] is None and "figures" not in done.stdout       # which this label does not send
+
+
+# goldfish_parity.py with a label more, whose binary is another program, and 32 games for the export's.
+WITH_A_LABEL = """import sys
+from pathlib import Path
+sys.path[:0] = [{adapter!r}, {bench!r}]
+import goldfish_parity, goldfish_run, run
+binary = Path({binary!r})
+goldfish_run.STAGES["stand-in"] = run.Stage("none", binary.parent, (), binary, run.sha1(binary.read_bytes()))
+goldfish_run.WITH_FIGURES += ("stand-in",)
+goldfish_parity.goldfish_reference.exporter.GOLDFISH_GAMES = 32
+if __name__ == "__main__":
+    goldfish_parity.main()
+"""
+# A stand-in that sends the figures of one chunk with a mana more in some games of the last turn, which no rule sees.
+WRONG_IN_ONE_CHUNK = """#!{python}
+import json, subprocess, sys
+text = sys.stdin.read()
+asked = json.loads(text)
+done = subprocess.run([{binary!r}], input=text, capture_output=True, encoding="utf-8")
+sys.stderr.write(done.stderr)
+if asked.get("answer") == "figures" and asked["chunks"][0]["games"] == {games!r}:
+    said = json.loads(done.stdout)
+    said["chunks"][0]["available_mana"][-1]["values"][-1] += 1
+    done.stdout = json.dumps(said)
+sys.stdout.write(done.stdout)
+sys.exit(done.returncode)
+"""
+
+
+def after_the_mulligan(deck: goldfish_reference.Deck, orders: Orders) -> list[Start]:
+    """The start of each game, apart from goldfish_parity.py: its last library has the hand on top, and a paid mulligan
+    puts one card of that, by the exporter's own choice, under the rest."""
+    exporter, starts = goldfish_reference.exporter, []
+    for *earlier, library in orders.games:
+        under, hand = library[:-7], library[:-8:-1]
+        if len(earlier) == 2:
+            [low] = exporter.goldfish_bottom_cards(
+                [deck.names[card] for card in hand], 1, deck.context["profiles"], deck.context["commanderColors"],
+                [deck.names[card] for card in under], deck.context["mulliganKeep"], deck.context["handOnlyPieces"])
+            hand.remove(deck.names.index(low))
+            under.insert(0, deck.names.index(low))
+        starts.append(Start(hand=hand, library=under))
+    return starts
+
+
+def further_with_figures(folder: Path, binary: Path) -> subprocess.CompletedProcess:
+    bench = folder / "parity_with_a_label.py"
+    bench.write_text(WITH_A_LABEL.format(adapter=str(BENCH.parent / "adapter"), bench=str(BENCH), binary=str(binary)))
+    return script(bench, "--label", "stand-in", "--chunks", 3, "--games", 20, "--first-seed", 5,
+                  "--json", folder / "parity.json")
+
+
+def test_figures_are_held_to_pythons_on_the_further_games_and_the_exports(tmp_path, stand_in):
+    done = further_with_figures(tmp_path, stand_in.binary)
+    assert (done.returncode, done.stderr) == (0, "")
+    report = json.loads((tmp_path / "parity.json").read_text())
+    assert (report["games"], report["seeds"]) == (60, [5, 7])       # of which the records and the counts are
+    # The export's 16 chunks of two games beside them; each asked for twice.
+    assert report["figures"] == {"chunks": 19, "games": 92, "deals": ["orders", "dealt"]}
+    assert "the figures of each of the 19 chunks, the export's 16 among them, are those of Python's" in done.stdout
+
+
+@pytest.mark.parametrize("kind", ["orders", "dealt"])
+@pytest.mark.parametrize("seed, games", [(7, 20), (14599013, 2)])       # the last further chunk; the export's third
+def test_a_wrong_figure_in_a_later_chunk_stops_the_run(tmp_path, stand_in, seed, games, kind):
+    deck = goldfish_reference.load("anvil-chorus")
+    _, orders = goldfish_reference.play(deck, Seeded(seed=seed, games=games))
+    deals = orders.games if kind == "orders" else list(map(dataclasses.asdict, after_the_mulligan(deck, orders)))
+    wrong = tmp_path / "wrong"
+    wrong.write_text(WRONG_IN_ONE_CHUNK.format(python=sys.executable, binary=str(stand_in.binary), games=deals))
+    wrong.chmod(0o755)
+    done = further_with_figures(tmp_path, wrong)
+    assert done.returncode == 1
+    assert f"seed {seed}: the figures' available_mana, of {kind}, is not that of Python's games" in done.stderr
+    assert not (tmp_path / "parity.json").exists()
 
 
 def test_a_game_that_differs_stops_the_run():
@@ -202,7 +280,7 @@ def test_a_game_that_differs_stops_the_run():
     other = [games[0], games[2], games[1]]
     assert goldfish_parity.first_difference(games, games) is None
     assert goldfish_parity.first_difference(games, other) == 1
-    of = goldfish_parity.Played(seed=5, difference=None, counts=goldfish_parity.Counter(), records="")
+    of = goldfish_parity.Played(seed=5, difference=None, figures=None, counts=goldfish_parity.Counter(), records="")
     with pytest.raises(SystemExit, match="seed 6: game 1 is not Python's"):
         goldfish_parity.total([of, of._replace(seed=6, difference=1)])
 
@@ -424,6 +502,14 @@ def further(tmp_path_factory):
     return found
 
 
+def values_of(chunks) -> str:
+    """The fingerprint of the exporter's chunks by their values: each list in order."""
+    return python_baseline.fingerprint([
+        {key: {turn: sorted(values) for turn, values in part.items()} if key in (
+            "lands", "ramp", "threats", "available_mana", "pressure", "combat", "cumulative_damage") else part
+         for key, part in chunk.items()} for chunk in chunks])
+
+
 def test_every_side_is_timed_in_turn(tmp_path, further):
     out = tmp_path / "compare.json"
     done = script("goldfish_compare.py", "--patched", further.checkout, "--further", further.patched, "--games", 32,
@@ -442,12 +528,11 @@ def test_every_side_is_timed_in_turn(tmp_path, further):
     assert {admitted[side]["games"] for side in ("pinned", "patched", "recorded")} == {admitted["pinned"]["games"]}
     assert admitted["shuffled"]["games"] != admitted["pinned"]["games"]
     exporter, anvil = goldfish_reference.exporter, goldfish_reference.load("anvil-chorus")
-    merged = python_baseline.fingerprint(exporter.merge_goldfish_stats([
-        exporter._run_goldfish_chunk((anvil.decklist, anvil.context, 2, anvil.threshold, seed))
-        for seed in range(14599011, 14599027)]))
+    values = values_of(exporter._run_goldfish_chunk((anvil.decklist, anvil.context, 2, anvil.threshold, seed))
+                       for seed in range(14599011, 14599027))
     found = {side: {each["fingerprint"] for each in report["samples"] if each["side"] == side} for side in sides}
-    assert found["pinned"] == found["patched"] == found["recorded"] == {merged}
-    assert len(found["shuffled"]) == 1 and found["shuffled"] != {merged}
+    assert found["pinned"] == found["patched"] == found["recorded"] == {values}
+    assert len(found["shuffled"]) == 1 and found["shuffled"] != {values}
     one_core, processes = (report["figures"][layout] for layout in ("one_core", "processes"))
     for side in sides:
         for layout in (one_core, processes):
@@ -573,8 +658,107 @@ def test_a_ratio_is_of_the_samples_of_one_round():
     assert (found["pinned"]["engine_cpu_s"]["median"], found["shuffled"]["load"]) == (9, [1, 2])
     # Each side by its own first result; those that play Python's games by Python's.
     for side, print_ in (("shuffled", "c"), ("recorded", "b")):
-        with pytest.raises(SystemExit, match=f"{side}: a sample gives another merged result than it must"):
+        with pytest.raises(SystemExit, match=f"{side}: a sample gives other values than it must"):
             goldfish_compare.figures_of([*samples, sample(side, 3, 1, print_)])
+
+
+def test_each_answer_is_beside_the_records_of_the_same_deals():
+    # Not reached end to end, as above.
+    def sample(side, number, seconds, print_):
+        return {"side": side, "round": number, "engine_cpu_s": seconds, "fingerprint": print_,
+                "loadavg_before": [number]}
+    samples = [sample(side, number, seconds * number, "own" if side.startswith("shuffled") else "python's")
+               for number in (0, 1, 2) for side, seconds in (
+                   ("pinned", 60), ("shuffled", 12), ("recorded", 20), ("shuffled-figures", 3), ("recorded-figures", 4),
+                   ("shuffled-audited", 6))]
+    found = goldfish_compare.figures_of(samples)
+    assert {side: each["records_over_it"]["engine_cpu_s"]["samples"] for side, each in found.items()
+            if "records_over_it" in each} == {
+        "shuffled-figures": [4, 4], "recorded-figures": [5, 5], "shuffled-audited": [2, 2]}
+    assert found["shuffled-figures"]["pinned_over_it"]["engine_cpu_s"]["samples"] == [20, 20]
+    # The values are one for all that play Python's games, and one for all that shuffle, whatever is sent.
+    for side, print_ in (("shuffled-figures", "python's"), ("shuffled-audited", "c"), ("recorded-figures", "own")):
+        with pytest.raises(SystemExit, match=f"{side}: a sample gives other values than it must"):
+            goldfish_compare.figures_of([*samples, sample(side, 3, 1, print_)])
+    # With no records timed, the first of those that shuffle says what the others must give.
+    alone = [each for each in samples if each["side"] not in ("shuffled", "recorded")]
+    assert "records_over_it" not in goldfish_compare.figures_of(alone)["shuffled-figures"]
+    with pytest.raises(SystemExit, match="shuffled-audited: a sample gives other values"):
+        goldfish_compare.figures_of([*alone, sample("shuffled-audited", 3, 1, "c")])
+
+
+@pytest.fixture(scope="module")
+def stand_in(tmp_path_factory) -> run.Stage:
+    """A binary that sends figures too (goldfish_stand_in.py), listed as one is."""
+    folder = tmp_path_factory.mktemp("stand-in")
+    binary = goldfish_stand_in.script(folder, run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES))
+    return run.Stage("none", folder, (), binary, run.sha1(binary.read_bytes()))
+
+
+def test_each_answer_is_timed_beside_the_others(tmp_path, stand_in):
+    # The comparison's own script, with one label more.
+    bench, out = tmp_path / "with_a_stand_in.py", tmp_path / "compare.json"
+    bench.write_text(f"""import sys
+from pathlib import Path
+sys.path[:0] = [{str(BENCH.parent / "adapter")!r}, {str(BENCH)!r}]
+import goldfish_compare, goldfish_run, run
+binary = Path({str(stand_in.binary)!r})
+goldfish_run.STAGES["stand-in"] = run.Stage("none", binary.parent, (), binary, {stand_in.sha1!r})
+goldfish_run.WITH_FIGURES += ("stand-in",)
+goldfish_compare.HERE = Path(__file__).resolve()
+if __name__ == "__main__":
+    goldfish_compare.main()
+""")
+    done = script(bench, "--label", "stand-in", "--answers", "audited", "records", "figures", "--games", 32,
+                  "--pairs", 1, "--json", out)
+    assert (done.returncode, done.stderr) == (0, "")
+    report = json.loads(out.read_text())
+    sides = ["pinned", "shuffled", "recorded", "shuffled-figures", "recorded-figures", "shuffled-audited",
+             "recorded-audited"]
+    assert [(each["layout"], each["side"], each["round"]) for each in report["samples"]] == [
+        (layout, side, number) for layout in ("one_core", "processes")
+        for number, order in ((0, sides[::-1]), (1, sides)) for side in order]
+    assert list(report["admitted"]) == ["pinned", "shuffled", "recorded"]
+    found = {side: {each["fingerprint"] for each in report["samples"] if each["side"] == side} for side in sides}
+    exporter, anvil = goldfish_reference.exporter, goldfish_reference.load("anvil-chorus")
+    values = values_of(exporter._run_goldfish_chunk((anvil.decklist, anvil.context, 2, anvil.threshold, seed))
+                       for seed in range(14599011, 14599027))
+    assert found["pinned"] == found["recorded"] == found["recorded-figures"] == found["recorded-audited"] == {values}
+    assert len(found["shuffled"]) == 1 and found["shuffled"] != {values}
+    assert found["shuffled"] == found["shuffled-figures"] == found["shuffled-audited"]
+    for layout, processes in (("one_core", 1), ("processes", 16)):
+        figures = report["figures"][layout]
+        assert {side for side, each in figures.items() if "records_over_it" in each} == set(sides[3:])
+        assert figures["shuffled-audited"]["processes"]["median"] == processes
+    assert "; records over it" in done.stdout
+
+
+def test_an_answer_that_the_binary_does_not_send_is_not_timed():
+    done = script("goldfish_compare.py", "--answers", "records", "figures", "--label", goldfish_run.BROODFIRE)
+    assert (done.returncode, done.stdout) == (2, "")
+    assert f"--answers records figures: {goldfish_run.BROODFIRE} sends records alone" in done.stderr
+
+
+@pytest.mark.parametrize("layout, audits", [("one_core", [(3, 16)]), ("processes", [
+    (0 if chunk == 3 else None, 1) for chunk in range(16)])])
+def test_what_each_process_is_asked_for(stand_in, monkeypatch, layout, audits):
+    # Not read off the script: a report does not say what was asked. The run's first seed is 14,599,011.
+    asked, played = {}, goldfish_run.played
+
+    def watched(binary, request):
+        asked[request.chunks[0].seed] = (request.answer, request.audit, len(request.chunks))
+        return played(binary, request)
+    monkeypatch.setattr(goldfish_run, "played", watched)
+    monkeypatch.setattr(run, "subprocess", run.subprocess)      # which the comparison replaces with its own
+    deck = goldfish_reference.load("anvil-chorus")
+    goldfish_compare.play_blood(goldfish_reference, deck, goldfish_reference.export_chunks(32), layout, stand_in.binary,
+                                "audited")
+    assert [asked[seed] for seed in sorted(asked)] == [("figures", *each) for each in audits]
+    for answer in ("figures", "records"):
+        asked.clear()
+        goldfish_compare.play_blood(goldfish_reference, deck, goldfish_reference.export_chunks(32), layout,
+                                    stand_in.binary, answer)
+        assert set(asked.values()) == {(answer, None, 16 if layout == "one_core" else 1)}
 
 
 def test_samples_that_disagree_stop_the_timing():

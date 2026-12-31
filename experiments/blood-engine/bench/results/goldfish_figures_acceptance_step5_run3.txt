@@ -1,0 +1,20 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/figures_acceptance.py -q --durations=5 -p no:cacheprovider -k stand-in
+Settings: the stand-in, which has broodfire-2 play; 10,000 games, 40 random decks a draw; untimed
+Thu Dec 31 21:04:26 UTC 2026
+21:04  up 14 days, 12:05, 12 users, load averages: 11.15 17.63 17.31
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 55%]
+........................................................................ [ 74%]
+........................................................................ [ 93%]
+..........................                                               [100%]
+============================= slowest 5 durations ==============================
+43.03s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[stand-in-zada-hedron-grinder]
+36.60s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[stand-in-broodfire-hatchery]
+24.90s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[stand-in-anvil-chorus]
+7.17s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[stand-in-zada-hedron-grinder-at_random-8]
+3.31s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[stand-in-broodfire-hatchery-short_of_a_colour-25]
+386 passed, 382 deselected in 261.29s (0:04:21)
+Exit code: 0
+Thu Dec 31 21:08:48 UTC 2026
+21:08  up 14 days, 12:09, 12 users, load averages: 7.84 11.86 14.77

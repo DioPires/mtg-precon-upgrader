@@ -157,12 +157,14 @@ def bench_deck(deck_id: str, games: int, pairs: int, labels: dict[str, str]) -> 
 
 
 def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[str], tuple[dict, object]],
-             fingerprint: Callable[[object], str] = python_baseline.fingerprint, **figures: tuple[str, ...]) -> dict:
+             fingerprint: Callable[[object], str] = python_baseline.fingerprint, told_by: str = "answer_sha1",
+             **figures: tuple[str, ...]) -> dict:
     """The deck's samples in the order of the schedule and what they say: ``play``
     gives a label's sample and its records, of which ``fingerprint`` makes the
-    digest, once for each of the label's answers."""
+    digest, once for each of the label's answers. ``told_by`` is what of a sample tells
+    one answer from another."""
     samples, kept = [], {kind: [] for kind in KINDS}
-    answers, records = {label: [] for label in labels.values()}, None    # the sha1s of each label's answers
+    answers, records = {label: [] for label in labels.values()}, None    # what tells each label's answers apart
     for number in range(pairs + 1):
         for kind, sides in schedule(number):
             pair = {}
@@ -170,15 +172,15 @@ def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[s
                 label = labels[side]
                 pair[side], played = play(label)
                 samples.append({"pair": number, "warm_up": number == 0, "kind": kind, "side": side, **pair[side]})
-                if pair[side]["answer_sha1"] not in answers[label]:
-                    answers[label].append(pair[side]["answer_sha1"])
+                if pair[side][told_by] not in answers[label]:
+                    answers[label].append(pair[side][told_by])
                     found = fingerprint(played)
                     records = records or found
                     if found != records:
                         sys.exit(f"{deck_id}: {label} gives other records than the first sample, {labels['before']}'s")
             if number:
                 kept[kind].append((pair["before"], pair[KINDS[kind]]))
-    return {"records_sha256": records, "answer_sha1": answers,
+    return {"records_sha256": records, told_by: answers,
             "same_bytes": len(set().union(*answers.values())) == 1, "figures": figures_of(kept, **figures),
             "samples": samples}
 

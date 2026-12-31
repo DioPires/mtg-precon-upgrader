@@ -1,0 +1,212 @@
+Command, zsh, from the repository root: ANSWER=figures zsh experiments/blood-engine/bench/results/goldfish_step2_scripts/profile.sh $PWD/experiments/blood-engine/bench/results/goldfish_profile_step5_figures-1_broodfire-hatchery_run1 broodfire-hatchery 'Records.write_figures=the figures made and written'; python3 -B experiments/blood-engine/bench/results/goldfish_step5_scripts/groups.py experiments/blood-engine/bench/results/goldfish_profile_step5_figures-1_broodfire-hatchery_run1
+Settings: 100,000 games of broodfire-hatchery, the binary's own shuffles, answers of figures; the source of figures-1 with --symbols; one core; begun at a load under 25
+Thu Dec 31 18:28:55 UTC 2026
+18:28  up 14 days,  9:29, 12 users, load averages: 8.96 16.51 22.32
+== plain
+{'run': 1, 'utc': '2026-12-31T18:29:01+00:00', 'load_before': 8.9609375, 'cpu_s': 4.6685, 'peak_bytes': 19070976}
+{'run': 2, 'utc': '2026-12-31T18:29:06+00:00', 'load_before': 8.6435546875, 'cpu_s': 4.7233, 'peak_bytes': 20381696}
+{'run': 3, 'utc': '2026-12-31T18:29:11+00:00', 'load_before': 8.431640625, 'cpu_s': 4.5998, 'peak_bytes': 18284544}
+{'run': 4, 'utc': '2026-12-31T18:29:16+00:00', 'load_before': 8.07666015625, 'cpu_s': 4.6248, 'peak_bytes': 20201472}
+{'run': 5, 'utc': '2026-12-31T18:29:21+00:00', 'load_before': 7.91015625, 'cpu_s': 4.6414, 'peak_bytes': 18300928}
+{'run': 6, 'utc': '2026-12-31T18:29:27+00:00', 'load_before': 7.7568359375, 'cpu_s': 4.7007, 'peak_bytes': 21102592}
+{'run': 7, 'utc': '2026-12-31T18:29:32+00:00', 'load_before': 8.17626953125, 'cpu_s': 4.6353, 'peak_bytes': 20316160}
+{'run': 8, 'utc': '2026-12-31T18:29:36+00:00', 'load_before': 8.2421875, 'cpu_s': 4.5496, 'peak_bytes': 18563072}
+8 runs, 30039 samples
+INSIDE
+   41.1% (39.9% to 42.2%)  the search for a payment (Pool.allocate)
+   26.8% (25.8% to 28.1%)  the rest of a game
+   14.6% (14.0% to 16.0%)  the assembly lines priced (assembly_costs)
+    8.8% (8.1% to 9.6%)  the board read for mana (Pool.refresh)
+    2.8% (2.5% to 3.2%)  the zones as sets, for the lines (Zones.of)
+    1.8% (1.4% to 1.9%)  the combo lines priced (combo_costs)
+    1.6% (1.5% to 1.7%)  the figures made and written
+    0.8% (0.5% to 0.9%)  the turn's record (end_turn)
+    0.7% (0.7% to 1.0%)  the shuffle (Dealer.shuffled)
+    0.5% (0.4% to 0.7%)  convoke's ways (tap_ways)
+    0.1% (0.0% to 0.1%)  every payment listed (list_payments)
+    0.0% (0.0% to 0.1%)  outside the games: start, stdin, stdout, exit
+THE SEARCH FOR A PAYMENT, BY WHO ASKS
+   58.9% (57.8% to 60.1%)  no search
+   27.5% (26.2% to 28.6%)  elsewhere
+   11.2% (10.6% to 11.7%)  the payment itself (Pool.pay)
+    1.7% (1.3% to 1.8%)  whether the lines are kept (Pool.keeps)
+    0.8% (0.5% to 1.0%)  who stays home (loses_hold)
+    0.0% (0.0% to 0.1%)  a payment that keeps the lines (Pool.find_keeping)
+STOOD IN
+   16.0% (15.4% to 17.0%)  goldfish_goldfish.Pool.match_pips
+   14.2% (13.6% to 15.7%)  goldfish_goldfish.assembly_costs
+    8.8% (8.0% to 9.6%)  goldfish_goldfish.Pool.refresh
+    8.4% (8.1% to 9.2%)  std.sort_runs_u8_small
+    6.0% (5.5% to 6.4%)  std.sort_by_stack
+    3.3% (2.6% to 4.0%)  goldfish_goldfish.augment
+    2.8% (2.5% to 3.2%)  goldfish_goldfish.Zones.of
+    2.3% (1.9% to 2.5%)  goldfish_goldfish.Pool.allocate
+    2.1% (1.8% to 2.4%)  goldfish_goldfish.Game.gather_candidates
+    2.0% (1.7% to 2.2%)  goldfish_goldfish.reduction
+    2.0% (1.6% to 2.3%)  goldfish_goldfish.Game.price_assembly
+    2.0% (1.8% to 2.4%)  goldfish_goldfish.Game.attack
+    1.8% (1.5% to 2.2%)  qfnthunk
+    1.7% (1.6% to 2.0%)  goldfish_goldfish.Search.line_up_pips
+    1.6% (1.3% to 1.9%)  goldfish_goldfish.Game.best_land
+    1.4% (1.1% to 1.6%)  std.slice.sort_by
+    1.3% (1.0% to 1.4%)  goldfish_goldfish.Records.write_histograms
+    1.1% (0.7% to 1.5%)  goldfish_goldfish.Game.find_holds
+    1.0% (0.9% to 1.2%)  _platform_memmove
+    1.0% (0.8% to 1.1%)  goldfish_goldfish.Pool.spend
+    0.9% (0.7% to 1.1%)  goldfish_goldfish.Game.play_land
+    0.9% (0.5% to 1.1%)  goldfish_goldfish.Game.held_home
+    0.8% (0.6% to 0.9%)  goldfish_goldfish.Game.engine_state
+    0.7% (0.5% to 0.9%)  goldfish_goldfish.Game.end_turn
+== lto
+{'run': 1, 'utc': '2026-12-31T18:29:42+00:00', 'load_before': 7.890625, 'cpu_s': 4.4624, 'peak_bytes': 20234240}
+{'run': 2, 'utc': '2026-12-31T18:29:47+00:00', 'load_before': 7.81884765625, 'cpu_s': 4.5046, 'peak_bytes': 19873792}
+{'run': 3, 'utc': '2026-12-31T18:29:52+00:00', 'load_before': 7.5126953125, 'cpu_s': 4.5878, 'peak_bytes': 18071552}
+{'run': 4, 'utc': '2026-12-31T18:29:57+00:00', 'load_before': 7.31103515625, 'cpu_s': 4.4734, 'peak_bytes': 16580608}
+{'run': 5, 'utc': '2026-12-31T18:30:02+00:00', 'load_before': 7.31103515625, 'cpu_s': 4.3878, 'peak_bytes': 16498688}
+{'run': 6, 'utc': '2026-12-31T18:30:06+00:00', 'load_before': 6.96533203125, 'cpu_s': 4.34, 'peak_bytes': 16482304}
+{'run': 7, 'utc': '2026-12-31T18:30:11+00:00', 'load_before': 6.7275390625, 'cpu_s': 4.3608, 'peak_bytes': 16482304}
+{'run': 8, 'utc': '2026-12-31T18:30:16+00:00', 'load_before': 6.5087890625, 'cpu_s': 4.3844, 'peak_bytes': 18382848}
+8 runs, 28340 samples
+INSIDE
+   41.5% (40.0% to 42.7%)  the search for a payment (Pool.allocate)
+   23.0% (22.5% to 25.3%)  the rest of a game
+   16.3% (14.5% to 17.3%)  the assembly lines priced (assembly_costs)
+    8.4% (7.6% to 9.7%)  the board read for mana (Pool.refresh)
+    4.0% (3.7% to 4.2%)  the zones as sets, for the lines (Zones.of)
+    1.8% (1.7% to 2.2%)  reductions (cast_cost)
+    1.7% (1.6% to 2.5%)  the combo lines priced (combo_costs)
+    1.5% (1.4% to 1.5%)  the figures made and written
+    0.7% (0.5% to 1.0%)  the shuffle (Dealer.shuffled)
+    0.5% (0.2% to 0.6%)  convoke's ways (tap_ways)
+    0.2% (0.0% to 0.4%)  the order of the casts (cast_order)
+    0.1% (0.1% to 0.1%)  every payment listed (list_payments)
+    0.1% (0.0% to 0.1%)  outside the games: start, stdin, stdout, exit
+THE SEARCH FOR A PAYMENT, BY WHO ASKS
+   58.5% (57.3% to 60.0%)  no search
+   28.3% (26.4% to 28.7%)  elsewhere
+   11.2% (10.5% to 12.4%)  the payment itself (Pool.pay)
+    1.5% (1.3% to 1.8%)  whether the lines are kept (Pool.keeps)
+    0.7% (0.5% to 0.8%)  who stays home (loses_hold)
+    0.1% (0.0% to 0.1%)  a payment that keeps the lines (Pool.find_keeping)
+STOOD IN
+   17.0% (15.4% to 17.5%)  goldfish_goldfish.Pool.match_pips
+   15.8% (14.2% to 16.9%)  goldfish_goldfish.assembly_costs
+   14.7% (13.9% to 15.1%)  <deduplicated_symbol>
+    8.4% (7.6% to 9.6%)  goldfish_goldfish.Pool.refresh
+    4.0% (3.7% to 4.2%)  goldfish_goldfish.Zones.of
+    3.4% (3.0% to 3.8%)  goldfish_goldfish.augment
+    3.3% (2.8% to 3.9%)  goldfish_goldfish.Game.attack
+    2.7% (2.4% to 2.9%)  goldfish_goldfish.Game.cast_one
+    2.3% (1.8% to 2.4%)  goldfish_goldfish.Pool.allocate
+    1.8% (1.7% to 2.1%)  goldfish_goldfish.cast_cost
+    1.8% (1.5% to 2.2%)  goldfish_goldfish.Search.line_up_pips
+    1.7% (1.3% to 2.3%)  qfnthunk
+    1.6% (1.3% to 1.8%)  goldfish_goldfish.Game.best_land
+    1.2% (1.0% to 1.2%)  goldfish_goldfish.Records.write_histograms
+    1.1% (0.9% to 1.2%)  goldfish_goldfish.Game.find_holds
+    1.1% (0.9% to 1.7%)  goldfish_goldfish.Game.play_turn
+    1.1% (0.9% to 1.4%)  goldfish_goldfish.Pool.spend
+    1.1% (0.9% to 1.2%)  goldfish_goldfish.Game.gives_haste
+    1.0% (0.9% to 1.4%)  _platform_memmove
+    0.8% (0.6% to 1.1%)  goldfish_goldfish.Lacking.close
+    0.8% (0.6% to 1.0%)  goldfish_goldfish.Game.play_land
+    0.8% (0.7% to 1.0%)  goldfish_goldfish.Game.play
+    0.7% (0.4% to 0.9%)  goldfish_goldfish.Game.engine_state
+    0.7% (0.5% to 1.0%)  goldfish_goldfish.Dealer.shuffled
+== plain: 8 runs, 30039 samples
+GROUPS, by the innermost function of the port
+   41.2% (40.0 to 42.4)  the search for a payment
+   21.4% (20.8 to 22.7)  lines and assembly
+    9.1% (8.4 to 9.9)  the board read for mana
+    6.2% (6.0 to 7.0)  casts
+    5.0% (4.5 to 5.6)  combat
+    3.9% (3.5 to 4.5)  hatches
+    3.2% (3.0 to 3.9)  lands: played, searched, scored
+    3.0% (2.5 to 3.6)  payments round the search
+    2.4% (1.9 to 2.9)  the rest of a game
+    1.6% (1.5 to 1.7)  the answer written
+    1.4% (0.9 to 1.9)  holds
+    0.9% (0.7 to 1.2)  set-up: shuffle, hands, a chunk's state
+    0.0% (0.0 to 0.1)  outside: start, stdin, stdout, exit
+ACROSS THE GROUPS
+   18.0% (17.1 to 18.6)  sorting
+    3.6% (3.0 to 4.3)  memory
+SORTING, by the group it is in
+   17.6% (16.9 to 18.1)  the search for a payment
+    0.3% (0.2 to 0.6)  casts
+    0.0% (0.0 to 0.1)  payments round the search
+    0.0% (0.0 to 0.1)  combat
+    0.0% (0.0 to 0.0)  lines and assembly
+MEMORY, by the group it is in
+    1.4% (1.1 to 1.8)  payments round the search
+    1.0% (0.6 to 1.2)  combat
+    0.4% (0.4 to 0.8)  hatches
+    0.2% (0.1 to 0.4)  the rest of a game
+    0.2% (0.2 to 0.4)  casts
+    0.1% (0.1 to 0.2)  the answer written
+FUNCTIONS OF THE PORT, with the library's under them; what of it is the library's
+   32.9% (31.5 to 33.4), 16.7%  Pool.match_pips
+   14.2% (13.6 to 15.7), 0.0%  assembly_costs
+    8.8% (8.1 to 9.6), 0.0%  Pool.refresh
+    3.3% (2.6 to 4.0), 0.0%  augment
+    2.8% (2.5 to 3.2), 0.0%  Zones.of
+    2.6% (2.1 to 2.9), 0.9%  Search.line_up_pips
+    2.6% (2.4 to 3.3), 0.7%  Game.attack
+    2.4% (2.1 to 2.8), 0.1%  Pool.allocate
+    2.1% (1.8 to 2.4), 0.0%  Game.gather_candidates
+    2.0% (1.7 to 2.2), 0.0%  reduction
+    2.0% (1.6 to 2.3), 0.0%  Game.price_assembly
+    1.6% (1.3 to 1.9), 0.0%  Game.best_land
+    1.5% (1.4 to 1.6), 0.2%  Records.write_histograms
+    1.1% (0.7 to 1.5), 0.0%  Game.find_holds
+    1.0% (0.9 to 1.3), 0.1%  Game.play_land
+== lto: 8 runs, 28340 samples
+GROUPS, by the innermost function of the port
+   41.6% (40.1 to 42.8)  the search for a payment
+   22.1% (20.7 to 23.4)  lines and assembly
+    8.8% (8.1 to 10.1)  the board read for mana
+    6.7% (6.2 to 7.1)  casts
+    4.9% (4.3 to 5.3)  combat
+    4.1% (3.7 to 4.5)  hatches
+    3.3% (2.7 to 3.6)  lands: played, searched, scored
+    2.5% (2.2 to 3.3)  the rest of a game
+    2.3% (2.0 to 2.6)  payments round the search
+    1.5% (1.4 to 1.5)  the answer written
+    1.2% (1.0 to 1.3)  holds
+    0.9% (0.6 to 1.2)  set-up: shuffle, hands, a chunk's state
+    0.1% (0.0 to 0.1)  outside: start, stdin, stdout, exit
+ACROSS THE GROUPS
+    3.1% (2.5 to 3.3)  memory
+    1.2% (1.1 to 1.5)  sorting
+SORTING, by the group it is in
+    0.9% (0.7 to 1.1)  the search for a payment
+    0.3% (0.2 to 0.4)  casts
+    0.0% (0.0 to 0.0)  payments round the search
+    0.0% (0.0 to 0.1)  combat
+    0.0% (0.0 to 0.0)  lines and assembly
+MEMORY, by the group it is in
+    0.8% (0.6 to 1.1)  combat
+    0.8% (0.6 to 1.0)  payments round the search
+    0.5% (0.4 to 0.7)  hatches
+    0.5% (0.3 to 0.8)  casts
+    0.2% (0.1 to 0.3)  the answer written
+    0.1% (0.1 to 0.2)  the rest of a game
+FUNCTIONS OF THE PORT, with the library's under them; what of it is the library's
+   32.8% (31.6 to 33.9), 16.0%  Pool.match_pips
+   15.8% (14.2 to 16.9), 0.0%  assembly_costs
+    8.4% (7.6 to 9.7), 0.0%  Pool.refresh
+    4.1% (3.5 to 4.6), 0.6%  Game.attack
+    4.0% (3.7 to 4.2), 0.0%  Zones.of
+    3.6% (3.1 to 3.9), 0.8%  Game.cast_one
+    3.4% (3.0 to 3.8), 0.0%  augment
+    2.6% (2.2 to 3.0), 0.8%  Search.line_up_pips
+    2.4% (2.0 to 2.6), 0.1%  Pool.allocate
+    1.8% (1.7 to 2.1), 0.0%  cast_cost
+    1.6% (1.3 to 1.8), 0.0%  Game.best_land
+    1.4% (1.4 to 1.4), 0.2%  Records.write_histograms
+    1.1% (0.9 to 1.2), 0.0%  Game.find_holds
+    1.1% (0.9 to 1.7), 0.0%  Game.play_turn
+    1.1% (0.9 to 1.4), 0.0%  Pool.spend
+Exit code: 0
+Thu Dec 31 18:30:16 UTC 2026
+18:30  up 14 days,  9:31, 12 users, load averages: 6.23 13.95 20.82

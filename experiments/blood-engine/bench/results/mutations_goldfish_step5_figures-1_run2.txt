@@ -1,0 +1,84 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_figures.py
+Settings: 320 games, 2 random decks a draw; machine paths masked
+Thu Dec 31 18:33:18 UTC 2026
+18:33  up 14 days,  9:34, 12 users, load averages: 28.95 23.05 23.45
+no edit: SURVIVES
+      78 passed in 19.41s
+a value is counted once too often: fails at an assertion
+      1 failed in 0.78s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'available_mana': [{'counts': [55, 7], 'values': [1, 3]}, {'counts': [47, 9, 7], 'values': [2, 3, 4]}, {'counts': [2, 4
+a value is written one too high: fails at an assertion
+      1 failed in 0.94s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'available_mana': [{'counts': [54, 6], 'values': [2, 4]}, {'counts': [46, 8, 6], 'values': [3, 4, 5]}, {'counts': [1, 4
+two histograms change places: fails at an assertion
+      1 failed in 0.72s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'available_m..., ...]}, ...]} == {} Left contains 2 more items: {'available_mana': [{'counts': [59, 1], 'values': [0, 1]}, {'counts': [38, 12, 5, 1, 4], 'values': [0, 1, 3, 5, 6]}, {'c
+two counts change places: fails at an assertion
+      1 failed in 0.72s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'commander_c... 56, 58, ...]} == {} Left contains 2 more items: {'commander_cast': [0, 6, 31, 56, 59, 59, 60, 60, 60, 60], 'first_threat': [0, 4, 14, 49, 56, 58, 59, 60, 60, 60]} Use -
+a histogram is of the turn before: fails at an assertion
+      1 failed in 0.81s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'available_mana': [{'counts': [54, 6], 'values': [1, 3]}, {'counts': [54, 6], 'values': [1, 3]}, {'counts': [46, 8, 6],
+a count is of the last turn: fails at an assertion
+      1 failed in 1.06s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'commander_c... 59, 59, ...]} == {} Left contains 4 more items: {'commander_cast': [60, 60, 60, 60, 60, 60, 60, 60, 60, 60], 'first_threat': [60, 60, 60, 60, 60, 60, 60, 60, 60, 60], '
+the first game is left out of the histograms: fails at an assertion
+      1 failed in 0.66s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'available_mana': [{'counts': [53, 6], 'values': [1, 3]}, {'counts': [45, 8, 6], 'values': [2, 3, 4]}, {'counts': [1, 4
+the first game is left out of the counts: fails at an assertion
+      1 failed in 1.66s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'commander_c...0, 0, 1, ...]} == {} Left contains 4 more items: {'commander_cast': [0, 4, 14, 48, 55, 57, 58, 59, 59, 59], 'first_threat': [0, 6, 30, 55, 58, 58, 59, 59, 59, 59], 'leth
+a chunk has a game more: fails at an assertion
+      1 failed in 1.13s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'games': 61} == {} Left contains 1 more item: {'games': 61} Use -v to get more diff
+values that fall: fails at an assertion
+      1 failed in 1.35s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'available_mana': [{'counts': [6, 54], 'values': [3, 1]}, {'counts': [6, 8, 46], 'values': [4, 3, 2]}, {'counts': [1, 5
+a line counts from the turn after it was assembled: fails at an assertion
+      1 failed, 2 passed in 3.36s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_binarys_own_shuffles[figures-1-anvil-chorus]: AssertionError: chunk 5 assert "dict{'lands'...0,9:0,10:1}]}" == "dict{'lands'...0,9:1,10:1}]}" Skipping 4776 identical leading characters in diff, use -v to show - 7:0,8:0,9:1,10:1}]} ? ^ + 7:0,8:0,9:0,10:1}]} ? ^
+a line never assembled counts: fails at an assertion
+      1 failed in 1.77s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'assembled':...60, 60, ...]]} == {} Left contains 1 more item: {'assembled': [[60, 60, 60, 60, 60, 60, 60, 60, 60, 60]]} Use -v to get more diff
+a turn's own assemblies alone: fails at an assertion
+      2 failed, 7 passed in 6.08s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'assembled':..., 0, 1, ...]]} == {} Left contains 1 more item: {'assembled': [[0, 0, 0, 1, 0, 0, 1, 0, 3, 0], [0, 0, 0, 0, 0, 1, 2, 2, 1, 3]]} Use -v to get more diff
+another line's turns: fails at an assertion
+      1 failed, 8 passed in 5.48s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'assembled':..., 1, 1, ...]]} == {} Left contains 1 more item: {'assembled': [[0, 0, 0, 0, 0, 1, 3, 5, 6, 9], [0, 0, 0, 1, 1, 1, 2, 2, 5, 5]]} Use -v to get more diff
+the values are kept from turn to turn: fails at an assertion
+      1 failed in 0.70s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'available_mana': [{'counts': [54, 6], 'values': [1, 3]}, {'counts': [54, 46, 14, 6], 'values': [1, 2, 3, 4]}, {'counts
+the audited chunk is the one before: fails at an assertion
+      1 failed in 0.95s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: assert {'version': 1... None}, ...]}} == {'version': 1... None}, ...]}} Omitting 2 identical items, use -vv to show Differing items: {'audit': {'chunk': 1, 'games': [{'shuffles': 1, 'turns': [[1, 0, 0
+the audited chunk has the next one's number: fails at an assertion
+      1 failed in 0.84s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[figures-1-anvil-chorus]: AssertionError: assert {'version': 1... None}, ...]}} == {'version': 1... None}, ...]}} Omitting 2 identical items, use -vv to show Differing items: {'audit': {'chunk': 2, 'games': [{'shuffles': 3, 'turns': [[1, 0, 0
+an audit of the last chunk and one more: fails at an assertion
+      1 failed, 53 passed in 37.44s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-the audit 2]: AssertionError: chunk 0 loop_ns 56334 chunk 1 loop_ns 36250 assert (0, '{"versio...0,0,0,0]]}]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+a null audit is none: fails at an assertion
+      1 failed, 63 passed in 37.28s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-the audit null]: AssertionError: chunk 0 loop_ns 57875 chunk 1 loop_ns 46875 assert (0, '{"versio...0,0,0,0]]}]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+an audit of records passes: fails at an assertion
+      1 failed, 68 passed in 34.78s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-an audit of an answer that is not said]: AssertionError: chunk 0 loop_ns 55291 chunk 1 loop_ns 33791 assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+figures with a trace pass: fails at an assertion
+      1 failed, 51 passed in 27.77s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-figures with the trace digest]: AssertionError: chunk 0 loop_ns 72625 chunk 1 loop_ns 48083 assert (0, '{"versio...0,0,0,0]]}]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+another answer is one of records: fails at an assertion
+      1 failed, 40 passed in 38.62s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-the answer "figure"]: AssertionError: chunk 0 loop_ns 61542 chunk 1 loop_ns 38583 assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+an answer that is not said is of figures: fails at an assertion
+      7 failed, 62 passed in 76.31s (0:01:16)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-an audit of an answer that is not said]: AssertionError: chunk 0 loop_ns 59042 chunk 1 loop_ns 40625 assert (0, '{"versio...rk":null}]}}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+a timer line before the refusals: fails at an assertion
+      38 failed, 3 passed in 65.64s (0:01:05)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_refusal[figures-1-the answer "figure"]: AssertionError: assert (2 == 1) + where 2 = len(['chunk 0 loop_ns 1', 'answer: neither records nor figures']) + where ['chunk 0 loop_ns 1', 'answer: neither records nor figures'] = <built-in method splitlines of str
+the figures are made before the timer line: SURVIVES
+      78 passed in 42.11s
+Exit code: 0
+Thu Dec 31 18:41:51 UTC 2026
+18:41  up 14 days,  9:42, 12 users, load averages: 36.51 32.82 27.97
+Afterwards: trailing blanks cut.

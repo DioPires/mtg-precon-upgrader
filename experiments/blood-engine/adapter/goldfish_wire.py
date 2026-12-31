@@ -3,24 +3,37 @@
 port of it (goldfish/): the request the binary reads on stdin and the answer it
 writes on stdout, both JSON in UTF-8. The dataclasses here and those of
 goldfish_tables.py are the contract; goldfish/wire.blood mirrors them, and
-goldfish_schema.py holds every request and answer against them. The rules of the
-encoding are wire.py's, but for the whole numbers' ranges, which are said here;
-goldfish_tables.py adds two.
+goldfish_schema.py holds every request and answer against them. The type of a
+chunk's figures, and what is checked of them, is goldfish_figures.py's. The rules
+of the encoding are wire.py's, but for the whole numbers' ranges, which are said
+here; goldfish_tables.py adds two.
 
 Whole numbers. Of ``tables``, a card's number and a game's ``turns`` and
 ``shuffles``: 0 to 2^31 - 1. A chunk's ``seed``: 0 to 2^63 - 1; its ``games``: 1
-to 2^31 - 1. ``Work``'s ``digest``: 0 to 2^32 - 1; its counts: 0 to 2^63 - 1. None
-is written with a decimal point or an exponent.
+to 2^31 - 1. ``Work``'s ``digest``: 0 to 2^32 - 1; its counts: 0 to 2^63 - 1. A
+number of a chunk's figures: 0 to 2^31 - 1, ``games`` and each of ``counts`` from 1.
+``audit`` and an answer's ``chunk``: 0 to 2^31 - 1. None is written with a decimal
+point or an exponent.
 
 The request (``Request``)
 - ``version`` is ``VERSION``. The binary refuses any other, whatever else the
   request holds, and says both numbers. ``VERSION`` goes up with a change after
   which the two sides would misread each other: another encoding, or another
-  meaning of what is written the same.
+  meaning of what is written the same. ``answer`` and ``audit`` did not raise it: a
+  request without them means what it did, and a binary from before them refuses the
+  key (exit 2, the key in the message) and plays nothing, so no side misreads.
 - ``trace``: "off"; "digest", each game's ``Work`` with no ``questions``; "full",
   with them.
 - ``tables``: goldfish_tables.py. All chunks are games of the one deck. Its fields
   of which that file says ``LEFT_OUT`` are not there when they say nothing.
+- ``answer``: "records" or "figures", what stdout holds ("The answer", below). Not
+  there, it is "records", and a binary that knows the key takes the text "records" as
+  the same. The adapter leaves it out then, so that its request for records is one
+  that every binary reads. Any other value is refused, null too.
+- ``audit``: of an answer of figures, the number of one chunk, its place in
+  ``chunks`` from 0, whose records are sent as well. Not there when none is asked
+  for, and never null. Off by default; where nothing else chooses the chunk,
+  ``audit_of`` does: the run's first seed modulo its number of chunks.
 - ``chunks``: ``Deals``, one of three kinds. A library is an array of card
   numbers, its last the top, drawn first.
     ``Seeded``   ``games`` games that the binary shuffles for, by its own
@@ -39,14 +52,26 @@ The request (``Request``)
                  replaces.
 
 The binary's side
-- Exit 0: stdout holds one ``Answer``. stderr holds one line a chunk, in order,
+- Exit 0: stdout holds one answer, of the kind that the request's ``answer`` says,
+  an ``Answer`` or a ``FiguresAnswer``. stderr holds one line a chunk, in order,
   and nothing else: ``chunk INDEX loop_ns NANOSECONDS`` (both decimal, INDEX from
-  0), the wall time of the chunk's games.
+  0), the wall time of the chunk's games. What is made of them for the answer, a
+  chunk's figures too, is after it.
 - Exit 2: the request is refused. stdout is empty and stderr's last line is the
   message. Chunks are played in order, so the message is that of the first chunk
-  with a fault, whatever is wrong with a later one. Any other exit is a crash.
+  with a fault, whatever is wrong with a later one. The timer lines of the chunks
+  before it stand above the message; the chunk with the fault has none. Any other
+  exit is a crash.
 - Refused, beside what does not decode:
   - another ``version``;
+  - with "answer" in the message: an ``answer`` that is not one of the two texts;
+    "figures" with a ``trace`` other than "off";
+  - with "audit" in the message: an ``audit`` that is no whole number, that is not a
+    place in ``chunks``, or beside an answer of records.
+    All of these are said before a chunk is played: stderr holds the message alone.
+    Beside another fault found before play, such as tables that do not hold together
+    or a deal that does not decode, either may be the one said; another ``version``
+    is said before them all;
   - tables that do not hold together: a card number that is not a place in
     ``cards``; ``cards`` out of name order, or more than 256; a land with no
     entry; a letter or a land type that there is not; a number past 2^31 - 1, and,
@@ -68,8 +93,11 @@ The binary's side
     of it, passes 2^31 - 1 (``together`` keeps the adapter's requests from it).
 
 The answer
+No object of it holds a key twice, or one that is not named here; the order of an
+object's keys says nothing.
+
+The answer of records (``Answer``)
     {"version": 1, "chunks": [[GAME, ...], ...]}
-No object of it holds a key twice, or one that is not named here.
 One array a chunk, in the request's order, a GAME a game, in play order:
 - ``shuffles``: the libraries that the game drew a hand from: 1 to 3, or 0 for a
   game of ``Dealt``;
@@ -82,6 +110,39 @@ One array a chunk, in the request's order, a GAME a game, in play order:
 - ``work``: null when ``trace`` is "off", else ``Work`` (goldfish_trace.py). Its
   ``searches`` are not there in the answer of a binary from before they were counted
   (``goldfish_run.as_counted_by``), which then says nothing of them.
+
+The answer of figures (``FiguresAnswer``)
+    {"version": 1, "chunks": [FIGURES, ...]}
+or, of a request with ``audit``,
+    {"version": 1, "chunks": [FIGURES, ...], "audit": {"chunk": INDEX, "games": [GAME, ...]}}
+One FIGURES a chunk, in the request's order. What a chunk's games gave, game by game
+summed up: which game gave what is not in it. T below is ``tables.turns``; an array
+"by turn" has T members, turn 1's first, and is empty for a T of 0. FIGURES is an
+object (goldfish_figures.py, ``Figures``) of these 14 keys and no other:
+- ``games``: how many games the chunk has;
+- ``lands``, ``ramp``, ``threats``, ``available_mana``, ``pressure``, ``combat``,
+  ``cumulative_damage``: each by turn, a histogram of what one field of a record is
+  on the turn in the chunk's games. These are the keys as they are written. The
+  fields, by their names in ``TURN_FIELDS`` and in the same order, are ``lands``,
+  ``ramp``, ``threats``, ``availableMana``, ``pressure``, ``combat`` and
+  ``cumulativeDamage``:
+      {"values": [0, 1, 4], "counts": [310, 300, 15]}
+  ``values``: each value that some game has, once, rising; ``counts``: as long, for
+  each of them the number of games that have it, 1 or more. The counts add up to
+  ``games``;
+- ``commander_cast``, ``first_threat``, ``meaningful_board``, ``lethal_proxy``,
+  ``combo_lethal``: each by turn, the number of games whose record has a 1 in
+  ``commanderCast``, ``firstThreat``, ``meaningfulBoard``, ``lethalProxy``,
+  ``comboLethal``;
+- ``assembled``: for each of ``tables.assembly_lines``, by turn, the number of games
+  in which the line was first assembled in that turn or an earlier one.
+Of a chunk of 3 games, two turns and one assembly line:
+    {"games": 3, "lands": [{"values": [1], "counts": [3]}, {"values": [1, 2], "counts": [1, 2]}],
+     ..., "commander_cast": [0, 2], ..., "assembled": [[0, 1]]}
+``audit`` is there if and only if the request has it: ``chunk`` is the number that
+the request gives, and ``games`` the records of that chunk's games, each a GAME as it
+is in the answer to the same request with both ``answer`` and ``audit`` taken out (its
+``work`` null). It is one object, so that no second chunk's can be there.
 """
 
 import json
@@ -91,7 +152,8 @@ from typing import Annotated, Literal
 
 import run
 import wire
-from goldfish_schema import Each, Whole, below, held, kind_of
+from goldfish_figures import Figures, figures_fault, figures_from
+from goldfish_schema import LEFT_OUT, Each, Keys, Whole, below, held, kind_of
 from goldfish_tables import Tables, canonical, on_the_wire
 from goldfish_trace import Searches, Work, digest_of
 
@@ -135,6 +197,8 @@ class Dealt:
 
 Deals = Seeded | Orders | Dealt
 Trace = Literal["off", "digest", "full"]
+AnswerKind = Literal["records", "figures"]
+SILENT = {"answer": "records", "audit": None}       # of a request, what is not written where it is this
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -142,6 +206,8 @@ class Request:
     version: Literal[VERSION] = VERSION
     trace: Trace
     tables: Tables
+    answer: AnswerKind = SILENT["answer"]
+    audit: int | None = SILENT["audit"]
     chunks: list[Deals]
 
 
@@ -162,8 +228,25 @@ class Answer:
     chunks: list[list[Game]]
 
 
+@dataclass(frozen=True, kw_only=True)
+class Audit:
+    chunk: int
+    games: list[Game]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FiguresAnswer:
+    version: Literal[VERSION] = VERSION
+    chunks: list[Figures]
+    audit: Annotated[Audit | None, LEFT_OUT] = None
+
+
 # What is declared above, as the kinds that ``held`` walks.
 DEALS, REQUEST, ANSWER = kind_of(Deals), kind_of(Request), kind_of(Answer, on_wire=True)
+FIGURES_ANSWER = kind_of(FiguresAnswer, on_wire=True)
+# By whether the request asks for an audit: with it the key is there, and without it is not known.
+FIGURES_ANSWERS = {True: Keys(FIGURES_ANSWER.keys | {"audit": kind_of(Audit, on_wire=True)}),
+                   False: Keys({key: kind for key, kind in FIGURES_ANSWER.keys.items() if key != "audit"})}
 GAME = kind_of(Game)            # as Python's side gives it
 
 
@@ -202,16 +285,30 @@ def sendable(request: Request) -> Request:
         canonical(request.tables)
     for deals in request.chunks:
         dealable(deals, request.tables.decklist)
+    if request.answer == "figures" and request.trace != "off":
+        raise ValueError(f"answer: figures, which hold no work, with the trace {request.trace!r}")
+    if request.audit is not None and request.answer != "figures":
+        raise ValueError(f"audit: of chunk {request.audit}, with the answer {request.answer!r}, which is all records")
+    if request.audit is not None and request.audit >= len(request.chunks):
+        raise ValueError(f"audit: {request.audit} is not a place in {len(request.chunks)} chunks")
     return request
 
 
-def request_of(tables: Tables, chunks: list[Deals], trace: Trace = "off") -> Request:
-    return sendable(Request(trace=trace, tables=tables, chunks=chunks))
+def request_of(tables: Tables, chunks: list[Deals], trace: Trace = "off", answer: AnswerKind = SILENT["answer"],
+               audit: int | None = SILENT["audit"]) -> Request:
+    return sendable(Request(trace=trace, tables=tables, answer=answer, audit=audit, chunks=chunks))
+
+
+def audit_of(first_seed: int, chunks: int) -> int:
+    """Which chunk of a run to audit where nothing else chooses: the run's seeds do, so
+    that the same run audits the same chunk, and a run off other seeds another."""
+    return first_seed % chunks
 
 
 def sent(request: Request) -> dict:
     """``request``, once it is ``sendable``, as ``wire.encode`` is to write it."""
-    return {**vars(sendable(request)), "tables": on_the_wire(request.tables)}
+    said = {**vars(sendable(request)), "tables": on_the_wire(request.tables)}
+    return {key: each for key, each in said.items() if key not in SILENT or each != SILENT[key]}
 
 
 def encode(request: Request) -> str:
@@ -271,18 +368,45 @@ def work_fault(work: dict | None, trace: Trace) -> str | None:
     return None
 
 
-def decoded(stdout: str, request: Request) -> Answer:
-    """The answer to ``request``, all of it held against the contract before any
-    of it is used: a ``ValueError`` names what differs."""
-    answer = held("the answer", json.loads(stdout, object_pairs_hook=run.object_of), ANSWER)
-    chunks = answer["chunks"]
+def decoded(stdout: str, request: Request) -> Answer | FiguresAnswer:
+    """The answer to ``request``, of the kind that it asks for, held against the
+    contract before any of it is used: a ``ValueError`` names what differs. Of
+    records that is every game; of figures, each chunk's sums (``figures_fault``) and
+    the games of an audited chunk. That those figures are of those games is
+    ``goldfish_merge.check_audit``'s."""
+    said = json.loads(stdout, object_pairs_hook=run.object_of)
+    if request.answer == "figures":
+        return figures_decoded(said, request)
+    chunks = held("the answer", said, ANSWER)["chunks"]
     if list(map(len, chunks)) != list(map(games_of, request.chunks)):
         raise ValueError("the answer does not hold a game for each game of the request")
-    for number, (deals, games) in enumerate(zip(request.chunks, chunks)):
-        for index, game in enumerate(games):
-            if fault := game_fault(game, request.tables, deals, index, request.trace):
-                raise ValueError(f"chunk {number}, game {index}: {fault}")
-    return Answer(chunks=[[Game(**{**game, "work": work_of(game["work"])}) for game in games] for games in chunks])
+    return Answer(chunks=[games_held(number, games, request) for number, games in enumerate(chunks)])
+
+
+def games_held(number: int, games: list[dict], request: Request) -> list[Game]:
+    """The games of the request's chunk ``number``, each once it can be one."""
+    for index, game in enumerate(games):
+        if fault := game_fault(game, request.tables, request.chunks[number], index, request.trace):
+            raise ValueError(f"chunk {number}, game {index}: {fault}")
+    return [Game(**{**game, "work": work_of(game["work"])}) for game in games]
+
+
+def figures_decoded(said, request: Request) -> FiguresAnswer:
+    held("the answer", said, FIGURES_ANSWERS[request.audit is not None])
+    if len(said["chunks"]) != len(request.chunks):
+        raise ValueError(f"the answer: the figures of {len(said['chunks'])} chunks, not of {len(request.chunks)}")
+    chunks = list(map(figures_from, said["chunks"]))
+    for number, (figures, deals) in enumerate(zip(chunks, request.chunks)):
+        if fault := figures_fault(figures, request.tables, games_of(deals)):
+            raise ValueError(f"chunk {number}: {fault}")
+    if request.audit is None:
+        return FiguresAnswer(chunks=chunks)
+    number, games = said["audit"]["chunk"], said["audit"]["games"]
+    if number != request.audit:
+        raise ValueError(f"audit: the records of chunk {number}, not of chunk {request.audit}")
+    if len(games) != games_of(request.chunks[number]):
+        raise ValueError(f"audit: {len(games)} games, not the {games_of(request.chunks[number])} of chunk {number}")
+    return FiguresAnswer(chunks=chunks, audit=Audit(chunk=number, games=games_held(number, games, request)))
 
 
 def work_of(said: dict | None) -> Work | None:

@@ -1235,7 +1235,9 @@ def test_a_number_becomes_an_id_in_one_place():
     assert times_named("Ordinal") == {}                                     # the trait that makes an id of a number
     assert times_named("namespace goldfish.ids") == {"ids": 1, "board": 1}  # who may write `CardId { raw }`
     # An id's number, which any file could read: the tables by id and the sets of ids; the making of a permanent's.
-    assert times_named("raw") == {"ids": 13, "board": 1}
+    # The wire's is no id's: it is the attribute of a field that is read as the text it stands in.
+    assert times_named("raw") == {"ids": 13, "board": 1, "wire": 1}
+    assert times_named(r"std\.Json\(raw") == {"wire": 1}
     assert times_named("mint_card") == {"ids": 1, "deals": 1, "tables": 2}  # its declaration; the cards of a request
     assert times_named("mint_permanent") == {"board": 3}                    # its declaration, a spell, a land
     assert times_named("Entries") == {"board": 9}                           # its declaration, the board's, a new game's

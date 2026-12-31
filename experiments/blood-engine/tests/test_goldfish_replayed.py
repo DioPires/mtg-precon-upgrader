@@ -16,8 +16,8 @@ ten others take what Python's generator gives them ("unpinned"), and the hand th
 each game started from is replayed. Two play thousands of games, each its own run of
 the binary: only with BLOOD_PARITY_GAMES at the export's 10,000 or more, and then this
 file took 294 s with step 3's first binary and 23 counters of searches, and 831 s with its
-second and 44 (goldfish_replayed_step3_run2.txt, _run3.txt; the counting is quicker since, and
-the file not timed again); in step 2, of 49 tests on two binaries, 145 s and 106 s
+second and 44 (goldfish_replayed_step3_run2.txt, _run3.txt; the counting is quicker since: 452 s for
+147 tests with four binaries in step 5, goldfish_replayed_step5_figures-1_run1.txt); in step 2, of 49 tests on two binaries, 145 s and 106 s
 (goldfish_replayed_run1.txt, _run2.txt). The rest replace a function inside the game or hold what the tables do not
 (``goldfish_tables.Unsupported``), and the inventory counts those refusals.
 """

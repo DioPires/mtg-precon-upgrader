@@ -1,0 +1,15 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q --durations=3 -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_replayed.py
+Settings: 10,000 games; untimed
+Thu Dec 31 19:39:03 UTC 2026
+19:39  up 14 days, 10:39, 12 users, load averages: 21.06 19.73 21.51
+........................................................................ [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+============================= slowest 3 durations ==============================
+88.59s call     experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[MonteCarloAssemblyTests.test_tutors_strictly_increase_assembly-3000-zada-3]
+81.86s call     experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[MonteCarloAssemblyTests.test_tutors_strictly_increase_assembly-3000-broodfire-2]
+80.86s call     experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[MonteCarloAssemblyTests.test_tutors_strictly_increase_assembly-3000-figures-1]
+147 passed in 451.52s (0:07:31)
+Exit code: 0
+Thu Dec 31 19:46:35 UTC 2026
+19:46  up 14 days, 10:47, 12 users, load averages: 7.63 13.40 17.89

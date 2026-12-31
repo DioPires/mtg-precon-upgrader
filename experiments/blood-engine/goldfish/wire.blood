@@ -309,7 +309,52 @@ pub struct Request {
     pub version: u64
     pub trace: Trace
     pub tables: Tables
+    // `Request.wanted` reads these two. Neither is an `Option`, which would take a null for a
+    // key that is not there, and `answer` is no enum, which would take {"figures":{}} too.
+    pub answer: str = "records"
+    /// The value as it is written, and "" where there is none.
+    @std.Json(raw)
+    pub audit: str = ""
     pub chunks: Vec<Deals>
+}
+
+/// What stdout holds of the chunks' games.
+@derive(Copy)
+pub enum Answer {
+    Records
+    /// With the records of one chunk, where `audit` says which.
+    Figures { audit: Option<u64> }
+}
+
+/// What stdout is to hold, or the refusal of what `answer`, `audit` and `trace` cannot
+/// say, by themselves or together.
+pub fn Request.wanted(request: Request) -> Answer fails { goldfish.Refusal } {
+    match request.answer {
+        "records" => {
+            if request.audit != "" {
+                fail goldfish.Refusal { message: "audit: of an answer of records, which holds every chunk's" }
+            }
+            .Records
+        },
+        "figures" => {
+            if !(request.trace is .Off) {
+                fail goldfish.Refusal { message: "answer: figures hold no work, which this trace asks for" }
+            }
+            .Figures { audit: if request.audit == "" { .None } else { .Some(request.audited()?) } }
+        },
+        _ => fail goldfish.Refusal { message: "answer: neither records nor figures" },
+    }
+}
+
+priv fn Request.audited(request: Request) -> u64 fails { goldfish.Refusal } {
+    let chunk = std.json.decode<u64>(request.audit) catch {
+        bad => fail goldfish.Refusal { message: "audit: ${bad.format()}" },
+    }
+    let chunks = request.chunks.len()
+    if chunk >= chunks {
+        fail goldfish.Refusal { message: "audit: $chunk is not a place in $chunks chunks" }
+    }
+    chunk
 }
 
 priv const VERSION: u64 = 1

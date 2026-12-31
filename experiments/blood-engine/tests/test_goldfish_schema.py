@@ -14,7 +14,7 @@ import json
 import types
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, is_dataclass, replace
 from typing import NamedTuple
 from unittest.mock import patch
 
@@ -24,8 +24,10 @@ import goldfish_reference
 import goldfish_schema
 import goldfish_tables
 import goldfish_wire
+from goldfish_figures import figures_from
 from goldfish_schema import ByName, Each, Items, Keys, OneOf, Record, Refused, Unread, held, parts
-from goldfish_wire import Answer, Dealt, Seeded, Start
+from goldfish_stand_in import COUNTS, HISTOGRAMS, figures_of
+from goldfish_wire import Answer, Audit, Dealt, FiguresAnswer, Seeded, Start
 
 exporter = goldfish_reference.exporter
 ZADA = goldfish_reference.load("zada-hedron-grinder")
@@ -262,18 +264,30 @@ GAMES = [goldfish_reference.play(ZADA, deals, "full")[0] for deals in CHUNKS]
 
 
 def request_of(whole):
-    return goldfish_wire.request_of(whole.tables, whole.chunks, whole.trace)
+    return goldfish_wire.request_of(whole.tables, whole.chunks, whole.trace, whole.answer, whole.audit)
 
 
 def answer_of(whole):
     return goldfish_wire.decoded(json.dumps(whole), REQUEST)
 
 
+FOR_FIGURES = goldfish_wire.request_of(TABLES, CHUNKS, answer="figures", audit=1)
+UNTRACED = [[replace(game, work=None) for game in games] for games in GAMES]
+FIGURES = {"version": 1, "chunks": [figures_of(list(map(asdict, games))) for games in UNTRACED],
+           "audit": {"chunk": 1, "games": list(map(asdict, UNTRACED[1]))}}
+
+
+def figures_answer_of(whole):
+    return goldfish_wire.decoded(json.dumps(whole), FOR_FIGURES)
+
+
 TREES = {
     "the set-up": (set_up(), goldfish_tables.SET_UP, tables_of),
     "the request": (REQUEST, goldfish_wire.REQUEST, request_of),
     "the answer": (asdict(Answer(chunks=GAMES)), goldfish_wire.ANSWER, answer_of),
+    "the answer of figures": (FIGURES, goldfish_wire.FIGURES_ANSWERS[True], figures_answer_of),
 }
+ON_WIRE = ("the answer", "the answer of figures")
 
 
 # --- What is right after all, by hand ---
@@ -294,6 +308,7 @@ FLAGS = {
         "mulligan_keep", "line_member", "early", "search|0.basic_only", "search|0.enters_tapped")} | {
             ".tables.combo_lines.*.pieces.*.cast_from_hand", ".tables.cracks.*.basic_only"},
     "the answer": set(),
+    "the answer of figures": set(),
 }
 SETS = {        # the names of an engine's cards
     "hatchEngine": ("instantOutletNames", "limitedOutletNames", "combatOutletNames", "tokenDoublerNames",
@@ -322,6 +337,7 @@ TEXTS = {
                                                      "handOnlyPieces"))},
     "the request": {".tables.cards.*.name"},
     "the answer": set(),
+    "the answer of figures": set(),
 }
 NONE = {
     "the set-up": {f"{PROFILE}.manaSourceDelay", f"{PROFILE}.landRamp", ".context.spellCostReducers",
@@ -334,7 +350,7 @@ NONE = {
                        "hatchEngine", "tokenMakers", "lifeGainEngine", "hasteSources", "combatModifiers",
                        "pingEngine", "landEngine")),
                    f"{COMBO}.startPiece", f"{COMBO}.extraCost", f"{FETCH}.use.extra", f"{DELIVERY}.use.extra"},
-    "the request": {".tables.cards.*.entry", ".tables.cards.*.search", *(f".tables.{field}" for field in (
+    "the request": {".audit", ".tables.cards.*.entry", ".tables.cards.*.search", *(f".tables.{field}" for field in (
         "copy_engine", "entry_triggers", "haste_sources", "hatch_engine", "combat_modifiers")),
                     ".tables.entry_triggers|0.doubler",
                     *(f".tables.hatch_engine|0.{field}" for field in (
@@ -342,6 +358,7 @@ NONE = {
                         "untap_step")),
                     ".tables.combat_modifiers|0.legendary_doubler", ".tables.combat_modifiers|0.paid_combat"},
     "the answer": {".chunks.*.*.assembly.*", ".chunks.*.*.work|0.searches"},
+    "the answer of figures": {".audit.games.*.assembly.*", ".audit.games.*.work"},
 }
 EMPTY = {       # what may hold nothing
     "the set-up": {".decklist", ".context.commanderColors", ".context.assemblyLines", f"{PROFILE}.typeLine",
@@ -376,6 +393,7 @@ EMPTY = {       # what may hold nothing
                     *(f".tables.cards.*.{key}" for key in ("colours", "makes", "land_types", "library_types",
                                                            "entry|3.types", "search|0.types"))},
     "the answer": set(),
+    "the answer of figures": set(),
 }
 MAY_LACK = {(PROFILE, f"no {key}") for key in (
     "tapUsed", "manaReserve", "landEngineHeld", "stationBody", "xPaid", "urzaKeep")} | {
@@ -389,7 +407,7 @@ MAY_LACK = {(PROFILE, f"no {key}") for key in (
 ELSEWHERE = {"the set-up": {(".context.profiles", "an empty one"): ("the set-up", "the decklist and the commander")},
              "the request": {(".tables.cards", "an empty one"): ("the request", "tables", "commander"),
                              (".tables.gods", "an empty one"): ("the request", "tables", "symbols")},
-             "the answer": {}}
+             "the answer": {}, "the answer of figures": {}}
 # or in the rule's own words, with no path: how they begin, "{N}" for the key N of the place.
 PERMUTATION = "deal: game {3} is not a permutation of the decklist: too many of [], too few of ["
 NO_GAME = "the answer does not hold a game for each game of the request"
@@ -409,7 +427,17 @@ ANOTHER_RULE = {
         (".chunks.*.*.work", "None"): "chunk {1}, game {2}: work, with the trace 'full'",
         (".chunks.*.*.work|0.questions", "None"): "chunk {1}, game {2}: work's questions, with the trace 'full'",
         (".chunks.*.*.work|0.questions", "an empty one"): OTHER_QUESTIONS,
-        (".chunks.*.*.work|0.questions|0.*", "an empty one"): OTHER_QUESTIONS}}
+        (".chunks.*.*.work|0.questions|0.*", "an empty one"): OTHER_QUESTIONS},
+    "the answer of figures": {(path, "an empty one"): words for path, words in {
+        ".chunks": "the answer: the figures of 0 chunks, not of 3",
+        **{f".chunks.*.{field}": "chunk {1}: {2}: 0 turns, not 10" for field in HISTOGRAMS + COUNTS},
+        **{f".chunks.*.{field}.*.{part}": "chunk {1}: {2} of turn " for field in HISTOGRAMS
+           for part in ("values", "counts")},
+        ".chunks.*.assembled": "chunk {1}: assembled: 0 lines, not ",
+        ".chunks.*.assembled.*": "chunk {1}: assembled, line {3}: 0 turns, not 10",
+        ".audit.games": "audit: 0 games, not the 2 of chunk 1",
+        ".audit.games.*.turns": "chunk 1, game {2}: 0 turns",
+        ".audit.games.*.assembly": "chunk 1, game {2}: assembly: []"}.items()}}
 
 # What the set-up holds and the tables do not, read off the exporter: goldfish_tables.py says why for each.
 NOT_CARRIED = {
@@ -434,6 +462,8 @@ UNBREAKABLE = {
                    ".the exporter": "the adapter makes it of the module"},
     "the request": {"": "the adapter makes it", ".version": "the adapter writes it"},
     "the answer": {},
+    "the answer of figures": {path: "an audited game has no work" for path, _ in declared(
+        goldfish_wire.FIGURES_ANSWERS[True]) if path.startswith(".audit.games.*.work|0")},
 }
 # On the wire a tuple is a list, a Counter an object, and these are nothing.
 NOT_JSON = {"a complex number", "a list", "a tuple", "a set", "a frozenset", "a subclass of list", "a list, as it is",
@@ -471,7 +501,7 @@ def outcomes(tree: str) -> Iterator[tuple[Spot, str, str]]:
         for spot in [found[index] for index in sorted({0, holding, len(found) - 1})]:
             value = at(whole, spot.keys)
             for said, change in wrong_values(value, spot.kind):
-                if right(tree, spot, said) or said in (NOT_JSON if tree == "the answer" else ON_NO_WIRE):
+                if right(tree, spot, said) or said in (NOT_JSON if tree in ON_WIRE else ON_NO_WIRE):
                     continue
                 try:
                     wrong = changed(whole, spot.keys, change)
@@ -492,7 +522,7 @@ def path_to(tree: str, whole, spot: Spot, said: str, value) -> list[tuple]:
     """The path that the refusal of what is put at ``spot`` is to have, key by key:
     to the place itself, or to the part of it that is wrong when what is put there
     is of the right container, by its own index; a set's member has none: any."""
-    paths, part = [(tree,)], whole
+    paths, part = [("the answer" if tree in ON_WIRE else tree,)], whole
     for key in spot.keys:
         keys = range(len(part) + 1) if isinstance(part, (set, frozenset)) else [key]
         paths = [(*path, key) for path in paths for key in keys]
@@ -543,7 +573,10 @@ def test_every_declared_path_refuses_every_wrong_value(tree):
 def test_what_is_right_is_taken(tree):
     # The control: the values that the wrong ones are put into.
     whole, _, check = TREES[tree]
-    assert check(whole) == {"the set-up": TABLES, "the request": REQUEST, "the answer": Answer(chunks=GAMES)}[tree]
+    assert check(whole) == {
+        "the set-up": TABLES, "the request": REQUEST, "the answer": Answer(chunks=GAMES),
+        "the answer of figures": FiguresAnswer(chunks=list(map(figures_from, FIGURES["chunks"])),
+                                               audit=Audit(chunk=1, games=UNTRACED[1]))}[tree]
 
 
 def test_what_is_not_carried_changes_nothing():

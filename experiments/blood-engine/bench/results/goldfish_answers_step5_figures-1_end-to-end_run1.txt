@@ -1,0 +1,51 @@
+Command, zsh, from the repository root: uv run python experiments/blood-engine/bench/goldfish_answers.py --end-to-end --pairs 20 --json experiments/blood-engine/bench/results/goldfish_answers_step5_figures-1_end-to-end_run1.json
+Settings: 20 pairs a deck, 10,000 games a sample, one core, own shuffles; the first sample at a load under 25
+Thu Dec 31 16:00:24 UTC 2026
+16:00  up 14 days,  7:01, 12 users, load averages: 16.80 28.48 29.96
+started: 2026-12-31T16:00:24+00:00
+python: 3.13.13 (main, May 10 2026, 19:20:37) [Clang 22.1.3 ]
+blood: blood 0.0.26 (#26b18274, store vintage #33f2e756)
+platform: macOS-27.3-arm64-arm-64bit-Mach-O
+cpu: Apple M5 Pro
+cpu_count: 18
+cores: {'Super': 6, 'Performance': 12}
+before: records
+now: figures
+again: records
+end_to_end: True
+binaries: {'figures-1': {'commit': 'PENDING', 'flags': ('--lto', 'thin'), 'sha1': '389370737dbbfb3b2976552b63b0f70799c56dc9'}}
+games: 10000
+pairs: 20
+threads: 1
+
+anvil-chorus: load 13 to 16; the same values in every sample
+  end_to_end_cpu_s: before median 0.9317, now 0.2255; change 0.2405 (0.2341 to 0.2486); control 0.9866 (0.9687 to 1.0217): gain
+  python_cpu_s: before median 0.7503, now 0.0493; change 0.0662 (0.0645 to 0.0695); control 0.9905 (0.9696 to 1.0209)
+  engine_cpu_s: before median 0.1797, now 0.1763; change 0.9819 (0.9521 to 1.0294); control 0.9959 (0.9743 to 1.0272)
+  end_to_end_wall_s: before median 0.9618, now 0.2295; change 0.2389 (0.2290 to 0.2504); control 0.9730 (0.9352 to 1.0259)
+  driver_peak_mib: before median 98.59, now 63.02; change 0.6385 (0.6315 to 0.6522); control 1.0060 (0.9889 to 1.0140)
+  peak_mib: before median 11.27, now 4.93; change 0.4217 (0.4101 to 0.4490); control 1.0153 (0.9698 to 1.0383)
+  end_to_end_peak_mib: before median 110.1, now 68.09; change 0.6169 (0.6075 to 0.6358); control 1.0041 (0.9943 to 1.0107)
+
+zada-hedron-grinder: load 12 to 16; the same values in every sample
+  end_to_end_cpu_s: before median 1.235, now 0.4474; change 0.3593 (0.3528 to 0.3661); control 0.9933 (0.9850 to 1.0091): gain
+  python_cpu_s: before median 0.8719, now 0.08511; change 0.0967 (0.0927 to 0.1011); control 0.9896 (0.9723 to 1.0104)
+  engine_cpu_s: before median 0.3649, now 0.3616; change 0.9925 (0.9741 to 1.0023); control 1.0078 (0.9958 to 1.0247)
+  end_to_end_wall_s: before median 1.301, now 0.4676; change 0.3536 (0.3451 to 0.3727); control 1.0015 (0.9769 to 1.0294)
+  driver_peak_mib: before median 99.59, now 63.8; change 0.6458 (0.6307 to 0.6588); control 0.9990 (0.9881 to 1.0236)
+  peak_mib: before median 11.45, now 4.977; change 0.4389 (0.4091 to 0.4444); control 1.0227 (0.9987 to 1.0648)
+  end_to_end_peak_mib: before median 110.8, now 68.91; change 0.6245 (0.6077 to 0.6370); control 1.0064 (0.9875 to 1.0249)
+
+broodfire-hatchery: load 14 to 16; the same values in every sample
+  end_to_end_cpu_s: before median 1.348, now 0.5837; change 0.4347 (0.4268 to 0.4480); control 0.9943 (0.9570 to 1.0213): gain
+  python_cpu_s: before median 0.8515, now 0.08091; change 0.0967 (0.0914 to 0.1017); control 1.0055 (0.9577 to 1.0279)
+  engine_cpu_s: before median 0.4903, now 0.5042; change 1.0240 (0.9922 to 1.0442); control 0.9786 (0.9619 to 1.0379)
+  end_to_end_wall_s: before median 1.454, now 0.6237; change 0.4612 (0.4270 to 0.4678); control 0.9966 (0.9216 to 1.0617)
+  driver_peak_mib: before median 99.66, now 66.47; change 0.6609 (0.6546 to 0.6712); control 0.9966 (0.9893 to 1.0103)
+  peak_mib: before median 11.18, now 5.281; change 0.4617 (0.4434 to 0.4990); control 1.0147 (1.0022 to 1.0280)
+  end_to_end_peak_mib: before median 111, now 71.92; change 0.6391 (0.6340 to 0.6535); control 1.0030 (0.9943 to 1.0079)
+
+Written: experiments/blood-engine/bench/results/goldfish_answers_step5_figures-1_end-to-end_run1.json
+Exit code: 0
+Thu Dec 31 16:05:50 UTC 2026
+16:05  up 14 days,  7:06, 12 users, load averages: 14.96 19.06 24.88

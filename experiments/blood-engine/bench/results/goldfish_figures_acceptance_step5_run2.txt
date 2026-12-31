@@ -1,0 +1,20 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q --durations=5 -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_figures_blood.py
+Settings: 10,000 games, 40 random decks a draw; untimed
+Thu Dec 31 18:47:01 UTC 2026
+18:47  up 14 days,  9:47, 12 users, load averages: 29.69 32.76 29.71
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 56%]
+........................................................................ [ 75%]
+........................................................................ [ 94%]
+......................                                                   [100%]
+============================= slowest 5 durations ==============================
+87.44s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-zada-hedron-grinder]
+77.45s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-broodfire-hatchery]
+49.83s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]
+11.72s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[figures-1-zada-hedron-grinder-at_random-8]
+7.72s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[figures-1-broodfire-hatchery-short_of_a_colour-14]
+382 passed in 451.55s (0:07:31)
+Exit code: 0
+Thu Dec 31 18:54:35 UTC 2026
+18:54  up 14 days,  9:55, 12 users, load averages: 25.57 28.41 28.84

@@ -106,6 +106,16 @@ class Each:
 
 
 @dataclass(frozen=True)
+class Row(Each):
+    """An ``Each`` of a ``Whole``, for the many short lists of a chunk's figures: looked at
+    as a list, and number by number only when one is wrong, for the refusal to name it."""
+
+    def all_right(self, value: list) -> bool:
+        return not value or (set(map(type, value)) == {int} and self.kind.least <= min(value)
+                             and max(value) <= self.kind.most)
+
+
+@dataclass(frozen=True)
 class Items:
     """A tuple of one value of each kind, in order."""
     kinds: tuple
@@ -275,6 +285,8 @@ def walked(value, kind) -> None:
         raise nearest if nearest.path or nearest.names_keys() else Refused(value, kind)
     if not is_of(value, kind):
         raise Refused(value, kind)
+    if isinstance(kind, Row) and kind.all_right(value):
+        return
     for key, part, of in parts(value, kind):
         try:
             walked(part, of)
