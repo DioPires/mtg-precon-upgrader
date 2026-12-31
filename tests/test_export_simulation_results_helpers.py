@@ -17066,6 +17066,12 @@ class SubstituteFleetTests(unittest.TestCase):
 
     ROOT = Path(__file__).resolve().parent.parent
     FIXTURE = json.loads((Path(__file__).resolve().parent / "fixtures" / "gate_substitutes.json").read_text())
+    # The decks with no block in the fixture: no winConditions entry of kind
+    # "combo" and no KEY_COMBOS line, so nothing for a card to supply
+    # (HeldForComboTests reads that off each deck). creeping-corruption has
+    # neither, yet it has a block, whose entries supply nothing.
+    NO_COMBO_CHECK = ("exponential-growth", "gathering-shadow", "hidden-legion", "scorched-orbit", "tidal-legion",
+                      "verdant-tide")
 
     def deck_context(self, deck_id: str) -> tuple[dict, dict]:
         deck = json.loads((self.ROOT / "data" / "commanders" / deck_id / "deck.json").read_text())
@@ -17170,6 +17176,10 @@ class SubstituteFleetTests(unittest.TestCase):
             counts = [{turn: 0 for turn in range(1, exporter.NUM_TURNS + 1)} for _ in lines]
             found[deck_id] = clause in exporter.combo_assembly_from_goldfish(lines, counts)["methodology"]
         self.assertEqual(found, {"perpetual-bloom": True, "the-white-forge": False})
+
+    def test_every_deck_has_a_block_in_the_checklist_or_no_combo_check(self):
+        # No export shows a deck that the hand-written checklist leaves out.
+        self.assertCountEqual([*self.FIXTURE.keys() - {"_about"}, *self.NO_COMBO_CHECK], exporter.DECKS)
 
     def test_the_accepted_checklist_agrees_with_the_checks(self):
         lines = 0
@@ -18464,8 +18474,8 @@ class HeldForComboTests(unittest.TestCase):
         self.assertEqual(found, HELD_AND_RELEASED)
         self.assertEqual(reserved, RESERVED_LAND_FACES)
         self.assertEqual(sum(len(kinds["released"]) for kinds in found.values()), 28)
-        self.assertEqual(unchecked, ["creeping-corruption", "exponential-growth", "gathering-shadow", "hidden-legion",
-                                     "scorched-orbit", "tidal-legion", "verdant-tide"])
+        # creeping-corruption has a block in the checklist all the same.
+        self.assertEqual(unchecked, sorted(["creeping-corruption", *SubstituteFleetTests.NO_COMBO_CHECK]))
 
 
 class GraveyardRecursionTests(unittest.TestCase):

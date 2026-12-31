@@ -92,14 +92,15 @@ METADATA_FILE = ROOT / "data" / "card-metadata.json"
 INDEX_FILE = ROOT / "data" / "index.json"
 ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
-# The decks on the engine and the colours their records report.
+# The decks on the engine and the colours their records report: the per-deck
+# tests here and in tests/test_land_order.py play these.
 DECKS = {"anvil-chorus": "W", "broodfire-hatchery": "WUBRG", "chain-ignition": "UR", "creeping-corruption": "WUBG",
          "eternal-agony": "BR", "eternal-harvest": "BG", "exponential-growth": "UG", "gathering-shadow": "UBR",
          "hidden-legion": "WUBRG", "hoard-and-bleed": "BR", "perpetual-bloom": "WUBRG", "scorched-orbit": "WUBRG",
          "stampede-acres": "WUBRG", "the-white-forge": "W", "tidal-legion": "U", "verdant-tide": "G",
          "witherbloom-the-balancer": "BG", "zada-hedron-grinder": "R"}
-# titan-convergence plays its own turns on what every deck shares
-# (engine.Simulation), and its record reports no colour.
+# The one deck off that list: titan-convergence plays its own turns on what
+# every deck shares (engine.Simulation), and its record reports no colour.
 TITAN = "titan-convergence"
 EVERY_DECK = {**DECKS, TITAN: ""}
 TURNS = list(range(1, 11))
@@ -159,6 +160,11 @@ class ModuleContractTests(unittest.TestCase):
              "verdant-tide": {"Sol Ring": 1, "Necklace of Girion": 3},
              "witherbloom-the-balancer": {"Sol Ring": 1, "Arcane Signet": 2},
              "zada-hedron-grinder": {"Sol Ring": 1}}
+
+    def test_every_deck_the_exporter_lists_is_on_the_lists_the_tests_play(self):
+        # No command shows a deck that these tests' own list leaves out.
+        exporter = importlib.import_module("scripts.export_simulation_results")
+        self.assertCountEqual(EVERY_DECK, exporter.DECKS)
 
     def test_a_deck_module_offers_what_the_exporter_and_the_tests_call(self):
         # The tests import a deck module by the first name, the exporter by

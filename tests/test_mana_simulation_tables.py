@@ -28,7 +28,8 @@ Ride), found by the same read against the Scryfall mirror.
 
 The second guard (ManaModuleReadsTheHandReadTableTests, the mana-table fix's
 step 4) plays each module's land and mana cards in fixed games and compares
-its record with the hand-read mana table; its notes are above it.
+its record with the hand-read mana table; the notes above it add the turns each
+probe reads and how a turn is read off the table.
 """
 
 import ast
@@ -128,125 +129,75 @@ class ManaModuleTablesNameDeckCardsTests(unittest.TestCase):
 
 # --- The mana-table guard (mana-table fix, step 4, owner-approved 2026-11-30) ---
 #
-# Every land and mana card of a deck against the hand-read mana table
-# (tests/fixtures/goldfish_mana.json), through its module's whole simulation
-# run (run_chunk, the function the exporter calls) with the shuffle pinned.
-# The guard plays fixed games and compares, per probe, selected figures of the
-# module's record with the same figures read off the table: the total mana of
-# each turn the probe reads, the colours of one of those turns (both turns a
-# cast probe reads; per colour it reports, how many of those mana can be that
-# colour), and the tapped-land-
-# drop figure where the probe reads one (the list below names each probe's
-# turns). A cast probe casts its card on the turn of its mana value (a
-# zero-mana card on turn 1); a card the module never casts (The Great Henge,
-# in five decks) is still presented, and its difference is listed in
-# ACCEPTED_DIFFERENCES. The colours and the
-# tapped figure compared are declared per deck (MODULE_CHANNELS), not taken
-# from the module's result, so a colour the module reports outside the
-# commander's is compared too. Fillers are a made-up
-# colourless sorcery of mana value 15, which no module casts (on the boards
-# that say so, a sorcery of the deck's colours, of the same mana value;
-# white in titan-convergence, which has none).
+# The docstring of ManaModuleReadsTheHandReadTableTests says what the guard
+# plays, compares, does not see and fails on. Here: the turns each probe reads,
+# how a turn is read off the table, and the lists.
 #
-# Probes, each a card in its deck:
-# - "drop": a land as the first land drop on an empty battlefield: turns 1, 2
-#   and 3, the colours of turn 2 and the tapped-land-drop figure of turn 1.
-# - "second" and "third": a land drawn and played on turn 2 after one basic
-#   and on turn 3 after two: its turn and the next, the colours of the next
-#   (and the tapped-land-drop figure of turn 2, which the modules keep for
-#   turns 1 and 2 only).
-# - "fourth": a land drawn and played on turn 4 after three basics: turns 4
-#   and 5, the colours of turn 5.
-# - "fetch:<land>" and "fetch:<land>@4": a fetch land whose library holds only
-#   <land>: on turn 1 (turns 1, 2, the colours of turn 2, the tapped figure of
-#   turn 1) and on turn 4 after three basics (turns 4 and 5).
-# - "search": a land with a search ability ("fetch" in the table), played on
-#   turn 4 after three basics with its finds in the library: turns 4, 5, 6.
-# - "cast": a non-land card of the table (a note-only one included) with
-#   mana value M, cast on turn c = max(M, 1) from basics that pay its colours
-#   (on turn 1 the hand's two lands are the same basic, so the module's choice
-#   of which to play cannot move turn 1's colours), a land drop each turn up
-#   to c + 1: turns c (read at its points, below) and c + 1, the colours of
-#   both, and turn c + 2 when it searches for lands (its finds in the
-#   library); the turns past the modules' last (NUM_TURNS, 10) are left out,
-#   and a card is cast only when two turns are left to read (mana value 9 at
-#   most: The Great Henge on turns 9 and 10).
-# - "after <land>": a land whose mana is the colours other lands could
-#   produce (Reflecting Pool), drawn and played on turn 2 after each other land
-#   of the deck played on turn 1: turns 2 and 3, the colours of turn 3 and the
-#   tapped-land-drop figure of turn 2.
-# - EXTRA_BOARDS: named boards for single cards (a land after given lands, a
-#   card cast with given lands or a coloured card in hand, or drawn and cast
-#   a turn later with a land left unspent: "spare"), where the probes
-#   above cannot show a card's mana or a kept reading; the table's reading of
-#   each is pinned to a value worked from the card's text
-#   (EXTRA_BOARD_READINGS).
+# A probe is one run of the module's run_chunk, the function the exporter
+# calls, with the shuffle pinned. Fillers are a made-up colourless sorcery of
+# mana value 15, which no module casts (on the boards that say so, a sorcery of
+# the deck's colours, of the same mana value; white in titan-convergence, which
+# has none).
 #
-# The guard does not see: a card cast after turn 9, the commander's own
-# mana, a land beside other non-basic lands (except on EXTRA_BOARDS and
-# Reflecting Pool's boards), creature cards the probe does not supply, and
-# mana a spell cast after the card makes (Birgi), nor the cast turn of a card
-# a module casts for less than its printed cost (the probe reads the turn of
-# the printed mana value, a later turn than the module's; CAST_TURN_NOT_OBSERVED
-# names each; the turns the probe reads are compared). A cast probe supplies the
-# creature it casts (an Elf, Llanowar Elves among them, or a legendary
-# creature such as Dionus, Elvish Archdruid); a land probe supplies no
-# separate creature card, but a land that is itself a creature (eternal-
-# harvest's Dryad Arbor) and a commander the module casts by itself
-# (tidal-legion's Namor the Sub-Mariner, cast on turn 3 off three Islands)
-# can be on the board.
+# The probes by name, each a card in its deck, with the turns whose total mana
+# is read (never past the modules' last, NUM_TURNS, 10):
+# - "drop", a land on turn 1: turns 1, 2 and 3, the colours of turn 2 and the
+#   tapped-land-drop figure of turn 1.
+# - "second" and "third", a land on turn 2 or 3: its turn and the next, the
+#   colours of the next (and the tapped-land-drop figure of turn 2, which the
+#   modules keep for turns 1 and 2 only).
+# - "fourth", a land on turn 4: turns 4 and 5, the colours of turn 5.
+# - "fetch:<land>" and "fetch:<land>@4", a fetch land whose library holds only
+#   <land>, on turn 1 (turns 1 and 2, the colours of turn 2, the tapped figure
+#   of turn 1) and on turn 4 (turns 4 and 5).
+# - "search", a land with a search ability ("fetch" in the table) on turn 4,
+#   its finds in the library: turns 4, 5 and 6.
+# - "cast", a non-land card of the table (a note-only one included) on turn c,
+#   from basics that pay its colours (on turn 1 the hand's two lands are the
+#   same basic, so the module's choice of which to play cannot move turn 1's
+#   colours), a land drop each turn up to c + 1: turns c and c + 1, the colours
+#   of both, and turn c + 2 when it searches for lands (its finds in the
+#   library).
+# - "after <land>", a land whose mana is the colours other lands could produce
+#   (Reflecting Pool) on turn 2, after that land on turn 1: turns 2 and 3, the
+#   colours of turn 3 and the tapped-land-drop figure of turn 2.
+# - EXTRA_BOARDS, where the probes above cannot show a card's mana or a kept
+#   reading ("spare": a land left unspent); the table's reading of each is
+#   pinned to a value worked from the card's text (EXTRA_BOARD_READINGS).
 #
-# How a turn is read off the table: the mana the permanents on the
-# battlefield make that turn, a land that entered tapped making nothing on
-# its turn, one-shot and landfall mana counted on the turn it is made. The
-# turn a cast probe casts its card is read as the modules read a turn
-# (spendable mana, 2026-12-21: the highest point of the turn): at two points,
-# the turn's lands before the cast (point 0) and the board once the card is
-# paid for (its cost, and its search's when used that turn, paid from those
-# lands in play order, one mana each; the card and what it brings in beside
-# them), the total and each colour at its own highest of the two; every
-# other turn is read with all its permanents untapped. On the cast turn one
-# reading comes from the card's text, not the table: an Aura whose mana comes
-# from tapping the land it enchants (Utopia Sprawl) adds nothing unless a land
-# of that type is left untapped. An ability that costs a mana (the table's
-# "converts": a filter land's, a Signet's) is used or not as makes the most:
-# every way to pay for each such permanent with a mana that another one made
-# is played out, the total and each colour at the highest of all, and a rock
-# with one has it on the turn it is cast, as the one creature with one does
-# (Three Tree Mascot: no {T}). Each table field
-# reads as its _about defines it; a board term
-# that makes more mana replaces the card's own mana, one of equal size and one
-# mana joins its colours (the goldfish's reading, M4 and M5). The rules the
-# table leaves to the goldfish: a Pathway enters as the face that adds a
-# commander colour the other lands lack, the front face on a tie; a land
-# whose entering trigger sacrifices other lands (Lotus Field) is held until
-# it has that many to sacrifice, one that must sacrifice them as it would
-# enter (Scorched Ruins) goes to the graveyard without them, one that returns
-# a land to the hand returns another land if there is one, else itself; a
-# land creature's mana waits a turn; a search ability is used on the first
-# turn the other lands pay for it (a creature's {T} the turn after it
-# entered); "behold an Elf" is never met on a land's board (its hand holds
-# fillers and no Elf is supplied); "a legendary creature" is always read
-# unmet, though a module may cast its commander by itself (tidal-legion's
-# Rivendell, in ACCEPTED_DIFFERENCES); an imprint exiles a filler
-# when the filler qualifies (Ugin's Labyrinth: a colourless card of mana
-# value 7 or more) and Chrome Mox's exiled filler gives its colours (none for
-# the colourless filler, which then gives no mana); what a land "could
-# produce" (Reflecting Pool) ignores the activation conditions of the other
-# lands' abilities (CR 106.7).
+# How a turn is read off the table: the mana the permanents on the battlefield
+# make that turn, all of them untapped but on the turn a cast probe casts its
+# card, a land that entered tapped making nothing on its turn, one-shot and
+# landfall mana counted on the turn it is made. An ability that costs a mana
+# (the table's "converts") is used or not as makes the most: every way to pay
+# for each such permanent with a mana that another one made is played out, the
+# total and each colour at the highest of all, and a rock with one has it on
+# the turn it is cast, as the one creature with one does (Three Tree Mascot: no
+# {T}). Each table field reads as its _about defines it; a board term that
+# makes more mana replaces the card's own mana, one of equal size and one mana
+# joins its colours (the goldfish's reading, M4 and M5). The rules the table
+# leaves to the goldfish: a Pathway enters as the face that adds a commander
+# colour the other lands lack, the front face on a tie; a land whose entering
+# trigger sacrifices other lands (Lotus Field) is held until it has that many
+# to sacrifice, one that must sacrifice them as it would enter (Scorched Ruins)
+# goes to the graveyard without them, one that returns a land to the hand
+# returns another land if there is one, else itself; a land creature's mana
+# waits a turn; a search ability is used on the first turn the other lands pay
+# for it (a creature's {T} the turn after it entered); "behold an Elf" is never
+# met on a land's board (its hand holds fillers and no Elf is supplied); "a
+# legendary creature" is always read unmet, though a module may cast its
+# commander by itself (tidal-legion's Rivendell, in ACCEPTED_DIFFERENCES); an
+# imprint exiles a filler when the filler qualifies (Ugin's Labyrinth: a
+# colourless card of mana value 7 or more) and Chrome Mox's exiled filler gives
+# its colours (none for the colourless filler, which then gives no mana); what
+# a land "could produce" (Reflecting Pool) ignores the activation conditions of
+# the other lands' abilities (CR 106.7).
 #
-# A difference is a failure unless ACCEPTED_DIFFERENCES names its deck and
-# card with the module's reading and its reason; every probe of that card must
-# then read as the accepted reading says. An accepted difference that no
-# longer differs, or names a card no probe reads, fails too. Each card the
-# table gives mana to (MANA_KEYS) must have a probe whose table reading
-# changes when that mana is taken away, or be listed in NOT_PROBED with its
-# reason; a listed card that a probe shows, or that left the deck, fails.
-# KEPT_NOT_PROBED lists the kept readings no probe can tell from the
-# table's (not checked). No probe tells mana "of any one color" from as much
-# mana of any colours: one_colour_misreadings compares that word of the table
-# with the declaration of each deck played by mana_engine_lib; a module with
-# tables of its own is not compared.
+# The lists: every probe of a card on ACCEPTED_DIFFERENCES must read as the
+# accepted reading says, and one that names a card no probe reads fails. A
+# board shows a card of MANA_KEYS when its table reading changes with that mana
+# taken away; a card on NOT_PROBED that a probe shows, or that left the deck,
+# fails.
 
 TABLE_FIXTURE = ROOT / "tests" / "fixtures" / "goldfish_mana.json"
 GUARD_FILLER = "Guard Filler"

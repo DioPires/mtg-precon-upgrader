@@ -6495,7 +6495,8 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     """Precompute per-card profiles for goldfish simulation. ``made_up``: a
     test's deck, with no mana declaration, whatever tables its id reads: every
     land the goldfish plays is a source, and every mana card counts. Any other
-    deck is refused without one (mana_declaration)."""
+    deck is refused without one (mana_declaration), and without an entry in
+    SPELL_COST_REDUCERS."""
     # Every card CREATURE_ENTRY_TRIGGERS credits must have its method text:
     # creature_entry_methodology, asked for a deck holding that card alone,
     # writes a paragraph for it.
@@ -6693,6 +6694,9 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     cost_reducers = SPELL_COST_REDUCERS.get(deck_id)
     if cost_reducers is not None:
         check_spell_cost_reducers(deck_id, cost_reducers, commander_name)
+    elif not made_up:
+        raise ValueError(f"{deck_id}: no entry in SPELL_COST_REDUCERS: add one, {{'reducers': {{}}, 'notModeled': ()}} "
+                         "for a deck whose cards change no cost")
     if COMMANDER_PING_ENGINE.get(deck_id) is not None:
         check_ping_spell_drawers(deck_id, COMMANDER_PING_ENGINE[deck_id])
     # Owner decision 7 (kept 2026-12-02): the cards the entry credits, cast

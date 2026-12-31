@@ -158,10 +158,10 @@ class FleetCommandLineTests(unittest.TestCase):
                      module="from mana_simulation_anvil_chorus import ENGINE\n")
 
     def test_a_malformed_row_stops_the_export(self):
-        repeated = "validate_deck_json.DeckIndexError: data/index.json: commanders[19] repeats the id 'eternal-agony'"
-        self.refuses("a repeated id", repeated, [*self.rows, {"id": "eternal-agony", "name": "Again", "colors": ["B"]}])
-        self.refuses("no object", "validate_deck_json.DeckIndexError: data/index.json: commanders[19] 'new-deck' is "
-                                  "not an object", [*self.rows, "new-deck"])
+        added = f"validate_deck_json.DeckIndexError: data/index.json: commanders[{len(self.rows)}] "
+        self.refuses("a repeated id", added + "repeats the id 'eternal-agony'",
+                     [*self.rows, {"id": "eternal-agony", "name": "Again", "colors": ["B"]}])
+        self.refuses("no object", added + "'new-deck' is not an object", [*self.rows, "new-deck"])
         for name in (None, ""):
             self.refuses(f"the name {name!r}", f"ValueError: anvil-chorus: its name in data/index.json, {name!r}, is "
                                                "not a non-empty string", self.with_row("anvil-chorus", name=name))
@@ -191,6 +191,11 @@ class FleetCommandLineTests(unittest.TestCase):
             cards.write_text(json.dumps({**whole, "Baylen, the Haymaker": {**entry, **colours}}))
             self.refuses(label, f"ValueError: stampede-acres: the colors of its commander, Baylen, the Haymaker, in "
                                 f"the card data, {shown}, are not a list of different colours out of W, U, B, R and G")
+
+    def test_a_deck_with_no_entry_for_its_cost_reducers_is_refused(self):
+        before_main(self.repo, f"\n\ndel SPELL_COST_REDUCERS[{self.DECK!r}]\n")
+        self.refuses("no entry", "ValueError: stampede-acres: no entry in SPELL_COST_REDUCERS: add one, "
+                                 "{'reducers': {}, 'notModeled': ()} for a deck whose cards change no cost")
 
     def test_a_deck_that_fails_is_counted_and_the_next_is_exported(self):
         add_deck(self.repo, "anvil-chorus")     # after stampede-acres in data/index.json
