@@ -132,9 +132,8 @@ class OneOrderTests(unittest.TestCase):
             ("its {C}", "witherbloom-the-balancer", ["Llanowar Wastes", "Overgrown Tomb"], [], [],
              ["Llanowar Wastes", "Overgrown Tomb"], 1, "1 B1 G1"),
             # "{1}, {T}: Add {B}{R}." with nothing to pay it: no mana, so High Market first.
-            # The goldfish asks for no mana to pay it (READ_APART).
             ("no mana of its own", "hoard-and-bleed", ["Shadowblood Ridge", "High Market"], [], [],
-             ["High Market", "Shadowblood Ridge"], 1, "1", ["Shadowblood Ridge", "High Market"]),
+             ["High Market", "Shadowblood Ridge"], 1, "1"),
             ("the last name", "witherbloom-the-balancer", ["Swamp", "Forest"], [], [], ["Swamp", "Forest"], 1, "1 B1"),
             # "Each land is a Swamp in addition to its other land types.": a Mountain makes {B} too, two colours,
             # before the Swamp, the later name.
@@ -273,13 +272,11 @@ class OneOrderTests(unittest.TestCase):
             # It copies {B} on turn 2, before Mines of Moria, tapped, which brings the missing {R}.
             ("Reflecting Pool beside a land", "hoard-and-bleed", ["Swamp", pool, "Mines of Moria"], [], [],
              ["Swamp", pool, "Mines of Moria"], 2, "2 B2"),
-            # "{1}, {T}: Add {B}{R}.": the Bog's {B} pays it on turn 2. (The Ridge first: "0".) The goldfish asks
-            # for no mana to pay it, so there it is a land of two colours at once.
-            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B1 R1",
-             [ridge, bog]),
+            # "{1}, {T}: Add {B}{R}.": the Bog's {B} pays it on turn 2. (The Ridge first: "0".)
+            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B1 R1"),
             # Before Turbulent Crater, tapped, of the same colours and a later name.
             ("Shadowblood Ridge beside a land", "hoard-and-bleed", ["Swamp", ridge, "Turbulent Crater"], [], [],
-             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B1 R1", [ridge, "Swamp", "Turbulent Crater"]),
+             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B1 R1"),
             # "{2}, {T}: Add {B} for each Swamp you control.": nothing beside two Swamps, so Leechridden Swamp, tapped,
             # goes on turn 3, the third. (The Coffers first: "3 B3".)
             ("Cabal Coffers beside two Swamps", "eternal-agony", ["Swamp", "Swamp", coffers, leechridden], [], [],
@@ -377,27 +374,16 @@ def both(read):
 
 
 def converts(drop, land, where):
-    """A land with an ability that turns a mana into others: there, what the
-    goldfish's table says, whatever is out; here, by the same table, what it
-    makes with nothing to pay for that ability, or, once something pays, those
-    others too. Which of the two is right on this board is not asked."""
+    """A land that makes {C}, and a colour for a mana: there {C} alone, whatever
+    is out; here, by the table, that with nothing to pay for the colour, or,
+    once something pays, the colour too. Which of the two is right on this
+    board is not asked."""
     ability, given = TABLE[land]["converts"], granted(drop, land)
     free, made = "".join(ability["free"]), "".join(ability["makes"]).replace("cmd", "WUBRG")
     there = word("".join(TABLE[land]["mana"]) + given)
     return [(word(mana + given), there) for mana in (free, free + "".join(set(made) & {*drop.identity}))]
 
 
-# A filter land, "{T}: Add {C}." and "{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}.": the pair that differs is its {C}
-# alone here. Whether something out pays for the ability is not compared. For the land's place in the order it is
-# pinned by LandTextTests.test_the_place_of_a_filter_land in tests/test_mana_engine_lib.py, and below by
-# test_a_mana_that_a_card_out_lends_pays_for_a_filter_land and "Shadowblood Ridge beside a land"; for the payment, by
-# LandTextTests.test_a_filter_land_is_paid_with_a_mana_of_its_colours. These entries, and those of TURNS_A_MANA, go
-# once the goldfish asks for that mana too.
-FILTER = both(converts)
-# With no {C} of its own, "{1}, {T}: Add {B}{R}.", and untapped: with nothing to pay for it, nothing here but a colour
-# that every land is given, so not usable without one (a paid mulligan does not ask).
-TURNS_A_MANA = {**FILTER, "usable": lambda drop, land, where: [
-    (drop.bottomed or here != "", True) for here, _ in converts(drop, land, where)]}
 # "{T}: Add {C}." and, for {1}, a mana of a colour, which there it never makes. It counts for no colour in either.
 NOT_CREDITED = {"kinds": converts}
 
@@ -405,18 +391,20 @@ NOT_CREDITED = {"kinds": converts}
 def nykthos(here, colour):
     """"{T}: Add {C}." or, for {2}, a mana of ``colour`` for each such symbol in
     the costs of our permanents: never both, so its {C} counts up to one mana.
-    There; ``here`` one mana whatever is out."""
+    There; ``here`` one mana whatever is out. The same pair for both cases of
+    ``LandDrop.read_apart``."""
     def read(drop, land, where):
         symbols = sum(METADATA[card]["mana_cost"].count(colour) for card in drop.cards_out)
-        return [(here, "C" if symbols < 3 else word(colour + "C") if symbols == 3 else colour)]
+        return [(here, "C" if symbols < 3 else word(colour + "C") if symbols == 3 else colour)] * 2
     return both(read)
 
 
 def gathering_place(drop, land, where):
     """"{T}: Add {C}. / {T}: Add {G} or {W}. Activate only if this land entered
-    this turn or if you control a basic land.": there, the basic land alone."""
+    this turn or if you control a basic land.": there, the basic land alone. The
+    same pair for both cases of ``LandDrop.read_apart``."""
     basic = any(is_a(card, "Basic") for card in drop.game.lands)
-    return [("WGC" if where == "hand" or basic else "C", "WGC" if basic else "C")]
+    return [("WGC" if where == "hand" or basic else "C", "WGC" if basic else "C")] * 2
 
 
 def elven_passage(drop, land, where):
@@ -424,6 +412,20 @@ def elven_passage(drop, land, where):
     hand: there not one that is played as a land."""
     elves = {card for card in drop.cards_out + drop.game.hand if card != BLANK and is_a(card, "Elf")}
     return elves != set(), elves - {GARDEN} != set()
+
+def paid_by_a_lands_colour(drop, land, where):
+    """Flooded Grove, "{T}: Add {C}." and "{G/U}, {T}: ...", beside Opal Palace
+    or Hall of Oracles: here the colour that the other makes for a mana, any
+    that a land or another card out makes, pays for the Grove's, there it makes
+    {C} alone. None where another card's {G} or {U} pays in both, or nothing
+    pays in either."""
+    others = "".join(colours for (name, term, at), colours in drop.goldfish.items()
+                     if term == "colours" and isinstance(at, int) and name != land)
+    others += "".join(mana.replace("cmd", "UG") for card in drop.cards_out for mana in (
+        *TABLE.get(card, {}).get("mana", ()), *TABLE.get(card, {}).get("converts", {}).get("makes", ())))
+    makers = len(drop.game.lands) - (where != "hand") + sum("mana" in TABLE.get(card, {}) for card in drop.cards_out)
+    paid_here = makers > 1 and {"Opal Palace", "Hall of Oracles"} & {*drop.game.lands}
+    return ("UGC", "C") if paid_here and not {*"UG"} & {*others} else None
 
 
 def is_a(card, *words):
@@ -435,25 +437,21 @@ STAYS = {"Bloodstained Mire", "Fabled Passage", "Flooded Strand", "Marsh Flats",
          "Verdant Catacombs", "Windswept Heath", "Wooded Foothills", "Elven Passage"}
 # "alone": all the terms of a land that one of the two alone can play, by the one that does.
 READ_APART = {
-    "chain-ignition": {"Cascade Bluffs": FILTER},
-    "eternal-agony": {"Graven Cairns": FILTER},
-    "eternal-harvest": {"Twilight Mire": FILTER},
-    "gathering-shadow": {"Cascade Bluffs": FILTER},
-    "hoard-and-bleed": {"Shadowblood Ridge": TURNS_A_MANA, "The Mycosynth Gardens": NOT_CREDITED},
+    "hoard-and-bleed": {"The Mycosynth Gardens": NOT_CREDITED},
     "exponential-growth": {
         "Opal Palace": NOT_CREDITED, "Hall of Oracles": NOT_CREDITED,
-        "Flooded Grove": FILTER, "Overflowing Basin": TURNS_A_MANA,
+        "Flooded Grove": {"kinds": paid_by_a_lands_colour, "colours": lambda *at: (
+            ("UG", "") if paid_by_a_lands_colour(*at) else None)},
         # "return a land you control to its owner's hand": there played beside one alone, though a paid mulligan does
         # not ask; here whatever is out.
         "Simic Growth Chamber": {
             "played": lambda drop, land, where: (True, drop.bottomed or len(drop.lands) >= 1),
             "alone": {"colours": "UG", "kinds": "UG", "usable": False, "a real land": True, "copies": 1}}},
-    "perpetual-bloom": {"Wooded Bastion": FILTER, "Gathering Place": both(gathering_place)},
+    "perpetual-bloom": {"Gathering Place": both(gathering_place)},
     # "sacrifice two lands", then one mana of any colour thrice; "enters tapped". Here never played.
     "scorched-orbit": {"Lotus Field": {
         "played": lambda drop, land, where: (False, len(drop.lands) >= 2),
         "alone": {"colours": "BRG", "kinds": "BRG", "usable": False, "a real land": True, "copies": 1}}},
-    "stampede-acres": {"Fire-Lit Thicket": FILTER, "Wooded Bastion": FILTER},
     "the-white-forge": {"Nykthos, Shrine to Nyx": nykthos("C", "W")},
     "verdant-tide": {
         "Nykthos, Shrine to Nyx": nykthos("G", "G"),
@@ -461,7 +459,6 @@ READ_APART = {
         "The Shire": {"usable": lambda drop, land, where: (
             False, any(is_a(card, "Legendary", "Creature") for card in drop.cards_out))},
         "Elven Passage": {"usable": elven_passage}},
-    "witherbloom-the-balancer": {"Twilight Mire": FILTER},
     # What a land makes there, by what it makes here, once one of the hand is played, on the turn it is (None: the
     # cause is not on this board).
     TITAN: {
@@ -569,8 +566,11 @@ class LandDrop:
             if name in game.faces:     # the face that is out, whichever the goldfish would have played
                 land["manaAtoms"] = [set(letters(mana)) for mana in game.faces[name]]
         self.cards_out = game.rocks + game.creatures + game.others + [context["commanderName"]] * game.commander_out
-        for name in self.cards_out:
-            self.permanents.append({"name": name, "kind": "spell", "manaAtoms": [], "manaActiveTurn": 1})
+        for name in self.cards_out:     # each since an earlier turn: at the land drop all their mana is there
+            exporter.resolve_cast_effects(name, profiles[name], 1, exporter.GoldfishManaPool(turn=1), [], [],
+                                          self.permanents, self.lands, profiles, self.identity)
+            if profiles[name]["imprint"]:   # Chrome Mox: the card it exiled is not in the mana simulation's record
+                self.permanents[-1]["manaAtoms"] = [frozenset(self.identity)]
         self.here, self.there, self.tapped = (None, None), (None, None), {}
         self.read, self.goldfish = self.reading(), self.goldfish_reading()
         here, there = ([name for (name, term, _), value in read.items() if term == "played" and value]
@@ -682,7 +682,8 @@ class LandDrop:
 
         def would_make(name, where, faces):
             for atoms in faces:
-                land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaBoard": self.profiles[name]["manaBoard"]}
+                land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaActiveTurn": turn,
+                        **{key: self.profiles[name][key] for key in ("manaBoard", "manaConverts")}}
                 mana(land, name, where, [*self.permanents, land])
 
         def usable(name, library=()):
@@ -1048,28 +1049,26 @@ class BothSimulatorsTests(unittest.TestCase):
         # Turn 1: Cavern of Souls, which counts for no colour, and Mox Amber. Turn 2: Riptide Laboratory; Vivi
         # Ornitier, {1}{U}{R}, a legendary creature, for the mana of the Cavern, the Laboratory and Lotus Petal. Turn 3:
         # Mox Amber, "Add one mana of any color among legendary creatures and planeswalkers you control.", pays for
-        # Cascade Bluffs: {U}, {R} and {C} in both, so before a Mountain. In the hand before that, with nothing to pay
-        # for it, the Bluffs, {C} alone, go here after the Cavern, of three kinds of mana ({U}, {R} and {C}), and after
-        # the Laboratory, the later name. Drawn on turn 3, the Bluffs are the one land in the hand.
+        # Cascade Bluffs: {U}, {R} and {C}, so before a Mountain. In the hand before that, with nothing to pay for it,
+        # the Bluffs, {C} alone, go after the Cavern, of three kinds of mana ({U}, {R} and {C}), and after the
+        # Laboratory, the later name. Drawn on turn 3, the Bluffs are the one land in the hand.
         cavern, laboratory, bluffs = "Cavern of Souls", "Riptide Laboratory", "Cascade Bluffs"
-        for hand, drawn, first, second in (([], bluffs, cavern, laboratory), ([bluffs], "Mountain", bluffs, bluffs)):
+        for hand, drawn in (([], bluffs), ([bluffs], "Mountain")):
             with self.subTest(drawn=drawn):
                 self.assertEqual([drop[2:5] for drop in self.dealt_drops(
                     "chain-ignition", [cavern, "Mox Amber", laboratory, *hand], [BLANK, "Lotus Petal", drawn], [], 3)],
-                    [((cavern, None), (first, None), []), ((laboratory, None), (second, None), []),
-                     ((bluffs, None), (bluffs, None), [])])
+                    [((land, None), (land, None), []) for land in (cavern, laboratory, bluffs)])
 
     def test_a_land_that_turns_a_mana_is_usable_once_something_pays(self):
-        # "{1}, {T}: Add {B}{R}.", of a land that enters untapped. Turn 1: nothing pays for it, so here the later name
-        # of the two basic lands; there the land of two colours. Turn 2: the basic land pays, and it goes in both, of
-        # two colours, before the other basic land, which makes the missing one too.
+        # "{1}, {T}: Add {B}{R}.", of a land that enters untapped. Turn 1: nothing pays for it, so the later name of the
+        # two basic lands. Turn 2: the basic land pays, and it goes, of two colours, before the other basic land, which
+        # makes the missing one too.
         for deck_id, turns_a_mana, first, last in (("hoard-and-bleed", "Shadowblood Ridge", "Swamp", "Mountain"),
                                                    ("exponential-growth", "Overflowing Basin", "Island", "Forest")):
             for hand in ([first, turns_a_mana, last], [last, turns_a_mana, first]):
                 with self.subTest(hand=hand):
                     self.assertEqual([drop[2:5] for drop in self.dealt_drops(deck_id, hand, [], [], 3)], [
-                        ((first, None), (turns_a_mana, None), []), *(
-                            ((land, None), (land, None), []) for land in (turns_a_mana, last))])
+                        ((land, None), (land, None), []) for land in (first, turns_a_mana, last)])
 
     def test_no_land_drop_differs_but_for_a_listed_cause(self):
         for deck_id in EVERY_DECK:
@@ -1116,28 +1115,6 @@ class BothSimulatorsTests(unittest.TestCase):
         tower, forest, nykthos = "Command Tower", "Snow-Covered Forest", "Nykthos, Shrine to Nyx"
         growth, mire, place = "Simic Growth Chamber", "Bloodstained Mire", "Gathering Place"
         games = (
-            # Alone, a land whose colours another mana pays for, against one that makes a colour, or enters tapped.
-            ("chain-ignition", "Cascade Bluffs", ["Cascade Bluffs", "Mountain"], [], [], 1, "Mountain",
-             "Cascade Bluffs"),
-            ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),
-            ("eternal-harvest", "Twilight Mire", ["Twilight Mire", "Swamp"], [], [], 1, "Swamp", "Twilight Mire"),
-            ("exponential-growth", "Flooded Grove", ["Flooded Grove", "Forest"], [], [], 1, "Forest", "Flooded Grove"),
-            ("exponential-growth", "Overflowing Basin", ["Overflowing Basin", "Forest"], [], [], 1, "Forest",
-             "Overflowing Basin"),
-            ("exponential-growth", "Overflowing Basin", ["Overflowing Basin", "Dreamroot Cascade"], [], [], 1,
-             "Dreamroot Cascade", "Overflowing Basin"),
-            ("gathering-shadow", "Cascade Bluffs", ["Cascade Bluffs", "Island"], [], [], 1, "Island",
-             "Cascade Bluffs"),
-            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Swamp"], [], [], 1, "Swamp",
-             "Shadowblood Ridge"),
-            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Bojuka Bog"], [], [], 1, "Bojuka Bog",
-             "Shadowblood Ridge"),
-            ("perpetual-bloom", "Wooded Bastion", ["Wooded Bastion", "Plains"], [], [], 1, "Plains", "Wooded Bastion"),
-            ("stampede-acres", "Fire-Lit Thicket", ["Fire-Lit Thicket", "Forest"], [], [], 1, "Forest",
-             "Fire-Lit Thicket"),
-            ("stampede-acres", "Wooded Bastion", ["Wooded Bastion", "Plains"], [], [], 1, "Plains", "Wooded Bastion"),
-            ("witherbloom-the-balancer", "Twilight Mire", ["Twilight Mire", "Swamp"], [], [], 1, "Swamp",
-             "Twilight Mire"),
             # The basic land's mana pays for a colour, a kind of mana more than the other's {C}, though it counts
             # for no colour; the goldfish does not read the ability, and takes the later name.
             ("hoard-and-bleed", "The Mycosynth Gardens", ["Swamp", "The Mycosynth Gardens", "Treasure Vault"], [], [],
@@ -1146,8 +1123,15 @@ class BothSimulatorsTests(unittest.TestCase):
              "Opal Palace", "Reliquary Tower"),
             ("exponential-growth", "Hall of Oracles", ["Island", "Hall of Oracles", "Reliquary Tower"], [], [], 2,
              "Hall of Oracles", "Reliquary Tower"),
+            # The Passage pays for the Hall's {G} or {U}, and that for the Grove's two colours; there no more than {C}
+            # is out, and the Grove, {C} alone, goes after the later name.
+            ("exponential-growth", "Flooded Grove", ["Rogue's Passage", "Hall of Oracles", "Flooded Grove",
+                                                     "Reliquary Tower"], [], [], 3, "Flooded Grove", "Reliquary Tower"),
             # As it enters it may make {W} or {G}; there, with no basic land out, {C} alone.
             ("perpetual-bloom", place, [place, "Boseiju, Who Endures"], [], [], 1, place, "Boseiju, Who Endures"),
+            # Sol Ring, cast off the Palace on turn 1, pays for it.
+            ("exponential-growth", "Flooded Grove", ["Opal Palace", "Sol Ring", "Flooded Grove"],
+             [BLANK, "Reliquary Tower"], [], 2, "Flooded Grove", "Reliquary Tower"),
             # The Mind Stone and White Auracite are out, three {W} in their costs, less the {2}: a {W} there, a
             # colour, before {C}. Here {C}, as the Tower's, the later name.
             ("the-white-forge", nykthos, ["Plains"] * 3 + ["The Mind Stone", "White Auracite", nykthos,
@@ -1186,6 +1170,11 @@ class BothSimulatorsTests(unittest.TestCase):
                 here, there = (land if isinstance(land, tuple) else (land, None) for land in (here, there))
                 self.assertEqual(self.dealt_drops(deck_id, hand, draws, library, turn)[-1][2:],
                                  (here, there, [], there))
+        # An Island beside the Palace: its {U} pays for the Grove's colours in both.
+        with self.subTest("Flooded Grove, paid for in both"):
+            grove = ("Flooded Grove", None)
+            self.assertEqual(self.dealt_drops("exponential-growth", ["Island", "Opal Palace"], [
+                BLANK, "Reliquary Tower", "Flooded Grove"], [], 3)[-1][2:], (grove, grove, [], grove))
         # Swamp, for no life, or Blood Crypt, two colours: as the only land in the hand, and beside a Mountain.
         for hand, plays in (([tower, mire], (mire, "Swamp")), ([tower, mire, "Mountain"], ("Mountain", None))):
             with self.subTest("both spare our life", hand=hand):

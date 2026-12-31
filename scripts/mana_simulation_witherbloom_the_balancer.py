@@ -14,12 +14,12 @@ it is paid for, and for the creatures the deck is assumed to have besides: none
 on turns 1 and 2, one on turns 3 and 4, two from turn 5 on (owner decision
 2026-12-29). Those numbers are what the deck's own goldfish has out on average
 as each of turns 1 to 7 begins, before a cast, the three above left out, in the
-games in which she is not cast yet: 0, 0.14, 0.57, 1.16, 1.62, 1.92 and 2.06,
+games in which she is not cast yet: 0, 0.13, 0.56, 1.15, 1.62, 1.91 and 2.05,
 rounded; measured on 2026-12-31 over 10,000 games by
     uv run python scripts/measure_witherbloom_creatures.py
 and to be measured again with it after a change to the deck's list, or one that
 moves its goldfish's figures. The last number stands for every later turn; the
-means go on to 2.25, 2.36 and 2.62 on turns 8 to 10, the last over 505 games.
+means go on to 2.25, 2.36 and 2.62 on turns 8 to 10, the last over 507 games.
 The deck's other 26 creature cards are read through those two alone, Badgermole
 Cub, Bloom Tender and Enduring Vitality among them; the two take no mana and no
 card. Reads high or low: one number for every game misses the spread (as turn 4
