@@ -1,6 +1,7 @@
 """Run a Blood goldfish binary on a request (goldfish_wire.py)."""
 
 import re
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
@@ -32,6 +33,12 @@ STAGES = {
 PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder"),
          BROODFIRE: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
 
+
+def playing(deck_id: str) -> list[str]:
+    """The labels that play the deck, in the order of the table."""
+    return [label for label, decks in PLAYS.items() if deck_id in decks]
+
+
 WITHOUT_SEARCHES = (ANVIL, ZADA)        # those from before the binary counts ``goldfish_trace.Searches``
 
 
@@ -51,11 +58,16 @@ def played(binary: Path, request: Request) -> Result:
     """The binary's answer. The request is held against the contract before it is
     sent, wherever it comes from, and the answer before any of it is used."""
     done = run.started(binary, sent(request))
+    loop_ns = times_of(done, len(request.chunks))
+    return Result(decoded(done.stdout, request), loop_ns)
+
+
+def times_of(done: subprocess.CompletedProcess, chunks: int) -> list[int]:
+    """Each chunk's time, as a process that played them all told it. Refused: one that did not end with 0, or
+    that said something else."""
     if done.returncode:
         raise run.BloodError(done.returncode, done.stderr)
-    timed = re.fullmatch("".join(rf"chunk {index} loop_ns ([0-9]+)\n" for index in range(len(request.chunks))),
-                         done.stderr)
+    timed = re.fullmatch("".join(rf"chunk {index} loop_ns ([0-9]+)\n" for index in range(chunks)), done.stderr)
     if not timed:
-        raise ValueError(f"stderr is not one line for each of {len(request.chunks)} chunks, in order: "
-                         f"{done.stderr!r}")
-    return Result(decoded(done.stdout, request), [int(ns) for ns in timed.groups()])
+        raise ValueError(f"stderr is not one line for each of {chunks} chunks, in order: {done.stderr!r}")
+    return [int(ns) for ns in timed.groups()]

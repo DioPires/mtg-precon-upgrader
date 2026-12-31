@@ -1,0 +1,28 @@
+Command, zsh, from the repository root: for n in $(seq 20); do UV_OFFLINE=1 uv run --with pytest python -m pytest -q -p no:cacheprovider experiments/blood-engine/tests/test_compare_layouts.py -k the_sampler_reads_what_ps | tail -n 1; done; UV_OFFLINE=1 uv run --with pytest python -m pytest -q -p no:cacheprovider experiments/blood-engine/tests/test_compare_layouts.py | tail -n 1
+Settings: the one test that failed in goldfish_tests_step5_run2.txt, by itself 20 times, then its file; no file it uses has changed since 103f90bb but compare_stages.py, which it does not call
+Thu Dec 31 15:38:10 UTC 2026
+15:38  up 14 days,  6:38, 12 users, load averages: 31.07 24.31 21.22
+1 passed, 47 deselected in 0.93s
+1 passed, 47 deselected in 0.93s
+1 passed, 47 deselected in 0.87s
+1 passed, 47 deselected in 1.04s
+1 passed, 47 deselected in 0.90s
+1 passed, 47 deselected in 0.94s
+1 passed, 47 deselected in 1.04s
+1 passed, 47 deselected in 0.92s
+1 passed, 47 deselected in 0.93s
+1 passed, 47 deselected in 1.15s
+1 passed, 47 deselected in 1.02s
+1 passed, 47 deselected in 1.09s
+1 passed, 47 deselected in 0.99s
+1 passed, 47 deselected in 0.93s
+1 passed, 47 deselected in 1.03s
+1 passed, 47 deselected in 0.91s
+1 passed, 47 deselected in 0.93s
+1 passed, 47 deselected in 0.96s
+1 passed, 47 deselected in 0.92s
+1 passed, 47 deselected in 0.95s
+48 passed in 21.06s
+Exit code: 0
+Thu Dec 31 15:38:56 UTC 2026
+15:38  up 14 days,  6:39, 12 users, load averages: 29.86 24.93 21.61

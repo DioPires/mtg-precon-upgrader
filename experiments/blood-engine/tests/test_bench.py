@@ -27,6 +27,7 @@ import pytest
 import compare
 import compare_layouts
 import compare_stages
+import goldfish_pairs
 import python_baseline
 import run
 import shuffle_share
@@ -630,7 +631,8 @@ def test_nothing_runs_without_the_recorded_binary(label, monkeypatch, tmp_path):
         "0000000000000000000000000000000000000000"))
 
 
-@pytest.mark.parametrize("script", [compare, compare_stages, compare_layouts, shuffle_share, python_baseline])
+@pytest.mark.parametrize("script", [compare, compare_stages, compare_layouts, goldfish_pairs, shuffle_share,
+                                    python_baseline])
 def test_a_results_file_is_never_overwritten(script, tmp_path):
     out = tmp_path / "run1.json"
     out.write_text("an earlier run")
@@ -642,6 +644,7 @@ def test_a_results_file_is_never_overwritten(script, tmp_path):
 SHORTEST = {compare: ["--decks", "anvil-chorus"],
             compare_stages: ["--before", "stage1", "--now", "stage1", "--decks", "anvil-chorus", "--pairs", "1"],
             compare_layouts: ["--before", "stage1", "--now", THREADED[0], "--decks", "anvil-chorus", "--pairs", "1"],
+            goldfish_pairs: ["--before", "anvil-2", "--now", "broodfire-2", "--pairs", "1"],  # both play one deck
             shuffle_share: ["--decks", "anvil-chorus", "--reps", "1"],
             python_baseline: ["--deck", "anvil-chorus", "--reps", "1"]}
 
@@ -739,7 +742,7 @@ def test_a_write_that_fails_partway_keeps_the_report_before_it(monkeypatch, tmp_
 
 
 @pytest.mark.parametrize("script, last", [(compare, 40), (compare_stages, 16), (compare_layouts, 16),
-                                          (shuffle_share, 1), (python_baseline, 2)])
+                                          (goldfish_pairs, 16), (shuffle_share, 1), (python_baseline, 2)])
 def test_a_first_write_that_fails_partway_leaves_no_file(script, last, monkeypatch, tmp_path, capsys):
     # ``last``: the last time each script asks for the load, with one deck.
     monkeypatch.setattr(sys, "argv", [script.__name__, *options(script, tmp_path / "run1.json")])

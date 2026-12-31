@@ -207,6 +207,15 @@ def test_other_bytes_of_the_same_records_are_compared_and_told(monkeypatch, tmp_
         assert "the answers are the same records but not the same bytes" in capsys.readouterr().out
 
 
+def test_an_answer_s_bytes_are_those_that_the_binary_wrote(monkeypatch, tmp_path):
+    # Not how Python's text mode reads them, which takes both ends of a line for one.
+    for name, end in (("lf", r"\n"), ("crlf", r"\r\n")):
+        listed(monkeypatch, tmp_path / name, name, f'"$ENGINE"; printf "{end}"')
+    report, code = compared(monkeypatch, tmp_path, "lf", "crlf")
+    [deck] = report["decks"]
+    assert (code, deck["same_bytes"]) == (None, False)
+
+
 @pytest.mark.parametrize("now, script", [
     # Stage 1 on other seeds: 20261228 to 20261243 become 30261228 and on.
     pytest.param("other", 'sed "s/\\"seed\\":2/\\"seed\\":3/g" | "$ENGINE"', id="from-the-first-sample"),

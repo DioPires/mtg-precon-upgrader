@@ -99,6 +99,9 @@ SINCE_BROODFIRE = {
 }
 
 
+HATCHING = goldfish_run.playing("broodfire-hatchery")
+
+
 @pytest.fixture(scope="module")
 def helpers():
     # The tests take the exporter by this name: theirs is the one that the reference plays.
@@ -140,8 +143,8 @@ def replaying(binary, replayed: list):
 
 @pytest.mark.parametrize("test, games, label", [
     (test, games, label) for tests, labels in (
-        (REPLAYED, goldfish_run.STAGES), (SINCE_ZADA, [goldfish_run.ZADA, goldfish_run.BROODFIRE]),
-        (SINCE_BROODFIRE, [goldfish_run.BROODFIRE]))
+        (REPLAYED, goldfish_run.STAGES), (SINCE_ZADA, goldfish_run.playing("zada-hedron-grinder")),
+        (SINCE_BROODFIRE, HATCHING))
     for test, games in tests.items() for label in labels if games < 1000 or GOLDFISH_GAMES == EXPORTED])
 def test_the_binary_passes_the_exporters_own_test(helpers, test, games, label):
     group, name = test.split(".")
@@ -158,11 +161,12 @@ def test_the_binary_passes_the_exporters_own_test(helpers, test, games, label):
 # --- Two hands of the exporter's tests that replace functions inside the game, which the binary cannot be given ---
 
 
-def deals(combats: list[float], decklist: list[str], context: dict, hand: list[str], library: list[str]) -> None:
+def deals(label: str, combats: list[float], decklist: list[str], context: dict, hand: list[str],
+          library: list[str]) -> None:
     """Whether the turns' combats deal this in the binary's game from this hand; then, whether its record, questions
     and counts are Python's."""
     replayed: list = []
-    play = replaying(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES), replayed)
+    play = replaying(run.binary_of(label, stages=goldfish_run.STAGES), replayed)
     with patch.object(exporter, "commander_mulligan_goldfish", lambda *_: ([*library], [*hand])):
         by_turn, _ = play(decklist, context, 6)
     assert [by_turn[turn]["combat"] for turn in range(1, 7)] == combats
@@ -170,7 +174,8 @@ def deals(combats: list[float], decklist: list[str], context: dict, hand: list[s
     assert asdict(found) == asdict(python), "the binary's record is not Python's"
 
 
-def test_a_hatch_draws_and_its_card_waits_for_the_next_turn_on_the_binary(helpers):
+@pytest.mark.parametrize("label", HATCHING)
+def test_a_hatch_draws_and_its_card_waits_for_the_next_turn_on_the_binary(helpers, label):
     """The hand of GreatHengeHatchTests' test of that name, which holds that turn 2 hatches Bear 37 and that Probe
     Cheap A, drawn off it, is cast with Probe Cheap B in turn 3. By hand, off those: Bear 37 ({9}: 8, and the Henge's
     counter) attacks from turn 3: 9. The two of {1}, of 1 and a counter each, attack from turn 4, with the Bear that
@@ -190,10 +195,11 @@ def test_a_hatch_draws_and_its_card_waits_for_the_next_turn_on_the_binary(helper
     entries = [{"name": name, **vars(helpers[0])["FIXTURE_ROLE"]} for name in decklist]
     context = exporter.build_goldfish_context(decklist, {"decklist": entries}, metadata, harness.COMMANDER, ["G"],
                                               harness.DECK_ID)
-    deals([0, 0, 9, 22, 31, 40], decklist, context, hand, library)
+    deals(label, [0, 0, 9, 22, 31, 40], decklist, context, hand, library)
 
 
-def test_elesh_norn_doubles_the_trigger_her_own_entry_included_on_the_binary(helpers):
+@pytest.mark.parametrize("label", HATCHING)
+def test_elesh_norn_doubles_the_trigger_her_own_entry_included_on_the_binary(helpers, label):
     """The hand of GreatHengeEntryTests' test of that name, which holds that she has 5 of combat in turn 3, and the
     One Drop that she drew, cast the same turn, 3. Both attack from turn 4, and nothing else can be cast."""
     huge = "Probe Henge Huge"
@@ -201,4 +207,4 @@ def test_elesh_norn_doubles_the_trigger_her_own_entry_included_on_the_binary(hel
     library = [huge] * 30 + ["Probe Henge One Drop", huge, huge, huge]
     context = exporter.build_goldfish_context(hand + library, {"decklist": []}, vars(helpers[0])["HENGE_METADATA"],
                                               "Probe Dragon Commander", ["G"], "synthetic-henge")
-    deals([0, 0, 0, 8, 8, 8], hand + library, context, hand, library)
+    deals(label, [0, 0, 0, 8, 8, 8], hand + library, context, hand, library)

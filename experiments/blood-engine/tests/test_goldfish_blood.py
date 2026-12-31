@@ -73,6 +73,12 @@ def binary(label):
     return run.binary_of(label, stages=goldfish_run.STAGES)
 
 
+@pytest.fixture(scope="module", params=goldfish_run.playing("broodfire-hatchery"))
+def hatching(request):
+    """Each binary that takes the engines of broodfire-hatchery."""
+    return run.binary_of(request.param, stages=goldfish_run.STAGES)
+
+
 class Plays(NamedTuple):
     """A deck that a binary plays."""
     label: str
@@ -362,7 +368,7 @@ def test_of_two_symbols_as_scarce_the_first_is_paid_first(binary):
 
 @pytest.mark.parametrize("copies, later, dealt", [(True, False, 3), (False, False, 4), (True, True, 4)],
                          ids=["twins", "two cards", "a copy that entered later"])
-def test_a_creature_kept_home_that_is_as_one_that_attacked_attacks_in_the_next_combat(copies, later, dealt):
+def test_a_creature_kept_home_that_is_as_one_that_attacked_attacks_in_the_next_combat(hatching, copies, later, dealt):
     # Two creatures of power 1 that tap for {R}{R}, and one more combat for {R}, each time. In turn 3 the first attacks
     # and the second stays home for the {R}: 1. What it leaves would keep the second home again, 1, for one combat more,
     # 2. But Python asks whether it is among the first attackers by what it is (10591 to 10595), and a second copy that
@@ -372,7 +378,7 @@ def test_a_creature_kept_home_that_is_as_one_that_attacked_attacks_in_the_next_c
     creature = CREATURE | dict(combat=1, mana_delay=1, makes=["R", "R"], taps_for_mana=True, vigilance=False)
     drawn = [second if later else blank, blank]          # the last is the first drawn, in turn 1
     game = game_of_a_hand(
-        run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+        hatching,
         [first, blank if later else second, sells], {
             first: creature, second: creature, sells: CREATURE | dict(is_creature=False, combat=0),
             blank: dict(cost=replace(FREE, generic=30)), TABLES.commander: dict(cost=replace(FREE, generic=30))},
@@ -382,14 +388,13 @@ def test_a_creature_kept_home_that_is_as_one_that_attacked_attacks_in_the_next_c
     assert game.turns[2][TURN_FIELDS.index("combat")] == dealt
 
 
-def test_only_the_attackers_up_to_the_first_of_enough_power_are_looked_at():
+def test_only_the_attackers_up_to_the_first_of_enough_power_are_looked_at(hatching):
     # Three creatures for nothing, of printed power 1, 7 and 0, attack from turn 2, the first two turns' combats one
     # after another; with the first among them each turn adds a combat, since the second has the 7. The third is not
     # looked at: 2 a turn, for 9 turns. In the added combat the three are looked for among the first's attackers.
     gated, strong, weak, _ = OTHERS
-    binary = run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES)
     game = game_of_a_hand(
-        binary, [gated, strong, weak], {**{card: CREATURE | dict(combat=1, vigilance=False) for card in OTHERS[:3]},
+        hatching, [gated, strong, weak], {**{card: CREATURE | dict(combat=1, vigilance=False) for card in OTHERS[:3]},
                                         TABLES.commander: dict(cost=replace(FREE, generic=30))},
         powers=[{gated: 1, strong: 7}.get(card, 0) for card in range(MANY)], combat_modifiers=CombatModifiers(
             most_phases=4, team_doublers=[], largest_doublers=[], double_strikes=[], extra_combats=[],
@@ -398,11 +403,11 @@ def test_only_the_attackers_up_to_the_first_of_enough_power_are_looked_at():
     assert (game.work.searches.powers_compared, game.work.searches.first_attackers) == (18, 27)
 
 
-def test_haste_for_a_spell_that_is_no_permanent_is_looked_for_on_an_empty_battlefield():
+def test_haste_for_a_spell_that_is_no_permanent_is_looked_for_on_an_empty_battlefield(hatching):
     # A deck without lands, whose commander costs {30}: the spell, for nothing, resolves with nothing out.
     spell = OTHERS[0]
     game = game_of_a_hand(
-        run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES), [spell], {
+        hatching, [spell], {
             spell: dict(cost=FREE, search=None, is_permanent=False, is_creature=False),
             TABLES.commander: dict(cost=replace(FREE, generic=30))},
         haste_sources=HasteSources(printed=[spell], entering=[], pairs=[]))
@@ -413,15 +418,14 @@ def test_haste_for_a_spell_that_is_no_permanent_is_looked_for_on_an_empty_battle
 # broodfire-hatchery's own tables, but for the cards of the deck: what Python looks for though it is known.
 
 
-def of_the_hatchery(hand: list[str], library: list[str], tables: Tables = HATCHING) -> Game:
+def of_the_hatchery(binary: Path, hand: list[str], library: list[str], tables: Tables = HATCHING) -> Game:
     """A game from this hand and this library, whose first card is its top: Python's, which the binary gives."""
     numbers = [card.name for card in tables.cards].index
     deal = Dealt(games=[Start(hand=list(map(numbers, hand)), library=list(map(numbers, reversed(library))))])
     changed = replace(tables, decklist=deal.games[0].hand + deal.games[0].library)
     with goldfish_fields.playing_from(changed) as deck:
         [game], _ = goldfish_reference.play(deck, deal, "full")
-    [[found]] = goldfish_run.played(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
-                                    request_of(changed, [deal], "full")).answer.chunks
+    [[found]] = goldfish_run.played(binary, request_of(changed, [deal], "full")).answer.chunks
     assert found.work.searches == game.work.searches        # by itself, so that a failure names the count
     assert found == game
     return game
@@ -430,30 +434,32 @@ def of_the_hatchery(hand: list[str], library: list[str], tables: Tables = HATCHI
 HELD = ["Krosan Grip"] * 12         # never cast
 
 
-def test_an_outlet_is_looked_for_with_no_egg_left_for_it():
+def test_an_outlet_is_looked_for_with_no_egg_left_for_it(hatching):
     # Off Sol Ring and a land a turn: she, {1}{R}{G}{W}, and Skullclamp, {1}, in turn 3, High Market in turn 4. From
     # then on she makes an Egg for {2} and the Clamp kills it for {1}, each turn: none is left for the Market, which is
     # looked for all the same (10437) before it is asked whether there is one (10441). Without the Clamp the Market
     # has it: its {T}, a payment of nothing, once a turn.
     hand = ["Sol Ring", "Forest", "Mountain", "Plains", "High Market"]
-    clamped, bare = (of_the_hatchery([*hand, *clamp, *HELD[:3 - len(clamp)]], HELD) for clamp in (["Skullclamp"], []))
+    clamped, bare = (of_the_hatchery(hatching, [*hand, *clamp, *HELD[:3 - len(clamp)]], HELD)
+                     for clamp in (["Skullclamp"], []))
     for game, taps in ((clamped, 0), (bare, 7)):
         assert game.work.searches.limited_outlet == 7
         assert sum(asked.startswith("pay ") and asked.split(" ")[2] == "0" for asked in game.work.questions) == taps
 
 
-def test_an_added_combat_of_a_deck_with_no_egg_and_with_nobody_at_home():
+def test_an_added_combat_of_a_deck_with_no_egg_and_with_nobody_at_home(hatching):
     # Aurelia, {2}{R}{R}{W}{W}, off four lands and Sol Ring in turn 4, attacks from turn 5 and adds a combat each time,
     # six: the cards that add a hatch are counted in each (9329), with no Egg there, and she is looked for among the
     # attackers of the first (10595), where all that could attack did.
     game = of_the_hatchery(
+        hatching,
         ["Sol Ring", "Mountain", "Mountain", "Plains", "Plains", "Aurelia, the Warleader", *HELD[:1]], HELD)
     assert [turn[TURN_FIELDS.index("combat")] for turn in game.turns] == [0] * 4 + [14] * 6
     searches = game.work.searches
     assert (searches.extra_hatches_combat, searches.first_attackers, searches.hatch_from_library) == (6, 6, 0)
 
 
-def test_how_a_land_that_a_fetch_land_finds_enters_is_asked_twice():
+def test_how_a_land_that_a_fetch_land_finds_enters_is_asked_twice(hatching):
     # Sacred Foundry, here tapped unless a Forest is out. Turn 1: Windswept Heath, the one land, is scored by the one
     # land that it finds, and is played: each time the Foundry is judged once as it is found and once more (6791), four
     # questions, and it enters tapped. Turn 2: Command Tower, drawn, is scored and is played: two more, and two lands
@@ -461,14 +467,14 @@ def test_how_a_land_that_a_fetch_land_finds_enters_is_asked_twice():
     foundry = [card.name for card in HATCHING.cards].index("Sacred Foundry")
     changed = replace(HATCHING, cards=[replace(card, entry=NeedsLandType(types=["Forest"])) if number == foundry
                                        else card for number, card in enumerate(HATCHING.cards)])
-    game = of_the_hatchery(["Windswept Heath", *HELD[:6]],
+    game = of_the_hatchery(hatching, ["Windswept Heath", *HELD[:6]],
                            ["Krosan Grip", "Command Tower", *HELD[:9], "Sacred Foundry"], changed)
     assert [turn[TURN_FIELDS.index("availableMana")] for turn in game.turns[:2]] == [0, 2]
     searches = game.work.searches
     assert (searches.crack_target, searches.crack_target_entry, searches.land_enters_tapped) == (2, 2, 6)
 
 
-def test_a_deck_without_the_single_cards_that_its_engines_name():
+def test_a_deck_without_the_single_cards_that_its_engines_name(hatching):
     """What doubles a trigger, untaps the commander or sells a combat is looked for in a deck that lacks it too."""
     changed = replace(
         HATCHING, entry_triggers=replace(HATCHING.entry_triggers, doubler=None),
@@ -477,20 +483,20 @@ def test_a_deck_without_the_single_cards_that_its_engines_name():
         combat_modifiers=replace(HATCHING.combat_modifiers, paid_combat=None, legendary_doubler=None))
     with goldfish_fields.playing_from(changed) as deck:
         games, orders = goldfish_reference.play(deck, Seeded(seed=14599011, games=80), "digest")
-    assert answers(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+    assert answers(hatching,
                    request_of(changed, [orders], "digest"), [games])
     for name in ("entry_trigger_times", "untapper", "engine_hold_combat", "assault_hold_combat"):
         assert sum(getattr(game.work.searches, name) for game in games) > 0, name
 
 
-def test_a_commander_who_is_no_permanent_is_cast_and_never_there():
+def test_a_commander_who_is_no_permanent_is_cast_and_never_there(hatching):
     """She makes no Egg, but what another card lays hatches: Python asks for her permanent and finds none (9382,
     10460)."""
     changed = replace(HATCHING, cards=[replace(card, is_permanent=False) if number == HATCHING.commander else card
                                        for number, card in enumerate(HATCHING.cards)])
     with goldfish_fields.playing_from(changed) as deck:
         games, orders = goldfish_reference.play(deck, Seeded(seed=14599011, games=80), "digest")
-    assert answers(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+    assert answers(hatching,
                    request_of(changed, [orders], "digest"), [games])
     assert sum(game.work.searches.hatch_from_library for game in games) > 0
 
@@ -498,10 +504,7 @@ def test_a_commander_who_is_no_permanent_is_cast_and_never_there():
 # The same of what a deck with combo lines has.
 
 
-SINCE_ZADA = [goldfish_run.ZADA, goldfish_run.BROODFIRE]
-
-
-@pytest.fixture(scope="module", params=SINCE_ZADA)
+@pytest.fixture(scope="module", params=goldfish_run.playing("zada-hedron-grinder"))
 def with_lines(request):
     return run.binary_of(request.param, stages=goldfish_run.STAGES)
 
@@ -516,11 +519,12 @@ def line_of(card: int, cost=FREE, cast_from_hand: bool = False) -> dict:
                                              (["Rhythm of the Wild"], True),
                                              (["Lightning Greaves", "Rhythm of the Wild"], True)],
                          ids=["neither", "greaves", "rhythm", "both"])
-def test_what_gives_haste_readies_the_commander_the_turn_she_enters(haste, searches):
+def test_what_gives_haste_readies_the_commander_the_turn_she_enters(hatching, haste, searches):
     # The other two pieces of her line, Thornbite Staff and Ashnod's Altar, are cast by turn 3, off a land a turn and
     # Sol Ring; the first Plains comes in turn 4, and she, {1}{R}{G}{W}, with it. The line is ready that turn where the
     # Greaves can be put on her, for {0}, or the enchantment is out, and a turn later without.
     game = of_the_hatchery(
+        hatching,
         ["Forest", "Sol Ring", "Thornbite Staff", "Ashnod's Altar", *haste, "Path to Exile", "Swords to Plowshares"],
         ["Mountain", "Mountain", "Mountain", "Plains", *HELD[:8]])
     cast, ready = ([turn[TURN_FIELDS.index(field)] for turn in game.turns] for field in (
@@ -920,10 +924,10 @@ def test_a_binary_from_before_a_part_of_the_tables_refuses_it(part):
 
 @pytest.mark.parametrize("how", SINCE_BROODFIRE)
 def test_the_binary_from_before_the_engines_refuses_their_words(how):
-    # Not reached through the adapter, as above. The control: the later one takes each.
+    # Not reached through the adapter, as above. The control: the one after it takes each.
     request, word = SINCE_BROODFIRE[how]
     before, since = (answered(run.binary_of(label, stages=goldfish_run.STAGES), json.dumps(request))
-                     for label in SINCE_ZADA)
+                     for label in (goldfish_run.ZADA, goldfish_run.BROODFIRE))
     assert (before.returncode, before.stdout, len(before.stderr.splitlines())) == (run.REFUSED, "", 1)
     assert word in before.stderr
     assert (since.returncode, since.stderr) == (0, "")
@@ -952,18 +956,17 @@ HATCHED = json.loads(encode(request_of(HATCHING, [])))
 ENGINES = [word for word in HATCHED["tables"] if word not in LINED["tables"]]
 
 
-def test_every_value_of_the_engines_is_checked():
+def test_every_value_of_the_engines_is_checked(hatching):
     # Not reached through the adapter, as above: too large a number, no place of a card, no letter of a colour.
-    binary = run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES)
     assert ENGINES == ["cracks", "reserves", "gods", "symbols", "greatest_power", "powers", "entry_triggers",
                        "haste_sources", "hatch_engine", "combat_modifiers"]
     paths = [(("tables", word, *path), held) for word in ENGINES for path, held in leaves(HATCHED["tables"][word])]
-    assert len(paths) == 68 and answered(binary, json.dumps(HATCHED)).returncode == 0
+    assert len(paths) == 68 and answered(hatching, json.dumps(HATCHED)).returncode == 0
     wrong = {int: (MOST + 1, "is not a place in the cards|is past 2147483647|mana, past 2147483647"),
              bool: (1, "expected bool"), str: ("x", 'tables: "x" is (no land type|not of the letters)')}
     for path, held in paths:
         value, words = wrong[type(held)]
-        done = answered(binary, json.dumps(put(HATCHED, *path, value)))
+        done = answered(hatching, json.dumps(put(HATCHED, *path, value)))
         assert (done.returncode, done.stdout, len(done.stderr.splitlines())) == (run.REFUSED, "", 1), path
         assert re.search(words, done.stderr), (path, done.stderr)
 
@@ -981,24 +984,24 @@ def test_every_value_of_the_engines_is_checked():
     (("hatch_engine", "activation_cost", "C"), 101, "tables: a cost of 101 symbols of one kind, past 100: an Egg"),
     (("hatch_engine", "token_doublers"), list(range(31)),
      "tables: 31 token doublers: what they make of one Egg is past 2147483647")])
-def test_a_refusal_of_a_deck_with_a_hatch_engine(path, value, words):
+def test_a_refusal_of_a_deck_with_a_hatch_engine(hatching, path, value, words):
     # Not reached through the adapter, as above.
-    done = answered(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+    done = answered(hatching,
                     json.dumps(put(HATCHED, "tables", *path, value)))
     assert (done.returncode, done.stdout, len(done.stderr.splitlines())) == (run.REFUSED, "", 1)
     assert words in done.stderr
 
 
-def test_what_is_right_beside_those_of_the_engines():
+def test_what_is_right_beside_those_of_the_engines(hatching):
     """The controls, at the bounds, and a doubler listed twice, which is one."""
     for path, value in ((("cards", 0, "cost", "W"), 100), (("cards", 0, "cost", "RG"), 100),
                         (("hatch_engine", "token_doublers"), [*range(30), 0])):
-        done = answered(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+        done = answered(hatching,
                         json.dumps(put(HATCHED, "tables", *path, value)))
         assert (done.returncode, done.stderr) == (0, "")
 
 
-def test_thirty_token_doublers_in_a_game_that_makes_no_egg():
+def test_thirty_token_doublers_in_a_game_that_makes_no_egg(hatching):
     # As many as either side takes (goldfish_tables.py). They, an outlet and the commander cost nothing: from turn 2 on
     # it is worked out what an Egg would be, 2^30, and she makes none. Past 63 the binary, which shifts by them, would
     # stop; Python has numbers of any size.
@@ -1018,7 +1021,7 @@ def test_thirty_token_doublers_in_a_game_that_makes_no_egg():
     deal = Dealt(games=[Start(hand=out, library=[])])
     with goldfish_fields.playing_from(changed) as deck:
         games, _ = goldfish_reference.play(deck, deal, "full")
-    assert answers(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+    assert answers(hatching,
                    request_of(changed, [deal], "full"), [games])
     assert games[0].work.searches.hatch_egg_multiplier == 9
 

@@ -73,17 +73,28 @@ def sample(label: str, request, text: str) -> tuple[dict, list]:
     """One process of the label's binary on ``request``, encoded in ``text``:
     what it took, and its records."""
     import run
-    binary, env = run.binary_of(label), run.on_threads(THREADS)     # checked here, before the clocks
-    with tempfile.NamedTemporaryFile("r") as timed:     # the binary's stderr stays its own
-        load, cpu, wall = os.getloadavg(), children_cpu_s(), time.perf_counter()
-        done = subprocess.run([TIME, "-l", "-o", timed.name, binary], input=text,
-                              capture_output=True, encoding="utf-8", env=env)
-        wall, cpu = time.perf_counter() - wall, children_cpu_s() - cpu
-        usage = timed.read()
+    done, took = timed(label, run.binary_of(label), text)       # checked here, before the clocks
     chunks, _ = run.decoded(done.stdout, done.stderr, done.returncode, request)
-    return {"label": label, "loadavg_before": load, "loadavg_after": os.getloadavg(), "wall_s": wall, "cpu_s": cpu,
-            **{key: int(re.search(rf"(\d+)  {name}$", usage, re.MULTILINE)[1]) for key, name in TIMED.items()},
-            "answer_sha1": run.sha1(done.stdout.encode())}, chunks
+    return took, chunks
+
+
+def timed(label: str, binary: Path, text: str) -> tuple[subprocess.CompletedProcess, dict]:
+    """One process of the label's binary on the request ``text``: what it wrote,
+    not yet held against the contract, and what it took. Its answer's sha1 is of
+    the bytes as it wrote them."""
+    import run
+    env = run.on_threads(THREADS)
+    with tempfile.NamedTemporaryFile("r") as told:      # the binary's stderr stays its own
+        load, cpu, wall = os.getloadavg(), children_cpu_s(), time.perf_counter()
+        done = subprocess.run([TIME, "-l", "-o", told.name, binary], input=text.encode(), capture_output=True, env=env)
+        answer = done.stdout
+        done.stdout, done.stderr = answer.decode(), done.stderr.decode()
+        wall, cpu = time.perf_counter() - wall, children_cpu_s() - cpu
+        usage = told.read()
+    return done, {
+        "label": label, "loadavg_before": load, "loadavg_after": os.getloadavg(), "wall_s": wall, "cpu_s": cpu,
+        **{key: int(re.search(rf"(\d+)  {name}$", usage, re.MULTILINE)[1]) for key, name in TIMED.items()},
+        "answer_sha1": run.sha1(answer)}
 
 
 def children_cpu_s() -> float:
@@ -145,10 +156,11 @@ def bench_deck(deck_id: str, games: int, pairs: int, labels: dict[str, str]) -> 
     return {"deck": deck_id, **in_pairs(deck_id, pairs, labels, lambda label: sample(label, request, text))}
 
 
-def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[str], tuple[dict, list]],
-             **figures: tuple[str, ...]) -> dict:
+def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[str], tuple[dict, object]],
+             fingerprint: Callable[[object], str] = python_baseline.fingerprint, **figures: tuple[str, ...]) -> dict:
     """The deck's samples in the order of the schedule and what they say: ``play``
-    gives a label's sample and its records."""
+    gives a label's sample and its records, of which ``fingerprint`` makes the
+    digest, once for each of the label's answers."""
     samples, kept = [], {kind: [] for kind in KINDS}
     answers, records = {label: [] for label in labels.values()}, None    # the sha1s of each label's answers
     for number in range(pairs + 1):
@@ -156,11 +168,11 @@ def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[s
             pair = {}
             for side in sides:
                 label = labels[side]
-                pair[side], chunks = play(label)
+                pair[side], played = play(label)
                 samples.append({"pair": number, "warm_up": number == 0, "kind": kind, "side": side, **pair[side]})
                 if pair[side]["answer_sha1"] not in answers[label]:
                     answers[label].append(pair[side]["answer_sha1"])
-                    found = python_baseline.fingerprint(chunks)
+                    found = fingerprint(played)
                     records = records or found
                     if found != records:
                         sys.exit(f"{deck_id}: {label} gives other records than the first sample, {labels['before']}'s")
@@ -195,30 +207,39 @@ def conclusion(figures: dict) -> str:
                                      f"cycles and CPU time disagree: by CPU time it is {cpu}")
 
 
-def bench(args: argparse.Namespace, write: Callable[[dict], None]) -> None:
+def bench(args: argparse.Namespace, write: Callable[[dict], None], play: Callable[..., dict] = bench_deck,
+          stages: dict | None = None) -> None:
+    """``play``: ``bench_deck``, or another benchmark's own, on the binaries of its ``stages``."""
     labels = {"before": args.before, "now": args.now, "again": args.before}
     both = list(dict.fromkeys(labels.values()))
-    report = {**compare.machine(), "before": args.before, "now": args.now, "binaries": compare.binaries(both),
+    report = {**compare.machine(), "before": args.before, "now": args.now, "binaries": compare.binaries(both, stages),
               "games": args.games, "pairs": args.pairs, "threads": THREADS, "method": METHOD}
-    compare.bench_decks(report, args.decks, both, lambda deck_id: bench_deck(deck_id, args.games, args.pairs, labels),
-                        show, write)
+    compare.bench_decks(report, args.decks, both, lambda deck_id: play(deck_id, args.games, args.pairs, labels),
+                        show, write, stages)
     if args.json:
         print(f"\nWritten: {args.json}")
 
 
-def main():
-    import run
-    parser = argparse.ArgumentParser(description="Time one Blood binary against another, beside a control")
+def options(stages: dict, description: str) -> argparse.ArgumentParser:
+    """The command line of a benchmark of two of ``stages``."""
+    parser = argparse.ArgumentParser(description=description)
     for side, which in (("before", "The change before, and the control"), ("now", "The change now")):
-        parser.add_argument(f"--{side}", required=True, choices=run.STAGES, metavar="LABEL",
-                            help=f"{which}: one of {', '.join(run.STAGES)}")
-    parser.add_argument("--decks", nargs="+", choices=python_baseline.DECKS, default=python_baseline.DECKS,
-                        metavar="ID", help="Decks to time (default: all three)")
+        parser.add_argument(f"--{side}", required=True, choices=stages, metavar="LABEL",
+                            help=f"{which}: one of {', '.join(stages)}")
+    parser.add_argument("--decks", nargs="+", choices=python_baseline.DECKS, metavar="ID",
+                        help="Decks to time (default: all that both play)")
     parser.add_argument("--games", type=compare.games_argument, default=100_000,
                         help=f"Games a run, {compare.LEAST_GAMES} or more (default: 100000)")
     parser.add_argument("--pairs", type=python_baseline.positive, default=LEAST_PAIRS,
                         help=f"Timed pairs (default: {LEAST_PAIRS}, the fewest that give a verdict)")
     parser.add_argument("--json", type=Path, metavar="OUT", help="Also write every sample to this new file")
+    return parser
+
+
+def main():
+    import run
+    parser = options(run.STAGES, "Time one Blood binary against another, beside a control")
+    parser.set_defaults(decks=python_baseline.DECKS)
     args = parser.parse_args()
     with python_baseline.results_file(parser, args.json) as write:
         bench(args, write)

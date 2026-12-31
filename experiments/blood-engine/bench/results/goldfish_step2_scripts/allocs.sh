@@ -1,5 +1,6 @@
-# allocs.sh DECK: the allocations of each game and their sites. From the repository root. What it builds is in a new
-# temporary folder, which it makes and takes away; its path and the home folder's are masked before a line is cut.
+# allocs.sh DECK [LABEL]: the allocations of each game and their sites, by the source as it stands, which is LABEL's
+# (broodfire-2 without one). From the repository root. What it builds is in a new temporary folder, which it makes and
+# takes away; its path and the home folder's are masked before a line is cut.
 set -eo pipefail
 set -o noclobber
 work=$(mktemp -d)
@@ -33,7 +34,8 @@ edit(sys.argv[2], ("needs { std.sys.Stdio } {", "needs { std.sys.Stdio, std.sys.
 edit(sys.argv[3], ("[.Stdio]", "[.Stdio, .Fs, .Env]"))
 P
 (cd "$work/counted" && ~/.blood/bin/blood build --lto thin -o "$work/bin/counted")
-experiments/blood-engine/goldfish/build/broodfire-2/goldfish < "$work/request.json" 2> /dev/null > "$work/expected.json"
+listed="experiments/blood-engine/goldfish/build/${2:-broodfire-2}/goldfish"
+"$listed" < "$work/request.json" 2> /dev/null > "$work/expected.json"
 echo "== allocations by game, 16 chunks of 625 games; the instrumented binary, --lto thin"
 "$work/bin/counted" < "$work/request.json" 2> "$work/counts.txt" > "$work/answer.json"
 cmp "$work/answer.json" "$work/expected.json"

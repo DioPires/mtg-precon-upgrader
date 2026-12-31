@@ -2965,3 +2965,174 @@ Outside the plan as it was approved: the answer's format, what Python checks or 
 **Not measured**: Python's parts with 16 processes; the parts by themselves on a quiet machine; the binary's reading, set-up and writing by clocks of its own.
 
 **Tests**, after this section was written: `tests/test_stages.py` and `tests/test_goldfish_bench.py`, 12:39 to 12:41 UTC, 68 passed (14 and 54) in 127.37 s, load 19 before and 14 after (`goldfish_tests_step5_run1.txt`). The rest of the suite was not run: no source, adapter or test changed.
+
+### The method
+
+2026-12-31, on commit `103f90bb`. Step 5 is one change at a time, each a binary of its own under a label, set against the one before it. This is how; it was written before any figure of a change, but for the three lines marked as later: the comparison by bytes, what is kept in step 5, and what `compare_stages.py` does otherwise.
+
+**What a change has to show before it is timed.**
+
+1. Parity as before: every record, question of a payment, and all 48 counters equal to Python's, on the export's 10,000 games and 100,000 further ones of each deck that it plays (`goldfish_parity.py`), and the tests, which run every listed binary. A change that alters the trace says so and is held by the records alone.
+2. **The same answers as the binary before it, byte for byte** (new, `tests/test_goldfish_same_answers.py`): the same request to two successive labels, the binary's own shuffles from the export's 16 seeds, the trace off, for each deck that both play. Python plays other games on those seeds, so no other test holds them. Each binary plays the 16 chunks in one process and then a process each; the parts must be the same, and be the whole: so that what a chunk gives does not hang on which chunks are played beside it, which is what threads would need. What is compared is the bytes as they were written, not text that Python has decoded, in which a carriage return before a line feed is lost (below; so since the harness was made stricter, after the first change was measured). `BLOOD_PARITY_GAMES` sets the games, 100,000 without it. A binary whose answer is to have another form needs another test.
+
+**How two binaries are timed**: `bench/goldfish_pairs.py`, on the functions of the mana engine's `bench/compare_stages.py`, whose method is in `README.md`, "One change against another: the verdict". No second implementation: the schedule, the clocks, the intervals, the verdict, the command line's checks and the report are that file's, which now takes the table of the binaries and what plays a deck.
+
+- A sample is one fresh process on one thread, which plays 100,000 games in the export's 16 chunks and from its seeds, off its own shuffles, with the trace off. Each number has two pairs: the change, before and now, and the control, before and the same binary again. Which pair goes first and which side does alternate, so that four numbers in a row hold each order once. Number 0 is a warm-up.
+- Told by deck: cycles, CPU time (user and system), wall time, the peak memory of the binary and its instructions: the medians of both sides, and the median of the pairs' ratios with its 95% interval (10,000 resamples of the pairs, seeded). Every answer must hold the same records, or the run stops.
+- **The verdict is stage 1b's, unchanged. "Gain": the change's interval lies wholly below the control's; "loss": wholly above; else "within the noise"; under 20 pairs none. Cycles decide; CPU time is judged by the same rule, and where the two disagree it is said. A change is kept when it gains on at least one deck and loses on none; one within the noise on every deck is kept only if it makes the code no harder to read.** Instructions and peak memory get no verdict, only their ratios and intervals: fewer instructions are no gain in time by themselves.
+- **What is kept in step 5 is narrower, by its approved plan: a gain in cycles on at least one deck, beyond the control's interval, over 20 pairs or more, and a loss on none.** Within the noise on every deck is not kept, however the code reads. The rule is the plan's; this line was added here after the first change was measured.
+- What `compare_stages.py` does otherwise than in stage 1b's runs (added after the first change was measured): the load after a sample is read before the answer is held against the contract, where it was read after, so the `loadavg_after` of the two are not taken at the same moment (no figure uses it); and an answer's sha1 is of its bytes as written. The clocks span the same work.
+- Allocations a game are counted apart, by a build that counts (`allocs.sh`, which now takes the label whose answer the build must give).
+
+**What was settled before the first run**: the control run, `broodfire-2` against itself on the three decks, 20 pairs each; then the first change, 40 pairs each, because the profile puts all allocation, copying and freeing at 1.1% to 3.5% of a game, and one list is less than that. Medians and intervals as above; nothing else is chosen after a run is seen. A run starts at a one-minute load under 25; what the load does later is told and not chosen from. A run that is made again is pooled with the first, and each is shown.
+
+**The control run: `broodfire-2` against itself**, 2026-12-31, 13:05 to 13:23 UTC, the first sample at a load of 15. 20 pairs of each kind a deck after a warm-up, 100,000 games a sample. `goldfish_pairs_step5_broodfire-2_broodfire-2_run1.json`, `.txt`. Both sides are one binary: this is the noise. The difference of the median pair, with its 95% interval.
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 8 to 17 | 13 to 53 | 7 to 19 |
+| Cycles, "change" | -0.95% (-2.33 to -0.17) | -0.67% (-1.88 to +0.05) | +0.51% (+0.26 to +1.43) |
+| Cycles, control | -0.67% (-1.93 to +1.95) | -0.10% (-1.31 to +1.28) | -0.33% (-1.63 to +0.88) |
+| CPU time, "change" | -0.02% (-1.57 to +0.96) | -0.76% (-2.06 to -0.10) | +0.67% (+0.26 to +1.72) |
+| CPU time, control | +0.06% (-1.67 to +2.54) | +0.02% (-1.46 to +1.16) | -0.42% (-2.20 to +0.95) |
+| **Verdict, by cycles and by CPU time** | within the noise | within the noise | within the noise |
+| Instructions, "change" | -0.04% (-0.08 to +0.02) | -0.01% (-0.09 to +0.03) | +0.04% (+0.01 to +0.06) |
+| Instructions, control | +0.01% (-0.02 to +0.08) | +0.03% (-0.05 to +0.07) | 0.00% (-0.03 to +0.03) |
+| Peak memory, "change" | -0.89% (-2.83 to +1.60) | +0.53% (-3.62 to +2.44) | -0.55% (-3.45 to +0.35) |
+| Peak memory, control | -0.21% (-1.27 to +1.40) | -0.23% (-1.48 to +1.48) | +2.65% (-0.39 to +3.74) |
+| One side's medians: cycles, CPU time | 7.00 billion, 1.70 s | 15.47 billion, 3.67 s | 18.87 billion, 4.45 s |
+| instructions, peak | 24.90 billion, 76.8 MiB | 49.58 billion, 76.3 MiB | 62.33 billion, 109.5 MiB |
+
+- **49 of zada-hedron-grinder's 84 samples began at a load of 25 or more**, up to 53, though the run began under 25 and the two other decks stayed under it. What that did to its intervals is not known.
+- **An interval that leaves out 0 is not yet a difference.** Of the six of the "change" by cycles and CPU time four do, on one and the same binary, by up to 0.26% on the near side. The control beside them is what keeps them from passing for one, as in stage 1b's own control.
+- **What it can tell, and what not** (`can_see.py`, `goldfish_can_see_step5_run1.txt`: a simulation off this run's ratios, both kinds pooled with their inverses, pairs taken as independent, 400 trials; an estimate, not a measurement). In how many of 100 runs a true gain in cycles would be called one, anvil-chorus, zada-hedron-grinder and broodfire-hatchery:
+
+| True gain in cycles | 20 pairs | 40 pairs | 80 pairs |
+|---|---|---|---|
+| 0.5% | 2, 3, 4 | 2, 4, 6 | 2, 4, 8 |
+| 1% | 4, 10, 17 | 6, 12, 37 | 8, 25, 78 |
+| 2% | 16, 49, 62 | 32, 82, 91 | 58, 99, 100 |
+| 3% | 40, 86, 89 | 77, 99, 100 | 97, 100, 100 |
+| 5% | 93, 100, 100 | 100, 100, 100 | 100, 100, 100 |
+
+  A false gain or a false loss, where there is no difference: 0% to 1.5% of the trials each. So at these loads (7 to 19, and 13 to 53 for zada-hedron-grinder) 20 pairs tell 5%, 40 tell 3% or a little under, and **a change of 1% or less is mostly "within the noise" even at 40 pairs: that is no evidence that it does nothing**. The two other decks were timed at other loads than zada-hedron-grinder, so the columns do not say that one deck is noisier than another.
+- Instructions differ by up to 0.04% between two runs of one binary, with intervals up to 0.09% from 0: a tenth of a percent is told. Peak memory moves by up to 2.7%, with intervals up to 3.7% from 0.
+- `records_sha256` in this run's file and in the next one's is the sha256 of the digest of the games, as JSON, and not that digest: it was taken twice. It served, since equal games give equal ones and other games others; from now on it is taken once, so the field of a later run is not comparable with theirs.
+
+### The first change, `kept-attackers`: the list of a turn's attackers. Not kept
+
+**Not kept, 2026-12-31, by the plan's rule: within the noise on all three decks, by cycles and by CPU time.** It takes 0.25% to 0.53% fewer instructions and 1.1x to 6.0x fewer allocations a game, and no gain in time was shown. The source is `broodfire-2`'s again, the label is not in `STAGES`, and the next change is made on `broodfire-2`. The change is in `goldfish_step5_scripts/kept_attackers.patch`, which gives the measured binary's sha1 again, should it be wanted. **What it teaches: all of allocation, copying and freeing is 1.1% to 3.5% of the profile, so a change of storage alone does not show in time here.**
+
+**The label's source is `broodfire-2`'s but for one list: the attackers of a turn (`combat.blood:15`) are the game's own storage (`Game.attackers`), taken out as the combat begins, emptied, filled, and given back as it ends** (lines 17, 18 and 64 of the patched file). The game is a chunk's and each of its games uses it again, as the other lists of a step. The binary is `be422756...`, `--lto thin`. It was chosen from the measurement above: 8.0 of the 9.6 allocations of a game of anvil-chorus and 7.9 of 14.0 of zada-hedron-grinder were this list, which came with step 3. Nothing else changed; the records, the questions and the counters do not.
+
+It is taken out of the game and not used in place because the calls of a combat that change the game read the list too, and the compiler lets no call have both. What a turn leaves in it nobody reads: it is emptied before it is filled.
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and all 48 counters, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks | `goldfish_parity_step5_kept-attackers_{deck}_run1.json`, `.txt` |
+| The same answers as the binary before it, 100,000 games off the binary's own shuffles: `kept-attackers` and `broodfire-2` on three decks, `broodfire-2` and `zada-3` on two, `zada-3` and `anvil-2` on one | the same text, 6 of 6; and a process a chunk gives the parts of the whole. By bytes at 320 games, "Seen to fail" below | `goldfish_same_answers_step5_run1.txt` |
+
+**Against `broodfire-2`**, 13:27 to 13:56 UTC, the first sample at a load of 12: 40 pairs of each kind a deck, as settled before. `goldfish_pairs_step5_broodfire-2_kept-attackers_run1.json`, `.txt`. The one run made.
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 6 to 12 | 6 to 19 | 6 to 16 |
+| **Instructions** | **-0.53%** (-0.56 to -0.49) | **-0.25%** (-0.31 to -0.22) | **-0.29%** (-0.33 to -0.25) |
+| control | +0.03% (0.00 to +0.06) | 0.00% (-0.03 to +0.03) | +0.01% (-0.02 to +0.06) |
+| Cycles | -0.11% (-0.48 to +0.52) | -0.26% (-0.85 to +0.16) | -0.42% (-1.40 to +0.52) |
+| control | +0.31% (-0.23 to +1.11) | -0.41% (-0.71 to +0.33) | -0.11% (-0.75 to +0.55) |
+| CPU time | -0.09% (-0.56 to +0.52) | -0.37% (-1.93 to +0.55) | -0.22% (-1.72 to +0.86) |
+| control | +0.62% (+0.04 to +1.43) | -0.32% (-0.81 to +0.11) | -0.21% (-1.10 to +0.52) |
+| **Verdict, by cycles and by CPU time** | **within the noise** | **within the noise** | **within the noise** |
+| Peak memory | 0.00% (-0.78 to +0.74) | +0.30% (-1.29 to +1.02) | +0.04% (-1.33 to +1.32) |
+| control | +0.03% (-0.11 to +1.88) | -0.75% (-1.25 to -0.02) | -1.12% (-1.88 to +0.07) |
+| Medians, before and now: instructions, billion | 24.88 and 24.74 | 49.49 and 49.34 | 62.45 and 62.26 |
+| CPU time, s; peak, MiB | 1.59 and 1.60; 74.7 and 74.7 | 3.28 and 3.26; 76.8 and 76.2 | 4.71 and 4.66; 109.5 and 109.5 |
+| **Allocations a game**, after a chunk's first | **9.61 to 1.61: 6.0x fewer (-83%)** | **13.98 to 6.12: 2.3x fewer (-56%)** | **78.5 to 70.4: 1.1x fewer (-10%)** |
+| Their bytes, kB | 2.9 to 2.6 (-9%) | 3.3 to 3.0 (-8%) | 10.5 to 10.1 (-4%) |
+
+- **It takes fewer instructions on each deck; that it takes less time was not shown.** The profile had promised no more: all of allocation, copying and freeing was 1.1% to 3.5%. It is seven lines more, three of them comments.
+- The peak moved by no more than the control's did, so no part of the higher peak that step 4 recorded was shown to be this list.
+- Allocations: `goldfish_allocations_step5_kept-attackers_{deck}_run1.txt`, 10,000 games off the binary's own shuffles, whose answers are the listed binary's byte for byte. The list is made or grown 32, 44 and 53 times in all, for 16 chunks, where it was 80,027 times for anvil-chorus, 78,575 for zada-hedron-grinder and 81,197 for broodfire-hatchery, 1,894 of those where a further combat fills it again (`goldfish_allocations_step3_run3.txt`): 2,501x, 1,786x and 1,532x fewer (-99.9% or more). anvil-chorus was back near step 1's 1.57 a game, zada-hedron-grinder near step 2's 5.5.
+
+**Seen to fail** (`mutate.py`, 320 games a deck, `mutations_goldfish_step5_kept-attackers_run2.txt`; run 1 of that name was stopped by hand after its control; run 3, off the patch and with the test by bytes, has the same passes and failures). Each edit by itself in a copy of the source, built as the listed binary is, against the new test of equal answers and `test_goldfish_blood.py`; then three programs around the binary, against the new test.
+
+| Edit | Equal answers | Against Python |
+|---|---|---|
+| None, the control | passes | passes |
+| The list is not emptied before it is filled | **fails**: the binary stops, an index out of bounds | **fails**: other records |
+| The list is not given back to the game | passes | passes |
+| Each library shuffled twice | **fails** | passes: it plays the libraries that the binary says it dealt |
+| Each chunk off the next seed | **fails** | passes, for the same reason |
+| A program that writes the same answer anew, the control of the next two | passes | not run |
+| Another number in the answer to one chunk alone | **fails**, at the chunk asked for by itself | not run |
+| Another number in the answer to several chunks | **fails**, at the whole request | not run |
+
+- **No test of the records sees the list not given back**, and none can: the next turn begins with an empty list, and the answers are the same bytes. Only the allocations tell: 9.61 a game for anvil-chorus again, as before the change (`given_back.sh`, `goldfish_allocations_step5_not_given_back_run2.txt`; run 1, off the script before two lines it did not need were taken out, has the same counts; run 3, off the patch, too). No test counts allocations, so a later edit that loses this line would be noticed only by `allocs.sh` or by the instructions.
+- "Whatever the thread layout" is held for processes only, all chunks in one or one in each: no goldfish binary has a thread layout yet. The one that brings threads has to add its layouts to the test.
+- No line that decides an order moved: the list is filled, held and walked in the order it was, and the test that reads the source's loop exits (`test_goldfish_blood.py`) passed on that source.
+
+**Lists and copies still made anew**, seen while there, none changed; counts by site at 10,000 games, the lines those of `broodfire-2`'s source, of which the next change starts: **9.6, 14.0 and 78.5 a game in all** (`goldfish_allocations_step5_anvil-chorus_run1.txt`, `goldfish_allocations_step5_zada-hedron-grinder_run1.txt`, `goldfish_allocations_step3_run3.txt`). All of allocation, copying and freeing was 1.2%, 1.1% and 3.5% of the profile of `broodfire-2`, this list among it, so all of them together are worth less than that:
+
+| Made anew | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Copies of the mana pool: `Pool.keeps` (`pool.blood:282`), `Game.pay_with_tap` (`game.blood:441`), `Game.keep_home`, `Game.loses_hold` (`combat.blood:172`, `:200`) | 0.02 a game | 2.4 | **21.1, 47 of 108.4 MiB** |
+| **The attackers of a turn (`combat.blood:17`, and `:35` where a further combat fills it again), the list of the change that was not kept** | 8.0 | 7.9 | 8.1 |
+| The lists of a hatch (`hatch_one`) | none | none | 14.7 |
+| Copies of a cost and its pips in `Game.pay` | 0.01 | 1.5 | 11.5 |
+| Other lists of a combat (`combat.blood:20`, `:43`) | none | none | 9.5 |
+| What the pool keeps, a list of yes and no (`combat.blood:220`) | 0.01 | 0.4 | 2.2 |
+| The ways to tap for a cost (`casts.blood:72` to `:152`) | 1.5 | 0.0 | 0.0 |
+| A copy of a list of cards in `Game.cast_one` (`game.blood:311`) | none | 1.4 | none |
+
+The larger parts of the profile are elsewhere ("Where the time goes before any change"): `assembly_costs` 19.5%, 23.8%, 14.3% and `Pool.match_pips` 18.3%, 15.3%, 30.9%.
+
+**Tests of the label**, 14:09 to 14:42 UTC, at 320 games: the goldfish's files, `test_bench.py`, `test_compare_stages.py`, `test_compare_layouts.py` and `test_stages.py`: **3,130 passed**, at a load of 34 before and 38 after, on the busy machine above (`goldfish_tests_step5_kept-attackers_run1.txt`). After it one line of `allocs.sh` was cut in two (`goldfish_allocations_step5_kept-attackers_anvil-chorus_run2.txt` counts as run 1) and a comment in `test_bench.py` was shortened (its four tests of `goldfish_pairs.py` ran again in the runs below).
+
+- Coverage in that run: 100% of `goldfish_pairs.py`, `compare_stages.py`, `compare.py` and `goldfish_run.py`, the Python that is new or changed. 20 data files of subprocesses could not be read, corrupt or empty; the rest had been combined, but this run's output does not show how many, since `combine` was quieted. The line that it does show, "Combined 0 files, 20 files errored", is of `report`, which tries again those that `combine` left. The run below shows both. `run.py` has 92% and `wire.py` 81%, neither changed: see there.
+- The tests of the hatches' engine and of the exporter's whole games named `broodfire-2`; they now run each binary that plays the deck (`goldfish_run.playing`), so a new label is held by them without an edit.
+- The build three times, from the source's folder, from another, and with an empty cache, gives `be422756...`; `blood check` and `blood lint` find nothing (`goldfish_builds_be422756_run1.txt`).
+
+**Not measured**: the change on 16 processes at once, where allocations might meet; its effect on Python's part of the export, which it cannot change; whether any gain under 1% is there in time.
+
+### The harness made stricter, on `broodfire-2`'s source
+
+2026-12-31, after the runs above, whose figures it does not change. `goldfish/` is as at `103f90bb`, file by file; built three times, also in another folder and with an empty cache, it gives `b31b5f4b...`, the listed sha1 (`goldfish_builds_b31b5f4b_run4.txt`). These builds are made by `goldfish_step5_scripts/builds.sh` from here on: it writes a new file and refuses one that is there (`goldfish_builds_refused_step5_run1.txt`), where the script of run 4 could add to one.
+
+| What | Seen to fail | Raw |
+|---|---|---|
+| The test of equal answers compares bytes as written, for both labels, whole and chunk by chunk; before, it read them in Python's text mode, which makes a carriage return before a line feed vanish. The later answer is then held against the contract | two programs around `broodfire-2` whose answers differ in that only: the test as it was **passes**, as it is it **fails**; the control, no difference, passes in both | `goldfish_line_ends_step5_run1.txt` (as it was), `_run2.txt` |
+| The three listed labels by it, 100,000 games a deck: `anvil-2` and `zada-3` on one deck, `zada-3` and `broodfire-2` on two. broodfire-hatchery has one binary, so none there | 3 passed | `goldfish_same_answers_step5_run2.txt` |
+| `compare_stages.py`: an answer's sha1 is of its bytes as written, for the mana engine's runs too | its new test failed on the code before it; and by an edit, below | `mutations_goldfish_pairs_step5_run4.txt` |
+| `goldfish_pairs.py`: `records_sha256` is the digest of the games, taken once | its new test failed on the code before it; and by two edits, below. The test holds it to a literal, worked out in a shell off an answer typed by hand | the same |
+| `can_see.py` refuses a run that lacks a deck of its binary: a report is written after each deck, with its end time, so a stopped one looked whole | the control run without its last deck, and a run of two binaries, each refused; on the whole run the same figures as before | `goldfish_can_see_step5_refused_run1.txt`, `goldfish_can_see_step5_run2.txt` |
+
+**What the tests of `goldfish_pairs.py` see** (`mutate_pairs.py`, `mutations_goldfish_pairs_step5_run4.txt`): fourteen edits, each by itself in a copy, for its 10 tests, its 4 cases in `test_bench.py` and the new test of an answer's bytes. Unedited, 15 pass.
+
+| Edit | Tests that fail |
+|---|---|
+| A sample's exit code and times are not looked at | 2 |
+| A deck that one of the two does not play is not refused | 1 |
+| It is left out, and nothing is said | 1 |
+| Every deck of the first is timed, played by the second or not | 2 |
+| Every answer has the same fingerprint | 4 |
+| An answer is not held against the contract | 1 |
+| The digest is taken of the digest | 1 |
+| The digest is taken of an object's keys as they come, not in the alphabet's order | 1 |
+| Before and now are swapped | 4 |
+| The answers are said to be the same bytes, whatever they are | 2 |
+| A report that is there is written over | 2 |
+| A report is written in place, not beside it first | 10 |
+| An answer's sha1 is of its text | 1 |
+| The binaries are not looked at again after a deck | 1 |
+
+Run 1 of that name is void, and says so: all ten passed, because the copy's tests imported the unedited file; run 2 lacks the test that sees that an answer's sha1 is of its bytes; in run 3, of ten edits, three tests failed by an exception before their assertion: the refusal of a deck, by the binary's own refusal, and the two that want one deck, as they took it out of a longer list. They now say first which decks they want, and the refusal is asked of a binary that could play the deck.
+
+**Tests**, 15:13 to 15:37 UTC, at 320 games, the files as above (`goldfish_tests_step5_run2.txt`), on `STAGES` of three: **2,263 passed, 1 failed**, at a load of 8 before and 32 after.
+
+- **The one that failed is of the mana engine's memory sampler** (`test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone`): its sweeps gave no figure, which `held_memory.at_once` does where they do not meet its condition. It passed in the earlier run; afterwards it passed 20 of 20 by itself and its whole file 48 of 48, at a load of 31 to 30 (`goldfish_tests_step5_sampler_run1.txt`). The sampler and the test are unchanged since `103f90bb`. **Cause unknown.** The load does not explain it by itself: the run that failed went from 8 to 32, and the one that passed from 34 to 38.
+- Fewer cases than with `kept-attackers` listed, 2,264 for 3,130: each binary has its own.
+- **Coverage**: 100% of the four files above. `combine` took 167 data files, skipped 2,760 as repeats and could not read 21, corrupt or empty; what those 21 processes ran is not counted, so each percentage may be low by it. `run.py`'s 92% and `wire.py`'s 81% are of these files' tests only: the mana engine's own tests of the two were not run, and what is left out are their refusals, the recording of the mana engine's deals and `wire.py`'s command line.
+- **Not run**: the replays of the exporter's tests of 1,000 games or more, which need `BLOOD_PARITY_GAMES=10000`; the goldfish did not change.
+- After it only the tests of `goldfish_pairs.py` changed, and the scripts that edit it: `test_goldfish_pairs.py`, `test_goldfish_same_answers.py` and `test_compare_stages.py` again, 15:49 to 15:51 UTC, at 320 games: 35 passed, at a load of 42 before and 38 after (`goldfish_tests_step5_run3.txt`).
+- **On the work branch, before the commit**: `test_goldfish_pairs.py`, `test_goldfish_same_answers.py`, `test_compare_stages.py`, `test_stages.py`, `test_bench.py`, `test_goldfish_bench.py` and `test_goldfish_replayed.py`, 21:52 to 21:56 UTC, at 320 games: 285 passed in 293.75 s, at a load of 15 after; output not kept.

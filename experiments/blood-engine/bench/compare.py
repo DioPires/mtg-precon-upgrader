@@ -442,15 +442,16 @@ def timestamp() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def binaries(labels: list[str]) -> dict[str, dict]:
-    """The labels' binaries as ``STAGES`` records them. The run stops at one that
-    is not built or is another."""
+def binaries(labels: list[str], stages: dict | None = None) -> dict[str, dict]:
+    """The labels' binaries as ``stages`` records them, ``run.STAGES`` where it is
+    not given. The run stops at one that is not built or is another."""
     import run
+    stages = stages or run.STAGES
     for label in labels:
-        if fault := run.fault(label):
+        if fault := run.fault(label, stages):
             sys.exit(fault)
-    return {label: {"commit": run.STAGES[label].commit, "flags": run.STAGES[label].flags,
-                    "sha1": run.STAGES[label].sha1} for label in labels}
+    return {label: {"commit": stages[label].commit, "flags": stages[label].flags, "sha1": stages[label].sha1}
+            for label in labels}
 
 
 def machine() -> dict:
@@ -468,9 +469,9 @@ def cores() -> dict[str, int]:
 
 
 def bench_decks(report: dict, deck_ids: list[str], labels: list[str], play: Callable[[str], dict],
-                show: Callable[[dict], None], write: Callable[[dict], None]) -> None:
+                show: Callable[[dict], None], write: Callable[[dict], None], stages: dict | None = None) -> None:
     """Each deck's result printed, and the report written with it once the
-    binaries are seen to be the same as before."""
+    binaries are seen to be the same as before (``binaries``)."""
     import run
     for key, value in report.items():
         if key != "method":
@@ -479,7 +480,7 @@ def bench_decks(report: dict, deck_ids: list[str], labels: list[str], play: Call
     for deck_id in deck_ids:
         result = play(deck_id)
         for label in labels:
-            if fault := run.fault(label):
+            if fault := run.fault(label, stages or run.STAGES):
                 sys.exit(f"{deck_id}: the binary changed during the run, and its samples are not written: {fault}")
         report["decks"].append(result)
         report["ended"] = timestamp()

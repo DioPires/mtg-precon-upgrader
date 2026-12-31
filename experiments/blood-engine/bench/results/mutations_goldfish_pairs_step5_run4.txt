@@ -1,0 +1,56 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_pairs.py
+Settings: machine paths masked; as run 3, with four edits more and the tests that they changed
+Thu Dec 31 15:45:33 UTC 2026
+15:45  up 14 days,  6:46, 12 users, load averages: 42.16 35.15 27.72
+no edit: exit code 0; 15 passed, 105 deselected in 11.32s
+a sample's exit code and times are not looked at: exit code 1; 2 failed, 13 passed, 105 deselected in 12.03s
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[no times] - Failed: DID NOT RAISE ValueError
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[a refusal] - Failed: DID NOT RAISE BloodError
+a deck that one does not play is not refused: exit code 1; 1 failed, 14 passed, 105 deselected in 11.97s
+    test_goldfish_pairs.py::test_a_deck_that_one_of_them_does_not_play_is_refused - AssertionError: assert ({'started': ...', ...}, None) == ({}, 2)
+a deck that one does not play is left out unsaid: exit code 1; 1 failed, 14 passed, 105 deselected in 10.83s
+    test_goldfish_pairs.py::test_a_deck_that_one_of_them_does_not_play_is_refused - AssertionError: assert ({'started': ...', ...}, None) == ({}, 2)
+every deck of the first is timed: exit code 1; 2 failed, 13 passed, 105 deselected in 30.30s
+    test_goldfish_pairs.py::test_a_slower_binary_is_a_loss_by_the_rule_of_the_mana_engine - AssertionError: assert (None, ['anvi...re-hatchery']) == (None, ['anvil-chorus'])
+    test_goldfish_pairs.py::test_other_bytes_of_the_same_games_are_compared_and_told - AssertionError: assert (None, [('anv...ery', False)]) == (None, [('anv...rus', False)])
+every answer has the same fingerprint: exit code 1; 4 failed, 11 passed, 105 deselected in 22.25s
+    test_goldfish_pairs.py::test_the_command_line_reports_every_deck_that_both_play_with_its_control - AssertionError: assert 1 == 3
+    test_goldfish_pairs.py::test_binaries_of_other_games_are_not_compared - assert ({'started': ...', ...}, None) == ({}, "anvil-c...roodfire-2's")
+    test_goldfish_pairs.py::test_the_records_are_told_by_the_digest_of_their_games - AssertionError: assert '000000000000...0000000000000' == '3d5bb974c1ec...3c7774ca638d6'
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[an answer against the contract] - Failed: DID NOT RAISE ValueError
+an answer is not held against the contract: exit code 1; 1 failed, 14 passed, 105 deselected in 25.51s
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[an answer against the contract] - Failed: DID NOT RAISE ValueError
+the digest is taken of the digest: exit code 1; 1 failed, 14 passed, 105 deselected in 21.16s
+    test_goldfish_pairs.py::test_the_records_are_told_by_the_digest_of_their_games - AssertionError: assert '0765e3d73032...233b9ba84cf57' == '3d5bb974c1ec...3c7774ca638d6'
+the digest is taken of keys as they come: exit code 1; 1 failed, 14 passed, 105 deselected in 18.32s
+    test_goldfish_pairs.py::test_the_records_are_told_by_the_digest_of_their_games - AssertionError: assert '4a23c9f6b459...d01d02a5e169b' == '3d5bb974c1ec...3c7774ca638d6'
+before and now are swapped: exit code 1; 4 failed, 11 passed, 105 deselected in 17.94s
+    test_goldfish_pairs.py::test_the_command_line_reports_every_deck_that_both_play_with_its_control - AssertionError: assert [(0, True, 'c...fire-2'), ...] == [(0, True, 'c...zada-3'), ...]
+    test_goldfish_pairs.py::test_a_slower_binary_is_a_loss_by_the_rule_of_the_mana_engine - AssertionError: assert {'cycles': 'g...pu_s': 'gain'} == {'cycles': 'l...pu_s': 'loss'}
+    test_goldfish_pairs.py::test_binaries_of_other_games_are_not_compared - assert ({}, "anvil-c...ple, other's") == ({}, "anvil-c...roodfire-2's")
+    test_goldfish_pairs.py::test_a_binary_that_changed_during_the_run_leaves_no_figures - ValueError: changed: $TMP/pytest-of-USER/pytest-2817/test_a_binary_that_changed_dur0/changed has the sha1 8a65a87f29be28a5ad6e9166bf
+the answers are said to be the same bytes: exit code 1; 2 failed, 13 passed, 105 deselected in 12.84s
+    test_goldfish_pairs.py::test_other_bytes_of_the_same_games_are_compared_and_told - AssertionError: assert (None, [('anv...orus', True)]) == (None, [('anv...rus', False)])
+    test_compare_stages.py::test_an_answer_s_bytes_are_those_that_the_binary_wrote - assert (None, True) == (None, False)
+a report that is there is written over: exit code 1; 2 failed, 13 passed, 105 deselected in 12.38s
+    test_bench.py::test_a_results_file_is_never_overwritten[goldfish_pairs] - assert (0, 'started:...+00:00"\n}\n') == (2, '', 'an earlier run')
+    test_bench.py::test_a_second_run_on_the_same_file_is_refused_while_the_first_is_on[goldfish_pairs] - AssertionError: assert (0, 'started:.../run1.json\n') == (2, '')
+a report is written in place: exit code 1; 10 failed, 5 passed, 105 deselected in 7.71s
+    test_goldfish_pairs.py::test_the_command_line_reports_every_deck_that_both_play_with_its_control - AssertionError: Traceback (most recent call last):
+    test_goldfish_pairs.py::test_binaries_of_other_games_are_not_compared - json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[no times] - AssertionError: assert ('\n\n' == '\n\n'
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[a refusal] - AssertionError: assert ('\n\n' == '\n\n'
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[an answer against the contract] - AssertionError: assert ('\n\n' == '\n\n'
+    test_goldfish_pairs.py::test_a_binary_that_changed_during_the_run_leaves_no_figures - json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    test_bench.py::test_a_results_file_is_never_overwritten[goldfish_pairs] - AssertionError: assert (1, '', 'an earlier run') == (2, '', 'an earlier run')
+    test_bench.py::test_a_second_run_on_the_same_file_is_refused_while_the_first_is_on[goldfish_pairs] - AssertionError: assert (1, '') == (2, '')
+    test_bench.py::test_a_run_that_stops_before_its_first_results_leaves_no_file[goldfish_pairs] - AssertionError: assert [PosixPath('/...0/run1.json')] == []
+    test_bench.py::test_a_first_write_that_fails_partway_leaves_no_file[goldfish_pairs-16] - AssertionError: assert [PosixPath('/...0/run1.json')] == []
+an answer's sha1 is of its text: exit code 1; 1 failed, 14 passed, 105 deselected in 10.75s
+    test_compare_stages.py::test_an_answer_s_bytes_are_those_that_the_binary_wrote - assert (None, True) == (None, False)
+the binaries are not looked at after a deck: exit code 1; 1 failed, 14 passed, 105 deselected in 10.87s
+    test_goldfish_pairs.py::test_a_binary_that_changed_during_the_run_leaves_no_figures - AssertionError: assert ({'started': '...-Mach-O', ...} == {}
+Exit code: 0
+Thu Dec 31 15:49:39 UTC 2026
+15:49  up 14 days,  6:50, 12 users, load averages: 38.98 37.21 30.50
+Afterwards: a user's name in a temporary path masked.

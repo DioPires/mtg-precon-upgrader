@@ -1,0 +1,144 @@
+Command, zsh, from the repository root: export UV_OFFLINE=1 BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q --durations=5 -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_*.py experiments/blood-engine/tests/test_bench.py experiments/blood-engine/tests/test_compare_stages.py experiments/blood-engine/tests/test_compare_layouts.py experiments/blood-engine/tests/test_stages.py; uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini 2>&1 | grep -v _warn; uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m 2>&1 | grep -v _warn
+Settings: the goldfish's tests and those of the benches at 320 games, with coverage; machine paths, host and temporary names masked. Machine paths are cut to '...' or a variable
+Thu Dec 31 15:13:44 UTC 2026
+15:13  up 14 days,  6:14, 12 users, load averages: 8.10 15.20 20.77
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 12%]
+........................................................................ [ 15%]
+........................................................................ [ 19%]
+........................................................................ [ 22%]
+........................................................................ [ 25%]
+........................................................................ [ 28%]
+........................................................................ [ 31%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+........................................................................ [ 41%]
+........................................................................ [ 44%]
+........................................................................ [ 47%]
+........................................................................ [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 82%]
+........................................................................ [ 85%]
+........................................................................ [ 89%]
+........................................................................ [ 92%]
+........................................................................ [ 95%]
+.....................................................F.................. [ 98%]
+................................                                         [100%]
+=================================== FAILURES ===================================
+_____ test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone _____
+
+    def test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone():
+        # Two processes of the binary and one of another binary with as much.
+        binary, other = run.binary_of(NOW), run.binary_of("stage1")
+        with held_memory.sampled(binary) as sweeps:
+            processes = [waiting(each, mib) for each, mib in ((binary, 40), (binary, 20), (other, 40))]
+            time.sleep(0.5)
+            told = [int(subprocess.run(["ps", "-o", "rss=", "-p", str(process.pid)], capture_output=True, text=True,
+                                       check=True).stdout) * 1024 for process in processes]
+            time.sleep(0.2)
+            for process in processes:
+                process.communicate()
+        assert min(told) > 20 * MIB
+        assert {pid for *_, found in sweeps for pid, *_ in found} == {process.pid for process in processes[:2]}
+        assert any(sorted(resident for _, resident, *_ in found) == sorted(told[:2]) for *_, found in sweeps)
+        assert all(before <= began <= ended for (_, before, _), (began, ended, _) in zip(sweeps, sweeps[1:]))
+        resident, footprint = (held_memory.at_once(sweeps, place) for place in (0, 1))
+>       assert sum(told[:2]) - 2 * held_memory.FALL <= resident and 60 * MIB < footprint < resident
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: '<=' not supported between instances of 'int' and 'NoneType'
+
+experiments/blood-engine/tests/test_compare_layouts.py:265: TypeError
+============================= slowest 5 durations ==============================
+151.08s call     experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]
+102.96s call     experiments/blood-engine/tests/test_bench.py::test_every_listed_binary_is_timed_on_the_same_records
+69.71s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn
+57.46s call     experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the request]
+48.14s call     experiments/blood-engine/tests/test_bench.py::test_each_label_s_samples_are_its_binary_s_at_every_position
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone
+1 failed, 2263 passed in 1449.18s (0:24:09)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': no such table: coverage_schema: (SQLITE_ERROR)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+Combined 167 files, skipped 2760, 21 files errored
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': no such table: coverage_schema: (SQLITE_ERROR)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.X/.coverage.HOST.pidN.X': database disk image is malformed: (SQLITE_CORRUPT)
+.../.cache/uv/archive-v0/X/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.X/.coverage.HOST.pidN.X' isn't a coverage data file:
+Combined 0 files, 21 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_merge.py             25      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         77      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               31      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           200      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           619      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py            195      6    97%   257, 331, 334-337
+experiments/blood-engine/adapter/goldfish_wire.py             127      0   100%
+experiments/blood-engine/adapter/run.py                       160     13    92%   154, 157, 160, 162, 169, 280, 285, 290, 327-331
+experiments/blood-engine/adapter/wire.py                      183     34    81%   289, 297, 303, 310, 321, 341, 352-361, 376-395, 399
+experiments/blood-engine/bench/compare.py                     291      0   100%
+experiments/blood-engine/bench/compare_layouts.py             125      0   100%
+experiments/blood-engine/bench/compare_stages.py              134      0   100%
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_compare.py            210      2    99%   164, 317
+experiments/blood-engine/bench/goldfish_fields.py             182      0   100%
+experiments/blood-engine/bench/goldfish_pairs.py               33      0   100%
+experiments/blood-engine/bench/goldfish_parity.py              83      4    95%   107-109, 120
+experiments/blood-engine/bench/goldfish_reach.py              149      0   100%
+experiments/blood-engine/bench/goldfish_test_inventory.py     139      0   100%
+experiments/blood-engine/bench/held_memory.py                  66      0   100%
+experiments/blood-engine/bench/python_baseline.py             128      0   100%
+experiments/blood-engine/bench/recompute_memory.py             44      0   100%
+experiments/blood-engine/bench/shuffle_share.py                47      0   100%
+-----------------------------------------------------------------------------------------
+TOTAL                                                        3316     59    98%
+Exit code: 0
+Thu Dec 31 15:37:58 UTC 2026
+15:37  up 14 days,  6:38, 12 users, load averages: 31.72 24.07 21.08
+Afterwards: names of the host and of temporary files masked.
