@@ -292,6 +292,8 @@ class TableReader:
 
     def condition(self, test: list, me: dict, board: list) -> bool:
         kind = test[0]
+        if kind == "enteredOr":
+            return me.get("new", False) or self.condition(test[1:], me, board)
         if kind == "anyType":
             wanted = set(test[1].split("|"))
             return any(wanted & self.types(p["name"], board) for p in board if self.is_land(p["name"]))
@@ -476,7 +478,7 @@ class TableReader:
     def entered(self, name: str, others: list, hand: list) -> dict:
         """The permanent a land drop puts onto the battlefield beside ``others``."""
         spec = self.spec(name)
-        me = {"name": name, "tapped": self.enters_tapped(name, others, hand)}
+        me = {"name": name, "tapped": self.enters_tapped(name, others, hand), "new": True}
         if "faces" in spec:
             lacking = self.cmd - set().union(*(a for p in others for a in self.atoms(p, others)))
             adds = [bool(set().union(*(self.resolve(a) for a in face)) & lacking) for face in spec["faces"]]
@@ -626,8 +628,8 @@ class DeckGuard:
 
     @staticmethod
     def settle(board: list) -> list:
-        """The same permanents on a later turn: untapped, online."""
-        return [dict(p, tapped=False, sick=False, offline=False) for p in board]
+        """The same permanents on a later turn: untapped, online, none new."""
+        return [dict(p, tapped=False, sick=False, offline=False, new=False) for p in board]
 
     def online(self, board: list) -> list:
         """A land creature's mana waits a turn."""
@@ -1134,10 +1136,6 @@ ACCEPTED_DIFFERENCES = {
     ("titan-convergence", "Urza's Workshop"): {
         "values": {"after Urza's Mine, no artifact": (3, 3, 0)},
         "why": "kept: {C} for each Urza's land, its metalcraft (three artifacts) not counted"},
-    ("perpetual-bloom", "Gathering Place"): {
-        "values": {"drop, colours the turn it enters": (1, 1, 1, 0, 0, 0, 1, 0)},
-        "why": "the module reads the card ({G} or {W} on the turn it entered); the table floors it, as the "
-               "goldfish does not track the turn a land entered; found by the guard, not a plan row"},
     ("broodfire-hatchery", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("exponential-growth", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
     ("perpetual-bloom", "The Great Henge"): {"reads": {}, "why": NEVER_CAST_HENGE},
@@ -1324,8 +1322,8 @@ EXTRA_BOARD_READINGS = {
     # No artifact: Workshop's own {C} and the Mine's {C} (no Power-Plant or
     # Tower). It enters untapped.
     ("titan-convergence", "Urza's Workshop", "after Urza's Mine, no artifact"): (2, 2, 0),
-    # The table's floor ({C} only; the card also makes {G} or {W} that turn).
-    ("perpetual-bloom", "Gathering Place", "drop, colours the turn it enters"): (1, 1, 0, 0, 0, 0, 0, 0),
+    # {C}, or {G} or {W} that turn alone, with no basic land out: one mana on each of the two turns.
+    ("perpetual-bloom", "Gathering Place", "drop, colours the turn it enters"): (1, 1, 1, 0, 0, 0, 1, 0),
     # {2} from two Swamps, {B}{B}{B} for three Swamps, the third Swamp's {B}.
     ("eternal-agony", "Cabal Coffers", "after three Swamps"): (4, 4, 4, 0),
     # Cast on turn 1 from an Island (the probe's second land is an Island

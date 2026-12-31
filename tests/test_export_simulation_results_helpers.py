@@ -5538,12 +5538,12 @@ class ManaModelRuleTests(unittest.TestCase):
          "with haste that's still a land.)\nWhenever you tap a creature for mana, add an additional "
          "{G}.", ("G",), "2", ("B", "G"),
          {"mana": [], "board": [("extra", "creatureSources", frozenset("G"), 1)]}),
-        # perpetual-bloom (2026-11-27). Gathering Place: only the basic-land
-        # branch is read (the goldfish does not track when a land entered).
+        # perpetual-bloom (2026-11-27). Gathering Place: on the turn it
+        # enters, or with a basic land out.
         ("Gathering Place", "Land",
          "{T}: Add {C}.\n{T}: Add {G} or {W}. Activate only if this land entered this turn or if you "
          "control a basic land.", (), None, ("G", "W"),
-         {"mana": ["C"], "board": [("gate", ("atLeast", "Basic", 1), (frozenset("GW"),))]}),
+         {"mana": ["C"], "board": [("gate", ("enteredOr", ("atLeast", "Basic", 1)), (frozenset("GW"),))]}),
         # Jadzia: the one {G} her first trigger gives with the card alone, from
         # the turn after she enters; not a {T} ability, so she still attacks.
         ("Jadzia Dax, Living Legacy", "Legendary Creature — Trill Scientist",
@@ -5979,9 +5979,10 @@ class ManaBoardTests(unittest.TestCase):
             exporter.GoldfishManaPool(), permanents, profiles, read_turn).sources)
 
     def test_perpetual_bloom_gates_and_trigger_mana_on_the_battlefield(self):
-        # Commander colours G/W. Gathering Place: {C}, and {G} or {W} with a
-        # basic land (Temple Garden is not basic). Utopia Sprawl: one mana of
-        # either commander colour while a Forest (Temple Garden is one) is out.
+        # Commander colours G/W. Gathering Place, on a turn after it entered:
+        # {C}, and {G} or {W} with a basic land (Temple Garden is not basic).
+        # Utopia Sprawl: one mana of either commander colour while a Forest
+        # (Temple Garden is one) is out.
         # Jadzia: {G} from the turn after she enters (cast turn 1: none on 1).
         cases = [
             (["Gathering Place"], 3, ["C"]),
@@ -7124,6 +7125,52 @@ class PaidConvertersTests(unittest.TestCase):
         self.assertEqual((self.read().total, self.pool.lasting().total), (2, 0))
 
 
+class LandsOnTheTurnTheyEnterTests(unittest.TestCase):
+    """Two lands of the fleet whose text turns on the turn they enter or on the
+    hand, in whole games of their decks (2026-12-31), dealt in order: the
+    library, whose first card is drawn last, filled up with a card that the
+    goldfish never casts, and the hand."""
+
+    def play(self, deck_id, held, library, hand, turns, draws=()):
+        _, context = SubstituteFleetTests().deck_context(deck_id)
+        self.assertTrue(exporter.goldfish_never_casts(held, context["profiles"][held], context))
+        order = [*library, *[held] * (20 - len(library)), *draws[::-1], *hand, *[held] * (7 - len(hand))]
+        return ConvertedManaTests.game(order, context, turns)
+
+    def test_gathering_place_makes_a_colour_on_the_turn_it_enters(self):
+        # "{T}: Add {C}. / {T}: Add {G} or {W}. Activate only if this land
+        # entered this turn or if you control a basic land." {W} on turn 1 for
+        # Serra Ascendant, a threat, before Soul Warden; on turn 2, with no
+        # basic land, {C} alone, which casts no Soul Warden ({W}).
+        place = "Gathering Place"
+        self.assertEqual(self.play("perpetual-bloom", "Swords to Plowshares", [],
+                                   [place, "Soul Warden", "Serra Ascendant"], 2),
+                         ([["Serra Ascendant"], []], [1, 1]))
+
+    def test_elven_passage_beholds_an_elf_card_that_is_played_as_a_land(self):
+        # "Search your library for a basic land card, put it onto the
+        # battlefield tapped ... You may behold an Elf. If you do, untap that
+        # land. (... choose an Elf you control or reveal an Elf card from your
+        # hand.)" Disciple of Freyalise, an Elf Druid card in the hand, is
+        # played as Garden of Freyalise: the Forest found casts Delighted
+        # Halfling ({G}, no Elf) on turn 1; on turn 2 the Garden is the third
+        # mana, for the commander Eladamri, Korvecdal ({1}{G}{G}). With no
+        # such card the Forest waits a turn; so it does with the Garden out,
+        # a land and no Elf: beside the Garden's {G} and the Halfling's mana
+        # there is no third on turn 2.
+        halfling, commander = "Delighted Halfling", "Eladamri, Korvecdal"
+        for hand, casts, mana in (
+                (["Disciple of Freyalise // Garden of Freyalise"], [[halfling], [commander]], [1, 3]),
+                ([], [[], [halfling]], [0, 1])):
+            with self.subTest(hand=hand):
+                self.assertEqual(self.play("verdant-tide", "Beast Within", ["Snow-Covered Forest"],
+                                           ["Elven Passage", halfling, *hand], 2), (casts, mana))
+        with self.subTest("the Garden out"):
+            self.assertEqual(self.play("verdant-tide", "Beast Within", ["Snow-Covered Forest"], [
+                "Disciple of Freyalise // Garden of Freyalise", halfling], 2, ["Beast Within", "Elven Passage"]),
+                ([[halfling], []], [1, 2]))
+
+
 class ManaLegalityReplayTests(unittest.TestCase):
     """An independent limit on the mana the goldfish spends (review rounds 4
     and 5, after review10r5/legal5.py): seeded games of every fleet deck, and
@@ -7237,10 +7284,13 @@ class ManaLegalityReplayTests(unittest.TestCase):
                 total += sum(1 for sym in re.findall(r"\{([^}]+)\}", cost) if colour in sym.split("/"))
         return total
 
-    def condition(self, parts, permanents):
-        """A table gate ("landTypes:A|B", "atLeast:Type:N", "anyType:A|B")
-        read on the board."""
+    def condition(self, parts, permanents, record=None):
+        """A table gate ("landTypes:A|B", "atLeast:Type:N", "anyType:A|B";
+        "enteredOr:" before one of them: also on the turn the land ``record``
+        entered, as seen entering) read on the board."""
         kind = parts[0]
+        if kind == "enteredOr":
+            return id(record) in self.observed["new"] or self.condition(parts[1:], permanents)
         if kind == "landTypes":
             return all(any(p.get("kind") == "land" and self.has_type(p, t, permanents) for p in permanents)
                        for t in parts[1].split("|"))
@@ -7303,7 +7353,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
         for term in entry.get("board", []):
             parts = term.split(":")
             if parts[0] == "gate":
-                if self.condition(parts[1:-1], permanents):
+                if self.condition(parts[1:-1], permanents, record):
                     cap = max(cap, len(parts[-1].split(",")))
             elif parts[0] == "count" and parts[1] == "type":
                 if len(parts) > 5 and not self.condition(parts[5:], permanents):
@@ -7420,7 +7470,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
                 # (Cabal Coffers with no Swamp makes no black).
                 if self.counted(parts, permanents, cmd) >= 1:
                     colours |= self.expand(parts[2] if parts[1] == "devotion" else parts[3], cmd)
-            elif parts[0] == "gate" and self.condition(parts[1:-1], permanents):
+            elif parts[0] == "gate" and self.condition(parts[1:-1], permanents, record):
                 # A gated ability's colours only while its condition holds on
                 # the board at the payment (Spire of Industry: an artifact).
                 for atom in parts[-1].split(","):
@@ -7493,10 +7543,11 @@ class ManaLegalityReplayTests(unittest.TestCase):
         # What the game chose, read as it happens: the face each Pathway
         # entered as (the table's face whose colours its mana has; None when
         # none matches) and the card each imprint exiled (allowed_colours).
+        # And the lands that entered this turn.
         # For what costs a mana (paid_for): the cards it has been paid for by
         # mana spent this turn; and, at each payment, the permanents with a
         # mana still to spend and the mana with no source on offer.
-        self.observed = {"face": {}, "imprint": {}, "urza": 0, "converted": set(),
+        self.observed = {"face": {}, "imprint": {}, "urza": 0, "new": set(), "converted": set(),
                          "turned, the cost tapping a permanent": 0, "paid on a board tried": 0}
 
         def recording_imprint(record, *args, **kwargs):
@@ -7556,6 +7607,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
         def recording_put(land_name, turn, tapped, permanents, *args, **kwargs):
             record = put(land_name, turn, tapped, permanents, *args, **kwargs)
             st["entered"][id(record)] = (turn, bool(tapped))
+            self.observed["new"].add(id(record))
             st["alive"].append(record)
             faces = self.table.get(land_name, {}).get("faces")
             if faces:
@@ -7695,6 +7747,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
 
         def turn_end(**kwargs):
             st["turn"] = kwargs["turn"] + 1
+            self.observed["new"].clear()
             self.observed["converted"].clear()
             return metrics(**kwargs)
 
@@ -14431,6 +14484,8 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
         def test_text(test):
             if test[0] == "atLeast":
                 return f"atLeast:{test[1]}:{test[2]}"
+            if test[0] == "enteredOr":
+                return f"enteredOr:{test_text(test[1])}"
             return f"{test[0]}:" + "|".join(sorted(test[1]))
 
         def term_text(term):
@@ -16506,9 +16561,9 @@ class ComboLineCheckTests(unittest.TestCase):
              "extraCost: '{x}' is not a mana cost with no {X}, such as \"{1}{W}\" (symbols as cards print them: a "
              "number, W, U, B, R, G, C, a two-colour hybrid symbol such as {B/G} or a Phyrexian symbol such as "
              "{G/P})"),
-            # A land as a ready piece: a land's record carries no entry turn.
+            # A land as a ready piece: the combo check does not read when a land entered.
             *((f"readyPieces a land, {land}", dict(base, pieces=[hidetsugu, land], readyPieces=[land]),
-               f"readyPieces: {land!r} is a land: the goldfish does not track when a land entered, so it never "
+               f"readyPieces: {land!r} is a land: the combo check does not read when a land entered, so it never "
                "counts on the battlefield")
               # Dryad Arbor: "Land Creature — Forest Dryad"; Mountain: "Basic Land — Mountain".
               for land in ("Dryad Arbor", "Mountain")),
@@ -19634,7 +19689,7 @@ class GraveyardRecursionTests(unittest.TestCase):
         # Ancient Tomb is a piece, its partner Probe Relic Three ({3}). The
         # hand's three lands, two Wastes and the Tomb, are all played by turn
         # 3, when the Relic is cast. A land never counts as a piece on
-        # the battlefield (the goldfish does not track when it entered), and
+        # the battlefield (the combo check does not read when it entered), and
         # nothing supplies a card that is there: neither Probe Put Tutor ({1},
         # any card from the library) nor Probe Put Back ({1}, any card from
         # the graveyard). In the library the tutor finds it: Relic Three off

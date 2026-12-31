@@ -3617,10 +3617,11 @@ def mana_condition(text: str):
         return ("anyType", frozenset(t.capitalize() for t in types.groups() if t))
     if lower == "you control an artifact":
         return ("atLeast", "Artifact", 1)
-    if re.fullmatch(r"(?:this land entered this turn or if )?you control a basic land", lower):
-        # Gathering Place: the goldfish does not track when a land entered,
-        # so only the basic-land branch is read (a floor on the turn it enters).
+    if lower == "you control a basic land":
         return ("atLeast", "Basic", 1)
+    if lower.startswith("this land entered this turn or if "):      # Gathering Place
+        other = mana_condition(lower.removeprefix("this land entered this turn or if "))
+        return ("enteredOr", other) if isinstance(other, tuple) else other
     count = re.fullmatch(r"you control (\w+) or more (artifacts|lands)", lower)
     if count and count.group(1) in COUNT_WORDS:
         return ("atLeast", count.group(2)[:-1].capitalize(), COUNT_WORDS[count.group(1)])
@@ -4755,9 +4756,10 @@ def land_enters_tapped(rule: tuple, battlefield_lands: list[dict], permanents: l
     if kind == "legendaryCreature":
         return not any({"Legendary", "Creature"} <= profile["typeWords"] for profile in others)
     if kind == "elf":
-        # Behold an Elf you control or an Elf card in the hand.
-        return not any("Creature" in profile["typeWords"] and has_creature_type(profile, "Elf")
-                       for profile in others + [profiles[card] for card in hand])
+        # Behold an Elf you control or an Elf card in the hand, whose front
+        # face a card has there, also one the goldfish plays as a land.
+        return not any("Creature" in profile["typeWords"] and has_creature_type(profile, "Elf") for profile in (
+            *others, *(dict(profiles[card], typeWords=profiles[card]["libraryTypeWords"]) for card in hand)))
     raise ValueError(f"unknown land entry rule {rule!r}")
 
 
@@ -7456,8 +7458,11 @@ def board_has_type(permanent: dict, word: str, profiles: dict, granted: set) -> 
         and word not in LAND_SUBTYPE_COLORS)
 
 
-def board_condition(test: tuple, permanents: list[dict], profiles: dict, granted: set) -> bool:
-    """A mana condition (mana_condition) read on the goldfish battlefield."""
+def board_condition(test: tuple, permanents: list[dict], profiles: dict, granted: set, entered: bool = False) -> bool:
+    """A mana condition (mana_condition) read on the goldfish battlefield, of a
+    land that ``entered`` this turn or not."""
+    if test[0] == "enteredOr":
+        return entered or board_condition(test[1], permanents, profiles, granted)
     if test[0] == "anyType":
         return any(board_has_type(p, word, profiles, granted)
                    for p in permanents if p["kind"] == "land" for word in test[1])
@@ -7514,16 +7519,16 @@ def board_term_atoms(term: tuple, atoms: list[frozenset], permanents: list[dict]
     goldfish's own battlefield (M5). A term that makes more mana replaces the
     floor; one of equal size, one mana, joins its colours (M4). ``owner`` is
     the permanent the term belongs to (Reflecting Pool reads the other
-    lands)."""
+    lands; Gathering Place, the turn it entered)."""
     granted = {profiles[p["name"]]["eachLandIs"] for p in permanents if p["kind"] == "land"} - {None}
-    kind = term[0]
+    kind, entered = term[0], owner is not None and owner.get("landedTurn") == turn
     if kind == "gate":
-        if not board_condition(term[1], permanents, profiles, granted):
+        if not board_condition(term[1], permanents, profiles, granted, entered):
             return atoms
         candidate = list(term[2])
     elif kind == "count":
         _, key, colours, cost, gate = term
-        if gate is not None and not board_condition(gate, permanents, profiles, granted):
+        if gate is not None and not board_condition(gate, permanents, profiles, granted, entered):
             return atoms
         if key[0] == "devotion":
             # Each colour with its own devotion (devotion_to). The k-th mana
@@ -7620,7 +7625,7 @@ def land_would_make(name: str, turn: int, permanents: list[dict], profiles: dict
     faces = profile["landFaces"] or [profile["manaAtoms"]]
     for atoms in faces[:1] if found else faces:
         land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaConverts": profile["manaConverts"],
-                "manaBoard": profile["manaBoard"], "manaActiveTurn": turn}
+                "manaBoard": profile["manaBoard"], "manaActiveTurn": turn, "landedTurn": turn}
         kinds |= land_makes(land, [*permanents, land], profiles, turn, commander_colors)
     return kinds
 
@@ -8502,6 +8507,7 @@ def put_land_onto_battlefield(land_name: str, turn: int, tapped: bool, permanent
         # A land creature (Dryad Arbor) is summoning sick: untapped, but its
         # {T} mana comes from the next turn.
         "manaActiveTurn": turn + (1 if tapped or "Creature" in profile["typeWords"] else 0),
+        "landedTurn": turn,     # board_condition; not enteredTurn, which the combo check reads of its pieces
         "combatReadyTurn": 99,
         "impact": 0,
         "combat": 0,
@@ -11912,11 +11918,6 @@ def goldfish_mana_methodology(context: dict, decklist: list[str], deck_id: str =
         ("mana from a first-main-phase counter trigger, one mana a turn from the turn after it enters "
          "(its growth with the counters is not credited), beside any {T} ability",
          having(lambda p: any(verdict == "counter floor" for _, verdict in p["manaVerdicts"]))),
-        # Gathering Place (mana_condition reads only its basic-land branch).
-        ("lands with coloured mana the turn they enter or with a basic land out, read as coloured only "
-         "while a basic land is out (the turn one enters with none out, it makes {C})",
-         having(lambda p: any(verdict == "gated" and "entered this turn" in line.lower()
-                              for line, verdict in p["manaVerdicts"]))),
         # Utopia Sprawl (mana_trigger "enchantedLand").
         ("Auras whose enchanted land makes more mana, read as mana sources: one mana of either commander "
          "colour (not the one colour chosen as it enters) while a land of the type it enchants is out, "
@@ -11979,8 +11980,6 @@ MULLIGAN_READINGS = {
     "hoard-and-bleed": "The Mycosynth Gardens makes {C} alone here, where the card and the mana simulation can also "
                        "turn a mana into one of any colour: no source of the deck costs a coloured mana, so no hand "
                        "reads otherwise for it.",
-    "perpetual-bloom": "Gathering Place makes {C} without a basic land, also on the turn it enters, when the card and "
-                       "the mana simulation make {G} or {W} (reads low).",
     "tidal-legion": "Hydro-Channeler's mana, for instants and sorceries alone, pays for any source (reads high).",
     "titan-convergence": "Beside Eye of Ugin and one other land Scorched Ruins makes four mana on turn 3, and is "
                          "still no source (reads low, as in the mana simulation). Eldrazi Temple's second {C}, for "

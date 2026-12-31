@@ -37,7 +37,6 @@ from tests.test_mana_engine_lib import DECKS, EVERY_DECK, METADATA, ROOT, TITAN,
 BLANK = "Filler Card"   # no card of the game: no land, no source of mana, no spell a figure counts
 CARDS = {**METADATA, BLANK: {"type_line": "Sorcery", "cmc": 9}}
 SINK = "Sink into Stupor // Soporific Springs"
-GARDEN = "Disciple of Freyalise // Garden of Freyalise"
 BLIGHTSTEP = "Blightstep Pathway // Searstep Pathway"
 KEY = "Voltaic Key"       # one mana, colourless
 ZIATORA = "Ziatora's Proving Ground"
@@ -399,20 +398,6 @@ def nykthos(here, colour):
     return both(read)
 
 
-def gathering_place(drop, land, where):
-    """"{T}: Add {C}. / {T}: Add {G} or {W}. Activate only if this land entered
-    this turn or if you control a basic land.": there, the basic land alone. The
-    same pair for both cases of ``LandDrop.read_apart``."""
-    basic = any(is_a(card, "Basic") for card in drop.game.lands)
-    return [("WGC" if where == "hand" or basic else "C", "WGC" if basic else "C")] * 2
-
-
-def elven_passage(drop, land, where):
-    """"You may behold an Elf. If you do, untap that land.", one out or in the
-    hand: there not one that is played as a land."""
-    elves = {card for card in drop.cards_out + drop.game.hand if card != BLANK and is_a(card, "Elf")}
-    return elves != set(), elves - {GARDEN} != set()
-
 def paid_by_a_lands_colour(drop, land, where):
     """Flooded Grove, "{T}: Add {C}." and "{G/U}, {T}: ...", beside Opal Palace
     or Hall of Oracles: here the colour that the other makes for a mana, any
@@ -447,7 +432,6 @@ READ_APART = {
         "Simic Growth Chamber": {
             "played": lambda drop, land, where: (True, drop.bottomed or len(drop.lands) >= 1),
             "alone": {"colours": "UG", "kinds": "UG", "usable": False, "a real land": True, "copies": 1}}},
-    "perpetual-bloom": {"Gathering Place": both(gathering_place)},
     # "sacrifice two lands", then one mana of any colour thrice; "enters tapped". Here never played.
     "scorched-orbit": {"Lotus Field": {
         "played": lambda drop, land, where: (False, len(drop.lands) >= 2),
@@ -457,8 +441,7 @@ READ_APART = {
         "Nykthos, Shrine to Nyx": nykthos("G", "G"),
         # "This land enters tapped unless you control a legendary creature.": here, always tapped.
         "The Shire": {"usable": lambda drop, land, where: (
-            False, any(is_a(card, "Legendary", "Creature") for card in drop.cards_out))},
-        "Elven Passage": {"usable": elven_passage}},
+            False, any(is_a(card, "Legendary", "Creature") for card in drop.cards_out))}},
     # What a land makes there, by what it makes here, once one of the hand is played, on the turn it is (None: the
     # cause is not on this board).
     TITAN: {
@@ -683,7 +666,7 @@ class LandDrop:
         def would_make(name, where, faces):
             for atoms in faces:
                 land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaActiveTurn": turn,
-                        **{key: self.profiles[name][key] for key in ("manaBoard", "manaConverts")}}
+                        "landedTurn": turn, **{key: self.profiles[name][key] for key in ("manaBoard", "manaConverts")}}
                 mana(land, name, where, [*self.permanents, land])
 
         def usable(name, library=()):
@@ -1113,7 +1096,7 @@ class BothSimulatorsTests(unittest.TestCase):
         the turn, and the land that each simulator plays on it, a fetch land
         with the land that it finds. A cause that is gone comes off the list."""
         tower, forest, nykthos = "Command Tower", "Snow-Covered Forest", "Nykthos, Shrine to Nyx"
-        growth, mire, place = "Simic Growth Chamber", "Bloodstained Mire", "Gathering Place"
+        growth, mire = "Simic Growth Chamber", "Bloodstained Mire"
         games = (
             # The basic land's mana pays for a colour, a kind of mana more than the other's {C}, though it counts
             # for no colour; the goldfish does not read the ability, and takes the later name.
@@ -1127,8 +1110,6 @@ class BothSimulatorsTests(unittest.TestCase):
             # is out, and the Grove, {C} alone, goes after the later name.
             ("exponential-growth", "Flooded Grove", ["Rogue's Passage", "Hall of Oracles", "Flooded Grove",
                                                      "Reliquary Tower"], [], [], 3, "Flooded Grove", "Reliquary Tower"),
-            # As it enters it may make {W} or {G}; there, with no basic land out, {C} alone.
-            ("perpetual-bloom", place, [place, "Boseiju, Who Endures"], [], [], 1, place, "Boseiju, Who Endures"),
             # Sol Ring, cast off the Palace on turn 1, pays for it.
             ("exponential-growth", "Flooded Grove", ["Opal Palace", "Sol Ring", "Flooded Grove"],
              [BLANK, "Reliquary Tower"], [], 2, "Flooded Grove", "Reliquary Tower"),
@@ -1141,8 +1122,6 @@ class BothSimulatorsTests(unittest.TestCase):
             # Marwyn, a legendary creature, is cast on turn 3.
             ("verdant-tide", "The Shire", [*[forest] * 4, "The Shire", "Marwyn, the Nurturer"], [], [], 4,
              forest, "The Shire"),
-            ("verdant-tide", "Elven Passage", [forest, "Elven Passage", GARDEN], [], [forest], 2,
-             ("Elven Passage", forest), GARDEN),
             ("scorched-orbit", "Lotus Field", ["Swamp", "Forest", "Lotus Field", "Bojuka Bog"], [], [], 3,
              "Bojuka Bog", "Lotus Field"),
             ("exponential-growth", growth, [growth], [], [], 1, growth, None),

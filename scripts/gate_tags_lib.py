@@ -378,7 +378,7 @@ def wincon_errors(wincon: Mapping[str, object], cards: Mapping[str, str], x_card
       not), with {X} in their cost, to positive integers;
     - ``readyPieces`` or ``castFromHand`` that is not a non-empty list,
       without repeats, of pieces named outside a list; a ``readyPieces``
-      card whose front face is a land (the goldfish does not track when a
+      card whose front face is a land (the combo check does not read when a
       land entered);
     - ``readyHaste`` without ``readyPieces``, or that is not a non-empty
       mapping of HASTE_KINDS (static: a non-empty list of card names; equip,
@@ -439,7 +439,7 @@ def wincon_errors(wincon: Mapping[str, object], cards: Mapping[str, str], x_card
     if isinstance(wincon.get("readyPieces"), list):
         # Card names only: any other element is refused above, never hashed.
         names = dict.fromkeys(name for name in wincon["readyPieces"] if isinstance(name, str))
-        errors.extend(f"readyPieces: {name!r} is a land: the goldfish does not track when a land entered, so it "
+        errors.extend(f"readyPieces: {name!r} is a land: the combo check does not read when a land entered, so it "
                       "never counts on the battlefield" for name in names
                       if "Land" in re.findall(r"[\w'-]+", cards.get(name) or ""))
     if "readyHaste" in wincon:

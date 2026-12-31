@@ -379,7 +379,8 @@ import type { DeckTierBLoops } from './tierB';
 // v279 -> v280 (2026-12-31): a fetch land in the goldfish finds, of lands with mana to make that turn that bring as many new colours, one that costs no life (owner decision 2026-12-31): creeping-corruption commander by turn 3 22.0% to 21.6%, scorched-orbit lethal by turn 9 31.8% to 31.4%, broodfire-hatchery commander by turn 4 73.6% to 73.3%; the land-order method text of eighteen decks
 // v280 -> v281 (2026-12-31): the goldfish plays a Pathway as the face whose colour fewer lands of the hand make where the lands out settle nothing (owner decision 2026-12-31): eternal-harvest commander by turn 4 69.7% to 70.1%, eternal-agony lethal by turn 9 64.6% to 65.0%, chain-ignition commander by turn 3 81.4% to 81.6%
 // v281 -> v282 (2026-12-31): the goldfish's filter lands, {1} lands, Signets and Three Tree Mascot make their colours only while another permanent makes a mana that pays for them (owner decision 2026-12-31): stampede-acres first threat by turn 2 15.6% to 14.4%, hidden-legion lethal by turn 8 53.1% to 54.0%, exponential-growth commander by turn 3 66.7% to 67.2%
-const STORAGE_PREFIX = 'gv1-deck-data-v282:';
+// v282 -> v283 (2026-12-31): the goldfish's Gathering Place makes {G} or {W} on the turn it enters, and Elven Passage beholds an Elf card of the hand that is played as a land (owner decision 2026-12-31): perpetual-bloom first threat by turn 3 57.1% to 57.5%, lethal by turn 6 24.4% to 24.6%
+const STORAGE_PREFIX = 'gv1-deck-data-v283:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the
