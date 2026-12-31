@@ -1,0 +1,87 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/quiet.py experiments/blood-engine/bench/results/goldfish_compare_step4_anvil_run1.json experiments/blood-engine/bench/results/goldfish_compare_step4_anvil_run2.json experiments/blood-engine/bench/results/goldfish_compare_step4_zada_run1.json experiments/blood-engine/bench/results/goldfish_compare_step4_zada_run2.json
+Settings: reads the samples of the four runs; nothing is timed
+Thu Dec 31 10:57:46 UTC 2026
+10:57  up 14 days,  1:58, 13 users, load averages: 15.74 29.49 26.33
+goldfish_compare_step4_anvil_run1.json, broodfire-2, begun 2026-12-31T09:43:51+00:00
+  one_core
+    quiet: 1 rounds (8), load 12.9 to 13.5
+      shuffled over pinned: 25.66x (25.66x to 25.66x)
+      shuffled over patched: 14.89x (14.89x to 14.89x)
+      recorded over pinned: 10.64x (10.64x to 10.64x)
+      recorded over patched: 6.17x (6.17x to 6.17x)
+    not: 9 rounds (1, 2, 3, 4, 5, 6, 7, 9, 10), load 12.4 to 29.4
+      shuffled over pinned: 22.07x (14.95x to 57.28x)
+      shuffled over patched: 16.56x (13.89x to 24.85x)
+      recorded over pinned: 9.06x (6.27x to 21.71x)
+      recorded over patched: 6.37x (6.06x to 10.26x)
+  processes
+    quiet: no round
+    not: 10 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), load 17.6 to 29.5
+      shuffled over pinned: 2.73x (1.79x to 4.18x)
+      shuffled over patched: 1.87x (1.33x to 2.82x)
+      recorded over pinned: 1.22x (0.86x to 1.80x)
+      recorded over patched: 0.82x (0.63x to 1.37x)
+goldfish_compare_step4_anvil_run2.json, broodfire-2, begun 2026-12-31T10:23:18+00:00
+  one_core
+    quiet: 1 rounds (10), load 12.4 to 13.8
+      shuffled over pinned: 26.28x (26.28x to 26.28x)
+      shuffled over patched: 17.81x (17.81x to 17.81x)
+      recorded over pinned: 10.63x (10.63x to 10.63x)
+      recorded over patched: 7.20x (7.20x to 7.20x)
+    not: 9 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9), load 13.8 to 31.4
+      shuffled over pinned: 26.00x (17.35x to 32.21x)
+      shuffled over patched: 16.27x (15.21x to 20.23x)
+      recorded over pinned: 9.57x (8.12x to 13.09x)
+      recorded over patched: 6.63x (5.51x to 8.77x)
+  processes
+    quiet: 10 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), load 11.5 to 17.4
+      shuffled over pinned: 2.25x (1.63x to 3.88x)
+      shuffled over patched: 1.55x (1.38x to 2.53x)
+      recorded over pinned: 0.98x (0.76x to 1.65x)
+      recorded over patched: 0.67x (0.58x to 1.07x)
+    not: no round
+goldfish_compare_step4_zada_run1.json, broodfire-2, begun 2026-12-31T09:58:20+00:00
+  one_core
+    quiet: 2 rounds (1, 2), load 9.1 to 16.1
+      shuffled over pinned: 46.80x (42.01x to 51.59x)
+      shuffled over patched: 27.54x (23.35x to 31.72x)
+      recorded over pinned: 19.57x (19.06x to 20.07x)
+      recorded over patched: 11.47x (10.60x to 12.34x)
+    not: 8 rounds (3, 4, 5, 6, 7, 8, 9, 10), load 15.5 to 33.8
+      shuffled over pinned: 39.82x (18.82x to 78.13x)
+      shuffled over patched: 25.32x (10.74x to 67.17x)
+      recorded over pinned: 14.50x (10.77x to 34.69x)
+      recorded over patched: 10.55x (6.14x to 26.11x)
+  processes
+    quiet: 2 rounds (1, 2), load 15.6 to 17.7
+      shuffled over pinned: 3.25x (3.12x to 3.38x)
+      shuffled over patched: 2.08x (2.02x to 2.13x)
+      recorded over pinned: 1.50x (1.40x to 1.59x)
+      recorded over patched: 0.96x (0.91x to 1.01x)
+    not: 8 rounds (3, 4, 5, 6, 7, 8, 9, 10), load 16.0 to 22.3
+      shuffled over pinned: 3.25x (2.77x to 4.22x)
+      shuffled over patched: 2.40x (1.95x to 2.82x)
+      recorded over pinned: 1.58x (1.23x to 1.99x)
+      recorded over patched: 1.17x (0.91x to 1.35x)
+goldfish_compare_step4_zada_run2.json, broodfire-2, begun 2026-12-31T10:34:14+00:00
+  one_core
+    quiet: 5 rounds (3, 5, 6, 7, 8), load 8.0 to 16.3
+      shuffled over pinned: 35.93x (16.75x to 51.63x)
+      shuffled over patched: 27.62x (16.45x to 34.29x)
+      recorded over pinned: 14.90x (7.44x to 20.01x)
+      recorded over patched: 12.00x (7.30x to 13.29x)
+    not: 5 rounds (1, 2, 4, 9, 10), load 15.7 to 38.9
+      shuffled over pinned: 41.54x (26.78x to 46.73x)
+      shuffled over patched: 29.74x (23.76x to 33.29x)
+      recorded over pinned: 15.16x (7.37x to 17.51x)
+      recorded over patched: 10.89x (6.54x to 11.51x)
+  processes
+    quiet: no round
+    not: 10 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), load 33.3 to 51.5
+      shuffled over pinned: 3.34x (2.68x to 11.11x)
+      shuffled over patched: 2.37x (1.99x to 6.21x)
+      recorded over pinned: 1.62x (1.24x to 6.73x)
+      recorded over patched: 1.30x (0.91x to 3.39x)
+Exit code: 0
+Thu Dec 31 10:57:46 UTC 2026
+10:57  up 14 days,  1:58, 13 users, load averages: 15.74 29.49 26.33

@@ -2,7 +2,7 @@
 
 The ledger of stage 2, in the form of `results.md`. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows.
 
-How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, an Apple M5 Pro, macOS 27.3, Python 3.13.13. It was busy in most of them, and less so in run 4 of the benchmark, whose figures are the ones to quote for anvil-chorus (load 6 to 15 on one core, 9 to 20 with 16 processes); zada-hedron-grinder's are run 6's, of the binary `zada-3` (load 5 to 31 on one core, 7 to 23 with 16 processes), and for broodfire-hatchery run 4 of step 3 is the one, on `broodfire-2` (load 4 to 6 on one core, 4 to 14 with 16 processes). Python's goldfish is `scripts/export_simulation_results.py` as at commit `4f11de5b`, unchanged at `6bc140d2`. Raw files are under `bench/results/`, unless a heading says otherwise. The Blood goldfish: steps 1 to 3, from "Step 1" on.
+How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, an Apple M5 Pro, macOS 27.3, Python 3.13.13. It was busy in most of them, and less so in run 4 of the benchmark, whose figures are the ones to quote for anvil-chorus on its own binary, `anvil-2` (load 6 to 15 on one core, 9 to 20 with 16 processes); zada-hedron-grinder's are run 6's, of the binary `zada-3` (load 5 to 31 on one core, 7 to 23 with 16 processes), and for broodfire-hatchery run 4 of step 3 is the one, on `broodfire-2` (load 4 to 6 on one core, 4 to 14 with 16 processes). **The three decks on one binary, `broodfire-2`: "Step 4", the last section.** Python's goldfish is `scripts/export_simulation_results.py` as at commit `4f11de5b`, unchanged at `6bc140d2`. Raw files are under `bench/results/`, unless a heading says otherwise. The Blood goldfish: steps 1 to 4, from "Step 1" on.
 
 "The export's games" are the 10,000 games a deck of `compute_goldfish_section`: 16 chunks of 625, seeds 14599011 to 14599026.
 
@@ -2564,3 +2564,228 @@ One core:
 | `test_goldfish_blood.py`, `test_stages.py`, `test_goldfish_tables.py` and `test_goldfish_wire.py` at 320 games on the state as committed, 09:37 to 09:41 UTC | 1,917 passed | 224.95 s | 13 before, 18 after | not kept |
 | Rebuild from the commit, 09:41 UTC: `goldfish/` of `78d35e91` unpacked by `git archive` into an empty folder and built with `--lto thin` into a file named `goldfish` | sha1 `b31b5f4b392f55d77a6bf54281f6edd92df6b25d`, the one measured; the entry's commit is then written in | | 14 at 09:41 | not kept |
 | The same build into a file of another name, made first by mistake | sha1 `67f716f0361b0895ceebc7722ace7e740016dff6`: the file's name is part of the binary, as the README says of both packages | | 15 at 09:41 | not kept |
+
+## Step 4: the faithful port of the three decks, on one binary
+
+2026-12-31, commit `6d2bdc73`. No Blood source and no adapter changed, and no binary is new; tests were added, 17 of them, for `summary.py`, which makes this section's figures. The binary `broodfire-2` (sha1 `b31b5f4b392f55d77a6bf54281f6edd92df6b25d`) plays the three decks. Until here each deck's figures were of the binary made for it.
+
+### What was run
+
+anvil-chorus and zada-hedron-grinder on `broodfire-2`, by the settings of broodfire-hatchery's run 4 of step 3 ("The benchmark on `broodfire-2`"): `bench/goldfish_compare.py`, the export's 10,000 games in 16 chunks, four sides in turn (pinned Python, the Python with the owner's speed-up patch, exporter sha1 `b2525297...`, Blood on its own shuffles and on Python's games), one core and then 16 processes, 10 pairs after a warm-up round, each side let in by its records, on 18 cores. The patched exporter's 100,000 further games are those of steps 1 and 2 (`goldfish_parity_patched_run1.json`, `_run3.json`), by the same two exporters. One run at a time.
+
+**broodfire-hatchery was not run again**: its run 4 is on this binary and is the figure, 10 pairs, each round of them quiet (`goldfish_compare_step3_broodfire_run4`).
+
+| Run | Time, UTC | Load as it began | Load before a sample: one core; 16 processes | Quiet rounds of ten: one core; 16 processes | Raw |
+|---|---|---|---|---|---|
+| anvil-chorus, run 1 | 09:43 to 09:56 | 13 | 12 to 29; 18 to 29 | 1; 0 | `goldfish_compare_step4_anvil_run1` |
+| anvil-chorus, run 2 | 10:23 to 10:34 | 16 | 12 to 31; 12 to 17 | 1; 10 | `goldfish_compare_step4_anvil_run2` |
+| zada-hedron-grinder, run 1 | 09:58 to 10:20 | 23 | 9 to 34; 16 to 22 | 2; 2 | `goldfish_compare_step4_zada_run1` |
+| zada-hedron-grinder, run 2 | 10:34 to 10:55 | 17 | 8 to 39; 33 to 52 | 5; 0 | `goldfish_compare_step4_zada_run2` |
+
+- **Other work ran on the machine throughout**, more than in broodfire-hatchery's run (load 4 to 14). Quiet is step 2's rule: every sample of a round at a one-minute load under 18 (`goldfish_quiet_rounds_step4_run1.txt`).
+- **Each deck was run twice, and no third time.** Run 1 of anvil-chorus had one quiet round in 20, and its multiples with 16 processes were up to 15% under those of `anvil-2`, where the pairs of binaries tell of about 5% on one core. Run 1 of zada-hedron-grinder had four in 20, and pinned Python took 16% more CPU time on one core than in run 6 where the patched one took the same. The first runs were to be started at a load under 25; the second ones were set to start under 18.
+- **What is quoted: both runs of a deck, pooled.** CPU time, memory and Python's part: the medians over the 20 pairs of both runs. Wall time: over the quiet rounds of both, with how many there are, and over all 20. A figure over fewer than four rounds is given with their number and is not to be leant on.
+- **Corrected 2026-12-31:** the first presentation of this step quoted one run for each layout, the one with more quiet rounds: run 2, and run 1 for zada-hedron-grinder with 16 processes. That rule was set after run 1 had been read, so it was not independent of the figures. Pooling took its place on 2026-12-31; no run was left out and none was added. Each run's own figures stand beside each other below.
+
+Medians, multiples and shares are made off the samples by `goldfish_step4_scripts/summary.py`; a test holds it to an example worked by hand. It refuses a run that is not whole, and does not pool two runs unless they agree on the deck, the numbers of games and pairs, the binary (label, flags and sha1), the Python's version, the exporter's sha1 of each of the four sides, the digest of the games that each side was let in by, the patched Python's further 100,000 included, and the digest of each side's merged result; the two runs of each deck do. The pooled figures: `goldfish_summary_step4_run3.txt` (`_run2` is the same without the row of the process that asks; `_run4` is by the script as it is now, which compares the Python, Blood's exporters and the games let in too, with each figure the same). Each run by itself, in full: `goldfish_summary_step4_run1.txt`, by the script as it was, which took names for paths. The quiet rounds of each run, and the medians over them, are by step 2's `quiet.py` (`goldfish_quiet_rounds_step4_run1.txt`); `summary.py` pools them by the same rule. Each figure is rounded once, from the median itself; where there is one quiet round, the figure is that one observation and no median.
+
+### The three decks on `broodfire-2`
+
+Over pinned and over patched Python, medians of the paired ratios. **One binary, but not one run**: broodfire-hatchery's was begun between four and five and a quarter hours before the others, on a quieter machine, so a deck is to be set beside another with care.
+
+| | anvil-chorus, both runs | zada-hedron-grinder, both runs | broodfire-hatchery, step 3's run 4 |
+|---|---|---|---|
+| Pairs, and load before a sample: one core; 16 processes | 20; 12 to 31; 12 to 29 | 20; 8 to 39; 16 to 52 | 10; 4 to 6; 4 to 14 |
+| **The engine on Python's exact games, CPU, one core** | **104x and 69x** (104x, 68.7x) | **105x and 75x** (105x, 74.9x) | **66x and 50x** (66.3x, 49.6x) |
+| the same, 16 processes | 109x and 75x (109x, 75.5x) | 119x and 84x (119x, 84.1x) | 83x and 63x (83.2x, 62.6x) |
+| The engine on its own shuffles, CPU, one core | 129x and 85x (129x, 84.8x) | 129x and 85x (129x, 85.1x) | 72x and 54x (72.4x, 54.2x) |
+| the same, 16 processes | 123x and 84x (123x, 84.0x) | 130x and 91x (130x, 91.3x) | 89x and 68x (89.1x, 67.7x) |
+| **End to end on its own shuffles, CPU, one core** | **25x and 17x** (24.6x, 16.5x) | **39x and 26x** (39.1x, 26.0x) | **29x and 22x** (28.7x, 21.5x) |
+| the same, 16 processes | 21x and 14x (20.6x, 14.4x) | 29x and 20x (29.2x, 20.1x) | 27x and 21x (27.2x, 20.6x) |
+| End to end on its own shuffles, wall, one core, quiet rounds | 26x and 16x (26.0x, 16.3x), **two rounds**, load 12 to 14 | 39x and 28x (39.2x, 27.6x), 7 rounds, load 8 to 16 | 29x and 22x (28.7x, 21.5x), 10 rounds, load 4 to 6 |
+| the same, all rounds | 24x and 16x (24.3x, 16.3x), 20 rounds, load 12 to 31 | 40x and 26x (40.3x, 26.2x), 20 rounds, load 8 to 39 | the same ten |
+| End to end on its own shuffles, wall, 16 processes, quiet rounds | 2.3x and 1.5x (2.25x, 1.55x), 10 rounds, load 12 to 17 | 3.2x and 2.1x (3.25x, 2.08x), **two rounds**, load 16 to 18 | 2.6x and 2.0x (2.60x, 1.99x), 10 rounds, load 4 to 14 |
+| the same, all rounds | 2.4x and 1.6x (2.43x, 1.63x), 20 rounds, load 12 to 29 | 3.3x and 2.4x (3.26x, 2.36x), 20 rounds, load 16 to 52 | the same ten |
+| End to end, peak memory, one core, an upper bound for Blood | -1.6x on both (108.9 MiB for 67.2 and 69.3) | -1.7x and -1.6x (109.5 MiB for 65.8 and 66.5) | -1.5x on both (109.3 MiB for 71.1 and 72.1) |
+| the same, 16 processes, an upper bound for each side | 5.1x and 5.0x less (152.0 MiB for 768.7 and 762.4) | 4.9x less on both (153.6 MiB for 757.5 and 757.6) | 5.0x and 4.9x less (154.4 MiB for 773.9 and 764.0) |
+| Python's part of Blood's CPU time end to end, own shuffles: one core; 16 processes | 81%; 83% (80.7%, 83.1%) | 69%; 78% (69.2%, 78.0%) | 60%; 69% (60.3%, 69.5%) |
+| the same, on Python's games | 90%; 91% (90.3%, 90.5%) | 85%; 87% (85.0%, 86.9%) | 79%; 82% (79.1%, 81.6%) |
+
+- A figure and the one in brackets are both rounded from the median itself: 1.549 is 1.5x and 1.55x.
+- In seconds on one core, pinned Python, patched Python and Blood on the same games, medians: anvil-chorus 23.04, 15.36 and 0.212; zada-hedron-grinder 43.82, 30.29 and 0.408; broodfire-hatchery 30.98, 23.19 and 0.467.
+- **On Python's games with 16 processes Blood loses to the patched Python in wall time end to end, on each of the three decks, in the quiet rounds**: anvil-chorus -1.5x (-1.49x; 10 rounds, load 12 to 17), zada-hedron-grinder -1.05x (two rounds, load 16 to 18, one lost and one level: -1.10x and 1.01x) and broodfire-hatchery -1.04x (10 rounds, load 4 to 14). Over all 20 rounds it is -1.3x for anvil-chorus (-1.34x; load 12 to 29), and for zada-hedron-grinder alone a gain, 1.17x (load 16 to 52). Over pinned Python, quiet rounds and then all: anvil-chorus -1.02x and 1.06x, zada-hedron-grinder 1.50x and 1.59x, broodfire-hatchery 1.26x, all quiet. An export would play the binary's own shuffles, the rows above.
+- The peaks are the processes' own, added, and need not meet.
+
+### The two runs beside each other
+
+Over pinned and patched Python, each run's own medians, ten rounds, then the 20 pooled. A figure over quiet rounds has their number; those marked "one", anvil-chorus's on one core in each run, are single observations and not medians:
+
+| | anvil-chorus, run 1 | run 2 | both | zada-hedron-grinder, run 1 | run 2 | both |
+|---|---|---|---|---|---|---|
+| The engine on the same games, one core | 103x, 68.7x | 105x, 69.9x | **104x, 68.7x** | 116x, 73.4x | 99.9x, 75.2x | **105x, 74.9x** |
+| the same, 16 processes | 105x, 70.9x | 113x, 77.9x | **109x, 75.5x** | 120x, 83.7x | 118x, 84.7x | **119x, 84.1x** |
+| The engine on its own shuffles, one core | 128x, 84.2x | 129x, 85.5x | **129x, 84.8x** | 134x, 84.8x | 118x, 88.5x | **129x, 85.1x** |
+| the same, 16 processes | 117x, 81.7x | 136x, 92.7x | **123x, 84.0x** | 131x, 92.9x | 130x, 91.0x | **130x, 91.3x** |
+| End to end on its own shuffles, CPU, one core | 24.5x, 16.6x | 25.0x, 16.4x | **24.6x, 16.5x** | 41.1x, 26.0x | 37.5x, 27.3x | **39.1x, 26.0x** |
+| the same, 16 processes | 19.9x, 13.9x | 22.8x, 15.6x | **20.6x, 14.4x** | 29.3x, 20.8x | 28.5x, 19.6x | **29.2x, 20.1x** |
+| End to end, wall, one core, all rounds | 22.9x, 16.3x | 26.1x, 16.3x | **24.3x, 16.3x** | 41.6x, 25.3x | 37.6x, 28.5x | **40.3x, 26.2x** |
+| the same, quiet rounds | 25.7x, 14.9x (one) | 26.3x, 17.8x (one) | **26.0x, 16.3x** (two) | 46.8x, 27.5x (two) | 35.9x, 27.6x (5) | **39.2x, 27.6x** (7) |
+| End to end, wall, 16 processes, all rounds | 2.73x, 1.87x | 2.25x, 1.55x | **2.43x, 1.63x** | 3.25x, 2.26x | 3.34x, 2.37x | **3.26x, 2.36x** |
+| the same, quiet rounds | none | 2.25x, 1.55x (10) | **2.25x, 1.55x** (10) | 3.25x, 2.08x (two) | none | **3.25x, 2.08x** (two) |
+
+By the sides' medians alone, not by pairs, the pooled wall time on one core is 26.0x and 17.6x for anvil-chorus and 42.3x and 28.7x for zada-hedron-grinder: with a load that changes within a round the two ways differ.
+
+### The runs pooled, in full
+
+Median (least to most) over the 20 rounds of both runs, the multiples round by round; the peaks of the processes added. anvil-chorus, one core, load 12 to 31:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 23.04 (18.53 to 29.79) | 15.36 (12.48 to 17.47) | 0.180 (0.155 to 0.195) | 0.212 (0.191 to 0.238) |
+| over pinned | | 1.49x (1.21x to 2.28x) | 129x (104x to 189x) | 104x (84.0x to 147x) |
+| over patched | | | 84.8x (79.4x to 94.2x) | 68.7x (62.0x to 78.3x) |
+| End to end, CPU s | 23.04 (18.53 to 29.80) | 15.37 (12.48 to 17.47) | 0.920 (0.780 to 1.033) | 2.227 (1.939 to 2.473) |
+| over pinned | | 1.49x (1.21x to 2.28x) | 24.6x (20.1x to 38.1x) | 10.0x (8.25x to 14.6x) |
+| over patched | | | 16.5x (15.2x to 18.2x) | 6.76x (6.25x to 7.36x) |
+| End to end, wall s | 26.36 (18.56 to 44.96) | 17.79 (12.53 to 29.15) | 1.012 (0.781 to 2.098) | 2.441 (1.940 to 4.803) |
+| over pinned | | 1.47x (-1.13x to 3.41x) | 24.3x (14.9x to 57.3x) | 9.52x (6.27x to 21.7x) |
+| over patched | | | 16.3x (13.9x to 24.9x) | 6.53x (5.51x to 10.3x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 67.2 (65.4 to 71.9) | 69.3 (52.1 to 73.6) | 108.9 (106.9 to 113.0) | 168.4 (152.9 to 173.3) |
+| over pinned | | -1.03x (-1.12x to 1.30x) | -1.62x (-1.69x to -1.49x) | -2.48x (-2.58x to -2.25x) |
+| over patched | | | -1.56x (-2.17x to -1.47x) | -2.39x (-2.94x to -2.30x) |
+| Peak memory of what plays, MiB | 54.0 (50.8 to 59.7) | 56.0 (50.1 to 59.6) | 11.3 (10.1 to 12.9) | 38.0 (36.9 to 39.0) |
+| over pinned | | 1.00x (-1.17x to 1.09x) | 4.71x (4.02x to 5.45x) | 1.43x (1.34x to 1.60x) |
+| over patched | | | 5.01x (4.05x to 5.72x) | 1.49x (1.30x to 1.61x) |
+| Peak memory of the Python process that asks, MiB | 67.2 (65.4 to 71.9) | 69.3 (52.1 to 73.6) | 97.4 (95.5 to 100.1) | 130.2 (114.6 to 134.2) |
+| over pinned | | -1.03x (-1.12x to 1.30x) | -1.45x (-1.52x to -1.34x) | -1.92x (-2.00x to -1.69x) |
+| over patched | | | -1.41x (-1.92x to -1.32x) | -1.86x (-2.20x to -1.73x) |
+
+anvil-chorus, 16 processes, a chunk each, load 12 to 29:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 26.77 (25.03 to 28.77) | 18.42 (17.57 to 19.98) | 0.220 (0.189 to 0.244) | 0.243 (0.224 to 0.286) |
+| over pinned | | 1.46x (1.37x to 1.53x) | 123x (115x to 142x) | 109x (94.3x to 120x) |
+| over patched | | | 84.0x (77.9x to 95.6x) | 75.5x (65.6x to 81.8x) |
+| End to end, CPU s | 26.77 (25.03 to 28.78) | 18.42 (17.57 to 19.99) | 1.285 (1.127 to 1.471) | 2.520 (2.367 to 2.925) |
+| over pinned | | 1.46x (1.37x to 1.53x) | 20.6x (18.6x to 23.7x) | 10.4x (9.02x to 11.3x) |
+| over patched | | | 14.4x (13.1x to 16.1x) | 7.06x (6.26x to 7.74x) |
+| End to end, wall s | 2.392 (1.853 to 4.636) | 1.797 (1.321 to 3.133) | 1.105 (0.926 to 1.343) | 2.282 (2.118 to 2.940) |
+| over pinned | | 1.44x (-1.12x to 2.11x) | 2.43x (1.63x to 4.18x) | 1.06x (-1.32x to 1.80x) |
+| over patched | | | 1.63x (1.33x to 2.82x) | -1.34x (-1.71x to 1.37x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 768.7 (767.0 to 771.6) | 762.4 (760.3 to 763.7) | 152.0 (149.4 to 156.5) | 203.8 (198.0 to 211.8) |
+| over pinned | | 1.01x (1.00x to 1.01x) | 5.05x (4.91x to 5.15x) | 3.77x (3.64x to 3.90x) |
+| over patched | | | 5.02x (4.87x to 5.10x) | 3.74x (3.60x to 3.85x) |
+| Peak memory of what plays, MiB | 703.5 (702.3 to 704.6) | 697.1 (695.6 to 698.3) | 58.8 (57.9 to 60.5) | 81.4 (80.1 to 83.4) |
+| over pinned | | 1.01x (1.01x to 1.01x) | 12.0x (11.6x to 12.2x) | 8.64x (8.43x to 8.78x) |
+| over patched | | | 11.9x (11.5x to 12.0x) | 8.56x (8.36x to 8.70x) |
+| Peak memory of the Python process that asks, MiB | 65.3 (64.4 to 68.3) | 65.3 (64.4 to 66.6) | 93.5 (91.0 to 96.0) | 122.5 (117.7 to 129.6) |
+| over pinned | | 1.00x (-1.03x to 1.04x) | -1.43x (-1.49x to -1.36x) | -1.89x (-1.98x to -1.75x) |
+| over patched | | | -1.43x (-1.47x to -1.41x) | -1.88x (-1.99x to -1.80x) |
+
+zada-hedron-grinder, one core, load 8 to 39:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 43.82 (34.82 to 53.89) | 30.29 (24.19 to 40.07) | 0.347 (0.311 to 0.385) | 0.408 (0.353 to 0.439) |
+| over pinned | | 1.43x (1.01x to 1.86x) | 129x (98.2x to 152x) | 105x (88.2x to 132x) |
+| over patched | | | 85.1x (67.1x to 110x) | 74.9x (60.4x to 91.4x) |
+| End to end, CPU s | 43.82 (34.82 to 53.90) | 30.29 (24.19 to 40.08) | 1.127 (0.971 to 1.312) | 2.730 (2.343 to 3.136) |
+| over pinned | | 1.43x (1.01x to 1.86x) | 39.1x (29.8x to 46.6x) | 16.1x (12.6x to 20.1x) |
+| over patched | | | 26.0x (22.9x to 35.0x) | 11.0x (8.92x to 14.1x) |
+| End to end, wall s | 51.32 (34.93 to 92.15) | 34.79 (24.21 to 71.74) | 1.213 (0.972 to 3.430) | 2.940 (2.345 to 5.993) |
+| over pinned | | 1.43x (-1.25x to 2.19x) | 40.3x (16.7x to 78.1x) | 15.0x (7.37x to 34.7x) |
+| over patched | | | 26.2x (10.7x to 67.2x) | 10.9x (6.14x to 26.1x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 65.8 (59.8 to 72.2) | 66.5 (64.6 to 71.7) | 109.5 (108.0 to 113.8) | 176.9 (165.8 to 179.4) |
+| over pinned | | 1.00x (-1.11x to 1.09x) | -1.66x (-1.84x to -1.53x) | -2.60x (-2.99x to -2.36x) |
+| over patched | | | -1.65x (-1.71x to -1.54x) | -2.66x (-2.74x to -2.40x) |
+| Peak memory of what plays, MiB | 51.1 (49.1 to 58.8) | 51.8 (48.9 to 58.9) | 11.6 (10.7 to 13.0) | 42.4 (41.0 to 43.8) |
+| over pinned | | 1.01x (-1.18x to 1.13x) | 4.47x (3.87x to 5.09x) | 1.22x (1.15x to 1.42x) |
+| over patched | | | 4.60x (3.75x to 4.97x) | 1.23x (1.14x to 1.40x) |
+| Peak memory of the Python process that asks, MiB | 65.8 (59.8 to 72.2) | 66.5 (64.6 to 71.7) | 98.1 (96.6 to 102.0) | 135.0 (123.1 to 136.9) |
+| over pinned | | 1.00x (-1.11x to 1.09x) | -1.48x (-1.64x to -1.38x) | -1.98x (-2.27x to -1.75x) |
+| over patched | | | -1.47x (-1.52x to -1.37x) | -2.03x (-2.09x to -1.80x) |
+
+zada-hedron-grinder, 16 processes, load 16 to 52:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 48.73 (46.18 to 60.12) | 34.56 (32.81 to 42.32) | 0.385 (0.343 to 0.442) | 0.415 (0.383 to 0.487) |
+| over pinned | | 1.41x (1.34x to 1.52x) | 130x (118x to 145x) | 119x (106x to 130x) |
+| over patched | | | 91.3x (85.7x to 100x) | 84.1x (76.1x to 91.0x) |
+| End to end, CPU s | 48.73 (46.18 to 60.13) | 34.57 (32.81 to 42.32) | 1.753 (1.517 to 2.190) | 3.169 (2.905 to 3.909) |
+| over pinned | | 1.41x (1.34x to 1.52x) | 29.2x (25.1x to 32.5x) | 15.4x (13.4x to 17.1x) |
+| over patched | | | 20.1x (18.2x to 22.9x) | 10.9x (9.54x to 12.0x) |
+| End to end, wall s | 4.310 (3.196 to 23.325) | 3.307 (2.363 to 13.502) | 1.360 (1.169 to 2.440) | 2.736 (2.500 to 4.452) |
+| over pinned | | 1.41x (-1.07x to 1.98x) | 3.26x (2.68x to 11.1x) | 1.59x (1.23x to 6.73x) |
+| over patched | | | 2.36x (1.95x to 6.21x) | 1.17x (-1.10x to 3.39x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 757.5 (664.9 to 764.5) | 757.6 (665.3 to 760.2) | 153.6 (148.2 to 157.4) | 212.7 (201.6 to 219.9) |
+| over pinned | | 1.00x (-1.11x to 1.04x) | 4.91x (4.36x to 5.01x) | 3.53x (3.13x to 3.73x) |
+| over patched | | | 4.92x (4.44x to 5.00x) | 3.55x (3.25x to 3.70x) |
+| Peak memory of what plays, MiB | 692.3 (617.8 to 693.5) | 692.4 (619.0 to 693.6) | 59.8 (57.8 to 61.2) | 85.3 (84.8 to 88.8) |
+| over pinned | | 1.00x (-1.09x to 1.03x) | 11.5x (10.3x to 11.8x) | 7.94x (7.01x to 8.16x) |
+| over patched | | | 11.5x (10.4x to 11.8x) | 8.06x (7.03x to 8.16x) |
+| Peak memory of the Python process that asks, MiB | 65.0 (46.4 to 71.5) | 64.9 (46.3 to 66.6) | 93.8 (89.8 to 96.9) | 127.6 (114.7 to 131.4) |
+| over pinned | | 1.00x (-1.43x to 1.12x) | -1.45x (-2.07x to -1.31x) | -1.98x (-2.76x to -1.62x) |
+| over patched | | | -1.45x (-1.94x to -1.41x) | -1.97x (-2.49x to -1.77x) |
+
+broodfire-hatchery's: "The benchmark on `broodfire-2`", above.
+
+### How the two decks moved from their own binaries' runs
+
+The engine alone, CPU: the 20 pairs on `broodfire-2` beside the ten of run 4 on `anvil-2` and of run 6 on `zada-3`. A side's change is that of its median between runs at other hours and loads:
+
+| | anvil-chorus, one core | 16 processes | zada-hedron-grinder, one core | 16 processes |
+|---|---|---|---|---|
+| **Python's exact games**, over pinned Python, by pairs | 107x to 104x (-3.1%) | 115x to 109x (-5.2%) | 109x to 105x (-3.0%) | 120x to 119x (-1.0%) |
+| over patched Python, by pairs | 72.1x to 68.7x (-4.7%) | 79.0x to 75.5x (-4.4%) | 73.7x to 74.9x (+1.7%) | 85.3x to 84.1x (-1.5%) |
+| Blood's median | +5.8% | +6.8% | +4.6% | -0.6% |
+| **Its own shuffles**, over pinned Python, by pairs | 136x to 129x (-4.7%) | 136x to 123x (-9.7%) | 123x to 129x (+4.8%) | 130x to 130x (+0.3%) |
+| over patched Python, by pairs | 91.5x to 84.8x (-7.4%) | 93.4x to 84.0x (-10.0%) | 83.6x to 85.1x (+1.8%) | 95.5x to 91.3x (-4.4%) |
+| Blood's median | +11.7% | +12.5% | 0.0% | +1.3% |
+| Pinned Python's median | +6.9% | +1.2% | +10.9% | -2.5% |
+| Patched Python's median | +6.2% | +1.4% | +2.9% | -1.6% |
+| **What the binary costs, by pairs of binaries in turn**, one core, own shuffles, 100,000 games | **+2.0%, then +2.7%** | not measured | **+2.8%** | not measured |
+
+- **The later binaries cost anvil-chorus some 5% of CPU time and zada-hedron-grinder 2.8%**: `zada-3` over `anvil-2` +2.0% (-8.1% to +9.4%; `goldfish_pairs_anvil_run3.txt`), `broodfire-2` over `zada-3` +2.7% and +2.8% (`goldfish_pairs_step3_anvil_run5.txt`, `goldfish_pairs_step3_zada_run5.txt`). The 5% is the two multiplied; `broodfire-2` was not set beside `anvil-2`. The pairs are on the binary's own shuffles, so those rows are the ones to set beside them.
+- **Python's own difference between runs is as large, or larger.** The same exporter, the same games, one core: pinned Python took 21.55 s, 22.94 s and 23.07 s for anvil-chorus (run 4, runs 1 and 2 here), and 39.52 s, 45.79 s and 40.49 s for zada-hedron-grinder; the patched one 14.46 s, 15.41 s and 15.36 s, and 29.42 s, 29.51 s and 30.69 s.
+- So these multiples do not measure the binary's cost. Of the 16, the eight on Python's games are within 5.2% of the runs before; on the binary's own shuffles the four on one core are within 7.4%, and with 16 processes zada-hedron-grinder's are within 4.4% and anvil-chorus's 9.7% and 10.0% lower, which the next point takes apart. Each of the 16 had its earlier median inside the range of the 20 rounds here. On one core anvil-chorus's direction is the pairs'; for zada-hedron-grinder three of its four there rose, where the pairs tell of 2.8% more time. What the binaries cost with 16 processes was not measured.
+- **anvil-chorus on its own shuffles with 16 processes: the pooled figure stands between two runs that differ.** Against 136x and 93.4x in run 4 on `anvil-2` (load 9 to 20), run 1 has 117x and 81.7x, and run 2 has 136x and 92.7x; pooled, 123x and 84.0x. The fall is run 1's alone (load 18 to 29: -13.8% and -12.6%); run 2 (12 to 17) is level (-0.1% and -0.7%). Blood's median was 0.195 s in run 4, 0.223 s in run 1 (+14.1%) and 0.196 s in run 2 (+0.1%). That load is the cause is inferred. Single rounds of the two runs overlap: 115x to 130x and 115x to 142x over pinned Python.
+- End to end on their own shuffles, CPU, one core: anvil-chorus 25.8x to 24.6x and 17.2x to 16.5x; zada-hedron-grinder 38.4x to 39.1x and 26.2x to 26.0x. With 16 processes: anvil-chorus 23.4x to 20.6x (-12.1%) and 16.1x to 14.4x (-10.1%), again mostly run 1's (-15.0% and -13.3%, against -2.5% and -3.0% in run 2); zada-hedron-grinder 30.5x to 29.2x (-4.2%) and 22.3x to 20.1x (-9.8%), over patched Python more in run 2 (load 33 to 52: -12.1%) than in run 1 (16 to 22: -7.0%).
+- **The binary's peak memory is more on this binary**, own shuffles, medians. One core: anvil-chorus 9.3 to 11.3 MiB (+22%), zada-hedron-grinder 9.9 to 11.6 (+17%); end to end, with the Python process that asks, 3.0% and 0.9% more. 16 processes, the binaries' peaks added: 47.7 to 58.8 MiB (+23%) and 52.0 to 59.8 (+15%); end to end 138.3 to 152.0 MiB (+9.9%) and 145.5 to 153.6 (+5.6%). Why was not looked at.
+
+### What the summary says
+
+**The gain of the faithful port on the games that were checked, before any tuning**, like for like and on one core, is 104x (anvil-chorus), 105x (zada-hedron-grinder) and 66x (broodfire-hatchery) less CPU time than the exporter, and 69x, 75x and 50x less than the exporter with the owner's patch. It is one combined gain: of the language, of the layout of the data (typed numbers, structs and sets of bits for names and dictionaries), and of work left out under the owner's policy. The three were not measured apart, and what repeating the work left out would cost is not known:
+
+- Python's bookkeeping passes over its dictionaries are not repeated (decision 5); sums are made once or kept as they grow (decision 7); small look-ups that nothing counts may be made otherwise (decision 8). By the approximate inventory by counts of elements the port leaves out 46%, 47% and 36% of what Python goes through in a game. **What that is in time was not measured**, so no share of the multiples is put down to it.
+- Every record, every question of a payment and every counter that was compared is Python's, on the games compared.
+
+**Where the binary's time goes**, by the profiles on record. None is of `broodfire-2`, and none was made here:
+
+| Share of the samples | anvil-chorus on `anvil-2` (`goldfish_profile_run2.txt`) | zada-hedron-grinder on `zada-3` (`goldfish_profile_run4.txt`) | broodfire-hatchery on `broodfire-1` (`goldfish_profile_step3_run1.txt`) |
+|---|---|---|---|
+| The search for a payment | **25%** | 20% | **39%** |
+| The assembly lines | 22%, with their sets | **26%** | 9% |
+| The combo lines | none in the deck | 19% | 1% |
+| The zones as sets, for the lines | in the row above it | 5% | 2% |
+| The board read for mana | 16% | 7% | 4% |
+| Combats; the hatch engine | not told apart | not told apart | 16%; 10% |
+
+**What is left, for step 5 to choose from** (a pointer, not a plan):
+
+- **Outside the binary: Python's part** of an end-to-end run, 0.744 of 0.920 s of CPU time for anvil-chorus, 0.785 of 1.127 for zada-hedron-grinder and 0.651 of 1.080 for broodfire-hatchery, medians, one core, own shuffles. It is the tables, the request, the answer read, checked and turned into the chunks' figures, and the merge. How it divides among them is not in this ledger; that the answer's conversion is most of it is inferred, from the 10,000 records it goes through. An engine that took no time at all would make the whole 1.2x, 1.4x and 1.7x faster and no more, by arithmetic.
+- **Inside the binary: the search for a payment**, first for broodfire-hatchery on `broodfire-1` (39%) and, narrowly, for anvil-chorus on `anvil-2` (25%, the assembly lines 22%), and second for zada-hedron-grinder on `zada-3` (20%, the assembly lines 26%); and the lines with their sets, of which the library made into a set where nothing reads it is 9.0% and 7.6% of the instructions for anvil-chorus and zada-hedron-grinder on `zada-3` ("anvil-chorus on `zada-3`"). That set is a candidate for the first change.
+- Which comes first waits for a profile of `broodfire-2` for each deck, and for a measurement of how Python's part divides.
+
+### Tests
+
+`tests/test_stages.py` and `tests/test_goldfish_bench.py`, with `BLOOD_PARITY_GAMES=320`, a setting that these two files do not play by:
+
+| | Result | Time | Load | Raw |
+|---|---|---|---|---|
+| Before `summary.py` had tests, 11:00 to 11:02 UTC | 51 passed (14 and 37) | 85.60 s | 7 before and after | `goldfish_tests_step4_run1.txt` |
+| With its first 13, 11:13 to 11:15 | 64 passed (14 and 50) | 128.59 s | 34 before, 21 after | `goldfish_tests_step4_run2.txt` |
+| **As they stand, 17 of them**, 11:23 to 11:25 | 68 passed (14 and 54) | 133.00 s | 41 before, 32 after | `goldfish_tests_step4_run3.txt` |
+
+In the worked example each side, layout and round has seconds of its own, so that the median of the ratios, the ratio of the medians and the median of the two runs' medians are three numbers. Each expected line was seen to be missing from the output of at least one wrong script, among them scripts that took either of the two others for the median of the ratios, read one run of the two, kept the warm-up, called a load of 18.0 quiet, exchanged sides or layouts, or rounded twice; and each comparison between runs that has a case, taken out, failed that case (raw output not kept). The number of games has none of its own. The rest of the suite was not run: no source and no adapter changed.

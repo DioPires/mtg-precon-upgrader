@@ -587,3 +587,184 @@ def test_samples_that_disagree_stop_the_timing():
         goldfish_baseline.result_of("anvil-chorus", samples)
     samples[-1]["fingerprint"] = "a"
     assert goldfish_baseline.result_of("anvil-chorus", samples)["fingerprint"] == "a"
+
+
+# --- Step 4's figures off the samples ---
+
+SUMMARY = BENCH / "results/goldfish_step4_scripts/summary.py"
+
+
+ONE_CORE, PROCESSES = "one_core", "processes"
+# By layout, of the four sides in the order of SIDES: the peaks end to end, of what plays, of the process that asks.
+PEAKS = {ONE_CORE: ((60, 50, 90, 120), (40, 30, 10, 20), (55, 45, 80, 110)),
+         PROCESSES: ((600, 540, 120, 200), (500, 450, 50, 100), (65, 64, 90, 128))}
+# Whose load tells whether a round is quiet; the three others' is 2.
+LOADED = {ONE_CORE: "patched", PROCESSES: "recorded"}
+
+
+def made_up_run(path: Path, started: str, rounds: dict, engine: dict) -> dict:
+    """A run by layout: ``rounds``, each the four sides' wall seconds and a load; ``engine``, what part of its own CPU
+    time each Blood's engine takes. A Python takes twice its wall time in CPU time, Blood once."""
+    sides = ("pinned", "patched", "shuffled", "recorded")
+
+    def sample(layout, number, side):
+        place = sides.index(side)
+        # The warm-up is of seconds that no figure may hold.
+        row = rounds[layout][number - 1] if number else (10**6, 10**5, 10**-3, 10**-4, 1)
+        cpu = row[place] * (2 if place < 2 else 1)
+        whole, own, asks = (peaks[place] for peaks in PEAKS[layout])
+        return {"layout": layout, "side": side, "round": number, "end_to_end_wall_s": row[place],
+                "end_to_end_cpu_s": cpu, "engine_cpu_s": cpu * (1 if place < 2 else engine[layout][place - 2]),
+                "end_to_end_peak_mib": whole, "peak_mib": own, "driver_peak_mib": asks,
+                "loadavg_before": [row[4] if side == LOADED[layout] else 2, 0, 0],
+                "fingerprint": "own" if side == "shuffled" else "python's"}
+    admitted = {side: {"exporter_sha1": "patch" if side == "patched" else "pin", "games": f"games of {side}"}
+                for side in sides}
+    admitted["patched"]["further"] = {"games": 100, "records": "further"}
+    report = {"cpu_count": 18, "started": started, "deck": "a deck", "games": 16, "pairs": len(rounds[ONE_CORE]),
+              "python": "3.13", "binary": {"label": "one", "flags": [], "sha1": "a"}, "admitted": admitted,
+              "samples": [sample(layout, number, side) for layout in (ONE_CORE, PROCESSES)
+                          for number in range(len(rounds[ONE_CORE]) + 1) for side in goldfish_compare.SIDES]}
+    path.write_text(json.dumps(report))
+    return report
+
+
+@pytest.fixture
+def two_runs(tmp_path):
+    first, second = tmp_path / "first.json", tmp_path / "second.json"
+    # Pinned, patched, shuffled, recorded, load. Behind a round, pinned and patched over shuffled; over recorded.
+    made_up_run(first, "at 1", {
+        ONE_CORE: [(20, 12, 2, 4, 17.9),                    # 10, 6; 5, 3; quiet
+                   (20, 8, 1, 2, 18.0),                     # 20, 8; 10, 4; 18.0 is not under 18
+                   (360, 200, 4, 5, 40)],                   # 90, 50; 72, 40
+        PROCESSES: [(12, 9, 3, 6, 20),                      # 4, 3; 2, 1.5
+                    (14, 7, 2, 7, 25),                      # 7, 3.5; 2, 1
+                    (18, 6, 1, 3, 19)]},                    # 18, 6; 6, 2
+        {ONE_CORE: (1 / 4, 1 / 10), PROCESSES: (1 / 5, 1 / 2)})
+    made_up_run(second, "at 2", {
+        ONE_CORE: [(150, 100, 5, 10, 3),                    # 30, 20; 15, 10; quiet
+                   (120, 60, 3, 8, 30),                     # 40, 20; 15, 7.5
+                   (100, 70, 2, 4, 4)],                     # 50, 35; 25, 17.5; quiet
+        PROCESSES: [(40, 30, 5, 10, 31),                    # 8, 6; 4, 3
+                    (36, 20, 4, 5, 6),                      # 9, 5; 7.2, 4; quiet
+                    (22, 16, 2, 1, 18)]},                   # 11, 8; 22, 16
+        {ONE_CORE: (1 / 2, 1 / 5), PROCESSES: (1 / 10, 1 / 4)})
+    return first, second
+
+
+def summed_up(asked: str) -> subprocess.CompletedProcess:
+    return script(SUMMARY, asked)
+
+
+def test_the_medians_of_two_runs_are_of_their_rounds_together(two_runs):
+    first, second = two_runs
+    done = summed_up(f"{first}+{second}")
+    assert done.returncode == 0, done.stderr
+    one_core, processes = done.stdout.split("\n## ")[1:]
+    assert one_core.startswith("first + second, one_core, 6 rounds, load 2.0 to 40.0 before a sample\n")
+    assert processes.startswith("first + second, processes, 6 rounds, load 2.0 to 31.0 before a sample\n")
+
+    def holds(text, *lines):
+        assert [line for line in lines if line not in text] == []
+    # Pinned over shuffled 10, 20, 30, 40, 50, 90: 35. The runs' medians, 20 and 40, would give 30; the sides', 110
+    # and 2.5, 44. Patched 6, 8, 20, 20, 35, 50: 20, not 14, nor 26 of 65 and 2.5.
+    holds(one_core, "| End to end, wall s | 110.00 (20.00 to 360.00) | 65.00 (8.00 to 200.00) | "
+          "2.500 (1.000 to 5.000) | 4.500 (2.000 to 10.000) |",
+          "| End to end, CPU s | 220.00 (40.00 to 720.00) | 130.00 (16.00 to 400.00) | 2.500 (1.000 to 5.000) |",
+          "end_to_end_wall_s 35x and 20x (35.0x, 20.0x), by the sides' medians 44.0x, 26.0x;",
+          "end_to_end_cpu_s 70x and 40x (70.0x, 40.0x), by the sides' medians 88.0x, 52.0x;",
+          # Python's 2 over a quarter of Blood's second and then over a half: 80, 160, 720 and 120, 160, 200.
+          "shuffled, over pinned and patched: engine_cpu_s 160x and 80x (160x, 80.0x), by the sides' medians 220x, "
+          "130x;",
+          "end_to_end_peak_mib -1.5x and -1.8x (-1.50x, -1.80x)", "; peak_mib 4.0x and 3.0x (4.00x, 3.00x)",
+          "; driver_peak_mib -1.5x and -1.8x (-1.45x, -1.78x)",
+          # Three quarters and then a half: 62.5%. The medians' own part, 1.5 of 2.5 s, would be 60%.
+          "shuffled: Python's part of the CPU time end to end: 62%, 62.5% (50.0% to 75.0%), s 1.500 (0.750 to 3.000)",
+          # Over recorded 5, 10, 15, 15, 25, 72: 15, and 3, 4, 7.5, 10, 17.5, 40: 8.75.
+          "end_to_end_wall_s 15x and 8.8x (15.0x, 8.75x), by the sides' medians 24.4x, 14.4x;",
+          "recorded, over pinned and patched: engine_cpu_s 175x and 90x (175x, 90.0x)",
+          "recorded: Python's part of the CPU time end to end: 85%, 85.0% (80.0% to 90.0%), s 4.050 (1.800 to 8.000)")
+    # Over shuffled 4, 7, 8, 9, 11, 18: 8.5, not 8 of the runs' 7 and 9, nor 8 of 20 and 2.5; 3, 3.5, 5, 6, 6, 8: 5.5.
+    holds(processes, "| End to end, wall s | 20.00 (12.00 to 40.00) | 12.50 (6.00 to 30.00) | "
+          "2.500 (1.000 to 5.000) | 5.500 (1.000 to 10.000) |",
+          "end_to_end_wall_s 8.5x and 5.5x (8.50x, 5.50x), by the sides' medians 8.00x, 5.00x;",
+          "end_to_end_cpu_s 17x and 11x (17.0x, 11.0x), by the sides' medians 16.0x, 10.0x;",
+          "shuffled, over pinned and patched: engine_cpu_s 170x and 80x (170x, 80.0x)",
+          "end_to_end_peak_mib 5.0x and 4.5x (5.00x, 4.50x)", "; peak_mib 10x and 9.0x (10.0x, 9.00x)",
+          "shuffled: Python's part of the CPU time end to end: 85%, 85.0% (80.0% to 90.0%), s 2.100 (0.800 to 4.500)",
+          # Over recorded 2, 2, 4, 6, 7.2, 22: 5; 1, 1.5, 2, 3, 4, 16: 2.5.
+          "end_to_end_wall_s 5.0x and 2.5x (5.00x, 2.50x), by the sides' medians 3.64x, 2.27x;",
+          "recorded, over pinned and patched: engine_cpu_s 28x and 16x (28.0x, 16.0x)",
+          "recorded: Python's part of the CPU time end to end: 62%, 62.5% (50.0% to 75.0%), s 3.250 (0.750 to 7.500)")
+    # The quiet rounds. One core: the first run's one, 10; the second's 30 and 50, 40; the three together, 30.
+    holds(one_core, "together, wall end to end, all rounds: 6, load 2.0 to 40.0; shuffled over pinned 35.0x (10.0x to "
+          "90.0x), over patched 20.0x (6.00x to 50.0x), quoted 35x and 20x (35.0x, 20.0x); recorded over pinned 15.0x "
+          "(5.00x to 72.0x), over patched 8.75x (3.00x to 40.0x)",
+          "together, wall end to end, quiet rounds: 3, load 2.0 to 17.9; shuffled over pinned 30.0x (10.0x to 50.0x), "
+          "over patched 20.0x (6.00x to 35.0x), quoted 30x and 20x (30.0x, 20.0x); recorded over pinned 15.0x "
+          "(5.00x to 25.0x), over patched 10.0x (3.00x to 17.5x)",
+          "first, wall end to end, all rounds: 3, load 2.0 to 40.0; shuffled over pinned 20.0x (10.0x to 90.0x)",
+          "first, wall end to end, quiet rounds: 1, load 2.0 to 17.9; shuffled over pinned 10.0x (10.0x to 10.0x)",
+          "second, wall end to end, all rounds: 3, load 2.0 to 30.0; shuffled over pinned 40.0x (30.0x to 50.0x)",
+          "second, wall end to end, quiet rounds: 2, load 2.0 to 4.0; shuffled over pinned 40.0x (30.0x to 50.0x), "
+          "over patched 27.5x (20.0x to 35.0x)")
+    # With 16 processes one round of the second run alone.
+    holds(processes, "together, wall end to end, quiet rounds: 1, load 2.0 to 6.0; shuffled over pinned 9.00x (9.00x "
+          "to 9.00x), over patched 5.00x (5.00x to 5.00x)", "first, wall end to end, quiet rounds: 0\n",
+          "second, wall end to end, quiet rounds: 1, load 2.0 to 6.0; shuffled over pinned 9.00x")
+
+
+def test_a_figure_is_rounded_once(tmp_path):
+    # 1.549 is 1.5, and 17.46 is 17; by way of 1.55 and 17.5 they would be 1.6 and 18.
+    for wall, said in ((3.098, "3.1x and 1.5x (3.10x, 1.55x)"), (34.92, "35x and 17x (34.9x, 17.5x)")):
+        rounds = [(wall, wall / 2, 1, 1, 1)]
+        made_up_run(tmp_path / f"{wall}.json", "at 1", {ONE_CORE: rounds, PROCESSES: rounds},
+                    {ONE_CORE: (1, 1), PROCESSES: (1, 1)})
+        assert f"quoted {said}" in summed_up(tmp_path / f"{wall}.json").stdout
+
+
+def test_how_pooled_runs_differ_from_one(two_runs):
+    first, second = two_runs
+    said = summed_up(f"{first},{first}+{second}").stdout
+    # Medians of the first run and of both, CPU s: 40 to 220, 24 to 130, 2 to 2.5, 4 to 4.5. The pairs': 40 to 70.
+    assert "one_core, end_to_end_cpu_s: pinned +450.0%, patched +441.7%, shuffled +25.0%, recorded +12.5%\n" in said
+    assert "  shuffled, by pairs: over pinned 40.0x to 70.0x (+75.0%), over patched 16.0x to 40.0x (+150.0%)\n" in said
+    # 28 to 40, 14 to 25, 2 to 2.5, 6 to 5.5; 14 to 17 and 7 to 11.
+    assert "processes, end_to_end_cpu_s: pinned +42.9%, patched +78.6%, shuffled +25.0%, recorded -8.3%\n" in said
+    assert "  shuffled, by pairs: over pinned 14.0x to 17.0x (+21.4%), over patched 7.00x to 11.0x (+57.1%)\n" in said
+
+
+@pytest.mark.parametrize("change, said", [
+    (lambda run: run["samples"].pop(), "second.json: processes is not 3 rounds and a warm-up of the four sides"),
+    (lambda run: run.update(samples=[each for each in run["samples"] if each["round"] != 2]),
+     "second.json: one_core is not 3 rounds and a warm-up of the four sides"),
+    (lambda run: run["samples"].append(run["samples"][5]), "second.json: one_core, round 1 has patched twice"),
+    (lambda run: run.update(started="at 1"), "one run twice"),
+    (lambda run: run.update(deck="another"), "second.json: other deck than"),
+    (lambda run: run["binary"].update(sha1="b"), "second.json: other binary than"),
+    (lambda run: run.update(python="3.14"), "second.json: other python than"),
+    (lambda run: run["admitted"]["pinned"].update(exporter_sha1="another"), "second.json: other exporters than"),
+    (lambda run: run["admitted"]["patched"].update(exporter_sha1="another"), "second.json: other exporters than"),
+    (lambda run: run["admitted"]["recorded"].update(games="others"), "second.json: other admitted games than"),
+    (lambda run: run["admitted"]["patched"]["further"].update(records="others"),
+     "second.json: other admitted games than"),
+    (lambda run: run["samples"][-1].update(fingerprint="other games"), "second.json: other results than"),
+    (lambda run: run.update(cpu_count=8), "second.json: 8 cores, not 18"),
+], ids=["a sample less", "a round less", "a round twice", "a run twice", "deck", "binary", "python", "pinned exporter",
+        "patched exporter", "admitted games", "further games", "result", "cores"])
+def test_runs_that_do_not_pool_are_refused(two_runs, change, said):
+    first, second = two_runs
+    report = json.loads(second.read_text())
+    change(report)
+    second.write_text(json.dumps(report))
+    done = summed_up(f"{first}+{second}")
+    assert (done.returncode, done.stdout) == (1, "")
+    assert said in done.stderr
+
+
+def test_runs_of_other_lengths_are_not_pooled(two_runs, tmp_path):
+    rounds = [(4, 2, 1, 1, 1)] * 4
+    made_up_run(tmp_path / "longer.json", "at 3", {ONE_CORE: rounds, PROCESSES: rounds},
+                {ONE_CORE: (1, 1), PROCESSES: (1, 1)})
+    done = summed_up(f"{two_runs[0]}+{tmp_path / 'longer.json'}")
+    assert done.returncode == 1 and "longer.json: other pairs than" in done.stderr
