@@ -6070,19 +6070,20 @@ class ManaBoardTests(unittest.TestCase):
                                     read_turn=1), ["C", "U"])
 
     def test_a_pathway_enters_as_the_face_of_a_missing_colour(self):
-        metadata = {"Brightclimb Pathway": CARDS["Brightclimb Pathway"]}
-        context = made_up_context(
-            ["Brightclimb Pathway"], {"decklist": []}, metadata, "Brightclimb Pathway", ["W", "B"], "x")
-        profiles = dict(context["profiles"], Plains={"landTypes": frozenset({"Plains"}), "eachLandIs": None})
+        plains = {"type_line": "Basic Land — Plains", "mana_cost": "", "cmc": 0, "colors": [],
+                  "oracle_text": "({T}: Add {W}.)"}
+        profiles = made_up_context(
+            ["Brightclimb Pathway", "Plains"], {"decklist": []},
+            {"Brightclimb Pathway": CARDS["Brightclimb Pathway"], "Plains": plains}, "Brightclimb Pathway",
+            ["W", "B"], "x")["profiles"]
         # No land out: a tie, the front face (W).
         record = exporter.put_land_onto_battlefield(
             "Brightclimb Pathway", 1, False, [], [], profiles, ["W", "B"])
         self.assertEqual(mana_letters(record["manaAtoms"]), ["W"])
         # A Plains out: the back face (B) adds the missing colour.
-        record = exporter.put_land_onto_battlefield(
-            "Brightclimb Pathway", 1, False, [],
-            [{"name": "Plains", "colors": {"W"}, "subtypes": {"Plains"}, "isBasic": True}],
-            profiles, ["W", "B"])
+        permanents, lands = [], []
+        for name in ("Plains", "Brightclimb Pathway"):
+            record = exporter.put_land_onto_battlefield(name, 1, False, permanents, lands, profiles, ["W", "B"])
         self.assertEqual(mana_letters(record["manaAtoms"]), ["B"])
 
 
@@ -9216,17 +9217,48 @@ class ManaRoundFiveUnitTests(unittest.TestCase):
         # Polluted Delta finds Probe Swamp Pathway (a Swamp // Land Pathway:
         # {B} // {W}); commander W and B, a Swamp out. Played, it would enter
         # as its {W} face, the missing colour; found by the crack it enters
-        # front face up, {B}, and the land drop scores the Delta by that face.
+        # front face up, {B}, and the land drop places the Delta by that face.
         profiles, permanents, lands = self.search_game(["Polluted Delta", "Probe Swamp Pathway", "Swamp"],
                                                        ["W", "B"], ["Swamp"])
         context = {"profiles": profiles, "commanderColors": ["W", "B"], "manaDeclaration": None}
-        score = exporter.land_play_score("Polluted Delta", ["Polluted Delta"], lands, permanents, 1,
-                                         ["Probe Swamp Pathway"], context)
-        # (usable this turn, new commander colours, commander colours, colours)
-        self.assertEqual(score[:4], (10, 0, 1, 1))
+        places = exporter.land_ranks(["Polluted Delta"], ["Polluted Delta"], lands, permanents, 1,
+                                     ["Probe Swamp Pathway"], context)
+        self.assertEqual(places, {"Polluted Delta": exporter.LandPlace(
+            usable=True, new_colours=0, real_land=True, colours=1, kinds=1, name="Polluted Delta")})
         record = exporter.crack_fetch_land("Polluted Delta", 1, ["Probe Swamp Pathway"], [], permanents, lands,
                                            profiles, ["W", "B"])
         self.assertEqual((record["name"], mana_letters(record["manaAtoms"])), ("Probe Swamp Pathway", ["B"]))
+
+    def test_a_paid_mulligan_does_not_ask_mana_of_the_land_a_fetch_land_would_find(self):
+        # A made-up Swamp with the text of Reflecting Pool: on an empty
+        # battlefield it makes nothing, so in the land drop Polluted Delta,
+        # which would find it, goes after Bojuka Bog, tapped; for a paid
+        # mulligan before it, as the Pool in the hand does. A game cannot show
+        # it: every land of the fleet that a fetch land finds has a basic type,
+        # so it always makes mana.
+        pool, delta, bog = "Reflecting Pool", "Polluted Delta", "Bojuka Bog"
+        profiles, _, _ = self.search_game([pool, delta, bog], ["B"])
+        profiles = {**profiles, pool: dict(profiles[pool], librarySubtypes={"Swamp"})}
+        context = {"profiles": profiles, "commanderColors": ["B"], "manaDeclaration": None}
+        for mulligan, first in ((False, bog), (True, delta)):
+            with self.subTest(mulligan=mulligan):
+                ranks = exporter.land_ranks([delta, bog], [delta, bog], [], [], 1, [pool], context, mulligan)
+                self.assertEqual(max(ranks, key=ranks.get), first)
+
+    def test_a_land_that_counts_itself_is_placed_as_if_it_were_out(self):
+        # "{T}: Add {C}{C}. Activate only if you control five or more lands.":
+        # the fifth land out, Temple of the False God, makes mana; the fourth
+        # does not. No deck of the fleet has a land that counts itself.
+        temple = "Temple of the False God"
+        profiles = dict(self.context(["Forest"], ["G"])["profiles"])
+        profiles[temple] = exporter.build_goldfish_profile(temple, {
+            "type_line": "Land", "mana_cost": "", "cmc": 0, "colors": [],
+            "oracle_text": "{T}: Add {C}{C}. Activate only if you control five or more lands."}, None, ["G"], "Other")
+        permanents, lands, usable = [], [], []
+        for _ in range(4):
+            exporter.put_land_onto_battlefield("Forest", 1, False, permanents, lands, profiles, ["G"])
+            usable.append(exporter.land_place(temple, 2, False, 0, permanents, profiles, ["G"]).usable)
+        self.assertEqual(usable, [False, False, False, True])
 
     def test_a_search_chooses_a_land_usable_this_turn_as_a_land_drop_does(self):
         # Item 9. Nature's Lore (a Forest card, onto the battlefield
@@ -12487,21 +12519,22 @@ class ManaPilotHelperTests(unittest.TestCase):
         # Polluted Delta finds an Island or a Swamp card. With a Plains and
         # Xander's Lounge (an Island Swamp Mountain that enters tapped) left,
         # the Lounge is the only legal land; with an Island too the Island
-        # (untapped) wins; with a Plains alone nothing is found. Only a take
-        # removes the land from the library.
+        # (untapped) wins; with a Plains alone nothing is found. Only cracking
+        # the fetch land removes the land from the library.
         context = self.context(["Polluted Delta", "Island", "Plains", "Xander's Lounge"], ("U", "B", "R"))
         profiles = context["profiles"]
         for library, found in ((["Plains", "Xander's Lounge"], ("Xander's Lounge", True)),
                                (["Xander's Lounge", "Island"], ("Island", False)),
                                (["Plains"], (None, True))):
             with self.subTest(library=library):
-                kept = list(library)
-                self.assertEqual(exporter.crack_target("Polluted Delta", kept, profiles, ["U", "B", "R"],
-                                                       [], [], [], take=False), found)
-                self.assertEqual(kept, library)
-                exporter.crack_target("Polluted Delta", kept, profiles, ["U", "B", "R"], [], [], [],
-                                      take=True)
-                self.assertEqual(len(kept), len(library) - (found[0] is not None))
+                left, kept = list(library), [card for card in library if card != found[0]]
+                place = exporter.crack_target("Polluted Delta", 1, left, profiles, ["U", "B", "R"], [], [], [], 0)
+                self.assertEqual((place and place.name, left), (found[0], library))
+                land = exporter.crack_fetch_land("Polluted Delta", 1, left, [], [], [], profiles, ["U", "B", "R"])
+                # Nothing found: the fetch land itself stays.
+                self.assertEqual((land["name"], land["tapped"]),
+                                 found if found[0] else ("Polluted Delta", False))
+                self.assertEqual(left, kept)
 
     def test_a_search_for_lands_that_share_a_type_takes_a_legal_set(self):
         # Myriad Landscape: "up to two basic land cards that share a land
@@ -12609,7 +12642,8 @@ class ManaPilotHelperTests(unittest.TestCase):
                 "Convention: Exotic Orchard and Fellwar Stone make the commander's colours",
                 "\"your opponents control eight or more lands\" is met from the fourth land drop, "
                 "DEC-688 / DEC-929",
-                "a fetch land is cracked as it is played for the best legal land left in the library",
+                "a fetch land is cracked as it is played for the legal land left in the library that the order of "
+                "land drops (below) puts first",
                 "with nothing to find it stays and makes no mana of its own",
                 "a non-land ability with mana in its cost (a Signet) also from the next turn, a floor",
                 "availableMana is the mana the pilot could have spent that turn",
@@ -23348,19 +23382,33 @@ class FleetReducerStep3MethodologyTests(unittest.TestCase):
                       "mana or was tapped for convoke, not one only waiting out the turn it entered)",
                       " ".join(exporter.GOLDFISH_MANA_METHODOLOGY.split()))
 
-    def test_the_text_says_how_a_search_chooses_its_land(self):
-        # As a land drop, but in the deck whose land drops go by its own order.
-        texts = {deck_id: exporter.goldfish_mana_methodology(SubstituteFleetTests().deck_context(deck_id)[1], [])
-                 for deck_id in ("tidal-legion", "titan-convergence")}
-        self.assertEqual({deck_id: [fragment for fragment in (
-            "a search chooses its land as a land drop does (a land creature is not usable that turn);",
-            "a search chooses its land by an order of its own, not by this deck's order of land drops: usable that "
-            "turn, then the colours it adds, its colours and its name (a land creature is not usable that turn);")
-                                     if fragment in text] for deck_id, text in texts.items()}, {
-            "tidal-legion": ["a search chooses its land as a land drop does (a land creature is not usable that turn);"],
-            "titan-convergence": [
-                "a search chooses its land by an order of its own, not by this deck's order of land drops: usable that "
-                "turn, then the colours it adds, its colours and its name (a land creature is not usable that turn);"]})
+    def test_the_text_says_how_lands_are_chosen(self):
+        # Land drops by one order, or in titan-convergence by its own; a
+        # search spell by another; and the lands placed as colourless, by hand
+        # from the deck's declaration.
+        def text(deck_id):
+            context = SubstituteFleetTests().deck_context(deck_id)[1]
+            return exporter.goldfish_mana_methodology(context, []) + exporter.goldfish_land_drops_methodology(
+                context, deck_id)
+
+        fragments = (
+            "a search of a spell or an ability chooses its land by an order of its own, not by that of land drops: one "
+            "usable that turn (a land creature is not), then the most of the commander's colours that the lands out "
+            "lack, the most of them that it makes, the most colours and the last name;",
+            "Land drops go by the one order of lands of the mana simulations, read on the goldfish's own board: first a "
+            "land with mana to make that turn (not one that enters tapped, a land creature, or one that makes none as "
+            "the board stands), then the most of the commander's colours that no land out makes, a land before a modal "
+            "card with a spell front, the most of the commander's colours, the most kinds of mana ({C} is one, but not "
+            "where the land makes a colour only because a land out gives every land one) and the last name. A fetch "
+            "land finds the land that this order puts first and goes by it; it does not ask what the land costs in "
+            "life, where the mana simulation finds, of lands with mana to make that turn that bring as many new "
+            "colours, one that costs none.",
+            "Land drops go by the order of the deck's mana simulation: first the land with which all the lands make",
+            "Placed as a land that makes no colour, as in the mana simulation: Hall of Oracles, Opal Palace.")
+        self.assertEqual({deck_id: [fragment in text(deck_id) for fragment in fragments]
+                          for deck_id in ("tidal-legion", "exponential-growth", "titan-convergence")}, {
+            "tidal-legion": [True, True, False, False], "exponential-growth": [True, True, False, True],
+            "titan-convergence": [True, False, True, False]})
 
     def test_a_grant_alone_and_the_convoke_improvise_floor(self):
         # An affinity granted to instants and sorceries only (no "self"), in

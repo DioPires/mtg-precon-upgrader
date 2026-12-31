@@ -375,7 +375,8 @@ import type { DeckTierBLoops } from './tierB';
 // v275 -> v276 (2026-12-30): Opal Palace, Hall of Oracles and The Mycosynth Gardens are played after lands that make colour for free (owner decision 2026-12-30): exponential-growth castable on turn 2 92.2% to 93.5%, hoard-and-bleed 87.2% to 87.5%
 // v276 -> v277 (2026-12-30): hidden-legion's Manaweft Sliver and Three Tree Mascot are read as printed in its mana simulation (plan decision 10, 2026-12-29): commander by turn 4 1.3% to 1.0%, mana adequacy 82.5 to 81.0, health 73.5 unmoved
 // v277 -> v278 (2026-12-31): titan-convergence's goldfish plays its lands in the order of its mana simulation (owner decision 2026-12-31): commander by turn 4 35.6% to 41.1%, lethal by turn 7 13.3% to 17.3%, best win turn 8 to 7
-const STORAGE_PREFIX = 'gv1-deck-data-v278:';
+// v278 -> v279 (2026-12-31): the goldfish of the other eighteen decks plays its lands in the order of their mana simulations, each by the mana it makes on the board as it stands (owner decisions 2026-12-31): verdant-tide first threat by turn 2 16.1% to 17.4%, eternal-agony meaningful board by turn 4 78.3% to 79.2%; every deck's goldfish method text
+const STORAGE_PREFIX = 'gv1-deck-data-v279:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

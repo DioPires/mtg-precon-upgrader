@@ -28,6 +28,7 @@ import random
 import unittest
 from collections import Counter
 from functools import cache
+from itertools import cycle
 from unittest.mock import patch
 
 from scripts import export_simulation_results as exporter
@@ -50,8 +51,10 @@ def dealt(hand, draws=(), library=()):
     return [*library, *[BLANK] * (14 - len(draws)), *reversed(draws), *[BLANK] * (7 - len(hand)), *reversed(hand)]
 
 
-def pinned(order):
-    return patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order))
+def pinned(*orders):
+    """Every shuffle gives the next of the ``orders``, the first after the last."""
+    orders = cycle(orders)
+    return patch.object(engine.random, "shuffle", lambda cards: cards.__setitem__(slice(None), next(orders)))
 
 
 def land_cards(deck_id, order):
@@ -76,17 +79,34 @@ def mana_on(deck_id, order, turn):
     return " ".join([str(stats["mana_by_turn"][turn][0]), *(f"{colour}{n}" for colour, n in colours.items() if n)])
 
 
+def goldfish_lands_out(deck_id, order, turns):
+    """The same of the goldfish's game, off its battlefield as the next turn
+    begins: a fetch land that found nothing is still there."""
+    boards, untap_step = [], exporter.untap_step
+
+    def noted(permanents):
+        boards.append([permanent["name"] for permanent in permanents if permanent["kind"] == "land"])
+        untap_step(permanents)
+
+    with pinned(order), patch.object(exporter, "untap_step", noted):
+        exporter.simulate_goldfish_game(list(order), goldfish_context(deck_id), 6)
+    return boards[-exporter.NUM_TURNS:][turns]      # those before are of the turns that the mulligan plays out
+
+
 class OneOrderTests(unittest.TestCase):
     """Each case: a deck, the hand, the draws, the library, the lands as they
-    come out and what one turn's mana is."""
+    come out, in both simulators, and what one turn's mana is by the mana
+    simulation; and, where the goldfish's lands are others, those."""
 
     def check(self, *cases):
-        for label, deck_id, hand, draws, library, lands, turn, mana in cases:
+        for label, deck_id, hand, draws, library, lands, turn, mana, *there in cases:
             for held, left in ((hand, library), (hand[::-1], library[::-1])):
                 with self.subTest(label, hand=held, library=left):
-                    order = dealt(held, draws, left)
-                    self.assertEqual((lands_out(deck_id, order, len(hand) + len(draws)), mana_on(deck_id, order, turn)),
-                                     (lands, mana))
+                    order, turns = dealt(held, draws, left), len(hand) + len(draws)
+                    self.assertEqual((lands_out(deck_id, order, turns), mana_on(deck_id, order, turn)), (lands, mana))
+                    self.assertEqual(goldfish_lands_out(deck_id, order, turns), *there or [lands])
+                    if not there:       # and on the same turns, as far as that one
+                        self.assertEqual(goldfish_lands_out(deck_id, order, turn), lands_out(deck_id, order, turn))
 
     def test_each_term_of_the_land_drop_where_it_decides(self):
         self.check(
@@ -112,8 +132,9 @@ class OneOrderTests(unittest.TestCase):
             ("its {C}", "witherbloom-the-balancer", ["Llanowar Wastes", "Overgrown Tomb"], [], [],
              ["Llanowar Wastes", "Overgrown Tomb"], 1, "1 B1 G1"),
             # "{1}, {T}: Add {B}{R}." with nothing to pay it: no mana, so High Market first.
+            # The goldfish asks for no mana to pay it (READ_APART).
             ("no mana of its own", "hoard-and-bleed", ["Shadowblood Ridge", "High Market"], [], [],
-             ["High Market", "Shadowblood Ridge"], 1, "1"),
+             ["High Market", "Shadowblood Ridge"], 1, "1", ["Shadowblood Ridge", "High Market"]),
             ("the last name", "witherbloom-the-balancer", ["Swamp", "Forest"], [], [], ["Swamp", "Forest"], 1, "1 B1"),
             # "Each land is a Swamp in addition to its other land types.": a Mountain makes {B} too, two colours,
             # before the Swamp, the later name.
@@ -125,6 +146,9 @@ class OneOrderTests(unittest.TestCase):
             ("no {C} beside a granted colour", "eternal-harvest", [
                 "Urborg, Tomb of Yawgmoth", "High Market", "Swamp", "Swamp", "Vernal Fen"], [], [],
              ["Urborg, Tomb of Yawgmoth", "Swamp", "Swamp", "Vernal Fen", "High Market"], 4, "4 B4 G1"),
+            # So with the {G} of Yavimaya, "Each land is a Forest in addition ...", for Command Beacon, {C}.
+            ("a {G} granted", "scorched-orbit", ["Yavimaya, Cradle of Growth", "Command Beacon", "Forest"], [], [],
+             ["Yavimaya, Cradle of Growth", "Forest", "Command Beacon"], 2, "2 G2"),
             # {B} on one face, {R} on the other: two colours in the hand, one once it is out,
             # {R}, since the Swamp in the hand makes {B}.
             ("both faces of a Pathway", "eternal-agony", [BLIGHTSTEP, "Swamp"], [], [], [BLIGHTSTEP, "Swamp"], 2,
@@ -158,9 +182,10 @@ class OneOrderTests(unittest.TestCase):
              ["Dryad Arbor", "Overgrown Tomb"], ["Swamp", "Forest", "Overgrown Tomb"], 3, "3 B2 G2"),
             ("a creature where there is no other", "eternal-harvest", ["Swamp", "Forest"], [BLANK, BLANK, catacombs],
              ["Dryad Arbor"], ["Swamp", "Forest", "Dryad Arbor"], 3, "2 B1 G1"),
-            # {G} out: the Swamp and the Tomb bring {B} each, the Swamp for no life. (The Tomb: "2 B1 G2".)
+            # {G} out: the Swamp and the Tomb bring {B} each, the Swamp for no life. (The Tomb: "2 B1 G2".) The
+            # goldfish does not ask for the life: the Tomb, two colours.
             ("no life for as many missing colours", "eternal-harvest", ["Forest"], [BLANK, catacombs],
-             ["Overgrown Tomb", "Swamp"], ["Forest", "Swamp"], 2, "2 B1 G1"),
+             ["Overgrown Tomb", "Swamp"], ["Forest", "Swamp"], 2, "2 B1 G1", ["Forest", "Overgrown Tomb"]),
             # Turbulent Fen, untapped beside three lands, {B} or {G}: more colours than the Swamp, and no life.
             ("then the more colours", "eternal-harvest", ["Swamp", "Forest", "Swamp"], [BLANK] * 3 + [catacombs],
              ["Swamp", "Turbulent Fen", "Overgrown Tomb"], ["Swamp", "Forest", "Swamp", "Turbulent Fen"], 4,
@@ -182,9 +207,15 @@ class OneOrderTests(unittest.TestCase):
             # "... tapped, then shuffle. Then if you control four or more lands, untap that land."
             ("as tapped as its find", "exponential-growth", ["Fabled Passage", "Rogue's Passage"], [], ["Island"],
              ["Rogue's Passage", "Island"], 1, "1"),
-            # Nothing to find: after a land that enters tapped, and no land comes out.
+            # Nothing to find: after a land that enters tapped. Here no land comes out; in the goldfish the
+            # Catacombs stay, and make no mana.
             ("with nothing to find", "eternal-harvest", ["Verdant Catacombs", "Bojuka Bog"], [], [], ["Bojuka Bog"], 2,
-             "1 B1"))
+             "1 B1", ["Bojuka Bog", "Verdant Catacombs"]),
+            # Bala Ged Sanctuary, "{G}" and "enters tapped", adds no colour and is no real land: before it all the same.
+            ("with nothing to find, last of all", "perpetual-bloom", [
+                "Forest", "Verdant Catacombs", "Bala Ged Recovery // Bala Ged Sanctuary"], [], [],
+             ["Forest", "Bala Ged Recovery // Bala Ged Sanctuary"], 2, "1 G1",
+             ["Forest", "Bala Ged Recovery // Bala Ged Sanctuary", "Verdant Catacombs"]))
 
     def test_the_land_a_search_finds_by_the_same_order_but_for_life(self):
         # {B} and {G} out: Overgrown Tomb, two colours, whatever it costs; a
@@ -194,7 +225,8 @@ class OneOrderTests(unittest.TestCase):
             ("a search", "witherbloom-the-balancer", ["Swamp", "Forest", "Three Visits"], [],
              ["Forest", "Overgrown Tomb"], ["Swamp", "Forest", "Overgrown Tomb"], 3, "3 B2 G2"),
             ("a fetch land", "witherbloom-the-balancer", ["Swamp", "Forest"], [BLANK, BLANK, "Verdant Catacombs"],
-             ["Forest", "Overgrown Tomb"], ["Swamp", "Forest", "Forest"], 3, "3 B1 G2"),
+             ["Forest", "Overgrown Tomb"], ["Swamp", "Forest", "Forest"], 3, "3 B1 G2",
+             ["Swamp", "Forest", "Overgrown Tomb"]),                    # the goldfish: whatever it costs
             # {B} and {G} out: Breeding Pool brings {U}, Overgrown Tomb, the later name, nothing.
             ("a missing colour first", "hidden-legion", ["Swamp", "Forest", "Three Visits"], [],
              ["Breeding Pool", "Overgrown Tomb"], ["Swamp", "Forest", "Breeding Pool"], 3, "3 U1 B1 G2"),
@@ -223,7 +255,7 @@ class OneOrderTests(unittest.TestCase):
             ("Reflecting Pool alone", "hoard-and-bleed", [pool, "High Market"], [], [], ["High Market", pool], 1, "1"),
             ("Reflecting Pool beside two colours", "hoard-and-bleed", ["Blood Crypt", "Swamp"], [BLANK, pool], [],
              ["Blood Crypt", pool, "Swamp"], 2, "2 B2 R2"),
-            # Steam Vents gives it {U} or {R} and no {C}: two kinds, as Training Center has, the later name. No
+            # Beside Steam Vents it makes {U} or {R} and no {C}: two kinds, as Training Center has, the later name. No
             # figure tells them apart.
             ("Reflecting Pool beside no {C}", "chain-ignition", ["Steam Vents", pool], [BLANK, "Training Center"], [],
              ["Steam Vents", "Training Center", pool], 3, "3 U3 R3"),
@@ -243,11 +275,13 @@ class OneOrderTests(unittest.TestCase):
             # It copies {B} on turn 2, before Mines of Moria, tapped, which brings the missing {R}.
             ("Reflecting Pool beside a land", "hoard-and-bleed", ["Swamp", pool, "Mines of Moria"], [], [],
              ["Swamp", pool, "Mines of Moria"], 2, "2 B2"),
-            # "{1}, {T}: Add {B}{R}.": the Bog's {B} pays it on turn 2. (The Ridge first: "0".)
-            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B1 R1"),
+            # "{1}, {T}: Add {B}{R}.": the Bog's {B} pays it on turn 2. (The Ridge first: "0".) The goldfish asks
+            # for no mana to pay it, so there it is a land of two colours at once.
+            ("Shadowblood Ridge alone", "hoard-and-bleed", [ridge, bog], [], [], [bog, ridge], 2, "2 B1 R1",
+             [ridge, bog]),
             # Before Turbulent Crater, tapped, of the same colours and a later name.
             ("Shadowblood Ridge beside a land", "hoard-and-bleed", ["Swamp", ridge, "Turbulent Crater"], [], [],
-             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B1 R1"),
+             ["Swamp", ridge, "Turbulent Crater"], 2, "2 B1 R1", [ridge, "Swamp", "Turbulent Crater"]),
             # "{2}, {T}: Add {B} for each Swamp you control.": nothing beside two Swamps, so Leechridden Swamp, tapped,
             # goes on turn 3, the third. (The Coffers first: "3 B3".)
             ("Cabal Coffers beside two Swamps", "eternal-agony", ["Swamp", "Swamp", coffers, leechridden], [], [],
@@ -255,24 +289,28 @@ class OneOrderTests(unittest.TestCase):
             ("Cabal Coffers beside three Swamps", "eternal-agony", ["Swamp"] * 3 + [coffers, leechridden], [], [],
              ["Swamp"] * 3 + [coffers, leechridden], 4, "4 B4"),
             # {C}, or a colour for a mana ("{1}, {T}: Add one mana of any color"), placed as colourless, declared:
-            # after a basic land that brings no colour, before a land of {C} alone, the later name.
+            # after a basic land that brings no colour, before a land of {C} alone, the later name. In the goldfish
+            # each makes {C} alone too, and goes after the later name.
             ("Opal Palace", "exponential-growth", ["Opal Palace", "Island", "Island", "Reliquary Tower"], [], [],
-             ["Island", "Island", "Opal Palace", "Reliquary Tower"], 3, "3 U2 G1"),
+             ["Island", "Island", "Opal Palace", "Reliquary Tower"], 3, "3 U2 G1",
+             ["Island", "Island", "Reliquary Tower", "Opal Palace"]),
             ("Hall of Oracles", "exponential-growth", ["Hall of Oracles", "Island", "Island", "Reliquary Tower"], [],
-             [], ["Island", "Island", "Hall of Oracles", "Reliquary Tower"], 3, "3 U2 G1"),
+             [], ["Island", "Island", "Hall of Oracles", "Reliquary Tower"], 3, "3 U2 G1",
+             ["Island", "Island", "Reliquary Tower", "Hall of Oracles"]),
             ("The Mycosynth Gardens", "hoard-and-bleed", [
                 "The Mycosynth Gardens", "Swamp", "Swamp", "Treasure Vault"], [], [],
-             ["Swamp", "Swamp", "The Mycosynth Gardens", "Treasure Vault"], 3, "3 B2 R1"))
+             ["Swamp", "Swamp", "The Mycosynth Gardens", "Treasure Vault"], 3, "3 B2 R1",
+             ["Swamp", "Swamp", "Treasure Vault", "The Mycosynth Gardens"]))
 
     def test_mana_for_spells_of_one_kind(self):
         cavern, plaza, seedcore = "Cavern of Souls", "Plaza of Heroes", "The Seedcore"
         self.check(
             # "Spend this mana only to cast Phyrexian creature spells.": in full, four colours. So no colour is
-            # missing when Polluted Delta finds its land: one that costs no life.
+            # missing when Polluted Delta finds its land: one that costs no life, for which the goldfish does not ask.
             ("The Seedcore", "creeping-corruption", [seedcore, "Watery Grave"], [], [], [seedcore, "Watery Grave"], 1,
              "1 W1 U1 B1 G1"),
             ("a fetch land beside The Seedcore", "creeping-corruption", [seedcore], [BLANK, "Polluted Delta"],
-             ["Watery Grave", "Island", "Swamp"], [seedcore, "Swamp"], 2, "2 W1 U1 B2 G1"),
+             ["Watery Grave", "Island", "Swamp"], [seedcore, "Swamp"], 2, "2 W1 U1 B2 G1", [seedcore, "Watery Grave"]),
             # Six kinds of mana, Command Tower's five.
             ("hidden-legion's Cavern of Souls", "hidden-legion", [cavern, "Command Tower", "Forest"], [], [],
              [cavern, "Command Tower", "Forest"], 1, "1 W1 U1 B1 R1 G1"),
@@ -295,66 +333,138 @@ class OneOrderTests(unittest.TestCase):
         # land: a real one before the Springs, though the land drop plays the
         # Springs last of these; among real lands the one it plays last. No
         # figure says which card is on the bottom of the library.
-        for seven, bottom in (([SINK, *["Island"] * 6], "Island"),
-                              ([SINK, *["Island"] * 5, "Command Beacon"], "Command Beacon"),
-                              ([SINK, *["Island"] * 4, "Command Beacon", "Lonely Sandbar"], "Lonely Sandbar")):
+        pool = "Reflecting Pool"
+        for deck_id, seven, bottom in (
+                ("tidal-legion", [SINK, *["Island"] * 6], "Island"),
+                ("tidal-legion", [SINK, *["Island"] * 5, "Command Beacon"], "Command Beacon"),
+                ("tidal-legion", [SINK, *["Island"] * 4, "Command Beacon", "Lonely Sandbar"], "Lonely Sandbar"),
+                # The Pool has nothing to copy on an empty battlefield, but
+                # enters untapped: the Bog, tapped, though it makes {B}.
+                ("hoard-and-bleed", [pool, "Bojuka Bog", *["Swamp"] * 5], "Bojuka Bog"),
+                ("hoard-and-bleed", [pool, "High Market", *["Swamp"] * 5], pool),
+                # The fetch land would find Overgrown Tomb, two colours.
+                ("eternal-harvest", ["Verdant Catacombs", *["Forest"] * 6], "Forest")):
             for held in (seven, seven[::-1]):
-                with self.subTest(seven=held), pinned(dealt(held)):
-                    game = deck_module("tidal-legion").ENGINE.commander_mulligan(
-                        dealt(held), CARDS, land_cards("tidal-legion", held))
+                order, gone = dealt(held, library=["Overgrown Tomb"]), (bottom, Counter([bottom]))
+                with self.subTest(deck_id, seven=held), pinned(order):
+                    game = deck_module(deck_id).ENGINE.commander_mulligan(
+                        list(order), CARDS, land_cards(deck_id, order))
                     self.assertEqual((game.mulligan_attempt, game.library[0], Counter(seven) - Counter(game.hand)),
-                                     (2, bottom, Counter([bottom])))
+                                     (2, *gone))
+                    library, hand = exporter.commander_mulligan_goldfish(list(order), goldfish_context(deck_id))
+                    self.assertEqual((library[0], Counter(seven) - Counter(hand)), gone)
 
 
-# Where the goldfish reads a land otherwise, by hand from the decks'
-# declarations and its own table: the card, the terms of the order that it
-# reads apart and each simulator's reading of them, here first (ANY: whatever
-# the lands out give it). "colours" are those that count, for the new ones too;
-# "kinds" all that it makes. A land of a condition is read here as the board
-# has it, and by the goldfish as if the condition held; that it holds when it
-# should is for each deck's own tests.
-ANY = "any"
+# Where the two simulators read a land apart, by hand from the decks'
+# declarations, the card texts and the goldfish's own table: the card and each
+# term of the order, with what it is here and what there, a pair, a list of
+# pairs, or a function of the drop, the card and where it is that gives either.
+# "colours" are those that count, for the new ones too; "kinds" all that a land
+# makes. A list has two pairs, a case each: nothing out pays for the land's
+# ability, something does; one case holds for all that is read of the land there
+# (``LandDrop.read_apart``).
+TABLE = json.loads((ROOT / "tests" / "fixtures" / "goldfish_mana.json").read_text())
 
 
-def makes(here, there):
-    return {"colours": (here.replace("C", ""), there.replace("C", "")), "kinds": (here, there)}
+def granted(drop, land):
+    """The colours that a land out, or ``land`` itself, gives every land."""
+    return "".join({"Swamp": "B", "Forest": "G"}[TABLE[name]["eachLandIs"]]
+                   for name in {land, *drop.game.lands} if "eachLandIs" in TABLE.get(name, {}))
+
+
+def both(read):
+    """A term's pairs for "kinds" and for "colours"."""
+    return {"kinds": read, "colours": lambda *at: [
+        tuple(kinds.replace("C", "") for kinds in pair) for pair in read(*at)]}
+
+
+def converts(drop, land, where):
+    """A land with an ability that turns a mana into others: there, what the
+    goldfish's table says, whatever is out; here, by the same table, what it
+    makes with nothing to pay for that ability, or, once something pays, those
+    others too. Which of the two is right on this board is not asked."""
+    ability, given = TABLE[land]["converts"], granted(drop, land)
+    free, made = "".join(ability["free"]), "".join(ability["makes"]).replace("cmd", "WUBRG")
+    there = word("".join(TABLE[land]["mana"]) + given)
+    return [(word(mana + given), there) for mana in (free, free + "".join(set(made) & {*drop.identity}))]
+
+
+# A filter land, "{T}: Add {C}." and "{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}.": the pair that differs is its {C}
+# alone here. Whether something out pays for the ability is not compared. For the land's place in the order it is
+# pinned by LandTextTests.test_the_place_of_a_filter_land in tests/test_mana_engine_lib.py, and below by
+# test_a_mana_that_a_card_out_lends_pays_for_a_filter_land and "Shadowblood Ridge beside a land"; for the payment, by
+# LandTextTests.test_a_filter_land_is_paid_with_a_mana_of_its_colours. These entries, and those of TURNS_A_MANA, go
+# once the goldfish asks for that mana too.
+FILTER = both(converts)
+# With no {C} of its own, "{1}, {T}: Add {B}{R}.", and untapped: with nothing to pay for it, nothing here but a colour
+# that every land is given, so not usable without one (a paid mulligan does not ask).
+TURNS_A_MANA = {**FILTER, "usable": lambda drop, land, where: [
+    (drop.bottomed or here != "", True) for here, _ in converts(drop, land, where)]}
+# "{T}: Add {C}." and, for {1}, a mana of a colour, which there it never makes. It counts for no colour in either.
+NOT_CREDITED = {"kinds": converts}
+
+
+def nykthos(here, colour):
+    """"{T}: Add {C}." or, for {2}, a mana of ``colour`` for each such symbol in
+    the costs of our permanents: never both, so its {C} counts up to one mana.
+    There; ``here`` one mana whatever is out."""
+    def read(drop, land, where):
+        symbols = sum(METADATA[card]["mana_cost"].count(colour) for card in drop.cards_out)
+        return [(here, "C" if symbols < 3 else word(colour + "C") if symbols == 3 else colour)]
+    return both(read)
+
+
+def gathering_place(drop, land, where):
+    """"{T}: Add {C}. / {T}: Add {G} or {W}. Activate only if this land entered
+    this turn or if you control a basic land.": there, the basic land alone."""
+    basic = any(is_a(card, "Basic") for card in drop.game.lands)
+    return [("WGC" if where == "hand" or basic else "C", "WGC" if basic else "C")]
+
+
+def elven_passage(drop, land, where):
+    """"You may behold an Elf. If you do, untap that land.", one out or in the
+    hand: there not one that is played as a land."""
+    elves = {card for card in drop.cards_out + drop.game.hand if card != BLANK and is_a(card, "Elf")}
+    return elves != set(), elves - {GARDEN} != set()
+
+
+def is_a(card, *words):
+    return all(word in METADATA[card]["type_line"] for word in words)
 
 
 FACE = {"by the hand": (True, False)}    # here a land of two faces breaks its tie by the hand; there, the front
-IDLE = {"usable": (False, True)}    # untapped, with no mana to make yet: there, played ahead of a tapped land
-POOL = {**makes(ANY, ""), **IDLE}
+# A fetch land with nothing to find: here gone all the same; there it stays, with no mana of its own.
+STAYS = {"Bloodstained Mire", "Fabled Passage", "Flooded Strand", "Marsh Flats", "Polluted Delta", "Prismatic Vista",
+         "Verdant Catacombs", "Windswept Heath", "Wooded Foothills", "Elven Passage"}
+# "alone": all the terms of a land that one of the two alone can play, by the one that does.
 READ_APART = {
-    "chain-ignition": {
-        "Cascade Bluffs": makes("C", "URC"), "Riverpyre Verge": makes("R", "UR"), "Reflecting Pool": POOL,
-        "Cavern of Souls": {"colours": ("", "UR")},                               # for a few spells alone
-        "Riverglide Pathway // Lavaglide Pathway": FACE},
-    "creeping-corruption": {"Reflecting Pool": POOL},
-    "eternal-agony": {
-        "Tainted Peak": makes("C", "BRC"), "Graven Cairns": makes("C", "BRC"),
-        "Cabal Coffers": {**makes("", "B"), **IDLE}, "Blightstep Pathway // Searstep Pathway": FACE},
-    "eternal-harvest": {"Twilight Mire": makes("C", "BGC"), "Darkbore Pathway": FACE},
-    "gathering-shadow": {"Cascade Bluffs": makes("C", "URC"), "Gloomlake Verge": makes("U", "UB")},
-    "hidden-legion": {"Reflecting Pool": POOL},
-    "hoard-and-bleed": {
-        "Shadowblood Ridge": {**makes("", "BR"), **IDLE}, "Spire of Industry": makes("C", "BRC"),
-        "The Mycosynth Gardens": {"kinds": (ANY, "C")}, "Reflecting Pool": POOL},
-    "perpetual-bloom": {
-        "Wooded Bastion": makes("C", "WGC"),
-        "Hushwood Verge": makes("G", "WG"), "Gathering Place": makes("C", "WGC"),
-        "Plaza of Heroes": {"colours": ("", "WG")}},                              # for legendary spells alone
-    "scorched-orbit": {"Lotus Field": {"played": (False, True)}},                 # there, two lands given up
+    "chain-ignition": {"Cascade Bluffs": FILTER, "Riverglide Pathway // Lavaglide Pathway": FACE},
+    "eternal-agony": {"Graven Cairns": FILTER, "Blightstep Pathway // Searstep Pathway": FACE},
+    "eternal-harvest": {"Twilight Mire": FILTER, "Darkbore Pathway": FACE},
+    "gathering-shadow": {"Cascade Bluffs": FILTER},
+    "hoard-and-bleed": {"Shadowblood Ridge": TURNS_A_MANA, "The Mycosynth Gardens": NOT_CREDITED},
     "exponential-growth": {
-        "Flooded Grove": makes("C", "UGC"), "Overflowing Basin": {**makes("", "UG"), **IDLE},
-        "Opal Palace": {"kinds": (ANY, "C")}, "Hall of Oracles": {"kinds": (ANY, "C")},
-        "Simic Growth Chamber": {"played": (True, False)}},                       # there, no land to return
-    "stampede-acres": {"Fire-Lit Thicket": makes("C", "RGC"), "Wooded Bastion": makes("C", "WGC")},
-    "the-white-forge": {"Nykthos, Shrine to Nyx": makes("C", "WC")},              # there, its {2} ability
+        "Opal Palace": NOT_CREDITED, "Hall of Oracles": NOT_CREDITED,
+        "Flooded Grove": FILTER, "Overflowing Basin": TURNS_A_MANA,
+        # "return a land you control to its owner's hand": there played beside one alone, though a paid mulligan does
+        # not ask; here whatever is out.
+        "Simic Growth Chamber": {
+            "played": lambda drop, land, where: (True, drop.bottomed or len(drop.lands) >= 1),
+            "alone": {"colours": "UG", "kinds": "UG", "usable": False, "a real land": True, "copies": 1}}},
+    "perpetual-bloom": {"Wooded Bastion": FILTER, "Gathering Place": both(gathering_place)},
+    # "sacrifice two lands", then one mana of any colour thrice; "enters tapped". Here never played.
+    "scorched-orbit": {"Lotus Field": {
+        "played": lambda drop, land, where: (False, len(drop.lands) >= 2),
+        "alone": {"colours": "BRG", "kinds": "BRG", "usable": False, "a real land": True, "copies": 1}}},
+    "stampede-acres": {"Fire-Lit Thicket": FILTER, "Wooded Bastion": FILTER},
+    "the-white-forge": {"Nykthos, Shrine to Nyx": nykthos("C", "W")},
     "verdant-tide": {
-        "Nykthos, Shrine to Nyx": makes("G", "GC"),
-        "The Shire": {"usable": (False, True)},          # here, always tapped; there, with a legendary creature
-        "Elven Passage": {"usable": (True, False)}},     # there, no Elf in a card that it plays as a land
-    "witherbloom-the-balancer": {"Tainted Wood": makes("C", "BGC"), "Twilight Mire": makes("C", "BGC")},
-    "zada-hedron-grinder": {"Cavern of Souls": {"colours": ("", "R")}},
+        "Nykthos, Shrine to Nyx": nykthos("G", "G"),
+        # "This land enters tapped unless you control a legendary creature.": here, always tapped.
+        "The Shire": {"usable": lambda drop, land, where: (
+            False, any(is_a(card, "Legendary", "Creature") for card in drop.cards_out))},
+        "Elven Passage": {"usable": elven_passage}},
+    "witherbloom-the-balancer": {"Twilight Mire": FILTER},
     # What a land makes there, by what it makes here, once one of the hand is played, on the turn it is (None: the
     # cause is not on this board).
     TITAN: {
@@ -368,7 +478,7 @@ READ_APART = {
         # compared; where they are the same it is, like any other.
         "Scorched Ruins": None},
 }
-NOT_THERE = {"a real land", "costs no life"}    # the terms that the goldfish has not: every land is both
+NOT_THERE = {"costs no life"}       # the term that the goldfish has not: every land is such
 IDENTITY = {row["id"]: [colour for colour in "WUBRG" if colour in row["colors"]]
             for row in json.loads((ROOT / "data" / "index.json").read_text())["commanders"]}
 GAMES, TURNS = 200, 8
@@ -382,12 +492,13 @@ def letters(mana):
     return "".join(symbol for symbol in "WUBRGC" if mana & engine.BIT[symbol])
 
 
-def order(read):
-    """The land played and the land that it finds, or the face it is played as,
-    by a reading of the board: the order of LandPlace, of its find and of the
-    faces (Game.choose_face), written out. A reading maps a
-    card, a term and where the card is (the number of a land out, "hand", or
-    the fetch land that would find it) to a value."""
+def order(read, bottomed=False):
+    """The land played and the land that it finds (itself, where it finds none
+    and stays), or the face it is played as, by a reading of the board, and each
+    land's place: the order of LandPlace, of its find and of the faces
+    (Game.choose_face), written out; or the land ``bottomed`` by a paid
+    mulligan. A reading maps a card, a term and where the card is (the number of
+    a land out, "hand", or the fetch land that would find it) to a value."""
     out = {colour for (_, _, where), colours in read.items() if isinstance(where, int) for colour in colours}
 
     def place(name, where, usable, own_term):
@@ -416,12 +527,15 @@ def order(read):
                 read[name, "copies", "hand"] for name in held if colour in held[name])))
 
     playable = {name for (name, term, _), value in read.items() if term == "played" and value}
+    if bottomed:       # every real land before a spell // land card, the third of its terms
+        places = {name: (not in_hand(name)[2], *in_hand(name)) for name in playable}
+        return (min(places, key=places.get), None), places
     land = max(playable, key=in_hand, default=None)
     with_it = None
     if (land, "faces", "hand") in read:
         with_it = face(land)
     elif land in playable and (land, "usable", "hand") not in read:
-        with_it = found(land)
+        with_it = found(land) or land * read[land, "stays", "hand"] or None
     return (land, with_it), {name: in_hand(name) for name in playable}
 
 
@@ -436,40 +550,80 @@ def goldfish_context(deck_id):
     return {**context, "profiles": {**context["profiles"], BLANK: blank}}
 
 
-class LandDrop:
-    """One land drop of a game, the same hand and board read by both
-    simulators; ``played`` is the land that this one plays. ``here`` and
-    ``there``, the goldfish's: the land, and the land that it finds or the face
-    it is played as."""
+def lands_of(permanents):
+    return Counter(permanent["name"] for permanent in permanents if permanent["kind"] == "land")
 
-    def __init__(self, deck_id, game, played, context):
+
+class LandDrop:
+    """One land drop of a game, the same hand and board read by both simulators
+    before it is made, and then made by each: ``here`` and ``there``, the
+    goldfish's, are what came of it, the land that left the hand, and the land
+    that came out of the library for it or the face it is out as (``seen``).
+    Rebuilt for the goldfish is what the order reads: the lands, and by name the
+    other cards out. Or, before the first turn (``bottomed``), the hand of a paid
+    mulligan, and the land that each put on the bottom of its library."""
+
+    def __init__(self, deck_id, game, context, bottomed=False):
         self.game, self.context, self.identity = game, context, IDENTITY[deck_id]
         self.profiles = profiles = context["profiles"]
-        self.apart = READ_APART.get(deck_id, {})
+        self.apart, self.bottomed = READ_APART.get(deck_id, {}), bottomed
         self.lands, self.permanents = [], []
         for name, turn in zip(game.lands, game.came_out):
             land = exporter.put_land_onto_battlefield(
                 name, turn, False, self.permanents, self.lands, profiles, self.identity)
             if name in game.faces:     # the face that is out, whichever the goldfish would have played
                 land["manaAtoms"] = [set(letters(mana)) for mana in game.faces[name]]
-                self.lands[-1]["colors"] = set().union(*land["manaAtoms"])
-        for name in game.rocks + game.creatures + game.others + [context["commanderName"]] * game.commander_out:
-            self.permanents.append({"name": name, "kind": "spell", "manaAtoms": []})
-        there = self.goldfish_plays(game.hand)
-        self.here = played, game.would_find(game.deck.lands[played], game.colours_out()) if self.fetch(played) else None
-        self.there = there, self.goldfish_finds(there, game.library) if self.fetch(there) else None
-        if played in game.engine.faces:
-            with patch.object(game, "hand", [card for card in game.hand if card != played]):
-                self.here = played, letters(engine.bits_of(game.choose_face(played)))
-        if there and profiles[there]["landFaces"]:
-            self.there = there, word(set().union(*exporter.put_land_onto_battlefield(
-                there, game.turn, False, [*self.permanents], [*self.lands], profiles, self.identity)["manaAtoms"]))
+        self.cards_out = game.rocks + game.creatures + game.others + [context["commanderName"]] * game.commander_out
+        for name in self.cards_out:
+            self.permanents.append({"name": name, "kind": "spell", "manaAtoms": [], "manaActiveTurn": 1})
+        self.here, self.there, self.tapped = (None, None), (None, None), {}
         self.read, self.goldfish = self.reading(), self.goldfish_reading()
-        grants = {name: (types, 0) for name, (types, _) in game.engine.grants.items()}
-        with patch.object(game.engine, "grants", grants):
-            self.plain = self.reading()        # but for the colour that a land out grants the others
-        # A land that has that colour alone to make is usable all the same.
-        self.plain |= {key: value for key, value in self.read.items() if key[1] == "usable"}
+        here, there = ([name for (name, term, _), value in read.items() if term == "played" and value]
+                       for read in (self.read, self.goldfish))
+        ranks = {name: game.land_rank(name, game.colours_out(), bottomed) for name in here}
+        self.ranks = {"here": {name: place.bottomed() if bottomed else place for name, place in ranks.items()},
+                      "there": self.goldfish_ranks(there)}
+        self.unlisted = list(self.read_apart())
+
+    def seen(self, played, came_out, library, left, face):
+        """What came of a drop, by the lands that ``came_out``, the ``library``
+        before it and what is ``left`` of it: the land, and with it the one that
+        it found (the land itself, where it found none and is out; None, where
+        it is gone) or its face. The library is the same but for that find. Any
+        other outcome as it is, which is no choice of the order."""
+        fetch, before, after = self.fetch(played), Counter(library), Counter(left)
+        if after + Counter(came_out if fetch and came_out != [played] else []) == before:
+            if fetch and len(came_out) < 2:
+                return played, came_out[0] if came_out else None
+            if came_out == [played]:
+                return played, face
+        return played, came_out, "gone", before - after, "added", after - before, face
+
+    def play_here(self, played, play_land):
+        game = self.game
+        lands, library = Counter(game.lands), list(game.library)
+        mana = play_land(played)
+        came_out = [*(Counter(game.lands) - lands).elements()]
+        self.here = self.seen(played, came_out, library, game.library, letters(
+            engine.bits_of(game.faces[played])) if played in game.faces else None)
+        self.tapped["here"] = {land: len(game.lands) - 1 in game.tapped for land in came_out}
+        return mana
+
+    def play_there(self):
+        game, played = self.game, self.goldfish_plays(self.game.hand)
+        if played is None:
+            return
+        hand, library = list(game.hand), list(game.library)
+        board, lands = [dict(permanent) for permanent in self.permanents], [dict(land) for land in self.lands]
+        exporter.drop_land(played, game.turn, library, hand, board, lands, self.profiles, self.context,
+                           game.commander_out, set(), [])
+        came_out = [*(lands_of(board) - lands_of(self.permanents)).elements()]
+        face = None
+        if self.profiles[played]["landFaces"]:      # as each of the two records of the land has it, the same one
+            faces = {word(set().union(*board[-1]["manaAtoms"])), word(lands[-1]["colors"])}
+            face = min(faces) if len(faces) == 1 else faces
+        self.there = self.seen(played, came_out, game.library, library, face)
+        self.tapped["there"] = {name: board[-1]["tapped"] for name in came_out}
 
     def fetch(self, name):
         return hasattr(self.game.deck.lands.get(name), "finds")
@@ -479,8 +633,10 @@ class LandDrop:
                                             list(self.game.library), self.context, self.context["handOnlyPieces"])
 
     def goldfish_finds(self, fetch, library):
-        return exporter.crack_target(fetch, list(library), self.profiles, self.identity, self.lands, self.permanents,
-                                     [card for card in self.game.hand if card != fetch], take=False)[0]
+        """Whether it may take the one land of this ``library``."""
+        return exporter.crack_target(
+            fetch, self.game.turn, list(library), self.profiles, self.identity, self.lands, self.permanents,
+            [card for card in self.game.hand if card != fetch], 0) is not None
 
     def reading(self):
         """The mana simulation's."""
@@ -499,7 +655,7 @@ class LandDrop:
             mana(name, "out", entered)
             read[name, "colours", number] = read.pop((name, "colours", "out"))
         for name in {name for name in game.hand if self.profiles[name]["isLand"]}:
-            read[name, "played", "hand"] = name in game.cards.land_set and (
+            read[name, "played", "hand"] = self.bottomed or name in game.cards.land_set and (
                 len(game.lands) >= deck.land(name).gives_up)
             if not read[name, "played", "hand"]:
                 continue
@@ -509,80 +665,118 @@ class LandDrop:
                 read[name, "by the hand", "hand"] = True
             if not self.fetch(name):
                 mana(name, "hand")
-                read[name, "usable", "hand"] = read[name, "kinds", "hand"] != "" and not (
+                read[name, "usable", "hand"] = (self.bottomed or read[name, "kinds", "hand"] != "") and not (
                     game.enters_tapped(name) or lands[name].creature)
                 read[name, "a real land", "hand"] = game.cards.is_a(name, "Land")
                 continue
+            read[name, "stays", "hand"] = False
             for found in deck.of_types[lands[name].finds].intersection(game.library):
                 mana(found, name)
-                read[name, "usable", found] = read[found, "kinds", name] != "" and not (
+                read[name, "usable", found] = (self.bottomed or read[found, "kinds", name] != "") and not (
                     game.found_tapped(lands[name], found) or lands[found].creature)
                 read[found, "costs no life", name] = not lands[found].pays_life
         return read
 
     def goldfish_reading(self):
-        read, colours_of = {}, exporter.land_colors
-        for number, land in enumerate(self.lands):
-            read[land["name"], "colours", number] = word(land["colors"] & {*self.identity})
+        read, turn = {}, self.game.turn
+
+        def mana(land, name, where, board):
+            kinds = letters(exporter.land_makes(land, board, self.profiles, turn, self.identity))
+            read[name, "kinds", where] = word(read.get((name, "kinds", where), "") + kinds)
+            read[name, "colours", where] = "" if self.profiles[name].get("placedAsColourless") else (
+                read[name, "kinds", where].replace("C", ""))
+
+        def would_make(name, where, faces):
+            for atoms in faces:
+                land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaBoard": self.profiles[name]["manaBoard"]}
+                mana(land, name, where, [*self.permanents, land])
 
         def usable(name, library=()):
-            return exporter.land_play_score(name, list(self.game.hand), self.lands, self.permanents, self.game.turn,
-                                            library, self.context)[0] > 0
+            return self.goldfish_ranks([name], library)[name][self.bottomed]
 
-        def mana(name, where, colours):
-            read[name, "colours", where] = word(colours & {*self.identity})
-            read[name, "kinds", where] = word(colours)
-
+        for number, land in enumerate([record for record in self.permanents if record["kind"] == "land"]):
+            mana(land, land["name"], number, self.permanents)
+            del read[land["name"], "kinds", number]
         for name in {name for name in self.game.hand if self.profiles[name]["isLand"]}:
-            read[name, "played", "hand"] = self.goldfish_plays([name]) == name
+            read[name, "played", "hand"] = self.bottomed or self.goldfish_plays([name]) == name
             if not read[name, "played", "hand"]:
                 continue
             read[name, "copies", "hand"] = self.game.hand.count(name)
-            if self.profiles[name]["landFaces"]:
-                read[name, "faces", "hand"] = [word(set().union(*face)) for face in self.profiles[name]["landFaces"]]
+            faces = self.profiles[name]["landFaces"]
+            if faces:
+                read[name, "faces", "hand"] = [word(set().union(*face)) for face in faces]
                 read[name, "by the hand", "hand"] = False
             if not self.fetch(name):
-                mana(name, "hand", colours_of(self.profiles[name]))
-                read[name, "usable", "hand"], read[name, "a real land", "hand"] = usable(name), True
+                would_make(name, "hand", faces or [self.profiles[name]["manaAtoms"]])
+                read[name, "usable", "hand"] = usable(name)
+                read[name, "a real land", "hand"] = self.profiles[name]["libraryLand"]
                 continue
+            read[name, "stays", "hand"] = not self.profiles[name]["landCrack"].get("onEntry")
             for found in {found for found in self.game.library if self.goldfish_finds(name, [found])}:
-                mana(found, name, colours_of(self.profiles[found], played=False))
+                would_make(found, name, [self.profiles[found]["manaAtoms"]])
                 read[name, "usable", found], read[found, "costs no life", name] = usable(name, [found]), True
         return read
 
-    def faults(self):
-        """What is wrong on this board: a land whose place here is not that of
-        what it is read as, a choice of either that is not that of its reading,
-        and each card and term read apart otherwise than the list has it."""
-        choice, places = order(self.read)
-        ranked = {name: tuple(self.game.land_rank(name, self.game.colours_out())) for name in places}
-        if (choice, places) != (self.here, ranked):
-            yield "this simulator's order", choice, places, self.here, ranked
-        if order(self.goldfish)[0] != self.there:
-            yield "the goldfish's order", order(self.goldfish)[0], self.there
-        granted = {letters(colour) for name, (_, colour) in self.game.engine.grants.items() if name in self.game.lands}
-        for (name, term, where), here in self.plain.items():
-            value = self.read[name, term, where]
-            if term != "kinds" and value != (word({*here, *granted}) if term == "colours" else here):
-                yield "granted", name, term, where, here, value
-        for name, term, where in self.plain.keys() | self.goldfish.keys():
-            here, there = (read.get((name, term, where)) for read in (self.plain, self.goldfish))
-            known = self.apart.get(name, {}).get(term, ("", ""))
-            if here == there or term in NOT_THERE and there or (
-                    None in (here, there) and "played" in self.apart.get(name, {})):
+    def goldfish_ranks(self, names, library=None):
+        return exporter.land_ranks(names, list(self.game.hand), self.lands, self.permanents, self.game.turn,
+                                   list(self.game.library if library is None else library), self.context,
+                                   self.bottomed)
+
+    def pair(self, name, term, where):
+        """What a term may be here and there by the list, a pair or a list of
+        them; None where it is no term read apart, so the same."""
+        if term == "stays":
+            return False, name in STAYS
+        apart = self.apart.get(name, {})
+        if term != "played" and "played" in apart:
+            here, there = apart["played"](self, name, where)
+            if here != there:
+                return tuple(apart["alone"][term] if plays else None for plays in (here, there))
+        pair = apart.get(term)
+        return pair(self, name, where) if callable(pair) else pair
+
+    def read_apart(self):
+        """Each card, and where it is, of which no one case of the list has all
+        the terms as the two read them, on the board before the drop."""
+        places = {}
+        for name, term, where in self.read.keys() | self.goldfish.keys():
+            here, there = (read.get((name, term, where)) for read in (self.read, self.goldfish))
+            if term in NOT_THERE and there:
                 continue
-            if known[0] not in (here, ANY) or there not in known[1:]:
-                yield "read apart", name, term, where, here, there
+            places.setdefault((name, where), {})[term] = here, there
+        for (name, where), terms in places.items():
+            listed = [self.pair(name, term, where) or (here, here) for term, (here, _) in terms.items()]
+            if (*terms.values(),) not in zip(*(pair if isinstance(pair, list) else [pair] * 2 for pair in listed),
+                                             strict=True):
+                yield "read apart", name, where, terms
+
+    def faults(self):
+        """What is wrong with this drop: what came of it in either simulator, or
+        the place of a land of the hand, that is not that of its reading; a land
+        that came out tapped, or untapped, against its reading; and what the two
+        read apart otherwise than the list has it."""
+        for side, read, outcome in (("here", self.read, self.here), ("there", self.goldfish, self.there)):
+            best, places = order(read, self.bottomed)
+            if (best, places) != (outcome, self.ranks[side]):
+                yield side, best, places, outcome, self.ranks[side]
+            for name, tapped in self.tapped.get(side, {}).items():
+                at, by = (name, "hand") if (name, "usable", "hand") in read else (outcome[0], name)
+                usable = read.get((at, "usable", by))      # None: a fetch land that found nothing
+                makes = read.get((name, "kinds", outcome[0] if by == name else "hand"))
+                if usable and tapped or usable is False and makes and not tapped and not is_a(name, "Creature"):
+                    yield side, "tapped" if tapped else "untapped", name
+        yield from self.unlisted
 
     def as_the_goldfish(self):
-        """The choice here, were each listed term of each listed card, the two
-        terms that the goldfish has not and the colour a land out grants read
-        as the goldfish reads them, and all else as here."""
-        read = dict(self.plain)
+        """The choice here, were each listed term of each listed card and the
+        term that the goldfish has not read as the goldfish reads them, and all
+        else as here."""
+        read = dict(self.read)
         for (name, term, where), value in self.goldfish.items():
-            if term in NOT_THERE or term in self.apart.get(name, ()) or "played" in self.apart.get(name, ()):
+            listed = {*NOT_THERE, "stays", *self.apart.get(name, ())}
+            if term in listed or "played" in listed:
                 read[name, term, where] = value
-        return order(read)[0]
+        return order(read, self.bottomed)[0]
 
 
 def titan_order(read):
@@ -629,8 +823,7 @@ class TitanLandDrop:
                                           self.permanents, self.lands, self.profiles, ["C"])
         hand = {name for name in game.hand if game._is_land(name)}
         self.here = {name: (*game._land_priority(name), name) for name in hand}
-        self.there = {name: exporter.land_play_score(name, list(game.hand), self.lands, self.permanents, 2, [], context)
-                      for name in hand}
+        self.there = exporter.land_ranks(hand, list(game.hand), self.lands, self.permanents, 2, [], context)
         self.plays = exporter.choose_land_to_play(list(game.hand), self.lands, self.permanents, 2, [], context,
                                                   context["handOnlyPieces"])
         self.read = [*game.battlefield_lands], {name: self.reading(name) for name in hand}
@@ -678,9 +871,9 @@ class TitanLandDrop:
                     yield "takes", name, after[0], there[0]
                 continue
             for land in after[1].keys() & there[1].keys():
-                here = after[1][land]
-                known = self.apart.get(land)
-                if here != there[1][land] and (known is None or known(self, name, here) != there[1][land]):
+                here, listed = after[1][land], self.apart.get(land)
+                known = listed and listed(self, name, here)
+                if there[1][land] != (here if known is None else known):
                     yield "read apart", name, land, here, there[1][land]
 
 
@@ -804,36 +997,45 @@ class RuinsTests(unittest.TestCase):
 
 class BothSimulatorsTests(unittest.TestCase):
     """The same land drops through both simulators. In titan-convergence both
-    go by its own order (``TitanLandDrop``). Elsewhere the goldfish keeps its own
-    rule (land_play_score: usable this turn, new colours, colours, kinds of
-    mana, name): it has no term for a spell // land card nor for the life that
-    a find costs, counts no colour that a land grants the others, and reads
-    the lands of READ_APART otherwise. On every board, whatever is played, the
-    two read nothing else apart, each chooses by the order from what it reads,
-    and this order, with all of that read as the goldfish reads it, gives the
-    goldfish's choice, the land that a fetch land finds and the face of a land
-    of two with it. Not compared: the lands a search spell finds and, but in
-    titan-convergence, those a paid mulligan bottoms."""
+    go by its own order (``TitanLandDrop``). Elsewhere both go by LandPlace,
+    each on its own board: the land drop, the land that a fetch land finds, the
+    face of a land of two and the land that a paid mulligan bottoms, each read
+    off the battlefield and the library once both have made it. The goldfish
+    does not ask for the life that a find costs, keeps a fetch land that finds
+    nothing (STAYS) and reads the lands of READ_APART otherwise. On every board,
+    whatever is played, the two read nothing else apart, each places every land
+    of the hand and plays by the order from what it reads, tapped or not as it
+    reads it, and this order, with all of that read as the goldfish reads it,
+    gives what the goldfish played. Not compared: the lands a search spell
+    finds, which the goldfish chooses by a rule of its own
+    (choose_best_land_index), one of them played from the hand the same turn
+    among them; the lands that a land takes as it enters; and when a paid
+    mulligan bottoms a land."""
 
     def drops(self, deck_id, game, turns):
-        """A game played out, each of its land drops read by both: turn, lands
-        out, the two choices (the land, and what it finds), what is wrong and
-        the choice here with the listed readings of the goldfish."""
+        """A game played out, each of its land drops read and made by both:
+        turn, lands out, what came of it in the two (``LandDrop.seen``), what is
+        wrong and the choice here with the listed readings of the goldfish."""
         if deck_id == TITAN:
             return titan_drops(game, turns)
-        seen, land_to_play = [], game.land_to_play
+        seen, made, land_to_play, play_land = [], [], game.land_to_play, game.play_land
 
         def read_by_both():
-            land = land_to_play()
-            drop = LandDrop(deck_id, game, land, goldfish_context(deck_id))
-            seen.append((game.turn, tuple(game.lands), drop.here, drop.there, list(drop.faults()),
-                         drop.as_the_goldfish()))
+            drop = LandDrop(deck_id, game, goldfish_context(deck_id))
+            drop.play_there()
+            seen.append((game.turn, tuple(game.lands), drop))
+            if (land := land_to_play()) is not None:
+                made.append(drop)
             return land
 
-        game.land_to_play = read_by_both
+        def play(land):        # one that a search has just put into the hand is no choice of the order's
+            return made.pop().play_here(land, play_land) if made else play_land(land)
+
+        game.land_to_play, game.play_land = read_by_both, play
         for turn in range(1, turns + 1):
             game.play_turn(turn)
-        return seen
+        return [(turn, out, drop.here, drop.there, list(drop.faults()), drop.as_the_goldfish())
+                for turn, out, drop in seen]
 
     def dealt_drops(self, deck_id, hand, draws, library, turns):
         order = dealt(hand, draws, library)
@@ -853,6 +1055,33 @@ class BothSimulatorsTests(unittest.TestCase):
                     (out, (land, None), (land, None), []) for out, land in (
                         ((), urborg), ((urborg,), coffers), ((urborg, coffers), "Leechridden Swamp"))])
 
+    def test_a_mana_that_a_card_out_lends_pays_for_a_filter_land(self):
+        # Turn 1: Cavern of Souls, which counts for no colour, and Mox Amber. Turn 2: Riptide Laboratory; Vivi
+        # Ornitier, {1}{U}{R}, a legendary creature, for the mana of the Cavern, the Laboratory and Lotus Petal. Turn 3:
+        # Mox Amber, "Add one mana of any color among legendary creatures and planeswalkers you control.", pays for
+        # Cascade Bluffs: {U}, {R} and {C} in both, so before a Mountain. In the hand before that, with nothing to pay
+        # for it, the Bluffs, {C} alone, go here after the Cavern, of three kinds of mana ({U}, {R} and {C}), and after
+        # the Laboratory, the later name. Drawn on turn 3, the Bluffs are the one land in the hand.
+        cavern, laboratory, bluffs = "Cavern of Souls", "Riptide Laboratory", "Cascade Bluffs"
+        for hand, drawn, first, second in (([], bluffs, cavern, laboratory), ([bluffs], "Mountain", bluffs, bluffs)):
+            with self.subTest(drawn=drawn):
+                self.assertEqual([drop[2:5] for drop in self.dealt_drops(
+                    "chain-ignition", [cavern, "Mox Amber", laboratory, *hand], [BLANK, "Lotus Petal", drawn], [], 3)],
+                    [((cavern, None), (first, None), []), ((laboratory, None), (second, None), []),
+                     ((bluffs, None), (bluffs, None), [])])
+
+    def test_a_land_that_turns_a_mana_is_usable_once_something_pays(self):
+        # "{1}, {T}: Add {B}{R}.", of a land that enters untapped. Turn 1: nothing pays for it, so here the later name
+        # of the two basic lands; there the land of two colours. Turn 2: the basic land pays, and it goes in both, of
+        # two colours, before the other basic land, which makes the missing one too.
+        for deck_id, turns_a_mana, first, last in (("hoard-and-bleed", "Shadowblood Ridge", "Swamp", "Mountain"),
+                                                   ("exponential-growth", "Overflowing Basin", "Island", "Forest")):
+            for hand in ([first, turns_a_mana, last], [last, turns_a_mana, first]):
+                with self.subTest(hand=hand):
+                    self.assertEqual([drop[2:5] for drop in self.dealt_drops(deck_id, hand, [], [], 3)], [
+                        ((first, None), (turns_a_mana, None), []), *(
+                            ((land, None), (land, None), []) for land in (turns_a_mana, last))])
+
     def test_no_land_drop_differs_but_for_a_listed_cause(self):
         for deck_id in EVERY_DECK:
             simulation = deck_module(deck_id).ENGINE
@@ -865,23 +1094,45 @@ class BothSimulatorsTests(unittest.TestCase):
                 self.assertGreater(sum(here[0] is not None for _, _, here, *_ in seen), 4 * GAMES)
                 self.assertEqual([drop for drop in seen if drop[-2] or drop[-1] != drop[3]], [])
 
+    def test_no_bottomed_land_differs_but_for_a_listed_cause(self):
+        # Seven lands that both send back twice, more than a kept hand holds; then seven that are kept as they are
+        # the third: both bottom one of them, whatever each does with other cards.
+        for deck_id in DECKS:
+            simulation, context = deck_module(deck_id).ENGINE, goldfish_context(deck_id)
+            decklist = simulation.build_decklist(deck_data(deck_id))
+            lands = {name for name in decklist if simulation.is_land(name, METADATA)}
+            cards = simulation.cards_of(decklist, METADATA, lands)
+            flood = [name for name in decklist if context["profiles"][name]["libraryLand"]][:7]
+            sent_back = [*(Counter(decklist) - Counter(flood)).elements(), *flood]
+            random.seed(20261231)
+            with self.subTest(deck_id):
+                for _ in range(GAMES):
+                    seven = random.sample([name for name in decklist if name in context["mulliganLands"]], 7)
+                    library = [*(Counter(decklist) - Counter(seven)).elements()]
+                    game = simulation.new_game([*library], cards)
+                    game.hand = seven
+                    drop = LandDrop(deck_id, game, context, bottomed=True)
+                    with pinned(sent_back, sent_back, library + seven[::-1]):
+                        kept = simulation.commander_mulligan(decklist, METADATA, lands)
+                        there = exporter.commander_mulligan_goldfish(decklist, context)
+                    drop.here, drop.there = (
+                        (left[0], None) if left[1:] == library and sorted([left[0], *hand]) == sorted(seven)
+                        else (left, hand) for left, hand in ((kept.library, kept.hand), there))
+                    self.assertEqual((list(drop.faults()), drop.as_the_goldfish()), ([], drop.there))
+
     def test_each_listed_cause_is_there(self):
         """One game a cause, played from the hand, the draws and the library:
         the turn, and the land that each simulator plays on it, a fetch land
-        with the land that it finds, a land of two faces with its face. A cause that is gone comes off the list."""
-        cavern, pool, tower, forest = "Cavern of Souls", "Reflecting Pool", "Command Tower", "Snow-Covered Forest"
-        nykthos, growth, mire = "Nykthos, Shrine to Nyx", "Simic Growth Chamber", "Bloodstained Mire"
-        riverglide, blightstep = "Riverglide Pathway // Lavaglide Pathway", "Blightstep Pathway // Searstep Pathway"
-        darkbore = "Darkbore Pathway"
+        with the land that it finds, a land of two faces with its face. A cause
+        that is gone comes off the list."""
+        tower, forest, nykthos = "Command Tower", "Snow-Covered Forest", "Nykthos, Shrine to Nyx"
+        growth, mire, darkbore = "Simic Growth Chamber", "Bloodstained Mire", "Darkbore Pathway"
+        riverglide, place = "Riverglide Pathway // Lavaglide Pathway", "Gathering Place"
         games = (
+            # Alone, a land whose colours another mana pays for, against one that makes a colour, or enters tapped.
             ("chain-ignition", "Cascade Bluffs", ["Cascade Bluffs", "Mountain"], [], [], 1, "Mountain",
              "Cascade Bluffs"),
-            ("chain-ignition", "Riverpyre Verge", ["Riverpyre Verge", tower], [], [], 1, tower, "Riverpyre Verge"),
-            ("chain-ignition", cavern, [cavern, "Mountain"], [], [], 1, "Mountain", cavern),
-            ("chain-ignition", pool, [tower, pool, "Mountain"], [], [], 2, pool, "Mountain"),
-            ("creeping-corruption", pool, [tower, pool, "Swamp"], [], [], 2, pool, "Swamp"),
-            ("eternal-agony", "Tainted Peak", ["Tainted Peak", "Swamp"], [], [], 1, "Swamp", "Tainted Peak"),
-            # Alone, a land whose colours another mana pays for, against one that makes a colour, or enters tapped.
+            ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),
             ("eternal-harvest", "Twilight Mire", ["Twilight Mire", "Swamp"], [], [], 1, "Swamp", "Twilight Mire"),
             ("exponential-growth", "Flooded Grove", ["Flooded Grove", "Forest"], [], [], 1, "Forest", "Flooded Grove"),
             ("exponential-growth", "Overflowing Basin", ["Overflowing Basin", "Forest"], [], [], 1, "Forest",
@@ -890,6 +1141,10 @@ class BothSimulatorsTests(unittest.TestCase):
              "Dreamroot Cascade", "Overflowing Basin"),
             ("gathering-shadow", "Cascade Bluffs", ["Cascade Bluffs", "Island"], [], [], 1, "Island",
              "Cascade Bluffs"),
+            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Swamp"], [], [], 1, "Swamp",
+             "Shadowblood Ridge"),
+            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Bojuka Bog"], [], [], 1, "Bojuka Bog",
+             "Shadowblood Ridge"),
             ("perpetual-bloom", "Wooded Bastion", ["Wooded Bastion", "Plains"], [], [], 1, "Plains", "Wooded Bastion"),
             ("stampede-acres", "Fire-Lit Thicket", ["Fire-Lit Thicket", "Forest"], [], [], 1, "Forest",
              "Fire-Lit Thicket"),
@@ -904,40 +1159,19 @@ class BothSimulatorsTests(unittest.TestCase):
              "Opal Palace", "Reliquary Tower"),
             ("exponential-growth", "Hall of Oracles", ["Island", "Hall of Oracles", "Reliquary Tower"], [], [], 2,
              "Hall of Oracles", "Reliquary Tower"),
-            ("eternal-agony", "Graven Cairns", ["Graven Cairns", "Swamp"], [], [], 1, "Swamp", "Graven Cairns"),
-            ("eternal-agony", "Cabal Coffers", ["Mountain", "Cabal Coffers", "Shivan Gorge"], [], [], 2,
-             "Shivan Gorge", "Cabal Coffers"),
-            ("gathering-shadow", "Gloomlake Verge", ["Gloomlake Verge", "Darkslick Shores"], [], [], 1,
-             "Darkslick Shores", "Gloomlake Verge"),
-            ("hidden-legion", pool, [tower, pool, "Swamp"], [], [], 2, pool, "Swamp"),
-            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Swamp"], [], [], 1, "Swamp",
-             "Shadowblood Ridge"),
-            ("hoard-and-bleed", "Spire of Industry", ["Spire of Industry", "Swamp"], [], [], 1, "Swamp",
-             "Spire of Industry"),
-            ("hoard-and-bleed", pool, [tower, pool, "Swamp"], [], [], 2, pool, "Swamp"),
-            # Untapped, with no mana to make yet, against a land that enters tapped.
-            ("hoard-and-bleed", pool, [pool, "Mines of Moria"], [], [], 1, "Mines of Moria", pool),
-            ("hoard-and-bleed", "Shadowblood Ridge", ["Shadowblood Ridge", "Bojuka Bog"], [], [], 1, "Bojuka Bog",
-             "Shadowblood Ridge"),
-            ("eternal-agony", "Cabal Coffers", ["Swamp", "Cabal Coffers", "Leechridden Swamp"], [], [], 2,
-             "Leechridden Swamp", "Cabal Coffers"),
-            ("perpetual-bloom", "Hushwood Verge", ["Hushwood Verge", tower], [], [], 1, tower, "Hushwood Verge"),
-            # With no basic land out it makes {C} from its second turn on: Eiganjo's {W} is out, {G} missing.
-            ("perpetual-bloom", "Gathering Place", [
-                "Gathering Place", "Eiganjo, Seat of the Empire", "Boseiju, Who Endures"],
-             [BLANK, BLANK, "Plains"], [], 3, "Boseiju, Who Endures", "Plains"),
-            ("perpetual-bloom", "Plaza of Heroes", ["Plaza of Heroes", "Forest"], [], [], 1, "Forest",
-             "Plaza of Heroes"),
-            ("the-white-forge", nykthos, [nykthos, "Plains"], [], [], 1, "Plains", nykthos),
-            ("verdant-tide", nykthos, [nykthos, forest], [], [], 1, forest, nykthos),
+            # As it enters it may make {W} or {G}; there, with no basic land out, {C} alone.
+            ("perpetual-bloom", place, [place, "Boseiju, Who Endures"], [], [], 1, place, "Boseiju, Who Endures"),
+            # The Mind Stone and White Auracite are out, three {W} in their costs, less the {2}: a {W} there, a
+            # colour, before {C}. Here {C}, as the Tower's, the later name.
+            ("the-white-forge", nykthos, ["Plains"] * 3 + ["The Mind Stone", "White Auracite", nykthos,
+                                                           "Reliquary Tower"], [], [], 4, "Reliquary Tower", nykthos),
+            # {G} here; there {C} beside no such symbol, as Rogue's Passage makes, the later name.
+            ("verdant-tide", nykthos, [forest, nykthos, "Rogue's Passage"], [], [], 2, nykthos, "Rogue's Passage"),
             # Marwyn, a legendary creature, is cast on turn 3.
             ("verdant-tide", "The Shire", [*[forest] * 4, "The Shire", "Marwyn, the Nurturer"], [], [], 4,
              forest, "The Shire"),
             ("verdant-tide", "Elven Passage", [forest, "Elven Passage", GARDEN], [], [forest], 2,
              ("Elven Passage", forest), GARDEN),
-            ("witherbloom-the-balancer", "Tainted Wood", ["Tainted Wood", "Swamp"], [], [], 1, "Swamp",
-             "Tainted Wood"),
-            ("zada-hedron-grinder", cavern, [cavern, "Mountain"], [], [], 1, "Mountain", cavern),
             ("scorched-orbit", "Lotus Field", ["Swamp", "Forest", "Lotus Field", "Bojuka Bog"], [], [], 3,
              "Bojuka Bog", "Lotus Field"),
             ("exponential-growth", growth, [growth], [], [], 1, growth, None),
@@ -959,10 +1193,6 @@ class BothSimulatorsTests(unittest.TestCase):
             # Tower stays for the mana it would make beside the two others, 1 + 4, as much as with a second Wastes.
             (TITAN, "Scorched Ruins", ["Eldrazi Temple", "Wastes", "Urza's Tower", "Scorched Ruins"],
              [BLANK, BLANK, BLANK, "Wastes"], [], 4, "Scorched Ruins", "Wastes"),
-            ("tidal-legion", "a spell // land card", ["Island", SINK, "Command Beacon"], [], [], 2, "Command Beacon",
-             SINK),
-            ("eternal-agony", "a granted colour", ["Urborg, Tomb of Yawgmoth", "Mountain", "Mountain", "Haunted Ridge"],
-             [], [], 3, "Mountain", "Haunted Ridge"),
             # Swamp, for no life, or Blood Crypt: as the only land in the hand, and beside a Mountain.
             ("scorched-orbit", "a fetch land's find", [tower, mire], [], ["Swamp", "Blood Crypt"], 2,
              (mire, "Swamp"), (mire, "Blood Crypt")),
@@ -970,17 +1200,23 @@ class BothSimulatorsTests(unittest.TestCase):
              "Mountain", (mire, "Blood Crypt")),
             # Both colours missing, that of the front in the hand.
             ("chain-ignition", riverglide, [riverglide, "Island"], [], [], 1, (riverglide, "R"), (riverglide, "U")),
-            ("eternal-agony", blightstep, [blightstep, "Swamp"], [], [], 1, (blightstep, "R"), (blightstep, "B")),
+            ("eternal-agony", BLIGHTSTEP, [BLIGHTSTEP, "Swamp"], [], [], 1, (BLIGHTSTEP, "R"), (BLIGHTSTEP, "B")),
             ("eternal-harvest", darkbore, [darkbore, "Swamp"], [], [], 1, (darkbore, "G"), (darkbore, "B")),
-            # Two causes at once: the Pool's {U} and {R}, and the life that Steam Vents costs.
-            ("chain-ignition", "the Pool and a find", [tower, pool], [BLANK, "Polluted Delta"],
-             ["Island", "Steam Vents"], 2, pool, ("Polluted Delta", "Steam Vents")),
         )
         for deck_id, cause, hand, draws, library, turn, here, there in games:
             with self.subTest(deck_id, cause=cause):
                 here, there = (land if isinstance(land, tuple) else (land, None) for land in (here, there))
                 self.assertEqual(self.dealt_drops(deck_id, hand, draws, library, turn)[-1][2:],
                                  (here, there, [], there))
+        # With nothing to find a fetch land is gone here and stays there, but for the one that its own trigger
+        # sacrifices ("When this land enters, sacrifice it."), gone in both.
+        fetches = {(deck_id, name) for deck_id in DECKS for name, land in deck_module(deck_id).DECK.lands.items()
+                   if hasattr(land, "finds")}
+        self.assertEqual({name for _, name in fetches}, {*STAYS, "Riveteers Overlook"})
+        for deck_id, name in sorted(fetches):
+            with self.subTest(deck_id, nothing_for=name):
+                there = name, None if name == "Riveteers Overlook" else name
+                self.assertEqual(self.dealt_drops(deck_id, [name], [], [], 1)[-1][2:], ((name, None), there, [], there))
         listed = {(deck_id, name) for deck_id, names in READ_APART.items() for name in names}
         self.assertEqual(listed - {game[:2] for game in games}, set())
 

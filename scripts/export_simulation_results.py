@@ -32,15 +32,29 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import gate_tags_lib
 import mana_engine_lib
 import validate_deck_json
-from mana_engine_lib import Creature, Fetch, Land, ManaCreature, NeverPlayed, OnlyFor
+from mana_engine_lib import (
+    BIT,
+    COLOURED,
+    COLOURLESS,
+    Creature,
+    Fetch,
+    Land,
+    LandPlace,
+    ManaCreature,
+    NeverPlayed,
+    OnlyFor,
+    bits_of,
+)
 
 
 @runtime_checkable
 class MulliganDeclaration(Protocol):
-    """What the goldfish's mulligan (build_goldfish_context), its land drops
-    (land_play_score) and its method text (goldfish_mulligan_methodology) read
-    of a deck's mana declaration, and all they read, as
-    mana_engine_lib.Declaration lists what a mana simulation reads.
+    """What the goldfish reads of a deck's mana declaration, and all it reads,
+    as mana_engine_lib.Declaration lists what a mana simulation reads: its
+    mulligan and the lands placed as colourless (build_goldfish_context marks
+    those in the profiles, for land_place and colours_out), an order of land
+    drops of the deck's own (land_ranks) and its method text
+    (goldfish_mulligan_methodology).
     ``mana_declaration`` refuses a declaration that lacks an answer."""
     lands: Mapping[str, Land | Fetch | NeverPlayed]     # its lands, and the ones its games never play
     creatures: Mapping[str, ManaCreature]   # some make mana for spells of a kind alone
@@ -4755,7 +4769,10 @@ def choose_best_land_index(library: list[str], profiles: dict, commander_colors:
                            battlefield_lands: list[dict], permanents: list[dict],
                            candidate_indices: list[int], tapped_test=None, *,
                            to_hand: bool) -> int | None:
-    """Choose best land target from library for ramp/fetch effects.
+    """The land that a search of a spell or an ability takes from the library:
+    usable this turn, then the most commander's colours that the lands out lack,
+    the most commander's colours, the most colours, the last name. A fetch land
+    finds by the order of land drops instead (crack_target).
 
     ``tapped_test(name)`` says whether the land would enter tapped; by
     default its own entry rule, with a hand that reveals and beholds nothing.
@@ -4793,6 +4810,15 @@ def choose_best_land_index(library: list[str], profiles: dict, commander_colors:
     return best_index
 
 
+def search_may_take(profile: dict, search: dict, types: set) -> bool:
+    """Whether a land search may take a card of the library: a land card, a
+    basic one where the search asks for one, with one of ``types`` where it
+    names some."""
+    if not profile["libraryLand"] or (search["basicOnly"] and not profile["libraryBasic"]):
+        return False
+    return not types or bool(profile["librarySubtypes"] & types)
+
+
 def select_ramp_targets(library: list[str], profiles: dict, commander_colors: list[str],
                         battlefield_lands: list[dict], permanents: list[dict],
                         ramp_profile: dict, count: int, tapped_test=None, *,
@@ -4810,10 +4836,7 @@ def select_ramp_targets(library: list[str], profiles: dict, commander_colors: li
         return []
 
     def fits(name: str, types: set) -> bool:
-        profile = profiles[name]
-        if not profile["libraryLand"] or (ramp_profile["basicOnly"] and not profile["libraryBasic"]):
-            return False
-        return not types or bool(profile["librarySubtypes"] & types)
+        return search_may_take(profiles[name], ramp_profile, types)
 
     def take(types: set) -> str | None:
         candidates = [idx for idx, name in enumerate(library) if fits(name, types)]
@@ -6721,6 +6744,9 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # (an "extra" term adds to another card's) or fetch a land; less the
     # names the deck's mana declaration never plays and never counts.
     declared = None if made_up else mana_declaration(deck_id)
+    for name, land in () if declared is None else declared.lands.items():
+        if name in profiles and land.placed_as_colourless:
+            profiles[name]["placedAsColourless"] = True
     never_a_land = () if declared is None else {name for name, land in declared.lands.items()
                                                 if isinstance(land, NeverPlayed)}
     no_sources = () if declared is None else {name for name, land in declared.lands.items()
@@ -6862,8 +6888,7 @@ class OpeningLine:
     def next_turn(self) -> list["OpeningLine"]:
         """The next turn, its land drop made: a line for each land a fetch
         land can find, or for each face of a card with two land faces."""
-        context, colors = self.context, self.context["commanderColors"]
-        profiles = context["profiles"]
+        context, profiles = self.context, self.context["profiles"]
         start = self.copy()
         start.turn += 1
         untap_step(start.permanents)
@@ -6875,9 +6900,8 @@ class OpeningLine:
             return [start]
         crack, faces, finds = profiles[name]["landCrack"], profiles[name]["landFaces"] or [None], [None]
         if crack:
-            finds = ordered_unique(select_ramp_targets(
-                list(start.library), profiles, colors, start.lands, start.permanents, crack, len(start.library),
-                tapped_test=lambda _: False, to_hand=False)) or finds
+            finds = ordered_unique(card for card in start.library if search_may_take(
+                profiles[card], crack, crack["allowedSubtypes"])) or finds
         lines = []
         for face, find in itertools.product(faces, finds):
             line = start.copy()
@@ -6959,9 +6983,8 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     make a colour with nothing paid; a land that returns a land waits for one; a card that
     only adds to the mana of others is no source; a source that the mana
     simulation does not play counts here alone; Chrome Mox needs a card in the
-    hand to exile; and the lands go in the goldfish's order
-    (choose_land_to_play), not the mana simulation's (LandPlace), but in
-    titan-convergence, where both go by its ``land_place``.
+    hand to exile. The lands go in one order in both (land_ranks), each by
+    what its own simulator reads it to make.
     A cost is reduced as the goldfish's games reduce it (spell_cost_reduction)
     by what the line has: the spell's own reduction (The Great Henge's, read
     off the sources already cast), a card in the command zone (The Ur-Dragon)
@@ -7043,11 +7066,9 @@ def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], conte
     Exception: a hand of five or more lands (``mulliganLands``) bottoms lands
     first, as a pilot
     does not keep a flood by bottoming a spell; five lands of seven leave
-    four in six. The land bottomed is the one the land
-    drop ranks lowest on the empty opening battlefield (land_play_score:
-    one that enters tapped, then the fewest commander colours; in
-    titan-convergence one that cannot be played, then the least mana), the fetch
-    lands scored against ``library``. Ties go by name.
+    four in six. The land bottomed is the lowest in the order of lands on the
+    empty opening battlefield, a fetch land by what it would find in
+    ``library`` (land_ranks).
 
     A card that is no land for the mulligan is ranked as a spell here: a
     handOnlyPieces card with a land face, kept; a land the deck's mana
@@ -7065,8 +7086,8 @@ def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], conte
                                                                 or profiles[name].get("neverPlayed")
                                                                 or profiles[name].get("landEngineHeld")),
                                       -profiles[name]["cmc"], name))
-    lands = sorted(land_names,
-                   key=lambda name: land_play_score(name, hand, [], [], 1, library, context))
+    lands = sorted(land_names, key=land_ranks(
+        ordered_unique(land_names), hand, [], [], 1, library, context, mulligan=True).__getitem__)
     return (lands + spells if len(lands) >= 5 else spells + lands)[:count]
 
 
@@ -7112,21 +7133,18 @@ def crack_target_tapped(crack: dict, target: str, battlefield_lands: list[dict],
     return land_enters_tapped(rule, battlefield_lands, permanents, profiles, hand)
 
 
-def crack_target(name: str, library: list[str], profiles: dict, commander_colors: list[str],
-                 battlefield_lands: list[dict], permanents: list[dict], hand: list[str],
-                 take: bool) -> tuple[str | None, bool]:
-    """The land fetch land ``name`` finds in the library (the best legal
-    target) and whether it enters tapped; with ``take`` it is removed from the
-    library. (None, True) when nothing legal is left."""
+def crack_target(name: str, turn: int, library: list[str], profiles: dict, commander_colors: list[str],
+                 battlefield_lands: list[dict], permanents: list[dict], hand: list[str], out: int,
+                 mulligan: bool = False) -> LandPlace | None:
+    """The place of the land that fetch land ``name`` finds in the library, or
+    for a paid ``mulligan`` would, the highest of those it may take
+    (land_place), beside lands that make the colours ``out`` (colours_out); None
+    with nothing legal left."""
     crack = profiles[name]["landCrack"]
-    search_in = library if take else list(library)
-    test = lambda target: crack_target_tapped(crack, target, battlefield_lands, permanents,  # noqa: E731
-                                              profiles, hand)
-    found = select_ramp_targets(search_in, profiles, commander_colors, battlefield_lands,
-                                permanents, crack, 1, tapped_test=test, to_hand=False)
-    if not found:
-        return None, True
-    return found[0], test(found[0])
+    legal = [target for target in set(library) if search_may_take(profiles[target], crack, crack["allowedSubtypes"])]
+    return max((land_place(target, turn, crack_target_tapped(
+        crack, target, battlefield_lands, permanents, profiles, hand), out, permanents, profiles, commander_colors,
+        found=True, mulligan=mulligan) for target in legal), default=None)
 
 
 def takes_enough(name: str, turn: int, permanents: list[dict], profiles: dict) -> bool:
@@ -7138,7 +7156,7 @@ def takes_enough(name: str, turn: int, permanents: list[dict], profiles: dict) -
 
 def choose_land_to_play(hand: list[str], battlefield_lands: list[dict], permanents: list[dict], turn: int,
                         library: list[str], context: dict, keep: frozenset) -> str | None:
-    """Pick the land in hand that land_play_score ranks highest on this board.
+    """Pick the land in hand that land_ranks ranks highest on this board.
 
     A land that sacrifices or returns N lands as it enters (Scorched Ruins,
     Lotus Field, Simic Growth Chamber) is played only with N lands out that
@@ -7155,8 +7173,8 @@ def choose_land_to_play(hand: list[str], battlefield_lands: list[dict], permanen
     if len(land_names) < 2:
         return land_names[0] if land_names else None
 
-    return max(land_names, key=lambda name: land_play_score(
-        name, hand, battlefield_lands, permanents, turn, library, context))
+    ranks = land_ranks(land_names, hand, battlefield_lands, permanents, turn, library, context)
+    return max(land_names, key=ranks.__getitem__)
 
 
 def lands_make_with(name: str, hand: list[str], battlefield_lands: list[dict], permanents: list[dict], turn: int,
@@ -7171,47 +7189,41 @@ def lands_make_with(name: str, hand: list[str], battlefield_lands: list[dict], p
     return len(board_mana(board, turn, context["profiles"], others))
 
 
-def land_play_score(name: str, hand: list[str], battlefield_lands: list[dict], permanents: list[dict], turn: int,
-                    library: list[str], context: dict) -> tuple:
-    """What the goldfish gets from playing land ``name`` from ``hand`` now,
-    higher first: usable this turn, then the commander colours it adds that
-    the lands out lack, its commander colours, its colours, then its name. A
-    fetch land scores as the land it would find in ``library`` (none: it makes
-    nothing). A deck that plays its own turns (mana_engine_lib.OwnTurns) goes
-    by its own order instead: the mana all the lands then make this turn
-    (lands_make_with), then its declaration's ``land_place``, then the name; a
-    land that cannot be played now comes last. The land drop plays the highest
-    (choose_land_to_play); a paid mulligan that bottoms a land bottoms the
-    lowest (goldfish_bottom_cards)."""
+def land_ranks(names: Collection[str], hand: list[str], battlefield_lands: list[dict], permanents: list[dict],
+               turn: int, library: list[str], context: dict, mulligan: bool = False) -> dict[str, tuple]:
+    """The place of each of the lands ``names`` of the ``hand``, the higher
+    first: the one order that the mana simulations rank lands by too
+    (mana_engine_lib.LandPlace), read off the goldfish's own board (land_place).
+    The land drop plays the highest (choose_land_to_play); a paid ``mulligan``
+    that bottoms a land bottoms the lowest (goldfish_bottom_cards), where every
+    real land comes before a spell // land card and none is asked whether it
+    would make mana. A fetch land takes the place of the land it would find
+    (crack_target), as a real land of its own name.
+
+    A deck that plays its own turns (mana_engine_lib.OwnTurns) goes by its own
+    order instead: the mana all the lands then make this turn (lands_make_with),
+    then its declaration's ``land_place``, then the name; a land that cannot be
+    played now comes last."""
     profiles, commander_colors, declared = context["profiles"], context["commanderColors"], context["manaDeclaration"]
     if declared is not None and declared.land_place is not None:
-        if not takes_enough(name, turn, permanents, profiles):
-            return -1, -1, name
-        return (lands_make_with(name, hand, battlefield_lands, permanents, turn, library, context),
-                declared.land_place(name, declared.lands[name], [land["name"] for land in battlefield_lands]), name)
-    present_colors = set()
-    for land in battlefield_lands:
-        present_colors.update(land.get("colors", set()))
-    profile = profiles[name]
-    rest_of_hand = list(hand)
-    rest_of_hand.remove(name)
-    if profile["landCrack"]:
-        target, tapped = crack_target(name, list(library), profiles, commander_colors,
-                                      battlefield_lands, permanents, rest_of_hand, take=False)
-        colors = land_colors(profiles[target], played=False) if target else set()
-    else:
-        colors = land_colors(profile)
-        tapped = land_enters_tapped(profile["landEntry"], battlefield_lands, permanents,
-                                    profiles, rest_of_hand)
-    untapped_bonus = 10 if usable_this_turn(profiles[target] if profile["landCrack"] and target
-                                            else profile, tapped) else 0
-    return (
-        untapped_bonus,
-        len((colors & set(commander_colors)) - present_colors),
-        len(colors & set(commander_colors)),
-        len(colors),
-        name,
-    )
+        lands_out = [land["name"] for land in battlefield_lands]
+        return {name: (lands_make_with(name, hand, battlefield_lands, permanents, turn, library, context),
+                       declared.land_place(name, declared.lands[name], lands_out), name)
+                if takes_enough(name, turn, permanents, profiles) else (-1, -1, name) for name in names}
+    out, ranks = colours_out(permanents, profiles, turn, commander_colors), {}
+    for name in names:
+        rest = list(hand)
+        rest.remove(name)
+        if profiles[name]["landCrack"]:
+            found = crack_target(name, turn, library, profiles, commander_colors, battlefield_lands, permanents, rest,
+                                 out, mulligan)
+            place = LandPlace(False, -1, True, 0, 0, name) if found is None else found._replace(name=name)
+        else:
+            place = land_place(name, turn, land_enters_tapped(
+                profiles[name]["landEntry"], battlefield_lands, permanents, profiles, rest), out, permanents,
+                profiles, commander_colors, mulligan=mulligan)
+        ranks[name] = place.bottomed() if mulligan else place
+    return ranks
 
 
 def proactive_cast_priority(name: str, profile: dict, commander_name: str,
@@ -7426,6 +7438,49 @@ def board_term_atoms(term: tuple, atoms: list[frozenset], permanents: list[dict]
     if len(candidate) == len(atoms) == 1:
         return [atoms[0] | candidate[0]]
     return atoms
+
+
+def mana_bits(atoms: Iterable[Iterable[str]]) -> int:
+    """The kinds of mana among ``atoms``, as the mana engine's bits."""
+    return bits_of(BIT[symbol] for atom in atoms for symbol in atom)
+
+
+def land_makes(land: dict, permanents: list[dict], profiles: dict, turn: int, commander_colors: list[str]) -> int:
+    """The bits of the mana that a land among ``permanents`` makes as the board
+    stands (record_atoms): the commander's colours, {C} for mana of another
+    colour alone, and {C}, which beside a colour that a land out grants, and
+    none of its own, is no kind of mana more (mana_engine_lib.LandPlace)."""
+    made = mana_bits(record_atoms(land, permanents, profiles, turn))
+    if made & COLOURED and made & COLOURLESS and not COLOURED & mana_bits(
+            record_atoms(land, permanents, profiles, turn, frozenset())):
+        made &= COLOURED
+    return made & (mana_bits([commander_colors]) | COLOURLESS) or COLOURLESS * (made != 0)
+
+
+def colours_out(permanents: list[dict], profiles: dict, turn: int, commander_colors: list[str]) -> int:
+    """The bits of the commander's colours that the lands out make, but for one
+    that the deck's mana declaration places as colourless."""
+    out = 0
+    for permanent in permanents:
+        if permanent["kind"] == "land" and not profiles[permanent["name"]].get("placedAsColourless"):
+            out |= land_makes(permanent, permanents, profiles, turn, commander_colors)
+    return out & COLOURED
+
+
+def land_place(name: str, turn: int, tapped: bool, out: int, permanents: list[dict], profiles: dict,
+               commander_colors: list[str], found: bool = False, mulligan: bool = False) -> LandPlace:
+    """The place (mana_engine_lib.LandPlace) of a land that would come out now,
+    ``tapped`` or not, beside lands that make the colours ``out``
+    (colours_out), by the mana it would then make: of a Pathway either face, or
+    its front where it is ``found`` by a fetch land. For a paid ``mulligan``,
+    usable whether or not it would make any."""
+    profile, kinds = profiles[name], 0
+    faces = profile["landFaces"] or [profile["manaAtoms"]]
+    for atoms in faces[:1] if found else faces:
+        land = {"name": name, "kind": "land", "manaAtoms": atoms, "manaBoard": profile["manaBoard"]}
+        kinds |= land_makes(land, [*permanents, land], profiles, turn, commander_colors)
+    return LandPlace.of(kinds, (kinds != 0 or mulligan) and usable_this_turn(profile, tapped), out,
+                        profile["libraryLand"], bool(profile.get("placedAsColourless")), name)
 
 
 class ManaAtom(frozenset):
@@ -8157,10 +8212,8 @@ def put_land_onto_battlefield(land_name: str, turn: int, tapped: bool, permanent
     if profile["landFaces"] and not played:
         atoms = profile["landFaces"][0]
     elif profile["landFaces"]:
-        present = set().union(*(land["colors"] for land in battlefield_lands))
-        front = profile["landFaces"][0]
-        atoms = max(profile["landFaces"], key=lambda face: (
-            len((set().union(*face) & set(commander_colors)) - present), face is front))
+        missing = mana_bits([commander_colors]) & ~colours_out(permanents, profiles, turn, commander_colors)
+        atoms = max(profile["landFaces"], key=lambda face: (mana_bits(face) & missing).bit_count())
     record = {
         "name": land_name,
         "kind": "land",
@@ -8658,18 +8711,22 @@ def crack_fetch_land(name: str, turn: int, library: list[str], hand: list[str],
     leaves no land. ``landfall``: the turn's floating mana, to which each of
     the two entries adds the landfall mana out (landfall_mana). Returns the
     record of the land now on the battlefield, or None."""
-    target, tapped = crack_target(name, library, profiles, commander_colors, battlefield_lands,
-                                  permanents, hand, take=True)
+    found = crack_target(name, turn, library, profiles, commander_colors, battlefield_lands, permanents, hand,
+                         colours_out(permanents, profiles, turn, commander_colors))
+    if found is not None:
+        library.remove(found.name)
+        tapped = crack_target_tapped(profiles[name]["landCrack"], found.name, battlefield_lands, permanents,
+                                     profiles, hand)
     record = put_land_onto_battlefield(name, turn, False, permanents, battlefield_lands, profiles,
                                        commander_colors)
     if landfall is not None:
         landfall += landfall_mana(permanents, record, profiles)
-    if target is None and not profiles[name]["landCrack"].get("onEntry"):
+    if found is None and not profiles[name]["landCrack"].get("onEntry"):
         return record
     leave_battlefield(record, permanents, battlefield_lands)
-    if target is None:
+    if found is None:
         return None
-    record = put_land_onto_battlefield(target, turn, tapped, permanents, battlefield_lands, profiles,
+    record = put_land_onto_battlefield(found.name, turn, tapped, permanents, battlefield_lands, profiles,
                                        commander_colors, played=False)
     if landfall is not None:
         landfall += landfall_mana(permanents, record, profiles)
@@ -11339,8 +11396,9 @@ GOLDFISH_MANA_METHODOLOGY = (
     " then make its mana; one already tapped for mana is not credited again. Lands: how a land enters"
     " is read against the lands, permanents and hand at that moment (a Snarl reveals from the hand; "
     "\"two or more opponents\" is always met; \"your opponents control eight or more lands\" is met from "
-    "the fourth land drop, DEC-688 / DEC-929); a fetch land is cracked as it is played for the best "
-    "legal land left in the library, which enters with its own types, colours and entry rule (tapped "
+    "the fourth land drop, DEC-688 / DEC-929); a fetch land is cracked as it is played for the legal land "
+    "left in the library that the order of land drops (below) puts first, which enters with its own types, "
+    "colours and entry rule (tapped "
     "when the search says so, untapped by the search's own condition), and the fetch land leaves; "
     "with nothing to find it stays and makes no mana of its own. A land whose own entering trigger "
     "sacrifices it for one land of the library (Riveteers Overlook) is cracked as it is played in the "
@@ -11383,8 +11441,10 @@ GOLDFISH_MANA_METHODOLOGY_REST = (
     "looks at a card as it is in the "
     "library, its front face (a modal DFC whose front is a spell is not a land card there); a land a "
     "search puts onto the battlefield gives up the lands its entry takes, as one that is played does "
-    "(Simic Growth Chamber), and a search chooses its land as a land drop does (a land creature is "
-    "not usable that turn); land-fetching permanents (Wayfarer's Bauble, Sakura-Tribe Elder, Myriad "
+    "(Simic Growth Chamber), and a search of a spell or an ability chooses its land by an order of its "
+    "own, not by that of land drops: one usable that turn (a land creature is not), then the most of the "
+    "commander's colours that the lands out lack, the most of them that it makes, the most colours and the "
+    "last name; land-fetching permanents (Wayfarer's Bauble, Sakura-Tribe Elder, Myriad "
     "Landscape) are cracked at the end of the turn with mana the turn left when they net a land, a "
     "{T} cost needing them untapped, and \"share a land type\" finds the most lands of one type. Mana "
     "sources for the cast order and the holds (the mulligan counts its own: the paragraph that begins "
@@ -11456,8 +11516,18 @@ MANA_FLOOR_VERDICTS = MANA_FLOORS + ("trigger floor", "needs another resource", 
                                      "counter floor", "land types granted, not applied")
 
 
-# How the goldfish's land drops go in a deck that plays its own turns
-# (land_play_score), with the limits of its order there.
+# How the goldfish's land drops go (land_ranks): by the one order of lands, or in
+# a deck that plays its own turns by that deck's, with its limits there.
+GOLDFISH_LAND_ORDER = (
+    " Land drops go by the one order of lands of the mana simulations, read on the goldfish's own board: first a "
+    "land with mana to make that turn (not one that enters tapped, a land creature, or one that makes none as the "
+    "board stands), then the most of the commander's colours that no land out makes, a land before a modal card "
+    "with a spell front, the most of the commander's colours, the most kinds of mana ({C} is one, but not "
+    "where the land makes a colour only because a land out gives every land one) and the last name. "
+    "A fetch land finds the land that this order puts first and goes by it; it does not ask what the land costs in "
+    "life, where the mana simulation finds, of lands with mana to make that turn that bring as many new colours, one "
+    "that costs none."
+)
 GOLDFISH_LAND_DROPS = {
     "titan-convergence": " Land drops go by the order of the deck's mana simulation: first the land with which all the "
                          "lands make the most mana that turn. A known limit: Eye of Ugin makes no mana, so it waits "
@@ -11469,6 +11539,15 @@ GOLDFISH_LAND_DROPS = {
                          "Mirrorpool, playing it would have cast the commander or a colorless Eldrazi spell of the "
                          "hand that was not cast that turn.",
 }
+
+
+def goldfish_land_drops_methodology(context: dict, deck_id: str) -> str:
+    """The paragraph on land drops: the order, and the deck's lands that its
+    mana declaration places as colourless."""
+    placed = ", ".join(sorted(name for name, profile in context["profiles"].items()
+                              if profile.get("placedAsColourless")))
+    return GOLDFISH_LAND_DROPS.get(deck_id, GOLDFISH_LAND_ORDER) + (
+        f" Placed as a land that makes no colour, as in the mana simulation: {placed}." if placed else "")
 
 
 def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
@@ -11551,11 +11630,6 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
         end = end.replace("; cost reducers and commander cost reductions;",
                           "; cost reducers and commander cost reductions, except the spell cost reductions below;", 1)
     rest = GOLDFISH_MANA_METHODOLOGY_REST
-    # A deck that plays its own turns (mana_engine_lib.OwnTurns): land_play_score.
-    if (declared := context.get("manaDeclaration")) is not None and declared.land_place is not None:
-        rest = rest.replace("a search chooses its land as a land drop does",
-                            "a search chooses its land by an order of its own, not by this deck's order of land "
-                            "drops: usable that turn, then the colours it adds, its colours and its name", 1)
     # LAND_SACRIFICE_ENGINE part 2 reads the chapter in its deck.
     if "Urza's Saga" in (context.get("landEngine") or {}).get("sagaFinds", {}):
         end = end.replace("Urza's Saga's chapter III search;",
@@ -12651,7 +12725,7 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ". Other limitations: "
             "lines that do not win with the pieces they list still count, no opponent interaction, "
             "no multi-turn assembly tracking, no stack-trigger ordering."
-        ) + goldfish_mana_methodology(context, decklist) + GOLDFISH_LAND_DROPS.get(deck_id, "")
+        ) + goldfish_mana_methodology(context, decklist) + goldfish_land_drops_methodology(context, deck_id)
         + goldfish_mulligan_methodology(context, deck_id),
     }
     if ping_engine is not None:
