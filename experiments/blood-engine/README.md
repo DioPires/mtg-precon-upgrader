@@ -628,7 +628,7 @@ Stage 2 ports a second simulator, the goldfish: `simulate_goldfish_game` in `scr
 | `anvil-2` | `goldfish/` at `80294ccc` | `--lto thin` | `87212baa` | anvil-chorus, the whole game |
 | `zada-3` | `goldfish/` at `0d4fe4a6` | `--lto thin` | `d2910bcb` | anvil-chorus and zada-hedron-grinder, the whole game of each |
 | `broodfire-2` | `goldfish/` at `78d35e91` | `--lto thin` | `b31b5f4b` | The three decks, the whole game of each, with the 44 counts of its searches |
-| `figures-1` | `goldfish/` at the commit that added it, which `STAGES` names once a later commit has written it there | `--lto thin` | `38937073` | The same games, and beside the answer of records the one of figures. Step 5's change B, kept |
+| `figures-1` | `goldfish/` at `55809d15` | `--lto thin` | `38937073` | The same games, and beside the answer of records the one of figures. Step 5's change B, kept |
 
 `PLAYS`, beside it, says which decks' tables each reads; the tests run every binary on every deck of its own, so anvil-chorus's games are held on all four, zada-hedron-grinder's on three and broodfire-hatchery's on two. `anvil-2` and `zada-3` stay for that, and because their figures are the ones on record for their decks; each refuses the tables of a deck that came after it, whose parts it has no field for. Neither counts the searches, so what it answers is compared without them (`as_counted_by`). Asked for figures, the three before `figures-1` refuse the key and play nothing. The scripts of `bench/` that take one `--label` have `broodfire-2` without it, but for `goldfish_answers.py`.
 
@@ -649,7 +649,7 @@ A commit cannot hold its own hash, so an entry is made in two, as the mana engin
 1. The source is committed with its entry in `STAGES`: the sha1 of the binary that was measured, and `"PENDING"` for the commit.
 2. The binary is built again from that commit, off `git archive` in an empty folder, into the entry's place, and must have the listed sha1. Then the next commit writes the hash in place of `"PENDING"`.
 
-The same recipe builds a listed binary once `goldfish/` has changed, as it has for the three before `figures-1`. From the repository root, with the commit and the label of the entry (`zada-3`: `0d4fe4a6`; `broodfire-2`: `78d35e91`; `figures-1`: `PENDING`):
+The same recipe builds a listed binary once `goldfish/` has changed, as it has for the three before `figures-1`. From the repository root, with the commit and the label of the entry (`zada-3`: `0d4fe4a6`; `broodfire-2`: `78d35e91`; `figures-1`: `55809d15`):
 
 ```bash
 commit=80294ccc folder=goldfish label=anvil-2 flags=(--lto thin)

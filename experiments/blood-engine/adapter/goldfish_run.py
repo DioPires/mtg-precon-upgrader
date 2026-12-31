@@ -30,7 +30,7 @@ STAGES = {
                          run.EXPERIMENT / "goldfish" / "build" / "broodfire-2" / "goldfish",
                          "b31b5f4b392f55d77a6bf54281f6edd92df6b25d"),
     # The same games, and the answer of figures beside that of records (goldfish_wire.py).
-    FIGURES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    FIGURES: run.Stage("55809d15", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                        run.EXPERIMENT / "goldfish" / "build" / "figures-1" / "goldfish",
                        "389370737dbbfb3b2976552b63b0f70799c56dc9"),
 }
