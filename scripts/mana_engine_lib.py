@@ -25,7 +25,7 @@ import re
 import statistics
 from abc import ABC, abstractmethod
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, field, fields
 from enum import Enum
@@ -279,7 +279,7 @@ class Land:
     you don't, it enters tapped"), which is always paid; read among the lands a
     fetch land can find alone (``LandPlace.found``).
     ``back``: the one mana of the other face of a land // land card, played as
-    one of them for the game (``Game.choose_face`` says which; ``makes`` is the
+    one of them for the game (``face_to_play`` says which; ``makes`` is the
     front). In the hand it counts as a land of the colours of both. It has no
     type a search could name, and no other mana of its own. A land that copies
     takes the mana of the face that is out alone. A second copy in the decklist
@@ -364,16 +364,16 @@ class LandPlace(NamedTuple):
     """The one order of lands: the place of a land that would come out beside
     those out, the higher first (owner decisions 2026-12-30). The land drop, a
     fetch land's find, a land search and the land a paid mulligan bottoms all
-    read it, and nothing else ranks a land (``Game.place`` fills it in). What a
-    land would make is read on the board as it stands: its ``richer`` mana when
-    its condition holds, the colours it ``converts`` a mana into when another
-    permanent makes one that pays, what a land that copies finds to copy, a
-    mana that a land out ``grants``, and either face of a land of two. One that
-    would make none there (Reflecting Pool with nothing to copy, Shadowblood
-    Ridge with no mana to pay for it, Cabal Coffers below three Swamps) is no
-    more usable this turn than one that enters tapped; but a paid mulligan does
-    not ask it, since the empty battlefield it reads says nothing of where the
-    land will stand.
+    read it, and nothing else ranks a land. ``of`` makes it from what is read
+    off the board (``Game.place``). What a land would make is read on the board
+    as it stands: its ``richer`` mana when its condition holds, the colours it
+    ``converts`` a mana into when another permanent makes one that pays, what a
+    land that copies finds to copy, a mana that a land out ``grants``, and
+    either face of a land of two. One that would make none there (Reflecting
+    Pool with nothing to copy, Shadowblood Ridge with no mana to pay for it,
+    Cabal Coffers below three Swamps) is no more usable this turn than one that
+    enters tapped; but a paid mulligan does not ask it, since the empty
+    battlefield it reads says nothing of where the land will stand.
 
     A fetch land in the hand takes the place of the land it would find, as a
     real land of its own name; with nothing to find it goes after every other
@@ -391,6 +391,14 @@ class LandPlace(NamedTuple):
     kinds: int          # the kinds of mana it would make, {C} as above, mana for spells of a kind in full
     name: str           # the last in the alphabet
 
+    @classmethod
+    def of(cls, kinds: int, usable: bool, out: int, real_land: bool, placed_as_colourless: bool,
+           name: str) -> "LandPlace":
+        """The place of a land that would make ``kinds`` of mana beside lands
+        that make the colours ``out``, both as bits."""
+        colours = 0 if placed_as_colourless else kinds & COLOURED
+        return cls(usable, (colours & ~out).bit_count(), real_land, colours.bit_count(), kinds.bit_count(), name)
+
     def found(self, pays_life: bool) -> tuple:
         """Its place among the lands a fetch land can find: of lands that bring
         as many new colours, one that costs no life comes first."""
@@ -401,6 +409,19 @@ class LandPlace(NamedTuple):
         """Its place among the lands a paid mulligan bottoms, the lowest first:
         every real land before a spell // land card."""
         return not self.real_land, *self
+
+
+def face_to_play(faces: "Sequence[Pool]", out: int, held: Collection[int]) -> "Pool":
+    """The one of a land's two ``faces``, each by the mana it makes, the front
+    first, that it is played as: the one of the more colours that no land out
+    makes (``out``); of equals the one whose colours the fewer lands in the hand
+    make (``held``, each land's); else the front (owner decision 2026-12-30). A
+    land in the hand makes the colours that the order (``LandPlace``) counts for
+    it: a fetch land its find's, another land of two faces those of both, a
+    spell // land card its land's. Nothing else in the hand is read, nor what
+    the rocks and the creatures out make."""
+    return max(faces, key=lambda face: (
+        (face[0] & COLOURED & ~out).bit_count(), -sum(face[0] & colours != 0 for colours in held)))
 
 
 @dataclass(frozen=True)
@@ -1871,10 +1892,9 @@ class Game:
         key = name, made, tapped, out, colourless_too, fetch, mulligan
         if (place := self.cards.places.get(key)) is None:
             land, kinds = self.deck.lands[name], bits_of(made) & (COLOURED | COLOURLESS) | COLOURLESS * colourless_too
-            colours = 0 if land.placed_as_colourless else kinds & COLOURED
-            place = self.cards.places[key] = LandPlace(
-                (made != () or mulligan) and not (tapped or land.creature), (colours & ~out).bit_count(),
-                self.cards.is_a(name, "Land"), colours.bit_count(), kinds.bit_count(), fetch or name)
+            place = self.cards.places[key] = LandPlace.of(
+                kinds, (made != () or mulligan) and not (tapped or land.creature), out, self.cards.is_a(name, "Land"),
+                land.placed_as_colourless, fetch or name)
         return place
 
     def land_rank(self, name: str, out: int, mulligan: bool = False) -> LandPlace:
@@ -1937,17 +1957,10 @@ class Game:
 
     def choose_face(self, name: str) -> Pool:
         """The mana of the face a land of two faces is played as (``back``),
-        its card no longer in the hand: the one of the more colours that no land
-        out makes; of equals the one whose colours the fewer lands in the hand
-        make; else the front (owner decision 2026-12-30). A land in the hand
-        makes the colours that the order (``LandPlace``) counts for it: a fetch
-        land its find's, another land of two faces those of both, a spell //
-        land card its land's. Nothing else in the hand is read, nor what the
-        rocks and the creatures out make."""
+        its card no longer in the hand (``face_to_play``)."""
         out = self.colours_out()
-        held = [self.colours_held(card, out) for card in self.hand if card in self.cards.land_set]
-        return max(self.engine.faces[name], key=lambda face: (
-            (face[0] & COLOURED & ~out).bit_count(), -sum(face[0] & colours != 0 for colours in held)))
+        return face_to_play(self.engine.faces[name], out, [
+            self.colours_held(card, out) for card in self.hand if card in self.cards.land_set])
 
     def colours_held(self, name: str, out: int) -> int:
         """The bits of the colours that the order counts for a land in the
