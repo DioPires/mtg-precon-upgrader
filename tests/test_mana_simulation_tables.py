@@ -1436,7 +1436,59 @@ def one_colour_misreadings(deck, table: dict) -> list:
 
 class ManaModuleReadsTheHandReadTableTests(unittest.TestCase):
     """The guard above, per deck, whose probes are games; the other tests here
-    check the guard itself and its tables, which no game can fault."""
+    check the guard itself and its tables, which no game can fault.
+
+    It plays fixed games through each module and compares, per board, selected
+    figures of the module's record with the same figures read off the table,
+    tests/fixtures/goldfish_mana.json (the total mana of each turn the board
+    reads, the mana of each colour it reports on one of those turns (on a cast
+    board, on the cast turn and the next), and the tapped-land-drop figure
+    where the board reads one; the colours and the figure are declared per deck
+    in MODULE_CHANNELS, which fails on a module that reports others), on these
+    boards:
+    - each land of the deck as the first, second, third and fourth land drop
+      (after none to three basics);
+    - each fetch land with each land it can find in the library, played on turn
+      1 and on turn 4;
+    - each land with a search ability, played on turn 4 after three basics;
+    - Reflecting Pool after each other land of its deck;
+    - each other card the table holds, the commander excepted, whose coloured
+      and {C} mana the deck's basic lands can pay, cast on the turn of its mana
+      value (a zero-mana card on turn 1) from them (a card the module never
+      casts, The Great Henge in five decks, is presented all the same, and its
+      difference is an accepted one), when two turns are left to read (mana
+      value 9 or less), its cast turn read at two points as the modules read it
+      (the turn's lands before the cast; the board once the card is paid for,
+      its cost paid from those lands in play order, one mana each, beside the
+      card and what it brings in), the total and each colour at their own
+      highest, and the colours of both the cast turn and the next compared (on
+      the cast turn, read off the card's text, an Aura that adds mana when the
+      land it enchants is tapped adds nothing unless such a land is left
+      untapped; on every turn a mana ability that costs mana, a Signet's or a
+      filter land's, turns a mana of another card into its own, on its cast
+      turn one left unspent);
+    - and the boards EXTRA_BOARDS names for single cards (a land after given
+      lands or none, a card cast with a given land or a coloured card in hand,
+      or drawn and cast a turn later with a land left unspent).
+
+    It does not see a card cast after turn 9, the commander, a land beside
+    non-basic lands other than on those named boards and Reflecting Pool's, a
+    creature card the probe does not supply (a cast probe supplies the creature
+    it casts; a land probe supplies none, though a land that is a creature and
+    a commander the module casts by itself can be on its board), mana a card
+    makes when a spell is cast after it, or the cast turn of a card a module
+    casts for less than its printed cost (CAST_TURN_NOT_OBSERVED lists each,
+    with the reason; the probe reads the turn of the printed mana value, and
+    its later turns are compared); nor does it check the kept readings
+    KEPT_NOT_PROBED lists, which no board can tell from the table's.
+
+    It fails, naming deck, card and probe, where the module's record differs
+    from the table's reading, unless ACCEPTED_DIFFERENCES lists the card with
+    the module's reading and a reason (a kept stand-in, a card not modelled),
+    and on a listed card that no longer differs; it also fails on a card the
+    table gives mana to that no board shows, unless NOT_PROBED lists it with a
+    reason.
+    """
 
     @classmethod
     def setUpClass(cls):
