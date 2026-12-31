@@ -2789,3 +2789,179 @@ The engine alone, CPU: the 20 pairs on `broodfire-2` beside the ten of run 4 on 
 | **As they stand, 17 of them**, 11:23 to 11:25 | 68 passed (14 and 54) | 133.00 s | 41 before, 32 after | `goldfish_tests_step4_run3.txt` |
 
 In the worked example each side, layout and round has seconds of its own, so that the median of the ratios, the ratio of the medians and the median of the two runs' medians are three numbers. Each expected line was seen to be missing from the output of at least one wrong script, among them scripts that took either of the two others for the median of the ratios, read one run of the two, kept the warm-up, called a load of 18.0 quiet, exchanged sides or layouts, or rounded twice; and each comparison between runs that has a case, taken out, failed that case (raw output not kept). The number of games has none of its own. The rest of the suite was not run: no source and no adapter changed.
+
+## Step 5: speed
+
+### Where the time goes before any change
+
+2026-12-31, commit `56c8172f`, binary `broodfire-2` (sha1 `b31b5f4b...`), the three decks. Measurement only: no source, adapter or test changed, and no binary is new. It is there to choose the first changes from; it chooses none.
+
+**Decided by the owner on 2026-12-31**: (1) step 5 may change how Python handles the binary's answer, which the approved plan left untouched; (2) the binary computes the figures of each chunk itself, and sends the records of each game only when a test or the comparison asks for them; Python then validates a small summary. The plan for it is being written and is not in this section.
+
+**On the export's own shuffles, one core, Python's part of the CPU time is 81% for anvil-chorus, 70% for zada-hedron-grinder and 63% for broodfire-hatchery, and most of it is one function: `held`, which holds each value of the answer against the contract, 57%, 48% and 44% of the whole.** The binary's play is 18%, 29% and 36%. The machine was loaded, which overstates Python's part ("Other work ran", below).
+
+| What was run, UTC | Settings | Load before a sample | Raw |
+|---|---|---|---|
+| Python's parts, 12:02 to 12:26 | 10,000 games in 16 chunks, one core; each sample a fresh process; decks, deals and modes in turn, the order turned round every other round; 10 rounds after a warm-up, 5 for memory and for the pieces by themselves | 18.5 as it began; 12 to 44 | `goldfish_adapter_step5_run1.json`, `.txt` |
+| The binary by itself, 11:42 to 11:46 | fed from memory; 16 games, 10,000 on own shuffles, 10,000 on Python's libraries, 100,000; 10 rounds after a warm-up, in turn | 14 as it began, after 8 minutes' wait; 11 to 79 | `goldfish_phases_step5_run1.json`, `.log.txt` |
+| The profiles, 11:48 to 12:00 | the method of runs 2 to 4 and of step 3: macOS `sample` at 1 ms, 8 fresh processes a build, 100,000 games of its own shuffles, trace off, with `--lto thin` and without | 12 to 24 before a run | `goldfish_profile_step5_{deck}_run1.txt`, with 16 call graphs each in the folder of that name |
+| Allocations, 12:00 to 12:01 | `allocs.sh`, 10,000 games; untimed | 16.1 and 15.4 as they began | `goldfish_allocations_step5_{deck}_run1.txt` for anvil-chorus and zada-hedron-grinder; broodfire-hatchery's is step 3's `goldfish_allocations_step3_run3.txt`, on the same binary |
+
+Scripts: `goldfish_step5_scripts/` (`adapter_parts.py`, `binary_phases.py`, `groups.py`, `parts_summary.py`) and step 2's `profile.sh`, `shares.py`, `allocs.sh`. The tables and ceilings are `parts_summary.py`'s, off the samples: `goldfish_parts_step5_run2.txt`, by the script as it is now.
+
+- **What changed after the runs.** `goldfish_parts_step5_run1.txt` is by an earlier `parts_summary.py`: it divided the collector's wall time by CPU time, and had neither the quiet run's ceilings nor the laps of the request apart; every other figure is the same. `adapter_parts.py` was edited after its run, with no sample made again: an import that nothing used and a pair of lines that did nothing (the collector switched off and on again) were taken out, and its docstring says what `no_gc` covers and which clock times the collector. None of it touches what the run did.
+- **The profiles and the allocations are of fresh builds**, not of the listed binary: `profile.sh` builds the same source, unchanged since `78d35e91`, with `--symbols`, once with the listed `--lto thin` and once without; `allocs.sh` builds one that counts.
+- **The clock is the comparison's**, from the tables to the merged result. The statements of the adapter's `played` and `decoded` are written out in the script, with the clocks read after each; the adapter's own functions run in between. Imports (0.07 s of CPU time) and the deck's load (0.03 s) are outside it, as they are in `goldfish_compare.py`.
+- **What the timers cost was not seen**: with them Python's CPU time was -2.0%, +0.5% and +1.5% against the same run without, round by round (-11% to +12%). A reading of the clocks takes 1.6 to 2.1 us, and there are 18. The parts leave out 0.1 ms of a sample.
+- Each merged result, timed or not, is step 4's (step 3's run 4 for broodfire-hatchery), by its digest, on both kinds of deals.
+- **Other work ran on the machine throughout, and it slowed Python more than Blood.** broodfire-hatchery has a quiet run on this binary, step 3's run 4 (load 4 to 6): against it Python's part took 32% more CPU time here (0.860 s without timers for 0.651) and the binary 18% more (0.503 for 0.428). So **Python's part is overstated here and the binary's understated**: 63% for 60%. The order of the parts is the same. The two other decks have no quiet run; step 4's, also on a loaded machine, have Python's part at 0.744 and 0.785 s where it is 0.826 and 0.870 here, and at the same 81% and at 69% for 70%. Wall times are the loaded machine's.
+
+**Python's parts, own shuffles, one core.** Medians of 10: CPU seconds, their share of the whole, Python's and the binary's; then wall seconds, in which the binary is in the row that waits for it. Least and most are in the raw file.
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| **Each value held against the contract (`held`)** | **0.575, 57.2%**; 0.83 | **0.602, 48.1%**; 0.99 | **0.605, 43.9%**; 1.02 |
+| Each game's rules checked (`game_fault`) | 0.086, 8.7%; 0.11 | 0.086, 6.9%; 0.13 | 0.086, 6.3%; 0.12 |
+| The answer parsed (`json.loads`) | 0.051, 5.2%; 0.05 | 0.053, 4.1%; 0.05 | 0.052, 3.8%; 0.05 |
+| The games made the chunks' figures (`chunk_of`) | 0.050, 5.0%; 0.06 | 0.053, 4.2%; 0.08 | 0.056, 4.1%; 0.10 |
+| The tables made (`tables_of`) | 0.011, 1.1%; 0.01 | 0.023, 1.9%; 0.03 | 0.018, 1.3%; 0.02 |
+| The request checked as it is made | 0.009, 0.9%; 0.01 | 0.017, 1.4%; 0.02 | 0.013, 1.0%; 0.02 |
+| The request checked again as it is sent | 0.012, 1.2%; 0.01 | 0.021, 1.7%; 0.02 | 0.017, 1.2%; 0.02 |
+| The games made objects | 0.007, 0.7%; 0.01 | 0.007, 0.5%; 0.01 | 0.007, 0.5%; 0.01 |
+| The merge | 0.003, 0.3%; 0.00 | 0.003, 0.3%; 0.00 | 0.003, 0.2%; 0.00 |
+| The process started | 0.002, 0.2%; 0.00 | 0.002, 0.2%; 0.00 | 0.002, 0.1%; 0.00 |
+| The binary waited for and its answer read | 0.003, 0.3%; 0.23 | 0.003, 0.2%; 0.46 | 0.003, 0.2%; 0.69 |
+| The answer's bytes made text | 0.002, 0.2%; 0.00 | 0.002, 0.2%; 0.00 | 0.002, 0.2%; 0.00 |
+| The request written as JSON; the rest | under 0.001 each | under 0.001 each | under 0.001 each |
+| **The binary** | 0.189, 18.9% | 0.369, 29.8% | 0.506, 36.8% |
+| **The whole** | 1.003; 1.39 | 1.238; 1.81 | 1.378; 2.28 |
+
+- **Within `held`**, by itself: the turns' figures, 1.2 million whole numbers, are 0.44 to 0.47 s, 84% to 88% of the four fields' sum; the assembly turns 0.03 to 0.05, `work`, nothing in each of these games, 0.02 to 0.03, and `shuffles` 0.01. It is a call for each value, by reading of the source; nothing counts them.
+- **Before the binary**: the tables made are 1.1%, 1.9% and 1.3% of the whole, and the two laps of the request 2.1%, 3.1% and 2.2%. The first lap is a check alone. The second is the same check and, with it, the tables made ready for JSON (`goldfish_wire.sent`), so not all of it would go with the check: its median is 2.8, 4.3 and 3.6 ms longer than the first's. On own shuffles all that both laps read but 16 seeds is the deck's own tables.
+- **Python's collector** runs inside the parts, most of it in `held`: 5.5%, 5.4% and 5.5% of the whole wall time, by the wall clock. **Corrected 2026-12-31:** 7.1%, 8.2% and 8.9% of the CPU time stood here, which divided the collector's wall time by CPU time. What it takes in CPU time was measured only by switching it off, for the whole of what is timed, the tables and the merge included: the whole then took 5.3%, 6.5% and 5.4% less CPU time, round by round (medians; from 14% less to 2% more), and the Python process peaked at 136.5, 151.9 and 153.0 MiB for 100.3, 99.5 and 102.6.
+
+**On Python's recorded libraries**, 10,000 games, a request of 4.4 to 5.3 million characters:
+
+| CPU s, share of the whole | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| The request checked as it is made | 0.674, 27.6% | 0.787, 27.0% | 0.672, 24.2% |
+| The same request checked again as it is sent | 0.684, 27.5% | 0.806, 27.3% | 0.684, 24.3% |
+| `held` on the answer | 0.578, 23.5% | 0.606, 20.5% | 0.587, 21.2% |
+| `game_fault` | 0.087, 3.5% | 0.089, 3.0% | 0.086, 3.1% |
+| The request written as JSON | 0.041, 1.7% | 0.048, 1.6% | 0.041, 1.4% |
+| All other parts of Python | under 2.3% each | under 2.0% each | under 2.0% each |
+| **The binary** | 0.235, 9.7% | 0.427, 14.6% | 0.554, 19.9% |
+| **The whole**; wall s | 2.432; 3.40 | 2.950; 4.36 | 2.774; 3.69 |
+
+**Memory of the Python process, own shuffles.** Resident, the highest so far, medians of 10, MiB; anvil-chorus, the two others within 2 of it. Before the clock 40.0; with the answer's bytes and text 50.5; parsed 73.5; the chunks' figures made 87.6; merged 100.2. By `tracemalloc`, which counts Python's own objects, 43 MiB are held at the end, for each deck. A collection then frees 26 to 27 of them, 141,000 objects, and 16.5 stay: the chunks' and the merged figures. So **the parsed games are not freed when the adapter lets go of them**. The likely reason, inferred: where a value may be of one of several kinds, the check raises and catches a refusal, whose traceback refers to the frames above it and so to the answer, in a cycle that only the collector frees. On recorded libraries the peak is 129 MiB, 66 to 72 of it there before the clock.
+
+**The binary by itself**, medians of 10, CPU seconds:
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| 16 games: the start, the request read, the tables made, the end | 0.0033 | 0.0036 | 0.0035 |
+| 10,000 games, own shuffles | 0.189 | 0.370 | 0.490 |
+| of it the answer written, by the profile's share | 0.006 (3.4%) | 0.006 (1.7%) | 0.006 (1.3%) |
+| of it the play: the rest, by arithmetic | 0.179 (95%) | 0.360 (97%) | 0.480 (98%) |
+| 10,000 games, Python's libraries, which it reads and checks | 0.231 | 0.420 | 0.543 |
+| 100,000 games, own shuffles | 1.85 | 3.72 | 4.96 |
+
+The binary prints one time, that of each chunk's play, in wall time; reading, set-up and writing have no line of their own. At these loads that wall time was more than the CPU time of the whole process in many samples, so taking one from the other divides nothing: the division above is made from the run of 16 games and the profile. On own shuffles the wall time outside the play was 11 ms at least, for each deck.
+
+**The profile**, the build with the listed flags (`--lto thin`), medians of 8 runs (least to most). A sample belongs to the group of the innermost of the port's functions that it is in, so within each run the groups add up to 100%; the medians, each rounded, add up to 99.8%, 98.3% and 99.5%. `shares.py`, whose tables are in the same files, takes the outermost place it names, which is why the combats were 16% for broodfire-hatchery in step 3 and are 5% here: there they hold the holds and payments found in them.
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| The search for a payment | **25.9%** (23.9 to 27.4) | 20.3% (19.0 to 21.6) | **39.7%** (39.0 to 41.4) |
+| Lines and assembly, with their sets | 21.8% (20.0 to 22.9) | **48.8%** (39.9 to 51.8) | 21.0% (19.7 to 22.3) |
+| Casts | 16.2% (14.3 to 16.9) | 10.1% (9.3 to 16.0) | 7.4% (6.5 to 8.2) |
+| The board read for mana | 15.0% (14.2 to 16.7) | 6.8% (6.0 to 7.3) | 9.5% (9.1 to 11.0) |
+| Combat; hatches | 3.4% (2.8 to 4.6); 0.1% (0.0 to 0.3) | 2.0% (1.6 to 3.2); 0.1% (0.0 to 0.5) | 5.2% (4.6 to 5.9); 4.6% (4.0 to 4.9) |
+| Lands: played, searched for, scored | 5.2% (3.7 to 6.4) | 1.8% (1.4 to 2.4) | 3.2% (3.0 to 3.8) |
+| Payments round the search | 0.9% (0.7 to 1.3) | 1.0% (0.6 to 1.6) | 2.5% (2.3 to 2.8) |
+| Holds | 1.2% (0.6 to 1.6) | 1.2% (1.0 to 1.6) | 1.2% (1.0 to 1.3) |
+| Set-up: the shuffle, hands, a chunk's state | 2.4% (2.1 to 2.8) | 1.4% (1.2 to 1.9) | 1.0% (0.8 to 1.1) |
+| The answer written | 3.4% (3.2 to 3.5) | 1.7% (1.7 to 3.5) | 1.3% (1.2 to 1.4) |
+| The request read, the tables made; outside the port | 0.0%; 0.1% (0.0 to 4.1) | none; 0.0% (0.0 to 0.3) | none; 0.0% (0.0 to 0.6) |
+| The rest of a game | 4.2% (3.6 to 5.1) | 3.1% (2.6 to 7.2) | 2.9% (2.5 to 3.5) |
+| Across the groups: allocation, copies and freeing | 1.2% (0.9 to 1.4) | 1.1% (0.8 to 4.7) | 3.5% (3.2 to 3.7) |
+| Across the groups: sorting, by the build without `--lto thin` | 3.3% (2.5 to 4.5) | 5.7% (5.4 to 6.1) | 17.2% (16.3 to 18.3) |
+| **Allocations a game**, after a chunk's first; bytes | 9.6; 2.9 kB | 14.0; 3.3 kB | 78; 10.5 kB |
+
+zada-hedron-grinder's last two runs with `--lto thin` are unlike its other six: 4.2 s of CPU time each for 3.2 to 3.6, and a peak of 45 and 47 MiB for 73 to 78. The machine was loaded; why was not looked into. They stay in the medians and the ranges.
+
+The 15 functions of the port with the most samples, the library's functions under them counted with them; sorting is told apart only without `--lto thin`:
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| 1 | `assembly_costs` 19.5% | `assembly_costs` 23.8% | `Pool.match_pips` 30.9% |
+| 2 | `Pool.match_pips` 18.3% | `Pool.match_pips` 15.3% | `assembly_costs` 14.3% |
+| 3 | `Pool.refresh` 14.6% | `ComboLine.add_supplies` 10.9% | `Pool.refresh` 9.2% |
+| 4 | `Game.cast_one` 7.2% | `Pool.refresh` 6.6% | `Game.attack` 4.3% |
+| 5 | `cast_cost` 5.8% | `Game.cast_one` 5.1% | `Zones.of` 4.0% |
+| 6 | `Game.attack` 3.2% | `Zones.of` 4.6% | `Game.cast_one` 3.5% |
+| 7 | `Records.write` 2.9% | `combo_costs` 4.0% | `augment` 3.3% |
+| 8 | `Pool.allocate` 2.5% | `cast_cost` 3.4% | `Search.line_up_pips` 3.0% |
+| 9 | `Game.play_land` 2.2% | `Lacking.close` 2.2% | `Pool.allocate` 2.4% |
+| 10 | `Search.line_up_pips` 2.1% | `augment` 2.0% | `cast_cost` 2.3% |
+| 11 | `augment` 2.1% | `Game.attack` 1.8% | `Game.best_land` 1.7% |
+| 12 | `Game.play` 2.1% | `Pool.allocate` 1.8% | `Game.play_turn` 1.3% |
+| 13 | `Dealer.shuffled` 2.0% | `ComboLine.add_haste` 1.7% | `Game.gives_haste` 1.2% |
+| 14 | `Game.play_turn` 1.4% | `Lacking.try_from` 1.6% | `Records.write` 1.2% |
+| 15 | `Game.best_land` 1.4% | `Records.write` 1.4% | `Game.find_holds` 1.1% |
+
+- **Sorting is half of broodfire-hatchery's largest function**, by the build without `--lto thin`, not the listed flags: 15.6 of the 30.7 points of `Pool.match_pips` are the library's functions under it, and 16.8% of all samples are sorts within the search. For the two others the sorts in the search are 2.9% and 4.4%.
+- **Two costs came with `broodfire-2`'s source that anvil-chorus and zada-hedron-grinder have no use for.** Allocations a game went from 1.57 to 9.6 and from 5.5 to 14.0; by site, 8.0 and 7.9 a game are one list, the attackers of a turn (`combat.blood:17`). And a game's record takes 440 bytes where it took 80 and 88 (`goldfish_allocations_run3.txt`, `_run5.txt`), the room for counts that are not sent with the trace off. **That is one possible contributor to the higher peak memory that step 4 recorded; it is not shown.** `main.blood` writes each chunk before it plays the next, so the records of 625 games are held together, some 0.21 MiB more, where step 4 has 2.0 and 1.7 MiB more on one core and 11.1 and 7.8 MiB more over 16 processes: the sizes match neither. What the allocator keeps was not measured.
+- The counters count with the trace off too (`game.blood:138`), and only the answer leaves them out (`trace.blood:199`). A fact and no candidate: they stay in the timed binary ("The benchmark on `broodfire-2`").
+
+**Ceilings, by arithmetic, not a prediction**: what would be left if a part cost nothing. Own shuffles, one core, the whole's CPU time over what would be left of it, medians sample by sample; in brackets the share that goes. They overlap and are not to be multiplied.
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| All that Python does with the answer free: text, parsing, checks, objects, the chunks' figures | 4.37x (77.1%) | 2.82x (64.5%) | 2.44x (59.1%) |
+| of it both checks of the answer | 2.93x (65.9%) | 2.22x (54.9%) | 2.01x (50.4%) |
+| of it `held` alone | 2.34x (57.2%) | 1.93x (48.1%) | 1.78x (43.9%) |
+| All of Python's part free | 5.30x (81.1%) | 3.35x (70.2%) | 2.71x (63.2%) |
+| The answer half its size with the same values: writing, reading, text and parsing halved | 1.03x (3.2%) | 1.03x (2.5%) | 1.02x (2.3%) |
+| The answer half its size with half the values: both checks halved too | 1.56x (36.0%) | 1.43x (30.0%) | 1.38x (27.5%) |
+| The binary's play free | 1.22x (17.9%) | 1.41x (29.0%) | 1.57x (36.1%) |
+| Threads, wall time only: the play spread evenly over 16, on a machine where wall time is CPU time | 1.20x (16.8%) | 1.37x (27.2%) | 1.51x (33.9%) |
+| The tables, both checks of the request and its tables made ready for JSON free | 1.03x (3.3%) | 1.05x (5.0%) | 1.04x (3.5%) |
+
+**The same on a quiet machine**, for the one deck that has such a run: broodfire-hatchery, step 3's run 4 (load 4 to 6), 10 rounds, medians. This run's ceilings are too high for what is Python's and too low for what is the binary's; the order is the same:
+
+| broodfire-hatchery | The quiet run | This run |
+|---|---|---|
+| All of Python's part free | 2.52x (60.3%) | 2.71x (63.2%) |
+| All that Python does with the answer free | 2.30x (56.5%), a scaled estimate: this run's 93.8% of Python's part | 2.44x (59.1%) |
+| The binary's play free | 1.64x (38.9%), with the start and the writing taken off as in this run | 1.57x (36.1%) |
+
+The share that threads could touch is the play's, 18%, 29% and 36% of the whole in this run and 95% to 98% of the binary; they take no CPU time away. The export plays in up to 16 processes, a chunk each, so threads gain only if one process asks for all 16 chunks.
+
+**Candidate changes, in no order.** The most each could give, end to end on one core by this loaded run's shares, as if all of the part went:
+
+Inside the approved plan, the binary's own work, layout, allocation and threads (anvil-chorus, zada-hedron-grinder, broodfire-hatchery; in brackets of the binary alone):
+
+- The search for a payment: 1.05x, 1.06x, 1.17x (1.35x, 1.25x, 1.66x). Within it the sorts, for broodfire-hatchery 16.8% of the build without `--lto thin`.
+- The lines and their sets, the library made into a set only where a tutor reads it among them: 1.04x, 1.17x, 1.08x (1.28x, 1.95x, 1.27x). The set by itself is not told apart here; "anvil-chorus on `zada-3`" has it at 9.0% and 7.6% of the instructions for the first two.
+- The board read for mana: 1.03x, 1.02x, 1.04x (1.18x, 1.07x, 1.10x).
+- What is worked out for casts: 1.03x, 1.03x, 1.03x (1.19x, 1.11x, 1.08x).
+- Allocations and copies, the attackers' list among them: 1.01x at the most on each deck (1.01x, 1.01x, 1.04x). A smaller record of a game: what it would save in memory or time was not measured.
+- The answer written faster in the same format: 1.01x at the most on each deck (1.04x, 1.02x, 1.01x).
+- Threads: the row above, wall time only, and only where one process asks for all 16 chunks.
+
+Outside the plan as it was approved: the answer's format, what Python checks or converts, or how the exporter would call it. The roadmap's stage 3 already names the process start, JSON across the boundary and the merge, and leaves the answer's format to be chosen there. Of these it names the first two; the others are new. The process start and the merge, at 0.5% of the whole together at most, are no candidates here.
+
+- *Stage 3's.* An answer with fewer values, or the chunks' figures made by the binary: 4.4x, 2.8x, 2.4x if nothing of the conversion were left. The owner's decision above is on this one.
+- *Stage 3's.* A shorter way to write the same values: 1.03x, 1.03x, 1.02x at half the size.
+- *New.* **The same checks of the answer, made more cheaply**: under 2.9x, 2.2x, 2.0x for both and 2.3x, 1.9x, 1.8x for `held`, figures that assume a check costs nothing. For one, a turn's whole numbers checked as a row, not by a call for each. How much of the cost would go was not measured.
+- *New.* The request checked once, not twice, if it could not change between: one check, 0.9%, 1.4% and 1.0% of the whole on own shuffles by the first lap, 27.6%, 27.0% and 24.2% on recorded libraries, which only the tests and the comparison send.
+- *New.* The collector off for all that is timed: measured, not a ceiling, 5% to 7% less CPU time for 1.4x to 1.5x the Python process's peak memory. Checks that leave no cycles behind: 26 to 27 MiB held for less long; what that does to the peak was not measured.
+
+**Fewer checks of the answer are not a candidate.** `held` catches a value of the wrong type or out of its bounds and a key that is missing or unknown; `game_fault` catches a game that contradicts itself, its deals or its tables, such as damage that does not add up or a commander who leaves. They are the validation that `goldfish_run.played` promises before any of the answer is used. An answer with fewer values has fewer to check, and what it holds is still checked.
+
+**With 16 processes** no saving is given. The comparison makes the tables once there too (`goldfish_compare.py`, `play_blood`), so none are made 15 times over; each of its 16 requests is checked twice and its tables made ready for JSON, and what that costs there was not measured. How the exporter would ask is not settled.
+
+**Not measured**: Python's parts with 16 processes; the parts by themselves on a quiet machine; the binary's reading, set-up and writing by clocks of its own.
+
+**Tests**, after this section was written: `tests/test_stages.py` and `tests/test_goldfish_bench.py`, 12:39 to 12:41 UTC, 68 passed (14 and 54) in 127.37 s, load 19 before and 14 after (`goldfish_tests_step5_run1.txt`). The rest of the suite was not run: no source, adapter or test changed.
