@@ -130,31 +130,14 @@ class ModuleContractTests(unittest.TestCase):
     that one name, and the methods and types they read off it. No game shows
     them: its record says nothing of the methods beside run_simulation."""
 
-    # By deck: a basic land and its colour (Plains and {W} where none is
-    # named); and what {X}{3}{W} // {W}{W}, of that colour, reads as.
-    BASIC = {"chain-ignition": ("Island", "U"), "creeping-corruption": ("Island", "U"),
-             "eternal-agony": ("Swamp", "B"), "eternal-harvest": ("Swamp", "B"), "exponential-growth": ("Island", "U"),
-             "gathering-shadow": ("Swamp", "B"), "hoard-and-bleed": ("Swamp", "B"), "scorched-orbit": ("Swamp", "B"),
-             "tidal-legion": ("Island", "U"),
-             "verdant-tide": ("Snow-Covered Forest", "G"), "witherbloom-the-balancer": ("Swamp", "B"),
-             "zada-hedron-grinder": ("Mountain", "R")}
-    FIVE_COLOURS = {"generic": 3, "W": 1, "U": 0, "B": 0, "R": 0, "G": 0, "hybrid": [], "total": 4, "X": True}
-    PARSED = {"anvil-chorus": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
-              "broodfire-hatchery": FIVE_COLOURS, "hidden-legion": FIVE_COLOURS, "perpetual-bloom": FIVE_COLOURS,
-              "stampede-acres": FIVE_COLOURS, "scorched-orbit": {**FIVE_COLOURS, "W": 0, "B": 1},
-              "chain-ignition": {"generic": 3, "U": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
-              "creeping-corruption": {"generic": 3, "W": 0, "U": 1, "B": 0, "G": 0, "hybrid": [], "total": 4,
-                                      "X": True},
-              "eternal-agony": {"generic": 3, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
-              "eternal-harvest": {"generic": 3, "B": 1, "G": 0, "hybrid": [], "total": 4, "X": True},
-              "exponential-growth": {"generic": 3, "U": 1, "G": 0, "hybrid": [], "total": 4, "X": True},
-              "gathering-shadow": {"generic": 3, "U": 0, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
-              "hoard-and-bleed": {"generic": 3, "B": 1, "R": 0, "hybrid": [], "total": 4, "X": True},
-              "the-white-forge": {"generic": 3, "W": 1, "hybrid": [], "total": 4, "X": True},
-              "tidal-legion": {"generic": 3, "U": 1, "hybrid": [], "total": 4, "X": True},
-              "verdant-tide": {"generic": 3, "G": 1, "hybrid": [], "total": 4, "X": True},
-              "witherbloom-the-balancer": {"generic": 3, "B": 1, "G": 0, "hybrid": [], "total": 4, "X": True},
-              "zada-hedron-grinder": {"generic": 3, "R": 1, "hybrid": [], "total": 4, "X": True}}
+    # By deck: a basic land (Plains where none is named), and the mana values
+    # of its rocks.
+    BASIC = {"chain-ignition": "Island", "creeping-corruption": "Island",
+             "eternal-agony": "Swamp", "eternal-harvest": "Swamp", "exponential-growth": "Island",
+             "gathering-shadow": "Swamp", "hoard-and-bleed": "Swamp", "scorched-orbit": "Swamp",
+             "tidal-legion": "Island",
+             "verdant-tide": "Snow-Covered Forest", "witherbloom-the-balancer": "Swamp",
+             "zada-hedron-grinder": "Mountain"}
     ROCKS = {"anvil-chorus": {"Sol Ring": 1, "Arcane Signet": 2},
              "broodfire-hatchery": {"Sol Ring": 1, "Arcane Signet": 2},
              "chain-ignition": {"Mox Amber": 0, "Lotus Petal": 0, "Sol Ring": 1, "Arcane Signet": 2,
@@ -212,7 +195,7 @@ class ModuleContractTests(unittest.TestCase):
         self.assertEqual(sum(sim.merge_stats([chunk, chunk])["mulligan_attempts"].values()), 4)
         self.assertEqual(len(sim.run_simulation(cards, METADATA, 3)["mana_by_turn"][1]), 3)
         self.assertEqual(len(sim.run_simulation(cards, METADATA, num_games=1)["mana_by_turn"][10]), 1)
-        basic, colour = self.BASIC.get(deck_id, ("Plains", "W"))
+        basic = self.BASIC.get(deck_id, "Plains")
         # Twenty of a basic land: seven lands go back twice, and the third
         # seven puts one on the bottom.
         kept = sim.commander_mulligan([basic] * 20, METADATA, {basic})
@@ -220,7 +203,6 @@ class ModuleContractTests(unittest.TestCase):
         # The kept game takes the turn's number: a card drawn, a land played.
         kept.play_turn(1)
         self.assertEqual((len(kept.hand), len(kept.library)), (6, 13))
-        self.assertEqual(sim.parse_mana_cost("{X}{3}{W} // {W}{W}".replace("W", colour)), self.PARSED[deck_id])
         self.assertEqual({rock: entry["cmc"] for rock, entry in sim.rock_defs.items()}, self.ROCKS[deck_id])
 
     def test_a_spell_land_card_is_published_among_the_lands_and_a_mana_creature_among_the_spells(self):

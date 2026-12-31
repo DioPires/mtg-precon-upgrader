@@ -59,7 +59,6 @@ class HybridCostTests(unittest.TestCase):
         # and until then too few for the seven the card costs. {5} is the
         # Beacons'; each {R/G} takes {R} or {G}, never {C} or {W}.
         self.assertEqual(METADATA[RAPH]["mana_cost"], "{5}{R/G}{R/G}")
-        self.assertEqual(sim.ENGINE.parse_mana_cost(METADATA[RAPH]["mana_cost"])["total"], 7)
         for lands, want in (("CCCCCRG", 1), ("CCCCCGG", 1), ("CCCCCRR", 1), ("CCCCCCC", 0),
                             ("CCCCCCR", 0), ("CCCCCWR", 0)):
             with self.subTest(lands=lands):

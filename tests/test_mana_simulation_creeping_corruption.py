@@ -135,7 +135,6 @@ class SymbolCostTests(unittest.TestCase):
         # one mana, never. T2: with a {W} (Godless Shrine: {W} or {B}) or a
         # {U} among two; {C}{B} and {C}{C} have neither.
         probe = {**METADATA, "Probe": {"type_line": "Sorcery", "mana_cost": "{1}{W/U}", "cmc": 2, "colors": []}}
-        self.assertEqual(sim.ENGINE.parse_mana_cost("{1}{W/U}")["total"], 2)   # a game reads only whether it is zero
         for lands, want in (((BASTION, "Godless Shrine"), 1), ((BASTION, "Island"), 1), (("Swamp", "Island"), 1),
                             ((BASTION, "Swamp"), 0), ((BASTION, NEXUS), 0)):
             with self.subTest(lands=lands):

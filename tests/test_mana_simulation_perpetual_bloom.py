@@ -1039,10 +1039,6 @@ class HybridCostTests(unittest.TestCase):
             with self.subTest(lands=lands):
                 self.assertEqual(self.castable(lands, self.MIKEY), want)
 
-    def test_a_hybrid_cost_counts_toward_the_total(self):
-        self.assertEqual(sim.ENGINE.parse_mana_cost("{G/W}{G/W}")["total"], 2)
-        self.assertEqual(sim.ENGINE.parse_mana_cost("{1}{G/W}")["total"], 2)
-
     def test_hybrid_and_coloured_pips_share_the_pool(self):
         # A made-up {G}{G/W} creature needs a {G} and one more green or white.
         metadata = {**METADATA, "Probe": {"type_line": "Creature", "mana_cost": "{G}{G/W}"}}

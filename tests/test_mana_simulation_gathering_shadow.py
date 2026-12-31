@@ -74,7 +74,6 @@ class HybridCostTests(unittest.TestCase):
         # The Grey Havens and Rogue's Passage {C}. Three lands pay {1} and two
         # of {B} or {R}, or do not, from turn 3 on.
         self.assertEqual(METADATA[GOBLIN]["mana_cost"], "{1}{B/R}{B/R}")
-        self.assertEqual(sim.ENGINE.parse_mana_cost(METADATA[GOBLIN]["mana_cost"])["total"], 3)
         land = {"B": ["Swamp"] * 3, "R": ["Mountain"] * 2, "U": ["Otawara, Soaring City"],
                 "C": ["The Grey Havens", "Rogue's Passage"]}
         for mana, want in (("BRC", 1), ("BBB", 1), ("RRC", 1), ("UBC", 0), ("BCC", 0), ("BR", 0)):

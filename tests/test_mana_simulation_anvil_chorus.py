@@ -304,16 +304,12 @@ class FixedGameTests(unittest.TestCase):
 
     def test_a_refused_cost_is_quoted_as_the_card_data_gives_it(self):
         # Spaces around the symbol stay in the message; only the front half of
-        # a two-faced cost is trimmed. Read by a run, and off the parser the
-        # module exposes: the run reads the Probe's cost through the deck's
-        # parser, not through that function.
+        # a two-faced cost is trimmed.
         for cost, quoted in ((" {S} ", " {S} "), (" {S} // {W}", "{S}")):
-            for label, read in (("game", lambda: game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))),
-                                ("parser", lambda: sim.ENGINE.parse_mana_cost(cost))):
-                with self.subTest(cost=cost, read=label), self.assertRaises(ValueError) as refused:
-                    read()
-                with self.subTest(cost=cost, read=label, part="message"):
-                    self.assertIn(f": {{S}} in {quoted} is not priced here", str(refused.exception))
+            with self.subTest(cost=cost), self.assertRaises(ValueError) as refused:
+                game(["Plains", "Plains", "Probe"], metadata=self.with_probe(cost))
+            with self.subTest(cost=cost, part="message"):
+                self.assertIn(f": {{S}} in {quoted} is not priced here", str(refused.exception))
 
     def test_a_hybrid_symbol_is_paid_only_by_one_of_its_colours(self):
         # Made-up sorceries (no card of the deck has such a symbol) and one

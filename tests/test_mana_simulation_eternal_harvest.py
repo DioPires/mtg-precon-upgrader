@@ -104,7 +104,6 @@ class SymbolCostTests(unittest.TestCase):
 
     def test_a_hybrid_symbol_is_one_mana_of_either_colour(self):
         self.assertEqual(METADATA[ARTISAN]["mana_cost"], "{B/G}{B/G}")
-        self.assertEqual(sim.ENGINE.parse_mana_cost(METADATA[ARTISAN]["mana_cost"])["total"], 2)
         for label, lands, want in (
                 ("B and G", ["Swamp", "Forest"], 1), ("two B", ["Swamp", "Swamp"], 1),
                 ("two flexible", ["Llanowar Wastes", "Command Tower"], 1),

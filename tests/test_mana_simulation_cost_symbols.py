@@ -1,30 +1,29 @@
-"""Every deck's mana simulation that has a cost parser prices each symbol of a
-cost's front half or stops on it (owner decisions of 2026-11-30): a number,
-{X} and the colours its parser reads are read; a two-colour hybrid symbol is
-one mana that either of its colours pays; a Phyrexian symbol is paid with 2
-life, so it adds no mana; any other symbol ({C}, a colour outside the parser's
-colours, a generic hybrid, colourless hybrid, hybrid Phyrexian or snow symbol)
-stops the module. The mana simulations do not import gate_tags_lib: of the 18
-with a cost parser, none has its own: anvil-chorus, broodfire-hatchery,
-chain-ignition, creeping-corruption, eternal-agony, eternal-harvest,
-exponential-growth, gathering-shadow, hidden-legion, hoard-and-bleed,
-perpetual-bloom, scorched-orbit, stampede-acres, the-white-forge, tidal-legion,
-verdant-tide, witherbloom-the-balancer and zada-hedron-grinder share the one in
-scripts/mana_engine_lib.py, the engine they run on (it reads hybrid symbols for
-every deck on it: owner decision of 2026-12-27), each by its own colours. titan-convergence's module has
-no cost parser: it prices a spell by its mana value.
+"""The one cost parser of the mana simulations (``ManaDeck.parse_mana_cost`` in
+scripts/mana_engine_lib.py) prices each symbol of a cost's front half or stops
+on it (owner decisions of 2026-11-30 and 2026-12-27): a number, {X} and the
+colours that the deck declares are read; a two-colour hybrid symbol is one mana
+that either of its colours pays; a Phyrexian symbol is paid with 2 life, so it
+adds no mana; any other symbol ({C}, another colour, a generic hybrid,
+colourless hybrid, hybrid Phyrexian or snow symbol) stops the run. The mana
+simulations do not import gate_tags_lib. The parser is tested here once, on
+made-up decks; every deck but titan-convergence reads its costs by it, each by
+its own colours, and FleetCostTests reads every card of each through its own
+deck. titan-convergence has no cost parser: it prices a spell by its mana
+value. What pays a symbol is each deck's own test file's.
 """
 
 import importlib
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import mana_engine_lib
 METADATA = json.loads((ROOT / "data" / "card-metadata.json").read_text())
-# Each module with a cost parser and the colours it reads, as its parser's
-# keys hold them.
+# Each deck module with a cost parser and the colours it reads.
 MODULE_COLOURS = {
     "anvil_chorus": "W", "eternal_agony": "BR", "exponential_growth": "UG", "hidden_legion": "WUBRG",
     "hoard_and_bleed": "BR", "stampede_acres": "WUBRG", "the_white_forge": "W", "tidal_legion": "U",
@@ -40,76 +39,84 @@ def module(name):
     return importlib.import_module(f"scripts.mana_simulation_{name}")
 
 
-def expected(name, **pips):
-    """The literal pips of a cost for module ``name``: every colour it reads,
-    generic, total and X, with ``pips`` set and the rest 0 (False for X, none for
-    the hybrid symbols)."""
-    result = {colour: 0 for colour in MODULE_COLOURS[name]}
-    result.update(generic=0, total=0, X=False, hybrid=[])
-    result.update(pips)
-    return result
+class ParserTests(unittest.TestCase):
+    """Read off the parser, symbol by symbol: a game shows a misreading only
+    where it changes a figure the game records or stops the run. The decks are
+    of all five colours, of two, and of one."""
 
+    DECKS = {colours: mana_engine_lib.ManaDeck(
+        "probe-deck", colours, f"{{{colours[0]}}}", {"Probe Land": mana_engine_lib.Land(colours[0])}, {}, {})
+        for colours in ("WUBRG", "BG", "W")}
 
-class SymbolTableTests(unittest.TestCase):
-    """Read off each parser, symbol by symbol: a game shows a misreading only
-    where it changes a figure the game records or stops the run."""
+    def check(self, colours, cost, **pips):
+        """``cost`` reads, for the deck of ``colours``, as these pips: every
+        colour of the deck, generic and total 0, no {X} and no hybrid symbol
+        where none is given."""
+        expected = {**dict.fromkeys(colours, 0), "generic": 0, "total": 0, "X": False, "hybrid": [], **pips}
+        with self.subTest(colours=colours, cost=cost):
+            try:
+                read = self.DECKS[colours].parse_mana_cost(cost)
+            except ValueError as refused:
+                self.fail(f"not read: {refused}")
+            self.assertEqual(read, expected)
 
-    def read(self, name, cost):
-        pips = module(name).ENGINE.parse_mana_cost(cost)
-        return {key: pips[key] for key in expected(name)}
-
-    def test_each_colour_and_x_reads_as_literal_pips(self):
-        for name, colours in MODULE_COLOURS.items():
-            with self.subTest(module=name, cost="{2}"):
-                self.assertEqual(self.read(name, "{2}"), expected(name, generic=2, total=2))
+    def test_numbers_x_and_the_decks_colours_read_as_literal_pips(self):
+        for colours in self.DECKS:
+            self.check(colours, "")
+            self.check(colours, "{2}", generic=2, total=2)
             for colour in colours:
-                with self.subTest(module=name, cost=f"{{1}}{{{colour}}}"):
-                    self.assertEqual(self.read(name, f"{{1}}{{{colour}}}"),
-                                     expected(name, generic=1, total=2, **{colour: 1}))
-                with self.subTest(module=name, cost=f"{{X}}{{{colour}}}{{{colour}}}"):
-                    self.assertEqual(self.read(name, f"{{X}}{{{colour}}}{{{colour}}}"),
-                                     expected(name, total=2, X=True, **{colour: 2}))
+                self.check(colours, f"{{1}}{{{colour}}}", generic=1, total=2, **{colour: 1})
+                self.check(colours, f"{{X}}{{{colour}}}{{{colour}}}", total=2, X=True, **{colour: 2})
 
     def test_only_the_front_half_of_a_two_part_cost_is_read(self):
-        # {1}{c} // {2}{c}{c}: the front half's pips, one generic and one {c}.
-        for name, colours in MODULE_COLOURS.items():
-            colour = colours[0]
-            cost = f"{{1}}{{{colour}}} // {{2}}{{{colour}}}{{{colour}}}"
-            with self.subTest(module=name, cost=cost):
-                self.assertEqual(self.read(name, cost), expected(name, generic=1, total=2, **{colour: 1}))
+        # {X} counts 0 in the total; the back half's pips and its {S} are not read.
+        for colours in self.DECKS:
+            for colour in colours:
+                one, two = f"{{{colour}}}", f"{{{colour}}}" * 2
+                self.check(colours, f"{{1}}{one} // {{2}}{two}", generic=1, total=2, **{colour: 1})
+                self.check(colours, f"{{X}}{{3}}{one} // {two}", generic=3, total=4, X=True, **{colour: 1})
+                self.check(colours, f"{{1}}{one} // {{X}}{{S}}", generic=1, total=2, **{colour: 1})
 
     def test_a_hybrid_symbol_is_one_mana(self):
-        # A pair written the other way round and one colour twice are read too
-        # (cards print neither), and each symbol of a cost, in its order, a
-        # pair printed twice counted twice.
-        for name in MODULE_COLOURS:
-            for cost, pairs, total in (("{1}{G/W}", ["GW"], 2), ("{1}{W/G}", ["GW"], 2), ("{1}{W/W}", ["W"], 2),
-                                       ("{1}{B/G}{U/R}{G/W}", ["BG", "UR", "GW"], 4),
-                                       ("{1}{B/G}{U/R}{B/G}", ["BG", "UR", "BG"], 4)):
-                with self.subTest(module=name, cost=cost):
-                    try:
-                        read = self.read(name, cost)
-                    except ValueError as refused:
-                        self.fail(f"not read: {refused}")
-                    self.assertEqual(read, expected(name, generic=1, total=total, hybrid=[*map(frozenset, pairs)]))
+        # Whether or not its colours are the deck's. A pair written the other
+        # way round and one colour twice are read too (cards print neither),
+        # and each symbol of a cost, in its order, a pair printed twice
+        # counted twice.
+        for colours in self.DECKS:
+            for cost, generic, pairs, total in (
+                    ("{1}{G/W}", 1, ["GW"], 2), ("{1}{W/G}", 1, ["GW"], 2), ("{1}{W/W}", 1, ["W"], 2),
+                    ("{1}{W/U}", 1, ["UW"], 2), ("{1}{B/G}{U/R}{G/W}", 1, ["BG", "UR", "GW"], 4),
+                    ("{1}{B/G}{U/R}{B/G}", 1, ["BG", "UR", "BG"], 4), ("{G/W}{G/W}", 0, ["GW", "GW"], 2),
+                    ("{B/G}{B/G}", 0, ["BG", "BG"], 2), ("{1}{B/R}{B/R}", 1, ["BR", "BR"], 3),
+                    ("{5}{R/G}{R/G}", 5, ["RG", "RG"], 7)):
+                self.check(colours, cost, generic=generic, total=total, hybrid=[*map(frozenset, pairs)])
 
     def test_a_phyrexian_symbol_reads_as_its_mana_part_only(self):
-        # {3}{W/P}: three generic mana; the {W/P} is paid with 2 life.
-        for name in MODULE_COLOURS:
-            with self.subTest(module=name):
-                self.assertEqual(self.read(name, "{3}{W/P}"), expected(name, generic=3, total=3))
+        # {3}{W/P}: three generic mana; the {W/P} is paid with 2 life, also
+        # where the colour is not the deck's.
+        for colours in self.DECKS:
+            for colour in "WUBRG":
+                self.check(colours, f"{{3}}{{{colour}/P}}", generic=3, total=3)
 
-    def test_a_symbol_a_module_does_not_price_stops_it(self):
-        for name, colours in MODULE_COLOURS.items():
-            others = [f"{{1}}{{{colour}}}" for colour in "WUBRG" if colour not in colours]
-            for cost in ("{3}{C}", "{1}{2/W}", "{1}{C/W}", "{1}{G/W/P}", "{1}{S}", *others):
-                symbol = re.findall(r"\{[^}]+\}", cost)[-1]
-                with self.subTest(module=name, cost=cost):
-                    with self.assertRaises(ValueError) as raised:
-                        module(name).ENGINE.parse_mana_cost(cost)
-                    message = str(raised.exception)
-                    self.assertIn(f"mana_simulation_{name}", message)
-                    self.assertIn(symbol, message)
+    def test_a_symbol_that_is_not_priced_stops_the_run(self):
+        # The refusal names the module, the symbol and the cost as the card
+        # data gives it, spaces included, but for a cost of two halves, whose
+        # front half is trimmed; and it says what the deck does read.
+        reads = {"WUBRG": "W, U, B, R and G", "BG": "B and G", "W": "W"}
+        for colours, deck in self.DECKS.items():
+            others = [("{1}{%s}" % colour, "{%s}" % colour, "{1}{%s}" % colour) for colour in "WUBRG"
+                      if colour not in colours]
+            for cost, symbol, quoted in (
+                    ("{3}{C}", "{C}", "{3}{C}"), ("{1}{2/W}", "{2/W}", "{1}{2/W}"), ("{1}{C/W}", "{C/W}", "{1}{C/W}"),
+                    ("{1}{G/W/P}", "{G/W/P}", "{1}{G/W/P}"), ("{1}{S}", "{S}", "{1}{S}"), (" {S} ", "{S}", " {S} "),
+                    (" {S} // {W}", "{S}", "{S}"), *others):
+                with self.subTest(colours=colours, cost=cost):
+                    with self.assertRaises(ValueError) as refused:
+                        deck.parse_mana_cost(cost)
+                    self.assertEqual(
+                        str(refused.exception),
+                        f"mana_simulation_probe_deck: {symbol} in {quoted} is not priced here: this module reads "
+                        f"numbers, {{X}}, {reads[colours]}, two-colour hybrid symbols and Phyrexian symbols (2 life)")
 
 
 class FleetCostTests(unittest.TestCase):
@@ -130,6 +137,29 @@ class FleetCostTests(unittest.TestCase):
     # eternal-agony (data/card-metadata.json).
     ROOMS = {"eternal-agony": {"Unholy Annex // Ritual Chamber": 3, "Spiked Corridor // Torture Pit": 4}}
     FRONT_TOTAL = {card: total for rooms in ROOMS.values() for card, total in rooms.items()}
+    # What test_every_deck_reads_a_cost_as_its_literal_pips gives each deck: the
+    # pips of its colours, the whole cost's total, and what those pips read as.
+    FIVE_COLOURS = ("{W}{B}{B}{G}", 9, {"W": 1, "U": 0, "B": 2, "R": 0, "G": 1})
+    READ = {
+        "anvil_chorus": ("{W}", 6, {"W": 1}),
+        "eternal_agony": ("{B}{R}{R}", 8, {"B": 1, "R": 2}),
+        "exponential_growth": ("{U}{G}{G}", 8, {"U": 1, "G": 2}),
+        "hidden_legion": FIVE_COLOURS,
+        "hoard_and_bleed": ("{B}{B}{R}", 8, {"B": 2, "R": 1}),
+        "stampede_acres": FIVE_COLOURS,
+        "the_white_forge": ("{W}{W}", 7, {"W": 2}),
+        "tidal_legion": ("{U}{U}", 7, {"U": 2}),
+        "verdant_tide": ("{G}", 6, {"G": 1}),
+        "witherbloom_the_balancer": ("{B}{G}{G}", 8, {"B": 1, "G": 2}),
+        "zada_hedron_grinder": ("{R}", 6, {"R": 1}),
+        "gathering_shadow": ("{U}{B}{B}", 8, {"U": 1, "B": 2, "R": 0}),
+        "broodfire_hatchery": FIVE_COLOURS,
+        "eternal_harvest": ("{B}{B}{G}", 8, {"B": 2, "G": 1}),
+        "creeping_corruption": ("{W}{U}{U}{G}", 9, {"W": 1, "U": 2, "B": 0, "G": 1}),
+        "perpetual_bloom": FIVE_COLOURS,
+        "chain_ignition": ("{U}{U}{R}", 8, {"U": 2, "R": 1}),
+        "scorched_orbit": FIVE_COLOURS,
+    }
 
     def decks(self):
         return sorted(path.name for path in (ROOT / "data" / "commanders").iterdir() if path.is_dir())
@@ -170,6 +200,17 @@ class FleetCostTests(unittest.TestCase):
         self.assertEqual(modules - {NO_PARSER}, set(MODULE_COLOURS))
         self.assertIn(NO_PARSER, modules)
         self.assertFalse(hasattr(module(NO_PARSER).ENGINE, "parse_mana_cost"))
+
+    def test_every_deck_reads_a_cost_as_its_literal_pips(self):
+        # One cost a deck, of its own colours in unlike numbers, with every
+        # kind of symbol that ParserTests reads: {X}, three generic, a hybrid
+        # symbol of each of two pairs and a Phyrexian symbol, which adds none.
+        for name, (pips, total, read) in self.READ.items():
+            with self.subTest(module=name):
+                self.assertEqual(
+                    module(name).ENGINE.parse_mana_cost("{X}{3}" + pips + "{B/G}{U/R}{W/P} // {S}"),
+                    {**read, "generic": 3, "X": True, "hybrid": [frozenset("BG"), frozenset("UR")], "total": total})
+        self.assertEqual({name: "".join(read) for name, (_, _, read) in self.READ.items()}, MODULE_COLOURS)
 
     def test_every_deck_card_cost_is_read_by_its_deck_module(self):
         fleet = self.fleet_costs()
