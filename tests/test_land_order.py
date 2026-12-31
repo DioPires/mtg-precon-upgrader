@@ -14,6 +14,10 @@ colours; the more kinds of mana, {C} one of them; the last name. A fetch land
 goes by the land it would find, and of lands that bring as many new colours
 finds one that costs no life first; a search asks for no such thing.
 
+titan-convergence plays its own turns by an order of its own, declared in its
+module (``land_place``; owner decision 2026-12-29), and so does its goldfish
+(owner decision 2026-12-31).
+
 A game's record tells most lands apart by the mana of a turn. Where it does not
 (two lands of the same colours), and for the order they came out in, which no
 figure publishes, the game itself is read.
@@ -23,16 +27,18 @@ import json
 import random
 import unittest
 from collections import Counter
+from functools import cache
 from unittest.mock import patch
 
 from scripts import export_simulation_results as exporter
-from tests.test_mana_engine_lib import DECKS, METADATA, ROOT, deck_data, deck_module, engine
+from tests.test_mana_engine_lib import DECKS, EVERY_DECK, METADATA, ROOT, TITAN, deck_data, deck_module, engine
 
 BLANK = "Filler Card"   # no card of the game: no land, no source of mana, no spell a figure counts
-CARDS = {**METADATA, BLANK: {"type_line": "Sorcery"}}
+CARDS = {**METADATA, BLANK: {"type_line": "Sorcery", "cmc": 9}}
 SINK = "Sink into Stupor // Soporific Springs"
 GARDEN = "Disciple of Freyalise // Garden of Freyalise"
 BLIGHTSTEP = "Blightstep Pathway // Searstep Pathway"
+KEY = "Voltaic Key"       # one mana, colourless
 ZIATORA = "Ziatora's Proving Ground"
 
 
@@ -349,6 +355,18 @@ READ_APART = {
         "Elven Passage": {"usable": (True, False)}},     # there, no Elf in a card that it plays as a land
     "witherbloom-the-balancer": {"Tainted Wood": makes("C", "BGC"), "Twilight Mire": makes("C", "BGC")},
     "zada-hedron-grinder": {"Cavern of Souls": {"colours": ("", "R")}},
+    # What a land makes there, by what it makes here, once one of the hand is played, on the turn it is (None: the
+    # cause is not on this board).
+    TITAN: {
+        # There, {C}{C} only where a card was exiled from the hand as it entered.
+        "Ugin's Labyrinth": lambda drop, played, here: None if drop.exiled[played] else here - 1,
+        # There, more than its {C}, and Forsaken Monument's, only with three artifacts out.
+        "Urza's Workshop": lambda drop, played, here: 1 + drop.game.has_forsaken if drop.artifacts < 3 else None,
+        # Here, one more once Extraplanar Lens exiled a Wastes.
+        "Wastes": lambda drop, played, here: here - 1 if drop.game.lens_doubles else None,
+        # Each takes two lands by a rule of its own (RuinsTests), so where the two differ a drop of the Ruins is not
+        # compared; where they are the same it is, like any other.
+        "Scorched Ruins": None},
 }
 NOT_THERE = {"a real land", "costs no life"}    # the terms that the goldfish has not: every land is both
 IDENTITY = {row["id"]: [colour for colour in "WUBRG" if colour in row["colors"]]
@@ -407,14 +425,26 @@ def order(read):
     return (land, with_it), {name: in_hand(name) for name in playable}
 
 
+@cache
+def goldfish_context(deck_id):
+    """What the goldfish reads of a deck, the blank card with it."""
+    deck = deck_data(deck_id)
+    context = exporter.build_goldfish_context(
+        deck_module(deck_id).ENGINE.build_decklist(deck), deck, METADATA, deck["commander"], IDENTITY[deck_id], deck_id)
+    blank = exporter.build_goldfish_profile(BLANK, {**CARDS[BLANK], "mana_cost": "{9}"}, None, IDENTITY[deck_id],
+                                            deck["commander"])
+    return {**context, "profiles": {**context["profiles"], BLANK: blank}}
+
+
 class LandDrop:
     """One land drop of a game, the same hand and board read by both
     simulators; ``played`` is the land that this one plays. ``here`` and
     ``there``, the goldfish's: the land, and the land that it finds or the face
     it is played as."""
 
-    def __init__(self, deck_id, game, played, profiles, keep, commander):
-        self.game, self.profiles, self.keep, self.identity = game, profiles, keep, IDENTITY[deck_id]
+    def __init__(self, deck_id, game, played, context):
+        self.game, self.context, self.identity = game, context, IDENTITY[deck_id]
+        self.profiles = profiles = context["profiles"]
         self.apart = READ_APART.get(deck_id, {})
         self.lands, self.permanents = [], []
         for name, turn in zip(game.lands, game.came_out):
@@ -423,7 +453,7 @@ class LandDrop:
             if name in game.faces:     # the face that is out, whichever the goldfish would have played
                 land["manaAtoms"] = [set(letters(mana)) for mana in game.faces[name]]
                 self.lands[-1]["colors"] = set().union(*land["manaAtoms"])
-        for name in game.rocks + game.creatures + game.others + [commander] * game.commander_out:
+        for name in game.rocks + game.creatures + game.others + [context["commanderName"]] * game.commander_out:
             self.permanents.append({"name": name, "kind": "spell", "manaAtoms": []})
         there = self.goldfish_plays(game.hand)
         self.here = played, game.would_find(game.deck.lands[played], game.colours_out()) if self.fetch(played) else None
@@ -445,8 +475,8 @@ class LandDrop:
         return hasattr(self.game.deck.lands.get(name), "finds")
 
     def goldfish_plays(self, hand):
-        return exporter.choose_land_to_play(list(hand), self.profiles, self.lands, self.permanents, self.identity,
-                                            self.game.turn, list(self.game.library), self.keep)
+        return exporter.choose_land_to_play(list(hand), self.lands, self.permanents, self.game.turn,
+                                            list(self.game.library), self.context, self.context["handOnlyPieces"])
 
     def goldfish_finds(self, fetch, library):
         return exporter.crack_target(fetch, list(library), self.profiles, self.identity, self.lands, self.permanents,
@@ -496,8 +526,8 @@ class LandDrop:
             read[land["name"], "colours", number] = word(land["colors"] & {*self.identity})
 
         def usable(name, library=()):
-            return exporter.land_play_score(name, list(self.game.hand), self.profiles, self.lands, self.permanents,
-                                            self.identity, library)[0] > 0
+            return exporter.land_play_score(name, list(self.game.hand), self.lands, self.permanents, self.game.turn,
+                                            library, self.context)[0] > 0
 
         def mana(name, where, colours):
             read[name, "colours", where] = word(colours & {*self.identity})
@@ -555,8 +585,226 @@ class LandDrop:
         return order(read)[0]
 
 
+def titan_order(read):
+    """The lands of the hand by titan-convergence's own order (owner decision
+    2026-12-29), written out: how much all the lands make this turn once it is
+    played, its place beside the lands out and its name; the highest is played.
+    ``read``: by the land of the hand the lands out with it and what each makes,
+    None where it cannot be played."""
+    out, lands = read
+    places = {"Ancient Tomb": 8, "Eldrazi Temple": 8, "Ugin's Labyrinth": 8, "Urza's Workshop": 6, "Eye of Ugin": 0,
+              "Planar Nexus": 7 if {"Urza's Mine", "Urza's Power Plant", "Urza's Tower"} & {*out} else 4,
+              "Scorched Ruins": -1}
+    return {name: (-1, -1, name) if after is None else (
+        sum(after[1][land] * copies for land, copies in after[0].items()), places.get(name, 3), name)
+        for name, after in lands.items()}
+
+
+class TitanLandDrop:
+    """One land drop of titan-convergence, the same hand and board read by both
+    simulators before it is made. Rebuilt for the goldfish is what the order
+    reads: the lands, Ugin's Labyrinth among them with or without a card exiled
+    (``exiled_before``: what the drop that played it read), the artifacts that
+    Urza's Workshop counts, Forsaken Monument, Extraplanar Lens and Ugin, all
+    out since an earlier turn. Not rebuilt: whether a rock is tapped or spent;
+    and the artifacts that are no source of mana, of which the mana simulation
+    keeps none, those its loop pays for included, so that after such a turn the
+    count can be short, in both readings alike."""
+
+    def __init__(self, game, context, exiled_before=frozenset()):
+        self.game, self.context, self.profiles = game, context, context["profiles"]
+        self.apart, self.lands, self.permanents = READ_APART[TITAN], [], []
+        self.exiled, self.exiled_before = {}, exiled_before
+        for name in game.battlefield_lands:
+            land = exporter.put_land_onto_battlefield(name, 1, False, self.permanents, self.lands, self.profiles, [])
+            if name == "Ugin's Labyrinth" and exiled_before:
+                land["manaAtoms"] = [{"C"}, {"C"}]
+            elif name == "Gemstone Caverns" and game.caverns_lucky:
+                land["manaAtoms"] = [set("WUBRG")]
+        artifacts = [*game.battlefield_rocks, *game.battlefield_baubles, *["Forsaken Monument"] * game.has_forsaken,
+                     *["Extraplanar Lens"] * game.has_lens]
+        self.artifacts = len(artifacts)
+        for name in [*artifacts, *["Ugin, Eye of the Storms"] * game.ugin_out]:
+            exporter.resolve_cast_effects(name, self.profiles[name], 1, exporter.GoldfishManaPool([]), [], [],
+                                          self.permanents, self.lands, self.profiles, ["C"])
+        hand = {name for name in game.hand if game._is_land(name)}
+        self.here = {name: (*game._land_priority(name), name) for name in hand}
+        self.there = {name: exporter.land_play_score(name, list(game.hand), self.lands, self.permanents, 2, [], context)
+                      for name in hand}
+        self.plays = exporter.choose_land_to_play(list(game.hand), self.lands, self.permanents, 2, [], context,
+                                                  context["handOnlyPieces"])
+        self.read = [*game.battlefield_lands], {name: self.reading(name) for name in hand}
+        self.goldfish_read = self.read[0], {name: self.goldfish_reading(name) for name in hand}
+
+    def reading(self, name):
+        """The lands out with ``name`` and the mana that each makes, by the
+        mana simulation; the same by the goldfish below."""
+        if len(self.game.battlefield_lands) < self.game.cards.gives_up[name]:
+            return None
+        lands = self.game._lands_with(name)
+        return Counter(lands), {land: 0 if land == name == "Mirrorpool" else self.game._land_mana(land, lands)
+                                for land in lands}
+
+    def goldfish_reading(self, name):
+        if self.there[name][0] < 0:
+            return None
+        board, lands = list(self.permanents), list(self.lands)
+        # What the Labyrinth has exiled once this one is played.
+        self.exiled[name] = set() if name == "Ugin's Labyrinth" else self.exiled_before
+        exporter.drop_land(name, 2, [], list(self.game.hand), board, lands, self.profiles, self.context, False,
+                           self.exiled[name] if name == "Ugin's Labyrinth" else set(), [])
+        made = {land["name"]: 0 for land in lands}
+        for record in board:
+            if record["kind"] == "land":
+                made[record["name"]] = sum(atom.source is record for atom in exporter.board_mana(
+                    board, 2, self.profiles))
+        return Counter(land["name"] for land in lands), made
+
+    def faults(self):
+        """As ``LandDrop.faults``, of the whole order: its lowest is the land
+        that a paid mulligan bottoms first."""
+        if titan_order(self.read) != self.here:
+            yield "this simulator's order", titan_order(self.read), self.here
+        if titan_order(self.goldfish_read) != self.there:
+            yield "the goldfish's order", titan_order(self.goldfish_read), self.there
+        for name, after in self.read[1].items():
+            there = self.goldfish_read[1][name]
+            if (after is None) != (there is None):
+                yield "played", name, after, there
+            if None in (after, there):
+                continue
+            if after[0] != there[0]:
+                if name != "Scorched Ruins":
+                    yield "takes", name, after[0], there[0]
+                continue
+            for land in after[1].keys() & there[1].keys():
+                here = after[1][land]
+                known = self.apart.get(land)
+                if here != there[1][land] and (known is None or known(self, name, here) != there[1][land]):
+                    yield "read apart", name, land, here, there[1][land]
+
+
+def played(places):
+    place = max(places.values(), default=(-1, -1, None))
+    return place[2] if place[0] >= 0 else None
+
+
+def titan_drops(game, turns):
+    """What ``BothSimulatorsTests.drops`` says of a game of titan-convergence,
+    played with its ten turns."""
+    seen, drop_land, exiled = [], game.drop_land, set()
+
+    def read_by_both():
+        drop, out = TitanLandDrop(game, goldfish_context(TITAN), exiled), tuple(game.battlefield_lands)
+        faults, best = list(drop.faults()), played(titan_order(drop.read))
+        here = game.battlefield_lands[-1] if drop_land() else None
+        exiled.update(drop.exiled.get(here, ()))
+        if here != best:
+            faults.append(("not the order's land", best, here))
+        # All that the two read apart is listed, or a fault: the order on the goldfish's reading.
+        seen.append((len(seen) + 1, out, (here, None), (drop.plays, None), faults,
+                     (played(titan_order(drop.goldfish_read)), None)))
+        return here is not None
+
+    game.drop_land = read_by_both
+    simulation = deck_module(TITAN).ENGINE
+    simulation.play(game, engine.new_record(simulation.deck))
+    return seen[:turns]
+
+
+class TitanConvergenceOrderTests(unittest.TestCase):
+    """titan-convergence's land order, declared once in its module
+    (``land_place``), in whole games of both simulators: the mana of each turn,
+    by hand from the card texts. Nothing is cast: the other cards are blanks."""
+
+    def mana(self, hand, draws, turns):
+        """The mana of each turn by the mana simulation and by the goldfish."""
+        order, context = dealt(hand, draws), goldfish_context(TITAN)
+        with pinned(order):
+            here = deck_module(TITAN).ENGINE.run_simulation(list(order), CARDS, 1)["mana_by_turn"]
+            there, _ = exporter.simulate_goldfish_game(list(order), context, 6)
+        return [here[turn][0] for turn in range(1, turns + 1)], [there[turn]["availableMana"]
+                                                                 for turn in range(1, turns + 1)]
+
+    def test_the_most_mana_this_turn_then_the_lands_place(self):
+        mine, tower, plant, nexus = "Urza's Mine", "Urza's Tower", "Urza's Power Plant", "Planar Nexus"
+        for label, hand, draws, mana in (
+                # "{T}: Add {C}{C}." before a Wastes, the later name.
+                ("two mana", ["Wastes", "Ancient Tomb"], [], [2, 3]),
+                # The Mine with the other two out: {C}{C} each and the Tower's {C}{C}{C}, before the Wastes drawn.
+                ("the third of Urza's lands", [mine, tower, plant], [BLANK, BLANK, "Wastes"], [1, 2, 7, 8]),
+                # The Nexus is every nonbasic land type: before the Tower and the Wastes, and beside it the Tower
+                # makes three.
+                ("Planar Nexus", ["Wastes", tower, nexus], [], [1, 4, 5]),
+                # A card of mana value 7 or more to exile (a blank's nine): {C}{C}.
+                ("the Labyrinth, a card exiled", ["Wastes", "Ugin's Labyrinth"], [], [2, 3]),
+                # On turn 3 the Ruins, for the two lands out, and a second Wastes both make four: the Wastes; on
+                # turn 4 the Ruins take both Wastes, two and four.
+                ("the Ruins wait", ["Wastes", "Wastes", "Ancient Tomb", "Scorched Ruins"], [], [2, 3, 4, 6]),
+                # "This land enters tapped.": after the lands that make mana at once, and before the Eye, with none.
+                ("tapped", ["Mirrorpool", "Eye of Ugin", "Buried Ruin"], [], [1, 1, 2])):
+            for held in (hand, hand[::-1]):
+                with self.subTest(label, hand=held):
+                    self.assertEqual(self.mana(held, draws, len(mana)), (mana, mana))
+
+    def test_the_land_a_paid_mulligan_of_lands_bottoms(self):
+        # The Ruins, which cannot be played on an empty battlefield, before the Eye, with no mana; without them the
+        # Eye, before Mirrorpool, tapped.
+        for seven, bottomed in ((["Scorched Ruins", "Eye of Ugin", "Urza's Mine", *["Wastes"] * 4], "Scorched Ruins"),
+                                (["Eye of Ugin", "Mirrorpool", "Buried Ruin", *["Wastes"] * 4], "Eye of Ugin")):
+            for held in (seven, seven[::-1]):
+                with self.subTest(seven=held), pinned(dealt(held)):
+                    game = deck_module(TITAN).ENGINE.commander_mulligan(dealt(held), CARDS, land_cards(TITAN, held))
+                    library, hand = exporter.commander_mulligan_goldfish(dealt(held), goldfish_context(TITAN))
+                    self.assertEqual((game.library[0], len(game.hand), library[0], len(hand)),
+                                     (bottomed, 6, bottomed, 6))
+
+
+class RuinsTests(unittest.TestCase):
+    """The two lands that Scorched Ruins ("sacrifice two untapped lands
+    instead") take in each simulator, by the lands out in the order played.
+    The mana simulation: the land that makes least as the board stands, the
+    first played of equals, then so again without it. The goldfish
+    (least_mana_first): the least mana, a land whose text can make more
+    counted one higher, whether it does or not, and Forsaken Monument's not
+    counted; then the fewest colours; then the first name. The boards with a
+    lucky Gemstone Caverns pin that colour term alone: no game of the goldfish
+    reaches them, since there the Caverns never have their luck counter
+    (tests/fixtures/goldfish_mana.json)."""
+
+    def test_the_two_lands_that_each_takes(self):
+        tomb, temple, strip, cavern = "Ancient Tomb", "Eldrazi Temple", "Strip Mine", "Gemstone Caverns"
+        mine, plant, tower = "Urza's Mine", "Urza's Power Plant", "Urza's Tower"
+        shrine = "Shrine of the Forsaken Gods"
+        for label, out, monument, here, there in (
+                # One each, against the Temple's two; there the Tower counts two, and the Temple goes by name.
+                ("the Tower alone", [temple, "Wastes", tower], False, ["Wastes", tower], ["Wastes", temple]),
+                ("the Tower beside two of two", [tomb, temple, "Wastes", tower], False, ["Wastes", tower],
+                 ["Wastes", tomb]),
+                ("the Shrine", [temple, "Wastes", shrine], False, ["Wastes", shrine], ["Wastes", temple]),
+                # {C} each: the first two played; the first two names.
+                ("equal lands", ["Wastes", strip, "Blast Zone"], False, ["Wastes", strip], ["Blast Zone", strip]),
+                # One mana of any colour is as much as {C}, and five colours: there it stays, though its name is first.
+                ("colours", [cavern, "Wastes", strip], False, [cavern, "Wastes"], [strip, "Wastes"]),
+                # The Monument adds one to a land tapped for {C}: the Caverns make least here.
+                ("colours, the Monument out", ["Wastes", strip, cavern], True, ["Wastes", cavern], [strip, "Wastes"]),
+                # All three out: two, two and three. Without the Mine the Plant makes one, less than the Tomb. There
+                # two each, and the Tomb and the Mine are the first names.
+                ("Urza's three", [mine, tomb, plant, tower], False, [mine, plant], [tomb, mine])):
+            with self.subTest(label):
+                simulation = deck_module(TITAN).ENGINE
+                game = simulation.new_game([], simulation.cards_of([], METADATA, {"Scorched Ruins"}))
+                game.battlefield_lands, game.hand = [*out], ["Scorched Ruins"]
+                game.has_forsaken, game.caverns_lucky = monument, cavern in out
+                left = TitanLandDrop(game, goldfish_context(TITAN)).goldfish_read[1]["Scorched Ruins"][0]
+                self.assertTrue(game.drop_land())
+                self.assertEqual([Counter(out) - left, Counter(out) - Counter(game.battlefield_lands)],
+                                 [Counter(there), Counter(here)])
+
+
 class BothSimulatorsTests(unittest.TestCase):
-    """The same land drops through both simulators. The goldfish keeps its own
+    """The same land drops through both simulators. In titan-convergence both
+    go by its own order (``TitanLandDrop``). Elsewhere the goldfish keeps its own
     rule (land_play_score: usable this turn, new colours, colours, kinds of
     mana, name): it has no term for a spell // land card nor for the life that
     a find costs, counts no colour that a land grants the others, and reads
@@ -564,28 +812,20 @@ class BothSimulatorsTests(unittest.TestCase):
     two read nothing else apart, each chooses by the order from what it reads,
     and this order, with all of that read as the goldfish reads it, gives the
     goldfish's choice, the land that a fetch land finds and the face of a land
-    of two with it. Not compared:
-    the lands a search spell finds and those a paid mulligan bottoms."""
-    goldfish = {}   # each deck's card profiles, compiled once, what stays in the hand and its commander
+    of two with it. Not compared: the lands a search spell finds and, but in
+    titan-convergence, those a paid mulligan bottoms."""
 
     def drops(self, deck_id, game, turns):
         """A game played out, each of its land drops read by both: turn, lands
         out, the two choices (the land, and what it finds), what is wrong and
         the choice here with the listed readings of the goldfish."""
+        if deck_id == TITAN:
+            return titan_drops(game, turns)
         seen, land_to_play = [], game.land_to_play
-        if deck_id not in self.goldfish:
-            deck = deck_data(deck_id)
-            decklist = deck_module(deck_id).ENGINE.build_decklist(deck)
-            context = exporter.build_goldfish_context(
-                decklist, deck, METADATA, deck["commander"], IDENTITY[deck_id], deck_id)
-            blank = exporter.build_goldfish_profile(BLANK, {**CARDS[BLANK], "mana_cost": "{9}", "cmc": 9}, None,
-                                                    IDENTITY[deck_id], deck["commander"])
-            self.goldfish[deck_id] = (
-                {**context["profiles"], BLANK: blank}, context["handOnlyPieces"], deck["commander"])
 
         def read_by_both():
             land = land_to_play()
-            drop = LandDrop(deck_id, game, land, *self.goldfish[deck_id])
+            drop = LandDrop(deck_id, game, land, goldfish_context(deck_id))
             seen.append((game.turn, tuple(game.lands), drop.here, drop.there, list(drop.faults()),
                          drop.as_the_goldfish()))
             return land
@@ -614,7 +854,7 @@ class BothSimulatorsTests(unittest.TestCase):
                         ((), urborg), ((urborg,), coffers), ((urborg, coffers), "Leechridden Swamp"))])
 
     def test_no_land_drop_differs_but_for_a_listed_cause(self):
-        for deck_id in DECKS:
+        for deck_id in EVERY_DECK:
             simulation = deck_module(deck_id).ENGINE
             decklist = simulation.build_decklist(deck_data(deck_id))
             lands = {name for name in decklist if simulation.is_land(name, METADATA)}
@@ -701,6 +941,24 @@ class BothSimulatorsTests(unittest.TestCase):
             ("scorched-orbit", "Lotus Field", ["Swamp", "Forest", "Lotus Field", "Bojuka Bog"], [], [], 3,
              "Bojuka Bog", "Lotus Field"),
             ("exponential-growth", growth, [growth], [], [], 1, growth, None),
+            # {C}{C} from either here, the last name; there the Labyrinth makes one, with no card to exile.
+            (TITAN, "Ugin's Labyrinth", ["Ugin's Labyrinth", "Ancient Tomb", *["Wastes"] * 5], ["Wastes"], [], 1,
+             "Ugin's Labyrinth", "Ancient Tomb"),
+            # The Labyrinth out since turn 1, and a Wastes: the Ruins take both, for four in both. A second Wastes makes
+            # four here, and goes first; there three, as no card of the hand had mana value 7.
+            (TITAN, "Ugin's Labyrinth out", ["Ugin's Labyrinth", "Wastes", "Wastes", "Scorched Ruins", *[KEY] * 3],
+             [KEY] * 3, [], 3, "Wastes", "Scorched Ruins"),
+            # Beside the Cave the Workshop makes two here: three mana, against two with a Wastes. There, two each way.
+            (TITAN, "Urza's Workshop", ["Urza's Workshop", "Urza's Cave", "Wastes"], [], [], 2, "Urza's Cave",
+             "Wastes"),
+            # Extraplanar Lens, cast on turn 3, exiled a Wastes: the two out and a third make six here, or five with
+            # Planar Nexus; there one each, and the Nexus goes first.
+            (TITAN, "Wastes", ["Extraplanar Lens", *["Wastes"] * 4], [BLANK, BLANK, BLANK, "Planar Nexus"], [], 4,
+             "Wastes", "Planar Nexus"),
+            # Eldrazi Temple, a Wastes and Urza's Tower out: here the Ruins take the last two, 2 + 4; there the
+            # Tower stays for the mana it would make beside the two others, 1 + 4, as much as with a second Wastes.
+            (TITAN, "Scorched Ruins", ["Eldrazi Temple", "Wastes", "Urza's Tower", "Scorched Ruins"],
+             [BLANK, BLANK, BLANK, "Wastes"], [], 4, "Scorched Ruins", "Wastes"),
             ("tidal-legion", "a spell // land card", ["Island", SINK, "Command Beacon"], [], [], 2, "Command Beacon",
              SINK),
             ("eternal-agony", "a granted colour", ["Urborg, Tomb of Yawgmoth", "Mountain", "Mountain", "Haunted Ridge"],
@@ -725,3 +983,14 @@ class BothSimulatorsTests(unittest.TestCase):
                                  (here, there, [], there))
         listed = {(deck_id, name) for deck_id, names in READ_APART.items() for name in names}
         self.assertEqual(listed - {game[:2] for game in games}, set())
+
+    def test_every_artifact_out_counts_toward_metalcraft(self):
+        # Turn 1: the Workshop's {C} casts Sol Ring, its two Mind Stone, whose one Wayfarer's Bauble: nothing is left
+        # to crack it. Turn 2: beside three artifacts the Workshop makes {C} for each Urza's land, two with the
+        # Cave: three mana, against two with a Wastes, in both.
+        for hand in (["Urza's Workshop", "Sol Ring", "Mind Stone", "Wayfarer's Bauble", "Urza's Cave", "Wastes"],
+                     ["Wastes", "Urza's Cave", "Wayfarer's Bauble", "Mind Stone", "Sol Ring", "Urza's Workshop"]):
+            with self.subTest(hand=hand):
+                cave = "Urza's Cave", None
+                self.assertEqual(self.dealt_drops(TITAN, hand, [], [], 2)[-1],
+                                 (2, ("Urza's Workshop",), cave, cave, [], cave))

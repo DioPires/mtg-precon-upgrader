@@ -25,7 +25,7 @@ import re
 import statistics
 from abc import ABC, abstractmethod
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, field, fields
 from enum import Enum
@@ -691,6 +691,7 @@ class ManaDeck:
     commander: str = ""
     searches_as_held: bool = False
     never_counted: Mapping[str, str] = field(default_factory=dict)
+    land_place = None       # no order of lands of its own: ``LandPlace``
 
     def __post_init__(self):
         cards = ("lands", "rocks", "searches", "creatures", "reducers", "deployed_mana")
@@ -1131,14 +1132,19 @@ class OwnTurns:
     composition counts them, among the rocks or the spells. ``never_counted``:
     those of them that no mulligan counts as a mana source, each with the
     reason. ``first_turns``: the record's keys beyond every deck's, each a list
-    of turns, one for a game that has one. It has no colours. What the deck's
-    turns would ignore is refused here, and the tables are read-only copies."""
+    of turns, one for a game that has one. ``land_place``: its order of lands,
+    which its goldfish plays too. The land played is the one with which all the
+    lands make the most mana that turn; of those, by the land and the names of
+    the lands out before it, the one this puts higher, then the last name. It
+    has no colours. What the deck's turns would ignore is refused here, and the
+    tables are read-only copies."""
     deck_id: str
     commander: str
     lands: Mapping[str, Land]
     sources: Mapping[Category, tuple[str, ...]]
     never_counted: Mapping[str, str]
     first_turns: tuple[str, ...]
+    land_place: Callable[[str, Land, Collection[str]], int]
     colours, figures, creatures = "", MappingProxyType({}), MappingProxyType({})
     refusal, __reduce__ = ManaDeck.refusal, ManaDeck.__reduce__
 
@@ -1161,6 +1167,8 @@ class OwnTurns:
         for name, reason in self.never_counted.items():
             if name not in named or not (isinstance(reason, str) and reason and reason == reason.strip()):
                 raise self.refusal(f"never_counted: {name}: {reason!r} is no source of the deck with its reason")
+        if not callable(self.land_place):
+            raise self.refusal(f"land_place: {self.land_place!r} is not read: it says where a land goes")
         for key in self.first_turns:
             if key in standard_record(self.colours):
                 raise self.refusal(f"first_turns: {key!r} is a key of every deck's record")

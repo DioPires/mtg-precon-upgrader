@@ -148,7 +148,7 @@ class MulliganTests(unittest.TestCase):
                 # 6, or 9 were the Monolith to untap. Ugin goes: 10 and 3.
                 ("the Monolith is spent on the Dynamo: Ugin goes",
                  ["Wastes"] * 3 + [monolith, dynamo, ugin, "Voltaic Key"], 13),
-                # The land order, which the goldfish's differs from (its test:
+                # The land order, the goldfish's too (its test:
                 # GoldfishMulliganRuleTests). Planar Nexus, the Tower and the
                 # Mine, in that order, make 6 on turn 3, and the Stone 1: he
                 # is cast, and the Key goes. The Ruins would cost the Tower
@@ -982,6 +982,16 @@ class DeclarationTests(unittest.TestCase):
                            for kind, names in sim.DECK.sources.items()}
                 hand = ["Wastes"] * wastes + [card] + [COSTLY] * (6 - wastes)
                 self.assertEqual(mana(self.game(hand, ["Wastes"] + [COSTLY] * 11 + draws, sources=sources), 8), made)
+
+    def test_the_land_drops_go_by_the_declared_order(self):
+        # A Wastes, one mana, and Planar Nexus or Urza's Tower, one mana each
+        # alone, on turn 1. As declared the Nexus goes first and the Tower
+        # makes three beside it: 1, 4, 5. With the Wastes above both, 1, then
+        # 2 with either (the Nexus, above the Tower), then all three: 5.
+        hand = ["Wastes", "Urza's Tower", "Planar Nexus", *[COSTLY] * 4]
+        self.assertEqual(mana(self.game(hand), 3), [1, 4, 5])
+        order = {"Wastes": 2, "Planar Nexus": 1}
+        self.assertEqual(mana(self.game(hand, land_place=lambda name, land, out: order.get(name, 0)), 3), [1, 2, 5])
 
     def test_a_source_the_turns_do_not_play_is_refused(self):
         # No game shows it: the class is refused as it is made.

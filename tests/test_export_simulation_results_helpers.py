@@ -9219,8 +9219,9 @@ class ManaRoundFiveUnitTests(unittest.TestCase):
         # front face up, {B}, and the land drop scores the Delta by that face.
         profiles, permanents, lands = self.search_game(["Polluted Delta", "Probe Swamp Pathway", "Swamp"],
                                                        ["W", "B"], ["Swamp"])
-        score = exporter.land_play_score("Polluted Delta", ["Polluted Delta"], profiles, lands, permanents,
-                                         ["W", "B"], ["Probe Swamp Pathway"])
+        context = {"profiles": profiles, "commanderColors": ["W", "B"], "manaDeclaration": None}
+        score = exporter.land_play_score("Polluted Delta", ["Polluted Delta"], lands, permanents, 1,
+                                         ["Probe Swamp Pathway"], context)
         # (usable this turn, new commander colours, commander colours, colours)
         self.assertEqual(score[:4], (10, 0, 1, 1))
         record = exporter.crack_fetch_land("Polluted Delta", 1, ["Probe Swamp Pathway"], [], permanents, lands,
@@ -13230,16 +13231,17 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         # Sage's three are for creature spells alone, so The Great Henge
         # ({7}{G}{G}, less the greatest power: the Sage's and the Bovine's is
         # 0) is not cast and goes, the dearest; at nine, Tigra would.
-        # titan-convergence, whose mana simulation plays the same two hands in
-        # another land order and bottoms the other card (its MulliganTests).
-        # Of lands alike the last by name goes first: Urza's Tower, Urza's
-        # Mine, then Scorched Ruins ({C}{C}{C}{C}), which take both, and
-        # Planar Nexus: 5 and Mind Stone's 1 never pay Ugin ({7}), who goes.
-        # Buried Ruin, Eye of Ugin, the Ruins, which take both, and
-        # Mirrorpool: 5 and Sol Ring's 2 pay him on turn 5, and Voltaic Key
-        # goes. With a Wastes, Sol Ring, Mana Vault and Ugin's Labyrinth he could
-        # be cast on turn 2 (1, 2, 3 and the Labyrinth's {C}), but he is the one
-        # card the Labyrinth can exile, which the goldfish does: he goes.
+        # titan-convergence, whose mana simulation plays the same two hands
+        # alike and bottoms the same card (its MulliganTests): the land with
+        # which all the lands make the most mana goes first. Planar Nexus,
+        # which is each of Urza's lands, then the Tower, 1 + 3, and the Mine,
+        # 1 + 3 + 2: with Mind Stone's 1 they pay Ugin ({7}) on turn 3, and
+        # Voltaic Key goes. Buried Ruin, Mirrorpool, tapped, before Eye of
+        # Ugin, with no mana, then Scorched Ruins ({C}{C}{C}{C}), which take
+        # both, and the Eye: 4 and Sol Ring's 2 never pay him, who goes. With
+        # a Wastes, Sol Ring, Mana Vault and Ugin's Labyrinth he could be cast
+        # on turn 2 (1, 2, 3 and the Labyrinth's {C}), but he is the one card
+        # the Labyrinth can exile, which the goldfish does: he goes.
         legion = ["Morophon, the Boundless", "Atarka, World Render", "Thrumming Hivepool", "Lathliss, Dragon Queen",
                   "Voja, Jaws of the Conclave", "Vanquisher's Banner", "Sliver Overlord"]
         bloom = self.FILLERS["perpetual-bloom"] + ["Radagast of Rhosgobel", "Exemplar of Light"]
@@ -13249,9 +13251,9 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         ugin = "Ugin, Eye of the Storms"
         cases = [
             ("titan-convergence", titan, ["Planar Nexus", "Urza's Tower", "Urza's Mine", "Scorched Ruins",
-                                          "Mind Stone", ugin, "Voltaic Key"], ugin),
+                                          "Mind Stone", ugin, "Voltaic Key"], "Voltaic Key"),
             ("titan-convergence", titan, ["Buried Ruin", "Mirrorpool", "Eye of Ugin", "Scorched Ruins", "Sol Ring",
-                                          ugin, "Voltaic Key"], "Voltaic Key"),
+                                          ugin, "Voltaic Key"], ugin),
             ("titan-convergence", titan, ["Wastes", "Buried Ruin", "Ugin's Labyrinth", "Sol Ring",
                                           "Mana Vault", ugin, "Voltaic Key"], ugin),
             ("chain-ignition", ignition, ["Island"] * 4 + ["Sol Ring", "Isochron Scepter", "Dramatic Reversal"],
@@ -13306,7 +13308,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
 
     def test_the_export_refuses_a_deck_without_a_whole_declaration(self):
         # A deck that is not listed stops, and so does one whose declaration
-        # lacks one of the four answers the mulligan reads. With the four and
+        # lacks one of the five answers the goldfish reads. With the five and
         # nothing else, no other is asked for: the text is the deck's own.
         titan = "titan-convergence"
         with patch.dict(exporter.DECKS), self.assertRaisesRegex(
@@ -13322,7 +13324,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                 name: getattr(entry.simulation, name)
                 for name in ("build_decklist", "classify_cards", "run_chunk", "merge_stats")})
             return patch.dict(exporter.DECKS, {titan: entry._replace(simulation=simulation)})
-        answers = ("lands", "creatures", "never_counted", "counted_sources")
+        answers = ("lands", "creatures", "never_counted", "counted_sources", "land_place")
         for lacking in answers:
             with self.subTest(lacking), declaring([name for name in answers if name != lacking]), \
                     self.assertRaisesRegex(TypeError, "titan-convergence: its mana declaration lacks an answer"):
@@ -13387,7 +13389,9 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                   "since beside one other land it makes no mana of its own, though its mana pays for "
                                   "a source once two others are there: Scorched Ruins.",
                                   "so it can give up Ugin's Labyrinth or Eldrazi Temple and keep that land (reads low;",
-                                  "These are the differences that a sweep of 1,200,000 hands on 2026-12-29 found, not "
+                                  "Both play the hand's lands, and rank the one that a paid mulligan bottoms, in one "
+                                  "order: first the land with which all the lands make the most mana that turn",
+                                  "These are the differences that a sweep of 200,000 hands on 2026-12-31 found, not "
                                   "a proof that there is no other.",
                                   "Beside Eye of Ugin and one other land Scorched Ruins makes four mana on turn 3, and "
                                   "is still no source (reads low, as in the mana simulation).",
@@ -16900,7 +16904,7 @@ class PieceZoneTests(unittest.TestCase):
         zone, moved, seen, events = exporter.Zone, {}, set(), []
         real = {name: getattr(exporter, name) for name in (
             "combo_ready_this_turn", "commander_mulligan_goldfish", "resolve_cast_effects",
-            "put_land_onto_battlefield", "leave_battlefield", "imprint_from_hand", "ping_on_cast")}
+            "put_land_onto_battlefield", "leave_battlefield", "imprint_from_hand", "ping_on_cast", "lands_make_with")}
 
         def move(name, place):
             moved[name] = place
@@ -16914,6 +16918,15 @@ class PieceZoneTests(unittest.TestCase):
             del events[before:]
             moved.clear()
             return dealt
+
+        def lands_make(*args, **kwargs):
+            # Nor is a land drop tried on copies.
+            before, was = len(events), dict(moved)
+            made = real["lands_make_with"](*args, **kwargs)
+            del events[before:]
+            moved.clear()
+            moved.update(was)
+            return made
 
         def resolve(name, *args, **kwargs):
             if name in cards:  # not a token (a Lotus)
@@ -16966,7 +16979,7 @@ class PieceZoneTests(unittest.TestCase):
 
         with patch.multiple(exporter, combo_ready_this_turn=check, commander_mulligan_goldfish=new_game,
                             resolve_cast_effects=resolve, put_land_onto_battlefield=put_land, leave_battlefield=leave,
-                            imprint_from_hand=imprint, ping_on_cast=ping):
+                            imprint_from_hand=imprint, ping_on_cast=ping, lands_make_with=lands_make):
             yield seen, events
 
     def test_every_card_of_a_played_game_is_where_its_last_move_put_it(self):
@@ -17852,12 +17865,20 @@ class GoldfishHoldTests(unittest.TestCase):
                          ([], [0, 1]))
 
     def test_the_methodology_states_the_rule_and_the_cascade_declines(self):
-        # titan-convergence's cascade config, a deck of Forests.
+        # titan-convergence's cascade config, a deck of Wastes.
         with patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
             goldfish, _ = exporter.compute_goldfish_section(
-                decklist=["Forest"] * 99, deck_data={"decklist": []}, metadata=CARDS,
+                decklist=["Wastes"] * 99, deck_data={"decklist": []}, metadata=CARDS,
                 commander_name="The Ur-Dragon", commander_colors=["G", "U"], deck_id="titan-convergence")
         methodology = goldfish["methodology"]
+        # How its land drops go, with the known limit of that order.
+        # It is about the games, so it stands before the mulligan's paragraph.
+        self.assertIn(
+            " Land drops go by the order of the deck's mana simulation: first the land with which all the lands make "
+            "the most mana that turn. A known limit: Eye of Ugin makes no mana, so it waits for a land with which the "
+            "lands make more that turn, and on a tie for Mirrorpool, which enters tapped (on a tie with Scorched "
+            "Ruins it goes first), though the {2} it takes off a colorless Eldrazi spell can be worth more (reads "
+            "low;", methodology.split(" Mulligan (owner decisions ")[0])
         self.assertEqual(
             (methodology.count(
                 "Held back as interaction (owner-approved 2026-11-23): a card whose primary role in this deck "
@@ -23326,6 +23347,20 @@ class FleetReducerStep3MethodologyTests(unittest.TestCase):
         self.assertIn("Halo Fountain's token needs a tapped creature to untap (one that attacked, was tapped for "
                       "mana or was tapped for convoke, not one only waiting out the turn it entered)",
                       " ".join(exporter.GOLDFISH_MANA_METHODOLOGY.split()))
+
+    def test_the_text_says_how_a_search_chooses_its_land(self):
+        # As a land drop, but in the deck whose land drops go by its own order.
+        texts = {deck_id: exporter.goldfish_mana_methodology(SubstituteFleetTests().deck_context(deck_id)[1], [])
+                 for deck_id in ("tidal-legion", "titan-convergence")}
+        self.assertEqual({deck_id: [fragment for fragment in (
+            "a search chooses its land as a land drop does (a land creature is not usable that turn);",
+            "a search chooses its land by an order of its own, not by this deck's order of land drops: usable that "
+            "turn, then the colours it adds, its colours and its name (a land creature is not usable that turn);")
+                                     if fragment in text] for deck_id, text in texts.items()}, {
+            "tidal-legion": ["a search chooses its land as a land drop does (a land creature is not usable that turn);"],
+            "titan-convergence": [
+                "a search chooses its land by an order of its own, not by this deck's order of land drops: usable that "
+                "turn, then the colours it adds, its colours and its name (a land creature is not usable that turn);"]})
 
     def test_a_grant_alone_and_the_convoke_improvise_floor(self):
         # An affinity granted to instants and sorceries only (no "self"), in

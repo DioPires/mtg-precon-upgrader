@@ -28,19 +28,17 @@ the battlefield. The deck's goldfish plays the same rule on the same lands and
 sources, and reads some hands otherwise: there the Temple's second {C} pays for
 any source; the Labyrinth and the Workshop ask for what the cards ask for; the
 card the Labyrinth exiles can be Ugin, then no source (low where the mana is
-enough without the exile); the lands go in an order of its own, so either can
-cast Ugin where the other cannot; choosing the two lands the Ruins take, it
-counts the further mana of an Urza's land or Shrine of the Forsaken Gods also
-while the land makes one, so it can give up the Labyrinth or the Temple and keep
-that land (a known limit, low: 21 of the 1,683 times it played the Ruins in
-10,000 games gave up more mana than needed); and a paid mulligan bottoms by an
-order of its own, where this one bottoms the dearest card that is neither a land
-nor a source the hand can cast; with none, from five lands on the land its
-turn-1 land drop ranks lowest, else the dearest source. These are the
-differences that a sweep of 1,200,000 hands on 2026-12-29 found, not a proof
-that there is no other. A hand with Ugin, the Ruins, Planar Nexus, Urza's Tower,
-Urza's Mine and Mind Stone casts him here, on seven mana on turn 3; the goldfish
-plays the Tower and the Mine first and gives both up.
+enough without the exile); choosing the two lands the Ruins take, it counts the
+further mana of an Urza's land or Shrine of the Forsaken Gods also while the
+land makes one, so it can give up the Labyrinth or the Temple and keep that land
+(a known limit, low: 28 of the 1,677 times it played the Ruins in 10,000 games
+gave up more mana than needed), and by that choice either can cast Ugin where
+the other cannot; and a paid mulligan bottoms by an order of its own, from five
+lands on a land first, where this one bottoms the dearest card that is neither a
+land nor a source the hand can cast; with none, from five lands on a land, else
+the dearest source. These are the differences that a sweep of 200,000 hands on
+2026-12-31 found, not a proof that there is no other. The lands go in the order
+below in both, each by its own reading of them (land_place).
 
 Land and rock readings (mana-table fix, owner-approved 2026-11-30): every
 land of the deck has an entry in DECK read off its text, and a land with
@@ -160,6 +158,7 @@ import itertools
 import math
 import random
 import sys
+from collections.abc import Collection
 from copy import copy
 from pathlib import Path
 
@@ -268,6 +267,27 @@ LENS_WASTES = 2  # Extraplanar Lens: one Wastes to exile, one that then makes tw
 
 COMMANDER_COST = 6  # Zhulodok, Void Gorger {5}{C}
 
+
+def land_place(name: str, land: Land, out: Collection[str]) -> int:
+    """Where a land goes among those with which all the lands make the same
+    mana this turn, the higher first, beside the lands ``out``."""
+    # Scorched Ruins waits: next turn the other land is there to sacrifice
+    if land.gives_up:
+        return -1
+    makes = len(land.makes.split())
+    # 2-mana lands
+    if makes >= 2:
+        return 8
+    # Planar Nexus (enables Tron with 1 piece)
+    if name == "Planar Nexus":
+        return 7 if any(other in TRON_PIECES for other in out) else 4
+    # Urza's Workshop scales with Urza lands
+    if name == WORKSHOP:
+        return 6
+    # 0-mana utility lands are the lowest but for Scorched Ruins
+    return 3 if makes else 0
+
+
 DECK = OwnTurns(
     deck_id="titan-convergence",
     commander="Zhulodok, Void Gorger",
@@ -278,6 +298,7 @@ DECK = OwnTurns(
         "Extraplanar Lens": "it makes no mana, and adds to what a land makes",
     },
     first_turns=("cascade_ready_turns",),       # the first turn with seven mana: Zhulodok's spells cascade
+    land_place=land_place,
 )
 
 
@@ -286,7 +307,7 @@ class TitanCards(CardFacts):
 
     def __init__(self, deck: OwnTurns, metadata: dict, land_set: set[str]):
         super().__init__(metadata, land_set)
-        self.sources = {*deck.published}
+        self.sources, self.lands, self.land_place = {*deck.published}, dict(deck.lands), deck.land_place
         self.rocks, self.fetchers, self.amplifiers = (
             {name: card for name, card in table.items() if name in self.sources}
             for table in (ROCK_DEFS, LAND_FETCH_DEFS, AMPLIFIER_DEFS))
@@ -402,7 +423,7 @@ class GameState:
 
     def _land_priority(self, name: str) -> tuple[int, int]:
         """Higher = play first: the mana all the lands then make this turn,
-        then a place among the lands that make the same."""
+        then its place among the lands that make the same (``land_place``)."""
         # Not playable: Scorched Ruins needs 2+ lands to sac
         if len(self.battlefield_lands) < self.cards.gives_up[name]:
             return -1, -1
@@ -411,25 +432,7 @@ class GameState:
         mana = sum(self._land_mana(land, lands) for land in lands)
         if name in self.cards.enter_tapped:
             mana -= self._land_mana(name, lands)
-
-        # Scorched Ruins waits: next turn the other land is there to sacrifice
-        if self.cards.gives_up[name]:
-            place = -1
-        # 2-mana lands
-        elif self.cards.land_mana[name] >= 2:
-            place = 8
-        # Planar Nexus (enables Tron with 1 piece)
-        elif name == "Planar Nexus":
-            place = 7 if any(land in TRON_PIECES for land in self.battlefield_lands) else 4
-        # Urza's Workshop scales with Urza lands
-        elif name == WORKSHOP:
-            place = 6
-        # 0-mana utility lands are the lowest but for Scorched Ruins
-        elif self.cards.land_mana[name] == 0:
-            place = 0
-        else:
-            place = 3  # default 1-mana land
-        return mana, place
+        return mana, self.cards.land_place(name, self.cards.lands[name], self.battlefield_lands)
 
     def untapped_lands(self) -> list[str]:
         """The lands out but those that entered tapped this turn."""

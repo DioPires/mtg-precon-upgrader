@@ -19,7 +19,7 @@ import statistics
 import sys
 import traceback
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Set
+from collections.abc import Callable, Collection, Iterable, Mapping, Set
 from datetime import date
 from pathlib import Path
 from types import ModuleType
@@ -37,14 +37,16 @@ from mana_engine_lib import Creature, Fetch, Land, ManaCreature, NeverPlayed, On
 
 @runtime_checkable
 class MulliganDeclaration(Protocol):
-    """What the goldfish's mulligan (build_goldfish_context) and its method text
-    (goldfish_mulligan_methodology) read of a deck's mana declaration, and all
-    they read, as mana_engine_lib.Declaration lists what a mana simulation
-    reads. ``mana_declaration`` refuses a declaration that lacks an answer."""
+    """What the goldfish's mulligan (build_goldfish_context), its land drops
+    (land_play_score) and its method text (goldfish_mulligan_methodology) read
+    of a deck's mana declaration, and all they read, as
+    mana_engine_lib.Declaration lists what a mana simulation reads.
+    ``mana_declaration`` refuses a declaration that lacks an answer."""
     lands: Mapping[str, Land | Fetch | NeverPlayed]     # its lands, and the ones its games never play
     creatures: Mapping[str, ManaCreature]   # some make mana for spells of a kind alone
     never_counted: Mapping[str, str]        # the mana cards that no mulligan counts, each with the reason
     counted_sources: Set[str]               # the cards beside its lands that its own mulligan counts
+    land_place: Callable[[str, Land, Collection[str]], int] | None      # an order of lands of its own (OwnTurns)
 
 
 class Deck(NamedTuple):
@@ -6866,8 +6868,8 @@ class OpeningLine:
         start.turn += 1
         untap_step(start.permanents)
         start.floating = end_sagas(start.turn, start.permanents, start.lands, profiles)
-        name = choose_land_to_play(start.hand, profiles, start.lands, start.permanents, colors, start.turn,
-                                   start.library, frozenset(start.hand) - context["mulliganLands"])
+        name = choose_land_to_play(start.hand, start.lands, start.permanents, start.turn, start.library, context,
+                                   frozenset(start.hand) - context["mulliganLands"])
         start.dropped = name is not None
         if name is None:
             return [start]
@@ -6958,7 +6960,8 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     only adds to the mana of others is no source; a source that the mana
     simulation does not play counts here alone; Chrome Mox needs a card in the
     hand to exile; and the lands go in the goldfish's order
-    (choose_land_to_play), not the mana simulation's (LandPlace).
+    (choose_land_to_play), not the mana simulation's (LandPlace), but in
+    titan-convergence, where both go by its ``land_place``.
     A cost is reduced as the goldfish's games reduce it (spell_cost_reduction)
     by what the line has: the spell's own reduction (The Great Henge's, read
     off the sources already cast), a card in the command zone (The Ur-Dragon)
@@ -7042,7 +7045,8 @@ def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], conte
     does not keep a flood by bottoming a spell; five lands of seven leave
     four in six. The land bottomed is the one the land
     drop ranks lowest on the empty opening battlefield (land_play_score:
-    one that enters tapped, then the fewest commander colours), the fetch
+    one that enters tapped, then the fewest commander colours; in
+    titan-convergence one that cannot be played, then the least mana), the fetch
     lands scored against ``library``. Ties go by name.
 
     A card that is no land for the mulligan is ranked as a spell here: a
@@ -7062,8 +7066,7 @@ def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], conte
                                                                 or profiles[name].get("landEngineHeld")),
                                       -profiles[name]["cmc"], name))
     lands = sorted(land_names,
-                   key=lambda name: land_play_score(name, hand, profiles, [], [],
-                                                    context["commanderColors"], library))
+                   key=lambda name: land_play_score(name, hand, [], [], 1, library, context))
     return (lands + spells if len(lands) >= 5 else spells + lands)[:count]
 
 
@@ -7126,41 +7129,66 @@ def crack_target(name: str, library: list[str], profiles: dict, commander_colors
     return found[0], test(found[0])
 
 
-def choose_land_to_play(hand: list[str], profiles: dict, battlefield_lands: list[dict],
-                        permanents: list[dict], commander_colors: list[str], turn: int,
-                        library: list[str] = (), keep: frozenset = frozenset()) -> str | None:
+def takes_enough(name: str, turn: int, permanents: list[dict], profiles: dict) -> bool:
+    """Whether the lands out that land ``name`` may take as it enters are as
+    many as it takes (lands_to_give_up, the selection that pays it)."""
+    cost = profiles[name]["landEntryCost"]
+    return not cost or cost["count"] <= len(lands_to_give_up(cost, turn, permanents))
+
+
+def choose_land_to_play(hand: list[str], battlefield_lands: list[dict], permanents: list[dict], turn: int,
+                        library: list[str], context: dict, keep: frozenset) -> str | None:
     """Pick the land in hand that land_play_score ranks highest on this board.
 
     A land that sacrifices or returns N lands as it enters (Scorched Ruins,
     Lotus Field, Simic Growth Chamber) is played only with N lands out that
-    it may take (lands_to_give_up, the selection that pays it).
+    it may take (takes_enough).
     A card in ``keep`` (the deck's handOnlyPieces: a combo-line or assembly
     piece with a land face, Agadeem's Awakening) stays in the hand for the
     combo checks; a land the goldfish never plays (``neverPlayed``: Glacial
     Chasm) stays there too.
     """
-    def takes_enough(name: str) -> bool:
-        cost = profiles[name]["landEntryCost"]
-        return not cost or cost["count"] <= len(lands_to_give_up(cost, turn, permanents))
-
-    land_names = [name for name in hand if profiles[name]["isLand"] and name not in keep
-                  and not profiles[name].get("neverPlayed") and takes_enough(name)]
-    if not land_names:
-        return None
+    profiles = context["profiles"]
+    land_names = ordered_unique(
+        name for name in hand if profiles[name]["isLand"] and name not in keep
+        and not profiles[name].get("neverPlayed") and takes_enough(name, turn, permanents, profiles))
+    if len(land_names) < 2:
+        return land_names[0] if land_names else None
 
     return max(land_names, key=lambda name: land_play_score(
-        name, hand, profiles, battlefield_lands, permanents, commander_colors, library))
+        name, hand, battlefield_lands, permanents, turn, library, context))
 
 
-def land_play_score(name: str, hand: list[str], profiles: dict, battlefield_lands: list[dict],
-                    permanents: list[dict], commander_colors: list[str],
-                    library: list[str] = ()) -> tuple:
+def lands_make_with(name: str, hand: list[str], battlefield_lands: list[dict], permanents: list[dict], turn: int,
+                    library: list[str], context: dict) -> int:
+    """The mana that all our lands make this turn once land ``name`` is played
+    from ``hand``: the drop is made (drop_land) on copies, so each land makes
+    what the goldfish's games read it to make."""
+    hand, board = list(hand), list(permanents)
+    drop_land(name, turn, list(library), hand, board, list(battlefield_lands), context["profiles"], context, False,
+              set(), [])
+    others = {id(permanent) for permanent in board if permanent["kind"] != "land"}
+    return len(board_mana(board, turn, context["profiles"], others))
+
+
+def land_play_score(name: str, hand: list[str], battlefield_lands: list[dict], permanents: list[dict], turn: int,
+                    library: list[str], context: dict) -> tuple:
     """What the goldfish gets from playing land ``name`` from ``hand`` now,
     higher first: usable this turn, then the commander colours it adds that
     the lands out lack, its commander colours, its colours, then its name. A
     fetch land scores as the land it would find in ``library`` (none: it makes
-    nothing). The land drop plays the highest (choose_land_to_play); a paid
-    mulligan that bottoms a land bottoms the lowest (goldfish_bottom_cards)."""
+    nothing). A deck that plays its own turns (mana_engine_lib.OwnTurns) goes
+    by its own order instead: the mana all the lands then make this turn
+    (lands_make_with), then its declaration's ``land_place``, then the name; a
+    land that cannot be played now comes last. The land drop plays the highest
+    (choose_land_to_play); a paid mulligan that bottoms a land bottoms the
+    lowest (goldfish_bottom_cards)."""
+    profiles, commander_colors, declared = context["profiles"], context["commanderColors"], context["manaDeclaration"]
+    if declared is not None and declared.land_place is not None:
+        if not takes_enough(name, turn, permanents, profiles):
+            return -1, -1, name
+        return (lands_make_with(name, hand, battlefield_lands, permanents, turn, library, context),
+                declared.land_place(name, declared.lands[name], [land["name"] for land in battlefield_lands]), name)
     present_colors = set()
     for land in battlefield_lands:
         present_colors.update(land.get("colors", set()))
@@ -9970,8 +9998,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                     land_engine_check()
                     continue
             if land_drops_used < land_engine_drops(land_engine, permanents):
-                land_name = choose_land_to_play(hand, profiles, battlefield_lands, permanents,
-                                                commander_colors, turn, library, context["handOnlyPieces"])
+                land_name = choose_land_to_play(hand, battlefield_lands, permanents, turn, library, context,
+                                                context["handOnlyPieces"])
                 if land_name:
                     land_drops_used += 1
                     play_land(land_name, None)
@@ -10024,8 +10052,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         gone = lands[0]
         lands_after = list(battlefield_lands)
         lands_after.pop(next(i for i, land in enumerate(lands_after) if land["name"] == gone["name"]))
-        land_name = choose_land_to_play(hand, profiles, lands_after, [p for p in permanents if p is not gone],
-                                        commander_colors, turn, library, context["handOnlyPieces"])
+        land_name = choose_land_to_play(hand, lands_after, [p for p in permanents if p is not gone], turn, library,
+                                        context, context["handOnlyPieces"])
         if land_name is None or not spend(land_engine["abilityCost"]):
             return False
         hull["landEngineAbilityTurn"] = turn
@@ -10297,8 +10325,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         # The turn's land drops played so far (LAND_SACRIFICE_ENGINE part 3
         # plays more than one).
         land_drops_used = 0
-        land_name = choose_land_to_play(hand, profiles, battlefield_lands, permanents,
-                                        commander_colors, turn, library, context["handOnlyPieces"])
+        land_name = choose_land_to_play(hand, battlefield_lands, permanents, turn, library, context,
+                                        context["handOnlyPieces"])
         if land_name:
             land_drops_used = 1
             play_land(land_name, floating_mana)
@@ -11428,6 +11456,21 @@ MANA_FLOOR_VERDICTS = MANA_FLOORS + ("trigger floor", "needs another resource", 
                                      "counter floor", "land types granted, not applied")
 
 
+# How the goldfish's land drops go in a deck that plays its own turns
+# (land_play_score), with the limits of its order there.
+GOLDFISH_LAND_DROPS = {
+    "titan-convergence": " Land drops go by the order of the deck's mana simulation: first the land with which all the "
+                         "lands make the most mana that turn. A known limit: Eye of Ugin makes no mana, so it waits "
+                         "for a land with which the lands make more that turn, and on a tie for Mirrorpool, which "
+                         "enters tapped (on a tie with Scorched Ruins it goes first), though the {2} it takes off a "
+                         "colorless Eldrazi spell can be worth more (reads low; the mana simulation credits no such "
+                         "reduction). Of the 5,015 land drops in 10,000 games "
+                         "(2026-12-31) at which the hand held it and another land was played, at 583, 40 of them for "
+                         "Mirrorpool, playing it would have cast the commander or a colorless Eldrazi spell of the "
+                         "hand that was not cast that turn.",
+}
+
+
 def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
     """The mana paragraph of the goldfish methodology: the fleet-wide rules
     (GOLDFISH_MANA_METHODOLOGY), then this deck's own cards in each modelled
@@ -11507,8 +11550,13 @@ def goldfish_mana_methodology(context: dict, decklist: list[str]) -> str:
     if (context.get("spellCostReducers") or {}).get("reducers"):
         end = end.replace("; cost reducers and commander cost reductions;",
                           "; cost reducers and commander cost reductions, except the spell cost reductions below;", 1)
-    # LAND_SACRIFICE_ENGINE part 2 reads the chapter in its deck.
     rest = GOLDFISH_MANA_METHODOLOGY_REST
+    # A deck that plays its own turns (mana_engine_lib.OwnTurns): land_play_score.
+    if (declared := context.get("manaDeclaration")) is not None and declared.land_place is not None:
+        rest = rest.replace("a search chooses its land as a land drop does",
+                            "a search chooses its land by an order of its own, not by this deck's order of land "
+                            "drops: usable that turn, then the colours it adds, its colours and its name", 1)
+    # LAND_SACRIFICE_ENGINE part 2 reads the chapter in its deck.
     if "Urza's Saga" in (context.get("landEngine") or {}).get("sagaFinds", {}):
         end = end.replace("Urza's Saga's chapter III search;",
                           "Urza's Saga's chapter III search, except in this deck's land-sacrifice engine (below);", 1)
@@ -11571,16 +11619,18 @@ MULLIGAN_READINGS = {
                          "has a card it can exile, and Urza's Workshop one {C} for each Urza's land only with three "
                          "artifacts out, as the cards do; the mana simulation asks for neither (it reads high). The "
                          "card the Labyrinth exiles here can be Ugin, Eye of the Storms, who is then no source "
-                         "(reads low where the mana is enough without the exile). Each plays the hand's lands in an "
-                         "order of its own, so either can cast Ugin where the other cannot. A known limit here, in "
+                         "(reads low where the mana is enough without the exile). Both play the hand's lands, and "
+                         "rank the one that a paid mulligan bottoms, in one order: first the land with which all the "
+                         "lands make the most mana that turn, each land read as above. A known limit here, in "
                          "the games too: choosing the two lands Scorched Ruins takes, the goldfish counts the "
                          "further mana of an Urza's land or Shrine of the Forsaken Gods also while the land makes "
                          "one, so it can give up Ugin's Labyrinth or Eldrazi Temple and keep that land (reads low; "
-                         "21 of the 1,683 times it played the Ruins in 10,000 games gave up more mana than needed). "
-                         "A paid mulligan bottoms by an order of its own here (above); the mana simulation bottoms "
-                         "the dearest card that is neither a land nor a source the hand can cast; with none, from "
-                         "five lands on the land its turn-1 land drop ranks lowest, else the dearest source. These "
-                         "are the differences that a sweep of 1,200,000 hands on 2026-12-29 found, not a proof that "
+                         "28 of the 1,677 times it played the Ruins in 10,000 games gave up more mana than needed), "
+                         "and by that choice either can cast Ugin where the other cannot. "
+                         "A paid mulligan bottoms by an order of its own here (above), from five lands on a land "
+                         "first; the mana simulation bottoms the dearest card that is neither a land nor a source "
+                         "the hand can cast; with none, from five lands on a land, else the dearest source. These "
+                         "are the differences that a sweep of 200,000 hands on 2026-12-31 found, not a proof that "
                          "there is no other.",
     "verdant-tide": "Nykthos, Shrine to Nyx makes {C} alone before the deck has the devotion, as the card does, and "
                     "{G} in the mana simulation (reads low beside it).",
@@ -12601,7 +12651,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             + ". Other limitations: "
             "lines that do not win with the pieces they list still count, no opponent interaction, "
             "no multi-turn assembly tracking, no stack-trigger ordering."
-        ) + goldfish_mana_methodology(context, decklist) + goldfish_mulligan_methodology(context, deck_id),
+        ) + goldfish_mana_methodology(context, decklist) + GOLDFISH_LAND_DROPS.get(deck_id, "")
+        + goldfish_mulligan_methodology(context, deck_id),
     }
     if ping_engine is not None:
         section["speed"]["tableKill"] = {

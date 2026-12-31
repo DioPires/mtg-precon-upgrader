@@ -312,9 +312,9 @@ class OwnTurnsTests(unittest.TestCase):
              "Eye": engine.Land("")}
     SOURCES = {engine.Category.ROCKS: ("Stone",), engine.Category.SPELLS: ("Lens",)}
 
-    def declared(self, lands=(), sources=(), never_counted=(), first_turns=()):
+    def declared(self, lands=(), sources=(), never_counted=(), first_turns=(), land_place=lambda *land: 0):
         return engine.OwnTurns("probe-deck", "Chief", {**self.LANDS, **dict(lands)}, {**self.SOURCES, **dict(sources)},
-                               dict(never_counted), first_turns)
+                               dict(never_counted), first_turns, land_place)
 
     def refused(self, why, **tables):
         with self.assertRaises(ValueError) as refused:
@@ -350,6 +350,9 @@ class OwnTurnsTests(unittest.TestCase):
                 ("a fetch land", engine.Fetch("Bog")), ("a land never played", engine.NeverPlayed())):
             with self.subTest(label):
                 self.refused(f"Mire: {land}", lands={"Mire": land})
+
+    def test_a_declaration_with_no_order_of_lands_is_refused(self):
+        self.refused("land_place: None", land_place=None)
 
     def test_a_card_named_twice_is_refused(self):
         rocks = engine.Category.ROCKS
