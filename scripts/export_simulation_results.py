@@ -51,10 +51,10 @@ from mana_engine_lib import (
 class MulliganDeclaration(Protocol):
     """What the goldfish reads of a deck's mana declaration, and all it reads,
     as mana_engine_lib.Declaration lists what a mana simulation reads: its
-    mulligan and the lands placed as colourless (build_goldfish_context marks
-    those in the profiles, for land_place and colours_out), an order of land
-    drops of the deck's own (land_ranks) and its method text
-    (goldfish_mulligan_methodology).
+    mulligan, the lands placed as colourless and those that cost life
+    (build_goldfish_context marks both in the profiles, the first for land_place
+    and colours_out, the second for crack_target), an order of land drops of the
+    deck's own (land_ranks) and its method text (goldfish_mulligan_methodology).
     ``mana_declaration`` refuses a declaration that lacks an answer."""
     lands: Mapping[str, Land | Fetch | NeverPlayed]     # its lands, and the ones its games never play
     creatures: Mapping[str, ManaCreature]   # some make mana for spells of a kind alone
@@ -6745,8 +6745,8 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # names the deck's mana declaration never plays and never counts.
     declared = None if made_up else mana_declaration(deck_id)
     for name, land in () if declared is None else declared.lands.items():
-        if name in profiles and land.placed_as_colourless:
-            profiles[name]["placedAsColourless"] = True
+        if name in profiles:
+            profiles[name].update(placedAsColourless=land.placed_as_colourless, paysLife=land.pays_life)
     never_a_land = () if declared is None else {name for name, land in declared.lands.items()
                                                 if isinstance(land, NeverPlayed)}
     no_sources = () if declared is None else {name for name, land in declared.lands.items()
@@ -7137,14 +7137,16 @@ def crack_target(name: str, turn: int, library: list[str], profiles: dict, comma
                  battlefield_lands: list[dict], permanents: list[dict], hand: list[str], out: int,
                  mulligan: bool = False) -> LandPlace | None:
     """The place of the land that fetch land ``name`` finds in the library, or
-    for a paid ``mulligan`` would, the highest of those it may take
-    (land_place), beside lands that make the colours ``out`` (colours_out); None
-    with nothing legal left."""
+    for a paid ``mulligan`` would, the first of those it may take (land_place;
+    LandPlace.found: of the usable ones that bring as many new colours, one that
+    costs no life first), beside lands that make the colours ``out``
+    (colours_out); None with nothing legal left."""
     crack = profiles[name]["landCrack"]
     legal = [target for target in set(library) if search_may_take(profiles[target], crack, crack["allowedSubtypes"])]
     return max((land_place(target, turn, crack_target_tapped(
         crack, target, battlefield_lands, permanents, profiles, hand), out, permanents, profiles, commander_colors,
-        found=True, mulligan=mulligan) for target in legal), default=None)
+        found=True, mulligan=mulligan) for target in legal),
+        key=lambda place: place.found(bool(profiles[place.name].get("paysLife"))), default=None)
 
 
 def takes_enough(name: str, turn: int, permanents: list[dict], profiles: dict) -> bool:
@@ -11524,9 +11526,8 @@ GOLDFISH_LAND_ORDER = (
     "board stands), then the most of the commander's colours that no land out makes, a land before a modal card "
     "with a spell front, the most of the commander's colours, the most kinds of mana ({C} is one, but not "
     "where the land makes a colour only because a land out gives every land one) and the last name. "
-    "A fetch land finds the land that this order puts first and goes by it; it does not ask what the land costs in "
-    "life, where the mana simulation finds, of lands with mana to make that turn that bring as many new colours, one "
-    "that costs none."
+    "A fetch land goes by the land it finds: the first by this order, but of lands with mana to make that turn that "
+    "bring as many new colours, one that costs no life."
 )
 GOLDFISH_LAND_DROPS = {
     "titan-convergence": " Land drops go by the order of the deck's mana simulation: first the land with which all the "
@@ -13821,10 +13822,11 @@ COMMANDER_TIMING_METHOD = {
         "Her cost is an estimate: {1} less for each of Llanowar Elves, Elves of Deep Shadow and Birds of Paradise "
         "the mana simulation has cast, and for a fixed number of other creatures: none on turns 1 and 2, one on "
         "turns 3 and 4, two from turn 5 on. Those are the means of the deck's own goldfish as each of turns 1 to 7 "
-        "begins (0, 0.13, 0.56, 1.15, 1.62, 1.92, 2.05), rounded, over its games in which she is not cast yet; "
-        "measured on 2026-12-29. One number for every game misses the spread: as turn 4 begins 22% of the "
+        "begins (0, 0.14, 0.57, 1.16, 1.62, 1.92, 2.06), rounded, over its games in which she is not cast yet; "
+        "measured on 2026-12-31. One number for every game misses the spread: as turn 4 begins 22% of the "
         "goldfish's games have none and 32% two or more. The means are measured again, with "
-        "scripts/measure_witherbloom_creatures.py, after a change to the decklist."),
+        "scripts/measure_witherbloom_creatures.py, after a change to the decklist or one that moves the goldfish's "
+        "figures."),
     "anvil-chorus": MINAS_TIRITH_METHOD,
     "the-white-forge": MINAS_TIRITH_METHOD,
 }

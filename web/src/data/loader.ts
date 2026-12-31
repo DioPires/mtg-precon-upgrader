@@ -376,7 +376,8 @@ import type { DeckTierBLoops } from './tierB';
 // v276 -> v277 (2026-12-30): hidden-legion's Manaweft Sliver and Three Tree Mascot are read as printed in its mana simulation (plan decision 10, 2026-12-29): commander by turn 4 1.3% to 1.0%, mana adequacy 82.5 to 81.0, health 73.5 unmoved
 // v277 -> v278 (2026-12-31): titan-convergence's goldfish plays its lands in the order of its mana simulation (owner decision 2026-12-31): commander by turn 4 35.6% to 41.1%, lethal by turn 7 13.3% to 17.3%, best win turn 8 to 7
 // v278 -> v279 (2026-12-31): the goldfish of the other eighteen decks plays its lands in the order of their mana simulations, each by the mana it makes on the board as it stands (owner decisions 2026-12-31): verdant-tide first threat by turn 2 16.1% to 17.4%, eternal-agony meaningful board by turn 4 78.3% to 79.2%; every deck's goldfish method text
-const STORAGE_PREFIX = 'gv1-deck-data-v279:';
+// v279 -> v280 (2026-12-31): a fetch land in the goldfish finds, of lands with mana to make that turn that bring as many new colours, one that costs no life (owner decision 2026-12-31): creeping-corruption commander by turn 3 22.0% to 21.6%, scorched-orbit lethal by turn 9 31.8% to 31.4%, broodfire-hatchery commander by turn 4 73.6% to 73.3%; the land-order method text of eighteen decks
+const STORAGE_PREFIX = 'gv1-deck-data-v280:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

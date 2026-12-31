@@ -5,10 +5,12 @@ in mana_simulation_witherbloom_the_balancer.py) are these means, rounded.
 
     uv run python scripts/measure_witherbloom_creatures.py
 
-After a change to the deck's list, first re-export its simulation.json, then
-run this, write the rounded means into the declaration with the date, in the
-module's notes and in the exporter's ``COMMANDER_TIMING_METHOD``, and export
-again.
+After a change to the deck's list, or one that moves its goldfish's figures,
+first re-export its simulation.json, then run this. Where a rounded mean and the
+declared number differ on turns 1 to 7, write the new numbers, the means and the
+date in the declaration, in the module's notes and in the exporter's
+``COMMANDER_TIMING_METHOD``, and export again. The last number stands for every
+later turn, whatever its mean.
 
 It plays the exporter's own goldfish, its games and seeds unchanged, and reads
 the battlefield at the first pricing of the commander each turn: after the land

@@ -182,10 +182,9 @@ class OneOrderTests(unittest.TestCase):
              ["Dryad Arbor", "Overgrown Tomb"], ["Swamp", "Forest", "Overgrown Tomb"], 3, "3 B2 G2"),
             ("a creature where there is no other", "eternal-harvest", ["Swamp", "Forest"], [BLANK, BLANK, catacombs],
              ["Dryad Arbor"], ["Swamp", "Forest", "Dryad Arbor"], 3, "2 B1 G1"),
-            # {G} out: the Swamp and the Tomb bring {B} each, the Swamp for no life. (The Tomb: "2 B1 G2".) The
-            # goldfish does not ask for the life: the Tomb, two colours.
+            # {G} out: the Swamp and the Tomb bring {B} each, the Swamp for no life. (The Tomb: "2 B1 G2".)
             ("no life for as many missing colours", "eternal-harvest", ["Forest"], [BLANK, catacombs],
-             ["Overgrown Tomb", "Swamp"], ["Forest", "Swamp"], 2, "2 B1 G1", ["Forest", "Overgrown Tomb"]),
+             ["Overgrown Tomb", "Swamp"], ["Forest", "Swamp"], 2, "2 B1 G1"),
             # Turbulent Fen, untapped beside three lands, {B} or {G}: more colours than the Swamp, and no life.
             ("then the more colours", "eternal-harvest", ["Swamp", "Forest", "Swamp"], [BLANK] * 3 + [catacombs],
              ["Swamp", "Turbulent Fen", "Overgrown Tomb"], ["Swamp", "Forest", "Swamp", "Turbulent Fen"], 4,
@@ -225,8 +224,7 @@ class OneOrderTests(unittest.TestCase):
             ("a search", "witherbloom-the-balancer", ["Swamp", "Forest", "Three Visits"], [],
              ["Forest", "Overgrown Tomb"], ["Swamp", "Forest", "Overgrown Tomb"], 3, "3 B2 G2"),
             ("a fetch land", "witherbloom-the-balancer", ["Swamp", "Forest"], [BLANK, BLANK, "Verdant Catacombs"],
-             ["Forest", "Overgrown Tomb"], ["Swamp", "Forest", "Forest"], 3, "3 B1 G2",
-             ["Swamp", "Forest", "Overgrown Tomb"]),                    # the goldfish: whatever it costs
+             ["Forest", "Overgrown Tomb"], ["Swamp", "Forest", "Forest"], 3, "3 B1 G2"),
             # {B} and {G} out: Breeding Pool brings {U}, Overgrown Tomb, the later name, nothing.
             ("a missing colour first", "hidden-legion", ["Swamp", "Forest", "Three Visits"], [],
              ["Breeding Pool", "Overgrown Tomb"], ["Swamp", "Forest", "Breeding Pool"], 3, "3 U1 B1 G2"),
@@ -306,11 +304,11 @@ class OneOrderTests(unittest.TestCase):
         cavern, plaza, seedcore = "Cavern of Souls", "Plaza of Heroes", "The Seedcore"
         self.check(
             # "Spend this mana only to cast Phyrexian creature spells.": in full, four colours. So no colour is
-            # missing when Polluted Delta finds its land: one that costs no life, for which the goldfish does not ask.
+            # missing when Polluted Delta finds its land: one that costs no life.
             ("The Seedcore", "creeping-corruption", [seedcore, "Watery Grave"], [], [], [seedcore, "Watery Grave"], 1,
              "1 W1 U1 B1 G1"),
             ("a fetch land beside The Seedcore", "creeping-corruption", [seedcore], [BLANK, "Polluted Delta"],
-             ["Watery Grave", "Island", "Swamp"], [seedcore, "Swamp"], 2, "2 W1 U1 B2 G1", [seedcore, "Watery Grave"]),
+             ["Watery Grave", "Island", "Swamp"], [seedcore, "Swamp"], 2, "2 W1 U1 B2 G1"),
             # Six kinds of mana, Command Tower's five.
             ("hidden-legion's Cavern of Souls", "hidden-legion", [cavern, "Command Tower", "Forest"], [], [],
              [cavern, "Command Tower", "Forest"], 1, "1 W1 U1 B1 R1 G1"),
@@ -478,7 +476,6 @@ READ_APART = {
         # compared; where they are the same it is, like any other.
         "Scorched Ruins": None},
 }
-NOT_THERE = {"costs no life"}       # the term that the goldfish has not: every land is such
 IDENTITY = {row["id"]: [colour for colour in "WUBRG" if colour in row["colors"]]
             for row in json.loads((ROOT / "data" / "index.json").read_text())["commanders"]}
 GAMES, TURNS = 200, 8
@@ -714,7 +711,8 @@ class LandDrop:
             read[name, "stays", "hand"] = not self.profiles[name]["landCrack"].get("onEntry")
             for found in {found for found in self.game.library if self.goldfish_finds(name, [found])}:
                 would_make(found, name, [self.profiles[found]["manaAtoms"]])
-                read[name, "usable", found], read[found, "costs no life", name] = usable(name, [found]), True
+                read[name, "usable", found] = usable(name, [found])
+                read[found, "costs no life", name] = not self.profiles[found].get("paysLife")
         return read
 
     def goldfish_ranks(self, names, library=None):
@@ -741,8 +739,6 @@ class LandDrop:
         places = {}
         for name, term, where in self.read.keys() | self.goldfish.keys():
             here, there = (read.get((name, term, where)) for read in (self.read, self.goldfish))
-            if term in NOT_THERE and there:
-                continue
             places.setdefault((name, where), {})[term] = here, there
         for (name, where), terms in places.items():
             listed = [self.pair(name, term, where) or (here, here) for term, (here, _) in terms.items()]
@@ -768,13 +764,11 @@ class LandDrop:
         yield from self.unlisted
 
     def as_the_goldfish(self):
-        """The choice here, were each listed term of each listed card and the
-        term that the goldfish has not read as the goldfish reads them, and all
-        else as here."""
+        """The choice here, were each listed term of each listed card read as
+        the goldfish reads it, and all else as here."""
         read = dict(self.read)
         for (name, term, where), value in self.goldfish.items():
-            listed = {*NOT_THERE, "stays", *self.apart.get(name, ())}
-            if term in listed or "played" in listed:
+            if term in {"stays", *self.apart.get(name, ())} or "played" in self.apart.get(name, ()):
                 read[name, term, where] = value
         return order(read, self.bottomed)[0]
 
@@ -1001,16 +995,15 @@ class BothSimulatorsTests(unittest.TestCase):
     each on its own board: the land drop, the land that a fetch land finds, the
     face of a land of two and the land that a paid mulligan bottoms, each read
     off the battlefield and the library once both have made it. The goldfish
-    does not ask for the life that a find costs, keeps a fetch land that finds
-    nothing (STAYS) and reads the lands of READ_APART otherwise. On every board,
-    whatever is played, the two read nothing else apart, each places every land
-    of the hand and plays by the order from what it reads, tapped or not as it
-    reads it, and this order, with all of that read as the goldfish reads it,
-    gives what the goldfish played. Not compared: the lands a search spell
-    finds, which the goldfish chooses by a rule of its own
-    (choose_best_land_index), one of them played from the hand the same turn
-    among them; the lands that a land takes as it enters; and when a paid
-    mulligan bottoms a land."""
+    keeps a fetch land that finds nothing (STAYS) and reads the lands of
+    READ_APART otherwise. On every board, whatever is played, the two read
+    nothing else apart, each places every land of the hand and plays by the
+    order from what it reads, tapped or not as it reads it, and this order, with
+    all of that read as the goldfish reads it, gives what the goldfish played.
+    Not compared: the lands a search spell finds, which the goldfish chooses by
+    a rule of its own (choose_best_land_index), one of them played from the hand
+    the same turn among them; the lands that a land takes as it enters; and when
+    a paid mulligan bottoms a land."""
 
     def drops(self, deck_id, game, turns):
         """A game played out, each of its land drops read and made by both:
@@ -1193,11 +1186,6 @@ class BothSimulatorsTests(unittest.TestCase):
             # Tower stays for the mana it would make beside the two others, 1 + 4, as much as with a second Wastes.
             (TITAN, "Scorched Ruins", ["Eldrazi Temple", "Wastes", "Urza's Tower", "Scorched Ruins"],
              [BLANK, BLANK, BLANK, "Wastes"], [], 4, "Scorched Ruins", "Wastes"),
-            # Swamp, for no life, or Blood Crypt: as the only land in the hand, and beside a Mountain.
-            ("scorched-orbit", "a fetch land's find", [tower, mire], [], ["Swamp", "Blood Crypt"], 2,
-             (mire, "Swamp"), (mire, "Blood Crypt")),
-            ("scorched-orbit", "a fetch land by its find", [tower, mire, "Mountain"], [], ["Swamp", "Blood Crypt"], 2,
-             "Mountain", (mire, "Blood Crypt")),
             # Both colours missing, that of the front in the hand.
             ("chain-ignition", riverglide, [riverglide, "Island"], [], [], 1, (riverglide, "R"), (riverglide, "U")),
             ("eternal-agony", BLIGHTSTEP, [BLIGHTSTEP, "Swamp"], [], [], 1, (BLIGHTSTEP, "R"), (BLIGHTSTEP, "B")),
@@ -1208,6 +1196,11 @@ class BothSimulatorsTests(unittest.TestCase):
                 here, there = (land if isinstance(land, tuple) else (land, None) for land in (here, there))
                 self.assertEqual(self.dealt_drops(deck_id, hand, draws, library, turn)[-1][2:],
                                  (here, there, [], there))
+        # Swamp, for no life, or Blood Crypt, two colours: as the only land in the hand, and beside a Mountain.
+        for hand, plays in (([tower, mire], (mire, "Swamp")), ([tower, mire, "Mountain"], ("Mountain", None))):
+            with self.subTest("both spare our life", hand=hand):
+                self.assertEqual(self.dealt_drops("scorched-orbit", hand, [], ["Swamp", "Blood Crypt"], 2)[-1][2:],
+                                 (plays, plays, [], plays))
         # With nothing to find a fetch land is gone here and stays there, but for the one that its own trigger
         # sacrifices ("When this land enters, sacrifice it."), gone in both.
         fetches = {(deck_id, name) for deck_id in DECKS for name, land in deck_module(deck_id).DECK.lands.items()

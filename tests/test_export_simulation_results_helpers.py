@@ -23400,9 +23400,8 @@ class FleetReducerStep3MethodologyTests(unittest.TestCase):
             "the board stands), then the most of the commander's colours that no land out makes, a land before a modal "
             "card with a spell front, the most of the commander's colours, the most kinds of mana ({C} is one, but not "
             "where the land makes a colour only because a land out gives every land one) and the last name. A fetch "
-            "land finds the land that this order puts first and goes by it; it does not ask what the land costs in "
-            "life, where the mana simulation finds, of lands with mana to make that turn that bring as many new "
-            "colours, one that costs none.",
+            "land goes by the land it finds: the first by this order, but of lands with mana to make that turn that "
+            "bring as many new colours, one that costs no life.",
             "Land drops go by the order of the deck's mana simulation: first the land with which all the lands make",
             "Placed as a land that makes no colour, as in the mana simulation: Hall of Oracles, Opal Palace.")
         self.assertEqual({deck_id: [fragment in text(deck_id) for fragment in fragments]
