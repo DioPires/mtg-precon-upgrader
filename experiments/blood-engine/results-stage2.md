@@ -2556,3 +2556,11 @@ One core:
 | `written_first.py`, its three cases | as each has to be. The script took any failure of the test for the right one before; now the three tests have to run, those fail that have to, and each for its reason: without the bound all three kinds, `DID NOT RAISE`; with the writing first the hybrid symbols alone, 8,292,355 bytes held | `goldfish_written_first_step3_run4.txt` |
 | `mutate.py 1 0 485`: step 2's edit 170, a sort of the attackers that does not keep equals in their order, on the line as it stands today, `combat.blood:182` | fails at an assertion, in a deck drawn at random (`test_a_deck_drawn_at_random`); the control passes, 818 tests | `mutations_goldfish_step3_run6.txt` |
 | `test_goldfish_tables.py` 195, `test_goldfish_replayed.py` at 320 games 94, `test_stages.py` 14; of `test_goldfish_blood.py` the refusal of a binary that is not the listed one and the list of early exits, 7 | 303 and 7 passed | `goldfish_tests_step3_run5.txt` |
+
+**The commit and the rebuild from it, 2026-12-31.**
+
+| Run | Result | Time | Load (1 min) | Raw |
+|---|---|---|---|---|
+| `test_goldfish_blood.py`, `test_stages.py`, `test_goldfish_tables.py` and `test_goldfish_wire.py` at 320 games on the state as committed, 09:37 to 09:41 UTC | 1,917 passed | 224.95 s | 13 before, 18 after | not kept |
+| Rebuild from the commit, 09:41 UTC: `goldfish/` of `78d35e91` unpacked by `git archive` into an empty folder and built with `--lto thin` into a file named `goldfish` | sha1 `b31b5f4b392f55d77a6bf54281f6edd92df6b25d`, the one measured; the entry's commit is then written in | | 14 at 09:41 | not kept |
+| The same build into a file of another name, made first by mistake | sha1 `67f716f0361b0895ceebc7722ace7e740016dff6`: the file's name is part of the binary, as the README says of both packages | | 15 at 09:41 | not kept |

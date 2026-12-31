@@ -585,7 +585,7 @@ A commit cannot hold its own hash, so an entry is made in two, as the mana engin
 1. The source is committed with its entry in `STAGES`: the sha1 of the binary that was measured, and `"PENDING"` for the commit.
 2. The binary is built again from that commit, off `git archive` in an empty folder, into the entry's place, and must have the listed sha1. Then the next commit writes the hash in place of `"PENDING"`.
 
-The same recipe builds a listed binary once `goldfish/` has changed, as it has for `anvil-2` and `zada-3`. From the repository root, with the commit and the label of the entry (`zada-3`: `0d4fe4a6`; `broodfire-2`: the hash of the commit that added the source, which `STAGES` has once it is there):
+The same recipe builds a listed binary once `goldfish/` has changed, as it has for `anvil-2` and `zada-3`. From the repository root, with the commit and the label of the entry (`zada-3`: `0d4fe4a6`; `broodfire-2`: `78d35e91`):
 
 ```bash
 commit=80294ccc folder=goldfish label=anvil-2 flags=(--lto thin)

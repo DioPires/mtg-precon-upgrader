@@ -24,7 +24,7 @@ STAGES = {
                     run.EXPERIMENT / "goldfish" / "build" / "zada-3" / "goldfish",
                     "d2910bcb8afa4c34303e830abed6331c9a4fc851"),
     # broodfire-hatchery's game beside them, and the counts of ``goldfish_trace.Searches``.
-    BROODFIRE: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    BROODFIRE: run.Stage("78d35e91", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                          run.EXPERIMENT / "goldfish" / "build" / "broodfire-2" / "goldfish",
                          "b31b5f4b392f55d77a6bf54281f6edd92df6b25d"),
 }
